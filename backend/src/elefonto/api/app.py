@@ -1678,16 +1678,18 @@ async def visit(
     else:
         if space and await store.find_user(key_of(space)):
             return  # pressed twice: keep the space they have
-        if reason := await store.use(limits.Kind.VISIT, None):
+        secret = os.environ["SUPABASE_SECRET_KEY"]  # one that every server has already
+        network = limits.network_of(phone.address_of(request), secret)
+        if reason := await store.use(limits.Kind.VISIT, None, network):
             raise HTTPException(429, reason)
-        token, lasts, _ = await new_space()
+        token, lasts, _ = await new_space(network)
         tasks.add_task(forget_expired, 3)
     give_cookie(request, response, COOKIE, token, lasts)
 
 
-async def new_space() -> tuple[str, timedelta, store.User]:
+async def new_space(network: str | None = None) -> tuple[str, timedelta, store.User]:
     token, lasts = secrets.token_urlsafe(32), limits.SPACE_LASTS
-    user = await store.new_user(key_of(token), lasts)
+    user = await store.new_user(key_of(token), lasts, network)
     await store.add_samples(user)
     return token, lasts, user
 
@@ -1827,6 +1829,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
     await store.forget_old_sessions()
     await store.forget_old_invites()
     await store.forget_old_others()
+    await store.forget_old_networks()
     await alerts.forget_old()
     await own_phones.forget_old_codes()
     await linked.forget_old_invites()

@@ -1,8 +1,11 @@
 """How much visitors may use, so that a public link can't run up the bill. No network here."""
 
+import hashlib
+import hmac
 import os
 from datetime import timedelta
 from enum import StrEnum
+from ipaddress import ip_address, ip_network
 
 SPACE_LASTS = timedelta(days=3)
 CHAT_MINUTES = 5  # a visitor's chat with the companion; the owner gets the full ten
@@ -35,6 +38,7 @@ class Kind(StrEnum):
 
 class TooMany(StrEnum):
     YOURS = "visitor_limit"
+    NETWORK = "network_limit"
     EVERYONE = "everyone_limit"
     BUSY = "busy"
 
@@ -69,9 +73,36 @@ def a_day(kind: Kind) -> tuple[int, int]:
     return each, everyone
 
 
-def too_many(kind: Kind, mine: int, everyones: int) -> TooMany | None:
-    """`mine` and `everyones` are already used today."""
+def for_a_network(kind: Kind) -> int:
+    """A quarter of what all share, so that nobody uses up everyone's day by opening one space after
+    another. Never less than one visitor may use."""
+    each, everyone = a_day(kind)
+    return max(each, everyone // 4)
+
+
+def network_of(address: str, secret: str) -> str | None:
+    """A fingerprint of an internet connection. Without the secret nobody can find the address.
+
+    None for one that isn't on the internet, such as this computer. An IPv6 connection has a whole
+    range of addresses, which count as one.
+    """
+    try:
+        found = ip_address(address)
+    except ValueError:
+        return None
+    found = getattr(found, "ipv4_mapped", None) or found
+    if not found.is_global:
+        return None
+    if found.version == 6:
+        found = ip_network((found, 64), strict=False).network_address
+    return hmac.new(secret.encode(), f"network:{found}".encode(), hashlib.sha256).hexdigest()
+
+
+def too_many(kind: Kind, mine: int, everyones: int, networks: int = 0) -> TooMany | None:
+    """What is already used today: by this visitor, by all, and from this internet connection."""
     each, everyone = a_day(kind)
     if mine >= each:
         return TooMany.YOURS
+    if networks >= for_a_network(kind):
+        return TooMany.NETWORK
     return TooMany.EVERYONE if everyones >= everyone else None

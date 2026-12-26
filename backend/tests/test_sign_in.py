@@ -38,7 +38,7 @@ def world(monkeypatch):
         user = kept["spaces"].get(key)
         return None if user and user.expired else user
 
-    async def new_user(key, lasts=None):
+    async def new_user(key, lasts=None, _network=None):
         ends = (datetime.now(UTC) + lasts).isoformat()
         kept["spaces"][key] = store.User(len(kept["spaces"]) + 1, "रोहन", expires_at=ends)
         return kept["spaces"][key]
@@ -71,7 +71,7 @@ def world(monkeypatch):
     async def expired_users(_at_most):
         return []
 
-    async def use(kind, _user):
+    async def use(kind, _user, _network=None):
         kept["used"].append(kind)
         return kept["refuse"]
 

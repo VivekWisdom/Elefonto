@@ -42,6 +42,7 @@ DEFAULTS = {
         "language": "en",
         "is_owner": False,
         "auth_user_id": None,
+        "network": None,
         "ring_hours": None,
         "timezone": None,
         "help_in_quiet": True,
