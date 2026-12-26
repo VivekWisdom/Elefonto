@@ -44,6 +44,8 @@ class User:
     language: str = "en"  # of the screens, not of any call
     is_owner: bool = False
     auth_user_id: str | None = None  # set once they have signed in to keep their space
+    voice_reports: int = 0  # how often someone said that the voice was copied without permission
+    voice_reported_at: str | None = None
     network: str | None = None  # where a visitor opened it: `limits.network_of`, never an address
 
     @property
@@ -89,6 +91,8 @@ def _user(row: dict) -> User:
         row["language"],
         row["is_owner"],
         row["auth_user_id"],
+        row["voice_reports"],
+        row["voice_reported_at"],
         row["network"],
     )
 
@@ -130,7 +134,7 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
 
 USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
-    "network,voices(*)"
+    "voice_reports,voice_reported_at,network,voices(*)"
 )
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
 
@@ -341,6 +345,16 @@ async def save_voice(user: User, voice: Voice) -> None:
         params={"on_conflict": "user_id,style"},
         json=row,
     )
+
+
+async def count_voice_report(call: Call) -> bool:
+    """False if this call was counted before."""
+    params = {"id": f"eq.{call.id}", "voice_reported_at": "is.null", "select": "id"}
+    if not await _send("PATCH", "calls", params=params, json={"voice_reported_at": _now()}):
+        return False
+    row = {"voice_reports": call.user.voice_reports + 1, "voice_reported_at": _now()}
+    await _send("PATCH", "users", params={"id": f"eq.{call.user.id}"}, json=row)
+    return True
 
 
 async def forget_voice(voice_id: str) -> None:

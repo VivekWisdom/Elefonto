@@ -12,6 +12,7 @@ import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
 import { useLoad } from "@/lib/api";
 import type { Person } from "@/lib/people";
+import { AgreeToTerms } from "@/components/agree-to-terms";
 import { heading, hint, primary, title } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
 
@@ -45,6 +46,7 @@ export function Kept({ me, next }: StepProps) {
             {t.privacy}
           </Link>
         </p>
+        <AgreeToTerms />
       </div>
       <button type="button" onClick={next} className={primary}>
         {words.next}

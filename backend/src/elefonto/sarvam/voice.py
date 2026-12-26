@@ -21,7 +21,7 @@ from sarvamai.core.api_error import ApiError
 
 from .. import config
 from ..config import PRIVATE, app_name
-from ..core import decisions, lines
+from ..core import decisions, lines, own_voice
 from ..core.age import USUAL_PACE
 from ..core.language import Language, code
 from ..core.message import Message
@@ -44,8 +44,6 @@ CLIPS = PRIVATE / "clips"
 
 MIN_SECONDS, MAX_SECONDS = 5, 30  # of a voice to copy
 MIN_SAID_SECONDS = 1  # of something said to be written down
-# The languages a voice can be cloned from.
-CLONES = ["as", "bn", "en", "gu", "hi", "kn", "ml", "mr", "od", "pa", "ta", "te"]
 
 
 class Problem(StrEnum):
@@ -236,35 +234,35 @@ def check_recording(recording: bytes, shortest: float = MIN_SECONDS) -> None:
         )
 
 
-async def _hear(sarvam: AsyncSarvamAI, recording: bytes) -> tuple[str, str]:
-    """What was said, and the language Saaras heard it in."""
+async def hear_reading(sarvam: AsyncSarvamAI, recording: bytes, language: Language) -> str:
+    """Every word of it, also the ones that don't belong there. Keeps nothing."""
     response = await sarvam.speech_to_text.transcribe(
-        file=("recording.wav", recording, "audio/wav"), model="saaras:v4", language_code="unknown"
+        file=("recording.wav", recording, "audio/wav"),
+        model="saaras:v4",
+        mode="verbatim",
+        language_code=code(language),
     )
-    return (response.transcript or "").strip(), response.language_code or ""
+    return (response.transcript or "").strip()
 
 
-async def heard_consent(sarvam: AsyncSarvamAI, recording: bytes) -> bool:
-    """Whether they say it's their own voice and that they agree to clone it. Keeps nothing."""
-    said, _ = await _hear(sarvam, recording)
-    if not said:
+async def heard_consent(sarvam: AsyncSarvamAI, recording: bytes, script: own_voice.Script) -> bool:
+    """Whether they read the whole text and nothing else, and it still means yes: an added "not" is
+    only one more word."""
+    said = await hear_reading(sarvam, recording, script.language)
+    if not own_voice.read_aloud(said, script):
         return False
     state = {"assistant_said": "", "person_replied": said}
     found = await prism.ask_safely(10, sarvam, decisions.CONSENT, state)
     return decisions.agreed_to_clone(found)
 
 
-async def clone(sarvam: AsyncSarvamAI, recording: bytes, style: Style) -> str:
-    """Saves the voice at Sarvam and returns its ID."""
-    # They may say anything, in any language, and Sarvam needs to be told which.
-    _, spoken = await _hear(sarvam, recording)
-    if spoken.partition("-")[0] not in CLONES:
-        spoken = code(Language.HINDI)
+async def clone(sarvam: AsyncSarvamAI, recording: bytes, style: Style, language: Language) -> str:
+    """Saves the voice at Sarvam and returns its ID. Only for a recording that `heard_consent`."""
     try:
         made = await sarvam.voice_cloning.create_voice(
             file=("reference.wav", recording, "audio/wav"),
             name=f"{app_name()} {style}",
-            language=spoken,
+            language=code(language),
             request_options={"timeout_in_seconds": 60},
         )
     except ApiError as error:

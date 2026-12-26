@@ -7,7 +7,6 @@ import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { RecordStyle } from "@/components/record-style";
 import { remember, useWords } from "@/components/screens";
-import { VoiceConsent } from "@/components/voice-consent";
 import { api, explain, loadSound, useLoad } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
 import { leavePhoneApp } from "@/components/phone-app";
@@ -103,11 +102,11 @@ export function VoiceScreen() {
         </p>
       )}
 
-      {!me.consented ? (
-        <section className="flex flex-col gap-4">
-          <h2 className={heading}>{t.consentFirst}</h2>
-          <VoiceConsent onDone={reload} />
-        </section>
+      {me.voice_reported === "deleted" && (
+        <p className="border-l-4 border-danger pl-4 text-xl">{t.reported}</p>
+      )}
+      {me.voice_reported === "blocked" ? (
+        <p className="border-l-4 border-danger pl-4 text-xl">{t.blocked}</p>
       ) : (
         <section className="flex flex-col gap-2">
           <h2 className={heading}>{t.ways}</h2>

@@ -43,6 +43,8 @@ DEFAULTS = {
         "is_owner": False,
         "auth_user_id": None,
         "network": None,
+        "voice_reports": 0,
+        "voice_reported_at": None,
         "ring_hours": None,
         "timezone": None,
         "help_in_quiet": True,
@@ -85,6 +87,7 @@ DEFAULTS = {
         "direct_id": None,
         "rings_until": None,
         "answered_at": None,
+        "voice_reported_at": None,
     },
     "reminders": lambda: {"set_at": now()},
     "week_plans": lambda: {

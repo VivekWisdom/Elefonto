@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from sarvamai.core.api_error import ApiError
 
-from elefonto.core import lines
+from elefonto.core import lines, own_voice
 from elefonto.core.language import Language
 from elefonto.core.openings import Style, Voice
 from elefonto.sarvam import voice
@@ -44,7 +44,7 @@ class FakeSarvam:
         self.text_to_speech = SimpleNamespace(convert=self._bulbul)
 
     async def _hear(self, *, language_code, **_):
-        assert language_code == "unknown"
+        self.listened_in = language_code
         return self.hears
 
     async def _create(self, *, language, **_):
@@ -169,11 +169,27 @@ def test_a_clip_is_never_reused_in_another_language():
     assert len({clip.path for clip in clips}) == 2 * len(Language)
 
 
-@pytest.mark.parametrize(
-    ("heard", "told"), [("bn-IN", "bn-IN"), ("en-IN", "en-IN"), ("ur-IN", "hi-IN"), (None, "hi-IN")]
-)
-def test_a_voice_is_saved_with_the_language_it_was_recorded_in(heard, told):
+def test_a_voice_is_saved_with_the_language_that_was_read():
     sarvam = FakeSarvam(clone_works=True)
-    sarvam.hears.language_code = heard
-    assert asyncio.run(voice.clone(sarvam, wav(12), Style.WARM)) == "svc-new"
-    assert sarvam.created == [told]
+    assert asyncio.run(voice.clone(sarvam, wav(12), Style.WARM, Language.TAMIL)) == "svc-new"
+    assert sarvam.created == ["ta-IN"]
+
+
+@pytest.mark.parametrize(
+    ("said", "means_yes", "counts"),
+    [("all", True, True), ("all", False, False), ("all", None, False), ("half", True, False)],
+)
+def test_consent_needs_the_whole_text_and_a_yes(monkeypatch, said, means_yes, counts):
+    """Prism has the last word: one added "not" would still be nearly the same text."""
+    script = own_voice.new_script(ENGLISH)
+    sarvam = FakeSarvam(clone_works=True)
+    sarvam.hears.transcript = script.text if said == "all" else script.text[:60]
+
+    async def ask_safely(_seconds, _sarvam, questions, _state):
+        return (
+            means_yes if means_yes is None else {k: {"noul": float(means_yes)} for k in questions}
+        )
+
+    monkeypatch.setattr(voice.prism, "ask_safely", ask_safely)
+    assert asyncio.run(voice.heard_consent(sarvam, wav(14), script)) is counts
+    assert sarvam.listened_in == "en-IN"  # the language of the text, never a guess

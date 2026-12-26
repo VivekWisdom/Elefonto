@@ -56,12 +56,15 @@ export function SettingsScreen() {
         <Link href="/setup" className={secondary}>
           {t.setupAgain}
         </Link>
-        <p className="flex justify-center gap-8">
+        <p className="flex flex-wrap justify-center gap-x-8">
           <Link href="/how-it-works" className={`${quiet} flex items-center`}>
             {words.voice.howItWorks}
           </Link>
           <Link href="/privacy" className={`${quiet} flex items-center`}>
             {words.voice.privacy}
+          </Link>
+          <Link href="/terms" className={`${quiet} flex items-center`}>
+            {words.voice.terms}
           </Link>
         </p>
       </Fold>

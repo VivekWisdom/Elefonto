@@ -42,6 +42,7 @@ from ..core import (
     limits,
     month,
     openings,
+    own_voice,
     recap,
     reminders,
     thread,
@@ -96,6 +97,7 @@ app.include_router(ring_out.router)
 
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION, State.SHARING}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
+REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
 OWNER = "demo"
 COOKIE = "space"
 SIGN_IN_COOKIE = "sign_in"  # the proof key, only while the user is at Google
@@ -394,7 +396,7 @@ class Me(BaseModel):
     signed_in: bool
     name: str
     name_is_made_up: bool  # the one we gave them, so nobody is greeted by it
-    consented: bool
+    voice_reported: Literal["no", "deleted", "blocked"]  # said to be someone else's
     styles: list[StyleView]
     setup_step: SetupStep
     language: Language
@@ -687,6 +689,22 @@ async def decline(call_id: Host) -> None:
 async def stop_translating(call_id: UUID) -> None:
     """Either of the two can send the interpreter away. Like answering, it needs only the link."""
     await tell_the_ai(call_id, NO_TRANSLATION)
+
+
+@app.post("/api/calls/{call_id}/report-voice", status_code=204)
+async def report_voice(call_id: UUID, tasks: BackgroundTasks) -> None:
+    """Whoever got the link says that the voice was copied without permission. The copies go at
+    once, without asking who is right: the real owner of a voice only has to read the text again.
+    """
+    call = await store.find_call(call_id)
+    if call is None or datetime.now(UTC) - call.created_at > REPORT_LASTS:
+        raise HTTPException(404, "This link has expired")
+    if not call.user.voices:
+        return
+    await forget_voices(call.user)
+    await store.set_voice_consent(call.user.id, False)
+    if await store.count_voice_report(call):
+        tasks.add_task(faults.note, faults.Fault.VOICE)
 
 
 @app.get("/api/calls/{call_id}/recap")
@@ -1505,6 +1523,12 @@ async def forget_other_call(user: MyUser, call_id: UUID) -> None:
     await alerts.forget(user.id, call_id)
 
 
+def how_reported(user: store.User) -> str:
+    if user.voice_reports >= own_voice.REPORTS:
+        return "blocked"
+    return "deleted" if user.voice_reported_at and not user.voices else "no"
+
+
 @app.get("/api/me")
 async def me(user: MyUser) -> Me:
     recorded = {saved.style for saved in user.voices}
@@ -1522,7 +1546,7 @@ async def me(user: MyUser) -> Me:
         signed_in=user.auth_user_id is not None,
         name=user.name,
         name_is_made_up=is_made_up(user.name),
-        consented=user.voice_consent_at is not None,
+        voice_reported=how_reported(user),
         styles=styles,
         setup_step=user.setup_step,
         language=user.language,
@@ -1577,12 +1601,16 @@ async def set_language(user: store.User, language: Language) -> None:
         await store.change_person(person.id, language=language, name=name)
 
 
-async def forget_everything(user: store.User) -> None:
-    """Their cloned voices go first, at Sarvam."""
+async def forget_voices(user: store.User) -> None:
+    """At Sarvam first, so that a failure never hides one that still exists."""
     sarvam = voice.client()
     for saved in user.voices:
         await voice.forget(sarvam, saved.voice_id)
         await store.forget_voice(saved.voice_id)
+
+
+async def forget_everything(user: store.User) -> None:
+    await forget_voices(user)
     await circles.forget_sessions(user.id)
     if user.auth_user_id:
         await sign_in.forget_account(user.auth_user_id)
@@ -1597,27 +1625,45 @@ async def forget_me(user: MyUser, response: Response) -> None:
         response.delete_cookie(COOKIE)
 
 
-@app.post("/api/me/voice-consent", status_code=204)
-async def consent_to_clone(user: MyUser, clip: Recording, agreed: Literal["true"]) -> None:
-    """Needs both the ticked box and the spoken sentence."""
-    await allow(limits.Kind.LISTEN, user)
-    if not await voice.heard_consent(voice.client(), clip):
-        raise voice.BadRecording(
-            voice.Problem.NO_CONSENT, "We couldn't hear the full sentence. Please say it again."
-        )
-    await store.set_voice_consent(user.id, True)
+class ToRead(BaseModel):
+    text: str
+    ticket: str  # which words these are, sealed. It comes back with the recording
+
+
+@app.get("/api/me/voice-text")
+async def text_to_read(user: MyUser, language: Language) -> ToRead:
+    script = own_voice.new_script(language)
+    secret = os.environ["SUPABASE_SECRET_KEY"]
+    ticket = own_voice.ticket_for(script, user.id, datetime.now(UTC), secret)
+    return ToRead(text=script.text, ticket=ticket)
 
 
 @app.put("/api/me/voices/{style}", status_code=204)
-async def save_voice(user: MyUser, style: Style, clip: Recording) -> None:
-    if not user.voice_consent_at:
-        raise HTTPException(403, "Record your consent first")
-    await allow(limits.Kind.CLONE, user)
+async def save_voice(
+    user: MyUser, style: Style, clip: Recording, ticket: str, agreed: Literal["true"]
+) -> None:
+    """Needs the ticked box, and a recording in which they read that this is their own voice and
+    that they agree. The copy is made from that recording and no other."""
+    if user.voice_reports >= own_voice.REPORTS:
+        raise HTTPException(403, "voice_blocked")
+    not_heard = voice.BadRecording(
+        voice.Problem.NO_CONSENT, "We couldn't hear the whole text. Please read all of it again."
+    )
+    secret = os.environ["SUPABASE_SECRET_KEY"]
+    script = own_voice.script_of(ticket, user.id, datetime.now(UTC), secret)
+    if script is None:
+        raise not_heard  # they took too long, and the screen gets new words
+    await allow(limits.Kind.LISTEN, user)
     sarvam = voice.client()
-    voice_id = await voice.clone(sarvam, clip, style)
+    if not await voice.heard_consent(sarvam, clip, script):
+        raise not_heard
+    await allow(limits.Kind.CLONE, user)
+    voice_id = await voice.clone(sarvam, clip, style, script.language)
     old = next((saved for saved in user.voices if saved.style == style), None)
     try:
-        await store.save_voice(user, Voice(style, voice_id))
+        now_agreed = replace(user, voice_consent_at=datetime.now(UTC).isoformat())
+        await store.set_voice_consent(user.id, True)
+        await store.save_voice(now_agreed, Voice(style, voice_id))
         if old:
             await voice.forget(sarvam, old.voice_id)
     except Exception:

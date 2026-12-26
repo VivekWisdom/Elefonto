@@ -23,6 +23,7 @@ class Fault(StrEnum):
     RECAP = "recap"  # none could be written
     NOTIFICATION = "notification"  # a push service refused it or didn't answer
     SAVE = "save"  # the worker gave up on saving something
+    VOICE = "voice"  # not a failure: a copied voice was reported, and is deleted
 
 
 async def note(kind: Fault, times: int = 1) -> None:
