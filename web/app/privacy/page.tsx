@@ -133,7 +133,7 @@ const HANDLERS: [string, string, string][] = [
   ],
   [
     "Vercel",
-    "Runs this website, so what you type and record passes through it. Like any web host, it sees your internet address.",
+    "Runs this website, so what you type and record passes through it. Like any web host, it sees your internet address. When you open a private space without signing in, we keep a scrambled form of that address, so that one connection can’t use up everyone’s share of the day. It goes when you sign in, and otherwise in the daily clean-up: a day after each use, and with your space.",
     "https://vercel.com/legal/privacy-policy",
   ],
 ];

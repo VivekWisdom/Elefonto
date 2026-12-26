@@ -713,7 +713,7 @@ def visitors(client, monkeypatch, writes, sarvam):
     async def find_user(key):
         return kept["spaces"].get(key)
 
-    async def new_user(key, lasts=None):
+    async def new_user(key, lasts=None, network=None):
         ends = (datetime.now(UTC) + lasts).isoformat() if lasts else None
         kept["spaces"][key] = store.User(
             len(kept["spaces"]) + 1, "रोहन", expires_at=ends, is_owner=not lasts
@@ -723,7 +723,7 @@ def visitors(client, monkeypatch, writes, sarvam):
     async def add_samples(_user):
         pass
 
-    async def use(kind, _user):
+    async def use(kind, _user, _network=None):
         kept["used"].append(kind)
         return kept["refuse"]
 
@@ -860,7 +860,11 @@ def test_cleaning_up_deletes_expired_spaces_and_their_voices(visitors, sarvam, w
     async def forget_old():
         cleaned.append("alerts")
 
+    async def forget_old_networks():
+        cleaned.append("networks")
+
     monkeypatch.setattr(store, "forget_old_others", forget_old_others)
+    monkeypatch.setattr(store, "forget_old_networks", forget_old_networks)
     monkeypatch.setattr(module.alerts, "forget_old", forget_old)
 
     async def nothing_lost():
@@ -881,7 +885,7 @@ def test_cleaning_up_deletes_expired_spaces_and_their_voices(visitors, sarvam, w
     assert sarvam["forgotten"] == ["svc-warm"]
     assert visitors["invites_swept"]
     assert writes[-1] == ("forget_user", (1,), {})
-    assert sorted(cleaned) == ["alerts"] + ["calls from others"] * 3
+    assert sorted(cleaned) == ["alerts"] + ["calls from others"] * 3 + ["networks"]
     sarvam["forget_fails"] = True  # Sarvam is down: keep the space, so its voice isn't lost
     assert browser().get("/api/clean-up", headers=timer).json() == {"deleted": 0}
 

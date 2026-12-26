@@ -24,6 +24,7 @@ MEMORIES_KEPT_IN_MIND = 30
 KEPT_FOR_AI = 20  # the newest ones the user lets the AI bring up
 RECENT_CALLS = 10
 RANG_LATELY = timedelta(days=2)  # how long Today shows a call from someone on the user's list
+A_DAY = timedelta(days=1)  # that the daily limits look back
 OTHERS_KEPT = timedelta(days=30)  # calls from people who aren't on the user's list
 
 
@@ -43,6 +44,7 @@ class User:
     language: str = "en"  # of the screens, not of any call
     is_owner: bool = False
     auth_user_id: str | None = None  # set once they have signed in to keep their space
+    network: str | None = None  # where a visitor opened it: `limits.network_of`, never an address
 
     @property
     def is_visitor(self) -> bool:
@@ -87,6 +89,7 @@ def _user(row: dict) -> User:
         row["language"],
         row["is_owner"],
         row["auth_user_id"],
+        row["network"],
     )
 
 
@@ -127,7 +130,7 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
 
 USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
-    "voices(*)"
+    "network,voices(*)"
 )
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
 
@@ -161,8 +164,11 @@ async def find_signed_in(auth_user_id: UUID) -> User | None:
 
 
 async def keep_space(user: User, auth_user_id: UUID) -> None:
-    """It no longer ends. Its old cookie stops working, so only a sign-in opens it from now on."""
+    """It no longer ends. Its old cookie stops working, so only a sign-in opens it from now on.
+
+    Many people can share one connection, so someone with an account no longer counts for it."""
     values = {"auth_user_id": str(auth_user_id), "expires_at": None, "key": f"kept:{uuid4()}"}
+    values["network"] = None
     params = {"id": f"eq.{user.id}", "auth_user_id": "is.null", "is_owner": "is.false"}
     if not await _send("PATCH", "users", params=params, json=values):
         raise StoreError("the space was kept by someone else first")
@@ -182,12 +188,15 @@ async def forget_old_sessions() -> None:
     await _send("DELETE", "sessions", params={"expires_at": f"lte.{_now()}"})
 
 
-async def new_user(user_key: str, lasts: timedelta | None = None) -> User:
+async def new_user(
+    user_key: str, lasts: timedelta | None = None, network: str | None = None
+) -> User:
     """Safe to call twice at once. A visitor's space `lasts` a while; the owner's stays."""
     row = {"key": user_key, "name": demo_names()[0]}
     if lasts:
         row["name"] = VISITOR_NAMES[0]
         row["expires_at"] = (datetime.now(UTC) + lasts).isoformat()
+        row["network"] = network
     else:
         row["is_owner"] = True
     await _send(
@@ -260,29 +269,47 @@ async def add_samples(user: User) -> None:
 
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
-    since = (datetime.now(UTC) - timedelta(days=1)).isoformat()
-    params = {"kind": f"eq.{kind}", "created_at": f"gte.{since}", "select": "user_id"}
-    before = await _send("GET", "usage", params=params)
-    return limits.too_many(kind, sum(one["user_id"] == user.id for one in before), len(before))
+    return _refused(kind, await _used_today(kind), user.id, user.network)
 
 
-async def use(kind: limits.Kind, user: User | None) -> limits.TooMany | None:
-    """Count one use by a visitor, or say why not. Counting first means a burst can't slip by."""
-    row = {"kind": kind, "user_id": user and user.id}
+async def use(
+    kind: limits.Kind, user: User | None, network: str | None = None
+) -> limits.TooMany | None:
+    """Count one use by a visitor, or say why not. Counting first means a burst can't slip by.
+
+    `network` is for someone without a space yet. Otherwise the one that opened the space counts,
+    because it is the called person who answers, on a connection of their own.
+    """
+    network = user.network if user else network
+    row = {"kind": kind, "user_id": user and user.id, "network": network}
     mine = (await _send("POST", "usage", json=row))[0]["id"]
-    since = (datetime.now(UTC) - timedelta(days=1)).isoformat()
-    params = {
-        "kind": f"eq.{kind}",
-        "created_at": f"gte.{since}",
-        "id": f"lt.{mine}",
-        "select": "user_id",
-    }
-    before = await _send("GET", "usage", params=params)
-    by_me = sum(1 for one in before if user and one["user_id"] == user.id)
-    refused = limits.too_many(kind, by_me, len(before))
-    if refused:
+    before = await _used_today(kind, id=f"lt.{mine}")
+    if refused := _refused(kind, before, user and user.id, network):
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
+
+
+async def _used_today(kind: limits.Kind, **more: str) -> list[dict]:
+    since = (datetime.now(UTC) - A_DAY).isoformat()
+    params = {"kind": f"eq.{kind}", "created_at": f"gte.{since}", "select": "user_id,network"}
+    return await _send("GET", "usage", params=params | more)
+
+
+def _refused(
+    kind: limits.Kind, before: list[dict], user_id: int | None, network: str | None
+) -> limits.TooMany | None:
+    mine = sum(one["user_id"] == user_id for one in before) if user_id else 0
+    networks = sum(one["network"] == network for one in before) if network else 0
+    return limits.too_many(kind, mine, len(before), networks)
+
+
+async def forget_old_networks() -> None:
+    """The counts stay, but not which connection they came from."""
+    params = {
+        "network": "not.is.null",
+        "created_at": f"lt.{(datetime.now(UTC) - A_DAY).isoformat()}",
+    }
+    await _send("PATCH", "usage", params=params, json={"network": None})
 
 
 async def change_user(user_id: int, **values) -> None:

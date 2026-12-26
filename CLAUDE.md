@@ -122,6 +122,7 @@ Each rule needs an automated test.
 - `tests/world.py` has two accounts on a made-up database (`tests/fake_db.py`). Test there what each may see. A new column needs a default in `fake_db.py`.
 - `core/setup.py` lists the setup steps, and `STEPS` in `web/lib/people.ts` must match. A step only says where someone is. It never grants consent.
 - Anything that costs money for a visitor goes through `allow()` in the API, with its limit in `core/limits.py`. Usage rows outlive the visitor, so deleting a space doesn't reset the shared limit.
+- One internet connection gets at most a quarter of what all visitors share in a day (`for_a_network`), whatever it is used for, or opening new spaces would bring new calls. What counts is the connection that opened the space (`users.network`), because the called person answers on theirs. It is a keyed fingerprint (`network_of`), never the address: never store or log an address. Signing in clears it and ends this limit, because many people in India share one address. The key is `SUPABASE_SECRET_KEY`, so changing that one starts the day's count again.
 - A visitor at the daily call limit is told when making the link (`store.used_up`, which counts nothing). The call itself is counted when it is answered. On the called person's page only `busy` means "try again soon".
 - Sample chats (`core/samples.py`) are made up, and the app must always label them.
 - Relations are stored in lower case, because sentences and the AI's prompt use them. Capitalise only for display.

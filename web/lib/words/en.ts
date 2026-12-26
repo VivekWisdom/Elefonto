@@ -59,6 +59,8 @@ export const en = {
 
   limits: {
     visitor_limit: "You’ve reached today’s limit for this demo. Try again tomorrow.",
+    network_limit:
+      "Your internet connection has reached today’s limit for this demo. Sign in with Google to go on, or try again tomorrow.",
     everyone_limit: "This demo has reached its limit for today. Try again tomorrow.",
     busy: "All lines are busy right now. Try again in a few minutes.",
   },
