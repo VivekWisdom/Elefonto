@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { explain } from "@/lib/api";
+import { ApiError, explain } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
 import { type Recording, startRecording } from "@/lib/recorder";
 import { danger, hint, primary, quiet, secondary } from "@/lib/ui";
@@ -70,6 +70,8 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
       await onSave(blob);
     } catch (reason) {
       setError(explain(reason, t.record.didntSave, t));
+      // There are new words to read, so this clip can't be sent again.
+      if (reason instanceof ApiError && reason.code === "no_consent") setClip(null);
     } finally {
       setBusy(false);
     }

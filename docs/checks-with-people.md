@@ -1,6 +1,6 @@
 # Checks that need real people
 
-Part of M33. Code and made-up voices can't answer these. Nothing here has been done yet, except that calls in Hindi and English were heard by a fluent speaker.
+Part of M33. Code and made-up voices can't answer these. The user says that fluent speakers have checked all the languages (27 December), and that emergency alerts were tried on real phones, not thoroughly. Which of the boxes below that covers isn't written down. Real voices are still open.
 
 **Before you start, each time**
 

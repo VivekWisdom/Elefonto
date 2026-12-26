@@ -26,7 +26,7 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 | Model | Job |
 |---|---|
 | Instant Voice Cloning (beta) | The opening, and nothing else. One saved voice for each style: warm, neutral, happy, expressive, sad. |
-| Saaras v4 | Live speech to text, Hindi mixed with English. Also checks the spoken consent before a voice is cloned. |
+| Saaras v4 | Live speech to text, Hindi mixed with English. Also checks the text that someone reads aloud before their voice is copied. |
 | Prism | Reads every reply for "stop calling me", an emergency, "I'm busy" and more. Checks each note for privacy and truth. Scores mood. |
 | Sarvam 105B | The AI's side of the chat, the notes for the recap, and translation. |
 | Sarvam Translate | What the person said themselves in a recap, and live translation when 105B fails. |
@@ -61,7 +61,8 @@ Each of these has automated tests.
 - Private things are dropped before anything is saved. Mood reasons and suggested questions are built only from what is left.
 - Under 18, the AI companion never chats and no mood is noted. The app only connects the two people.
 - Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". The person is told, and can refuse.
-- You can clone a voice only after ticking a box and saying a consent sentence. Deleting a voice deletes it at Sarvam too.
+- You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.
+- Whoever got a call can report a copied voice. The copy is deleted at once.
 
 ## Run it
 
@@ -103,7 +104,7 @@ The wording and thresholds were tuned on these same sets, so expect lower number
 
 ## What doesn't work yet
 
-- Calls with a link are in the browser, in 11 languages. Your own screens are in the same 11, and a recap is translated into yours by an AI, which can get things wrong. No fluent speaker has checked the calls in any language but Hindi and English, or the screens in any but English. You send a link and they open it. Keep your page open, because that is where you join.
+- Calls with a link are in the browser, in 11 languages. Your own screens are in the same 11, and a recap is translated into yours by an AI, which can get things wrong. Fluent speakers have checked the languages, but not every text added since. You send a link and they open it. Keep your page open, because that is where you join.
 - Their phone rings by itself only with our app (`mobile/`). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.
 - The AI can also answer a real phone number when you can't pick up ([how](docs/phone-line.md)). So far only the maker of this app has one. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.
 - It hasn't been tested with many real people, noisy rooms or strong accents.

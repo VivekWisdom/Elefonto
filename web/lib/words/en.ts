@@ -298,14 +298,12 @@ export const en = {
     untilThen: "Until then, you can’t call them from here.",
   },
 
-  /** The sentences to say aloud are in `components/voice-consent.tsx`, one in each language. */
+  /** The text to read aloud comes from the API (`core/own_voice.py`), one in each language. */
   voiceConsent: {
     agree: "This is my own voice, and I agree to clone it. I won’t clone anyone else’s.",
-    sayOne: "Now say one of these aloud:",
-    record: "Record the sentence",
-    save: "Save my consent",
-    listening: "Listening…",
-    keepTime: "We keep the time you agreed, not this recording.",
+    read: "Now read all of this aloud:",
+    keepTime:
+      "We keep the time you agreed. The recording goes to Sarvam, which makes the copy from it.",
   },
 
   voice: {
@@ -315,7 +313,11 @@ export const en = {
     aboutCopy:
       "Your voice is copied by Sarvam. The copy is deleted with your space after three days, or sooner if you delete it here.",
     name: "Your name, as they know it",
-    consentFirst: "First, your consent",
+    /** After someone reported the copy. */
+    reported:
+      "Someone who got a call reported the copy of your voice, so it’s deleted. If the voice was yours, record it again.",
+    blocked:
+      "The copy of your voice was reported three times. This account can’t copy a voice any more. Calls open in an AI voice.",
     ways: "Ways to open a call",
     waysHint: "Record the ones you want. You choose one for each person, or just before a call.",
     /** `style` is one of `styles`, in lower case. */
@@ -333,6 +335,7 @@ export const en = {
     /** Both of these pages are in English. */
     howItWorks: "How it works",
     privacy: "Privacy",
+    terms: "Terms of use",
   },
 
   ring: {
@@ -591,7 +594,8 @@ export const en = {
     /** Why a recording can't be used. The keys come from the API. */
     unreadable: "That recording can’t be read. Please record it again.",
     length: "That recording is too short or too long. Please record it again.",
-    no_consent: "We couldn’t hear the full sentence. Please say it again.",
+    no_consent:
+      "We couldn’t hear the whole text, or heard something else too. Here are new words. Please read all of it again.",
     silent: "We couldn’t hear anything. Please try again.",
     refused: (reasons: string) => reasons,
   },
@@ -600,10 +604,10 @@ export const en = {
     warm: "Talk softly and kindly, as if you’re asking someone you love about their day.",
     neutral: "Talk in your everyday voice, as if you’re telling someone your plans for the week.",
     happy: "Smile while you talk, as if you’re sharing good news.",
-    expressive: "Tell a funny story with lots of feeling, the way you would at a family dinner.",
+    expressive: "Read with lots of feeling, the way you tell a funny story at a family dinner.",
     sad: "Talk slowly and gently, as if you’re telling someone how much you miss them.",
     anything:
-      "Say anything you like, in any language. Keep the same feeling throughout, in a quiet room.",
+      "The last three words are new each time, so nobody can use an old recording. Read in a quiet room, with the same feeling from start to end.",
     start: "Start recording",
     save: "Make my voice",
     saving: "Making your voice…",
@@ -650,6 +654,7 @@ export const en = {
     owner: "You can delete all of it at any time in My voice.",
     who: "You should be 18 or over to use this. Sarvam’s AI models listen, talk and write the notes. LiveKit carries the sound.",
     privacy: "More about privacy",
+    terms: "If you go on, you agree to the [terms of use].",
   },
   setupName: {
     title: "What do they call you?",
@@ -675,7 +680,6 @@ export const en = {
       "Calls now open in it, and it says nothing else. You can add happier or quieter versions in My voice, or delete it there.",
     player: "The opening in your voice",
     title: "Open calls in your own voice",
-    thanks: "Thank you. Now one recording, for a warm opening.",
     text: "Record about 14 seconds, and the app can open calls in a copy of your voice. If you skip this, calls open in an AI voice.",
     visitorCopy:
       "Sarvam makes and keeps the copy. It’s deleted with your space after three days, or when you delete it.",
@@ -907,6 +911,7 @@ export const en = {
       recap: "Recaps that couldn’t be written",
       notification: "Notifications that didn’t arrive",
       save: "Things that couldn’t be saved",
+      voice: "Copied voices that were reported",
     },
     broken: "Something in the app isn’t working. Open it to see what.",
   },

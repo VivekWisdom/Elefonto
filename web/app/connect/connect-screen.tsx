@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Adult } from "@/app/(app)/people/[id]/connection";
+import { AgreeToTerms } from "@/components/agree-to-terms";
 import { Choice } from "@/components/choice";
 import { GoogleSignIn } from "@/components/keep-space";
 import { LoadFailed } from "@/components/load-failed";
@@ -175,6 +176,7 @@ function Accept({ code, found, people }: Loaded & { found: Found }) {
       <button type="submit" disabled={busy || !adult} className={primary}>
         {busy ? words.oneMoment : t.agree}
       </button>
+      <AgreeToTerms />
       <Link href="/" className={secondary}>
         {words.ring.notNowButton}
       </Link>

@@ -51,7 +51,7 @@ This departs from the brief in one way: private items are not stored with a flag
 
 - **Today** suggests one person at most. The order is: an emergency in the last day, low on the last two calls, a better time they gave, a chat with the companion that the user hasn't followed up, then overdue. Once the two have talked, earlier calls no longer count.
 - **People** holds details, consent and past recaps. The user can't set what belongs to the person: consent needs a ticked box and is refused after a stop, and a mood note the person refused stays off.
-- **My voice** needs a ticked box and a spoken consent sentence, which Saaras writes down and Prism checks. Only the time is kept. Nothing checks that later recordings are the same speaker, because Sarvam has no speaker check that we found.
+- **My voice** needs a ticked box and a text read aloud, with three new words each time. Saaras writes it down, code compares it, and Prism checks that it means yes. The copy is made from that recording, because Sarvam has no speaker check that we found. Only the time is kept. Whoever got a call can report the copy, which deletes it.
 
 ### Opening styles
 
@@ -122,7 +122,7 @@ Shown the first time someone opens their space. It uses the private space from M
 | 2. What is kept | One screen before anything is typed: what is saved, for how long, how to delete it, adults only | **Added** |
 | 3. Your name | Typed, then played back as the call will say it | Asked for; hearing it is **added** |
 | 4. Microphone and sound | Says a few words and hears a sound, with help if the browser blocked the microphone | **Added** |
-| 5. Your voice | Tick the box, say the consent sentence, then one recording. Skipped: calls open in an AI voice | Asked for |
+| 5. Your voice | Tick the box, then read a short text aloud. Skipped: calls open in an AI voice | Asked for |
 | 6. Your people | From contacts (M6) or typed in, with relation, age, time zone and consent. Comes with a ready message for asking them | Asked for; the message is **added** |
 | 7. A practice call | With the practice person. The user plays both sides | Asked for |
 | 8. Ready | Where to find people, recaps and delete. The recap itself shows at the end of the practice call | **Added** |
@@ -224,7 +224,7 @@ Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Odia, for call
 
 - **The AI's voice changes.** The speaker used now exists only in Hindi, English and Bengali. The user should listen to the others.
 - **Odia** is `od-IN` in most Sarvam APIs and `or-IN` in live listening.
-- **Marked as new** until a fluent speaker has checked them. Nobody has yet.
+- **Marked as new** until a fluent speaker has checked them. Done, says the user on 27 December. The mark is still shown.
 - **Stay in English:** the landing and privacy pages.
 - **Not included:** Spanish, and the 12 languages Bulbul can't speak.
 
@@ -755,7 +755,7 @@ So understanding a reply is good, and the recap is the weakest part we measure. 
 2. **Alerts when something breaks:** a failed call, recap or notification tells the owner, as a count and a kind of error, never words. Today nobody would know.
 3. **Better recaps:** 95% clean on conversations that were not used for tuning, and test sets for the eight languages that have none. If a recap breaks off, try once more.
 4. **A stop always counts:** in one sentence with an emergency (lost today on calls from the app), and after a person is deleted and added again. That needs their number.
-5. **Fluent speakers** check the calls and screens, language by language. None has, except for calls in Hindi and English.
+5. **Fluent speakers** check the calls and screens, language by language. Done, says the user on 27 December. Texts added since then need a look.
 6. **Real voices:** older people, noise, speakerphone, strong accents. With people who agreed, and nothing kept. So far everything was measured with made-up voices in quiet.
 7. **How numbers sound** (M24).
 

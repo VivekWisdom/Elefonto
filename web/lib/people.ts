@@ -71,7 +71,8 @@ export type Me = {
   name: string;
   /** They still have the name we gave them, so it isn't theirs. */
   name_is_made_up: boolean;
-  consented: boolean;
+  /** Someone who got a call said the voice was copied without permission. */
+  voice_reported: "no" | "deleted" | "blocked";
   styles: Opening[];
   /** Of the screens. */
   language: Language;

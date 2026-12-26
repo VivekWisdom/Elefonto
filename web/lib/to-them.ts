@@ -32,6 +32,13 @@ type CallPage = {
   call112: string;
   /** After the AI has told them to call 112 and gone. It must not suggest that help is coming. */
   lineStaysOpen: string;
+  /** For a voice that was copied without permission. */
+  report: string;
+  reportAsk: string;
+  reportYes: string;
+  reportNo: string;
+  reported: string;
+  reportFailed: string;
 };
 
 export const CALL_PAGE: Record<CallLanguage, CallPage> = {
@@ -57,6 +64,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "अभी 112 पर फ़ोन कीजिए",
     call112: "112 पर फ़ोन करें",
     lineStaysOpen: "यह लाइन कुछ मिनट और खुली रहेगी। इंतज़ार मत कीजिए, अभी 112 पर फ़ोन कीजिए।",
+    report: "कॉपी की हुई आवाज़ की शिकायत करें",
+    reportAsk: "क्या किसी की आवाज़ बिना इजाज़त कॉपी की गई है? वह कॉपी अभी मिटा दी जाएगी, और आगे कोई कॉल उसमें शुरू नहीं होगी।",
+    reportYes: "हाँ, कॉपी मिटाएँ",
+    reportNo: "नहीं, वापस जाएँ",
+    reported: "धन्यवाद। कॉपी मिटा दी गई है।",
+    reportFailed: "यह नहीं हो पाया। दोबारा कोशिश कीजिए।",
   },
   en: {
     ready: "There’s a call for you",
@@ -80,6 +93,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "Call 112 now",
     call112: "Call 112",
     lineStaysOpen: "This line stays open for a few more minutes. Don’t wait: call 112 now.",
+    report: "Report a copied voice",
+    reportAsk: "Was someone’s voice copied without their permission? We’ll delete the copy now, so no more calls can open in it.",
+    reportYes: "Yes, delete the copy",
+    reportNo: "No, go back",
+    reported: "Thank you. The copy is deleted.",
+    reportFailed: "That didn’t work. Please try again.",
   },
   bn: {
     ready: "আপনার জন্য একটা কল আছে",
@@ -103,6 +122,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "এখনই 112 নম্বরে ফোন করুন",
     call112: "112 নম্বরে ফোন করুন",
     lineStaysOpen: "এই লাইনটা আরও কয়েক মিনিট খোলা থাকবে। অপেক্ষা করবেন না, এখনই 112 নম্বরে ফোন করুন।",
+    report: "কপি করা গলা নিয়ে অভিযোগ করুন",
+    reportAsk: "কারও গলা কি অনুমতি ছাড়া কপি করা হয়েছে? কপিটা এখনই মুছে দেওয়া হবে, আর কোনো কল ওই গলায় শুরু হবে না।",
+    reportYes: "হ্যাঁ, কপিটা মুছুন",
+    reportNo: "না, ফিরে যান",
+    reported: "ধন্যবাদ। কপিটা মুছে দেওয়া হয়েছে।",
+    reportFailed: "এটা হলো না। আবার চেষ্টা করুন।",
   },
   ta: {
     ready: "உங்களுக்கு ஒரு அழைப்பு இருக்கு",
@@ -126,6 +151,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "உடனே 112-க்கு போன் பண்ணுங்க",
     call112: "112-க்கு போன் பண்ணுங்க",
     lineStaysOpen: "இந்த லைன் இன்னும் சில நிமிஷம் திறந்திருக்கும். காத்திருக்காதீங்க, உடனே 112-க்கு போன் பண்ணுங்க.",
+    report: "நகல் எடுத்த குரலைப் பத்தி புகார் சொல்லுங்க",
+    reportAsk: "யாரோட குரலாவது அவங்க அனுமதி இல்லாம நகல் எடுக்கப்பட்டதா? அந்த நகல் இப்பவே நீக்கப்படும், இனிமே எந்த அழைப்பும் அதுல ஆரம்பிக்காது.",
+    reportYes: "ஆமா, நகலை நீக்குங்க",
+    reportNo: "இல்ல, திரும்பப் போங்க",
+    reported: "நன்றி. நகல் நீக்கப்பட்டது.",
+    reportFailed: "அது நடக்கல. மறுபடியும் முயற்சி பண்ணுங்க.",
   },
   te: {
     ready: "మీకు ఒక కాల్ ఉంది",
@@ -149,6 +180,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "వెంటనే 112 కి ఫోన్ చేయండి",
     call112: "112 కి ఫోన్ చేయండి",
     lineStaysOpen: "ఈ లైన్ ఇంకొన్ని నిమిషాలు తెరిచే ఉంటుంది. ఆగకండి, వెంటనే 112 కి ఫోన్ చేయండి.",
+    report: "కాపీ చేసిన గొంతు గురించి ఫిర్యాదు చేయండి",
+    reportAsk: "ఎవరి గొంతైనా వారి అనుమతి లేకుండా కాపీ చేశారా? ఆ కాపీని ఇప్పుడే తొలగిస్తాం, ఇక ఏ కాల్ కూడా అందులో మొదలవదు.",
+    reportYes: "అవును, కాపీని తొలగించండి",
+    reportNo: "వద్దు, వెనక్కి వెళ్ళండి",
+    reported: "ధన్యవాదాలు. కాపీని తొలగించాం.",
+    reportFailed: "అది కుదరలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.",
   },
   kn: {
     ready: "ನಿಮಗೆ ಒಂದು ಕರೆ ಇದೆ",
@@ -172,6 +209,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "ಈಗಲೇ 112 ಗೆ ಫೋನ್ ಮಾಡಿ",
     call112: "112 ಗೆ ಫೋನ್ ಮಾಡಿ",
     lineStaysOpen: "ಈ ಲೈನ್ ಇನ್ನೂ ಕೆಲವು ನಿಮಿಷ ತೆರೆದಿರುತ್ತದೆ. ಕಾಯಬೇಡಿ, ಈಗಲೇ 112 ಗೆ ಫೋನ್ ಮಾಡಿ.",
+    report: "ನಕಲು ಮಾಡಿದ ಧ್ವನಿಯ ಬಗ್ಗೆ ದೂರು ಕೊಡಿ",
+    reportAsk: "ಯಾರದ್ದಾದರೂ ಧ್ವನಿಯನ್ನು ಅವರ ಅನುಮತಿ ಇಲ್ಲದೆ ನಕಲು ಮಾಡಲಾಗಿದೆಯೇ? ಆ ನಕಲನ್ನು ಈಗಲೇ ಅಳಿಸುತ್ತೇವೆ, ಇನ್ನು ಯಾವ ಕರೆಯೂ ಅದರಲ್ಲಿ ಶುರುವಾಗುವುದಿಲ್ಲ.",
+    reportYes: "ಹೌದು, ನಕಲನ್ನು ಅಳಿಸಿ",
+    reportNo: "ಬೇಡ, ಹಿಂದೆ ಹೋಗಿ",
+    reported: "ಧನ್ಯವಾದ. ನಕಲನ್ನು ಅಳಿಸಲಾಗಿದೆ.",
+    reportFailed: "ಅದು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   },
   ml: {
     ready: "നിങ്ങൾക്ക് ഒരു കോൾ ഉണ്ട്",
@@ -195,6 +238,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "ഇപ്പോൾത്തന്നെ 112-ലേക്ക് വിളിക്കൂ",
     call112: "112-ലേക്ക് വിളിക്കൂ",
     lineStaysOpen: "ഈ ലൈൻ കുറച്ചു മിനിറ്റ് കൂടി തുറന്നിരിക്കും. കാത്തിരിക്കരുത്, ഇപ്പോൾത്തന്നെ 112-ലേക്ക് വിളിക്കൂ.",
+    report: "പകർത്തിയ ശബ്ദത്തെക്കുറിച്ച് പരാതി പറയൂ",
+    reportAsk: "ആരുടെയെങ്കിലും ശബ്ദം അവരുടെ അനുവാദമില്ലാതെ പകർത്തിയോ? ആ പകർപ്പ് ഇപ്പോൾ തന്നെ മായ്ക്കും, ഇനി ഒരു കോളും അതിൽ തുടങ്ങില്ല.",
+    reportYes: "അതെ, പകർപ്പ് മായ്ക്കൂ",
+    reportNo: "വേണ്ട, തിരികെ പോകൂ",
+    reported: "നന്ദി. പകർപ്പ് മായ്ച്ചു.",
+    reportFailed: "അതു നടന്നില്ല. ദയവായി വീണ്ടും ശ്രമിക്കൂ.",
   },
   mr: {
     ready: "तुमच्यासाठी एक कॉल आहे",
@@ -218,6 +267,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "आत्ताच 112 वर फोन करा",
     call112: "112 वर फोन करा",
     lineStaysOpen: "ही लाईन अजून काही मिनिटं चालू राहील. थांबू नका, आत्ताच 112 वर फोन करा.",
+    report: "कॉपी केलेल्या आवाजाबद्दल तक्रार करा",
+    reportAsk: "कोणाचा आवाज त्यांच्या परवानगीशिवाय कॉपी केला आहे का? ती कॉपी आत्ताच पुसली जाईल, आणि पुढे कोणताही कॉल त्या आवाजात सुरू होणार नाही.",
+    reportYes: "हो, कॉपी पुसा",
+    reportNo: "नको, मागे जा",
+    reported: "धन्यवाद. कॉपी पुसली आहे.",
+    reportFailed: "ते झालं नाही. कृपया पुन्हा प्रयत्न करा.",
   },
   gu: {
     ready: "તમારા માટે એક કૉલ છે",
@@ -241,6 +296,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "હમણાં જ 112 પર ફોન કરો",
     call112: "112 પર ફોન કરો",
     lineStaysOpen: "આ લાઇન હજી થોડી મિનિટ ખુલ્લી રહેશે. રાહ ન જુઓ, હમણાં જ 112 પર ફોન કરો.",
+    report: "કૉપી કરેલા અવાજની ફરિયાદ કરો",
+    reportAsk: "શું કોઈનો અવાજ એમની પરવાનગી વિના કૉપી કરાયો છે? એ કૉપી હમણાં જ કાઢી નખાશે, અને હવે કોઈ કૉલ એમાં શરૂ નહીં થાય.",
+    reportYes: "હા, કૉપી કાઢી નાખો",
+    reportNo: "ના, પાછા જાઓ",
+    reported: "આભાર. કૉપી કાઢી નાખી છે.",
+    reportFailed: "એ થયું નહીં. કૃપા કરીને ફરી પ્રયત્ન કરો.",
   },
   pa: {
     ready: "ਤੁਹਾਡੇ ਲਈ ਇੱਕ ਕਾਲ ਹੈ",
@@ -264,6 +325,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "ਹੁਣੇ 112 ਉੱਤੇ ਫ਼ੋਨ ਕਰੋ",
     call112: "112 ਉੱਤੇ ਫ਼ੋਨ ਕਰੋ",
     lineStaysOpen: "ਇਹ ਲਾਈਨ ਕੁਝ ਮਿੰਟ ਹੋਰ ਖੁੱਲ੍ਹੀ ਰਹੇਗੀ। ਉਡੀਕ ਨਾ ਕਰੋ, ਹੁਣੇ 112 ਉੱਤੇ ਫ਼ੋਨ ਕਰੋ।",
+    report: "ਕਾਪੀ ਕੀਤੀ ਆਵਾਜ਼ ਦੀ ਸ਼ਿਕਾਇਤ ਕਰੋ",
+    reportAsk: "ਕੀ ਕਿਸੇ ਦੀ ਆਵਾਜ਼ ਬਿਨਾਂ ਇਜਾਜ਼ਤ ਕਾਪੀ ਕੀਤੀ ਗਈ ਹੈ? ਉਹ ਕਾਪੀ ਹੁਣੇ ਮਿਟਾ ਦਿੱਤੀ ਜਾਵੇਗੀ, ਅਤੇ ਅੱਗੇ ਕੋਈ ਕਾਲ ਉਸ ਵਿੱਚ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋਵੇਗੀ।",
+    reportYes: "ਹਾਂ, ਕਾਪੀ ਮਿਟਾਓ",
+    reportNo: "ਨਹੀਂ, ਵਾਪਸ ਜਾਓ",
+    reported: "ਧੰਨਵਾਦ। ਕਾਪੀ ਮਿਟਾ ਦਿੱਤੀ ਗਈ ਹੈ।",
+    reportFailed: "ਇਹ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   },
   od: {
     ready: "ଆପଣଙ୍କ ପାଇଁ ଗୋଟିଏ କଲ୍ ଅଛି",
@@ -287,6 +354,12 @@ export const CALL_PAGE: Record<CallLanguage, CallPage> = {
     callNow112: "ଏବେ ହିଁ 112 କୁ ଫୋନ୍ କରନ୍ତୁ",
     call112: "112 କୁ ଫୋନ୍ କରନ୍ତୁ",
     lineStaysOpen: "ଏହି ଲାଇନ ଆଉ କିଛି ମିନିଟ୍ ଖୋଲା ରହିବ। ଅପେକ୍ଷା କରନ୍ତୁ ନାହିଁ, ଏବେ ହିଁ 112 କୁ ଫୋନ୍ କରନ୍ତୁ।",
+    report: "କପି ହୋଇଥିବା ସ୍ୱର ବିଷୟରେ ଅଭିଯୋଗ କରନ୍ତୁ",
+    reportAsk: "କାହାର ସ୍ୱର ବିନା ଅନୁମତିରେ କପି ହୋଇଛି କି? ସେହି କପି ଏବେ ହିଁ ଲିଭାଯିବ, ଆଉ କୌଣସି କଲ୍ ସେଥିରେ ଆରମ୍ଭ ହେବ ନାହିଁ।",
+    reportYes: "ହଁ, କପି ଲିଭାନ୍ତୁ",
+    reportNo: "ନା, ଫେରିଯାଆନ୍ତୁ",
+    reported: "ଧନ୍ୟବାଦ। କପି ଲିଭାଯାଇଛି।",
+    reportFailed: "ତାହା ହେଲା ନାହିଁ। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
   },
 };
 

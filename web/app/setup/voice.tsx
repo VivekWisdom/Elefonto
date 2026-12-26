@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { RecordStyle } from "@/components/record-style";
 import { useWords } from "@/components/screens";
-import { VoiceConsent } from "@/components/voice-consent";
 import { explain, loadSound, useLoad } from "@/lib/api";
 import type { Person } from "@/lib/people";
 import { hint, primary, secondary, title } from "@/lib/ui";
@@ -58,15 +57,12 @@ export function Voice({ me, reload, next }: StepProps) {
   return (
     <div className="flex flex-1 flex-col gap-6">
       <h1 className={title}>{t.title}</h1>
-      {me.consented ? (
-        <>
-          <p className="text-xl">{t.thanks}</p>
-          <RecordStyle style="warm" onDone={reload} />
-        </>
+      {me.voice_reported === "blocked" ? (
+        <p className="text-xl">{words.voice.blocked}</p>
       ) : (
         <>
           <p className="text-xl">{t.text}</p>
-          <VoiceConsent onDone={reload} />
+          <RecordStyle style="warm" onDone={reload} />
           <p className={hint}>{me.is_visitor ? t.visitorCopy : t.ownerCopy}</p>
         </>
       )}

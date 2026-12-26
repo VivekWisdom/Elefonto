@@ -592,10 +592,12 @@ def sarvam(monkeypatch):
     """What happens to voices at Sarvam."""
     done = {"cloned": [], "forgotten": [], "hears_consent": True, "forget_fails": False}
 
-    async def heard_consent(_sarvam, _clip):
+    async def heard_consent(_sarvam, _clip, script):
+        done["read"] = script.text
         return done["hears_consent"]
 
-    async def clone(_sarvam, _clip, style):
+    async def clone(_sarvam, _clip, style, language):
+        done["language"] = language
         done["cloned"].append(style)
         return "svc-new"
 
@@ -623,29 +625,53 @@ def with_voices(*styles):
     return store.User(1, "रोहन", voices, AGREED, is_owner=True)
 
 
-def test_no_voice_is_cloned_without_consent(client, sarvam, writes):
-    assert client.put("/api/me/voices/warm", content=wav(12)).status_code == 403
+def saving(client, style="warm", language="hi", agreed="true"):
+    """Where a recording of the text goes, once it has been shown."""
+    ticket = client.get(f"/api/me/voice-text?language={language}").json()["ticket"]
+    return f"/api/me/voices/{style}?agreed={agreed}&ticket={ticket}"
+
+
+def test_no_voice_is_copied_without_the_box_and_the_text(client, sarvam, writes):
+    path = "/api/me/voices/warm"
+    assert client.put(path, content=wav(12)).status_code == 422
+    assert client.put(f"{path}?agreed=true", content=wav(12)).status_code == 422
+    assert client.put(saving(client, agreed="false"), content=wav(12)).status_code == 422
+    made_up = client.put(f"{path}?agreed=true&ticket=hi.1-2-3.9999999999.abc", content=wav(12))
+    assert (made_up.status_code, made_up.json()["code"]) == (422, "no_consent")
+    sarvam["hears_consent"] = False
+    unheard = client.put(saving(client), content=wav(12))
+    assert (unheard.status_code, unheard.json()["code"]) == (422, "no_consent")
+    assert writes == [] and sarvam["cloned"] == []
+
+
+def test_the_copy_is_made_from_the_recording_of_the_text_they_were_shown(client, sarvam, writes):
+    shown = client.get("/api/me/voice-text?language=ta").json()
+    path = f"/api/me/voices/warm?agreed=true&ticket={shown['ticket']}"
+    assert client.put(path, content=wav(12)).status_code == 204
+    assert (sarvam["read"], sarvam["language"]) == (shown["text"], "ta")
+    assert [name for name, *_ in writes] == ["set_voice_consent", "save_voice"]
+    assert writes[1][1][0].voice_consent_at  # saved with the voice
+
+
+def test_after_three_reports_no_voice_can_be_copied(client, database, sarvam, writes):
+    database["user"] = replace(with_voices(), voice_reports=3, voice_reported_at=AGREED)
+    assert client.get("/api/me").json()["voice_reported"] == "blocked"
+    refused = client.put(saving(client), content=wav(12))
+    assert (refused.status_code, refused.json()["detail"]) == (403, "voice_blocked")
     assert sarvam["cloned"] == []
 
 
-def test_consent_needs_the_box_and_the_spoken_sentence(client, sarvam, writes):
-    path = "/api/me/voice-consent"
-    assert client.post(path, content=wav(6)).status_code == 422
-    assert client.post(f"{path}?agreed=false", content=wav(6)).status_code == 422
-    sarvam["hears_consent"] = False
-    unheard = client.post(f"{path}?agreed=true", content=wav(6))
-    assert unheard.status_code == 422
-    assert unheard.json()["code"] == "no_consent"
-    assert writes == []
-    sarvam["hears_consent"] = True
-    assert client.post(f"{path}?agreed=true", content=wav(6)).status_code == 204
-    assert writes == [("set_voice_consent", (1, True), {})]
+def test_the_user_is_told_that_a_voice_was_deleted_until_there_is_a_new_one(client, database):
+    database["user"] = replace(with_voices(), voice_reports=1, voice_reported_at=AGREED)
+    assert client.get("/api/me").json()["voice_reported"] == "deleted"
+    database["user"] = replace(with_voices(Style.WARM), voice_reports=1, voice_reported_at=AGREED)
+    assert client.get("/api/me").json()["voice_reported"] == "no"
 
 
 def test_a_recording_that_cannot_be_used_says_why_in_words_and_as_a_code(
     client, database, sarvam, writes, monkeypatch
 ):
-    path = "/api/me/voices/warm"
+    path = saving(client)
     database["user"] = with_voices()
     for clip, code in [(b"not audio", "unreadable"), (wav(2), "length")]:
         found = client.put(path, content=clip)
@@ -664,15 +690,15 @@ def test_a_recording_that_cannot_be_used_says_why_in_words_and_as_a_code(
 
 def test_recording_a_style_again_deletes_the_old_voice(client, database, sarvam, writes):
     database["user"] = with_voices(Style.WARM)
-    assert client.put("/api/me/voices/warm", content=wav(12)).status_code == 204
+    assert client.put(saving(client), content=wav(12)).status_code == 204
     assert sarvam["forgotten"] == ["svc-warm"]
-    assert [name for name, *_ in writes] == ["save_voice"]
+    assert [name for name, *_ in writes] == ["set_voice_consent", "save_voice"]
 
 
 def test_if_the_old_voice_cannot_be_deleted_it_is_kept(client, database, sarvam, writes):
     database["user"] = with_voices(Style.WARM)
     sarvam["forget_fails"] = True
-    assert client.put("/api/me/voices/warm", content=wav(12)).status_code == 502
+    assert client.put(saving(client), content=wav(12)).status_code == 502
     assert sarvam["forgotten"] == ["svc-new"]
     assert writes[-1][1][1].voice_id == "svc-warm"
 
@@ -913,7 +939,7 @@ def test_skipping_setup_gives_no_permission(client, sarvam, monkeypatch):
     assert client.put("/api/me/setup", json={"step": "done"}).status_code == 204
     assert saved == [(1, SetupStep.DONE, False)]
     assert client.put("/api/me/setup", json={"step": "admin"}).status_code == 422
-    assert client.put("/api/me/voices/warm", content=wav(12)).status_code == 403
+    assert client.put("/api/me/voices/warm", content=wav(12)).status_code == 422
 
 
 def test_hearing_your_name_never_uses_the_cloned_voice(client, database, monkeypatch, tmp_path):

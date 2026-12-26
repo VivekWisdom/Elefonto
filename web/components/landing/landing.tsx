@@ -174,9 +174,14 @@ export function Landing({ inside }: { inside?: boolean }) {
 
       <footer className={`${wide} flex flex-wrap items-center justify-between gap-x-8 border-t border-foreground/15 py-6`}>
         <p className={hint}>Built for the Sarvam Year-End Hackathon.</p>
-        <Link href="/privacy" className={`${quiet} flex items-center`}>
-          Privacy
-        </Link>
+        <span className="flex gap-x-8">
+          <Link href="/terms" className={`${quiet} flex items-center`}>
+            Terms
+          </Link>
+          <Link href="/privacy" className={`${quiet} flex items-center`}>
+            Privacy
+          </Link>
+        </span>
       </footer>
     </main>
   );

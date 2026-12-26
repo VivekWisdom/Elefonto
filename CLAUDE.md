@@ -22,6 +22,7 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 | The agent for changes to the week's plan | `uv run --project backend scripts/plan_agent.py try --pretend` calls nothing, `look` only reads. `make`, `tidy`, `compare` and `try --half tune` change something at Sarvam or cost credits, so ask first |
 | Make the film again | `scripts/video/record.py <folder>`, `narrate.py <folder>`, `edit.py <folder>`, each with `uv run --project backend --with playwright` (needs the local stack; costs a few Sarvam calls) |
 | Check spoken reminders in 11 languages | `uv run --project backend scripts/eval_dictate.py` |
+| Check the text read aloud before a voice is copied | `uv run --project backend scripts/eval_own_voice.py` (`--language ta` for one; makes new spoken lines, so run it seldom) |
 | Check which photographed papers are refused | `uv run --project backend scripts/eval_letter.py` |
 | Score translated recaps | `uv run --project backend scripts/eval_translation.py` (`--show ta` prints the lines; same limit) |
 | Check times and amounts in live translation | `uv run --project backend scripts/eval_numbers.py` (`--language ta --show` for one; same limit) |
@@ -34,7 +35,8 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 
 - Every call starts with the spoken AI disclosure. It is a fixed template that no model can rewrite or skip.
 - The cloned voice speaks only the opening and messages the user approved after hearing them. Never open conversation.
-- Users clone only their own voice, after a recorded consent sentence and a ticked box. Store the time.
+- Users copy only their own voice: a ticked box, then a text read aloud with three new words (`core/own_voice.py`). The copy is made from that same recording, never from another. Store the time.
+- Anyone with the link of a call can report the copied voice, and it is deleted at once.
 - Never call anyone without recorded consent. "Stop calling me" blocks all later calls.
 - Asked whether it is the user, or "Are you a real person?", the AI always says it is an AI.
 - No medical, legal or financial advice. Emergency: say to call 112, end the chat, alert the user at once.
@@ -86,7 +88,7 @@ Each rule needs an automated test.
 - The user's screen language is on Settings, in setup and by "Try it". Each person's call language is separate. Before setup is done, choosing a screen language also moves the practice call to it.
 - Everything the called person reads is in `web/lib/to-them.ts`, in the language of their calls, never the language of the user's screens.
 - `core/openings.py` holds every opening. The voice and wording go together: one recording per style. All of them disclose the AI right after the greeting and end with the same question.
-- A voice is saved only after consent (ticked box and spoken sentence). Delete it at Sarvam before its row, so that a failure never hides a voice that still exists.
+- A voice is saved only after consent (ticked box and the text read aloud). The text that is shown and its words come back sealed in a ticket, so nothing is stored for it. Delete it at Sarvam before its row, so that a failure never hides a voice that still exists.
 - The person's own decisions (consent, stop, `mood_refused_at`) can't be set through `PersonEdit`. Consent is refused after a stop.
 - `core/reminders.py` works out the calendar. A reminder never calls anyone, and someone who said stop is never in it. Its day and time are on the user's clock. A talk after it was made settles it. The API gives only the next day of a repeated one, and `isOn` in `web/lib/calendar.ts` works out the rest.
 - "Same time next week?" (`our-time.tsx`, `same_time_next_week`) shows after a call in which the two really talked, never after a chat with the AI, for the practice person or beside a repeated reminder. It makes an ordinary weekly reminder. Only `usual` times decide what suits them, on their clock. The offer keeps the hour if it can, and starts once they are back.

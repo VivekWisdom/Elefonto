@@ -35,7 +35,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "Your voice, if you record it",
-    "The copy is saved at Sarvam. We keep its ID and the time you agreed.",
+    "The copy is saved at Sarvam. We keep its ID and the time you agreed. Someone who got a call from you can report the copy. Then it’s deleted, and we keep when that was and how often it happened.",
   ],
   [
     "If you send a message in your voice",
@@ -159,10 +159,53 @@ export default function PrivacyPage() {
         </Link>
         <h1 className="text-5xl leading-none font-semibold tracking-tight md:text-7xl">Privacy</h1>
         <p className="text-2xl">
-          This is a hackathon project for adults. It isn’t a safety service. Please don’t use real
-          names or private matters while you try it.
+          What {app.name} keeps about you and the people you call, who else handles it, and how to
+          delete it.
         </p>
+        <p>
+          The most important first: the AI runs at Sarvam, an Indian company, and it may keep what is
+          said to the AI with no end date. So leave out what must never be kept, such as health
+          details, passwords and bank matters. If you’re only looking around, use made-up names. The
+          app is for adults and isn’t an emergency service. What you agree to is in the{" "}
+          <Link href="/terms" className={link}>
+            terms of use
+          </Link>
+          .
+        </p>
+        <p className="text-muted">Last changed on 27 December 2026.</p>
       </header>
+
+      <Section title="If someone calls you with it">
+        <p>
+          You don’t need an account, and you didn’t choose this app. So this part is for you.
+        </p>
+        <ul className="flex list-disc flex-col gap-3 pl-6">
+          <li>
+            Someone you know added your name and a few details, and noted that you agreed to calls. In
+            the phone app, you agree yourself.
+          </li>
+          <li>
+            When you two talk, nobody listens, unless one of you asked the AI to translate. When you
+            talk to the AI, that person gets short notes and, if you’re an adult, how you seemed. No
+            recording and no transcript, except on the phone number that the AI answers, as described
+            below.
+          </li>
+          <li>
+            On a call, you can ask the AI to keep something private, or say that your mood isn’t to
+            be passed on. If you say “stop calling me”, the app doesn’t call you again.
+          </li>
+          <li>
+            If the voice in the call was copied without permission, open the call’s link again within
+            a week and press “Report a copied voice”. The copy is deleted at once. The phone app
+            doesn’t have that button yet.
+          </li>
+          <li>
+            To see, correct or delete what is kept about you, ask the person who added you. They see
+            most notes about you and can delete you with all of them. There is no page yet where you can do that
+            yourself.
+          </li>
+        </ul>
+      </Section>
 
       <Section title="What is kept">
         <dl className="flex flex-col gap-5">
@@ -237,11 +280,6 @@ export default function PrivacyPage() {
           until your space goes. If you add someone with the same number again, the app still won’t
           call them.
           If you delete your account, everyone you were connected with is disconnected from you.
-        </p>
-        <p>
-          If this app called you, the person who added you can delete you. On a call, you can say
-          “stop calling me”, ask the AI to keep something private, or say you don’t want your mood
-          passed on.
         </p>
       </Section>
     </main>

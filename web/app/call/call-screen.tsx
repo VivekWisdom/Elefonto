@@ -8,6 +8,7 @@ import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { CALL_PAGE } from "@/lib/to-them";
+import { ReportVoice } from "./report-voice";
 import { secondary } from "@/lib/ui";
 
 type Phase =
@@ -157,6 +158,9 @@ export function CallScreen({ language }: { language: CallLanguage }) {
             {inCall ? words.hangUp : phase === "ready" ? words.talk : words.talkAgain}
           </button>
         )
+      )}
+      {!inCall && !emergency && (
+        <ReportVoice words={words} />
       )}
     </main>
   );
