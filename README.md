@@ -8,6 +8,16 @@ Built for the Sarvam Year-End Hackathon, "Call Family More" track.
 
 **Try it:** https://www.elefonto.com. You don't need to sign in: your space is private to your browser and is deleted after three days. Sign in with Google to keep it and open it on your other devices. A practice person is included, so you can play both sides.
 
+**Watch the film:** https://www.elefonto.com/how-it-works.mp4 (2 min 23 s).
+
+<p>
+  <img src="docs/screens/today.jpg" width="200" alt="Today: Call Mammi, it's been 6 days.">
+  <img src="docs/screens/call.jpg" width="200" alt="A call: Mammi is free now. Join? 22 seconds left.">
+  <img src="docs/screens/recap.jpg" width="200" alt="A recap: her mood, that she made carrot halwa, what to ask next time and a good time to call.">
+</p>
+
+Real screens of the app, with made-up people: Today, a call that waits for you to join, and a recap.
+
 ## A call, step by step
 
 1. You send the person a link, by WhatsApp or any other app. They open it in a browser, with nothing to install, and hear an opening **in a copy of your voice**. It says straight away that it's an AI.
@@ -21,11 +31,11 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 
 "Who calls whom this week" shares the calls out in a family or among friends, so that they don't all fall on Sunday. Plain code makes the plan from when everyone is free. Once you choose it, your own calls become reminders, and the others' turns show in your calendar in a lighter style. The app contacts nobody in it, and never says whether someone else's call took place.
 
-## What each Sarvam model does
+## What each Sarvam product does
 
-| Model | Job |
+| Product | Job |
 |---|---|
-| Instant Voice Cloning (beta) | The opening, and nothing else. One saved voice for each style: warm, neutral, happy, expressive, sad. |
+| Instant Voice Cloning (beta), part of Sarvam Content Studio and used through its API | The opening, and nothing else. One saved voice for each style: warm, neutral, happy, expressive, sad. |
 | Saaras v4 | Live speech to text, Hindi mixed with English. Also checks the text that someone reads aloud before their voice is copied. |
 | Prism | Reads every reply for "stop calling me", an emergency, "I'm busy" and more. Checks each note for privacy and truth. Scores mood. |
 | Sarvam 105B | The AI's side of the chat, the notes for the recap, and translation. It can also write the question before a call, from recaps (switched off for now). |
@@ -34,6 +44,7 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 | Sarvam Dictate | Writes down a reminder, a moment or what you tell the elephant to do, and fills in the form. Nothing is saved until you check it. |
 | Document AI | Reads a photographed letter or recipe from home. You correct the text, and the photo isn't saved. |
 | Cowork (Managed Agents), an agent on Sarvam 105B | Turns a change to the week plan, such as "Kavya is travelling till Thursday", into changes from a fixed list. It sees labels instead of the group's names. Our code checks each change and makes the plan. |
+| Voice Agents | Answers a real phone number when the user can't pick up, says that it's an AI, and takes a message. Our code then checks the call and turns it into notes for the user ([how](docs/phone-line.md)). It works only for the maker's phone so far. |
 | DeepSeek V4.1 Flash, an open model on Sarvam's Token Factory | Picks the moments for "This month" and gives them a title. |
 
 Every model runs on Sarvam. The open model gets only lines you can already see, and chooses them by number, so it can't make up a memory. Prism checks its title.
