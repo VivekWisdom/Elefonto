@@ -49,7 +49,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you share calls out in a week plan",
-    "For each other person who makes calls, a first name, a time zone and when they’re usually free. Your own free times, the group’s name, who of your people is in it, a club’s training and match times, the changes you make, such as who is away until when, and the plan. When you use a plan, your own calls become reminders and the others’ calls show in your calendar. We contact none of them. A plan goes in the daily clean-up once it’s old, and the group stays until you delete it.",
+    "The group’s name and what you write about it, who of your people is in it, which of them make calls too and when they’re usually free. Your own free times are the hours in your Settings. Then a club’s training and match times, the changes you make, such as who is away until when, and the plan. When you use a plan, your own calls become reminders and the others’ calls show in your calendar. We contact none of them. A plan goes in the daily clean-up once it’s old, and the group stays until you delete it.",
   ],
   [
     "If someone you call uses the phone app",

@@ -56,6 +56,21 @@ class World:
         row = {"user_id": self.user(client)["id"], "name": name} | values
         return self.db._add("people", row, "", {})
 
+    def own_hours(self, client: TestClient, start: str, end: str, zone="Asia/Kolkata") -> None:
+        """Chosen in Settings, the same on every day."""
+        days = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+        hours = {day: {"from": start, "to": end} for day in days}
+        answer = client.put("/api/me/hours", json={"hours": hours, "timezone": zone})
+        assert answer.status_code == 204, answer.text
+
+    def typed_callers(self, circle_id: int, *names: str, free: list) -> None:
+        """As groups were saved while the names of callers were typed in."""
+        row = next(one for one in self.db.rows("circles") if one["id"] == circle_id)
+        row["callers"] += [
+            {"key": f"c{n}", "name": name, "timezone": "Asia/Kolkata", "free": free}
+            for n, name in enumerate(names, 1)
+        ]
+
     def phone(self, client: TestClient, push_token: str = ANDROID) -> dict[str, str]:
         """Their own phone. Returns what it sends to show who it is."""
         answer = client.put("/api/me/phone", json={"platform": "android", "push_token": push_token})

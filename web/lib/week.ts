@@ -3,16 +3,19 @@ import type { Usual } from "./times.ts";
 import { clockText, dateText, NO_TIMES, problemWith } from "./times.ts";
 import type { Words } from "./words";
 
-export type Caller = { key?: string; name: string; timezone: string; free: Usual };
+/** `person_id` is null for a name that was typed before callers came from People. It can only stay or
+ * go. */
+export type Caller = { key?: string; person_id: number | null; name: string; free: Usual };
 export type Kind = "family" | "friends" | "club";
 export type Circle = {
   id: number;
   kind: Kind;
   name: string;
-  /** The user's own free times. */
-  free: Usual;
+  /** In the user's own words, only for them. */
+  about: string;
   callers: Caller[];
-  /** For a family it is everyone, so this is empty. */
+  /** A family saved before it had a list of its own. Then `people` is empty. */
+  everyone: boolean;
   people: number[];
   /** Only for a club: its training and match times, on the user's clock. No calls then. */
   busy: Usual;
@@ -62,6 +65,8 @@ export const YOU = "you";
 export const MOST_CALLERS = 5;
 export const MOST_FRIENDS = 8;
 export const MOST_BUSY = 10;
+/** As in api/circles.py. */
+export const LONGEST_ABOUT = 120;
 
 export function kindName(kind: Kind, words: Words) {
   return kind === "club" ? words.circles.club : words.family[kind];
@@ -76,27 +81,57 @@ export function problemWithBusy(busy: Usual, { times: t }: Words) {
 
 /** The first time to put right in a circle, and whose it is, so that the form can show it. */
 export function problemInCircle(
-  { busy, free, callers }: Pick<Circle, "busy" | "free" | "callers">,
+  { busy, callers }: Pick<Circle, "busy" | "callers">,
   words: Words,
 ) {
   const inFree = (usual: Usual) => problemWith({ ...NO_TIMES, usual }, words, true);
   const found = [
     { where: "busy", text: problemWithBusy(busy, words) },
-    { where: "mine", text: inFree(free) },
     { where: "callers", text: inFree(callers.flatMap((one) => one.free)) },
   ] as const;
   for (const { where, text } of found) if (text) return { where, text };
   return null;
 }
 
-/** Whether a plan passes over someone, because they are under 18 or haven't said yes to calls. */
-export function someoneIsSkipped({ kind, people: chosen }: Circle, people: Person[]) {
-  return people.some(
-    (one) =>
-      (kind === "family" ? !one.is_practice : chosen.includes(one.id)) &&
-      !one.stopped &&
-      !(one.is_adult && one.consent_at),
-  );
+/** Who can be put in a group. A yes to calls isn't needed for that, only to be in a plan. */
+export function mayBeInOne({ is_adult, is_practice, stopped }: Person) {
+  return is_adult && !is_practice && !stopped;
+}
+
+/** The ones a plan can call. */
+export function mayBePlanned(one: Person) {
+  return mayBeInOne(one) && !one.may_have_stopped && Boolean(one.consent_at);
+}
+
+export function peopleIn({ everyone, people: chosen }: Circle, people: Person[]) {
+  return people.filter((one) => mayBeInOne(one) && (everyone || chosen.includes(one.id)));
+}
+
+/** Whether a plan passes over someone in it, who hasn't said yes to calls. */
+export function someoneIsSkipped(circle: Circle, people: Person[]) {
+  return !peopleIn(circle, people).every(mayBePlanned);
+}
+
+/** Everybody a change can be about: who calls, and who is called. Someone who does both is there
+ * twice, and `name` then says which of the two it is. */
+export function everyoneIn(circle: Circle, people: Person[], words: Words) {
+  const { callsTo, callsFrom } = words.circles;
+  const called = peopleIn(circle, people).filter(mayBePlanned);
+  const calls = (id: number) => circle.callers.some(({ person_id }) => person_id === id);
+  const isCalled = (id: number | null) => called.some((one) => one.id === id);
+  return [
+    { key: YOU, name: words.family.you, plain: words.family.you },
+    ...circle.callers.map(({ key = "", person_id, name }) => ({
+      key,
+      name: isCalled(person_id) ? callsFrom(name) : name,
+      plain: name,
+    })),
+    ...called.map(({ id, name }) => ({
+      key: `p${id}`,
+      name: calls(id) ? callsTo(name) : name,
+      plain: name,
+    })),
+  ];
 }
 
 /** The user's first call to each person: only there a question made from a recap may show. By the

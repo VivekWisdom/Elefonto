@@ -112,7 +112,7 @@ DEFAULTS = {
         "created_at": now(),
     },
     "moments": lambda: {"created_at": now(), "for_jumbo": None, "told_at": None},
-    "circles": lambda: {"callers": [], "busy": [], "created_at": now()},
+    "circles": lambda: {"about": "", "callers": [], "busy": [], "created_at": now()},
     "line_calls": lambda: {
         "id": str(uuid4()),
         "started_at": now(),

@@ -16,14 +16,15 @@ from pydantic import BaseModel, Field, model_validator
 
 from . import availability
 from .availability import Slot, Weekday
-from .hours import FIRST_HOUR, LAST_HOUR
+from .hours import DAYS as WEEKDAYS
+from .hours import FIRST_HOUR, LAST_HOUR, RingHours
 from .rules import Person, why_not_reach
 from .today import days_since
 
 DAYS = 7
 MOST_CALLS = 7
 MOST_CALLERS = 5  # besides the user
-MOST_FRIENDS = 8  # in a circle of friends, or a club. The family is everyone on the list
+MOST_FRIENDS = 8  # in a circle of friends, or a club. A family may have more
 MOST_BUSY = 10  # training and match times of a club
 # The usual length of a call: a time that both have must be as long to be worth planning, two calls of
 # one caller are as far apart, and as much is left before a club's own time.
@@ -74,11 +75,37 @@ class Busy(BaseModel, extra="forbid", frozen=True):
 
 
 @dataclass(frozen=True)
+class OwnTime:
+    """One of the user's own hours from Settings, on the clock they chose them for. As there, one that
+    ends at or before the hour it starts goes on into the next day."""
+
+    days: tuple[int, ...]
+    start: str
+    end: str
+    timezone: str
+
+
+def own_times(chosen: RingHours | None, timezone: str) -> tuple[OwnTime, ...]:
+    """When the user is free. Hours never chosen aren't known: never 9 AM to 8 PM by themselves."""
+    if chosen is None:
+        return ()
+    spans = [(day, getattr(chosen, name)) for day, name in enumerate(WEEKDAYS)]
+    # A day without calls has a line too, or a week without any would look like one not chosen.
+    return tuple(
+        OwnTime((day,), span.start, span.end, timezone)
+        if span
+        else OwnTime((), "00:00", "00:00", timezone)
+        for day, span in spans
+    )
+
+
+@dataclass(frozen=True)
 class Caller:
     key: str  # "you", or one we made up. It means nothing outside this circle
     name: str
     timezone: str
-    free: tuple[Free, ...] = ()  # empty: the user hasn't said, never "any time"
+    free: tuple[Free | OwnTime, ...] = ()  # empty: the user hasn't said, never "any time"
+    person_id: int | None = None  # on the user's list. None: the user, or a name typed long ago
 
 
 class Part(StrEnum):
@@ -140,6 +167,7 @@ class Plan:
 
 class Problem(StrEnum):
     UNKNOWN = "unknown_person_or_caller"
+    THEMSELVES = "nobody_calls_themselves"
     NOT_ALLOWED = "must_not_be_called"
     WRONG_DAY = "not_in_this_week"
     AVOIDED = "they_are_away"
@@ -211,21 +239,38 @@ def suits(person: Person, day: date, now: datetime) -> list[Slot] | None:
     return None if slots is None else _both(slots, [_callable(day, person)])
 
 
+def _slot(day: date, start: str, end: str, zone: ZoneInfo) -> Slot:
+    """If it ends at or before it starts, it goes on into the next day."""
+    ends = day if end > start else day + timedelta(days=1)
+    times = ((day, start), (ends, end))
+    return Slot(
+        *(datetime.combine(on, clock.fromisoformat(at), zone).astimezone(UTC) for on, at in times)
+    )
+
+
+def _joined(slots: Iterable[Slot]) -> list[Slot]:
+    """Two that touch are one: free until midnight, and from midnight on."""
+    found: list[Slot] = []
+    for slot in sorted(slots, key=lambda one: one.start):
+        if found and slot.start <= found[-1].end:
+            found[-1] = Slot(found[-1].start, max(found[-1].end, slot.end))
+        else:
+            found.append(slot)
+    return found
+
+
 def free(caller: Caller, inside: Slot) -> list[Slot]:
     """When the caller is free during that time, whatever their own clock says then."""
-    zone, found = ZoneInfo(caller.timezone), []
-    first, last = (at.astimezone(zone).date() for at in (inside.start, inside.end))
-    day = first
-    while day <= last:
-        for one in caller.free:
+    found = []
+    for one in caller.free:
+        zone = ZoneInfo(one.timezone if isinstance(one, OwnTime) else caller.timezone)
+        # One from the evening before may still go on.
+        day = inside.start.astimezone(zone).date() - timedelta(days=1)
+        while day <= inside.end.astimezone(zone).date():
             if day.weekday() in one.days:
-                ends = [
-                    datetime.combine(day, clock.fromisoformat(at), zone)
-                    for at in (one.start, one.end)
-                ]
-                found.append(Slot(*ends))
-        day += timedelta(days=1)
-    return _both(found, [inside])
+                found.append(_slot(day, one.start, one.end, zone))
+            day += timedelta(days=1)
+    return _both(_joined(found), [inside])
 
 
 def _matches(week: Week, during: Slot) -> list[Slot]:
@@ -237,16 +282,7 @@ def _matches(week: Week, during: Slot) -> list[Slot]:
     while day <= during.end.astimezone(zone).date():
         for one in week.busy:
             if day.weekday() in one.days:
-                ends = day if one.end > one.start else day + timedelta(days=1)
-                times = ((day, one.start), (ends, one.end))
-                found.append(
-                    Slot(
-                        *(
-                            datetime.combine(on, clock.fromisoformat(at), zone).astimezone(UTC)
-                            for on, at in times
-                        )
-                    )
-                )
+                found.append(_slot(day, one.start, one.end, zone))
         day += timedelta(days=1)
     return found
 
@@ -303,6 +339,8 @@ def why_not(week: Week, line: Line, before: Sequence[Line] = ()) -> Problem | No
     person, caller = week.person(line.person_id), week.caller(line.caller)
     if person is None or caller is None:
         return Problem.UNKNOWN
+    if caller.person_id == person.id:
+        return Problem.THEMSELVES
     if not may_plan(person, week.now):
         return Problem.NOT_ALLOWED
     if line.day not in week.days():

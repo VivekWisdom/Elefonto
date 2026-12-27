@@ -127,10 +127,10 @@ def second_circle(home):
     good = {"usual": [{"days": DAILY, "from": "09:00", "to": "20:00"}], "once": [], "away": []}
     gopal = home.person("Gopal", relation="friend", every_days=2, consent_at=YES, availability=good)
     free = [{"days": DAILY, "from": "08:00", "to": "22:00"}]
-    new = {"kind": "friends", "name": "School", "timezone": ZONE, "free": []}
+    new = {"kind": "friends", "name": "School", "timezone": ZONE}
     new |= {"people": [home.papa["id"], gopal["id"]]}
-    new |= {"callers": [{"name": "Dev", "timezone": ZONE, "free": free}]}
     made = home.me.post("/api/circles", json=new).json()
+    home.world.typed_callers(made["id"], "Dev", free=free)
     return f"/api/circles/{made['id']}/plan"
 
 
@@ -197,11 +197,8 @@ def test_the_users_own_call_on_another_date_is_replaced_too(world):
     home = Home(world)
     zone = "America/New_York"
     row = world.db.rows("circles")[0]
-    row["callers"] = [
-        one | {"timezone": zone, "free": [{"days": DAILY, "from": "20:00", "to": "23:45"}]}
-        for one in row["callers"]
-        if one["key"] == "you"
-    ]
+    row["callers"] = [one for one in row["callers"] if one["key"] == "you"]
+    world.own_hours(home.me, "20:00", "23:45", zone)
     morning = [{"days": DAILY, "from": "09:00", "to": "10:00"}]
     for one in (home.papa, home.kamla):
         one["availability"] = {"usual": morning, "once": [], "away": []}

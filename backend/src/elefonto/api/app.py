@@ -905,6 +905,7 @@ async def forget_person(person: MyPerson, user: MyUser) -> None:
     await stops.remember_stop(person)  # before the next line, which is no stop of theirs
     if person.linked_user_id:
         await linked.end(user.id, person.linked_user_id)
+    await circles.person_is_gone(user.id, person.id)
     await store.forget_person(person.id)
 
 
