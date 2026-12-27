@@ -6,6 +6,7 @@ import { EXAMPLES } from "../components/landing/examples.ts";
 import { en } from "../components/landing/page-words/en.ts";
 import { ALL_LANGUAGES, type Language } from "./languages.ts";
 import { CALL_PAGE } from "./to-them.ts";
+import { en as app } from "./words/en.ts";
 
 const file = (name: string) => readFileSync(new URL(`../components/landing/${name}`, import.meta.url), "utf8").replace(/\s+/g, " ");
 const SCRIPTS: Record<Language, RegExp> = {
@@ -88,9 +89,21 @@ test("the phone line is told as it is, and nobody is invited to ring", () => {
   assert.doesNotMatch(text + Object.values(en.line).join(" "), /tel:|\bring (it|us|me)\b|\bcall (it|us|me)\b|<button|<a /i);
 });
 
-test("what happens when the user is busy, the copied voice and who Rohan is need no press", () => {
-  assert.match(file("landing.tsx"), /\{t\.top\.what\}/);
-  assert.match(en.top.what, /An AI says hello, in a copy of your voice if you like, and leaves when you join\. Busy\? It chats with them and sends you a summary\./);
+test("the first part fills the window with one short line, the buttons and the notice about the cookie", () => {
+  const page = file("landing.tsx");
+  const first = page.slice(page.indexOf('<div className="first pull">'), page.indexOf("<Story />"));
+  for (const part of ["<header", "<h1", "<Start inside={inside} line={t.top.line} note={words.welcome.kept} />", "<SarvamMark"]) {
+    assert.ok(first.includes(part), part);
+  }
+  assert.ok(first.indexOf("<Start") < first.indexOf("<SarvamMark")); // it must never push the buttons down
+  assert.equal(page.split("<Start ").length, 3); // the same buttons again at the end
+  assert.match(page, /\{line\}.*<TryIt to="\/" \/> <GoogleSignIn .*\{note\}/);
+  assert.match(readFileSync(new URL("../app/globals.css", import.meta.url), "utf8"), /\.first \{[^}]*min-height: min\(100svh, /);
+  assert.equal(en.top.line, "Talk to family. Busy? An\u00a0AI keeps them company.");
+  assert.ok(en.top.line.split(" ").length <= 10);
+});
+
+test("who Rohan is needs no press", () => {
   const first = file("try-a-call.tsx").split('{scene === "sent" && (')[1].split('{scene === "answered" && (')[0];
   assert.match(first, /\{how\.sent\}.*\{how\.nobody\}/);
   assert.match(en.how.sent, /^You’re Rohan\./);
@@ -122,7 +135,7 @@ test("the page follows the language of its reader, and only their space is asked
   assert.match(wrapper, /document\.title = title;/);
   assert.match(file("landing.tsx"), /<InLanguage inside=\{inside\}> <Page inside=\{inside\} \/> <\/InLanguage>/);
   assert.match(file("menu.tsx"), /\{!inside && \( <Languages /);
-  // The choice comes before its words are fetched: the newest one wins, and "Try it" opens the app in it.
+  // The choice comes before its words are fetched: the newest one wins, and the main button opens the app in it.
   assert.match(wrapper, /remember\(language\); await Promise\.all\(\[loadPageWords\(language\), loadWords\(language\)\]\)\.catch\(\(\) => \{\}\); \}/);
   assert.match(file("menu.tsx"), /value=\{chosen\} onChoose=\{switchTo\}/);
 });
@@ -141,14 +154,20 @@ test("the page is never half in each language, and never empty for long", () => 
 });
 
 test("the lines that claim something are what was checked, and each is on the page", () => {
-  const { top, how, film, places, promises, limits, end } = en;
-  assert.equal(top.space, "A private space, kept with a cookie. Deleted after three days unless you sign in.");
+  const { how, film, places, promises, limits, end } = en;
+  assert.equal(app.welcome.kept, "Your space uses a cookie. Deleted after three days unless you sign in.");
   assert.equal(how.madeUp, "Made-up people, and a stock AI voice.");
   assert.equal(how.leaves, "The AI says this, then leaves.");
   assert.equal(how.chats, "It chats, as an AI and never as you. Then you get a recap:");
   assert.equal(film.what, "Practice calls, cut short. Made-up names, AI voices.");
   assert.deepEqual(places.android, ["Android", "An early app, not in the Play Store yet."]);
-  assert.equal(promises.what, "Rules in our code, with tests.");
+  assert.equal(promises.title, "An elephant can keep a secret");
+  // Ours can be deleted. Sarvam may keep what it hears, so nothing here or on /privacy may promise more.
+  assert.equal(promises.what, "We keep short notes, never recordings of calls. You can delete our notes any time.");
+  const privacy = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  assert.ok(privacy.includes(promises.title));
+  assert.match(privacy, /It may keep them with no end date, and the app can’t delete them there\./);
+  assert.doesNotMatch(privacy + JSON.stringify(en), /under your control/i);
   assert.deepEqual(promises.who.slice(1), ["I’m an AI.", "No AI can skip this line."]);
   assert.deepEqual(promises.secret.slice(1), ["Then it won’t.", "In doubt, it’s left out."]);
   assert.deepEqual(promises.listening.slice(1), ["No, it has left.", "It stays only to translate."]);
@@ -157,7 +176,7 @@ test("the lines that claim something are what was checked, and each is on the pa
   assert.deepEqual(limits.language.slice(1), ["Yes, and 10 more.", "Fluent speakers checked them, but not every newer text."]);
   assert.equal(end.careful, "Please use made-up names, and nothing private.");
   const page = file("landing.tsx");
-  for (const shown of ["{t.top.space}", "{t.film.what}", "places.android", "{t.end.careful}"]) assert.ok(page.includes(shown), shown);
+  for (const shown of ["note={words.welcome.kept}", "{t.film.what}", "places.android", "note={t.end.careful}"]) assert.ok(page.includes(shown), shown);
   const call = file("try-a-call.tsx");
   for (const shown of ["{how.madeUp}", "{how.leaves}", "{how.chats}"]) assert.ok(call.includes(shown), shown);
   assert.match(file("promises.tsx"), /\{said\}.*\{words\}.*\{rest\}/);

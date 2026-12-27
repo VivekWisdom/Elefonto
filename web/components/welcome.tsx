@@ -14,7 +14,6 @@ export function Welcome() {
       <Wordmark className="h-14 self-center" />
       <div className="flex flex-1 flex-col justify-center gap-4">
         <h1 className={title}>{t.title}</h1>
-        <p className="text-xl">{t.text(app.name)}</p>
       </div>
       <div className="flex flex-col gap-3">
         <TryIt />

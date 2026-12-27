@@ -69,6 +69,7 @@ html:has([data-foot="tabs"]) {
 }
 
 /* Words are longer in these languages, so the largest letters of the landing page are smaller. */
+[data-screens="mr"],
 [data-screens="te"],
 [data-screens="kn"],
 [data-screens="or"] {
@@ -165,6 +166,79 @@ main:has([data-urgent]) .hello {
   transform: translateY(calc((1 - var(--drop)) * 105% - var(--hop) * 24%));
 }
 
+/* The first part of the landing page fills the window, and the drawing takes what the rest leaves of it.
+   Everything in the drawing follows that height (cqh), so nothing overlaps. */
+.first {
+  display: flex;
+  flex-direction: column;
+  min-height: min(100svh, 90rem);
+}
+.first-drawing {
+  container-type: size;
+  flex: 1 1 0;
+  min-height: 14rem;
+}
+/* A phone held sideways. */
+@media (max-height: 30rem) {
+  .first-drawing {
+    min-height: 9rem;
+  }
+}
+.first-held {
+  --cup: clamp(3.25rem, min(24cqh, 9cqw), 8rem);
+  --elephant: min(40cqh, 44cqw);
+  --hang: calc((100cqh - var(--cup) / 2 - 0.745 * var(--elephant)) / 0.78);
+}
+.first-title {
+  position: absolute;
+  inset: calc(0.6 * var(--cup)) 0 calc(0.93 * var(--elephant)); /* below the string when it is tight, and above him */
+  display: grid;
+  place-items: center;
+  text-align: center;
+  line-height: 0.98;
+  font-size: calc(var(--fit, 1) * min(13cqw, 16cqh));
+}
+.first-title > span {
+  max-width: 8ch;
+}
+.first-title:not(:lang(en)) {
+  line-height: 1.15;
+  font-size: calc(var(--fit, 1) * min(12.2cqw, 17.5cqh));
+}
+.first-title:not(:lang(en)) > span {
+  max-width: 75cqw;
+}
+@media (min-width: 48rem) {
+  .first-title {
+    font-size: calc(var(--fit, 1) * min(9.5cqw, 23cqh));
+  }
+  .first-title > span {
+    max-width: 10ch;
+  }
+  /* The other languages fit on one line here, so there is room for larger letters and a larger elephant. */
+  .first-title:not(:lang(en)) {
+    font-size: calc(var(--fit, 1) * min(8.6cqw, 32cqh));
+  }
+  .first-title:not(:lang(en)) > span {
+    max-width: none;
+  }
+  [data-screens]:not([data-screens="en"]) .first-held {
+    --elephant: min(46cqh, 44cqw);
+  }
+}
+/* English too, in a wide and low window. */
+@container (min-aspect-ratio: 3.8) {
+  .first-held {
+    --elephant: 46cqh;
+  }
+  .first-title:lang(en) {
+    font-size: min(7cqw, 32cqh);
+  }
+  .first-title > span {
+    max-width: none;
+  }
+}
+
 /* A white card on a coloured band. */
 .on-paper {
   --background: #ffffff;
@@ -182,7 +256,7 @@ main:has([data-urgent]) .hello {
   display: none;
 }
 
-/* Reaching for "Try it" pulls the string tight. */
+/* Reaching for the main button pulls the string tight. */
 .pull:has(.tug:hover, .tug:focus-visible, .tug[aria-busy="true"]) .held {
   --drop: 0.01;
 }

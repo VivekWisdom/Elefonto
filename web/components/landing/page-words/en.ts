@@ -4,7 +4,7 @@ import { MORE } from "../words.ts";
 /**
  * Every text of the landing page. This file is the shape: each other language has one like it, and
  * `lib/landing-words.test.ts` compares them. The examples of a call are in `examples.ts`. A few
- * texts are the app's own, from `lib/words`: "Try it", "Terms of use" and the parts of a recap.
+ * texts are the app's own, from `lib/words`: the button that opens a space, "Terms of use" and the parts of a recap.
  *
  * Every promise here is held in code and has a test. When one changes, change it in every language.
  */
@@ -27,8 +27,8 @@ export const en = {
   top: {
     /** What pressing the elephant does. Only screen readers say it. */
     hello: `Say hello to ${app.name}`,
-    what: "Send a call link. An AI says hello, in a copy of your voice if you like, and leaves when you join. Busy? It chats with them and sends you a summary.",
-    space: "A private space, kept with a cookie. Deleted after three days unless you sign in.",
+    /** On the white card, above the buttons. About eight words. */
+    line: "Talk to family. Busy? An\u00a0AI keeps them company.",
   },
 
   /** A made-up week: a line for each scene in `lib/story-motion.ts`. The last three are the Sunday. */
@@ -119,8 +119,9 @@ export const en = {
 
   /** What someone on a call says, the answer, and a line below. The README has them all. */
   promises: {
-    title: "An elephant never forgets a promise",
-    what: "Rules in our code, with tests.",
+    title: "An elephant can keep a secret",
+    /** Never that nothing is kept elsewhere: Sarvam may keep what it hears. See /privacy. */
+    what: "We keep short notes, never recordings of calls. You can delete our notes any time.",
     who: ["Who is this?", "I’m an AI.", "No AI can skip this line."],
     secret: ["Don’t tell him about my knee.", "Then it won’t.", "In doubt, it’s left out."],
     listening: ["Is it still listening?", "No, it has left.", "It stays only to translate."],

@@ -45,11 +45,9 @@ export const en = {
 
   welcome: {
     title: "You need a space to see this",
-    text: (app: string) =>
-      `${app} keeps each visitor’s people and recaps in a private space. Opening one takes a moment, and you don’t need to sign in.`,
     whatIs: (app: string) => `What is ${app}?`,
-    kept: "Your space is kept in this browser with a cookie, and deleted after three days unless you sign in. Please don’t use real names or private matters.",
-    open: "Try it",
+    kept: "Your space uses a cookie. Deleted after three days unless you sign in.",
+    open: "Start calling family",
     opening: "Opening…",
     badLink: "That link doesn’t work any more.",
     failed: "That didn’t work. Try again in a moment.",

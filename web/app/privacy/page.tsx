@@ -173,6 +173,12 @@ export default function PrivacyPage() {
       <header className="flex flex-col gap-6">
         <Back to="/">{app.name}</Back>
         <h1 className="text-5xl leading-none font-semibold tracking-tight md:text-7xl">Privacy</h1>
+        <div className="flex flex-col gap-2">
+          <p className="text-3xl leading-tight font-semibold text-balance">
+            An elephant can keep a secret.
+          </p>
+          <p>What you two say to each other is yours.</p>
+        </div>
         <p className="text-2xl">
           What {app.name} keeps about you and the people you call, who else handles it, and how to
           delete it.
