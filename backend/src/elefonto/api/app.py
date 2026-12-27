@@ -1834,10 +1834,12 @@ async def visit(
         if space and await store.find_user(key_of(space)):
             return  # pressed twice: keep the space they have
         secret = os.environ["SUPABASE_SECRET_KEY"]  # one that every server has already
-        network = limits.network_of(phone.address_of(request), secret)
-        if reason := await store.use(limits.Kind.VISIT, None, network):
+        address = phone.address_of(request)
+        # Anyone gets thousands of IPv6 lines for free, so a new space counts for all of them at once.
+        customer = limits.network_of(address, secret, limits.ONE_CUSTOMER)
+        if reason := await store.use(limits.Kind.VISIT, None, customer):
             raise HTTPException(429, reason)
-        token, lasts, _ = await new_space(network)
+        token, lasts, _ = await new_space(limits.network_of(address, secret))
         tasks.add_task(forget_expired, 3)
     give_cookie(request, response, COOKIE, token, lasts)
 
@@ -1903,8 +1905,9 @@ async def open_kept_space(account: UUID, user: store.User | None, chosen: str) -
     kept = await store.find_signed_in(account)
     if kept is None:
         if user is None or user.auth_user_id or user.is_owner:
-            if await store.use(limits.Kind.VISIT, None):
-                raise sign_in.SignInFailed("too many new spaces today")
+            # Counted, but never refused: it is the way in once the day is used up, and each one
+            # takes a Google account.
+            await store.use(limits.Kind.VISIT, None)
             _, _, user = await new_space()
             if chosen in Language and chosen != Language.ENGLISH:
                 await set_language(user, Language(chosen))
