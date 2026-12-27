@@ -67,7 +67,7 @@ export default function TermsPage() {
           </Link>
           .
         </p>
-        <p className="text-muted">Last changed on 27 December 2026.</p>
+        <p className="text-muted">Last changed on 28 December 2026.</p>
       </header>
 
       <Section title="It isn’t an emergency service">
@@ -90,9 +90,10 @@ export default function TermsPage() {
       <Section title="If you get a call">
         <p>
           You don’t have to talk to the AI, and you can hang up at any time. Say “stop calling me” and
-          the person who added you can’t call you from here any more. If the voice was copied without
-          permission, open the call’s link again within a week and press “Report a copied voice”. The
-          copy is deleted at once.
+          the person who added you can’t call you from here any more. If you say it to the AI on a
+          phone number, our calls to you pause until that person has asked you if you meant it. If the
+          voice was copied without permission, open the call’s link again within a week and press
+          “Report a copied voice”. The copy is deleted at once.
         </p>
       </Section>
 
@@ -124,6 +125,16 @@ export default function TermsPage() {
         <p>
           The date at the top says when it last changed. If you go on using the app after that, the
           new version counts. If you don’t agree with it, delete your space.
+        </p>
+      </Section>
+
+      <Section title="Questions">
+        <p>
+          Write to{" "}
+          <a href={`mailto:${app.contact}`} className={link}>
+            {app.contact}
+          </a>
+          .
         </p>
       </Section>
     </main>
