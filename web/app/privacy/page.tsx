@@ -4,6 +4,7 @@ import { Back } from "@/components/back";
 import { Footer } from "@/components/footer";
 import { en } from "@/lib/words/en";
 import app from "../../../app.config.json";
+import { Promises } from "./promises";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -117,17 +118,6 @@ const KEPT: [string, string][] = [
   ],
 ];
 
-/** Each is true to the code, and to what is said in full below. */
-const PROMISES: [string, string][] = [
-  ["Never the sound.", "This app doesn’t record calls."],
-  [
-    "You choose.",
-    "What is said to the AI is written down only if you switch that on. For 30 days, a year, or until you delete it.",
-  ],
-  ["Locked with your own key.", "Our team doesn’t read it."],
-  ["Not for sale.", "We don’t sell what you say, and we don’t train AI on it."],
-];
-
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call to a phone number that the AI answers: Sarvam records it and keeps it for a day, and says so at the start. The app never fetches that recording.",
   "The words of a call, unless you switched that on for your chats with the AI. Otherwise they stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are always dropped in the same way.",
@@ -196,16 +186,7 @@ export default function PrivacyPage() {
           What {app.name} keeps about you and the people you call, who else handles it, and how to
           delete it.
         </p>
-        <p className="text-2xl font-semibold">
-          What you tell the people you love belongs to the two of you. We built the app that way.
-        </p>
-        <ul className="flex flex-col gap-3">
-          {PROMISES.map(([promise, meaning]) => (
-            <li key={promise}>
-              <b className="font-semibold">{promise}</b> {meaning}
-            </li>
-          ))}
-        </ul>
+        <Promises />
         <p>
           The most important to know: the AI runs at Sarvam, an Indian company, and it may keep what is
           said to the AI with no end date. So leave out what must never be kept, such as health
