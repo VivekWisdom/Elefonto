@@ -4,7 +4,7 @@
 
 ## What has to be true for one call
 
-1. `RING_OUT=1` and all seven settings below are on the server, and the four of the phone line.
+1. `RING_OUT=1` and all seven settings below are on the server, and the four of the phone line. The user is the owner, or an account that the owner named (`users.phone_access`).
 2. The user presses the button on that person's page, for this one call. Nothing else in the code can place one.
 3. `why_not_call()` agrees: they said yes, never said stop, and it is 9 to 8 where they live. That counts for the practice person too. They are an adult, and their calls are in Hindi or English.
 4. The user types the number. We keep only a keyed hash and four digits, which can't be dialled. What is typed must match that hash, so a slip can't ring a stranger. It goes to Sarvam in that one request. We never store or log it.

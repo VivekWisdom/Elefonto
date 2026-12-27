@@ -36,6 +36,7 @@ BROWSERS = 10  # of one user
 ANSWERS_WITHIN = 5  # seconds
 WAITS_SECONDS = 24 * 60 * 60  # for a phone that is off. After a day it is on Today anyway
 RINGS_SECONDS = 30
+CALL_SECONDS = 5 * 60  # the longest call that the agent at Sarvam takes
 KEY_LASTS = 12 * 60 * 60  # the standard allows a day at most
 RECORD = 4096
 CURVE = ec.SECP256R1()
@@ -51,6 +52,7 @@ class Kind(StrEnum):
 
     EMERGENCY = "emergency"
     RANG = "rang"  # they rang, and the AI answered
+    ON_LINE = "on_line"  # they are on the phone with the AI right now
     CHATTED = "chatted"  # the user rang, and the AI kept them company
     DIRECT = "direct"  # another account is ringing right now
     ASKED = "asked"  # they were busy and named a better time
@@ -64,6 +66,7 @@ class Note:
     kind: Kind
     person: Person | None = None  # None: a number that isn't on the user's list
     call_id: str = ""  # a later one about the same call replaces it
+    replaces: str = ""  # a tag, if it takes the place of more than the ones about this call
     joinable: bool = True  # False when it wasn't said on a call, so there is no line to join
 
     def payload(self, language: str) -> bytes:
@@ -74,15 +77,22 @@ class Note:
             "name": app_name() if about_us else self.person.name if self.person else None,
             "language": language,
             "open": self._page(),
-            # An emergency stays, whatever else comes about the same call.
-            "tag": f"{self.call_id}{self.kind}" if self.kind is Kind.EMERGENCY else self.call_id,
+            "tag": self._tag(),
         }
         return json.dumps(found, ensure_ascii=False).encode()
+
+    def _tag(self) -> str:
+        """An emergency stays, whatever else comes about the same call."""
+        if self.kind is Kind.EMERGENCY:
+            return f"{self.call_id}{self.kind}"
+        return self.replaces or self.call_id
 
     def _page(self) -> str:
         # After the #, so that a call's ID reaches no server log.
         if self.kind is Kind.DIRECT:
             return f"/talk#{self.call_id}"
+        if self.kind is Kind.ON_LINE:
+            return f"/live#{self.call_id}"
         if self.kind is Kind.EMERGENCY and self.call_id and self.joinable:
             return f"/help#{self.call_id}"
         if self.kind is Kind.BROKEN:
@@ -91,8 +101,9 @@ class Note:
 
     @property
     def waits(self) -> int:
-        """Seconds. Being rung is no news once it is over."""
-        return RINGS_SECONDS if self.kind is Kind.DIRECT else WAITS_SECONDS
+        """Seconds. Being rung is no news once it is over, and neither is a call that goes on."""
+        short = {Kind.DIRECT: RINGS_SECONDS, Kind.ON_LINE: CALL_SECONDS}
+        return short.get(self.kind, WAITS_SECONDS)
 
 
 def is_service(endpoint: str) -> bool:

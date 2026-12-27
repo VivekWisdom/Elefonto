@@ -892,6 +892,7 @@ def test_cleaning_up_deletes_expired_spaces_and_their_voices(visitors, sarvam, w
     monkeypatch.setattr(store, "forget_old_others", forget_old_others)
     monkeypatch.setattr(store, "forget_old_networks", forget_old_networks)
     monkeypatch.setattr(module.alerts, "forget_old", forget_old)
+    monkeypatch.setattr(module.live, "forget_old", forget_old_others)
 
     async def nothing_lost():
         return 0
@@ -911,7 +912,7 @@ def test_cleaning_up_deletes_expired_spaces_and_their_voices(visitors, sarvam, w
     assert sarvam["forgotten"] == ["svc-warm"]
     assert visitors["invites_swept"]
     assert writes[-1] == ("forget_user", (1,), {})
-    assert sorted(cleaned) == ["alerts"] + ["calls from others"] * 3 + ["networks"]
+    assert sorted(cleaned) == ["alerts"] + ["calls from others"] * 4 + ["networks"]
     sarvam["forget_fails"] = True  # Sarvam is down: keep the space, so its voice isn't lost
     assert browser().get("/api/clean-up", headers=timer).json() == {"deleted": 0}
 

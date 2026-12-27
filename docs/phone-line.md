@@ -2,19 +2,25 @@
 
 Decided on 26 December 2026. Facts about Sarvam come from its docs, read that day. Anything marked **test** isn't proven yet.
 
-## Number 1: the AI answers when you can't (building now)
+## Number 1: the AI answers when you can't (live since 26 December 2026)
 
 1. Someone calls your usual number. If you don't pick up, your mobile network forwards the call to the rented number. They can also dial that number directly.
 2. A fixed greeting says that it is an AI and that the call is recorded.
 3. An adult on your list can chat and leave a message. Anyone else can only leave a message.
 4. Sarvam sends us the transcript. It goes through the same privacy checks as every recap, and is then dropped.
-5. You see the summary in the app. "Stop calling me" blocks our calls to them, and an emergency goes to the top of Today.
+5. You see the summary in the app. "Stop calling me" pauses our calls to them until you have asked them, and an emergency goes to the top of Today.
 
 **Limits**
 - The AI never reads out earlier notes, because a caller's number can be faked. No mood is noted.
 - We keep a scrambled form of each number and its last four digits, never the number itself.
-- Forwarding sends every missed call here, strangers too. The operator may charge for it.
+- Forwarding sends calls from strangers here too. Forward only "when busy", as [plan.md](plan.md) advises: then only calls that you decline come here. The operator may charge for it.
+- Only a declined call has been tried so far. The other cases, and what you should see: [phone-line-tests.md](phone-line-tests.md).
 - The caller's own number survived forwarding in the user's test on 26 December (one phone, one operator). Where it doesn't, everyone counts as a stranger.
+
+## Joining a call that is going on (built, switched off)
+
+1. **The alert at the start.** When someone on your list is on the phone with the AI, you are told at once. Needs `LINE_ALERTS=1`.
+2. **Join.** You press a button, and the agent puts them through to your phone. Never tried: [voice-agents/join.md](../voice-agents/join.md) has the trial, and what Sarvam's docs leave open.
 
 ## Number 2: the AI rings you back (after the hackathon)
 
@@ -52,7 +58,7 @@ Read on 26 December 2026. **No, not technically.** Sarvam lets one rented number
 
 ## Leaving LiveKit
 
-Both run side by side until the hackathon entry is in. After that, LiveKit can go if the number becomes the main way in, and if losing the lines above is acceptable. Until recording can be switched off, the number is only for made-up callers and the user's own phone.
+Both run side by side until the hackathon entry is in. After that, LiveKit can go if the number becomes the main way in, and if losing the lines above is acceptable. Until recording can be switched off, the number is only for made-up callers, the owner, and accounts that the owner named.
 
 ## Sources
 
