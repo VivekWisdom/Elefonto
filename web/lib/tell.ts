@@ -12,7 +12,16 @@ export const TASKS = [
   "open",
   "help",
 ] as const;
-export const OUTCOMES = ["danger", "card", "who", "unknown", "by_hand", "one_thing", "missed"] as const;
+export const OUTCOMES = [
+  "danger",
+  "card",
+  "who",
+  "unknown",
+  "by_hand",
+  "not_here",
+  "one_thing",
+  "missed",
+] as const;
 
 /** Where each page on the list is. A person's page has their number instead. */
 export const PAGES = {

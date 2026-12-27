@@ -83,12 +83,16 @@ def test_i_and_my_are_never_a_relative(said):
 
 
 @pytest.mark.parametrize(
-    "said",
-    ["add it to the app", "মনে করিয়ে দিও", "পাঠিয়ে দাও", "ମନେ ପକାଇଦିଅ", "ஆறு மணிக்கு", "ആറ് മണിക്ക്"],
+    ("said", "name"),
+    [("மணிக்கு வியாழன் வரை நேரம் இல்ல", "Mani"), ("மணி busy", "மணி"), ("മണിക്ക് സമയമില്ല", "Mani")]
+    + [("মনে busy", "Mammi"), ("ମନେ busy", "Mammi"), ("app is busy", "Papa")]
+    + [("পাঠিয়ে busy", "Paati"), ("മണി busy", "മണി")],
 )
-def test_words_for_a_time_or_a_reminder_are_not_names(said):
-    known = [Known("P1", "Mammi", "mother"), Known("P2", "Papa", "father"), Known("P3", "Dadi")]
-    assert hide(said, known).text == said
+def test_a_word_that_is_a_time_to_some_is_a_name_here(said, name):
+    """ "மணிக்கு" is "o'clock", and "to Mani". Left as it is, the agent would read the name."""
+    relation = {"Mammi": "mother", "Papa": "father"}.get(name, "")
+    found = hide(said, [Known("C1", name, relation), Known("P1", "Ravi")])
+    assert found.unclear or found.text.startswith("C1")
 
 
 def test_an_everyday_word_that_sounds_just_like_a_name_is_asked_about():

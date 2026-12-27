@@ -39,6 +39,7 @@ export function TellScreen({ suggestion, onClose }: Props) {
   const [turn, setTurn] = useState(0); // each answer is read aloud, also the same one twice
   const [unsure, setUnsure] = useState(false); // nobody listened, so danger may have been missed
   const here = useRef(true);
+  const canWait = suggestion && !suggestion.person.is_practice;
 
   useEffect(() => {
     here.current = true;
@@ -54,6 +55,12 @@ export function TellScreen({ suggestion, onClose }: Props) {
       if (found.page === "today") onClose();
       else router.push(pathOf(found.page, found.person));
       return;
+    }
+    // "Not today" is about the suggestion. The practice person can't be put aside, so there is
+    // nothing to change, and Today shows what there is.
+    if (found.task === "not_today" && found.outcome === "card" && !found.person && !canWait) {
+      if (found.checked) return onClose();
+      return setCard({ ...found, task: "open", page: "today" });
     }
     setCard(found);
   }
@@ -80,7 +87,15 @@ export function TellScreen({ suggestion, onClose }: Props) {
         <Chevron back />
         {words.nav.today}
       </button>
-      {card && !["missed", "one_thing", "unknown"].includes(card.outcome) ? (
+      {/* Before the card, which may be longer than the screen. */}
+      <div role="alert" className="empty:hidden">
+        {!checked && (
+          <a href="tel:112" className={`${secondary} text-balance text-danger`}>
+            {t.inDanger}
+          </a>
+        )}
+      </div>
+      {card && !["missed", "one_thing", "unknown", "not_here"].includes(card.outcome) ? (
         <Found
           key={turn}
           card={card}
@@ -101,11 +116,6 @@ export function TellScreen({ suggestion, onClose }: Props) {
             onSave={send}
           />
         </>
-      )}
-      {!checked && (
-        <a href="tel:112" className={`${secondary} text-balance text-danger`}>
-          {t.inDanger}
-        </a>
       )}
     </div>
   );
@@ -145,9 +155,11 @@ function Ask({ card }: { card: Card | null }) {
           ? t.unknown(card.word ?? "")
           : card?.outcome === "one_thing"
             ? t.one
-            : card
-              ? t.missed
-              : t.title}
+            : card?.outcome === "not_here"
+              ? t.notHere
+              : card
+                ? t.missed
+                : t.title}
       </Heading>
       {card?.said && <p className={hint}>{words.calendar.said(card.said)}</p>}
       {unknown ? (
@@ -252,9 +264,15 @@ function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
     if (!to) return null;
     return page(
       <Heading>{card.outcome === "by_hand" ? t.here : names[to]}</Heading>,
-      <Link href={pathOf(to, person)} className={primary}>
-        {names[to]}
-      </Link>,
+      to === "today" ? ( // it is this page, so a link would go nowhere
+        <button type="button" onClick={() => onClose()} className={primary}>
+          {names[to]}
+        </button>
+      ) : (
+        <Link href={pathOf(to, person)} className={primary}>
+          {names[to]}
+        </Link>
+      ),
     );
   }
 
@@ -282,9 +300,8 @@ function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
         )
       );
     case "not_today": {
-      // Without a name it is about the suggestion. The practice person can't be put aside.
-      const who = person ?? (suggestion?.person.is_practice ? null : today);
-      if (!who) return suggested();
+      const who = person ?? today; // without a name it is about the suggestion
+      if (!who) return null;
       return page(
         <Heading>{t.notToday(who.name)}</Heading>,
         <Note path={`/api/people/${who.id}/not-today`} onDone={() => onClose(true)}>
@@ -401,7 +418,8 @@ function LastTime({ person, children }: { person: Someone; children: React.React
   return (
     <>
       <div className="flex flex-1 flex-col gap-4">
-        <Heading>{last ? person.name : words.tell.noRecap(person.name)}</Heading>
+        <Heading>{person.name}</Heading>
+        {!last && <p className="text-xl">{words.tell.noRecap}</p>}
         {last && (
           <>
             <p className={hint}>

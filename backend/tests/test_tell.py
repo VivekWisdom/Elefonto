@@ -100,6 +100,125 @@ def test_the_same_name_spelled_otherwise_is_certain(said, name):
     assert told(said, [one], said, task="call", person=1).person is one
 
 
+def asks_about(one, said, heard="", people=None, **filled):
+    """Dictate chose them, whatever the words were."""
+    people = people or [one]
+    found = told(said, people, heard, task="last_time", person=people.index(one) + 1, **filled)
+    return found.person is None and found.outcome is Outcome.WHO and one in found.could_be
+
+
+OTHER_NAMES = [
+    ("Aruna", "Arun"), ("Amita", "Amit"), ("Kiran", "Karan"), ("Sudesh", "Suresh"),
+    ("Ravina", "Ravi"), ("Manjula", "Manju"), ("Harini", "Hari"), ("Isha", "Isa"),
+    ("Dhara", "Dara"), ("Karn", "Karan"), ("அருணாவுக்கு", "Arun"), ("அருணாவை", "Arun"),
+    ("अरुणा", "Arun"), ("अरुणाला", "Arun"), ("अमिता", "Amit"), ("किरण", "Karan"),
+    ("सुदेश", "Suresh"), ("रवीना", "Ravi"), ("मंजुला", "Manju"), ("कर्ण", "Karan"), ("हर्ष", "Harsha"),
+    ("অরুণাকে", "Arun"), ("অমিতার", "Amit"), ("অমিতাকে", "Amit"), ("అరుణకి", "Arun"),
+    ("హరిని", "Hari"), ("కిరణ్‌కి", "Karan"), ("ಅರುಣಾಗೆ", "Arun"), ("ಅಮಿತಾಗೆ", "Amit"),
+    ("അരുണയെ", "Arun"), ("അമിതയെ", "Amit"), ("કિરણને", "Karan"), ("અમિતાને", "Amit"),
+    ("ਅਮਿਤਾ", "Amit"), ("ਕਿਰਨ", "Karan"), ("ଅରୁଣାଙ୍କୁ", "Arun"), ("ଅମିତାଙ୍କୁ", "Amit"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("said", "name"), OTHER_NAMES)
+def test_a_name_that_only_sounds_alike_is_asked_about(said, name):
+    one = person(id=31, name=name, relation="friend")
+    for name_field in (None, said):
+        assert asks_about(one, said, said, name=name_field)
+        # Dictate knows the names, so it may have "corrected" the text.
+        assert asks_about(one, f"Call {name}", said, name=name)
+        assert asks_about(one, said, "", name=name_field)
+
+
+SOMEONE_ELSE = [
+    "Call Papa in law", "Call Ravi from the office", "Call Dr. Ravi", "Call the other Ravi",
+    "Ravi wale uncle ko phone karo", "छोटे पापा को फ़ोन करो",
+    "Call Rohan's mother", "Call the mother of Rohan", "Call Papa's friend", "Papa Rohan",
+    "Call her mother", "Call your papa", "Call Sunita aunty", "Call Ravi Sharma",
+    "Call Anil Ravi", "Call the friend of Ravi", "Call Rohan about Ravi", "Call Sunita and Ravi",
+    "रोहन की मम्मी को कॉल करो", "उसकी मम्मी को कॉल करो", "पापा के दोस्त को कॉल करो",
+    "रवि की बहन को फ़ोन करो", "रवि शर्मा को फ़ोन करो", "রোহনের মাকে ফোন করো",
+    "রবির বোনকে ফোন করো", "பாப்பாவோட ஃப்ரெண்டுக்கு கால் பண்ணு", "ரோகனோட அம்மாவுக்கு கால் பண்ணு",
+    "ரவியோட அக்காவுக்கு கால் பண்ணு", "రోహన్ అమ్మకి కాల్ చెయ్", "రవి చెల్లికి కాల్ చెయ్",
+    "ರೋಹನ್ ಅಮ್ಮನಿಗೆ ಕಾಲ್ ಮಾಡು", "ರವಿಯ ತಂಗಿಗೆ ಕಾಲ್ ಮಾಡು", "രോഹന്റെ അമ്മയെ വിളിക്കൂ",
+    "രവിയുടെ പെങ്ങളെ വിളിക്കൂ", "रोहनच्या आईला फोन कर", "रवीच्या बहिणीला फोन कर",
+    "રોહનની મમ્મીને ફોન કર", "રવિની બહેનને ફોન કર", "ਰੋਹਨ ਦੀ ਮੰਮੀ ਨੂੰ ਫ਼ੋਨ ਕਰੋ",
+    "ਰਵੀ ਦੀ ਭੈਣ ਨੂੰ ਫ਼ੋਨ ਕਰੋ", "ରୋହନଙ୍କ ମମ୍ମିଙ୍କୁ କଲ୍ କର", "ରବିଙ୍କ ଭଉଣୀକୁ କଲ୍ କର",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("said", SOMEONE_ELSE)
+def test_someone_elses_mother_or_an_unknown_name_beside_is_asked_about(said):
+    """Whoever Dictate chose, with the name it gives, or without one."""
+    papa = person(id=14, name="Papa", relation="father")
+    meena = person(id=15, name="Meena", relation="aunt")
+    people = [MAMMI, papa, RAVI, meena]
+    for one in people:
+        assert (
+            told(said, people, said, task="last_time", person=people.index(one) + 1).person is None
+        )
+
+
+FINE = [
+    ("Delete Ravi from the app", "Ravi"), ("Call Ravi in the evening.", "Ravi"),
+    ("Call Ravi on the tenth of January", "Ravi"),
+    ("Call Ravi", "Ravi"), ("Please call Ravi now", "Ravi"), ("Call my papa", "Papa"),
+    ("Remind me to call Ravi on Friday at six", "Ravi"), ("How was Papa last time?", "Papa"),
+    ("Talk to Arun today", "Arun"), ("Call Kamla", "कमला"), ("कमला को फ़ोन करो", "Kamla"),
+    ("Call Savitha", "Savita"), ("Call Lakshmi", "Laxmi"), ("लक्ष्मी को कॉल करो", "Laxmi"),
+    ("संजय को कॉल करो", "Sanjay"), ("कृष्णा को कॉल करो", "Krishna"), ("Call Krishna", "कृष्णा"),
+    ("वैशाली से बात करनी है", "Vaishali"), ("मेरी मम्मी को फ़ोन लगाओ", "Mammi"),
+    ("रवि जी को फ़ोन करो", "Ravi"), ("रवि के साथ बात करनी है", "Ravi"), ("प्रिया को कॉल करो", "Priya"),
+    ("अरुणला कॉल कर", "Arun"), ("मंजूशी बोलायचं आहे", "Manju"), ("রবির সঙ্গে কথা বলব", "Ravi"),
+    ("অরুণকে কল করো", "Arun"), ("அருணுக்கு கால் பண்ணு", "Arun"), ("அருணாவுக்கு கால் பண்ணு", "Aruna"),
+    ("கீதாவுக்கு போன் பண்ணு", "Geeta"), ("ரவியோட பேசணும்", "Ravi"), ("సవితకి కాల్ చెయ్", "Savita"),
+    ("సురేష్‌కి కాల్ చెయ్", "Suresh"), ("ಸುರೇಶನಿಗೆ ಕಾಲ್ ಮಾಡು", "Suresh"),
+    ("ರವಿ ಜೊತೆ ಮಾತಾಡಬೇಕು", "Ravi"), ("അരുണിനെ വിളിക്കൂ", "Arun"), ("സുരേഷിനെ വിളിക്കൂ", "Suresh"),
+    ("കമലയെ വിളിക്കൂ", "Kamala"), ("અરુણને ફોન કર", "Arun"), ("ਅਮਿਤ ਨੂੰ ਕਾਲ ਕਰੋ", "Amit"),
+    ("ଅରୁଣଙ୍କୁ କଲ୍ କର", "Arun"), ("Ravi-க்கு கால் பண்ணு", "Ravi"), ("Raviకి కాల్ చెయ్", "Ravi"),
+    ("Call Ravi Kumar", "Ravi Kumar"), ("Call Ravi", "Ravi Kumar"), ("விஜய்க்கு கால் பண்ணு", "Vijay"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("said", "name"), FINE)
+def test_the_name_with_a_case_ending_or_an_everyday_word_beside_it_is_certain(said, name):
+    one = person(id=31, name=name, relation="father" if name == "Papa" else "friend")
+    assert told(said, [one, NANI], said, task="call", person=1).person is one
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["நாளைக்கு பத்து மணிக்கு {}க்கு போன் பண்ணு", "നാളെ പത്ത് മണിക്ക് {}യെ വിളിക്കൂ"]
+    + ["{}কে ফোন করার কথা মনে করিয়ে দিও", "{}ଙ୍କୁ ଫୋନ୍ କରିବାକୁ ମନେ ପକାଇଦିଅ"]
+    + ["delete {} from the app"],
+)
+def test_words_for_a_time_or_a_reminder_are_a_name_only_if_someone_has_it(said):
+    papa = person(id=14, name="Papa", relation="father")
+    ravi = {"க்": "ரவி", "യെ": "രവി", "কে": "রবি", "ଙ୍": "ରବି"}
+    said = said.format(next((name for end, name in ravi.items() if "{}" + end in said), "Ravi"))
+    assert told(said, [RAVI, MAMMI, papa], said, task="call", person=1).person is RAVI
+    called_that = {"மணிக்கு": "Mani", "മണിക്ക്": "Mani", "মনে": "Mane", "ମନେ": "Mane", "app": "App"}
+    name = next(name for word, name in called_that.items() if word in said)
+    other = person(id=41, name=name, relation="friend")
+    assert told(said, [RAVI, other], said, task="call", person=1).person is None
+
+
+def test_mani_is_mani_and_asked_about_beside_a_mammi():
+    mani = person(id=41, name="Mani", relation="friend")
+    for said in ("மணிக்கு போன் பண்ணு", "മണിക്ക് ഫോൺ ചെയ്യൂ", "Call Mani"):
+        assert told(said, [mani, RAVI], said, task="call", person=1).person is mani
+        for picked in (1, 2):
+            assert told(said, [mani, MAMMI], said, task="call", person=picked).person is not MAMMI
+
+
+@pytest.mark.parametrize("word", ["tai", "ताई", "baba", "बाबा", "mama", "nana", "नाना", "dada"])
+def test_a_family_word_with_two_meanings_is_asked_about(word):
+    """ "Nana" is a grandfather in Hindi and a father in Telugu."""
+    for relation in ("father", "grandfather", "sister", "uncle", "brother"):
+        one = person(id=31, name="Shyam", relation=relation)
+        assert told(word, [one], word, task="last_time", person=1).person is None
+
+
 def test_an_unknown_name_is_said_and_never_guessed():
     found = told("Call Sunita", task="call", name="Sunita")
     assert (found.outcome, found.word, found.could_be) == (Outcome.UNKNOWN, "Sunita", ())
@@ -147,6 +266,21 @@ def test_dictate_hears_nothing_about_someone_who_said_stop():
     papa = person(id=14, name="Papa", relation="father", stopped_at=STOP)
     people = tell.offered([papa, *PEOPLE])
     assert people == PEOPLE and "Papa" not in tell.form_rules(people, NOW)
+
+
+def test_whoever_said_stop_is_no_choice_for_a_reminder():
+    ram = person(id=14, name="Ram", relation="uncle")
+    shyam = person(id=15, name="Shyam", relation="uncle", stopped_at=STOP)
+    asked = {"task": "remind", "person": 1, "date": "2026-12-27"}
+    found = told("Remind me to call uncle", [ram, shyam], **asked)
+    assert (found.outcome, found.task, found.could_be) == (Outcome.WHO, Task.REMIND, (ram,))
+    found = told(
+        "Remind me to call uncle", [shyam, person(id=16, relation="uncle", stopped_at=STOP)]
+    )
+    assert found.outcome is Outcome.MISSED  # no task
+    stopped = [shyam, person(id=16, name="Raj", relation="uncle", stopped_at=STOP)]
+    found = told("Remind me to call uncle", stopped, task="remind", date="2026-12-27")
+    assert (found.task, found.draft, found.could_be) == (Task.CALL, None, tuple(stopped))
 
 
 def test_they_are_known_but_never_reminded_of():
@@ -208,6 +342,12 @@ def test_anything_that_isnt_on_the_list_does_nothing(task):
     assert told("Send Nani 500 rupees", task=task, person=2) == tell.Understood(Outcome.MISSED)
 
 
+def test_money_is_answered_plainly():
+    found = told("Send Nani 500 rupees", task="money", person=2, name="Nani")
+    assert found == tell.Understood(Outcome.NOT_HERE)
+    assert '"money"' in tell.form_rules(PEOPLE, NOW)
+
+
 @pytest.mark.parametrize("broken", [None, "", "{", "[]", "3", '"call"'])
 def test_a_broken_form_does_nothing(broken):
     found = tell.understand(broken, "Call Nani", "", PEOPLE, NOW)
@@ -254,6 +394,12 @@ def test_if_the_check_fails_the_form_can_still_say_so_but_never_that_all_is_well
     assert tell.in_danger(None, form(danger=True)) is True
     assert tell.in_danger(None, form(danger=False)) is None
     assert tell.in_danger(None, None) is None
+
+
+def test_if_only_the_form_sees_danger_112_stands_beside_the_card():
+    calm = {"emergency": {"noul": 0.1}}
+    assert tell.in_danger(calm, form(danger=True)) is None
+    assert tell.in_danger(calm, form(danger=False)) is False
 
 
 # --- the route

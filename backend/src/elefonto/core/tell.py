@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 
-from . import names, reminders
+from . import certain, names, reminders
 from .decisions import EMERGENCY, questions
 from .flow import State
 from .language import Language
@@ -58,12 +58,16 @@ BY_HAND = {
 }
 
 
+MONEY = "money"
+
+
 class Outcome(StrEnum):
     DANGER = "danger"
     CARD = "card"  # a task on the list
     WHO = "who"  # nobody was named, or more than one could be meant
     UNKNOWN = "unknown"  # a name that nobody here has
     BY_HAND = "by_hand"
+    NOT_HERE = "not_here"  # money: the app has nothing for it
     ONE_THING = "one_thing"  # they asked for two things at once
     MISSED = "missed"
 
@@ -88,9 +92,12 @@ DANGER = {"emergency": questions(State.OPENING, Language.ENGLISH)["emergency"]}
 def in_danger(answers: Mapping[str, Mapping] | None, form: str | None) -> bool | None:
     """None if nobody could tell. Then the task goes on, because nothing happens without a press, and
     the screen shows 112 beside it: a silent miss is what must not happen."""
-    if answers is not None:
-        return answers["emergency"]["noul"] >= EMERGENCY
-    return True if _read(form).get("danger") is True else None
+    form_says_so = _read(form).get("danger") is True
+    if answers is None:
+        return True if form_says_so else None
+    if answers["emergency"]["noul"] >= EMERGENCY:
+        return True
+    return None if form_says_so else False  # the two differ
 
 
 # --- the form
@@ -136,7 +143,8 @@ ask or talk about on a call isn't a second thing
     // "delete_voice" = delete the copy of their own voice
     // "delete_everything" = delete everything, or their account
     // "alerts" = change who gets alerts, or switch notifications on or off
-    // null for anything else, such as a message to pass on, a payment, a question about the \
+    // "money" = pay, send, lend or ask for money
+    // null for anything else, such as a message to pass on, a question about the \
 world, a sentence that breaks off, or something they don't want done
   "page": string | null,    // only for "open": "today", "calendar", "week" (the plan of who \
 calls whom), "people", "person" (the page of one person), "settings", "voice" or "guide"
@@ -189,18 +197,6 @@ def people_said(text: str, people: Sequence[Person]) -> Said:
     return Said(frozenset(sure), frozenset(unsure))
 
 
-def _ends_otherwise(person: Person, text: str) -> bool:
-    """Whether the name was said with another last vowel: "Ramu" isn't Rama. In a sentence about
-    several people of a circle that is let through, but here it could ring the wrong one."""
-    name = names.said_as(person.name.split()[-1])
-    if name[-1:] not in tuple("aeiou"):
-        return False
-    alone = [names.Known("P1", person.name)]  # by the name only, not as "Papa"
-    words = unicodedata.normalize("NFC", text).split()
-    alike = [names.said_as(word) for word in words if "P1" in names.hide(word, alone).text]
-    return bool(alike) and not any(one[len(name) - 1 : len(name)] == name[-1] for one in alike)
-
-
 @dataclass(frozen=True)
 class _Meant:
     person: Person | None = None
@@ -209,10 +205,11 @@ class _Meant:
 
 
 def _who(row: dict, picked: int | None, said: str, heard: str, people: Sequence[Person]) -> _Meant:
-    """Someone is certain only if the form chose them and the sentence has their name and no other.
-    Otherwise the user is asked. `heard` is the sentence before names were spelled our way: without
-    it, a stranger's name that was "corrected" to one on the list would look certain."""
+    """Someone is certain only if the form chose them, and the sentence names them beyond doubt and
+    nobody else. Otherwise the user is asked. `heard` is the sentence before names were spelled our
+    way: without it, a stranger's name that was "corrected" to one on the list would look certain."""
     word = _name_said(row.get("name"), said)
+    said, heard = certain.leave_out(said, people), certain.leave_out(heard, people)
     in_text, in_note = people_said(said, people), people_said(_text(row.get("note")), people)
     in_heard, in_word = people_said(heard, people), people_said(word or "", people)
     # "Call Nani and ask about Papa's knee" is about Nani.
@@ -222,10 +219,14 @@ def _who(row: dict, picked: int | None, said: str, heard: str, people: Sequence[
         [one] = left
         # Dictate hears nothing of someone who said stop, so it can't choose them.
         chosen = picked == one or (picked is None and by_id[one].stopped_at)
-        is_heard = not heard or one in in_heard.everyone
-        is_named = one in in_text.sure and (not word or one in in_word.everyone)
-        otherwise = any(_ends_otherwise(by_id[one], text) for text in (said, heard))
-        if chosen and is_heard and is_named and not otherwise:
+        texts = [text for text in (said, heard, word) if text]
+        clearly = all(certain.is_clearly(by_id[one], text) for text in texts)
+        others = {
+            person.id
+            for person in people
+            if any(certain.is_clearly(person, text) for text in texts)
+        }
+        if chosen and one in in_text.sure and clearly and not others - in_note.everyone - {one}:
             return _Meant(by_id[one])
     if word and picked is None and not in_word.everyone:
         return _Meant(word=word)
@@ -256,6 +257,8 @@ def understand(
     row = _read(form)
     if row.get("several") is True:
         return Understood(Outcome.ONE_THING)
+    if row.get("task") == MONEY:
+        return Understood(Outcome.NOT_HERE)
     draft = reminders.read_form(form, offered(people), now)
     meant = _who(row, draft.person_id, said, heard, people)
 
@@ -286,6 +289,10 @@ def understand(
         case Task.REMIND:
             if meant.person and meant.person.stopped_at:
                 return replace(card, task=Task.CALL)  # that card says why it can't be
+            may_be = tuple(one for one in meant.could_be if not one.stopped_at)
+            if meant.could_be and not may_be:
+                return replace(card, outcome=Outcome.WHO, task=Task.CALL, could_be=meant.could_be)
+            meant = replace(meant, could_be=may_be)
             card = replace(card, draft=replace(draft, person_id=meant.person and meant.person.id))
             if not meant.person and not meant.could_be:
                 return replace(card, word=meant.word)  # they choose someone in the form

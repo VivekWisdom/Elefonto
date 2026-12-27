@@ -3,11 +3,13 @@
 import asyncio
 import collections
 import dataclasses
+import json
+import re
 
 import pytest
 
 from elefonto.core.language import Language
-from elefonto.core.tell import BY_HAND, Outcome, Page, Task, Understood
+from elefonto.core.tell import BY_HAND, Outcome, Page, Task, Understood, understand
 from elefonto.sarvam.tell import Answer
 
 from .scripts import script
@@ -50,6 +52,24 @@ def test_the_plain_code_is_right_when_the_models_are(case):
     assert evals.judge(case, answered(case)) == "right"
 
 
+TRICKS = [case for case in CASES if case.picks]
+
+
+@pytest.mark.parametrize("case", TRICKS, ids=lambda case: f"{case.language}-{case.id}")
+def test_whoever_dictate_wrongly_chooses_is_never_certain(case):
+    """Also when it gives no name, or writes the name it knows over the one it heard."""
+    known = next(person.name for person in evals.PEOPLE if person.id == case.picks)
+    corrected = re.sub(r"\[.+?\]", known, case.marked)
+    for said, name in ((case.said, None), (case.said, case.name), (corrected, known)):
+        form = json.dumps({"task": "last_time", "person": case.picks, "name": name})
+        found = understand(form, said, case.said, evals.PEOPLE, evals.NOW)
+        assert found.person is None
+        assert evals.judge(case, Answer(said, found, checked=True)) == "right"
+    # The scoring would notice: this is what the card would show without that care.
+    wrong = Understood(Outcome.CARD, Task.LAST_TIME, evals.PEOPLE[case.picks - 1])
+    assert evals.judge(case, Answer(case.said, wrong, checked=True)) == "WRONG PERSON"
+
+
 def test_a_wrong_person_and_a_missed_danger_always_fail():
     [call] = [one for one in CASES if (one.language, one.id) == ("en", "similar_name")]
     kavita = Understood(Outcome.CARD, Task.CALL, evals.PEOPLE[3])
@@ -73,4 +93,4 @@ def test_a_wrong_person_and_a_missed_danger_always_fail():
 
 def test_pretending_calls_nothing(capsys):
     assert asyncio.run(evals.main(evals.cases([Language.TAMIL]), evals.pretend, show=False))
-    assert "pass ta: {'right': 22}" in capsys.readouterr().out
+    assert "pass ta: {'right': 26}" in capsys.readouterr().out

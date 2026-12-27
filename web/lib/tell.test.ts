@@ -61,9 +61,21 @@ test("danger is looked at before any card, and 112 stays when nobody could check
   assert.ok(found.indexOf('"danger"') > 0);
   assert.ok(found.indexOf('"danger"') < found.indexOf('"who"'));
   assert.ok(found.indexOf('"danger"') < found.indexOf("switch (card.task)"));
-  assert.match(screen, /\{!checked && \( <a href="tel:112"/);
+  const line = screen.indexOf('{!checked && ( <a href="tel:112"');
+  assert.ok(line > 0 && line < screen.indexOf("<Found") && line < screen.indexOf("<Record"));
 });
 
 test("the button is there only when the server listens", () => {
   assert.match(read("components/hello.tsx"), /me\.can_tell \? onTell : undefined/);
+});
+
+test("the tour finds the button", () => {
+  assert.match(read("components/hello.tsx"), /data-tour="tell"/);
+});
+
+test("a microphone allowed after they left the page is switched off at once", () => {
+  const record = read("components/record.tsx");
+  const started = record.indexOf("await startRecording()");
+  const left = record.indexOf("if (!here.current) return current.cancel();");
+  assert.ok(started > 0 && left > started && left < record.indexOf("setLeft(seconds)"));
 });

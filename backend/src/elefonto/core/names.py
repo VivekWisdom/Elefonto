@@ -217,8 +217,6 @@ _EVERYDAY |= set(
     ସନ୍ଧ୍ୟାରେ ସପ୍ତାହ ସପ୍ତାହରେ ସବୁ ସମୟ ସେ ସେମାନେ ସେମାନଙ୍କୁ ହେବ
     """.split()
 )
-# In what people ask the app to do: "o'clock" and "remember" sound like Mammi, "app" like Papa.
-_EVERYDAY |= set("app মনে পাঠিয়ে ମନେ மணி மணிக்கு മണി മണിക്ക്".split())
 _EVERYDAY = {unicodedata.normalize("NFC", one) for one in _EVERYDAY}  # as `hide` reads them
 
 # "Ravivar" is Sunday, not Ravi. Many languages write them alike, with endings of their own.

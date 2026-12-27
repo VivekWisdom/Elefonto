@@ -54,6 +54,7 @@ function Greet({ me, onTell, again }: Greeting) {
             <button
               ref={again ? goOnHere : undefined}
               type="button"
+              data-tour="tell"
               onClick={onTell}
               className={`${hint} text-left after:absolute after:inset-0 after:rounded-full focus-visible:outline-none focus-visible:after:outline-4 focus-visible:after:outline-offset-4 focus-visible:after:outline-foreground`}
             >
