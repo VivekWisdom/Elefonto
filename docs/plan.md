@@ -828,13 +828,13 @@ Asked for on 27 December. On the first visit, a slim banner under the header ask
 
 **Done when** all 11 are complete, each was looked at on a phone and a wide screen, and a fluent speaker has read the promises and limits.
 
-## M35: a guide, and a tour with the elephant (planned)
+## M35: a guide (built), and a tour with the elephant (planned)
 
 Asked for on 27 December: a guide page, and an interactive guide in which the elephant goes around and shows how the app works.
 
 **What is there.** `/how-it-works` shows the landing page again. It sells the app, but doesn't explain how to do anything. The elephant already has its poses (`lib/logo-motion.ts`, `components/logo/logo-mark.tsx`), waves on Today and speaks in a bubble on the landing page. The sample chats and the practice call give a tour something safe to show.
 
-### Part 1: the guide page
+### Part 1: the guide page. **Built on 28 December**
 
 At `/guide`, linked from the landing page and Settings. One short section for each question, with a picture of the real screen and a button that opens it:
 
@@ -848,6 +848,8 @@ At `/guide`, linked from the landing page and Settings. One short section for ea
 8. What doesn't work yet
 
 It works without a space and without a microphone. It is in the languages of the app.
+
+**As built:** one line for each question, which opens with a tap. "What doesn't work yet" is always open. The pictures are drawn with the app's own words and styles instead of screenshots, so they are in all 11 languages and change with the app. Without a space there are no buttons to screens, only "Try it".
 
 ### Part 2: the tour
 

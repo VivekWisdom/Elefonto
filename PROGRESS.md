@@ -10,6 +10,7 @@
 
 ## 28 December
 - **A menu at the top of the landing page, not online yet:** the logo on the left, "Guide" and the language on the right. "How it works" has no language list of its own any more: it is all in English with English, and otherwise in the chosen language with the English below. The pretend call can now be heard in English too (stock voice). Seen in Chrome at 360×740 in 11 languages and at 1440×900. The rest of the page is still only in English (M34).
+- **A guide at `/guide`, not online yet** (M35, part 1): seven questions that open with a tap, each with a small picture of the screen, and what doesn't work yet. "Guide" on the landing page and in Settings leads there. It needs no space. Seen in Chrome at 360×740 in 11 languages, with and without a space, on made-up answers from the server. No fluent speaker has read the new texts. The tour with the elephant isn't built.
 
 ## 27 December
 - **The open milestones, finished as far as they can be without real phones. Online since that night.** Seen on the live site as a new visitor at 360×740: the landing page, setup, the main screens, and a practice call in which the AI joined after 5 seconds, spoke its opening and listened. That space was deleted afterwards.
