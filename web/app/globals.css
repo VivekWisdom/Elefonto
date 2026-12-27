@@ -183,6 +183,12 @@ main:has([data-urgent]) .hello {
   .first-drawing {
     min-height: 9rem;
   }
+  .first > header {
+    padding-block: 0.25rem;
+  }
+  .first > .on-green {
+    padding-top: 0.5rem;
+  }
 }
 .first-held {
   --cup: clamp(3.25rem, min(24cqh, 9cqw), 8rem);
@@ -226,7 +232,7 @@ main:has([data-urgent]) .hello {
     --elephant: min(46cqh, 44cqw);
   }
 }
-/* English too, in a wide and low window. */
+/* All on one line in a wide and low window, also on a phone held sideways. */
 @container (min-aspect-ratio: 3.8) {
   .first-held {
     --elephant: 46cqh;
@@ -234,7 +240,11 @@ main:has([data-urgent]) .hello {
   .first-title:lang(en) {
     font-size: min(7cqw, 32cqh);
   }
-  .first-title > span {
+  .first-title:not(:lang(en)) {
+    font-size: calc(var(--fit, 1) * min(8.6cqw, 32cqh));
+  }
+  .first-title > span,
+  .first-title:not(:lang(en)) > span {
     max-width: none;
   }
 }

@@ -97,13 +97,15 @@ test("the first part fills the window with one short line, the buttons and the n
   }
   assert.ok(first.indexOf("<Start") < first.indexOf("<SarvamMark")); // it must never push the buttons down
   assert.equal(page.split("<Start ").length, 3); // the same buttons again at the end
-  assert.match(page, /\{line\}.*<TryIt to="\/" \/> <GoogleSignIn .*\{note\}/);
+  assert.match(page, /\{line\}.*\{note\}.*<TryIt to="\/" \/> <GoogleSignIn /);
   assert.match(readFileSync(new URL("../app/globals.css", import.meta.url), "utf8"), /\.first \{[^}]*min-height: min\(100svh, /);
   assert.equal(en.top.line, "Talk to family. Busy? An\u00a0AI keeps them company.");
   assert.ok(en.top.line.split(" ").length <= 10);
 });
 
-test("who Rohan is needs no press", () => {
+test("the copied voice and who Rohan is need no press", () => {
+  assert.equal(en.how.voice, "If you like, the AI says hello in a copy of your voice. Only your own.");
+  assert.match(file("how.tsx"), /\{t\.how\.voice\}/);
   const first = file("try-a-call.tsx").split('{scene === "sent" && (')[1].split('{scene === "answered" && (')[0];
   assert.match(first, /\{how\.sent\}.*\{how\.nobody\}/);
   assert.match(en.how.sent, /^You’re Rohan\./);
@@ -162,8 +164,8 @@ test("the lines that claim something are what was checked, and each is on the pa
   assert.equal(film.what, "Practice calls, cut short. Made-up names, AI voices.");
   assert.deepEqual(places.android, ["Android", "An early app, not in the Play Store yet."]);
   assert.equal(promises.title, "An elephant can keep a secret");
-  // Ours can be deleted. Sarvam may keep what it hears, so nothing here or on /privacy may promise more.
-  assert.equal(promises.what, "We keep short notes, never recordings of calls. You can delete our notes any time.");
+  // Notes go only with the person or with everything. Sarvam may keep what it hears, so nothing here or on /privacy may promise more.
+  assert.equal(promises.what, "We never keep recordings of calls. Delete a person, and our notes go too.");
   const privacy = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   assert.ok(privacy.includes(promises.title));
   assert.match(privacy, /It may keep them with no end date, and the app can’t delete them there\./);

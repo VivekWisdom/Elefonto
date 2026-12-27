@@ -55,11 +55,12 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
         </Link>
       ) : (
         <>
+          {/* Above the buttons, so that it is seen before they can be pressed. */}
+          <p className="text-base leading-snug text-muted text-balance">{note}</p>
           <div className="grid items-end gap-3 lg:grid-cols-[1fr_auto]">
             <TryIt to="/" />
             <GoogleSignIn className={`${secondary} lg:min-h-16 lg:px-6 lg:text-lg lg:whitespace-nowrap`} />
           </div>
-          <p className="text-base leading-snug text-muted text-balance">{note}</p>
         </>
       )}
     </div>

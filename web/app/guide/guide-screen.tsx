@@ -9,7 +9,7 @@ import { Wordmark } from "@/components/logo/wordmark";
 import { LanguageChoice, useAsked, useMe, useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
-import { heading, primary, secondary, title } from "@/lib/ui";
+import { heading, hint, primary, secondary, title } from "@/lib/ui";
 import { Picture } from "./pictures";
 
 /**
@@ -94,7 +94,12 @@ export function GuideScreen() {
           {words.ring.backToToday}
         </Link>
       ) : (
-        asked && <TryIt to="/" />
+        asked && (
+          <div className="flex flex-col gap-3">
+            <p className={hint}>{words.welcome.kept}</p>
+            <TryIt to="/" />
+          </div>
+        )
       )}
       {!me && <Footer words={words} />}
     </>

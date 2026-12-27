@@ -64,6 +64,7 @@ export const en = {
 
   how: {
     title: "How it works",
+    voice: "If you like, the AI says hello in a copy of your voice. Only your own.",
 
     /** The pretend call. Its sound is only in Hindi and English, so the others say that here. */
     call: "Try a pretend call",
@@ -121,7 +122,7 @@ export const en = {
   promises: {
     title: "An elephant can keep a secret",
     /** Never that nothing is kept elsewhere: Sarvam may keep what it hears. See /privacy. */
-    what: "We keep short notes, never recordings of calls. You can delete our notes any time.",
+    what: "We never keep recordings of calls. Delete a person, and our notes go too.",
     who: ["Who is this?", "I’m an AI.", "No AI can skip this line."],
     secret: ["Don’t tell him about my knee.", "Then it won’t.", "In doubt, it’s left out."],
     listening: ["Is it still listening?", "No, it has left.", "It stays only to translate."],

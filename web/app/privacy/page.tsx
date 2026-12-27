@@ -177,7 +177,7 @@ export default function PrivacyPage() {
           <p className="text-3xl leading-tight font-semibold text-balance">
             An elephant can keep a secret.
           </p>
-          <p>What you two say to each other is yours.</p>
+          <p>We never record what you two say to each other.</p>
         </div>
         <p className="text-2xl">
           What {app.name} keeps about you and the people you call, who else handles it, and how to
