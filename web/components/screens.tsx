@@ -144,8 +144,9 @@ export function Screens({ children }: { children: React.ReactNode }) {
   }, [wanted]);
 
   useLayoutEffect(() => {
+    // Also when only the wanted one changes: this browser remembered Hindi, the account says English.
     if (language === remembered()) root.current?.style.removeProperty("visibility");
-  }, [language]);
+  }, [language, wanted]);
 
   return (
     <div ref={root} lang={htmlLang(language)} data-screens={htmlLang(language)} className="contents" suppressHydrationWarning>
