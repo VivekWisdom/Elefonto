@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Chevron } from "@/components/chevron";
 import { Fold } from "@/components/fold";
+import { Foot } from "@/components/foot";
 import { LetterFromHome } from "@/components/letter-from-home";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -145,52 +147,57 @@ export function CalendarScreen({ openOn, added }: Props) {
       </section>
 
       {/* One button, by voice or by hand. */}
-      <details className="group">
-        <summary
-          className={`${primary} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
-        >
-          {words.declutter.add}
-        </summary>
-        <div className="flex flex-col gap-3 pt-3">
-          <Record
-            atOnce
-            calm
-            seconds={28}
-            start={t.say}
-            save={words.save}
-            saving={t.writing}
-            onSave={async (clip) => {
-              const path = `/api/reminders/hear?timezone=${zone}`;
-              setDraft(await api<Heard>(path, { method: "POST", body: clip }));
-            }}
-          />
-          <p className={hint}>
-            {t.example} {t.notKept}
-          </p>
-          <button
-            type="button"
-            onClick={() => setDraft({ ...EMPTY, date: day < today ? null : day })}
-            className={secondary}
+      <Foot aboveTabs>
+        <details className="group">
+          <summary
+            className={`${primary} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
           >
-            {t.type}
-          </button>
-        </div>
-      </details>
-
-      {later.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className={heading}>{t.suggestions}</h2>
-          <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
-        </section>
-      )}
+            {words.declutter.add}
+          </summary>
+          <div className="flex flex-col gap-3 pt-3">
+            <Record
+              atOnce
+              calm
+              seconds={28}
+              start={t.say}
+              save={words.save}
+              saving={t.writing}
+              onSave={async (clip) => {
+                const path = `/api/reminders/hear?timezone=${zone}`;
+                setDraft(await api<Heard>(path, { method: "POST", body: clip }));
+              }}
+            />
+            <p className={hint}>
+              {t.example} {t.notKept}
+            </p>
+            <button
+              type="button"
+              onClick={() => setDraft({ ...EMPTY, date: day < today ? null : day })}
+              className={secondary}
+            >
+              {t.type}
+            </button>
+          </div>
+        </details>
+      </Foot>
 
       <div>
-        <Fold title={words.family.weekTitle}>
-          <p className="text-xl">{words.family.weekAbout}</p>
-          <Link href="/calendar/week" className={secondary}>
-            {words.family.makePlan}
-          </Link>
-        </Fold>
+        {later.length > 0 && (
+          <Fold title={t.suggestions}>
+            <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
+          </Fold>
+        )}
+        <Link
+          href="/calendar/week"
+          className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
+        >
+          <span className="min-w-0 flex-1 font-display text-xl font-semibold">
+            {words.family.weekTitle}
+          </span>
+          <span className="text-muted">
+            <Chevron />
+          </span>
+        </Link>
         <Fold title={words.letter.title}>
           <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
         </Fold>

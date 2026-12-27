@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
+import { Chevron } from "@/components/chevron";
 import { Fold } from "@/components/fold";
+import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { LogoMark } from "@/components/logo/logo-mark";
@@ -403,8 +405,27 @@ export function RingScreen({
           : t.aiLeft;
   const link = call ? new URL(`/call?in=${call.language}#${call.id}`, window.location.href).href : "";
 
+  const ringThem = (
+    <button
+      type="button"
+      onClick={() => ring()}
+      disabled={busy || practice.saving}
+      className={primary}
+    >
+      {!person.is_practice
+        ? call
+          ? t.makeNewLink
+          : t.makeLink
+        : status.outcome === "companion"
+          ? t.callNow
+          : call
+            ? t.ringAgain
+            : t.ring}
+    </button>
+  );
+
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 px-6 py-14">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 px-6 py-8">
       <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
         {call && !confirming && !cannot && !urgent && (
           <LogoMark
@@ -462,24 +483,30 @@ export function RingScreen({
       {!call && !cannot && !person.is_practice && person.suits_now === null && (
         <p className="text-xl">{t.timesUnknown}</p>
       )}
-      {(!call || ended) && person.is_practice && !person.stopped && me && (
+      {/* In setup it was chosen on the page before. */}
+      {(call ? ended : !inSetup) && person.is_practice && !person.stopped && me && (
         <PracticeLanguage practice={practice} offered={me.call_languages} disabled={busy} />
-      )}
-      {!call && !cannot && !confirming && me && !style && (
-        <p className="text-xl">
-          <Marked text={t.aiVoice}>
-            {(record) => (
-              <Link href="/voice" className="font-semibold underline underline-offset-4">
-                {record}
-              </Link>
-            )}
-          </Marked>
-        </p>
       )}
 
       {/* Who, and one button. How to open and what to ask are a tap away. */}
-      {!call && !cannot && !confirming && (opening || question) && (
+      {!call && !cannot && !confirming && me && (
         <div>
+          {!style && (
+            <Link
+              href="/voice"
+              className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-xl font-semibold">{t.howToOpen}</span>
+                <span className={`block ${hint}`}>
+                  <Marked text={t.aiVoice}>{(record) => record}</Marked>
+                </span>
+              </span>
+              <span className="text-muted">
+                <Chevron />
+              </span>
+            </Link>
+          )}
           {opening && (
             <Fold
               title={
@@ -526,28 +553,12 @@ export function RingScreen({
         </div>
       )}
 
+      {!call && !cannot && !confirming && <Foot>{ringThem}</Foot>}
       <div className="flex flex-col gap-3">
+        {call && ended && !cannot && !confirming && ringThem}
         {confirming && !cannot && (
           <button type="button" onClick={() => ring(true)} disabled={busy} className={secondary}>
             {t.confirm}
-          </button>
-        )}
-        {(!call || ended) && !cannot && !confirming && (
-          <button
-            type="button"
-            onClick={() => ring()}
-            disabled={busy || practice.saving}
-            className={primary}
-          >
-            {!person.is_practice
-              ? call
-                ? t.makeNewLink
-                : t.makeLink
-              : status.outcome === "companion"
-                ? t.callNow
-                : call
-                  ? t.ringAgain
-                  : t.ring}
           </button>
         )}
         {ringing && status.state === "waiting" && (
@@ -566,8 +577,7 @@ export function RingScreen({
         {call && status.state === "waiting" && person.is_practice && (
           <>
             <p className="text-lg text-muted">
-              {t.openTheirSideFirst} <AnswerHint person={name} language={call.language} />{" "}
-              {t.headphones}
+              <AnswerHint person={name} language={call.language} /> {t.headphones}
             </p>
             <a href={link} target="_blank" rel="noreferrer" className={secondary}>
               {t.openTheirSide}

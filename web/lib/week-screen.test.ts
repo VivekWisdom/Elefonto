@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { Person } from "./people.ts";
 import { screen } from "./testing/screen.ts";
-import { type Circle, MOST_BUSY, type Plan, questions } from "./week.ts";
+import {
+  type Circle,
+  MOST_BUSY,
+  type Plan,
+  problemInCircle,
+  questions,
+  someoneIsSkipped,
+} from "./week.ts";
 import { en } from "./words/en.ts";
 
 const OWN = "How is the tulsi you planted?";
@@ -93,4 +100,83 @@ test("a club can't get an eleventh time", async () => {
     // The button is the editor's own, so the box around it takes it off the page.
     assert.equal(/\[&>button\]:hidden/.test(String(box?.props.className)), buttons === 0);
   }
+});
+
+test("a plan shows the one button that matters, and the rest after a press", async () => {
+  answering({ in_use: plan, draft: null, can_say: false });
+  const page = await week();
+  const buttons = () => page.all("button").map(({ text }) => text);
+  assert.deepEqual(buttons(), [en.askFirst.copyMessage, en.family.change]);
+  await page.press(en.family.change);
+  for (const one of [en.family.makePlan, en.family.editCircle]) assert.ok(buttons().includes(one));
+});
+
+test("without a plan, a group can be planned or changed", async () => {
+  answering({ in_use: null, draft: null, can_say: false });
+  const page = await week();
+  const buttons = page.all("button").map(({ text }) => text);
+  assert.deepEqual(buttons, [en.family.makePlan, en.family.editCircle]);
+});
+
+const bad = [{ days: [0], from: "20:00", to: "18:00" }];
+const yes = { id: 1, name: "Nani", is_adult: true, consent_at: "2026-12-01" } as Person;
+const home = { ...club, id: 7, kind: "family", name: "Home", people: [] } as Circle;
+
+test("a time to put right is named beside Save, with the place where it is", async () => {
+  const { CircleForm } = await import("../app/(app)/calendar/week/circle-form.tsx");
+  const page = await screen(CircleForm, { circle: { ...club, free: bad }, people, onDone: () => null }, en);
+  await page.submit();
+  const foot = page.all("div").find(({ props }) => "data-foot" in props);
+  assert.equal(foot?.text, en.times.wrongOrder + en.save);
+
+  const where = (circle: Partial<Circle>) => problemInCircle({ ...club, ...circle }, en)?.where;
+  assert.equal(where({ busy: [{ ...bad[0], to: "20:00" }], free: bad }), "busy");
+  assert.equal(where({ free: bad }), "mine");
+  assert.equal(where({ callers: [{ name: "Rohan", timezone: "Asia/Kolkata", free: bad }] }), "callers");
+  assert.equal(where({}), undefined);
+});
+
+test("someone without a yes, or under 18, is skipped, but not whoever said stop", () => {
+  const skipped = (other: Partial<Person>, circle = home) => someoneIsSkipped(circle, [yes, { ...yes, id: 2, ...other }]);
+  assert.equal(skipped({}), false);
+  assert.equal(skipped({ consent_at: null }), true);
+  assert.equal(skipped({ is_adult: false }), true);
+  assert.equal(skipped({ consent_at: null, stopped: true }), false);
+  assert.equal(skipped({ consent_at: null, is_practice: true }), false);
+  assert.equal(skipped({ consent_at: null }, club), false); // not in this one
+});
+
+test("a plan without calls, or one that skips someone, says who a plan is for", async () => {
+  const { CirclePlan } = await import("../app/(app)/calendar/week/circle-plan.tsx");
+  const says = async (shown: object, skips: boolean) => {
+    answering({ in_use: shown, draft: null, can_say: false });
+    const page = await screen(CirclePlan, { circle: club, people, skips, onEdit: () => null }, en);
+    return page.text().includes(en.family.whoCounts);
+  };
+  assert.equal(await says(plan, false), false);
+  assert.equal(await says(plan, true), true);
+  assert.equal(await says({ ...plan, lines: [] }, false), true);
+});
+
+test("once a new group is saved or left, its address no longer opens an empty form", async () => {
+  const { WeekScreen } = await import("../app/(app)/calendar/week/week-screen.tsx");
+  globalThis.fetch = (async (path: string, { method = "GET" }: RequestInit = {}) => {
+    if (method === "POST") return Response.json({ ...home, id: 8 }, { status: 201 });
+    if (path.endsWith("/plan")) return Response.json({ in_use: null, draft: null, can_say: false });
+    return Response.json(path === "/api/people" ? [yes] : [home]);
+  }) as typeof fetch;
+  const saved = await screen(WeekScreen, { open: "new" }, en);
+  await saved.submit();
+  assert.deepEqual(saved.went, ["/calendar/week?group=8"]);
+  const left = await screen(WeekScreen, { open: "new" }, en);
+  await left.press(en.cancel);
+  assert.deepEqual(left.went, ["/calendar/week"]);
+});
+
+test("a group whose week can't be fetched says so", async () => {
+  const { Groups } = await import("../app/(app)/people/groups.tsx");
+  globalThis.fetch = (async (path: string) =>
+    path.endsWith("/plan") ? new Response("", { status: 503 }) : Response.json([home])) as typeof fetch;
+  const page = await screen(Groups, {}, en);
+  assert.ok(page.text().includes(en.loadFailed));
 });

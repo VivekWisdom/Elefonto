@@ -20,8 +20,12 @@ const instead: Record<string, string> = {
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
     export { missing as useContext, missing as useSyncExternalStore, missing as useMemo };`),
   "next/navigation": fake("export const useRouter = () => globalThis.testHooks.router;"),
+  "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
-  "@/components/screens": fake("export const useWords = () => globalThis.testHooks.words;"),
+  "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
+    export const Small = () => null;`),
+  // Only for someone without a space, and it brings half the app with it.
+  "./welcome": fake("export const Welcome = () => null;"),
 };
 instead["./screens"] = instead["@/components/screens"];
 
@@ -75,7 +79,7 @@ export async function screen(component: unknown, props: Props, words: unknown) {
 
   const hooks = {
     words,
-    router: { push: (path: string) => went.push(path) },
+    router: { push: (path: string) => went.push(path), replace: (path: string) => went.push(path) },
     useState(first: unknown) {
       const key = `${place}#${count++}`;
       if (!state.has(key)) state.set(key, typeof first === "function" ? first() : first);
@@ -133,6 +137,11 @@ export async function screen(component: unknown, props: Props, words: unknown) {
     went,
     text: () => written.join(" "),
     all: (tag: string) => shown.filter((one) => one.tag === tag),
+    async submit() {
+      const form = shown.find((one) => one.tag === "form");
+      (form?.props.onSubmit as (event: object) => void)({ preventDefault: () => null });
+      await settle();
+    },
     async press(text: string) {
       const button = shown.find((one) => one.tag === "button" && one.text === text);
       if (!button) throw new Error(`no button "${text}"`);

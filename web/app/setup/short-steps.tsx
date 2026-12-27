@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
+import { Fold } from "@/components/fold";
+import { Foot } from "@/components/foot";
 import { KeepSpace } from "@/components/keep-space";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
-import { Marked } from "@/components/marked";
 import { OwnHours } from "@/components/own-hours";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
@@ -70,7 +71,9 @@ export function Sound({ next }: StepProps) {
         saving={words.oneMoment}
         onSave={async () => next()}
       />
-      <p className={hint}>{t.hint}</p>
+      <Fold title={words.declutter.help}>
+        <p className="text-xl">{t.hint}</p>
+      </Fold>
     </div>
   );
 }
@@ -81,14 +84,17 @@ export function Hours({ next }: StepProps) {
   return (
     <div className="flex flex-1 flex-col gap-5">
       <h1 className={title}>{words.account.hours}</h1>
-      <p className="text-xl">{words.account.hoursAbout}</p>
       <OwnHours save={words.next} onSaved={next} />
+      <Fold title={words.declutter.help}>
+        <p className="text-xl">{words.account.hoursAbout}</p>
+      </Fold>
     </div>
   );
 }
 
 export function Practice({ me }: StepProps) {
-  const t = useWords().setupPractice;
+  const words = useWords();
+  const t = words.setupPractice;
   const router = useRouter();
   const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
   const person = people?.find((one) => one.is_practice);
@@ -100,56 +106,45 @@ export function Practice({ me }: StepProps) {
         <h1 className={title}>{t.title}</h1>
         <p className="text-xl">{t.text(person.name)}</p>
         <PracticeLanguage practice={practice} offered={me.call_languages} />
-        <ol className="flex list-decimal in-[[lang=bn]]:[list-style-type:bengali] flex-col gap-2 pl-6 text-xl">
-          <li>{t.ringThem}</li>
-          <li>
-            <AnswerHint person={person.name} language={practice.language} />
-          </li>
-          <li>{t.joinOrNot}</li>
-        </ol>
-        <p className={hint}>{t.headphones}</p>
+        <Fold title={words.declutter.help}>
+          <ol className="flex list-decimal in-[[lang=bn]]:[list-style-type:bengali] flex-col gap-2 pl-6 text-xl">
+            <li>{t.ringThem}</li>
+            <li>
+              <AnswerHint person={person.name} language={practice.language} />
+            </li>
+            <li>{t.joinOrNot}</li>
+          </ol>
+          <p className={hint}>{t.headphones}</p>
+        </Fold>
       </div>
-      <button
-        type="button"
-        disabled={practice.saving}
-        onClick={() => router.push("/ring?setup=1")}
-        className={primary}
-      >
-        {t.start}
-      </button>
+      <Foot>
+        <button
+          type="button"
+          disabled={practice.saving}
+          onClick={() => router.push("/ring?setup=1")}
+          className={primary}
+        >
+          {t.start}
+        </button>
+      </Foot>
     </>
   );
 }
 
 export function Ready({ me, next }: StepProps) {
   const t = useWords().setupReady;
-  const { data: people } = useLoad<Person[]>("/api/people");
-  const practice = people?.find((one) => one.is_practice);
   return (
     <>
       <div className="flex flex-1 flex-col gap-5">
         <h1 className={title}>{t.title}</h1>
         <p className="text-xl">{t.text}</p>
-        <ul className="flex list-disc flex-col gap-2 pl-6 text-xl">
-          {[t.people, t.voice].map((text) => (
-            <li key={text}>
-              <Marked text={text}>{(page) => <b className="font-semibold">{page}</b>}</Marked>
-            </li>
-          ))}
-        </ul>
-        {practice && (
-          <Link
-            href={`/people/${practice.id}`}
-            className="text-xl font-semibold underline underline-offset-4"
-          >
-            {t.see(practice.name)}
-          </Link>
-        )}
         <KeepSpace me={me} />
       </div>
-      <button type="button" onClick={next} className={primary}>
-        {t.go}
-      </button>
+      <Foot>
+        <button type="button" onClick={next} className={primary}>
+          {t.go}
+        </button>
+      </Foot>
     </>
   );
 }

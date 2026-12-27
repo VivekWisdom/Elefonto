@@ -2,12 +2,14 @@
 
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { CallLanguagePicker } from "@/components/call-language";
+import { Fold } from "@/components/fold";
 import { Marked } from "@/components/marked";
 import { useWords } from "@/components/screens";
 import { TimesEditor } from "@/components/times-editor";
 import { useLoad } from "@/lib/api";
 import { CALL_LANGUAGE, type CallLanguage } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
+import { inOtherLetters } from "@/lib/letters";
 import {
   AGE_GROUPS,
   type AgeGroup,
@@ -126,6 +128,7 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
     ...new Set([...Intl.supportedValuesOf("timeZone").map(zoneName), ...(zone ? [zone] : [])]),
   ].sort();
   const [times, setTimes] = useState<Times>(NO_TIMES);
+  const [typed, setTyped] = useState(person?.name ?? "");
   const [checked, setChecked] = useState(false);
   const problem = checked && problemWith(times, words);
   // Once they're added, their page has a place for these.
@@ -166,16 +169,19 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
       <Row
         name={t.name}
         note={
-          <Marked text={t.nameHint(CALL_LANGUAGE[language].them)}>
-            {(like) => <span lang={htmlLang(language)}>{like}</span>}
-          </Marked>
+          inOtherLetters(typed, language) && (
+            <Marked text={t.nameHint(CALL_LANGUAGE[language].them)}>
+              {(like) => <span lang={htmlLang(language)}>{like}</span>}
+            </Marked>
+          )
         }
       >
         <input
           name="name"
           required
           maxLength={40}
-          defaultValue={person?.name}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
           autoComplete="off"
           className={field}
         />
@@ -216,7 +222,7 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
           />
         </Row>
       )}
-      <Row name={t.age} note={adult === false ? t.minorNote : t.ageHint}>
+      <Row name={t.age} note={adult === false && t.minorNote}>
         <select
           required={!person}
           value={age}
@@ -245,25 +251,10 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
         </p>
       )}
       {!short && (
-        <fieldset className="flex min-w-0 flex-col gap-4">
-          <legend className={`${label} mb-2`}>{t.howItTalks}</legend>
-          <Tick name={t.slower} note={t.slowerHint} on={slower} onChange={setSlower} />
-          <Tick name={t.longer} note={t.longerHint} on={longer} onChange={setLonger} />
-          {canTranslate && (
-            <Tick
-              name={t.translate}
-              note={t.translateHint}
-              on={translate}
-              onChange={setTranslate}
-            />
-          )}
-        </fieldset>
-      )}
-      {!short && (
         <>
           <Row
             name={t.lastTalked}
-            note={person ? t.lastTalkedKeep : t.lastTalkedUnknown}
+            note={person && t.lastTalkedKeep}
           >
             <input name="last_talked_on" type="date" className={field} />
           </Row>
@@ -309,48 +300,53 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
           </optgroup>
         </select>
       </Row>
-      {short && (
-        <p className={hint}>{t.timesLater}</p>
-      )}
-      {asksTimes && (
-        <fieldset className="flex min-w-0 flex-col gap-4">
-          <legend className={`${label} mb-2`}>{t.times}</legend>
-          <TimesEditor
-            value={times}
-            onChange={(changed) => {
-              setTimes(changed);
-              setChecked(false);
-            }}
-            zone={zone}
-          />
-          <p className={hint}>{t.timesNotSure}</p>
-        </fieldset>
-      )}
       {!short && (
-        <>
-          <Row
-            name={t.opens}
-            note={
-              chosen && !chosen.recorded
-                ? me?.styles.some((one) => one.recorded)
-                  ? t.otherVoiceUsed
-                  : t.aiVoiceUsed
-                : undefined
-            }
-          >
-            <select
-              value={style}
-              onChange={(event) => setStyle(event.target.value as Style)}
-              className={field}
+        <div>
+          <Fold title={t.howItTalks}>
+            <Tick name={t.slower} note={t.slowerHint} on={slower} onChange={setSlower} />
+            <Tick name={t.longer} note={t.longerHint} on={longer} onChange={setLonger} />
+            {canTranslate && (
+              <Tick
+                name={t.translate}
+                note={t.translateHint}
+                on={translate}
+                onChange={setTranslate}
+              />
+            )}
+            <Row
+              name={t.opens}
+              note={
+                chosen &&
+                !chosen.recorded &&
+                (me?.styles.some((one) => one.recorded) ? t.otherVoiceUsed : t.aiVoiceUsed)
+              }
             >
-              {(Object.keys(words.styles) as Style[]).map((one) => (
-                <option key={one} value={one}>
-                  {words.styles[one]}
-                </option>
-              ))}
-            </select>
-          </Row>
-        </>
+              <select
+                value={style}
+                onChange={(event) => setStyle(event.target.value as Style)}
+                className={field}
+              >
+                {(Object.keys(words.styles) as Style[]).map((one) => (
+                  <option key={one} value={one}>
+                    {words.styles[one]}
+                  </option>
+                ))}
+              </select>
+            </Row>
+          </Fold>
+          {asksTimes && (
+            <Fold title={t.times}>
+              <TimesEditor
+                value={times}
+                onChange={(changed) => {
+                  setTimes(changed);
+                  setChecked(false);
+                }}
+                zone={zone}
+              />
+            </Fold>
+          )}
+        </div>
       )}
       {adult &&
         (person?.mood_refused ? (

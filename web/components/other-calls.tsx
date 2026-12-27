@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import { langOf } from "@/lib/languages";
 import type { Me } from "@/lib/people";
-import { clockIn, dayAndMonth, ownZone } from "@/lib/times";
+import { clockIn, dateIn, dayAndMonth, ownZone } from "@/lib/times";
 import { hint, quiet, secondary } from "@/lib/ui";
 import { Fold } from "./fold";
 import { useWords } from "./screens";
@@ -103,6 +103,7 @@ function List({ children, urgentChild }: Around) {
 
   function show(call: OtherCall) {
     const at = new Date(call.created_at);
+    const zone = ownZone();
     return (
       <details
         key={call.id}
@@ -115,7 +116,8 @@ function List({ children, urgentChild }: Around) {
           </span>
           <span className={hint}>
             {" · "}
-            {dayAndMonth(at, words)}, {clockIn(ownZone(), at, words)}
+            {dateIn(zone, at) !== dateIn(zone) && `${dayAndMonth(at, words)}, `}
+            {clockIn(zone, at, words)}
           </span>
           {/* Never folded away. */}
           {call.may_have_stopped && (

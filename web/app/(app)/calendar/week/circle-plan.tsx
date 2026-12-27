@@ -6,7 +6,7 @@ import { useOwnQuestion } from "@/components/one-question";
 import { useWords } from "@/components/screens";
 import { api, limitReached, useLoad } from "@/lib/api";
 import type { Person } from "@/lib/people";
-import { dateIn, dateText, laterDate, ownZone } from "@/lib/times";
+import { dateIn, laterDate, ownZone } from "@/lib/times";
 import { card, field, heading, hint, label, primary, quiet, secondary } from "@/lib/ui";
 import {
   type Change,
@@ -25,10 +25,16 @@ import {
 import { SayChange } from "./say-change";
 
 type Plans = { in_use: Plan | null; draft: Plan | null; can_say: boolean };
-type Props = { circle: Circle; people: Person[]; onEdit: () => void };
+type Props = {
+  circle: Circle;
+  people: Person[];
+  /** Someone in it is in no plan, being under 18 or without a yes. */
+  skips?: boolean;
+  onEdit: () => void;
+};
 
 /** One circle and its week. A new plan changes nothing until the user chooses it. */
-export function CirclePlan({ circle, people, onEdit }: Props) {
+export function CirclePlan({ circle, people, skips, onEdit }: Props) {
   const words = useWords();
   const t = words.family;
   const path = `/api/circles/${circle.id}/plan`;
@@ -68,6 +74,21 @@ export function CirclePlan({ circle, people, onEdit }: Props) {
     });
   }
 
+  const makePlan = (
+    <button
+      type="button"
+      disabled={busy}
+      className={in_use ? secondary : primary}
+      onClick={() => make([], true)}
+    >
+      {t.makePlan}
+    </button>
+  );
+  const editCircle = (
+    <button type="button" disabled={busy} className={quiet} onClick={onEdit}>
+      {t.editCircle}
+    </button>
+  );
   return (
     <section className={`${card} flex flex-col gap-4`}>
       <header className="flex items-baseline justify-between gap-4">
@@ -81,26 +102,13 @@ export function CirclePlan({ circle, people, onEdit }: Props) {
       )}
       {plan && (
         <>
-          <div>
-            <p className={label}>{draft ? t.newPlan : t.yourPlan}</p>
-            <p className={hint}>
-              {words.times.fromTo(dateText(plan.starts, words), dateText(plan.ends, words))}
-            </p>
-          </div>
+          {draft && <p className={label}>{t.newPlan}</p>}
           <Lines plan={plan} />
-          <Changes
-            circle={circle}
-            people={people}
-            plan={plan}
-            path={can_say ? path : null}
-            onPlan={reload}
-            open={changing}
-            busy={busy}
-            onOpen={setChanging}
-            onChange={make}
-          />
+          <Changed circle={circle} people={people} plan={plan} busy={busy} onChange={make} />
         </>
       )}
+      {/* Without it, "nobody's turn" would sound as if there were nothing to do about it. */}
+      {(skips || (plan && !plan.lines.length)) && <p className={hint}>{t.whoCounts}</p>}
       {draft ? (
         <>
           <button type="button" disabled={busy} className={primary} onClick={() => choose(draft)}>
@@ -117,22 +125,35 @@ export function CirclePlan({ circle, people, onEdit }: Props) {
             </button>
           )}
         </>
+      ) : in_use ? (
+        in_use.lines.length > 0 && <SharePlan text={planText(in_use, words)} />
       ) : (
-        <>
-          {in_use && in_use.lines.length > 0 && <SharePlan text={planText(in_use, words)} />}
-          <button
-            type="button"
-            disabled={busy}
-            className={in_use ? secondary : primary}
-            onClick={() => make([], true)}
-          >
-            {in_use ? t.newPlan : t.makePlan}
-          </button>
-        </>
+        makePlan
       )}
-      <button type="button" disabled={busy} className={quiet} onClick={onEdit}>
-        {t.editCircle}
-      </button>
+      {plan && !changing && (
+        <button type="button" disabled={busy} className={quiet} onClick={() => setChanging(true)}>
+          {t.change}
+        </button>
+      )}
+      {plan && changing && (
+        <div className="flex flex-col gap-6 rounded-2xl border-2 border-foreground/20 p-4">
+          <ChangeMore
+            circle={circle}
+            people={people}
+            plan={plan}
+            path={can_say ? path : null}
+            onPlan={reload}
+            busy={busy}
+            onChange={make}
+          />
+          {!draft && makePlan}
+          {editCircle}
+          <button type="button" className={quiet} onClick={() => setChanging(false)}>
+            {words.cancel}
+          </button>
+        </div>
+      )}
+      {!plan && editCircle}
     </section>
   );
 }
@@ -153,11 +174,13 @@ function Lines({ plan }: { plan: Plan }) {
               {line.caller === YOU ? t.youCall(line.name) : t.theyCall(line.caller_name, line.name)}
             </p>
             {!line.time && <p>{t.askTime}</p>}
-            {own.has(at) ? (
-              <OwnCallAsk personId={line.person_id} fixed={asks[line.ask]} />
-            ) : (
-              asks[line.ask] && <p>{t.ask(asks[line.ask])}</p>
-            )}
+            {/* What the others may ask is in the text that is sent to them. */}
+            {line.caller === YOU &&
+              (own.has(at) ? (
+                <OwnCallAsk personId={line.person_id} fixed={asks[line.ask]} />
+              ) : (
+                asks[line.ask] && <p>{t.ask(asks[line.ask])}</p>
+              ))}
           </li>
         ))}
       </ol>
@@ -186,125 +209,126 @@ function OwnCallAsk({ personId, fixed }: { personId: number; fixed?: string }) {
   );
 }
 
-type ChangesProps = {
+type ChangedProps = {
   circle: Circle;
   people: Person[];
   plan: Plan;
-  /** Where a change in the user's own words goes, or null while that is off. */
-  path: string | null;
-  onPlan: () => void;
-  open: boolean;
   busy: boolean;
-  onOpen: (open: boolean) => void;
   onChange: (changes: Change[]) => void;
 };
 
-/** What has been changed, each with a way back, and how to change more: in words or by buttons. */
-function Changes(props: ChangesProps) {
-  const { circle, people, plan, path, onPlan, open, busy, onOpen, onChange } = props;
+/** Everybody a change can be about: who calls, and who is called. */
+function everyoneIn(circle: Circle, people: Person[], you: string) {
+  const called =
+    circle.kind === "family" ? people : people.filter((one) => circle.people.includes(one.id));
+  return [
+    { key: YOU, name: you },
+    ...circle.callers.map((one) => ({ key: one.key ?? "", name: one.name })),
+    ...called.map((one) => ({ key: `p${one.id}`, name: one.name })),
+  ];
+}
+
+/** What has been changed, each with a way back. */
+function Changed({ circle, people, plan, busy, onChange }: ChangedProps) {
+  const words = useWords();
+  const t = words.family;
+  const everyone = everyoneIn(circle, people, t.you);
+  const nameOf = (key: string) => everyone.find((one) => one.key === key)?.name ?? "";
+  if (!plan.changes.length) return null;
+  return (
+    <ul className="flex flex-col gap-1 text-xl">
+      {plan.changes.map((change, at) => {
+        const text = changeText(change, nameOf, plan, words);
+        return (
+          nameOf(keyOf(change)) && (
+            <li key={text} className="flex flex-wrap items-center gap-x-4">
+              <span>
+                {text}
+                {plan.not_everywhere.includes(at) && (
+                  <span className={`block ${hint}`}>{t.notEverywhere}</span>
+                )}
+              </span>
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={`${words.moment.remove}: ${text}`}
+                className={quiet}
+                onClick={() => onChange(plan.changes.filter((one) => one !== change))}
+              >
+                {words.moment.remove}
+              </button>
+            </li>
+          )
+        );
+      })}
+    </ul>
+  );
+}
+
+type ChangeMoreProps = ChangedProps & {
+  /** Where a change in the user's own words goes, or null while that is off. */
+  path: string | null;
+  onPlan: () => void;
+};
+
+/** How to change more: in words or by buttons. */
+function ChangeMore({ circle, people, plan, path, onPlan, busy, onChange }: ChangeMoreProps) {
   const words = useWords();
   const t = words.family;
   const [who, setWho] = useState("");
   const [until, setUntil] = useState(plan.starts);
-
-  const called =
-    circle.kind === "family" ? people : people.filter((one) => circle.people.includes(one.id));
-  const everyone = [
-    { key: YOU, name: t.you },
-    ...circle.callers.map((one) => ({ key: one.key ?? "", name: one.name })),
-    ...called.map((one) => ({ key: `p${one.id}`, name: one.name })),
-  ];
-  const nameOf = (key: string) => everyone.find((one) => one.key === key)?.name ?? "";
+  const everyone = everyoneIn(circle, people, t.you);
   const today = dateIn(ownZone());
 
   return (
     <>
-      {plan.changes.length > 0 && (
-        <ul className="flex flex-col gap-1 text-xl">
-          {plan.changes.map((change, at) => {
-            const text = changeText(change, nameOf, plan, words);
-            return (
-              nameOf(keyOf(change)) && (
-                <li key={text} className="flex flex-wrap items-center gap-x-4">
-                  <span>
-                    {text}
-                    {plan.not_everywhere.includes(at) && (
-                      <span className={`block ${hint}`}>{t.notEverywhere}</span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`${words.moment.remove}: ${text}`}
-                    className={quiet}
-                    onClick={() => onChange(plan.changes.filter((one) => one !== change))}
-                  >
-                    {words.moment.remove}
-                  </button>
-                </li>
-              )
-            );
-          })}
-        </ul>
-      )}
-      {!open ? (
-        <button type="button" disabled={busy} className={quiet} onClick={() => onOpen(true)}>
-          {t.change}
-        </button>
-      ) : (
-        <div className="flex flex-col gap-6 rounded-2xl border-2 border-foreground/20 p-4">
-          {path && <SayChange path={path} plan={plan} everyone={everyone} onPlan={onPlan} />}
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const change: Change = who.startsWith("p")
-                ? { until, person_id: Number(who.slice(1)) }
-                : { until, caller: who };
-              // A wish or a handover of theirs stays.
-              const others = plan.changes.filter((one) => keyOf(one) !== who || one.part || one.to);
-              onChange([...others, change]);
-            }}
+      {path && <SayChange path={path} plan={plan} everyone={everyone} onPlan={onPlan} />}
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const change: Change = who.startsWith("p")
+            ? { until, person_id: Number(who.slice(1)) }
+            : { until, caller: who };
+          // A wish or a handover of theirs stays.
+          const others = plan.changes.filter((one) => keyOf(one) !== who || one.part || one.to);
+          onChange([...others, change]);
+        }}
+      >
+        <label className="flex flex-col gap-2">
+          <span className={label}>{t.whoIsAway}</span>
+          <select
+            required
+            value={who}
+            onChange={(event) => setWho(event.target.value)}
+            className={field}
           >
-            <label className="flex flex-col gap-2">
-              <span className={label}>{t.whoIsAway}</span>
-              <select
-                required
-                value={who}
-                onChange={(event) => setWho(event.target.value)}
-                className={field}
-              >
-                <option value="" disabled>
-                  {words.personForm.choose}
-                </option>
-                {everyone.map(({ key, name }) => (
-                  <option key={key} value={key}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex min-w-0 flex-col gap-2">
-              <span className={label}>{t.untilWhen}</span>
-              <input
-                type="date"
-                required
-                value={until}
-                min={today}
-                max={laterDate(today, 60)}
-                onChange={(event) => setUntil(event.target.value)}
-                className={`${field} min-w-0`}
-              />
-            </label>
-            <button type="submit" disabled={busy} className={secondary}>
-              {t.newPlan}
-            </button>
-          </form>
-          <button type="button" className={quiet} onClick={() => onOpen(false)}>
-            {words.cancel}
-          </button>
-        </div>
-      )}
+            <option value="" disabled>
+              {words.personForm.choose}
+            </option>
+            {everyone.map(({ key, name }) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className={label}>{t.untilWhen}</span>
+          <input
+            type="date"
+            required
+            value={until}
+            min={today}
+            max={laterDate(today, 60)}
+            onChange={(event) => setUntil(event.target.value)}
+            className={`${field} min-w-0`}
+          />
+        </label>
+        <button type="submit" disabled={busy} className={secondary}>
+          {t.newPlan}
+        </button>
+      </form>
     </>
   );
 }
@@ -326,22 +350,17 @@ function SharePlan({ text }: { text: string }) {
     }
   }
 
-  return (
-    <>
-      {hasMenu ? (
-        <button type="button" className={primary} onClick={share}>
-          {t.sharePlan}
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={primary}
-          onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))}
-        >
-          {copied ? words.copied : words.askFirst.copyMessage}
-        </button>
-      )}
-      <p className={hint}>{t.shareHint}</p>
-    </>
+  return hasMenu ? (
+    <button type="button" className={primary} onClick={share}>
+      {t.sharePlan}
+    </button>
+  ) : (
+    <button
+      type="button"
+      className={primary}
+      onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))}
+    >
+      {copied ? words.copied : words.askFirst.copyMessage}
+    </button>
   );
 }

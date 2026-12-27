@@ -1,12 +1,14 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Confirm } from "@/components/confirm";
+import { Fold } from "@/components/fold";
+import { Foot } from "@/components/foot";
 import { useWords } from "@/components/screens";
 import { UsualTimes } from "@/components/times-editor";
 import { api, limitReached } from "@/lib/api";
 import type { Person } from "@/lib/people";
-import { INDIA, NO_TIMES, ownZone, problemWith, zoneName } from "@/lib/times";
+import { INDIA, ownZone, zoneName } from "@/lib/times";
 import { card, chip, field, heading, hint, label, primary, quiet, secondary } from "@/lib/ui";
 import {
   type Caller,
@@ -16,7 +18,7 @@ import {
   MOST_BUSY,
   MOST_CALLERS,
   MOST_FRIENDS,
-  problemWithBusy,
+  problemInCircle,
 } from "@/lib/week";
 
 const KINDS: Kind[] = ["family", "friends", "club"];
@@ -24,7 +26,8 @@ const KINDS: Kind[] = ["family", "friends", "club"];
 type Props = {
   circle?: Circle;
   people: Person[];
-  onDone: () => void;
+  /** With the number of a new one. */
+  onDone: (made?: number) => void;
   onCancel?: () => void;
 };
 
@@ -37,6 +40,8 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
   const [callers, setCallers] = useState<Caller[]>(circle?.callers ?? []);
   const [chosen, setChosen] = useState(circle?.people ?? []);
   const [matches, setMatches] = useState(circle?.busy ?? []);
+  const mine = useRef<HTMLDetailsElement>(null);
+  const theirs = useRef<HTMLDetailsElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,12 +51,12 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
     setCallers(list);
   }
 
-  async function run(request: () => Promise<unknown>) {
+  async function run(request: () => Promise<Circle | undefined | void>) {
     setBusy(true);
     setError(null);
     try {
-      await request();
-      onDone();
+      const made = await request();
+      onDone(made?.id);
     } catch (reason) {
       setError(limitReached(reason, words) ?? words.didntSave);
     } finally {
@@ -61,18 +66,21 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
 
   function save(event: FormEvent) {
     event.preventDefault();
-    const usual = [free, ...callers.map((one) => one.free)].flat();
     const club = kind === "club" ? matches : [];
-    const problem =
-      problemWithBusy(club, words) ?? problemWith({ ...NO_TIMES, usual }, words, true);
-    if (problem) return setError(problem);
+    const problem = problemInCircle({ busy: club, free, callers }, words);
+    if (problem) {
+      // It says what is wrong, and this shows where.
+      const fold = { busy: null, mine: mine.current, callers: theirs.current }[problem.where];
+      fold?.setAttribute("open", "");
+      fold?.scrollIntoView({ block: "nearest" });
+      return setError(problem.text);
+    }
     const members = kind === "family" ? [] : chosen.filter((id) => people.some((one) => one.id === id));
     const json = { name, timezone: ownZone(), free, callers, people: members, busy: club };
-    void run(() =>
-      circle
-        ? api(`/api/circles/${circle.id}`, { method: "PUT", json })
-        : api("/api/circles", { method: "POST", json: { ...json, kind } }),
-    );
+    void run(async () => {
+      if (circle) await api(`/api/circles/${circle.id}`, { method: "PUT", json });
+      else return api<Circle>("/api/circles", { method: "POST", json: { ...json, kind } });
+    });
   }
 
   return (
@@ -107,7 +115,6 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
             onChange={(event) => setName(event.target.value)}
             className={field}
           />
-          <span className={hint}>{t.onlyYou}</span>
         </label>
 
         {kind !== "family" && (
@@ -150,61 +157,62 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
           </section>
         )}
 
-        <section className="flex flex-col gap-3">
-          <h2 className={heading}>{t.mine}</h2>
-          <UsualTimes anyHour value={free} onChange={setFree} />
-          <p className={hint}>{t.noTimes}</p>
-        </section>
-
-        <section className="flex flex-col gap-4">
-          <h2 className={heading}>{t.callers}</h2>
-          <p className={hint}>{t.callersHint}</p>
-          {callers.map((one, at) => (
-            <div key={at} className={`${card} flex flex-col gap-4`}>
-              <label className="flex flex-col gap-2">
-                <span className={label}>{t.caller}</span>
-                <input
-                  required
-                  maxLength={40}
-                  autoComplete="off"
-                  value={one.name}
-                  onChange={(event) => change(at, { ...one, name: event.target.value })}
-                  className={field}
-                />
-              </label>
-              <Zone value={one.timezone} onChange={(timezone) => change(at, { ...one, timezone })} />
-              <div className="flex flex-col gap-3">
-                <p className={label}>{t.theirs}</p>
-                <UsualTimes
-                  anyHour
-                  value={one.free}
-                  onChange={(times) => change(at, { ...one, free: times })}
-                />
+        <div>
+          <Fold ref={mine} title={t.mine}>
+            <UsualTimes anyHour value={free} onChange={setFree} />
+            <p className={hint}>{t.noTimes}</p>
+          </Fold>
+          <Fold ref={theirs} title={t.callers}>
+            <p className={hint}>{t.callersHint}</p>
+            {callers.map((one, at) => (
+              <div key={at} className={`${card} flex flex-col gap-4`}>
+                <label className="flex flex-col gap-2">
+                  <span className={label}>{t.caller}</span>
+                  <input
+                    required
+                    maxLength={40}
+                    autoComplete="off"
+                    value={one.name}
+                    onChange={(event) => change(at, { ...one, name: event.target.value })}
+                    className={field}
+                  />
+                </label>
+                <Zone value={one.timezone} onChange={(timezone) => change(at, { ...one, timezone })} />
+                <div className="flex flex-col gap-3">
+                  <p className={label}>{t.theirs}</p>
+                  <UsualTimes
+                    anyHour
+                    value={one.free}
+                    onChange={(times) => change(at, { ...one, free: times })}
+                  />
+                </div>
+                <button type="button" className={quiet} onClick={() => change(at)}>
+                  {t.removeCaller}
+                </button>
               </div>
-              <button type="button" className={quiet} onClick={() => change(at)}>
-                {t.removeCaller}
+            ))}
+            {callers.length < MOST_CALLERS && (
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => setCallers([...callers, { name: "", timezone: ownZone(), free: [] }])}
+              >
+                {t.addCaller}
               </button>
-            </div>
-          ))}
-          {callers.length < MOST_CALLERS && (
-            <button
-              type="button"
-              className={secondary}
-              onClick={() => setCallers([...callers, { name: "", timezone: ownZone(), free: [] }])}
-            >
-              {t.addCaller}
-            </button>
-          )}
-        </section>
+            )}
+          </Fold>
+        </div>
 
-        {error && (
-          <p role="alert" className="text-xl text-danger">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy} className={primary}>
-          {words.save}
-        </button>
+        <Foot aboveTabs>
+          {error && (
+            <p role="alert" className="text-xl text-danger">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={busy} className={primary}>
+            {words.save}
+          </button>
+        </Foot>
         {onCancel && (
           <button type="button" disabled={busy} className={quiet} onClick={onCancel}>
             {words.cancel}
