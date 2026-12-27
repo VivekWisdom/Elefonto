@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 from .. import store
-from ..core.week import DAYS, Caller, Change, Free, Kind, Line, Part, Plan
+from ..core.week import DAYS, Busy, Caller, Change, Free, Kind, Line, Part, Plan
 
 SESSIONS_KEPT = timedelta(days=1)  # at Sarvam
 PLANS_KEPT = timedelta(days=30)  # long enough for last week's pairs
@@ -18,7 +18,8 @@ class Circle:
     kind: Kind
     name: str
     callers: tuple[Caller, ...]
-    people: tuple[int, ...]  # only for friends
+    people: tuple[int, ...]  # not for a family: that is everyone
+    busy: tuple[Busy, ...] = ()  # only for a club
 
 
 @dataclass(frozen=True)
@@ -52,7 +53,8 @@ def _circle(row: dict) -> Circle:
         for one in row["callers"]
     )
     people = tuple(one["person_id"] for one in row["circle_people"])
-    return Circle(row["id"], Kind(row["kind"]), row["name"], callers, people)
+    busy = tuple(Busy.model_validate(one) for one in row["busy"])
+    return Circle(row["id"], Kind(row["kind"]), row["name"], callers, people, busy)
 
 
 def _callers(callers: tuple[Caller, ...]) -> list[dict]:
@@ -65,6 +67,10 @@ def _callers(callers: tuple[Caller, ...]) -> list[dict]:
         }
         for one in callers
     ]
+
+
+def _busy(busy: tuple[Busy, ...]) -> list[dict]:
+    return [one.model_dump(by_alias=True) for one in busy]
 
 
 async def circles_of(user_id: int) -> list[Circle]:
@@ -81,18 +87,28 @@ async def _set_people(circle_id: int, people: tuple[int, ...]) -> None:
 
 
 async def add_circle(
-    user_id: int, kind: Kind, name: str, callers: tuple[Caller, ...], people: tuple[int, ...]
+    user_id: int,
+    kind: Kind,
+    name: str,
+    callers: tuple[Caller, ...],
+    people: tuple[int, ...],
+    busy: tuple[Busy, ...] = (),
 ) -> int:
     row = {"user_id": user_id, "kind": kind, "name": name, "callers": _callers(callers)}
+    row["busy"] = _busy(busy)
     made = (await store._send("POST", "circles", json=row))[0]["id"]
     await _set_people(made, people)
     return made
 
 
 async def change_circle(
-    circle_id: int, name: str, callers: tuple[Caller, ...], people: tuple[int, ...]
+    circle_id: int,
+    name: str,
+    callers: tuple[Caller, ...],
+    people: tuple[int, ...],
+    busy: tuple[Busy, ...] = (),
 ) -> None:
-    row = {"name": name, "callers": _callers(callers)}
+    row = {"name": name, "callers": _callers(callers), "busy": _busy(busy)}
     await store._send("PATCH", "circles", params={"id": f"eq.{circle_id}"}, json=row)
     await _set_people(circle_id, people)
 

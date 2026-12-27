@@ -253,7 +253,9 @@ def test_allowing_touches_only_that_persons_thing(monkeypatch):
     asyncio.run(store.let_ai(4, 7, None))
     where = {"id": "eq.7", "person_id": "eq.4"}
     assert sent == [
-        ("PATCH", "moments", {"params": where, "json": {"for_jumbo": None, "told_at": None}})
+        ("PATCH", "moments", {"params": where, "json": {"for_jumbo": None, "told_at": None}}),
+        # What was made while the AI knew it. Only that person's.
+        ("DELETE", "asks", {"params": {"person_id": "eq.4", "used_at": "is.null"}}),
     ]
 
 

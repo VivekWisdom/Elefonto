@@ -4,6 +4,7 @@ It knows the filters and the embedded tables that our queries use, and raises on
 query it can't read must fail a test, not pass it.
 """
 
+import json
 import re
 from dataclasses import fields
 from datetime import UTC, datetime
@@ -144,6 +145,8 @@ def split(text: str) -> list[str]:
 
 
 def _value(text: str, like):
+    if isinstance(like, dict):  # a whole jsonb column
+        return json.loads(text)
     text = text.strip('"')
     if isinstance(like, bool):
         return text == "true"

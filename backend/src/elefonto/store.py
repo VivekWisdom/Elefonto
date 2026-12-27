@@ -822,6 +822,15 @@ async def let_ai(person_id: int, moment_id: int, text: str | None) -> None:
     """What the AI may bring up from it, or None for nothing. Told before or not, it is new again."""
     params = {"id": f"eq.{moment_id}", "person_id": f"eq.{person_id}"}
     await _send("PATCH", "moments", params=params, json={"for_jumbo": text, "told_at": None})
+    await forget_asks(person_id)
+
+
+async def forget_asks(person_id: int, *, used: bool = False) -> None:
+    """The questions made from what the user kept, as one must not outlive the permission. Which one
+    came from which line isn't known, so all go. `used` ones too, but never the marks that a call had
+    its turn (`stores/asks.py`)."""
+    which = {"english": "neq.-"} if used else {"used_at": "is.null"}
+    await _send("DELETE", "asks", params={"person_id": f"eq.{person_id}"} | which)
 
 
 async def told(person_id: int, moment_ids: Sequence[int]) -> None:
@@ -851,10 +860,12 @@ async def keep_moment(person_id: int, text: str, is_letter: bool) -> None:
 
 
 async def forget_moment(person_id: int, moment_id: int) -> None:
-    """The title of their month goes too, because it may be about this line."""
+    """The title of their month goes too, because it may be about this line. So may a question, also
+    a used one: those are sent again, to never ask the same twice."""
     params = {"id": f"eq.{moment_id}", "person_id": f"eq.{person_id}"}
     await _send("DELETE", "moments", params=params)
     await _send("DELETE", "months", params={"person_id": f"eq.{person_id}"})
+    await forget_asks(person_id, used=True)
 
 
 async def talks_of(person_id: int) -> list[datetime]:

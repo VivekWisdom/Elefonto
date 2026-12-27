@@ -1,4 +1,4 @@
-"""A plan for one week that shares a family's or some friends' calls out. No network here.
+"""A plan for one week that shares a family's, some friends' or a club's calls out. No network here.
 
 Code always makes the plan. `why_not` is the only judge of a line, whoever suggested it: the code
 below, or a plan made yesterday. The agent at Sarvam only turns the user's words into changes.
@@ -23,8 +23,11 @@ from .today import days_since
 DAYS = 7
 MOST_CALLS = 7
 MOST_CALLERS = 5  # besides the user
-MOST_FRIENDS = 8  # in a circle of friends. The family is everyone on the list
-SHORTEST = timedelta(minutes=30)  # a time that both have, to be worth planning
+MOST_FRIENDS = 8  # in a circle of friends, or a club. The family is everyone on the list
+MOST_BUSY = 10  # training and match times of a club
+# The usual length of a call: a time that both have must be as long to be worth planning, two calls of
+# one caller are as far apart, and as much is left before a club's own time.
+SHORTEST = timedelta(minutes=30)
 YOU = "you"  # the user among the callers
 
 # The questions themselves are in `web/lib/words`. A model never writes or picks one.
@@ -35,19 +38,38 @@ FRIENDS_ASKS = ("first", "stuck", "eaten", "again", "ten", "badAt", "quote", "to
 class Kind(StrEnum):
     FAMILY = "family"
     FRIENDS = "friends"
+    CLUB = "club"
+
+
+_CLOCK = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
 
 
 class Free(BaseModel, extra="forbid", frozen=True):
     """When a caller is usually free, on their own clock. Any hour: it may be day where they call."""
 
     days: Annotated[list[Weekday], Field(min_length=1, max_length=7)]
-    start: Annotated[str, Field(alias="from", pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
-    end: Annotated[str, Field(alias="to", pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
+    start: Annotated[str, Field(alias="from", pattern=_CLOCK)]
+    end: Annotated[str, Field(alias="to", pattern=_CLOCK)]
 
     @model_validator(mode="after")
     def _in_order(self) -> Self:
         if self.end <= self.start:
             raise ValueError("it must end after it starts")
+        return self
+
+
+class Busy(BaseModel, extra="forbid", frozen=True):
+    """A club's training or match, every week on the user's clock. Nobody gets a call then. One that
+    ends at or before the hour it starts goes on past midnight, and belongs to the day it starts."""
+
+    days: Annotated[list[Weekday], Field(min_length=1, max_length=7)]
+    start: Annotated[str, Field(alias="from", pattern=_CLOCK)]
+    end: Annotated[str, Field(alias="to", pattern=_CLOCK)]
+
+    @model_validator(mode="after")
+    def _takes_time(self) -> Self:
+        if self.end == self.start:
+            raise ValueError("it must end at another time than it starts")
         return self
 
 
@@ -141,6 +163,7 @@ class Week:
     changes: tuple[Change, ...] = ()
     taken: frozenset[tuple[int, date]] = field(default_factory=frozenset)  # by another circle
     last_pairs: frozenset[tuple[int, str]] = field(default_factory=frozenset)
+    busy: tuple[Busy, ...] = ()  # only for a club
 
     def person(self, person_id: int) -> Person | None:
         return next((one for one in self.people if one.id == person_id), None)
@@ -205,15 +228,62 @@ def free(caller: Caller, inside: Slot) -> list[Slot]:
     return _both(found, [inside])
 
 
+def _matches(week: Week, during: Slot) -> list[Slot]:
+    """The club's own times around these hours. The one of the evening before may still go on."""
+    if not week.busy:
+        return []
+    zone, found = ZoneInfo(week.caller(YOU).timezone), []
+    day = during.start.astimezone(zone).date() - timedelta(days=1)
+    while day <= during.end.astimezone(zone).date():
+        for one in week.busy:
+            if day.weekday() in one.days:
+                ends = day if one.end > one.start else day + timedelta(days=1)
+                times = ((day, one.start), (ends, one.end))
+                found.append(
+                    Slot(
+                        *(
+                            datetime.combine(on, clock.fromisoformat(at), zone).astimezone(UTC)
+                            for on, at in times
+                        )
+                    )
+                )
+        day += timedelta(days=1)
+    return found
+
+
+def _open(week: Week, slots: Iterable[Slot]) -> list[Slot]:
+    """What is left of these times beside the club's own."""
+    left = list(slots)
+    for busy in [match for slot in left for match in _matches(week, slot)]:
+        left = [
+            part
+            for slot in left
+            for part in (
+                Slot(slot.start, min(slot.end, busy.start)),
+                Slot(max(slot.start, busy.end), slot.end),
+            )
+            if part.end > part.start
+        ]
+    return [slot for slot in left if slot.end - slot.start >= SHORTEST]
+
+
+def _hits_a_match(week: Week, at: datetime) -> bool:
+    """Whether a call from then on would go on into one of the club's own times."""
+    ends = at + SHORTEST
+    return any(one.start < ends and at < one.end for one in _matches(week, Slot(at, ends)))
+
+
 def together(week: Week, person: Person, caller: Caller, day: date) -> list[Slot] | None:
-    """Times that suit both. None: there may be one, but the user hasn't told us enough. Empty:
-    there is none that day."""
+    """Times that suit both, beside the club's own. None: there may be one, but the user hasn't told
+    us enough. Empty: there is none that day."""
     hours, theirs = _callable(day, person), suits(person, day, week.now)
-    if theirs == []:
+    if theirs is not None:
+        theirs = _open(week, theirs)
+    if theirs == [] or not _open(week, [hours]):
         return []
     if not caller.free:
         return None
-    mine = free(caller, hours)
+    mine = _open(week, free(caller, hours))
     if theirs is None:
         return None if mine else []
     return _both(theirs, mine)
@@ -255,6 +325,8 @@ def why_not(week: Week, line: Line, before: Sequence[Line] = ()) -> Problem | No
         return Problem.NOT_THEIR_TIME
     if line.at <= week.now or not any(slot.start <= line.at < slot.end for slot in both):
         return Problem.NOT_FREE
+    if _hits_a_match(week, line.at):
+        return Problem.NOT_FREE
     return None
 
 
@@ -294,7 +366,7 @@ def _part_of(day: date, person: Person, part: Part) -> Slot:
 
 def _misses_wish(week: Week, line: Line) -> bool:
     """Whether this call is at another part of the day than they would like. One without a time
-    does only if the caller is never free then."""
+    does only if the caller is never free then, or the club never is."""
     person = week.person(line.person_id)
     if not (part := _wish(week, person.id, line.day)):
         return False
@@ -302,18 +374,21 @@ def _misses_wish(week: Week, line: Line) -> bool:
     if line.at:
         return not wanted.start <= line.at < wanted.end
     caller = week.caller(line.caller)
-    return bool(caller.free) and not free(caller, wanted)
+    return not _open(week, free(caller, wanted) if caller.free else [wanted])
 
 
-def _first(both: Sequence[Slot], busy: Sequence[datetime]) -> datetime:
+def _first(week: Week, both: Sequence[Slot], busy: Sequence[datetime]) -> datetime:
     """The first time that isn't beside another call of the same caller, if there is one."""
+    beside = None
     for slot in both:
         at = _quarter(slot.start)
         while at < slot.end:
-            if all(abs(at - other) >= SHORTEST for other in busy):
-                return at
+            if not _hits_a_match(week, at):
+                if all(abs(at - other) >= SHORTEST for other in busy):
+                    return at
+                beside = beside or at
             at += timedelta(minutes=15)
-    return _quarter(both[0].start)
+    return beside or _quarter(both[0].start)
 
 
 def _line(week: Week, person: Person, caller: Caller, day: date, lines: Sequence[Line]) -> Line:
@@ -322,7 +397,7 @@ def _line(week: Week, person: Person, caller: Caller, day: date, lines: Sequence
     if both and (part := _wish(week, person.id, day)):
         both = _both(both, [_part_of(day, person, part)]) or both
     busy = [one.at for one in lines if one.caller == caller.key and one.at]
-    at = _first(both, busy).astimezone(UTC) if both else None
+    at = _first(week, both, busy).astimezone(UTC) if both else None
     return Line(person.id, caller.key, day, at)
 
 
