@@ -4,12 +4,12 @@
 
 **Working, for the user's own phone only:** M15, a number that the AI answers, and M20 on Android.
 
-**Built on 27 December, not online yet:** everything under "The open milestones, finished" below.
+**Online since the night of 27 December:** everything under "The open milestones, finished" below, except what is switched off. The Android app 0.4.0 can be installed.
 
-**Built but not in use:** messages in your own voice, questions made from recaps, the alert and Join during a phone call, and the phone line for more accounts (M32) are switched off. The Android app 0.3.0 can be installed. The user tried the app on 26 and 27 December and was satisfied; which steps of the list in `mobile/README.md` were covered isn't written down. 0.4.0 is in the code, not built.
+**Built but not in use:** messages in your own voice, questions made from recaps, the alert and Join during a phone call, and the phone line for more accounts (M32) are switched off. The user tried the app on 26 and 27 December and was satisfied; which steps of the list in `mobile/README.md` were covered isn't written down.
 
 ## 27 December
-- **The open milestones, finished as far as they can be without real phones. Not online yet.** The database change (`20261228090000`) has to go online before the code.
+- **The open milestones, finished as far as they can be without real phones. Online since that night.** Seen on the live site as a new visitor at 360×740: the landing page, setup, the main screens, and a practice call in which the AI joined after 5 seconds, spoke its opening and listened. That space was deleted afterwards.
   - **Phone line:** an alert when someone on the list is on the phone, a page that shows it, and Join. The shared number and the AI ringing ordinary phones are only for the owner and accounts that the owner names by email. Tested on made-up data; the lookup of accounts also on a real local database. Never tried: a real alert, Join and a transfer at Sarvam. If Sarvam's transcript includes the talk after a transfer, Join must stay off. What to do at Sarvam is in `voice-agents/join.md`, the tests on real phones in `docs/phone-line-tests.md`.
   - **Accounts:** name and email from Google are kept until the user deletes everything. The owner's page names accounts for the phone line and shows feedback. Settings has the version and a box for feedback. The phone app's own version shows only from 0.4.0. Not tried: a real sign-in with this code.
   - **Contacts:** a contact file is read in the browser, and after adding someone the user can open WhatsApp with an invite. Not tried: a file from a real iPhone, WhatsApp on a phone.
@@ -17,8 +17,8 @@
   - **Questions from recaps**, written by Sarvam 105B, and a **club** as a third kind of circle. Live, 26 made-up people in 11 languages: 29 questions shown, 20 dropped, none about a trap (illness, money, a death, a quarrel, a secret). A few translations are clumsy.
   - **Landing page:** the story leads, with half the other words, a section on the phone line, and an example in 11 languages beside English. /privacy and /terms match the new code. hello@elefonto.com forwards to the maker; a test mail arrived.
   - **Circles in place of People,** and main screens that say less: people first, then each group with its week. Old links still work. Seen with made-up people at 360×740 in 11 languages, not on a phone or with a screen reader.
-  - **The Android build failed three times at Expo,** because Maven Central refused requests for two libraries it doesn't even have. The build no longer asks there.
-  - **Checks on GitHub** for every push and pull request. They have not run there yet. `assetlinks.json` for the Android app needs the site to go online.
+  - **The Android build failed three times at Expo,** because Maven Central refused requests for two libraries it doesn't even have. The build no longer asks there, and 0.4.0 is built. Nobody has run it on a phone yet.
+  - **Checks on GitHub** for every push and pull request. The first run found that a broken contact file could hold up a slow phone for many seconds. Fixed. `assetlinks.json` for the Android app is online, not checked on a phone.
   - **Measured live, with made-up voices:** calls with noise behind the caller, 14 of 14 in Hindi (7 like a fan, 7 like a busy room) and 5 of 5 in Tamil. After the 112 line the AI left and the user joined, 7 of 7. Numbers read aloud, 55 of 55 in 11 languages. Recaps in the eight newest languages, 69 of 72 clean and nothing private let through; the three misses left harmless news out.
   - The new texts in ten languages were written by hand, and no fluent speaker has read them.
 - **A copied voice is safer. Online since 27 December.** Before, nobody compared the consent sentence with the voice that was copied. Now there is one recording instead of two: the user ticks the box and reads a short text that says it is their own voice and that they agree, with three new words at the end each time. The copy is made from that recording only, so the voice that is copied is the voice that agrees. Something else in the recording, an old recording or half the text is refused.

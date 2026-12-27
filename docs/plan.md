@@ -1,6 +1,6 @@
 # Plan
 
-Status, 27 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. What was built on 27 December (the rest of M27, M31 and M32) is not online yet. M34 to M38 are planned. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
+Status, 27 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M38 are planned. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
 
 ## Transport
 
@@ -172,7 +172,7 @@ The brief ruled out login. The user has since asked for it, so that people can c
 - **If that device already has a different trial space,** the saved one opens and the trial one expires as usual. Telling them first isn't built.
 - **The database stays closed to browsers.** The API checks the sign-in, then sets the same httpOnly cookie as today.
 - **Daily limits stay.** The code now treats any space without an end date as the owner's, with no limits. "Owner" must become its own field before any space is kept.
-- **Name and email are kept in our tables too,** until they delete everything (built on 27 December, not online yet). The owner uses the email to name accounts for the phone line. The first name replaces the made-up one, never a name they typed.
+- **Name and email are kept in our tables too,** until they delete everything (online since 27 December). The owner uses the email to name accounts for the phone line. The first name replaces the made-up one, never a name they typed.
 - **Deleting everything** also deletes the sign-in account and the voice at Sarvam. A kept space stays until its user deletes it, decided on 27 December. Visitors' spaces end after three days.
 
 **Scoped again on 25 December.** Google only, through Supabase Auth. Vercel hosts it, and its own "Sign in with Vercel" is only for people with Vercel accounts. Email codes wait, because they need a mail provider.
@@ -484,7 +484,7 @@ One line the user picks becomes an image for the phone's share menu, with a prev
 
 ## M27: family together: messages in your voice, circles, the week plan (week plan online, the rest built)
 
-**Both versions of the week plan are online.** Built on 27 December and not online yet: the club, the question "a man or a woman?" for messages in the user's own voice, and questions made from recaps. Messages and those questions are switched off.
+**Both versions of the week plan are online.** Online since the night of 27 December: the club, the question "a man or a woman?" for messages in the user's own voice, and questions made from recaps. Messages and those questions are switched off.
 - **Messages** work as below, off until `OWN_VOICE_MESSAGES=1`. They arrive by a link, not yet in the phone app, and go to one person, not to a circle. No sound is kept: it is made again each time, at most 5 times for each message.
 - **Family and Friends** with the plan in plain code, under Calendar. The People tab keeps its name.
 - **The whole plan in the calendar** (second version). "Use this plan" makes reminders of the user's own calls, as before, and shows the others' calls on their day in a lighter style.
@@ -674,7 +674,7 @@ Asked for on 26 December, to come before other work. Steps 1 and 2 are online. S
 
 **To test:** whether the agent calls the address every time, in several languages, and how long it takes. A few text chats at Sarvam. **Watch out:** handing the call over to the user's phone is possible at Sarvam, but their phone forwards calls to the AI when busy, so the call could come straight back.
 
-## M31: one app, both ways (online; the Android app 0.3.0 can be installed, the iPhone app isn't built)
+## M31: one app, both ways (online; the Android app 0.4.0 can be installed, the iPhone app isn't built)
 
 Asked for on 26 December. In `mobile/`: the website's screens inside the app, sign-in through the phone's browser, rings from another account and for help, and the contact picker. The user tried it on an Android phone on 26 and 27 December. It replaces the split in which one person rings from the website and the other is only rung.
 
@@ -707,7 +707,7 @@ The AI opening the call in the user's cloned voice stays, for relatives who have
 
 ## M32: a phone number for everyone (built, switched off)
 
-**Built on 26 December, on our server and the screens.** The agent at Sarvam doesn't have it, and no call was made. All of it is off without its own settings. **Added on 27 December, not online yet:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
+**Built on 26 December, on our server and the screens.** The agent at Sarvam doesn't have it, and no call was made. All of it is off without its own settings. **Added on 27 December, switched off:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
 
 - One shared number, "Only my people" (M28, step 2) and the AI ringing an ordinary phone on a press (M14, route B).
 - Not built: a number for each user, M28's steps 3 and 4, and forwarding a call to the user.
