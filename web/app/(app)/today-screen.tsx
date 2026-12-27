@@ -219,12 +219,12 @@ export function TodayScreen() {
       {((question && !urgent) || (!calling && !urgent && !is_practice)) && (
         <div className="flex flex-col gap-4">
           {question && !urgent && (
-            <div className="border-l-4 border-accent pl-4">
-              <p lang={langOf(question)} className="text-2xl font-semibold">
-                {question}
-              </p>
-              {words.translated && <p className={hint}>{words.translated}</p>}
-            </div>
+            <p
+              lang={langOf(question)}
+              className="border-l-4 border-accent pl-4 text-2xl font-semibold"
+            >
+              {question}
+            </p>
           )}
           {!calling && !urgent && !is_practice && <GoodToday person={person} />}
         </div>

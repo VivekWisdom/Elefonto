@@ -160,7 +160,6 @@ export function PersonScreen({ id }: { id: string }) {
             {day(newest.created_at)}
             {marks(newest)}
           </h2>
-          {newest.is_sample && <p className={hint}>{t.samples}</p>}
           <RecapBody recap={newest} person={person.name} past />
         </section>
       )}

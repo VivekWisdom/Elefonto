@@ -44,7 +44,7 @@ export function AskFirst({ person, again, onDone }: Props) {
       {!again && <p className="text-xl">{person.is_adult ? t.adult : t.minor}</p>}
       {!again && (
         <details className="flex flex-col gap-3">
-          <summary className="cursor-pointer text-xl font-semibold">{t.message}</summary>
+          <summary className="cursor-pointer py-2.5 text-xl font-semibold">{t.message}</summary>
           <p lang={htmlLang(person.language)} className="border-l-4 border-accent py-1 pl-4 text-xl">
             {text}
           </p>
