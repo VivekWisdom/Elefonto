@@ -19,13 +19,15 @@ type Props = {
   me: Me;
   people: Added[];
   onDone: () => void;
+  /** On a page with the tabs below. */
+  aboveTabs?: boolean;
 };
 
 /**
  * An invitation for each adult, which the user sends from WhatsApp, one press for each. Only
  * accepting it is a yes to calls. Nobody under 18 is ever offered one.
  */
-export function InviteAdded({ me, people, onDone }: Props) {
+export function InviteAdded({ me, people, onDone, aboveTabs }: Props) {
   const words = useWords();
   const t = words.contactFile;
   const [adult, setAdult] = useState(me.said_adult);
@@ -52,7 +54,7 @@ export function InviteAdded({ me, people, onDone }: Props) {
           <GoogleSignIn />
         </>
       )}
-      <Foot>
+      <Foot aboveTabs={aboveTabs}>
         <button type="button" onClick={onDone} className={primary}>
           {words.next}
         </button>

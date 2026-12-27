@@ -41,6 +41,7 @@ export function NewPerson() {
   if (made && me) {
     return (
       <InviteAdded
+        aboveTabs
         me={me}
         people={[{ person: made, phone: "" }]}
         onDone={() => router.push(`/people/${made.id}`)}
@@ -56,6 +57,7 @@ export function NewPerson() {
         </header>
       )}
       <FromContacts
+        aboveTabs
         onOpen={setPicking}
         onDone={(people) =>
           router.push(people.length === 1 ? `/people/${people[0].id}` : "/people")

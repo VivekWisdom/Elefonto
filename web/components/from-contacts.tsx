@@ -34,6 +34,8 @@ type Props = {
   onDone?: (people: Person[]) => void;
   /** Picking has begun or ended, for what stands around it. */
   onOpen?: (open: boolean) => void;
+  /** On a page with the tabs below. */
+  aboveTabs?: boolean;
 };
 
 /**
@@ -41,7 +43,7 @@ type Props = {
  * is asked about each of them. Everyone the phone gave us stays in this page, and only the names of
  * those who are ticked leave it. Adding someone is never their consent: accepting is.
  */
-export function FromContacts({ onAdded, onDone, onOpen }: Props) {
+export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
   const words = useWords();
   const t = words.account;
   const picker = useSyncExternalStore(never, canPickContacts, () => null);
@@ -135,7 +137,7 @@ export function FromContacts({ onAdded, onDone, onOpen }: Props) {
   }
 
   if (step === "invite" && me) {
-    return <InviteAdded me={me} people={added} onDone={() => finish(added)} />;
+    return <InviteAdded me={me} people={added} onDone={() => finish(added)} aboveTabs={aboveTabs} />;
   }
   if (step === "sign-in") {
     // Before picking: signing in opens the page anew, and the numbers are only in the page.
@@ -210,7 +212,7 @@ export function FromContacts({ onAdded, onDone, onOpen }: Props) {
         {words.cancel}
       </button>
       {ticked > 0 && (
-        <Foot>
+        <Foot aboveTabs={aboveTabs}>
           {failed !== null && (
             <p role="alert" className="text-xl text-danger">
               {explain(failed, words.nameDidntSave, words)}
