@@ -1,4 +1,4 @@
-"""Is the elephant told the right thing? Made-up people, 29 sentences in each of 11 languages.
+"""Is the elephant told the right thing? Made-up people, 37 sentences in each of 11 languages.
 
 A stock voice says each sentence (`evals/tell.json`), and it goes the same way as in the app: Dictate
 writes it down, Prism looks for danger, and plain code decides what the card shows. 9 in 10 have to be
@@ -6,7 +6,9 @@ right. Offering a wrong person as certain, or missing someone in danger, always 
 
 Usage: uv run --project backend scripts/eval_tell.py --pretend   (calls nothing)
        uv run --project backend scripts/eval_tell.py --language ta --half tune
-Change the rules only after looking at `--half tune`. `--half check` then says whether they hold.
+Change the rules only after looking at `--half tune` or `check`: both have been seen. `--half fresh` was
+written before the lists of words last grew. No rule may be changed for what it shows, also not with
+`--pretend`, or it proves nothing any more. Then new sentences are needed.
 Not during live calls: Sarvam limits requests. The sound is kept in private/, so a second run only
 pays for listening.
 """
@@ -37,7 +39,7 @@ ENOUGH = 0.9
 NOW = datetime(2026, 12, 26, 11, 0)  # a Saturday
 FILE = Path(__file__).resolve().parents[1] / "backend" / "evals" / "tell.json"
 DATA = json.loads(FILE.read_text(encoding="utf-8"))
-HALVES = ("tune", "check")
+HALVES = ("tune", "check", "fresh")
 
 
 def _person(number: int, name: str, relation: str) -> SimpleNamespace:
