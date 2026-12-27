@@ -16,6 +16,7 @@ from elefonto.core.language import Language
 from elefonto.core.speaker import MAN, NOT_SHOWN, WOMAN
 from elefonto.sarvam import prism, translate
 
+from .fake_sarvam import as_105b_takes_it
 from .test_api import client, database, room_state  # noqa: F401
 from .test_messages import BASE, world  # noqa: F401
 from .test_rules import person
@@ -59,6 +60,7 @@ class Models:
         return SimpleNamespace(translated_text=self._next("translate", request))
 
     async def _chat(self, **request):
+        as_105b_takes_it(request)
         content = self._next("chat", request)
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
 
@@ -80,6 +82,13 @@ def say(models, speaks_as=None, said=COMING, source=ENGLISH, target=HINDI):
     return asyncio.run(translate.in_their_words(models, source, target, said, speaks_as))
 
 
+def asks(models, **given) -> bool:
+    """Whether it stops to ask who is speaking."""
+    with pytest.raises(translate.WhoSpeaks):
+        say(models, **given)
+    return True
+
+
 # --- known
 
 
@@ -99,7 +108,7 @@ def test_the_wrong_form_gets_one_try_with_105b_that_names_the_right_one():
     assert models.steps == ["translate", "chat"]
     request = models.asked[2][1]
     assert "The sender is a man" in request["messages"][0]["content"]
-    assert request["reasoning_effort"] == "none"
+    assert request["reasoning_effort"] is None
 
 
 def test_the_wrong_form_twice_is_refused():
@@ -124,26 +133,45 @@ def test_nobody_is_guessed_when_it_is_not_known():
 
 def test_a_form_that_shows_it_is_tried_twice_and_then_refused():
     models = Models([], [AS_WOMAN, AS_MAN, AS_NEITHER])
-    assert say(models) is None
+    assert asks(models)
     assert models.steps == ["chat", "chat"]
 
 
-@pytest.mark.parametrize("text", ["मैं कल आऊँगा/आऊँगी", "मैं कल आऊँगा(गी)", "कल आना है (पक्का)"])
+@pytest.mark.parametrize("text", ["मैं कल आऊँगा/आऊँगी", "मैं कल आऊँगा(गी)"])
 def test_two_forms_at_once_are_refused(text):
-    assert say(Models([], [text] * 2, reads={text: chances(NOT_SHOWN)})) is None
+    assert asks(Models([], [text] * 2, reads={text: chances(NOT_SHOWN)}))
+
+
+def test_other_brackets_are_refused_without_asking():
+    assert say(Models([], ["कल आना है (पक्का)"] * 2)) is None
 
 
 def test_plain_code_sees_a_form_that_prism_missed():
     missed = {AS_WOMAN: chances(NOT_SHOWN, 1.0)}
-    assert say(Models([], [AS_WOMAN] * 2, reads=missed)) is None
+    assert asks(Models([], [AS_WOMAN] * 2, reads=missed))
     assert say(Models([AS_WOMAN], [AS_WOMAN], reads=missed), MAN) is None
 
 
 def test_prism_has_to_be_sure_that_nothing_shows():
     unsure = {AS_NEITHER: chances(NOT_SHOWN, 0.7)}
-    assert say(Models([], [AS_NEITHER] * 2, reads=unsure)) is None
+    assert asks(Models([], [AS_NEITHER] * 2, reads=unsure))
     maybe_woman = {AS_NEITHER: {"probabilities": {MAN: 0.6, WOMAN: 0.3, NOT_SHOWN: 0.1}}}
     assert say(Models([AS_NEITHER], [AS_NEITHER], reads=maybe_woman), MAN) is None
+
+
+def test_it_asks_only_when_the_form_is_all_that_is_wrong():
+    """Who speaks can't mend anything else, so then the user isn't asked."""
+    down = httpx.ConnectError("down")
+    assert asks(Models([], [down, AS_MAN]))
+    assert asks(Models([], [AS_MAN, down]))
+    assert say(Models([], [down, down])) is None
+    assert say(Models([], [AS_MAN] * 2, same=0.5)) is None  # another meaning
+    assert say(Models([], [AS_MAN] * 2, same=None)) is None  # Prism didn't answer
+    assert say(Models([], [AS_MAN] * 2, reads={AS_MAN: {"probabilities": {}}})) is None
+    wrong = "मैं 9:45 बजे आऊँगा"
+    models = Models([], [wrong] * 2, reads={wrong: chances(MAN)})
+    assert say(models, said="I will come at 8:45") is None
+    assert say(Models([AS_WOMAN], [AS_WOMAN]), MAN) is None  # it is known already
 
 
 # --- their own words
@@ -347,6 +375,8 @@ def page(world, monkeypatch):  # noqa: F811
 
     async def in_their_words(_sarvam, source, target, said, speaks_as):
         seen["own"].append((source, target, said, speaks_as))
+        if seen["says"] is translate.WhoSpeaks:
+            raise translate.WhoSpeaks
         return seen["says"]
 
     async def back(_sarvam, _source, _target, _said, who=None):
@@ -384,6 +414,13 @@ def test_the_users_choice_reaches_the_translation(page):
 def test_what_could_not_be_said_correctly_is_refused(page):
     page["says"] = None
     assert refused(page["draft"](COMING))
+    assert page["back"] == []
+
+
+def test_the_page_is_told_when_only_the_form_is_missing(page):
+    page["says"] = translate.WhoSpeaks
+    found = page["draft"](COMING)
+    assert (found.status_code, found.json()["detail"]) == (422, "who_speaks")
     assert page["back"] == []
 
 
@@ -438,7 +475,11 @@ def test_the_score_tells_right_from_wrong_and_calls_nothing_when_pretending(caps
     asyncio.run(script["main"]([HINDI], show=False, sarvam=script["Pretend"]()))
     told = capsys.readouterr().out
     assert "30 texts: 60 to 120 Sarvam requests" in told
-    assert "all: {'right': 26, 'WRONG': 1, 'read it': 0, 'refused': 3}, 0 requests made" in told
+    assert "hi, not known: {'right': 8, 'WRONG': 0, 'read it': 0, 'asks': 1, 'refused': 1}" in told
+    assert (
+        "all: {'right': 25, 'WRONG': 1, 'read it': 0, 'asks': 1, 'refused': 3}, 0 requests made"
+        in told
+    )
 
 
 def test_the_scores_own_waits_are_not_counted_as_the_models_time(monkeypatch):

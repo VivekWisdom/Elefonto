@@ -16,6 +16,7 @@ from elefonto.sarvam import translate
 from elefonto.worker import agent
 from elefonto.worker import interpreter as worker
 
+from .fake_sarvam import as_105b_takes_it
 from .test_rules import person
 from .test_worker import call, names, prism_says, saved  # noqa: F401  (fixtures)
 
@@ -61,6 +62,7 @@ def client(chat: str | Exception, translated: str = "", same: float = 0.9):
     asked = []
 
     async def completions(**request):
+        as_105b_takes_it(request)
         asked.append(request)
         if isinstance(chat, Exception):
             raise chat

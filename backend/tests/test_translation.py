@@ -19,6 +19,7 @@ from elefonto.core.words.samples import ENGLISH, SAMPLES
 from elefonto.rooms import CallStatus
 from elefonto.sarvam import translate
 
+from .fake_sarvam import as_105b_takes_it
 from .test_rules import NOON, person
 
 OTHERS = [language for language in Language if language is not Language.ENGLISH]
@@ -137,6 +138,7 @@ def sarvam(answers: list[dict], score: float = 0.97):
     asked = []
 
     async def completions(**request):
+        as_105b_takes_it(request)
         asked.append(json.loads(request["messages"][1]["content"]))
         content = json.dumps(answers.pop(0))
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
@@ -203,6 +205,7 @@ def test_recaps_answers_and_live_translation_ask_for_nothing_new():
     coming = "मैं कल आऊँगी"
 
     async def completions(**request):
+        as_105b_takes_it(request)
         asked.append(("chat", request))
         content = (
             coming if "interpreter" in request["messages"][0]["content"] else '{"line_1": "x"}'

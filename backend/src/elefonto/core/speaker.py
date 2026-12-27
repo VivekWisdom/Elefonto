@@ -147,6 +147,20 @@ def gives_two_forms(original: str, text: str) -> bool:
     return any(sign in text and sign not in original for sign in "/([{<")
 
 
+def form_is_wrong(
+    given: str,
+    text: str,
+    language: Language,
+    who: str | None,
+    answers: Mapping[str, Mapping] | None,
+) -> bool:
+    """Whether a text was refused because of its form, and not for other signs or a missing check."""
+    apart = re.sub(r"[/()\[\]{}<>]", " ", given)
+    return bool(_chances(answers)) and (
+        not fits(text, language, who, answers) or bool(plainly_shown(apart, language))
+    )
+
+
 def prompt(source: Language, target: Language, who: str | None) -> str:
     """What 105B is told before a message."""
     from_, to, forms = source.name.capitalize(), target.name.capitalize(), FORMS[target]

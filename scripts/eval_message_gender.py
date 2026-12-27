@@ -5,6 +5,7 @@ Each is translated for a man, for a woman, and for someone who didn't say. "righ
 doesn't show the wrong one, and for someone who didn't say, one that shows neither. The word lists
 below decide that, not Prism, which has already let the text through. They know only the usual
 words, so read the texts too: --show prints them all. "read it" is one they can't tell.
+"asks" is where the app would ask the user who is speaking.
 
 Usage: uv run --project backend scripts/eval_message_gender.py [--language mr] [--show] [--pretend]
 Two to four Sarvam requests for each of 30 texts in a language, one at a time, so ask first. Not
@@ -132,14 +133,16 @@ class Sarvam:
 
 
 class Pretend:
-    """Always says one thing. It refuses the last line, and gives a woman the first in a man's
-    form."""
+    """Always says one thing. It refuses the last line, gives a woman the first in a man's form, and
+    asks who speaks at the second."""
 
     count = 0
 
     async def say(self, line: str, language: Language, who: str | None) -> str | None:
         if line == LINES[-1]:
             return None
+        if who is None and line == LINES[1]:
+            raise translate.WhoSpeaks
         forms = FORMS[language]
         if who == MAN or (who == WOMAN and line == LINES[0]):
             return forms.man.split(", ")[0]
@@ -152,12 +155,15 @@ async def main(languages: list[Language], show: bool, sarvam: Sarvam | Pretend) 
     total: collections.Counter[str] = collections.Counter()
     for language in languages:
         for who in WHO:
-            counts = dict.fromkeys(("right", "WRONG", "read it", "refused"), 0)
+            counts = dict.fromkeys(("right", "WRONG", "read it", "asks", "refused"), 0)
             for line in LINES:
                 before = sarvam.count
-                text = await sarvam.say(line, language, who)
+                try:
+                    text = await sarvam.say(line, language, who)
+                    result = judge(text, language, who)
+                except translate.WhoSpeaks:
+                    text, result = None, "asks"
                 await asyncio.sleep(APART * (sarvam.count - before))
-                result = judge(text, language, who)
                 counts[result] += 1
                 if show or result != "right":
                     print(f"    {result}: {line} -> {text}")
