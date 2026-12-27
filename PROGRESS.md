@@ -194,6 +194,7 @@
 
 ## Known gaps
 - The kept words of a chat: about a fifth of harmless lines are lost, and the new texts weren't checked by fluent speakers. In the phone app they can say no, but not take it back or delete. Someone who says no only by voice can't take it back on the page.
+- "Don't write it down" in Hindi, said on a Tamil call before the chat, was missed once in a test, because the words were written down wrongly. The button on the page works.
 - The user can undo a no by deleting the person and adding them again. They are told again, and can say no again.
 - A message in the user's own voice has never been heard by a person. Hear one before `OWN_VOICE_MESSAGES` is switched on.
 - A reminder doesn't ring by itself. The user can add it to their phone's calendar, which does. That was checked as a file, not yet on a phone.
