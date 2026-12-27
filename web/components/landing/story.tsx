@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { apply, draw, HELLO, SCENES, showing, TOGETHER } from "@/lib/story-motion";
+import { apply, draw, HELLO, placeIn, SCENES, showing, TOGETHER } from "@/lib/story-motion";
 import { Petals } from "../petals";
 import { usePage } from "./in-language";
 import { StoryPicture } from "./story-picture";
@@ -58,13 +58,9 @@ function Moving() {
     if (!way || !root) return;
     let next = 0;
     let shown = 0;
-    const goal = () => {
-      const { top, height } = way.getBoundingClientRect();
-      const each = (height - root.offsetHeight) / (SCENES - 1 + LAST / EACH);
-      return Math.min(SCENES - 1, Math.max(0, -top / each));
-    };
     const step = () => {
-      const to = goal();
+      const to = placeIn(way.getBoundingClientRect(), root.offsetHeight, LAST / EACH);
+      if (to === null) return void (next = 0);
       // Glides after the page, because the wheel of a mouse moves it in jumps.
       shown = Math.abs(to - shown) < 0.002 ? to : shown + (to - shown) * 0.16;
       apply(root, draw(shown));

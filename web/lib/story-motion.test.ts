@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { en } from "../components/landing/page-words/en.ts";
-import { apply, at, draw, HELLO, LIFT, LINK, SCENES, showing, string, TOGETHER } from "./story-motion.ts";
+import { apply, at, draw, HELLO, LIFT, LINK, placeIn, SCENES, showing, string, TOGETHER } from "./story-motion.ts";
 
 const { days, week: { lines: WEEK } } = en;
 const steps = Array.from({ length: (SCENES - 1) * 50 + 1 }, (_, i) => i / 50);
@@ -85,4 +85,16 @@ test("a picture has no broken numbers, and is put on the parts it names", () => 
   const root = { ...part("stage"), querySelectorAll: () => [part("bags"), part("sun")] };
   apply(root as unknown as HTMLElement, draw(4));
   assert.ok(set.includes("bags opacity 1") && set.includes("sun top 62%") && set.includes("stage --drop 1"));
+});
+
+test("scrolling turns the days, and a page that was just left draws nothing", () => {
+  const screen = 800;
+  const height = screen * (1 + (SCENES - 1) * 0.5 + 0.25);
+  assert.equal(placeIn({ top: 0, height }, screen, 0.5), 0);
+  assert.equal(placeIn({ top: 300, height }, screen, 0.5), 0); // not there yet
+  assert.equal(placeIn({ top: -400, height }, screen, 0.5), 1);
+  assert.equal(placeIn({ top: screen - height, height }, screen, 0.5), SCENES - 1);
+  // Next hides that page while a frame is still on its way. It once broke with "reading 'slice'".
+  assert.throws(() => draw(NaN), TypeError);
+  assert.equal(placeIn({ top: 0, height: 0 }, 0, 0.5), null);
 });
