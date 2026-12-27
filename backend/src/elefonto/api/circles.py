@@ -17,7 +17,7 @@ from .. import store
 from ..core import limits, names, reminders, week
 from ..core.lines import clean_name
 from ..core.rules import Person
-from ..core.week import Caller, Change, Free, Kind, Line, Part, Plan, Week
+from ..core.week import Busy, Caller, Change, Free, Kind, Line, Part, Plan, Week
 from ..sarvam import planner
 from ..stores import circles as kept
 from ..stores.circles import Circle, SavedPlan
@@ -54,7 +54,9 @@ class CircleEdit(BaseModel, extra="forbid"):
     timezone: TimeZone  # the user's
     free: FreeTimes = []  # when the user is free
     callers: Annotated[list[CallerEdit], Field(max_length=week.MOST_CALLERS)] = []
-    people: Annotated[list[int], Field(max_length=week.MOST_FRIENDS)] = []  # only for friends
+    people: Annotated[list[int], Field(max_length=week.MOST_FRIENDS)] = []  # not for a family
+    # Training and match times on the user's clock. Only for a club
+    busy: Annotated[list[Busy], Field(max_length=week.MOST_BUSY)] = []
 
 
 class NewCircle(CircleEdit):
@@ -75,6 +77,7 @@ class CircleView(BaseModel):
     free: list[Free]
     callers: list[CallerView]  # without the user
     people: list[int]
+    busy: list[Busy]
 
 
 class ChangeEdit(BaseModel, extra="forbid"):
@@ -244,6 +247,10 @@ async def people_from(user: store.User, kind: Kind, edit: CircleEdit) -> tuple[i
     return tuple(dict.fromkeys(edit.people))
 
 
+def busy_from(kind: Kind, edit: CircleEdit) -> tuple[Busy, ...]:
+    return tuple(edit.busy) if kind is Kind.CLUB else ()
+
+
 def circle_view(circle: Circle) -> CircleView:
     you = next((one for one in circle.callers if one.key == week.YOU), None)
     return CircleView(
@@ -257,6 +264,7 @@ def circle_view(circle: Circle) -> CircleView:
             if one.key != week.YOU
         ],
         people=list(circle.people),
+        busy=list(circle.busy),
     )
 
 
@@ -271,14 +279,21 @@ async def add_circle(user: MyUser, new: NewCircle) -> CircleView:
         raise HTTPException(429, limits.TooMany.YOURS)
     callers = callers_from(user, new, None)
     people = await people_from(user, new.kind, new)
-    made = await kept.add_circle(user.id, new.kind, new.name, callers, people)
-    return circle_view(Circle(made, new.kind, new.name, callers, people))
+    busy = busy_from(new.kind, new)
+    made = await kept.add_circle(user.id, new.kind, new.name, callers, people, busy)
+    return circle_view(Circle(made, new.kind, new.name, callers, people, busy))
 
 
 @router.put("/{circle_id}", status_code=204)
 async def edit_circle(user: MyUser, circle: MyCircle, edit: CircleEdit) -> None:
     people = await people_from(user, circle.kind, edit)
-    await kept.change_circle(circle.id, edit.name, callers_from(user, edit, circle), people)
+    callers, busy = callers_from(user, edit, circle), busy_from(circle.kind, edit)
+    await kept.change_circle(circle.id, edit.name, callers, people, busy)
+    # A plan that wasn't chosen yet could have a call during the new times. One in use stays as it is
+    # until the user makes a new one, just as when the callers' times change.
+    clock = next((one.timezone for one in circle.callers if one.key == week.YOU), None)
+    if busy != circle.busy or (busy and edit.timezone != clock):
+        await drop_draft(user.id, circle.id)
 
 
 @router.delete("/{circle_id}", status_code=204)
@@ -387,7 +402,7 @@ def the_week(
     changes: tuple[Change, ...],
 ) -> Week:
     now = datetime.now(UTC)
-    if circle.kind is Kind.FRIENDS:
+    if circle.kind is not Kind.FAMILY:
         people = [one for one in people if one.id in circle.people]
     callers = tuple(
         replace(one, timezone=timezone) if one.key == week.YOU else one for one in circle.callers
@@ -404,6 +419,7 @@ def the_week(
         changes=changes,
         taken=frozenset((line.person_id, line.day) for one in others for line in one.lines),
         last_pairs=frozenset((line.person_id, line.caller) for one in before for line in one.lines),
+        busy=circle.busy,
     )
 
 
@@ -491,7 +507,7 @@ async def hear_change(user: MyUser, circle: MyCircle, request: Request) -> Heard
         raise HTTPException(404, "Off")
     clip = await spoken(request)
     people = {person.id: person for person, _ in await store.people_of(user.id)}
-    if circle.kind is Kind.FRIENDS:
+    if circle.kind is not Kind.FAMILY:
         people = {who: one for who, one in people.items() if who in circle.people}
     everyone = [one.name for one in (*people.values(), *circle.callers)]
     return Heard(said=(await written_down(user, clip, everyone)).text)
@@ -727,7 +743,11 @@ def _reminder(line: Line, zone: ZoneInfo, asks: dict[str, str]) -> dict:
 
 @router.delete("/{circle_id}/plan/draft", status_code=204)
 async def keep_the_old_one(user: MyUser, circle: MyCircle) -> None:
-    for plan in await kept.plans_of(user.id):
-        if plan.circle_id == circle.id and not plan.in_use and plan.session_id:
+    await drop_draft(user.id, circle.id)
+
+
+async def drop_draft(user_id: int, circle_id: int) -> None:
+    for plan in await kept.plans_of(user_id):
+        if plan.circle_id == circle_id and not plan.in_use and plan.session_id:
             await planner.forget(plan.session_id)
-    await kept.drop_draft(circle.id)
+    await kept.drop_draft(circle_id)

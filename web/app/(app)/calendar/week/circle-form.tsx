@@ -8,9 +8,18 @@ import { api, limitReached } from "@/lib/api";
 import type { Person } from "@/lib/people";
 import { INDIA, NO_TIMES, ownZone, problemWith, zoneName } from "@/lib/times";
 import { card, chip, field, heading, hint, label, primary, quiet, secondary } from "@/lib/ui";
-import { type Caller, type Circle, type Kind, MOST_CALLERS, MOST_FRIENDS } from "@/lib/week";
+import {
+  type Caller,
+  type Circle,
+  type Kind,
+  kindName,
+  MOST_BUSY,
+  MOST_CALLERS,
+  MOST_FRIENDS,
+  problemWithBusy,
+} from "@/lib/week";
 
-const KINDS: Kind[] = ["family", "friends"];
+const KINDS: Kind[] = ["family", "friends", "club"];
 
 type Props = {
   circle?: Circle;
@@ -27,6 +36,7 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
   const [free, setFree] = useState(circle?.free ?? []);
   const [callers, setCallers] = useState<Caller[]>(circle?.callers ?? []);
   const [chosen, setChosen] = useState(circle?.people ?? []);
+  const [matches, setMatches] = useState(circle?.busy ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,10 +62,12 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
   function save(event: FormEvent) {
     event.preventDefault();
     const usual = [free, ...callers.map((one) => one.free)].flat();
-    const problem = problemWith({ ...NO_TIMES, usual }, words, true);
+    const club = kind === "club" ? matches : [];
+    const problem =
+      problemWithBusy(club, words) ?? problemWith({ ...NO_TIMES, usual }, words, true);
     if (problem) return setError(problem);
-    const friends = kind === "friends" && chosen.filter((id) => people.some((one) => one.id === id));
-    const json = { name, timezone: ownZone(), free, callers, people: friends || [] };
+    const members = kind === "family" ? [] : chosen.filter((id) => people.some((one) => one.id === id));
+    const json = { name, timezone: ownZone(), free, callers, people: members, busy: club };
     void run(() =>
       circle
         ? api(`/api/circles/${circle.id}`, { method: "PUT", json })
@@ -79,7 +91,7 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
                     checked={kind === one}
                     onChange={() => setKind(one)}
                   />
-                  {t[one]}
+                  {kindName(one, words)}
                 </label>
               ))}
             </div>
@@ -98,9 +110,11 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
           <span className={hint}>{t.onlyYou}</span>
         </label>
 
-        {kind === "friends" && (
+        {kind !== "family" && (
           <fieldset className="flex flex-col gap-3">
-            <legend className={`${label} mb-2`}>{t.whichFriends}</legend>
+            <legend className={`${label} mb-2`}>
+              {kind === "club" ? words.circles.who : t.whichFriends}
+            </legend>
             {people.map((one) => (
               <label key={one.id} className="flex min-h-12 items-center gap-4 text-xl">
                 <input
@@ -120,6 +134,20 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
               </label>
             ))}
           </fieldset>
+        )}
+
+        {kind === "club" && (
+          <section className="flex flex-col gap-3">
+            <h2 className={heading}>{words.circles.busy}</h2>
+            <p className={hint}>{words.circles.busyHint}</p>
+            {/* With as many as there may be, the editor's own button for one more is gone. */}
+            <div
+              data-busy
+              className={`flex flex-col gap-3 ${matches.length >= MOST_BUSY ? "[&>button]:hidden" : ""}`}
+            >
+              <UsualTimes anyHour value={matches} onChange={setMatches} />
+            </div>
+          </section>
         )}
 
         <section className="flex flex-col gap-3">

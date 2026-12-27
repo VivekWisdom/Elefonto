@@ -357,7 +357,7 @@ def test_deleting_a_moment_deletes_the_title_about_it(monkeypatch):
 
     monkeypatch.setattr(store, "_send", send)
     asyncio.run(store.forget_moment(4, 7))
-    assert sent == [("DELETE", "moments", "eq.4"), ("DELETE", "months", "eq.4")]
+    assert sent == [("DELETE", table, "eq.4") for table in ("moments", "months", "asks")]
 
 
 # --- what goes to Dictate

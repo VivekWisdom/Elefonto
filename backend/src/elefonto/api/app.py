@@ -79,7 +79,7 @@ from ..stores import live, own_phones
 from ..stores import messages as own_messages
 from ..stores import trust as stops
 from . import access as phone_access
-from . import accounts, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
+from . import accounts, asks, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
@@ -102,6 +102,7 @@ app.include_router(going_on.router)
 app.include_router(ring_out.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
+app.include_router(asks.router)
 
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION, State.SHARING}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in

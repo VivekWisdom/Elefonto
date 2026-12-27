@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useOwnQuestion } from "@/components/one-question";
 import { useWords } from "@/components/screens";
 import { api, limitReached, useLoad } from "@/lib/api";
 import type { Person } from "@/lib/people";
@@ -12,6 +13,8 @@ import {
   changeText,
   type Circle,
   keyOf,
+  kindName,
+  ownCalls,
   type Plan,
   planText,
   questions,
@@ -69,7 +72,7 @@ export function CirclePlan({ circle, people, onEdit }: Props) {
     <section className={`${card} flex flex-col gap-4`}>
       <header className="flex items-baseline justify-between gap-4">
         <h2 className={`${heading} min-w-0 wrap-anywhere`}>{circle.name}</h2>
-        <span className={hint}>{t[circle.kind]}</span>
+        <span className={hint}>{kindName(circle.kind, words)}</span>
       </header>
       {error && (
         <p role="alert" className="text-xl text-danger">
@@ -138,18 +141,23 @@ function Lines({ plan }: { plan: Plan }) {
   const words = useWords();
   const t = words.family;
   const asks = questions(words);
+  const own = ownCalls(plan);
   return (
     <>
       {!plan.lines.length && <p className="text-xl">{t.noCalls}</p>}
       <ol className="flex flex-col divide-y divide-foreground/10">
-        {plan.lines.map((line) => (
+        {plan.lines.map((line, at) => (
           <li key={`${line.person_id} ${line.date}`} className="flex flex-col gap-1 py-3 text-xl">
             <p className={hint}>{whenOf(line, words)}</p>
             <p className="font-semibold">
               {line.caller === YOU ? t.youCall(line.name) : t.theyCall(line.caller_name, line.name)}
             </p>
             {!line.time && <p>{t.askTime}</p>}
-            {asks[line.ask] && <p>{t.ask(asks[line.ask])}</p>}
+            {own.has(at) ? (
+              <OwnCallAsk personId={line.person_id} fixed={asks[line.ask]} />
+            ) : (
+              asks[line.ask] && <p>{t.ask(asks[line.ask])}</p>
+            )}
           </li>
         ))}
       </ol>
@@ -159,6 +167,22 @@ function Lines({ plan }: { plan: Plan }) {
         </p>
       ))}
     </>
+  );
+}
+
+/** One of the user's own calls. A question made from a recap shows here and nowhere else in a plan:
+ * what is saved, sent or told to the agent has the fixed one. */
+function OwnCallAsk({ personId, fixed }: { personId: number; fixed?: string }) {
+  const words = useWords();
+  const own = useOwnQuestion(personId, true);
+  const question = own?.question ?? fixed;
+  return (
+    question && (
+      <div>
+        <p>{words.family.ask(question)}</p>
+        {own && <p className={hint}>{words.question.byAi}</p>}
+      </div>
+    )
   );
 }
 
@@ -183,7 +207,8 @@ function Changes(props: ChangesProps) {
   const [who, setWho] = useState("");
   const [until, setUntil] = useState(plan.starts);
 
-  const called = circle.kind === "friends" ? people.filter((one) => circle.people.includes(one.id)) : people;
+  const called =
+    circle.kind === "family" ? people : people.filter((one) => circle.people.includes(one.id));
   const everyone = [
     { key: YOU, name: t.you },
     ...circle.callers.map((one) => ({ key: one.key ?? "", name: one.name })),
