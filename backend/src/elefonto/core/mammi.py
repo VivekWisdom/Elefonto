@@ -7,6 +7,7 @@ that she is an AI. After that a model writes her short turns, and this decides w
 import os
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import fields
 from enum import StrEnum
 from random import Random
 
@@ -52,6 +53,17 @@ def chat(language: Language, random: Random) -> list[str]:
     rest = [*more, random.choice(words.news), words.secret]
     random.shuffle(rest)
     return [first, *rest]  # never the secret first: nobody begins with that
+
+
+def every_line(language: Language) -> list[str]:
+    """All that she may say word for word, on any call."""
+    words = MAMMI[language]
+    found = []
+    for field in fields(words):
+        value = getattr(words, field.name)
+        if field.name != "you":
+            found += value if isinstance(value, tuple) else [value]
+    return list(dict.fromkeys(found))
 
 
 # --- what the visitor said

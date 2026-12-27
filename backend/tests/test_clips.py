@@ -545,6 +545,29 @@ def test_the_commonest_lines_are_made_ahead_but_never_during_a_call(sarvam, monk
     assert len(sarvam.asked) == ahead
 
 
+def test_with_the_made_up_mammi_on_her_first_call_needs_no_new_line_either(sarvam, monkeypatch):
+    from elefonto.worker.mammi import ActedCall
+
+    monkeypatch.setattr(warm, "PAUSE", 0)
+    asyncio.run(warm.warm_up(lambda: False))
+    without = len(sarvam.asked)
+    monkeypatch.setenv("PRACTICE_ACTOR", "1")
+    asyncio.run(warm.warm_up(lambda: False))
+    ahead = len(sarvam.asked)
+    assert ahead > without
+
+    async def first_calls():
+        for language, name in ((Language.HINDI, "मम्मी"), (Language.ENGLISH, "Mammi")):
+            usual = make_call(language=language, name=name)
+            call = ActedCall(usual.ctx, usual.record)
+            call.sarvam = usual.sarvam
+            for make in call.lines_to_speak()._makers.values():
+                await make()
+
+    asyncio.run(first_calls())
+    assert len(sarvam.asked) == ahead
+
+
 def test_making_lines_ahead_gives_up_when_sarvam_refuses(sarvam, monkeypatch):
     monkeypatch.setattr(warm, "AFTER_TROUBLE", 0)
     sarvam.refuse = {text: 99 for text, _ in warm.commonest()}
