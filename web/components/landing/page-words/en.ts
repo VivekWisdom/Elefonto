@@ -93,8 +93,8 @@ export const en = {
   film: {
     title: "See it for real",
     /** The film is in English, so the other languages say that here. */
-    what: "Practice calls, cut short. Made-up names, AI voices.",
-    label: "How it works, a film of 95 seconds",
+    what: "Calls on the app, cut short. Made-up names, AI voices.",
+    label: "How it works, a film of 143 seconds",
   },
 
   more: {

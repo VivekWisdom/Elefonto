@@ -1,6 +1,6 @@
 # Plan
 
-Status, 27 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M38 are planned. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
+Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M37 are online since 28 December. M38 is planned. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
 
 ## Transport
 
@@ -616,7 +616,7 @@ Sources: Sarvam on [pricing](https://docs.sarvam.ai/voice-agents/pricing.md), [i
 
 ## M29: the important thing first (merged into M31; online)
 
-Asked for on 26 December. Built for all six screens. The film shows them since 27 December.
+Asked for on 26 December. Built for all six screens. The film of 27 December showed them.
 
 **Why.** Each feature added a block to a screen, so the screens grew long and what matters slid down. On a person's page the newest recap now comes after their times, number, app link, mood, kept things and stories.
 
@@ -674,7 +674,7 @@ Asked for on 26 December, to come before other work. Steps 1 and 2 are online. S
 
 **To test:** whether the agent calls the address every time, in several languages, and how long it takes. A few text chats at Sarvam. **Watch out:** handing the call over to the user's phone is possible at Sarvam, but their phone forwards calls to the AI when busy, so the call could come straight back.
 
-## M31: one app, both ways (online; the Android app 0.4.0 can be installed, the iPhone app isn't built)
+## M31: one app, both ways (online; the Android app 0.4.1 can be installed, the iPhone app isn't built)
 
 Asked for on 26 December. In `mobile/`: the website's screens inside the app, sign-in through the phone's browser, rings from another account and for help, and the contact picker. The user tried it on an Android phone on 26 and 27 December. It replaces the split in which one person rings from the website and the other is only rung.
 
@@ -761,7 +761,7 @@ So understanding a reply is good, and the recap is the weakest part we measure. 
 
 **Costs Sarvam credits:** steps 3, 6 and 7. Ask before each.
 
-## M34: the landing page in the user's language (built on 28 December)
+## M34: the landing page in the user's language (online)
 
 Asked for on 27 December. Someone who doesn't read English should be able to decide whether to try the app.
 
@@ -830,7 +830,7 @@ Asked for on 27 December. On the first visit, a slim banner under the header ask
 
 **Done when** all 11 are complete, each was looked at on a phone and a wide screen, and a fluent speaker has read the promises and limits.
 
-## M35: a guide and a tour with the elephant (both built)
+## M35: a guide and a tour with the elephant (both online)
 
 Asked for on 27 December: a guide page, and an interactive guide in which the elephant goes around and shows how the app works.
 
@@ -880,7 +880,7 @@ It shows made-up people instead of the user's own, at `/tour`, so it needs no ac
 
 **Done when** someone who has never seen the app adds a person and makes a practice call after the tour, without help. Watch at least three people.
 
-## M36: tell the elephant what to do (first version built on 28 December, off without `TELL=1`)
+## M36: tell the elephant what to do (first version online)
 
 Asked for on 27 December: a voice helper on the home screen that does things in the app. "Call Mammi" calls her, "put it in my calendar" does that.
 
@@ -959,7 +959,7 @@ Saying yes for someone else, lifting a "stop calling me", deleting a person, a v
 
 Sources, read on 27 December: Sarvam on [Dictate](https://docs.sarvam.ai/api/api-guides-tutorials/dictate/overview.md), [tools and JSON](https://docs.sarvam.ai/api/token-factory/chat-completions.md) and [Voice Agents](https://docs.sarvam.ai/voice-agents/overview.md). The price and the day of storage for Voice Agents are from M13 and [phone-line.md](phone-line.md).
 
-## M37: keep the words of a chat, for signed-in users (built on 28 December)
+## M37: keep the words of a chat, for signed-in users (online)
 
 Asked for on 27 December, built on 28 December. It is off until the migration has run and `KEEP_WORDS` and `WORDS_KEY` are set. The lines were scored with the real models in every language.
 
