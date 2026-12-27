@@ -283,8 +283,8 @@ export default function PrivacyPage() {
         </p>
         <p>
           Two things can last longer. Daily limits need a count of what is used, such as visits, calls,
-          recordings, feedback and questions made from recaps. So the kind and time of each stays,
-          without your name. The AI voice’s fixed lines, some of
+          recordings, feedback and questions made from recaps. So the kind and time of each stays
+          for 90 days, without your name. The AI voice’s fixed lines, some of
           which say your names, can stay on our servers’ temporary disks until those restart.
         </p>
       </Section>

@@ -139,6 +139,7 @@ class NewCall(BaseModel):
     id: UUID
     host_key: str
     person: str
+PLAIN_SPACES_TAKE = 40  # of these, for the ones that go hundreds at a time
     language: Language  # of the call, for the link
     rings: bool  # their phone has the app, and was sent a ring
 
@@ -1979,9 +1980,11 @@ async def sign_out(response: Response, space: Annotated[str | None, Cookie()] = 
 
 
 async def forget_expired(at_most: int) -> int:
-    """Deletes spaces whose time is up, with their cloned voices. One failure waits its turn, and what
-    there is no time for waits for the next night."""
-    gone, stops_at = 0, time.monotonic() + SPACES_TAKE
+    """Deletes spaces whose time is up. `at_most` so many times it takes hundreds at once, and then so
+    many others one by one, with their cloned voices. One failure waits its turn, and what there is
+    no time for waits for the next night."""
+    started = time.monotonic()
+    gone, stops_at = 0, started + SPACES_TAKE
     failures = (ApiError, httpx.HTTPError, store.StoreError, sign_in.SignInFailed, TimeoutError)
     for user in await store.expired_users(at_most):
         if time.monotonic() >= stops_at:
@@ -1992,6 +1995,15 @@ async def forget_expired(at_most: int) -> int:
             gone += 1
         except failures as error:
             logger.warning("an expired space is still here (%s)", type(error).__name__)
+    last: int | None = 0
+    try:
+        for _ in range(at_most):
+            if last is None or time.monotonic() >= started + PLAIN_SPACES_TAKE:
+                break
+            went, last = await store.forget_plain_spaces(last)
+            gone += went
+    except store.StoreError as error:
+        logger.warning("expired spaces are still here (%s)", type(error).__name__)
     return gone
 
 
@@ -2012,7 +2024,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
     if not secret or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(403, "Not allowed")
     # First what we promised to delete.
-    deleted = await by_itself(lambda: forget_expired(50))
+    deleted = await by_itself(lambda: forget_expired(100))
     for step in (
         kept_chats.forget_due,
         store.forget_old_sessions,
@@ -2028,6 +2040,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         stops.forget_old_faults,
     ):
         await by_itself(step)
+        store.forget_old_usage,
     if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
     return {"deleted": deleted}
