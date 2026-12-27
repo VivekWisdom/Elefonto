@@ -514,8 +514,10 @@ async def withdraw_consent(person_id: int) -> None:
 # --- calls
 
 
-async def new_call(person_id: int) -> UUID:
-    return UUID((await _send("POST", "calls", json={"person_id": person_id}))[0]["id"])
+async def new_call(person_id: int, answers: int = 0) -> UUID:
+    """`answers` is how often its link was opened. With all of them used, nobody can open it."""
+    row = {"person_id": person_id} | ({"answers": answers} if answers else {})
+    return UUID((await _send("POST", "calls", json=row))[0]["id"])
 
 
 async def _add_once(table: str, key: str = "id", **values) -> bool:

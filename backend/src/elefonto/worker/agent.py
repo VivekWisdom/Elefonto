@@ -26,12 +26,17 @@ from livekit.plugins import sarvam
 
 from .. import faults, notify, store
 from ..config import agent_name
+<<<<<<< HEAD
 from ..core import age, companion, details, interpreter, limits, lines
+=======
+from ..core import age, companion, interpreter, limits, lines, mammi
+>>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
 from ..core.flow import Event, Flow, Line, Move, Outcome, State
 from ..core.language import Language, code, in_language, live_code
 from ..core.rules import Person, may_leave_message, why_not_call
 from ..logs import protect_logs
 from ..rooms import (
+    ACTOR,
     ANSWER_TOPIC,
     DECLINE,
     HOST,
@@ -374,7 +379,7 @@ class Call:
         """Give the event to the state machine and carry out its move. False if ignored."""
         if event is Event.STOP:
             # First, whatever else is going on.
-            self.save(lambda: store.stop_calls(self.person.id))
+            self.keep_decision(lambda: store.stop_calls(self.person.id))
         move = self.flow.handle(event)
         if move is None or self.left:
             return False
@@ -520,6 +525,12 @@ class Call:
 
     def introduced(self) -> None:
         """The introduction has played in full."""
+<<<<<<< HEAD
+=======
+        if self.mood_wanted and not self.mood_told:
+            self.mood_told = True
+            self.keep_decision(lambda: store.told_about_mood(self.person.id))
+>>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
         # Unless they are already talking, begin with something they told her before.
         waiting = self.owed or self.checks or self.session.user_state == "speaking"
         if self.memories and not waiting:
@@ -633,23 +644,39 @@ class Call:
         task.add_done_callback(self.saves.discard)
         return task
 
+    def keep_decision(self, write: Callable[[], Awaitable[None]]) -> None:
+        """What the person on the line asked for or was told. It counts for every later call."""
+        self.save(write)
+
+    def saved_as(self, outcome: Outcome) -> str:
+        return outcome
+
+    def stop_making_lines(self) -> None:
+        self.clips.stop()
+
     async def finish(self) -> None:
         """After the AI has left the call: save how it went, then write the recap."""
         if self.checks:  # the last thing they said may be what must not be told
             await asyncio.wait(self.checks, timeout=2)
         outcome = self.flow.outcome or Outcome.FAILED
+<<<<<<< HEAD
         chatted = outcome in GET_A_RECAP and any(turn.by_person for turn in self.talk)
         # First, whatever this round was: they may have talked on the same link before.
         gone = await forget_words(self.record)
         if outcome is not Outcome.COMPANION or not gone:
             self.words = None  # the user came in, or it broke off: there is only the recap
+=======
+        saved = self.saved_as(outcome)
+        worth_a_recap = outcome in (Outcome.COMPANION, Outcome.CONNECTED, Outcome.FAILED)
+        chatted = worth_a_recap and any(turn.by_person for turn in self.talk)
+>>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
         values: dict = {"recap": "writing" if chatted else "none"}
         if self.note:
             values["better_time"] = self.note
-        await self.save(lambda: store.finish_call(self.record.id, outcome, **values))
+        await self.save(lambda: store.finish_call(self.record.id, saved, **values))
         if outcome is Outcome.FAILED:
             self.count(faults.Fault.CALL)
-        if outcome is Outcome.CONNECTED:
+        if saved == Outcome.CONNECTED:  # not with a made-up Mammi
             self.save(lambda: store.they_talked(self.person.id))
         if self.note:
             when = await recap.when_to_call(
@@ -657,9 +684,7 @@ class Call:
             )
             if when:
                 suggested = when.isoformat()
-                self.save(
-                    lambda: store.finish_call(self.record.id, outcome, suggested_at=suggested)
-                )
+                self.save(lambda: store.finish_call(self.record.id, saved, suggested_at=suggested))
         await self.note_what_was_told()
         if chatted:
             await self.write_recap()
@@ -799,6 +824,7 @@ class Call:
         self.keep_stop(reading)
         if refuses_mood:  # it counts for later calls too, whether or not this one notes a mood
             self.mood_wanted = False
+<<<<<<< HEAD
             self.save(lambda: store.refuse_mood(self.person.id))
         if self.words:
             was_off = self.words.off
@@ -807,6 +833,9 @@ class Call:
             chat_may_come = not in_chat and event not in (Event.STOP, Event.EMERGENCY)
             if self.words.off and not was_off and chat_may_come:
                 await self.write_nothing()
+=======
+            self.keep_decision(lambda: store.refuse_mood(self.person.id))
+>>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
         if safety_only or self.flow.state is not state:
             # Not an answer, or the call moved on while Prism was reading. Only safety matters.
             if event in (Event.STOP, Event.EMERGENCY):
@@ -831,7 +860,7 @@ class Call:
         """ "Stop calling me" in the same breath as an emergency. Only the emergency decides what the
         AI does next, but no later call may come from us."""
         if reading.stops and reading.event is Event.EMERGENCY:
-            self.save(lambda: store.stop_calls(self.person.id))
+            self.keep_decision(lambda: store.stop_calls(self.person.id))
 
     def owe_reply(self, quiet_for: float) -> None:
         """Answer once nobody has spoken for a moment, unless another turn arrives first."""
@@ -958,7 +987,7 @@ async def after_call(ctx: JobContext) -> None:
     call = running.pop(ctx.job.id, None)
     await ctx.room.disconnect()  # the AI is out of the room before any of this work
     if call:
-        call.clips.stop()
+        call.stop_making_lines()
         if opening := call.clips.ready.get(Line.OPENING):
             voice.drop(opening)
         await call.finish()
@@ -979,6 +1008,13 @@ async def message_call(ctx: JobContext, record: store.Call) -> Call | None:
     return MessageCall(ctx, record, person)
 
 
+def acted_call(ctx: JobContext, record: store.Call) -> Call | None:
+    """A made-up Mammi answers. None for anyone real, whatever the API says."""
+    from .mammi import ActedCall
+
+    return ActedCall(ctx, record) if mammi.may_answer(record.person) else None
+
+
 @server.rtc_session(agent_name=agent_name(), on_session_end=after_call)
 async def call(ctx: JobContext) -> None:
     protect_logs()
@@ -995,7 +1031,8 @@ async def call(ctx: JobContext) -> None:
     if record and record.kind == "direct":
         made = await message_call(ctx, record)
     elif record and not why_not_call(record.person, datetime.now().astimezone()):
-        made = Call(ctx, record, memories, kept)
+        acted = ctx.job.metadata == ACTOR
+        made = acted_call(ctx, record) if acted else Call(ctx, record, memories, kept)
     else:
         made = None
     # The API refuses these too, but a stop can arrive after the link was opened.

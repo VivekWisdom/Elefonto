@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 
 RELATIVE = "relative"
 HOST = "host"
+ACTOR = "actor"  # told to the worker with the call: a made-up Mammi answers it
 ANSWER_TOPIC = "host-answer"
 DECLINE = b"decline"
 NO_TRANSLATION = b"no-translation"  # either of them can send this

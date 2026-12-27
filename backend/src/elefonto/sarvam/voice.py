@@ -39,6 +39,16 @@ COMPANION_VOICE = dict.fromkeys(Language, _HINDI_VOICE) | {
     Language.ENGLISH: "roopa_en_conversational",
     Language.BENGALI: "roopa_bn_conversational",
 }
+# The made-up Mammi of a practice call (core/mammi.py): another woman than the AI, so that nobody takes
+# one for the other. Where Sarvam lists no woman of that language, the Hindi one speaks here too.
+_MAMMI = "suman_hi_companion"
+MAMMI_VOICE = dict.fromkeys(Language, _MAMMI) | {
+    Language.ENGLISH: "sanchita_en_companion",
+    Language.TELUGU: "kavitha_te_conversation",
+    Language.KANNADA: "chaitra_kn_conversation",
+    Language.MARATHI: "ishita_mr_conversational",
+    Language.GUJARATI: "pooja_gu_conversational",
+}
 CLIPS = PRIVATE / "clips"
 
 
@@ -101,9 +111,13 @@ def _save(path: Path, audio: str) -> None:
 
 
 async def companion_clip(
-    sarvam: AsyncSarvamAI, text: str, language: Language, pace: float = USUAL_PACE
+    sarvam: AsyncSarvamAI,
+    text: str,
+    language: Language,
+    pace: float = USUAL_PACE,
+    speaker: str | None = None,
 ) -> Clip:
-    speaker = COMPANION_VOICE[language]
+    speaker = speaker or COMPANION_VOICE[language]
     path = bulbul_path(speaker, language, text, pace)
     if new := not path.exists():
         response = await sarvam.text_to_speech.convert(

@@ -44,6 +44,7 @@ from ..core import (
     kept_words,
     letter,
     limits,
+    mammi,
     month,
     openings,
     own_voice,
@@ -63,6 +64,7 @@ from ..core.rules import Person, Refusal, why_not_call
 from ..core.setup import SetupStep
 from ..core.words.samples import SAMPLES
 from ..rooms import (
+    ACTOR,
     ANSWER_TOPIC,
     DECLINE,
     HOST,
@@ -111,7 +113,13 @@ app.include_router(asks.router)
 app.include_router(written.router)
 app.include_router(telling.router)
 
+<<<<<<< HEAD
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
+=======
+CAN_JOIN = {State.CHECKING_ME, State.COMPANION, State.SHARING}
+ROOM_FOR = 3  # the relative, the user and the AI
+ROOM_WAITS = 60  # seconds, empty. The outcome stays readable for that long after a call
+>>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
 REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
 OWNER = "demo"
@@ -133,6 +141,7 @@ LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 class Ring(BaseModel):
     person_id: int | None = None  # nobody given means the practice person
     confirmed: bool = False  # the user knows it is outside the times that suit them
+    actor: bool = False  # a made-up Mammi answers. Only for the practice person
 
 
 class NewCall(BaseModel):
@@ -448,8 +457,12 @@ class Me(BaseModel):
     can_ring_phones: bool  # whether the phone app is ready, so that people can be invited to it
     sees_numbers: bool  # only the owner: how many calls ended in a real talk, and what broke
     can_send_messages: bool  # in their own cloned voice
+<<<<<<< HEAD
     can_keep_words: bool  # whether the words of chats can be written down for them
     can_tell: bool  # tell the elephant on Today what to do
+=======
+    mammi_can_answer: bool  # a made-up Mammi, played by an AI, answers a practice call
+>>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -636,6 +649,8 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
         person = await my_person(ring.person_id, user)
     else:
         person = await store.practice_person(user)
+    if ring and ring.actor and not mammi.may_answer(person):
+        raise HTTPException(422, "Nobody real can be played by an AI")
     if hides_hours(person, reason := why_not_call(person, datetime.now(UTC))):
         reason = None  # a link rings nobody, and answering it is still refused then
     if reason:
@@ -646,6 +661,8 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     # Said now, because otherwise only the person who opens the link would find out.
     if user.is_visitor and (reason := await store.used_up(limits.Kind.CALL, user)):
         raise HTTPException(429, reason)
+    if ring and ring.actor:
+        return await call_mammi(user, person)
     call_id = await store.new_call(person.id)
     return NewCall(
         id=call_id,
@@ -654,6 +671,38 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
         language=person.language,
         # Someone with an account is rung there, by a call without the AI.
         rings=not person.linked_user_id and await phone.ring(call_id, user, person),
+    )
+
+
+async def call_mammi(user: store.User, person: Person) -> NewCall:
+    """A call that nobody has to answer. The room opens at once, and she joins it from the worker."""
+    async with api.LiveKitAPI() as livekit:
+        if await active_calls(livekit) >= limits.ACTIVE_CALLS:
+            raise HTTPException(429, limits.TooMany.BUSY)
+        await allow(limits.Kind.CALL, user)
+        # Answered already: whoever opened its link would take her place.
+        call_id = await store.new_call(person.id, answers=limits.ANSWERS)
+        await open_room(livekit, call_id, actor=True)
+    return NewCall(
+        id=call_id,
+        host_key=host_key(call_id),
+        person=person.name,
+        language=person.language,
+        rings=False,
+    )
+
+
+async def open_room(livekit: api.LiveKitAPI, call_id: UUID, *, actor: bool = False) -> None:
+    """Opens the room from here and brings the AI into it, and Mammi with it if she is wanted."""
+    ai = api.RoomAgentDispatch(agent_name=agent_name(), metadata=ACTOR if actor else "")
+    await livekit.room.create_room(
+        api.CreateRoomRequest(
+            name=room_name(call_id),
+            max_participants=ROOM_FOR,
+            empty_timeout=ROOM_WAITS,
+            departure_timeout=ROOM_WAITS,
+            agents=[ai],
+        )
     )
 
 
@@ -677,9 +726,9 @@ async def answer(call_id: UUID) -> Access:
     if not await store.take_answer(call):
         raise HTTPException(404, "This link has just been answered")
     room = api.RoomConfiguration(
-        max_participants=3,  # the relative, the user and the AI
-        empty_timeout=60,
-        departure_timeout=60,  # keeps the outcome readable just after the call
+        max_participants=ROOM_FOR,
+        empty_timeout=ROOM_WAITS,
+        departure_timeout=ROOM_WAITS,
         agents=[api.RoomAgentDispatch(agent_name=agent_name())],
     )
     return access(call_id, RELATIVE, room)
@@ -1661,8 +1710,12 @@ async def me(user: MyUser) -> Me:
         can_ring_phones=bool(push.services()),
         sees_numbers=user.is_owner,
         can_send_messages=messages.is_on(),
+<<<<<<< HEAD
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         can_tell=telling.is_on(),
+=======
+        mammi_can_answer=mammi.is_on(),
+>>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
         notify_key=notify.public_key(),
     )
 
