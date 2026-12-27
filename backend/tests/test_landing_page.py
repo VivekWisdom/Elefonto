@@ -4,20 +4,58 @@ import re
 import subprocess
 from pathlib import Path
 
-from elefonto.config import VISITOR_NAMES
+import pytest
+
+from elefonto.config import VISITOR_NAMES, app_name
 from elefonto.core import lines
+from elefonto.core.flow import Line
 from elefonto.core.language import MADE_UP_NAMES, OFFERED, Language
+from elefonto.core.words import CALL_WORDS
+from elefonto.core.words.samples import ENGLISH, SAMPLES
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = "web/public/example-opening.mp3"
 AUDIO = ["wav", "mp3", "m4a", "ogg", "opus", "flac", "webm", "aac", "pcm"]
 
 
-def test_the_example_opening_is_the_one_a_call_uses():
-    words = (ROOT / "web/components/landing/words.ts").read_text(encoding="utf-8")
-    shown = re.search(r"OPENING: .*?= \[(.*?)\n\];", words, re.DOTALL)[1]
-    hindi = re.findall(r'\["(.+?)", ', shown)
-    assert " ".join(hindi) == lines.opening(*VISITOR_NAMES, Language.HINDI, cloned=False)
+def shown(language: Language, name: str) -> list[str]:
+    """What the page shows in one language. A single text is a list of one."""
+    text = (ROOT / "web/components/landing/examples.ts").read_text(encoding="utf-8")
+    block = re.search(rf"^  {language.value}: \{{\n(.*?)^  \}},", text, re.DOTALL | re.MULTILINE)[1]
+    block = block.replace("${app.name}", app_name()).replace("’", "'")
+    value = re.search(rf"^    {name}: (\[.*?^    \]|.*?),$", block, re.DOTALL | re.MULTILINE)[1]
+    return ["".join(quoted) for quoted in re.findall(r'"(.*?)"|`(.*?)`', value)]
+
+
+@pytest.mark.parametrize("language", Language)
+def test_the_examples_say_what_a_call_says(language):
+    user, person = MADE_UP_NAMES[language]
+    assert " ".join(shown(language, "opening")) == lines.opening(
+        user, person, language, cloned=False
+    )
+    words = CALL_WORDS[language]
+    values = {"user": user, "name": words.companion}
+    assert shown(language, "handover") == [words.lines[Line.HANDOVER].format(**values)]
+    # The page leaves out the last sentence, about the button to talk without the AI.
+    whole = words.lines[Line.TRANSLATING].format(**values)
+    assert whole.startswith(" ".join(shown(language, "translator")) + " ")
+
+
+@pytest.mark.parametrize("language", Language)
+def test_the_example_recap_is_the_apps_own_sample(language):
+    english = [shown(Language.ENGLISH, name)[0] for name in ("message", "shared", "next")]
+    assert set(english) <= set(ENGLISH)
+    if language is not Language.ENGLISH:
+        here = [shown(language, name)[0] for name in ("message", "shared", "next")]
+        assert here == [SAMPLES[language][line] for line in english]
+
+
+def test_the_recording_is_the_hindi_opening_in_the_stock_voice():
+    """Only Hindi has sound, so only there may the page play it."""
+    page = (ROOT / "web/components/landing/try-a-call.tsx").read_text(encoding="utf-8")
+    assert 'const hasSound = theirs === "hi";' in page
+    assert tuple(MADE_UP_NAMES[Language.HINDI]) == tuple(VISITOR_NAMES)
+    assert "if (!sound || !hasSound) return;" in page
 
 
 def test_the_web_app_names_the_same_languages_and_made_up_people():
@@ -43,6 +81,29 @@ def test_no_other_audio_is_in_git():
 def test_every_line_of_the_example_has_a_start():
     words = (ROOT / "web/components/landing/words.ts").read_text(encoding="utf-8")
     starts = [float(n) for n in re.search(r"STARTS = \[(.*?)\]", words)[1].split(",")]
-    opening = re.search(r"OPENING: .*?= \[(.*?)\n\];", words, re.DOTALL)[1]
     assert starts == sorted(starts) and starts[0] == 0
-    assert len(starts) == opening.count("\n  [")
+    for language in Language:
+        assert len(starts) == len(shown(language, "opening"))
+
+
+@pytest.mark.parametrize("page", ["privacy/page.tsx", "terms/page.tsx"])
+def test_the_pages_show_the_address_to_write_to(page):
+    assert "app.contact" in (ROOT / "web/app" / page).read_text(encoding="utf-8")
+
+
+def test_privacy_says_what_the_app_keeps():
+    page = " ".join((ROOT / "web/app/privacy/page.tsx").read_text(encoding="utf-8").split())
+    for claim in (
+        "full name and email address of that account, until you delete everything",
+        "how messages in your voice speak of you",
+        "is on the phone with the AI right now, for a day",
+        "Nobody sees them but you",
+        "What you write to the maker of this app",
+        "it is read on your device and never uploaded",
+        "accounts that the maker has named",
+        "our calls to you stop until that person has asked you",
+        "three days after you open it",
+        "it stays until you delete it",
+    ):
+        assert claim in page, claim
+    assert "only your first name" not in page

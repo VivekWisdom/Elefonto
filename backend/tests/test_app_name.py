@@ -1,5 +1,6 @@
 """The product name must come from app.config.json and never be hard-coded. The AI has the same name."""
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -69,6 +70,13 @@ def test_name_is_not_hard_coded():
 @pytest.mark.parametrize("address", ["elefonto.com", "vercel.app"])
 def test_the_address_is_not_hard_coded(address):
     assert files_with(address) == []
+
+
+def test_the_address_to_write_to_is_at_our_own_site():
+    contact = json.loads((ROOT / "app.config.json").read_text(encoding="utf-8"))["contact"]
+    name, _, domain = contact.partition("@")
+    assert name == "hello"
+    assert app_site().endswith(f"//www.{domain}")
 
 
 def tracked() -> list[str]:

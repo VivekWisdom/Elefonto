@@ -168,7 +168,26 @@ main:has([data-urgent]) .hello {
   --drop: 0.01;
 }
 
+/* The week: a sky behind two homes. `lib/story-motion.ts` sets its colours. */
+.story {
+  background: linear-gradient(var(--sky) 45%, var(--horizon));
+}
+.rain {
+  background: repeating-linear-gradient(100deg, transparent 0 22px, #dbe8df 22px 23.5px, transparent 23.5px 37px);
+  mask: repeating-linear-gradient(#000 0 16px, transparent 16px 48px);
+  opacity: 0.55;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .rain {
+    animation: rain 0.45s linear infinite;
+  }
+  .press {
+    animation: press 2s ease-out infinite;
+  }
+  .steam {
+    animation: steam 2.4s ease-in-out infinite alternate;
+  }
   .pull .held {
     transition: --drop 0.9s cubic-bezier(0.3, 1.7, 0.5, 1);
     animation: go-slack 1.4s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
@@ -214,9 +233,41 @@ main:has([data-urgent]) .hello {
       animation-timeline: view();
       animation-range: entry 20% entry 90%;
     }
+    .slide-in {
+      animation: slide-in linear both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 35%;
+    }
   }
 }
 
+@keyframes rain {
+  to {
+    transform: translate(-8px, 48px);
+  }
+}
+@keyframes press {
+  60%,
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateY(5rem) scale(0.9);
+    opacity: 0;
+  }
+}
+@keyframes steam {
+  from {
+    transform: translateY(2px);
+    opacity: 0.3;
+  }
+  to {
+    transform: translateY(-2px);
+  }
+}
 @keyframes go-slack {
   from {
     --drop: 0.01;

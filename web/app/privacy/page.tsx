@@ -30,6 +30,10 @@ const KEPT: [string, string][] = [
     "Short notes, a mood with its reason, a question to ask next and a time to call. Some notes are only for the AI, such as a subject they’d rather avoid, and you don’t see those.",
   ],
   [
+    "Questions made from your recaps",
+    "Off for now. If they’re switched on: questions for you to ask someone, which Sarvam’s model writes from the notes in your recaps and from what you let the AI bring up. Nobody sees them but you.",
+  ],
+  [
     "What you plan and what you keep",
     "Your reminders, with their day, time, time zone and note. The lines you choose to remember about someone, the text of a letter you photograph, and the days you two talked. For This month, which lines were picked and their title. The app shows these only to you. If you let the AI bring up something you kept, it may say it to them on a call. That is off until you allow it for that one thing, and for a letter it gets only a short note that you approve. We keep the date it was brought up, so that it isn’t repeated.",
   ],
@@ -39,7 +43,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you send a message in your voice",
-    "Off for now. If it’s switched on: what you wrote, what the voice says, their answer in words, and when each was sent, heard and answered. Not the sound. It’s made again each time they listen. The code in the link is held only in a scrambled form. After 7 days the link stops working, and after 30 days the message and its answer are deleted. Deleting your voice deletes them at once.",
+    "Off for now. If it’s switched on: how messages in your voice speak of you, as a man or as a woman, only if you choose it, because we never guess it. Then what you wrote, what the voice says, their answer in words, and when each was sent, heard and answered. Not the sound. It’s made again each time they listen. The code in the link is held only in a scrambled form. After 7 days the link stops working, and after 30 days the message and its answer are deleted. Deleting your voice deletes them at once.",
   ],
   [
     "If you share calls out in a week plan",
@@ -67,11 +71,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "If people can ring a phone number that the AI answers",
-    "So far only the maker of this app has such a number. If one number is opened for everyone, it answers for you only once you switch it on in Settings, and then says your first name to anyone who rings from a number you have saved, or who fakes it. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, and the same short notes, without a mood. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. With “Only my people” switched on, or on a number for everyone, nothing is kept of a call from a number that nobody has saved, except how many were turned away. If a caller seems to need help, also when you were alerted and those four digits, for 30 days.",
+    "This works only for the maker of this app and for accounts that the maker has named. On a number that several accounts share, it answers for you only once you switch it on in Settings, and then says your first name to anyone who rings from a number you have saved, or who fakes it. For someone you add, a scrambled form of their number and its last four digits, never the number itself. That someone you saved is on the phone with the AI right now, for a day. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. With “Only my people” switched on, or on a shared number, nothing is kept of a call from a number that nobody has saved, except how many were turned away. If a caller seems to need help, also when you were alerted and those four digits, for 30 days.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
-    "This is switched off for now. The app would keep when it rang and whether anyone picked up, and the same short notes. You type the number for each call. It goes to Sarvam, which places the call, and the app doesn’t keep it.",
+    "This is switched off for now, and would work only for the maker and the accounts that the maker has named. The app would keep when it rang and whether anyone picked up, and the same short notes. You type the number for each call. It goes to Sarvam, which places the call, and the app doesn’t keep it.",
   ],
   [
     "If you turn on notifications",
@@ -87,7 +91,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "Your Google account, if you sign in",
-    "Supabase, which runs the sign-in, keeps the name, email address and picture link that Google gives it. The app itself uses an ID, to find your space, and your first name: we keep it as your name, to greet you and to say who is calling, unless you typed another one. You can change it in setup.",
+    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. The maker of this app uses an email address only to name who may use the phone line. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
+  ],
+  [
+    "What you write to the maker of this app",
+    "Your words, the version of the app, your language and when you sent it. The maker reads it. It goes when you delete everything.",
   ],
   [
     "One note in your browser, if you choose a language other than English",
@@ -101,6 +109,7 @@ const NEVER: string[] = [
   "What you say to each other. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
+  "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the names you then add. If you invite someone, WhatsApp opens with their number, and our server never gets that.",
   "Memory cards. The picture is made in your browser, and only you can send it.",
   "Photos of letters. They go to Sarvam to be read, and the app saves only the text you approve. It refuses a page that looks medical, or like a bank or identity paper.",
 ];
@@ -172,7 +181,7 @@ export default function PrivacyPage() {
           </Link>
           .
         </p>
-        <p className="text-muted">Last changed on 27 December 2026.</p>
+        <p className="text-muted">Last changed on 28 December 2026.</p>
       </header>
 
       <Section title="If someone calls you with it">
@@ -192,7 +201,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to
-            be passed on. If you say “stop calling me”, the app doesn’t call you again.
+            be passed on. If you say “stop calling me”, the app doesn’t call you again. If you say it
+            to the AI on a phone number, our calls to you stop until that person has asked you if you
+            meant it.
           </li>
           <li>
             If the voice in the call was copied without permission, open the call’s link again within
@@ -280,6 +291,15 @@ export default function PrivacyPage() {
           until your space goes. If you add someone with the same number again, the app still won’t
           call them.
           If you delete your account, everyone you were connected with is disconnected from you.
+        </p>
+      </Section>
+
+      <Section title="Questions">
+        <p>
+          Write to the maker of this app:{" "}
+          <a href={`mailto:${app.contact}`} className={link}>
+            {app.contact}
+          </a>
         </p>
       </Section>
     </main>

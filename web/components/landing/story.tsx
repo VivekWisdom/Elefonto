@@ -1,70 +1,144 @@
-import app from "../../../app.config.json";
-import { WEEK } from "./words";
+"use client";
 
-const SAG = 72; // how far the string hangs in the middle of the week, in pixels
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { apply, draw, SCENES, showing, TOGETHER } from "@/lib/story-motion";
+import { Petals } from "../petals";
+import { StoryPicture } from "./story-picture";
+import { DAYS, HELLO_MAMMI, NEWS, WEEK } from "./words";
 
-/** A week in which the call never happens, until it does: seven beads on a string that hangs. */
-export function Story() {
-  const last = WEEK.length - 1;
+const LESS = "(prefers-reduced-motion: reduce)";
+const watchMotion = (changed: () => void) => {
+  const less = matchMedia(LESS);
+  less.addEventListener("change", changed);
+  return () => less.removeEventListener("change", changed);
+};
+
+const title = "text-xl font-semibold md:text-2xl";
+const words = "font-display text-[min(2.6rem,11.5vw)] leading-[1.05] font-semibold tracking-tight text-balance md:text-7xl";
+const sizes =
+  "[--floor:2.5rem] [--home:min(47vw,22rem,36svh)] [--out:calc(0.06*var(--home))] md:[--floor:3.5rem] md:[--out:0px]";
+/** How far to scroll for each scene, and to stay with the last one, in hundredths of the screen. */
+const [EACH, LAST] = [62, 45];
+
+const small = "mt-3 block text-xl leading-snug font-semibold tracking-normal md:mt-5 md:text-3xl";
+
+/** A bead for each day, on a string. The ones before today are filled. */
+function Days({ today }: { today: number }) {
   return (
-    <section className="mx-auto w-full max-w-6xl px-6 py-16 md:px-12 md:py-24">
-      <h2 className="text-center text-4xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">
-        A week you may know
-      </h2>
-      <div className="relative mx-auto mt-10 max-w-sm lg:mt-14 lg:max-w-none">
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          aria-hidden
-          className="absolute top-5 bottom-5 left-5 h-[calc(100%-2.5rem)] w-px overflow-visible lg:hidden"
-        >
-          <path d="M0 0V100" className="thread-core" />
-          <path d="M0 0V100" className="thread-twist" />
-        </svg>
-        <svg
-          viewBox={`0 0 100 ${SAG}`}
-          preserveAspectRatio="none"
-          aria-hidden
-          style={{ height: SAG }}
-          className="absolute top-5 left-[7.143%] hidden w-[85.714%] overflow-visible lg:block"
-        >
-          <path d={`M0 0Q50 ${2 * SAG} 100 0`} className="thread-core" />
-          <path d={`M0 0Q50 ${2 * SAG} 100 0`} className="thread-twist" />
-        </svg>
-        <ol className="relative flex flex-col gap-5 lg:grid lg:grid-cols-7 lg:gap-0">
-          {WEEK.map(([day, thought], at) => {
-            const along = at / last;
-            const called = at === last;
-            return (
-              <li
-                key={day}
-                style={{ "--sag": `${4 * SAG * along * (1 - along)}px` } as React.CSSProperties}
-                className="flex items-center gap-5 lg:translate-y-(--sag) lg:flex-col lg:gap-3 lg:px-2 lg:text-center"
-              >
-                <span
-                  aria-hidden
-                  className={`size-10 shrink-0 rounded-full border-4 border-foreground ${called ? "bg-[#f2b134]" : "bg-background"}`}
-                />
-                <span className="flex flex-col">
-                  <b className="font-semibold text-muted">{day}</b>
-                  <span className={`text-xl leading-snug ${called ? "font-semibold" : ""}`}>{thought}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-      <div className="mx-auto mt-12 flex max-w-3xl flex-col gap-5 text-center text-xl text-balance md:text-2xl lg:mt-28">
-        <p>
-          You always want to talk to the people closest to you. Then work, traffic and a hundred
-          small things get there first.
-        </p>
-        <p>
-          <b className="font-semibold">{app.name} is your companion in staying close.</b> You send
-          one link. It says hello for you, finds out if now is a good time, and brings the two of
-          you together. Then it steps out of the way.
-        </p>
-      </div>
-    </section>
+    <ol aria-hidden className="relative mx-auto mt-3 flex w-full max-w-md justify-between md:mt-4">
+      <span className="absolute inset-x-3 top-3 -mt-px h-0.5 bg-foreground/50" />
+      {DAYS.map((day, at) => (
+        <li key={day} className="relative flex w-8 flex-col items-center gap-0.5">
+          <span
+            className={`size-6 rounded-full border-3 border-foreground transition-transform duration-300 ${at === today ? "scale-125 bg-(--thread)" : at < today ? "bg-foreground" : "bg-(--sky)"}`}
+          />
+          <span className={`text-base leading-6 ${at === today ? "font-semibold" : ""}`}>{day}</span>
+        </li>
+      ))}
+    </ol>
   );
+}
+
+const dayOf = (scene: number) => Math.min(DAYS.length - 1, scene);
+
+/** Follows the page: scrolling through the week turns its days, and the picture stays where it is. */
+function Moving() {
+  const track = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [scene, setScene] = useState(0);
+
+  useEffect(() => {
+    const [way, root] = [track.current, stage.current];
+    if (!way || !root) return;
+    let next = 0;
+    let shown = 0;
+    const goal = () => {
+      const { top, height } = way.getBoundingClientRect();
+      const each = (height - root.offsetHeight) / (SCENES - 1 + LAST / EACH);
+      return Math.min(SCENES - 1, Math.max(0, -top / each));
+    };
+    const step = () => {
+      const to = goal();
+      // Glides after the page, because the wheel of a mouse moves it in jumps.
+      shown = Math.abs(to - shown) < 0.002 ? to : shown + (to - shown) * 0.16;
+      apply(root, draw(shown));
+      root.querySelectorAll<HTMLElement>("[data-scene]").forEach((line, at) => {
+        line.style.opacity = String(showing(at, shown));
+      });
+      setScene(Math.round(shown));
+      next = shown === to ? 0 : requestAnimationFrame(step);
+    };
+    const start = () => {
+      next ||= requestAnimationFrame(step);
+    };
+    start();
+    window.addEventListener("scroll", start, { passive: true });
+    window.addEventListener("resize", start);
+    return () => {
+      cancelAnimationFrame(next);
+      window.removeEventListener("scroll", start);
+      window.removeEventListener("resize", start);
+    };
+  }, []);
+
+  return (
+    <div ref={track} style={{ height: `${100 + (SCENES - 1) * EACH + LAST}svh` }}>
+      <div
+        ref={stage}
+        data-part="stage"
+        style={draw(0).stage.style as React.CSSProperties}
+        className={`story ${sizes} sticky top-0 h-svh min-h-140 overflow-clip text-foreground`}
+      >
+        <StoryPicture p={0} hello={HELLO_MAMMI} news={NEWS} />
+        {scene === TOGETHER && <Petals className="absolute inset-0" third="#d9573f" />}
+        <div className="relative px-6 pt-5 text-center md:pt-8">
+          <h2 className={title}>A week you may know</h2>
+          <Days today={dayOf(scene)} />
+          <ol className="relative mx-auto mt-6 max-w-80 md:mt-10 md:max-w-xl">
+            {WEEK.map(([text, more], at) => (
+              <li
+                key={text}
+                data-scene={at}
+                style={{ opacity: at ? 0 : 1 }}
+                className={`${words} ${at ? "absolute inset-x-0 top-0" : ""}`}
+              >
+                <span className="sr-only">{DAYS[dayOf(at)]}: </span>
+                {text}
+                {more && <span className={small}>{more}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** For people who asked for less motion: the same week as pictures that stand still. */
+function Still() {
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-16 md:px-12">
+      <h2 className="text-center text-4xl font-semibold tracking-tight md:text-5xl">A week you may know</h2>
+      <ol className="mt-8 grid gap-6 md:grid-cols-3">
+        {WEEK.map(([text, more], at) => (
+          <li
+            key={text}
+            style={draw(at).stage.style as React.CSSProperties}
+            className="story relative h-120 overflow-clip rounded-3xl p-5 text-center text-foreground [--floor:1.5rem] [--home:9.5rem] [--out:0.6rem]"
+          >
+            <StoryPicture p={at} small hello={HELLO_MAMMI} news={NEWS} />
+            <p className="relative text-lg font-semibold">{DAYS[dayOf(at)]}</p>
+            <p className="relative font-display text-3xl leading-tight font-semibold text-balance">{text}</p>
+            {more && <p className="relative mt-2 text-lg font-semibold">{more}</p>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** A family's week in which the call never happens, until it does. The largest part of the page. */
+export function Story() {
+  const less = useSyncExternalStore(watchMotion, () => matchMedia(LESS).matches, () => false);
+  return <section>{less ? <Still /> : <Moving />}</section>;
 }

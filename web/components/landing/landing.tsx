@@ -6,14 +6,15 @@ import { GoogleSignIn } from "@/components/keep-space";
 import { TryIt } from "@/components/try-it";
 import { hint, primary, quiet } from "@/lib/ui";
 import app from "../../../app.config.json";
+import { Answers } from "./answers";
 import { Hello } from "./hello";
+import { HowItWorks } from "./how";
 import { Joys } from "./joys";
 import { Promises } from "./promises";
 import { Story } from "./story";
 import { Held } from "./string-phone";
-import { TryACall } from "./try-a-call";
 import { Watch } from "./watch";
-import { LANGUAGES, PLACES, TOOLS } from "./words";
+import { PLACES, TOOLS } from "./words";
 
 const wide = "mx-auto w-full max-w-6xl px-6 md:px-12";
 const tan = "text-[#e0ab74]"; // the same cup on green, where the brown would sink in
@@ -47,7 +48,7 @@ function Way({ inside }: { inside?: boolean }) {
   );
 }
 
-/** The whole story, for someone with no space yet. `inside` is for someone who has one. */
+/** For someone with no space yet. `inside` is for someone who has one. */
 export function Landing({ inside }: { inside?: boolean }) {
   return (
     <main className="overflow-x-clip">
@@ -70,8 +71,7 @@ export function Landing({ inside }: { inside?: boolean }) {
         </div>
         <section className="mx-auto flex max-w-3xl flex-col items-center px-6 pt-8 pb-16 text-center md:pt-10 md:pb-24">
           <p className="text-xl text-balance md:text-2xl">
-            Send someone you love a call link, and an AI says hello for you. If you’re both free, it
-            connects you and leaves. If you’re busy, it keeps them company and tells you how they are.
+            Send a call link. An AI says hello for you, and leaves when you join.
           </p>
           <div className="mt-7 flex w-full max-w-md flex-col gap-4">
             <Way inside={inside} />
@@ -80,11 +80,9 @@ export function Landing({ inside }: { inside?: boolean }) {
                 <LanguageChoice withoutSpace />
               </div>
             )}
-            <p className={hint}>
-              {!inside && "No sign-in needed: you get a private space for three days, kept with a cookie. "}
-              In a practice call you play both sides, so nobody is really called.
-            </p>
-            <p className="text-lg font-semibold text-balance">On the web and Android. iPhone very soon.</p>
+            {!inside && (
+              <p className={hint}>A private space, kept with a cookie. Deleted after three days unless you sign in.</p>
+            )}
           </div>
           <PoweredBy />
         </section>
@@ -92,7 +90,9 @@ export function Landing({ inside }: { inside?: boolean }) {
 
       <Story />
 
-      <TryACall />
+      <Answers />
+
+      <HowItWorks inside={inside} />
 
       {SHOW_FILM && (
         <section className={`${wide} flex flex-col gap-6 pt-16 md:gap-8 md:pt-24`}>
@@ -101,8 +101,7 @@ export function Landing({ inside }: { inside?: boolean }) {
           </h2>
           <Watch />
           <p className="text-lg text-muted">
-            Setup, then two practice calls in Hindi, filmed in the app and cut short. The names are
-            made up, and every voice is a stock AI voice.
+            Practice calls, cut short. Made-up names, AI voices.
           </p>
         </section>
       )}
@@ -115,11 +114,10 @@ export function Landing({ inside }: { inside?: boolean }) {
             They only need a browser
           </h2>
           <ul className="mt-8 grid gap-8 md:grid-cols-3">
-            {PLACES.map(([where, when, how]) => (
+            {PLACES.map(([where, how]) => (
               <li key={where} className="flex flex-col gap-1 border-t-4 border-foreground pt-4">
                 <h3 className="text-3xl font-semibold">{where}</h3>
-                <p className="text-xl font-semibold">{when}</p>
-                <p className="text-lg">{how}</p>
+                <p className="text-xl">{how}</p>
               </li>
             ))}
           </ul>
@@ -130,11 +128,8 @@ export function Landing({ inside }: { inside?: boolean }) {
 
       <section className={`${wide} py-16 md:py-24`}>
         <h2 className="text-4xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">
-          Built with Sarvam
+          Every AI model runs at Sarvam
         </h2>
-        <p className="mt-3 text-xl text-muted">
-          Every AI model in it runs at Sarvam. Calls work in {LANGUAGES} languages.
-        </p>
         <ul className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
           {TOOLS.map(([name, job]) => (
             <li
@@ -165,16 +160,17 @@ export function Landing({ inside }: { inside?: boolean }) {
         <Way inside={inside} />
         {!inside && (
           <p className={hint}>
-            You get a private space with sample chats, kept in this browser with a cookie. It’s
-            deleted after three days, unless you sign in to keep it. Please don’t use real names or
-            private matters.
+            Please use made-up names, and nothing private.
           </p>
         )}
       </section>
 
       <footer className={`${wide} flex flex-wrap items-center justify-between gap-x-8 border-t border-foreground/15 py-6`}>
-        <p className={hint}>Built for the Sarvam Year-End Hackathon.</p>
-        <span className="flex gap-x-8">
+        <p className={hint}>Sarvam Year-End Hackathon</p>
+        <span className="flex flex-wrap gap-x-8">
+          <a href={`mailto:${app.contact}`} className={`${quiet} flex items-center`}>
+            {app.contact}
+          </a>
           <Link href="/terms" className={`${quiet} flex items-center`}>
             Terms
           </Link>
