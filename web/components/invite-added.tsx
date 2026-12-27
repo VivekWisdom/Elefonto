@@ -115,12 +115,14 @@ function InviteOne({ person, phone, adult }: { person: Person; phone: string; ad
   }
   if (link) {
     return (
-      <SendLink
-        message={message}
-        language={person.language}
-        link={link}
-        note={words.account.inviteHint}
-      />
+      <div ref={goOn} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+        <SendLink
+          message={message}
+          language={person.language}
+          link={link}
+          note={words.account.inviteHint}
+        />
+      </div>
     );
   }
   return (
