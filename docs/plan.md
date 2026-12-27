@@ -980,6 +980,24 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 Asked for on 27 December. The plan is in [admin-app.md](admin-app.md). The first small step is built: the owner names accounts for the phone line on `/numbers`.
 
+## M39: see how the elephant understands, and make him better (planned)
+
+Asked for on 28 December. M36 works, but nobody can see why he understood something, how often he had to ask, or where he fails. Only the test script shows that, with made-up voices.
+
+**1. A bench for the maker, on `/numbers`.** Say or type one sentence and see each step: what Dictate wrote down, the form it filled in, how the person was matched and how sure that is, what the check for danger said, how long each took, and the card that comes out. It has the owner's people, does nothing, and keeps nothing.
+
+**2. Counts from real use, for the owner only.** How often he understood at once, asked who was meant, asked for something else, said "I can't do that" or heard nothing, and how often the card was pressed or closed. By language and task, never by user. Never the words, a name or the recording.
+
+**3. "That's wrong" on a card.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default.
+
+**4. Then better, by what the counts show.** The likely first ones, from the "Later" table of M36: move or delete a reminder, and two tasks in one sentence. Each change has to pass `eval_tell.py` again: no wrong person offered as certain, no danger missed.
+
+**Changes a rule:** "never keep or log the recording or the words" stays for steps 1 and 2. Step 3 needs an exception for a sentence that the user chose to send, and `/privacy` has to say so.
+
+**Order:** step 1 first, because it is useful alone and touches no one's data. Not before the deadline: from 12 PM on 29 December only bugs are fixed.
+
+**To decide:** whether step 3 is wanted at all, and which of the "Later" tasks matters most.
+
 ## Order
 
 **Before the deadline (29 December):**
@@ -1031,6 +1049,7 @@ M33 can run beside the others. The iPhone app comes last in M31, and ringing ord
 | 3 | **M36** Tell the elephant what to do | Its first version reuses what the calendar has. It needs a check in 11 languages | 3 |
 | 4 | **M38** An admin app | Before the phone line opens to people the maker doesn't know | 4 |
 | 5 | **M37** Keep the words of a chat | Changes what called people are promised, so it needs the most care | 4 |
+| 6 | **M39** See how the elephant understands | Added on 28 December. Its first step shows where he can get better | 3 |
 
 **How the parts were ranked.** Each got 1 to 5 for new things people can do, for quality and safety, and for how many users it helps. The scores are a judgment, not a measurement. Impact is the mean of the first two, times the third. To see how much the scores matter, the ranking was repeated 20,000 times, each score moved by up to 1 and the weights between 30 and 70%.
 
