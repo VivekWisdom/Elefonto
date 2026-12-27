@@ -43,8 +43,10 @@ from ..rooms import (
 from ..sarvam import prism, recap, voice
 from ..store import StoreError
 from ..stores import direct
+from ..stores import words as saved_words
 from .clips import Clips, NoClip
 from .interpreter import Interpreter, Side
+from .words import Words, for_call
 
 logger = logging.getLogger("elefonto.worker")
 
@@ -174,6 +176,7 @@ class Companion(Agent):
 
 class Call:
     ended_well = notify.Kind.CHATTED  # what the user is told after a chat
+    words: Words | None = None  # set when this chat may be written down for the user
 
     def __init__(
         self,
@@ -265,6 +268,7 @@ class Call:
             details.relation_told(self.person),
             self.person.age_group,
             () if self.took_back else [one.text for one in self.kept],
+            written=self.words is not None,
         )
 
     async def take_back(self, said: str) -> None:
@@ -279,7 +283,12 @@ class Call:
 
     def lines_to_speak(self) -> Clips:
         """Every fixed line of this call, in the order they are likely to be needed."""
-        texts = lines.companion_lines(self.user_name, self.language, returning=bool(self.memories))
+        texts = lines.companion_lines(
+            self.user_name,
+            self.language,
+            returning=bool(self.memories),
+            written=self.words is not None,
+        )
         makers = {
             Line.OPENING: partial(
                 voice.opening_clip,
@@ -603,6 +612,8 @@ class Call:
         outcome = self.flow.outcome or Outcome.FAILED
         worth_a_recap = outcome in (Outcome.COMPANION, Outcome.CONNECTED, Outcome.FAILED)
         chatted = worth_a_recap and any(turn.by_person for turn in self.talk)
+        if outcome is not Outcome.COMPANION:
+            self.words = None  # the user came in, or it broke off: there is only the recap
         values: dict = {"recap": "writing" if chatted else "none"}
         if self.note:
             values["better_time"] = self.note
@@ -661,14 +672,22 @@ class Call:
             rang=self.ended_well is notify.Kind.RANG,
         )
         try:
-            found = self.shown(await recap.write(self.sarvam, talk))
+            if self.words:
+                found, private = await recap.write_both(self.sarvam, talk)
+            else:
+                found, private = await recap.write(self.sarvam, talk), None
+            found = self.shown(found)
         except recap.RecapError:
             self.save(lambda: store.recap_failed(self.record.id))
             self.count(faults.Fault.RECAP)
             return
         # Two saves, so that trying one again can't store the notes twice.
         if await self.save(lambda: store.save_notes(self.record, found)):
-            self.save(lambda: store.save_recap(self.record, found))
+            if self.words:  # before the recap is there to be opened, so that both are
+                await self.words.keep(self.sarvam, talk, private)
+            done = self.save(lambda: store.save_recap(self.record, found))
+            if self.words and not await done:
+                await self.words.forget()
         else:
             self.save(lambda: store.recap_failed(self.record.id))
 
@@ -737,15 +756,19 @@ class Call:
         if state is State.COMPANION or chat_over:
             self.talk.append(recap.Turn(True, said.strip()))
         reading, _ = await asyncio.gather(
-            prism.understand(self.sarvam, state, said, self.last_said, self.language),
+            prism.understand(
+                self.sarvam, state, said, self.last_said, self.language, self.words is not None
+            ),
             self.take_back(said),
         )
-        event, unfinished, refuses_mood, _ = reading
+        event, unfinished, refuses_mood, *_ = reading
         logger.info("Prism %.2f s in %s: %s", time.perf_counter() - started, state, event)
         self.keep_stop(reading)
         if refuses_mood and self.mood_wanted:
             self.mood_wanted = False
             self.save(lambda: store.refuse_mood(self.person.id))
+        if self.words and self.words.heard(reading):
+            self.save(lambda: saved_words.refuse(self.person.id))
         if safety_only or self.flow.state is not state:
             # Not an answer, or the call moved on while Prism was reading. Only safety matters.
             if event in (Event.STOP, Event.EMERGENCY):
@@ -941,5 +964,6 @@ async def call(ctx: JobContext) -> None:
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.job.room.name))
         ctx.shutdown(reason="this call is not allowed")
         return
+    made.words = await for_call(made.record, made.person, made.memories)
     running[ctx.job.id] = made
     await running[ctx.job.id].run()

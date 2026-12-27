@@ -47,6 +47,7 @@ WORDS = CallWords(
     intro=Intro(
         start="{user} এখন ব্যস্ত আছেন। আমি {name}, একটা AI।",
         tells="আপনার বার্তা পৌঁছে দেব।",
+        writes="{user}-এর জন্য আমাদের কথা লিখে রাখব।",
         question="আজকের দিনটা কেমন কাটল?",
     ),
     chat=Chat(

@@ -10,7 +10,7 @@ from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 from sarvamai.errors import TooManyRequestsError
 
-from ..core import companion, decisions
+from ..core import companion, decisions, kept_words
 from ..core.flow import Event, State
 from ..core.language import Language
 
@@ -28,6 +28,7 @@ class Reading(NamedTuple):
     unfinished: bool = False  # they paused in the middle of a sentence
     refuses_mood: bool = False  # they don't want the user told about their mood
     stops: bool = False  # also when the event is an emergency, which comes first
+    no_words: bool = False  # they don't want the chat written down
 
 
 async def ask(sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]) -> dict:
@@ -59,15 +60,21 @@ async def ask_safely(
 
 
 async def understand(
-    sarvam: AsyncSarvamAI, state: State, said: str, asked: str, language: Language
+    sarvam: AsyncSarvamAI,
+    state: State,
+    said: str,
+    asked: str,
+    language: Language,
+    written: bool = False,
 ) -> Reading:
-    questions = decisions.questions(state, language)
+    questions = decisions.questions(state, language, written=written)
     found = await ask_safely(TIMEOUT_SECONDS, sarvam, questions, turn(said, language, asked))
     return Reading(
         decisions.read(state, found, language, said),
         decisions.is_unfinished(found),
         decisions.refuses_mood(found),
         decisions.asks_to_stop(state, found, language, said),
+        kept_words.refuses_words(found),
     )
 
 

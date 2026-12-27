@@ -60,7 +60,7 @@ class MessageCall(Call):
         )
 
     def lines_to_speak(self) -> Clips:
-        texts = lines.message_lines(self.user_name, self.language)
+        texts = lines.message_lines(self.user_name, self.language, written=self.words is not None)
         return Clips(
             {
                 line: partial(

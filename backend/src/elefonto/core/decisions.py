@@ -6,6 +6,7 @@ Prism reads what was said. This module decides what it means for the call.
 import re
 from collections.abc import Mapping
 
+from . import kept_words
 from .flow import Event, State
 from .language import Language
 from .words import CALL_WORDS
@@ -220,8 +221,11 @@ _REPLY_EVENTS = {
 }
 
 
-def questions(state: State, language: Language) -> dict:
-    """Safety is checked on every turn. The rest depends on where the call is."""
+def questions(state: State, language: Language, *, written: bool = False) -> dict:
+    """Safety is checked on every turn. The rest depends on where the call is. `written`: the chat
+    is kept for the user, so they may not want that."""
+    if written and state in (State.COMPANION, State.ENDED):
+        return questions(state, language) | kept_words.NO_WORDS
     examples = CALL_WORDS[language].examples
     safety = _safety(language)
     if state is State.CHECKING_THEM:

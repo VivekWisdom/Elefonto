@@ -106,7 +106,7 @@ def test_a_line_uses_the_same_names_in_every_language(language):
     assert set(words.lines) == set(hindi.lines)
     for line, text in hindi.lines.items():
         assert names(words.lines[line]) == names(text), line
-    for part in ("start", "tells", "question"):
+    for part in ("start", "tells", "writes", "question"):
         assert names(getattr(words.intro, part)) <= {"user", "name"}, part
 
 

@@ -92,12 +92,20 @@ def instructions(
     relation: str = "relative",
     age: AgeGroup | None = None,
     kept: Sequence[str] = (),
+    *,
+    written: bool = False,
 ) -> str:
     remembered = _allowed(kept, user, person) + (_remembered(memories, now) if now else "")
     unless = " or for something they wrote down below" if kept else ""
     speech = CALL_WORDS[language].chat
     manner = MANNER.get(age)
     speaking = f"\n- {manner.speaking} Never mention or guess their age." if manner else ""
+    writing = (
+        f"\n- This chat is also written down for {user}, and you have said so. If they don't want "
+        "that, say in at most four words that you won't, and go on. Never bring it up yourself."
+        if written
+        else ""
+    )
     subjects = f" If there is none, ask about {manner.subjects}." if manner else ""
     return f"""You are {CALL_WORDS[language].companion}, an AI companion on a phone call with {person}, \
 who is {user}'s {relation}. {user} is not on the call. You are not {user} and not a family member.
@@ -138,7 +146,7 @@ medicines. If they ask about health, be kind and suggest a doctor or family memb
 - After the call, {user} gets a short note of what you talked about. If they want something kept \
 from {user}, or want {user} not to be told about their mood, promise that and change the subject to \
 something they said earlier. Never ask about the private thing. For example, to someone whose \
-sister is visiting and who says not to tell {user} about money trouble: "{speech.keeps_a_secret}"
+sister is visiting and who says not to tell {user} about money trouble: "{speech.keeps_a_secret}"{writing}
 - If they have a message for {user}, say only that you will pass it on, and ask nothing in that \
 reply. You can't do anything else for them.
 

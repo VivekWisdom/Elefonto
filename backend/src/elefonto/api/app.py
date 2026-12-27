@@ -41,6 +41,7 @@ from ..core import (
     details,
     incoming,
     interpreter,
+    kept_words,
     letter,
     limits,
     month,
@@ -79,12 +80,14 @@ from ..stores import line as lines
 from ..stores import live, own_phones
 from ..stores import messages as own_messages
 from ..stores import trust as stops
+from ..stores import words as kept_chats
 from . import access as phone_access
 from . import accounts, asks, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
 from . import live as going_on
+from . import words as written
 
 logger = logging.getLogger("elefonto.api")
 
@@ -104,6 +107,7 @@ app.include_router(ring_out.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
+app.include_router(written.router)
 
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
@@ -164,6 +168,7 @@ class RecapView(BaseModel):
     suggested_at: datetime | None = None
     trend: list[recap.Mood] = []  # oldest first, empty until there are three
     call_today: bool = False
+    has_words: bool = False  # what was said was written down, for the user to open
 
 
 def _known_timezone(value: str) -> str:
@@ -441,6 +446,7 @@ class Me(BaseModel):
     can_ring_phones: bool  # whether the phone app is ready, so that people can be invited to it
     sees_numbers: bool  # only the owner: how many calls ended in a real talk, and what broke
     can_send_messages: bool  # in their own cloned voice
+    can_keep_words: bool  # whether the words of chats can be written down for them
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -757,7 +763,15 @@ async def read_recap(call_id: Host) -> RecapView:
         **recap_fields(row),
         trend=recap.trend(moods),
         call_today=bool(row["mood"]) and recap.should_call_today(moods),
+        has_words=bool(call and await with_words(call.user, [row])),
     )
+
+
+async def with_words(user: store.User, rows: list[dict]) -> set[str]:
+    """The calls whose words are saved. Nothing says so when there could have been some."""
+    if not kept_words.is_on() or not user.auth_user_id:
+        return set()
+    return await kept_chats.which_have(user.id, [str(row["id"]) for row in rows])
 
 
 def recap_fields(row: dict) -> dict:
@@ -890,10 +904,12 @@ async def add_person(user: MyUser, new: NewPerson) -> PersonView:
 async def read_person(person: MyPerson, user: MyUser) -> PersonDetail:
     rows = await in_their_language(user, person, await store.past_recaps(person.id))
     moods = [recap.Mood(row["mood"]) for row in rows if row["mood"]]
+    written_down = await with_words(user, rows)
     recaps = [
         PastRecap(
             **{key: row[key] for key in ("id", "created_at", "is_sample", "incoming")},
             **recap_fields(row),
+            has_words=str(row["id"]) in written_down,
         )
         for row in rows
     ]
@@ -1640,6 +1656,7 @@ async def me(user: MyUser) -> Me:
         can_ring_phones=bool(push.services()),
         sees_numbers=user.is_owner,
         can_send_messages=messages.is_on(),
+        can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         notify_key=notify.public_key(),
     )
 
@@ -1988,6 +2005,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
     # First what we promised to delete.
     deleted = await by_itself(lambda: forget_expired(50))
     for step in (
+        kept_chats.forget_due,
         store.forget_old_sessions,
         store.forget_old_invites,
         store.forget_old_others,
