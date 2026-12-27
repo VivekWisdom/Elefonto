@@ -167,7 +167,7 @@ export const en = {
   },
   // The recorded practice call. Its lines are in lib/practice.
   practice: {
-    tryIt: "Hear a made-up call first",
+    tryIt: "Try a made-up call first",
     title: (name: string) => `Try a call with ${name}`,
     text: (you: string) =>
       `You’re ${you}, and you ring your mother. It’s all made up: nobody is called, and it needs no microphone and no account. It takes about two minutes.`,

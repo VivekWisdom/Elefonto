@@ -185,7 +185,7 @@ export const bn: Words = {
   },
   // The recorded practice call. Its lines are in lib/practice.
   practice: {
-    tryIt: "আগে একটা বানানো কল শুনুন",
+    tryIt: "আগে একটা বানানো কল করে দেখুন",
     title: (name) => `${name}র সঙ্গে একটা কল করে দেখুন`,
     text: (you) =>
       `এখানে আপনি ${you}, নিজের মাকে ফোন করছেন। সবটাই বানানো: কারও কাছে কল যায় না, মাইক্রোফোন বা অ্যাকাউন্টও লাগে না। মোটামুটি দুমিনিট লাগবে।`,

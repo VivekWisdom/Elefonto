@@ -8,7 +8,8 @@ import { OpeningWordmark } from "@/components/logo/opening-wordmark";
 import { GoogleSignIn } from "@/components/keep-space";
 import { useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
-import { primary, secondary } from "@/lib/ui";
+import { TryLink } from "@/components/try-link";
+import { primary, quiet, secondary } from "@/lib/ui";
 import { Answers } from "./answers";
 import { Hello } from "./hello";
 import { HowItWorks } from "./how";
@@ -46,7 +47,7 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
   const { ring } = useWords();
   return (
     <div
-      className={`on-paper relative mx-auto flex w-full flex-col gap-3 rounded-3xl p-4 text-center md:p-5 ${inside ? "max-w-md" : "max-w-3xl [&:is(:lang(ta),:lang(ml))]:max-w-4xl"}`}
+      className={`on-paper relative mx-auto group flex w-full flex-col gap-2 rounded-3xl px-4 pt-3 pb-1 text-center md:gap-3 md:px-5 md:pt-5 ${inside ? "max-w-md pb-4 md:pb-5" : "max-w-3xl [&:is(:lang(ta),:lang(ml))]:max-w-4xl"}`}
     >
       {line && <p className="text-lg leading-snug font-semibold text-balance md:text-xl">{line}</p>}
       {inside ? (
@@ -57,10 +58,12 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
         <>
           {/* Above the buttons, so that it is seen before they can be pressed. */}
           <p className="text-base leading-snug text-muted text-balance">{note}</p>
-          <div className="grid items-end gap-3 lg:grid-cols-[1fr_auto]">
+          <div className="grid items-end gap-2 md:gap-3 lg:grid-cols-[1fr_auto]">
             <TryIt to="/" />
             <GoogleSignIn className={`${secondary} lg:min-h-16 lg:px-6 lg:text-lg lg:whitespace-nowrap`} />
           </div>
+          {/* For someone who isn't ready to press either. After an error `TryIt` shows its own. */}
+          <TryLink className={`${quiet} -mt-1 flex items-center justify-center group-has-[[role=alert]]:hidden md:-mt-2`} />
         </>
       )}
     </div>

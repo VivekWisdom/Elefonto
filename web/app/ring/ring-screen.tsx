@@ -753,8 +753,8 @@ export function RingScreen({
           </button>
         )}
         {/* It needs no microphone and no free line, so there is always this one. */}
-        {mayLeave && person.is_practice && (
-          <button type="button" onClick={() => goTo("recorded")} className={error || cannot ? primary : quiet}>
+        {(!call || ended) && person.is_practice && (
+          <button type="button" onClick={() => goTo("recorded")} className={cannot ? primary : error ? secondary : quiet}>
             {words.practice.tryIt}
           </button>
         )}
