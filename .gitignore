@@ -20,6 +20,8 @@ private/
 # the only exceptions: a stock AI voice saying made-up names, for the landing page
 !/web/public/example-opening.mp3
 !/web/public/example-opening-en.mp3
+# and the recorded practice call, made by scripts/practice_sounds.py: stock AI voices too
+!/web/public/practice/*/*.mp3
 
 # databases and dumps
 *.db
