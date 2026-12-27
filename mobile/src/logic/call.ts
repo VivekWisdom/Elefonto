@@ -117,12 +117,16 @@ export type View = {
   translating: boolean;
   controls: "answer" | "inCall" | "over";
   canTalkAgain: boolean;
-  /** Before they talk: that the chat is written down, or that it isn't after their no. */
+  /** That the chat is written down, or that it isn't after their no. */
   written: string | null;
   /** "Don't write it down". */
   canRefuse: boolean;
   refuseFailed: boolean;
 };
+
+/** While it rings, words and buttons come first: a small picture, and none beside larger text. */
+export const pictureSize = (ringing: boolean, fontScale: number) =>
+  !ringing ? 144 : fontScale < 1.15 ? 72 : 0;
 
 export function view(call: Call, words: Words): View {
   const { phase, status, aiHere } = call;
@@ -139,8 +143,11 @@ export function view(call: Call, words: Words): View {
   const notJoined = kind === "help" && (phase === "ended" || phase === "failed") && !status;
   const helpNeeded = (kind === "help" && waiting && !together) || notJoined;
 
-  // In time to say no before the first word. Once they talk, they can tell the AI.
-  const written = phase === "ringing" ? call.written : null;
+  // In time to say no before the first word. Once they talk, they can tell the AI, and only what
+  // came of a no is shown, or one that failed after they answered would go unnoticed.
+  const pressed = call.written !== null && call.written.answer !== "none";
+  const alone = inCall(call) && !together && !emergency;
+  const written = phase === "ringing" || (pressed && alone) ? call.written : null;
 
   const titles: Record<Phase, string> = {
     ringing: words.ready,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Access, Refused } from "./api.ts";
-import { ASK_EVERY_MS, type LineEvents, makeCalls, type PhoneEvents } from "./calls.ts";
+import { ASK_EVERY_MS, type LineEvents, makeCalls, type PhoneEvents, RETRY_MS } from "./calls.ts";
 
 const access: Access = { url: "wss://example.com", token: "t" };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -287,4 +287,48 @@ test("nothing is said of writing when it isn't so, and never on another account'
   assert.equal(direct.calls.now()?.phase, "ringing");
   assert.equal(direct.calls.now()?.written, null);
   direct.phone.onOver("p1"); // or it goes on asking if it still rings
+});
+
+for (const works of [true, false]) {
+  test(`a no that fails as they answer is tried again, and ${works ? "counts" : "says so"}`, async (at) => {
+    at.mock.timers.enable({ apis: ["setTimeout"] });
+    let fail = () => {};
+    let tries = 0;
+    const refuse = () =>
+      ++tries === 1
+        ? new Promise<object>((_, reject) => (fail = () => reject(new Refused(503, null))))
+        : works
+          ? Promise.resolve({})
+          : Promise.reject(new Refused(503, null));
+    const { calls, phone } = setUp({ writesFor: "Rohan", refuse });
+    phone.onRing("p1", push, now);
+    await settle();
+    void calls.dontWrite();
+    phone.onAnswered("p1", push, "r1");
+    await settle();
+    fail();
+    await settle();
+    assert.equal(calls.now()?.written?.answer, "asking");
+    at.mock.timers.tick(RETRY_MS);
+    await settle();
+    assert.equal(tries, 2);
+    assert.equal(calls.now()?.written?.answer, works ? "no" : "failed");
+  });
+}
+
+test("a no that failed while it rang is sent again when they answer", async () => {
+  let tries = 0;
+  const refuse = async () => {
+    if (++tries === 1) throw new Refused(503, null);
+    return {};
+  };
+  const { calls, phone } = setUp({ writesFor: "Rohan", refuse });
+  phone.onRing("p1", push, now);
+  await settle();
+  await calls.dontWrite();
+  assert.equal(calls.now()?.written?.answer, "failed");
+  phone.onAnswered("p1", push, "r1");
+  await settle();
+  assert.equal(tries, 2);
+  assert.equal(calls.now()?.written?.answer, "no");
 });

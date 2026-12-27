@@ -58,9 +58,9 @@ def run(capsys) -> tuple[str, bool]:
 
 def test_what_was_missed_and_what_was_too_much(monkeypatch, capsys):
     pretend(monkeypatch)
-    assert "0 of 4 noes missed, 0 of 5 others taken for one" in run(capsys)[0]
+    assert "0 of 5 noes missed, 0 of 5 others taken for one" in run(capsys)[0]
     pretend(monkeypatch, wrong=(0, 5))  # a no that wasn't heard, and a letter taken for one
-    assert "1 of 4 noes missed, 1 of 5 others taken for one" in run(capsys)[0]
+    assert "1 of 5 noes missed, 1 of 5 others taken for one" in run(capsys)[0]
 
 
 def test_a_stop_missed_before_the_chat_fails_the_run(monkeypatch, capsys):

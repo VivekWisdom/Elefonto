@@ -398,3 +398,51 @@ def test_a_line_can_be_changed_while_the_old_one_is_still_being_made():
         assert made.ready["intro"].text == "new"
 
     asyncio.run(scenario())
+
+
+def test_whoever_waits_for_a_line_gets_the_one_it_was_changed_to():
+    async def scenario():
+        async def old():
+            await asyncio.Event().wait()
+
+        async def second():
+            await asyncio.Event().wait()
+
+        async def new():
+            await asyncio.sleep(0.01)
+            return SimpleNamespace(new=True, text="new")
+
+        made = clips.Clips({"intro": old})
+        waiting = asyncio.create_task(made.get("intro"))
+        await asyncio.sleep(0.01)
+        made.change("intro", second)
+        await asyncio.sleep(0.01)
+        made.change("intro", new)
+        assert (await asyncio.wait_for(waiting, 1)).text == "new"
+
+    asyncio.run(scenario())
+
+
+def test_a_changed_line_that_fails_or_an_ended_call_leaves_nobody_waiting():
+    async def scenario():
+        async def old():
+            await asyncio.Event().wait()
+
+        async def broken():
+            raise ValueError
+
+        made = clips.Clips({"intro": old})
+        waiting = asyncio.create_task(made.get("intro"))
+        await asyncio.sleep(0.01)
+        made.change("intro", broken)
+        with pytest.raises(clips.NoClip):
+            await asyncio.wait_for(waiting, 1)
+
+        made = clips.Clips({"intro": old})
+        waiting = asyncio.create_task(made.get("intro"))
+        await asyncio.sleep(0.01)
+        made.stop()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(waiting, 1)
+
+    asyncio.run(scenario())

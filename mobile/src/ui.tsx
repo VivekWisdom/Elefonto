@@ -31,25 +31,45 @@ function Said({ style, ...props }: TextProps) {
   return <Text accessibilityLanguage={htmlLang(use(Speaking))} style={[look.text, style]} {...props} />;
 }
 
-export function Screen({ children, foot }: { children: ReactNode; foot?: ReactNode }) {
+type ScreenProps = {
+  children: ReactNode;
+  foot?: ReactNode;
+  /** The foot stays in view and only what is above it scrolls, closer together. For a ring: in any
+   * language and with any size of text, both answers are there at once. */
+  pinned?: boolean;
+};
+
+export function Screen({ children, foot, pinned = false }: ScreenProps) {
   const { top, bottom } = useSafeAreaInsets();
   return (
-    <ScrollView
-      style={look.screen}
-      contentContainerStyle={[look.inside, { paddingTop: top + 32, paddingBottom: bottom + 24 }]}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={look.main}>{children}</View>
-      {foot && <View style={look.foot}>{foot}</View>}
-    </ScrollView>
+    <View style={look.screen}>
+      <ScrollView
+        style={look.scroll}
+        contentContainerStyle={[
+          look.inside,
+          pinned
+            ? { paddingTop: top + 12, paddingBottom: 12 }
+            : { paddingTop: top + 32, paddingBottom: bottom + 24 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[look.main, pinned && look.close]}>{children}</View>
+        {foot && !pinned && <View style={look.foot}>{foot}</View>}
+      </ScrollView>
+      {foot && pinned && (
+        <View style={[look.pinned, { paddingBottom: bottom + 12 }]}>
+          <View style={look.foot}>{foot}</View>
+        </View>
+      )}
+    </View>
   );
 }
 
 /** Read aloud again whenever it changes, as it says how the call is going. */
-export function Title({ children }: { children: string }) {
+export function Title({ children, small = false }: { children: string; small?: boolean }) {
   useEffect(() => AccessibilityInfo.announceForAccessibility(children), [children]);
   return (
-    <Said accessibilityRole="header" style={look.title}>
+    <Said accessibilityRole="header" style={[look.title, small && look.smallTitle]}>
       {children}
     </Said>
   );
@@ -117,6 +137,7 @@ export function Button({
 
 const look = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.background },
+  scroll: { flex: 1 },
   inside: {
     flexGrow: 1,
     justifyContent: "space-between",
@@ -127,9 +148,18 @@ const look = StyleSheet.create({
     alignSelf: "center",
   },
   main: { flexGrow: 1, justifyContent: "center", gap: 20 },
+  close: { gap: 10 },
   foot: { gap: 16 },
+  pinned: {
+    paddingTop: 12,
+    paddingHorizontal: 24,
+    width: "100%",
+    maxWidth: 520,
+    alignSelf: "center",
+  },
   text: { color: color.foreground },
   title: { fontSize: 32, lineHeight: 46, fontWeight: "600", textAlign: "center" },
+  smallTitle: { fontSize: 25, lineHeight: 36 },
   line: { fontSize: 21, lineHeight: 32 },
   quiet: { color: color.muted, textAlign: "center" },
   centred: { textAlign: "center" },
