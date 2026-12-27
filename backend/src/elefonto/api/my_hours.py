@@ -22,7 +22,7 @@ def _known(value: str) -> str:
 
 
 class HoursView(BaseModel):
-    hours: RingHours | None  # None: not chosen, so 9 AM to 8 PM
+    hours: RingHours | None  # None: not chosen, so at any time
     timezone: str | None
     help_in_quiet: bool
     may_ring_now: bool
@@ -44,9 +44,8 @@ async def read_hours(user: MyUser) -> HoursView:
         hours=mine.ring_hours,
         timezone=mine.timezone,
         help_in_quiet=mine.help_in_quiet,
-        may_ring_now=bool(
-            mine.timezone and hours.allow(mine.ring_hours, mine.timezone, datetime.now(UTC))
-        ),
+        may_ring_now=mine.ring_hours is None
+        or bool(mine.timezone and hours.allow(mine.ring_hours, mine.timezone, datetime.now(UTC))),
     )
 
 

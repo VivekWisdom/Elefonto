@@ -5,5 +5,11 @@
   "site": "https://www.elefonto.com",
   "contact": "hello@elefonto.com",
   "tagline": "Call the ones you miss.",
-  "hook": "Voices You Love"
+  "hook": "Voices You Love",
+  "code": "https://github.com/VivekWisdom/Elefonto",
+  "social": {
+    "X": "https://x.com",
+    "LinkedIn": "https://www.linkedin.com",
+    "YouTube": "https://www.youtube.com"
+  }
 }

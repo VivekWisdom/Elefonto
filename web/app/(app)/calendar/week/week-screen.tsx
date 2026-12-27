@@ -1,15 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Back } from "@/components/back";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
 import { useLoad } from "@/lib/api";
 import { WEEK, weekOfGroup } from "@/lib/circles";
 import type { Person } from "@/lib/people";
-import { hint, quiet, secondary, title } from "@/lib/ui";
+import { hint, secondary, title } from "@/lib/ui";
 import { type Circle, someoneIsSkipped } from "@/lib/week";
 import { CircleForm } from "./circle-form";
 import { CirclePlan } from "./circle-plan";
@@ -54,9 +54,7 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <Link href="/people" className={`${quiet} flex items-center self-start`}>
-          {words.backToPeople}
-        </Link>
+        <Back to="/people">{words.backToPeople}</Back>
         <h1 className={title}>{editor && !edited ? t.newCircle : t.weekTitle}</h1>
         {editor && <p className={hint}>{t.whoCounts}</p>}
       </header>

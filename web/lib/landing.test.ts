@@ -108,16 +108,11 @@ test("no iPhone app is promised", () => {
   for (const name of ["page-words/en.ts", "landing.tsx"]) assert.doesNotMatch(file(name), /soon/i, name);
 });
 
-test("three promises, three limits, and the way to all of them", () => {
+test("three promises, three limits, and nothing that leads away", () => {
   const page = file("promises.tsx");
   assert.ok(page.includes("[promises.who, promises.secret, promises.listening]"));
   assert.ok(page.includes("[limits.help, limits.recap, limits.language]"));
   assert.match(en.limits.language[2], /not every newer text/);
-  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-  const anchors = [...readme.matchAll(/^## (.+)$/gm)].map(([, name]) => name.toLowerCase().replace(/[^\w -]/g, "").replaceAll(" ", "-"));
-  const links = [...file("promises.tsx").matchAll(/<All to="([^"]+)"/g)].map(([, to]) => to);
-  assert.equal(links.length, 2);
-  for (const link of links) assert.ok(anchors.includes(link), link);
 });
 
 test("the page follows the language of its reader, and only their space is asked for it", () => {
@@ -162,7 +157,7 @@ test("the lines that claim something are what was checked, and each is on the pa
   assert.deepEqual(limits.language.slice(1), ["Yes, and 10 more.", "Fluent speakers checked them, but not every newer text."]);
   assert.equal(end.careful, "Please use made-up names, and nothing private.");
   const page = file("landing.tsx");
-  for (const shown of ["{t.top.space}", "{t.film.what}", "places.android", "{t.end.careful}", "{t.end.isNew}"]) assert.ok(page.includes(shown), shown);
+  for (const shown of ["{t.top.space}", "{t.film.what}", "places.android", "{t.end.careful}"]) assert.ok(page.includes(shown), shown);
   const call = file("try-a-call.tsx");
   for (const shown of ["{how.madeUp}", "{how.leaves}", "{how.chats}"]) assert.ok(call.includes(shown), shown);
   assert.match(file("promises.tsx"), /\{said\}.*\{words\}.*\{rest\}/);

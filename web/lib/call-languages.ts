@@ -3,8 +3,6 @@ import { isLanguage, type Language } from "./languages.ts";
 export type CallLanguage = Language;
 
 type About = {
-  /** No fluent speaker has checked it yet, and the app says so. */
-  isNew?: boolean;
   /** The made-up names, as core/language.py writes them. A test compares the two. */
   you: string;
   them: string;
@@ -16,15 +14,15 @@ type About = {
 export const CALL_LANGUAGE: Record<CallLanguage, About> = {
   hi: { you: "रोहन", them: "मम्मी", yes: "हाँ, बोलो" },
   en: { you: "Rohan", them: "Mammi", yes: "Yes, go ahead" },
-  bn: { isNew: true, you: "রোহন", them: "মাম্মি", yes: "হ্যাঁ, বলো" },
-  ta: { isNew: true, you: "ரோஹன்", them: "மம்மி", yes: "ஆமா, சொல்லுங்க" },
-  te: { isNew: true, you: "రోహన్", them: "మమ్మీ", yes: "అవును, చెప్పండి" },
-  kn: { isNew: true, you: "ರೋಹನ್", them: "ಮಮ್ಮಿ", yes: "ಹೌದು, ಹೇಳಿ" },
-  ml: { isNew: true, you: "രോഹൻ", them: "മമ്മി", yes: "അതെ, പറയൂ" },
-  mr: { isNew: true, you: "रोहन", them: "मम्मी", yes: "हो, बोला" },
-  gu: { isNew: true, you: "રોહન", them: "મમ્મી", yes: "હા, બોલો" },
-  pa: { isNew: true, you: "ਰੋਹਨ", them: "ਮੰਮੀ", yes: "ਹਾਂ, ਦੱਸੋ" },
-  od: { isNew: true, you: "ରୋହନ", them: "ମମ୍ମୀ", yes: "ହଁ, କୁହନ୍ତୁ" },
+  bn: { you: "রোহন", them: "মাম্মি", yes: "হ্যাঁ, বলো" },
+  ta: { you: "ரோஹன்", them: "மம்மி", yes: "ஆமா, சொல்லுங்க" },
+  te: { you: "రోహన్", them: "మమ్మీ", yes: "అవును, చెప్పండి" },
+  kn: { you: "ರೋಹನ್", them: "ಮಮ್ಮಿ", yes: "ಹೌದು, ಹೇಳಿ" },
+  ml: { you: "രോഹൻ", them: "മമ്മി", yes: "അതെ, പറയൂ" },
+  mr: { you: "रोहन", them: "मम्मी", yes: "हो, बोला" },
+  gu: { you: "રોહન", them: "મમ્મી", yes: "હા, બોલો" },
+  pa: { you: "ਰੋਹਨ", them: "ਮੰਮੀ", yes: "ਹਾਂ, ਦੱਸੋ" },
+  od: { you: "ରୋହନ", them: "ମମ୍ମୀ", yes: "ହଁ, କୁହନ୍ତୁ" },
 };
 
 /** From a call link. Older links name no language, and those calls were in Hindi. */

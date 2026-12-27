@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { CALL_LANGUAGE, type CallLanguage } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
 import type { Person } from "@/lib/people";
-import { field, hint, label } from "@/lib/ui";
+import { field, label } from "@/lib/ui";
 import { Marked } from "./marked";
 import { useWords } from "./screens";
 
@@ -19,7 +19,7 @@ type Props = {
 };
 
 export function CallLanguagePicker({ title, value, offered, disabled, onChange }: Props) {
-  const { callLanguage: t, callLanguages: names } = useWords();
+  const { callLanguages: names } = useWords();
   return (
     <div className="flex flex-col gap-2">
       <label className="flex flex-col gap-2">
@@ -33,14 +33,11 @@ export function CallLanguagePicker({ title, value, offered, disabled, onChange }
           {/* One that was switched off since still shows, so that nothing changes unseen. */}
           {[...new Set([...offered, value])].map((one) => (
             <option key={one} value={one} disabled={!offered.includes(one)}>
-              {CALL_LANGUAGE[one].isNew ? t.newName(names[one]) : names[one]}
+              {names[one]}
             </option>
           ))}
         </select>
       </label>
-      {offered.includes(value) && CALL_LANGUAGE[value].isNew && (
-        <p className={hint}>{t.isNew(names[value])}</p>
-      )}
     </div>
   );
 }

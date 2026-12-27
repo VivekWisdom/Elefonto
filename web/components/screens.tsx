@@ -4,15 +4,14 @@ import {
   createContext,
   useContext,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { api } from "@/lib/api";
-import { field, hint, label } from "@/lib/ui";
-import { ALL_LANGUAGES, htmlLang, isLanguage, type Language, LANGUAGES } from "@/lib/languages";
+import { field, label } from "@/lib/ui";
+import { ALL_LANGUAGES, htmlLang, isLanguage, type Language, nameInList } from "@/lib/languages";
 import type { Me } from "@/lib/people";
 import { loadWords, type Words, wordsIn } from "@/lib/words";
 import { en } from "@/lib/words/en";
@@ -245,7 +244,6 @@ export function LanguageChoice({ withoutSpace = false }: { withoutSpace?: boolea
   const hasSpace = useMe() !== null;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const note = useId();
   if (!hasSpace && !withoutSpace) return null;
 
   async function choose(language: Language) {
@@ -275,22 +273,16 @@ export function LanguageChoice({ withoutSpace = false }: { withoutSpace?: boolea
         <select
           value={chosen}
           disabled={busy}
-          aria-describedby={t.choice.isNew ? note : undefined}
           onChange={(event) => void choose(event.target.value as Language)}
           className={field}
         >
           {ALL_LANGUAGES.map((language) => (
             <option key={language} value={language} lang={htmlLang(language)}>
-              {LANGUAGES[language].own}
+              {nameInList(language)}
             </option>
           ))}
         </select>
       </label>
-      {t.choice.isNew && (
-        <p id={note} className={hint}>
-          {t.choice.isNew}
-        </p>
-      )}
       {failed && (
         <p role="alert" className="text-xl text-danger">
           {t.didntSave}

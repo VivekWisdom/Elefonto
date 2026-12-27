@@ -1,14 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
+import { Footer } from "@/components/footer";
+import { SarvamMark } from "@/components/sarvam-mark";
 import { OpeningWordmark } from "@/components/logo/opening-wordmark";
 import { GoogleSignIn } from "@/components/keep-space";
 import { useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
-import { hint, primary, quiet } from "@/lib/ui";
-import app from "../../../app.config.json";
+import { hint, primary } from "@/lib/ui";
 import { Answers } from "./answers";
 import { Hello } from "./hello";
 import { HowItWorks } from "./how";
@@ -30,19 +30,6 @@ const tile = "flex flex-col gap-1 rounded-2xl p-4 md:p-5";
 /** Turn it off when a screen or a rule in the film changes, until it is made again. */
 const SHOW_FILM = true;
 
-/** In English everywhere, as part of their mark. Sarvam's own file, unchanged, as sarvam.ai/brand-guidelines asks: black on light, linked. */
-function PoweredBy() {
-  return (
-    <a
-      href="https://www.sarvam.ai"
-      lang="en"
-      className="mt-10 flex min-h-12 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-lg text-muted"
-    >
-      Powered by
-      <Image src="/sarvam-wordmark.svg" alt="Sarvam AI" width={202} height={32} unoptimized className="h-4 w-auto" />
-    </a>
-  );
-}
 
 /** In some languages it is a question and an answer. A line then ends after the question, if at all. */
 function Tagline() {
@@ -80,9 +67,10 @@ export function Landing({ inside }: { inside?: boolean }) {
 
 function Page({ inside }: { inside?: boolean }) {
   const { t } = usePage();
-  const { voice } = useWords();
+  const words = useWords();
   const { sarvam, places } = t;
   return (
+    <>
     <main className="overflow-x-clip">
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 pt-3 pb-4 md:px-10 md:pt-4 md:pb-5">
         <OpeningWordmark className="h-8 shrink-0 md:h-16" />
@@ -109,7 +97,7 @@ function Page({ inside }: { inside?: boolean }) {
             <Way inside={inside} />
             {!inside && <p className={hint}>{t.top.space}</p>}
           </div>
-          <PoweredBy />
+          <SarvamMark className="mt-10 justify-center">Powered by</SarvamMark>
         </section>
       </div>
 
@@ -169,7 +157,7 @@ function Page({ inside }: { inside?: boolean }) {
         </ul>
       </section>
 
-      <section className="on-green pt-14 md:pt-20">
+      <section className="pull on-green pt-14 md:pt-20">
         <div className="tighten mx-auto max-w-7xl px-3 md:px-10">
           <Held
             size="[--cup:3.25rem] [--hang:11rem] [--elephant:7rem] md:[--cup:7rem] md:[--hang:13rem] md:[--elephant:8.5rem]"
@@ -181,29 +169,17 @@ function Page({ inside }: { inside?: boolean }) {
             </h2>
           </Held>
         </div>
-      </section>
-      <section className="mx-auto flex w-full max-w-md flex-col gap-4 px-6 py-12 text-center md:py-16">
-        <Way inside={inside} />
-        {!inside && <p className={hint}>{t.end.careful}</p>}
+        {/* As the string tightens, he goes down behind it. */}
+        <div className="relative -mt-14 px-4 pb-14 md:-mt-24 md:pb-20">
+          <div className="on-paper mx-auto flex w-full max-w-md flex-col gap-4 rounded-3xl px-3 py-5 text-center md:p-6">
+            <Way inside={inside} />
+            {!inside && <p className={hint}>{t.end.careful}</p>}
+          </div>
+        </div>
       </section>
 
-      <footer className={`${wide} flex flex-wrap items-center justify-between gap-x-8 border-t border-foreground/15 py-6`}>
-        <p lang="en" className={hint}>
-          Sarvam Year-End Hackathon
-        </p>
-        <span className="flex flex-wrap gap-x-8">
-          <a href={`mailto:${app.contact}`} className={`${quiet} flex items-center`}>
-            {app.contact}
-          </a>
-          <Link href="/terms" className={`${quiet} flex items-center`}>
-            {voice.terms}
-          </Link>
-          <Link href="/privacy" className={`${quiet} flex items-center`}>
-            {voice.privacy}
-          </Link>
-        </span>
-        {t.end.isNew && <p className={`${hint} w-full`}>{t.end.isNew}</p>}
-      </footer>
     </main>
+    <Footer words={words} />
+    </>
   );
 }
