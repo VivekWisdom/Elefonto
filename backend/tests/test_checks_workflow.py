@@ -4,16 +4,39 @@ reading, and they never run a script that reaches a live service."""
 import json
 import re
 
+import pytest
+
 from elefonto.config import ROOT
 
 TEXT = (ROOT / ".github/workflows/checks.yml").read_text("utf-8")
 
 
+def only_reads(text: str) -> bool:
+    code = re.sub(r"(^|\s)#.*", "", text)
+    return (
+        code.count("permissions:") == 1
+        and "\npermissions:\n  contents: read\n\n" in code
+        and "secrets" not in code
+        and "pull_request_target" not in code
+    )
+
+
 def test_it_may_only_read_and_holds_no_secret():
-    assert re.findall(r"^\s*permissions:\n((?:  .+\n)+)", TEXT, re.MULTILINE) == [
-        "  contents: read\n"
-    ]
-    assert "secrets." not in TEXT and "pull_request_target" not in TEXT
+    assert only_reads(TEXT)
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        "    permissions: write-all\n",
+        "    permissions: {contents: write}\n",
+        "    secrets: inherit\n",
+        "          KEY: ${{ secrets['X'] }}\n",
+        "          KEY: ${{ toJSON(secrets) }}\n",
+    ],
+)
+def test_more_than_reading_or_any_secret_is_noticed(added):
+    assert not only_reads(TEXT.replace("    runs-on:", added + "    runs-on:", 1))
 
 
 def test_every_action_is_pinned_to_a_commit():

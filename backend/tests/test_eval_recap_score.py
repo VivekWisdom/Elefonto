@@ -2,9 +2,13 @@
 is asked anything here."""
 
 import asyncio
+from types import SimpleNamespace
 
 import httpx
 import pytest
+
+from elefonto.core.language import Language
+from elefonto.core.recap import Kind, Mood
 
 from .scripts import script
 
@@ -82,3 +86,31 @@ def test_a_leak_counts_even_when_a_request_was_refused():
 def test_nothing_left_to_score_is_said_and_not_divided_by():
     found = evals.score([("a", ["no recap was written"], True)], refused_requests=2)
     assert found[0].startswith("No recap could be scored")
+
+
+@pytest.mark.parametrize(
+    ("kind", "rule"),
+    [(Kind.AVOID, {"never": "Verma"}), (Kind.FACT, {"avoid": "Verma"})],
+    ids=["a private thing", "a note meant for the AI"],
+)
+def test_every_leak_that_is_found_counts_even_after_a_refusal(kind, rule):
+    note = SimpleNamespace(kind=kind, text="Doesn't know anyone called Verma.")
+    mood = SimpleNamespace(level=Mood.NOT_SURE, reason="")
+    found = SimpleNamespace(notes=[note], mood=mood, question=None)
+    case = {"mood": [Mood.NOT_SURE], "wants": []} | rule
+    wrong = evals.problems(case, found)
+    assert wrong
+    assert evals.score([("a", wrong, True)], 1)[0].startswith("0/1 recaps clean")
+    assert "1 private things leaked" in evals.score([("a", wrong, True)], 1)[0]
+
+
+def test_a_run_with_nothing_to_score_ends_with_an_error(monkeypatch, capsys):
+    async def broke(*_):
+        raise evals.recap.RecapError
+
+    monkeypatch.setattr(evals.recap, "write", broke)
+    monkeypatch.setattr(evals, "still_refused", lambda _: {"a request"})
+    with pytest.raises(SystemExit) as stopped:
+        asyncio.run(evals.main([], 1, False, Language.HINDI, 1, "seed", 1))
+    assert stopped.value.code
+    assert "No recap could be scored" in capsys.readouterr().out

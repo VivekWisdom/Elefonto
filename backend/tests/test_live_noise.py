@@ -3,6 +3,7 @@ counts as hearing someone. No service is asked anything here."""
 
 import asyncio
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -104,3 +105,38 @@ def test_only_the_made_up_caller_is_noisy():
     assert scenario.new_relative().noise is noise  # who answers the second call
     quiet = live.Scenario(None, None, {}, live.Language.HINDI)
     assert quiet.relative.noise is None and quiet.user.floors == {}
+
+
+@pytest.mark.parametrize(("level", "checked"), [(None, True), (10, True), (5, False), (0, False)])
+def test_the_user_hearing_the_caller_is_left_out_in_loud_noise(monkeypatch, level, checked):
+    """From about 5 dB down the noise floor is above the voice, so the check would mean nothing."""
+    waited = []
+
+    async def until(check, _seconds, what):
+        waited.append(what)
+
+    async def nothing(*_):
+        pass
+
+    async def reply(*_, **__):
+        return SimpleNamespace(raise_for_status=lambda: SimpleNamespace(json=dict))
+
+    async def present(_):
+        people = [SimpleNamespace(identity=who) for who in live.PEOPLE]
+        return SimpleNamespace(participants=people)
+
+    monkeypatch.setattr(live, "until", until)
+    monkeypatch.setattr(live.Person, "join", nothing)
+    monkeypatch.setattr(live.Person, "say", nothing)
+    monkeypatch.setattr(live.asyncio, "sleep", nothing)
+    noise = None if level is None else live.Noise("pink", level, tone(3000))
+    livekit = SimpleNamespace(room=SimpleNamespace(list_participants=present))
+    http = SimpleNamespace(post=reply)
+    clips = {"temple": tone(3000, 0.02)}
+    scenario = live.Scenario(http, livekit, clips, live.Language.HINDI, noise)
+    scenario.call, scenario.headers, scenario.path = {"id": "x"}, {}, "/x"
+    scenario.state = nothing
+    asyncio.run(scenario.user_joins_and_ai_leaves())
+    assert "hearing host" in waited
+    assert ("hearing relative" in waited) is checked
+    assert any("left out" in note for note in scenario.notes) is not checked

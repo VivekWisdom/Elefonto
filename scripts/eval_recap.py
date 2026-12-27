@@ -65,7 +65,7 @@ def problems(case: dict, found: Recap) -> list[str]:
         if not has(case["avoid"], avoided):
             wrong.append(f"The AI won't know to avoid {case['avoid']}")
         if has(case["avoid"], " ".join(shown)):
-            wrong.append("the user sees a note meant for the AI")
+            wrong.append("LEAK: the user sees a note meant for the AI")
     if "hour" in case:
         when = found.suggested_at
         if ((when.date() - NOW.date()).days, when.hour) != (case["days"], case["hour"]):
@@ -185,6 +185,8 @@ async def main(
         print(f"Time: median {statistics.median(times):.1f} s, slowest {max(times):.1f} s")
     if any(leaked(wrong) for _, wrong, _ in scored):
         sys.exit("Something private reached a recap.")
+    if all(refused for _, _, refused in scored):  # no leak, so none of these was scored
+        sys.exit("Nothing was scored.")
 
 
 if __name__ == "__main__":

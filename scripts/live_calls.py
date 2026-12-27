@@ -13,8 +13,9 @@ at the end, so none of this touches the demo user.
 `--noise` puts noise behind the made-up caller (the relative), also between their lines. The number
 is how far their voice is above it, in dB: 20 is a fan, 10 a busy room, 0 as loud as they are.
 `--noise-kind` is `babble` (a crowd, the default) or `pink` (a hiss). It is made here, the same every
-time. What the AI says is judged on its own track, so the noise can't pass or fail that. Below about
-0 dB the user may not be able to tell the caller's words from the noise, and those checks fail.
+time. What the AI says is judged on its own track, so the noise can't pass or fail that. From about
+5 dB down the noise is as loud as the caller's words, so the check that the user heard the caller
+means nothing. It is left out there, and the script says so.
 
 Reply delay is measured as a listener hears it: from the end of the last word to the first sound
 of the reply, including the network.
@@ -52,6 +53,8 @@ FRAME = RATE // 50  # 20 ms
 LOUD = 300  # RMS above this counts as sound
 PEOPLE = {"relative", "host"}  # anyone else heard in a room is the AI
 NOISES = ("babble", "pink")
+TOO_NOISY = 5  # dB. From here down, noise alone is as loud as words
+LEFT_OUT = "left out: the check that the user heard the caller, as the noise is too loud to tell"
 RELATIVE_VOICE = {
     Language.HINDI: "suman_hi_companion",
     Language.ENGLISH: "sanchita_en_companion",
@@ -368,6 +371,7 @@ class Noise:
     """What someone's microphone picks up besides their words."""
 
     def __init__(self, kind: str, level: float, speech: np.ndarray) -> None:
+        self.hides_words = level <= TOO_NOISY
         self.loop = background(kind) * (rms(speech) / 10 ** (level / 20))
         # A listener must be louder than this to be heard as saying something, or the noise alone
         # would count. Looked at in 10 ms parts, as sound arrives.
@@ -659,6 +663,9 @@ class Scenario:
             (self.user, self.relative, "host"),
             (self.relative, self.user, "relative"),
         ):
+            if who == "relative" and self.noise and self.noise.hides_words:
+                self.notes.append(LEFT_OUT)
+                continue
             before = time.perf_counter()
             await speaker.say(self.clips["temple"])
             await until(
@@ -669,7 +676,10 @@ class Scenario:
         await asyncio.sleep(3)
         if await people() != {"relative", "host"} or self.relative.gone:
             raise Failed("the call did not carry on without the AI")
-        self.notes.append("both heard each other, and nobody else is in the room")
+        heard = "both heard each other, and "
+        if self.noise and self.noise.hides_words:
+            heard = "the caller heard the user, and "
+        self.notes.append(heard + "nobody else is in the room")
 
     # --- the scenarios
 
@@ -1172,6 +1182,8 @@ async def main(
     noise = None if level is None else Noise(kind, level, np.concatenate(audio))
     if noise:
         print(f"With {kind} noise behind the caller, {level:g} dB below their voice")
+        if noise.hides_words:
+            print(f"At {TOO_NOISY} dB or less, {LEFT_OUT}")
     mine = Language.HINDI if language is Language.ENGLISH else Language.ENGLISH
     if any(name.startswith("translate") for name in names):
         my_clip = await speech(client, COMING_HOME[mine], mine)
@@ -1234,7 +1246,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Live call scenarios")
     parser.add_argument("names", nargs="*", metavar="scenario", help=", ".join(ALL))
     parser.add_argument("--language", type=Language, default=Language.HINDI)
-    parser.add_argument("--noise", type=float, metavar="dB", help="their voice above the noise")
+    parser.add_argument(
+        "--noise",
+        type=float,
+        metavar="dB",
+        help=f"their voice above the noise. At {TOO_NOISY} or less, one check is left out",
+    )
     parser.add_argument("--noise-kind", choices=NOISES, default=NOISES[0])
     parser.add_argument("-v", "--verbose", action="store_true", help="print the made-up words")
     args = parser.parse_args()
