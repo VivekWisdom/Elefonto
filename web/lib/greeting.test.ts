@@ -59,3 +59,13 @@ test("the wave starts with the elephant out of sight, and ends as the logo at re
   assert.notEqual(pose("welcome", "welcome", 1.2).phone.transform, still("calm").phone.transform);
   assert.deepEqual(pose("welcome", "welcome", 12), still("calm"));
 });
+
+test("the tour neither waves nor uses up the greeting", () => {
+  signingIn();
+  const browser = globalThis as { window?: unknown };
+  browser.window = { location: { pathname: "/tour" } };
+  assert.equal(greeting(true), "still");
+  greeted();
+  delete browser.window;
+  assert.equal(greeting(true), "signed-in");
+});

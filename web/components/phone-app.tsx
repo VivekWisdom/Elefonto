@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { api } from "@/lib/api";
+import { ownApi } from "@/lib/api";
 import type { Me } from "@/lib/people";
 import { hearApp, inPhoneApp, tellApp } from "@/lib/phone-app";
 import { useChosenLanguage } from "./screens";
@@ -24,7 +24,7 @@ export function leavePhoneApp() {
 
 async function keepPhone(platform: string, token: string) {
   if (sessionStorage.getItem(RINGS) === token) return;
-  const made = await api<{ device_token: string }>("/api/me/phone", {
+  const made = await ownApi<{ device_token: string }>("/api/me/phone", {
     method: "PUT",
     json: { platform, push_token: token },
   });
@@ -34,7 +34,7 @@ async function keepPhone(platform: string, token: string) {
 
 async function finishSignIn(code: string, verifier: string) {
   try {
-    await api("/api/app/enter", { method: "POST", json: { code, verifier } });
+    await ownApi("/api/app/enter", { method: "POST", json: { code, verifier } });
     sessionStorage.removeItem(RINGS);
     enter(); // the same page again, now with a space
   } catch {
@@ -55,7 +55,7 @@ function Talk() {
 
   useEffect(() => {
     let active = true;
-    api<Me>("/api/me").then(
+    ownApi<Me>("/api/me").then(
       (me) => active && setSignedIn(me.signed_in),
       () => active && setSignedIn(false),
     );

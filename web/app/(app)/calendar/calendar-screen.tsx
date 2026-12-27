@@ -148,7 +148,7 @@ export function CalendarScreen({ openOn, added }: Props) {
 
       {/* One button, by voice or by hand. */}
       <Foot aboveTabs>
-        <details className="group">
+        <details data-tour="add" className="group">
           <summary
             className={`${primary} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
           >

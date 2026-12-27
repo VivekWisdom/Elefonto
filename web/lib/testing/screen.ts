@@ -5,7 +5,7 @@ import ts from "typescript";
 
 /**
  * Runs a component in Node: its own code, hooks and buttons, without a browser. It knows only the
- * hooks that the week's page uses, and any other one is an error here.
+ * hooks that the pages under test use, and any other one is an error here.
  */
 
 const root = new URL("../../", import.meta.url);
@@ -63,24 +63,31 @@ registerHooks({
   },
 });
 
+type Effect = () => unknown;
 type Props = Record<string, unknown> & { children?: unknown };
 type Element = { type: unknown; props: Props; key?: string | null };
 export type Shown = { tag: string; props: Props; text: string };
 
 export async function screen(component: unknown, props: Props, words: unknown) {
   const state = new Map<string, unknown>();
-  const effects = new Map<string, unknown[]>();
+  const effects = new Map<string, { on: unknown[]; run: Effect; end?: Effect }>();
   const went: string[] = [];
   let place = "";
   let count = 0;
   let stale = true;
-  let due: (() => void)[] = [];
+  let due: string[] = [];
   let shown: Shown[] = [];
+  let focused = "";
+  let tall = 0; // the height of every element
   let written: string[] = []; // what is on the screen as text, in order
 
   const hooks = {
     words,
-    router: { push: (path: string) => went.push(path), replace: (path: string) => went.push(path) },
+    router: {
+      push: (path: string) => went.push(path),
+      replace: (path: string) => went.push(path),
+      back: () => went.push("back"),
+    },
     useState(first: unknown) {
       const key = `${place}#${count++}`;
       if (!state.has(key)) state.set(key, typeof first === "function" ? first() : first);
@@ -90,14 +97,28 @@ export async function screen(component: unknown, props: Props, words: unknown) {
       };
       return [state.get(key), set];
     },
-    useEffect(run: () => void, on: unknown[]) {
+    useEffect(run: Effect, on: unknown[]) {
       const key = `${place}#${count++}`;
       const before = effects.get(key);
-      if (before && before.every((one, at) => Object.is(one, on[at]))) return;
-      effects.set(key, on);
-      due.push(run);
+      if (before && before.on.every((one, at) => Object.is(one, on[at]))) return;
+      effects.set(key, { on, run, end: before?.end });
+      due.push(key);
     },
   };
+
+  const element = (tag: string) => ({
+    focus: () => (focused = tag),
+    setAttribute: () => null,
+    scrollIntoView: () => null,
+    offsetHeight: tall,
+  });
+
+  function start(key: string) {
+    const effect = effects.get(key)!;
+    effect.end?.();
+    const end = effect.run();
+    effect.end = typeof end === "function" ? (end as Effect) : undefined;
+  }
 
   function draw(node: unknown, path: string): string {
     if (Array.isArray(node)) return node.map((one, at) => draw(one, `${path}.${at}`)).join("");
@@ -113,6 +134,8 @@ export async function screen(component: unknown, props: Props, words: unknown) {
       return draw(type(given), `${here}${type.name}`);
     }
     const at = shown.push({ tag: String(type), props: given, text: "" }) - 1;
+    const ref = given.ref as { current: unknown } | undefined;
+    if (ref && typeof ref === "object") ref.current = element(String(type));
     const text = draw(given.children, here);
     shown[at].text = text;
     return text;
@@ -126,7 +149,7 @@ export async function screen(component: unknown, props: Props, words: unknown) {
         draw({ type: component, props }, "");
         const now = due;
         due = [];
-        for (const run of now) run();
+        for (const key of now) start(key);
       }
       await new Promise((done) => setTimeout(done));
       if (stale) quiet = -1;
@@ -137,6 +160,21 @@ export async function screen(component: unknown, props: Props, words: unknown) {
   return {
     went,
     text: () => written.join(" "),
+    /** From now on nothing has a height, as when the style sheet hides it, or everything has. */
+    async sized(height: number) {
+      tall = height;
+      stale = true;
+      await settle();
+    },
+    /** The tag of the element that last got the keyboard. */
+    focused: () => focused,
+    /** They went to another page and came back: Next keeps the state, and starts every effect again. */
+    async again() {
+      for (const effect of effects.values()) effect.end?.();
+      for (const effect of effects.values()) effect.end = undefined;
+      for (const key of effects.keys()) start(key);
+      await settle();
+    },
     all: (tag: string) => shown.filter((one) => one.tag === tag),
     async submit() {
       const form = shown.find((one) => one.tag === "form");

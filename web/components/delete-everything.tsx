@@ -37,7 +37,7 @@ export function DeleteEverything() {
         <svg viewBox="0 0 24 24" aria-hidden className="size-8 shrink-0 fill-none stroke-current stroke-2">
           <path d="M12 3 22 20H2Z M12 10v4 M12 17v.01" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        {t.forgetMe}
+        <span className="min-w-0 wrap-anywhere">{t.forgetMe}</span>
       </h2>
       <p className="text-lg">{t.forgetMeWarning}</p>
       {asking ? (

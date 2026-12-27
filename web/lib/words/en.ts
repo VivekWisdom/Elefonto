@@ -1198,4 +1198,35 @@ export const en = {
     limitWrong: "The AI can mishear, translate badly, or leave something out of a recap.",
     limitPhone: "There’s no iPhone app. The site opens in its browser.",
   },
+
+  /** The tour at `/tour`, and the line on Today that offers it. */
+  tour: {
+    title: "A tour of the app",
+    ask: "Shall I show you around?",
+    yes: "Yes",
+    madeUp: "The people here are made up.",
+    other: "Asha",
+    skip: "Skip",
+    step: (nth: number, of: number) => `${nth} of ${of}`,
+    today: "This is who to call today, and why.",
+    call: "Call from your own phone, or send a link.",
+    tell: "Or press here and just tell me what to do.",
+    recap: "If you can’t talk, the AI does. Then you get a recap like this.",
+    calendar: "Say it or type it: who to call, and when.",
+    person: "Calls start after their yes. When it suits them goes here too.",
+    settings: "Choose your language here, and when your phone may ring.",
+    goOn: "Go on from where you stopped?",
+    goOnYes: "Go on",
+    again: "From the start",
+    done: "Now you try.",
+    /** From the sample chats, word for word. */
+    flowers: "The marigolds on the balcony have finally bloomed.",
+    askFlowers: "Ask for a picture of the marigolds.",
+    umbrella: "As a girl, shared one umbrella with sister Kamla all monsoon, walking to school.",
+  },
+  share: {
+    title: "Share the app",
+    get: "Get the Android app",
+    allow: "Android asks you to allow installs from the browser. It isn’t in the Play Store.",
+  },
 };

@@ -1,4 +1,4 @@
-import { api } from "./api";
+import { api, apiHere } from "./api.ts";
 
 /** Whether this browser shows our notifications, or why it can't. */
 export type Notifying = "on" | "off" | "blocked" | "iphone" | "cant";
@@ -43,6 +43,7 @@ function bytes(key: string) {
 
 /** Only right after a press: browsers refuse to ask otherwise. */
 export async function startHere(publicKey: string): Promise<Notifying> {
+  const send = apiHere(); // now, before the browser asks them
   const answer = await Notification.requestPermission();
   if (answer !== "granted") return answer === "denied" ? "blocked" : "off";
   await navigator.serviceWorker.register(SCRIPT, { updateViaCache: "none" });
@@ -54,7 +55,7 @@ export async function startHere(publicKey: string): Promise<Notifying> {
   });
   const { keys } = made.toJSON();
   try {
-    await api("/api/notify", {
+    await send("/api/notify", {
       method: "PUT",
       json: { endpoint: made.endpoint, p256dh: keys?.p256dh, auth: keys?.auth },
     });
@@ -67,12 +68,13 @@ export async function startHere(publicKey: string): Promise<Notifying> {
 
 /** Ends them in this browser. Never fails: without the browser's half, nothing can arrive. */
 export async function stopHere() {
+  const send = apiHere();
   try {
     if (!supported()) return;
     const found = await subscription();
     if (!found) return;
     await found.unsubscribe();
-    await api("/api/notify/stop", { method: "POST", json: { endpoint: found.endpoint } });
+    await send("/api/notify/stop", { method: "POST", json: { endpoint: found.endpoint } });
   } catch {
     // The address no longer works, so our server forgets it the next time it is used.
   }
