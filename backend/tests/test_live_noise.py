@@ -1,6 +1,7 @@
 """The noise behind the made-up caller in `scripts/live_calls.py --noise`, and what the script
 counts as hearing someone. No service is asked anything here."""
 
+import asyncio
 import math
 
 import numpy as np
@@ -10,6 +11,16 @@ from .scripts import script
 
 live = script("live_calls")
 kinds = pytest.mark.parametrize("kind", live.NOISES)
+
+
+@pytest.fixture(autouse=True)
+def a_loop():
+    """A room takes the event loop when it is made, and an earlier test may have closed it."""
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    yield
+    asyncio.set_event_loop(None)
+    loop.close()
 
 
 def tone(rms: float, seconds: float = 1.0) -> np.ndarray:
