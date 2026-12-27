@@ -64,6 +64,7 @@ export function Sound({ next }: StepProps) {
         save={t.works}
         saving={words.oneMoment}
         onSave={async () => next()}
+        without={next}
       />
       <Fold title={words.declutter.help}>
         <p className="text-xl">{t.hint}</p>

@@ -9,7 +9,7 @@ import { LoadFailed } from "./load-failed";
 import { Record } from "./record";
 import { useWords } from "./screens";
 
-type Props = { style: Style; onDone: () => void; onCancel?: () => void };
+type Props = { style: Style; onDone: () => void; onCancel?: () => void; without?: () => void };
 type ToRead = { text: string; ticket: string };
 
 /**
@@ -17,7 +17,7 @@ type ToRead = { text: string; ticket: string };
  * new words. The copy is made from this recording and no other, so the voice that is copied is the
  * one that agrees.
  */
-export function RecordStyle({ style, onDone, onCancel }: Props) {
+export function RecordStyle({ style, onDone, onCancel, without }: Props) {
   const words = useWords();
   const t = words.recordStyle;
   const [agreed, setAgreed] = useState(false);
@@ -33,7 +33,7 @@ export function RecordStyle({ style, onDone, onCancel }: Props) {
         {words.voiceConsent.agree}
       </label>
       {agreed ? (
-        <ReadAloud style={style} onDone={onDone} onCancel={onCancel} />
+        <ReadAloud style={style} onDone={onDone} onCancel={onCancel} without={without} />
       ) : (
         onCancel && (
           <button type="button" onClick={onCancel} className={quiet}>
@@ -47,7 +47,7 @@ export function RecordStyle({ style, onDone, onCancel }: Props) {
   );
 }
 
-function ReadAloud({ style, onDone, onCancel }: Props) {
+function ReadAloud({ style, onDone, onCancel, without }: Props) {
   const words = useWords();
   const t = words.recordStyle;
   const [language, setLanguage] = useState<Language>(words.language);
@@ -84,6 +84,7 @@ function ReadAloud({ style, onDone, onCancel }: Props) {
         save={t.save}
         saving={t.saving}
         onCancel={onCancel}
+        without={without}
         onSave={async (clip) => {
           const asked = new URLSearchParams({ agreed: "true", ticket: data.ticket });
           try {

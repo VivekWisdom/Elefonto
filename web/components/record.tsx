@@ -20,15 +20,18 @@ type Props = {
   atOnce?: boolean;
   /** Where another button matters more. */
   calm?: boolean;
+  /** Goes on without a recording. It is the main button once the microphone was refused or is missing. */
+  without?: () => void;
 };
 
 /** Record, listen back, then save. Without `atOnce`, nothing leaves the browser before Save. */
-export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce, calm }: Props) {
+export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce, calm, without }: Props) {
   const t = useWords();
   const [left, setLeft] = useState<number | null>(null);
   const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stuck, setStuck] = useState(false);
   const recording = useRef<Recording | null>(null);
 
   const here = useRef(true);
@@ -54,15 +57,18 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
   async function record() {
     let said: Blob | null = null;
     setError(null);
+    setStuck(false);
     if (clip) URL.revokeObjectURL(clip.url);
     setClip(null);
     setBusy(true);
     let timer: ReturnType<typeof setInterval> | undefined;
+    let began = false;
     try {
       const current = await startRecording();
       // They left while the browser was still asking for the microphone.
       if (!here.current) return current.cancel();
       recording.current = current;
+      began = true;
       recorded.current = true;
       const started = Date.now();
       setLeft(seconds);
@@ -75,7 +81,9 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
       if (atOnce) said = blob;
       else if (blob) setClip({ blob, url: URL.createObjectURL(blob) });
     } catch (reason) {
-      setError(isMicrophoneDenied(reason) ? t.record.allowMicrophone : t.record.failed);
+      setStuck(true);
+      if (without && !began) setError(t.setupSound.noMicrophone);
+      else setError(isMicrophoneDenied(reason) ? t.record.allowMicrophone : t.record.failed);
     } finally {
       clearInterval(timer);
       recording.current = null;
@@ -122,7 +130,7 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
         <audio controls src={clip.url} className="w-full" aria-label={t.record.yours} />
       )}
       {error && (
-        <p role="alert" className="text-xl text-danger">
+        <p role="alert" className={`text-xl ${without && stuck ? "" : "text-danger"}`}>
           {error}
         </p>
       )}
@@ -137,12 +145,17 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
           {busy ? saving : save}
         </button>
       )}
+      {without && stuck && (
+        <button type="button" onClick={without} className={primary}>
+          {t.setupSound.without}
+        </button>
+      )}
       <button
         ref={clip ? undefined : main}
         type="button"
         onClick={record}
         disabled={busy}
-        className={clip || calm ? secondary : primary}
+        className={clip || calm || (without && stuck) ? secondary : primary}
       >
         {clip ? t.record.again : atOnce && busy ? saving : start}
       </button>

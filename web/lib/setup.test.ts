@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { screen } from "./testing/screen.ts";
+import { en } from "./words/en.ts";
 
 const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
@@ -35,4 +37,26 @@ test("the last step has no way back, and finishing leaves none", () => {
 test("a practice call always has a way out, but never over someone who may need help", () => {
   assert.match(ring, /status\.state === "waiting" \|\| \(person\.is_practice && !talking && !asking && status\.state !== "help"\)/);
   assert.match(ring, /\{mayLeave && /);
+});
+
+test("without a microphone the main button goes on, and trying again comes second", async () => {
+  const { Record } = (await import("../components/record.tsx")) as { Record: unknown };
+  const before = Object.getOwnPropertyDescriptor(globalThis, "navigator")!;
+  const t = en.setupSound;
+  for (const why of ["NotAllowedError", "NotFoundError"]) {
+    const getUserMedia = () => Promise.reject(new DOMException("no", why));
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaDevices: { getUserMedia } } });
+    let went = 0;
+    const page = await screen(Record, { seconds: 4, start: t.start, save: t.works, saving: "", without: () => went++ }, en);
+    const look = () => page.all("button").map((one) => [one.text, /bg-accent/.test(String(one.props.className))]);
+    assert.deepEqual(look(), [[t.start, true]]);
+    await page.press(t.start);
+    assert.deepEqual(look(), [[t.without, true], [t.start, false]], why);
+    assert.ok(page.text().includes(t.noMicrophone));
+    await page.press(t.without);
+    assert.equal(went, 1);
+  }
+  Object.defineProperty(globalThis, "navigator", before);
+  assert.match(read("app/setup/short-steps.tsx"), /without=\{next\}/);
+  assert.match(read("app/setup/voice.tsx"), /without=\{next\}/);
 });

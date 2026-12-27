@@ -708,6 +708,9 @@ export const en = {
     start: "Try the microphone",
     works: "I can hear myself",
     hint: "This stays in your browser. If the microphone is blocked, allow it from the icon next to the web address. If you hear nothing, turn the volume up or try another microphone.",
+    /** Refused or missing. Also where they may copy their voice. */
+    noMicrophone: "The microphone isn’t on. You can go on without it, and turn it on later.",
+    without: "Go on without it",
   },
   setupVoice: {
     ready: "Your voice is ready",

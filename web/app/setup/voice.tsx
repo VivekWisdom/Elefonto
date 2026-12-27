@@ -66,7 +66,7 @@ export function Voice({ me, reload, next }: StepProps) {
       ) : (
         <>
           <p className="text-xl">{me.is_visitor ? t.visitorCopy : t.ownerCopy}</p>
-          <RecordStyle style="warm" onDone={reload} />
+          <RecordStyle style="warm" onDone={reload} without={next} />
           <Fold title={words.declutter.help}>
             <p className="text-xl">{t.text}</p>
           </Fold>
