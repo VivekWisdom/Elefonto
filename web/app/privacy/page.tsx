@@ -31,7 +31,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "Questions made from your recaps",
-    "Off for now. If they’re switched on: questions for you to ask someone, which Sarvam’s model writes from the notes in your recaps and from what you let the AI bring up. Nobody sees them but you.",
+    "Off for now. If they’re switched on: questions for you to ask someone, in the languages you read them in, and when you used one. Sarvam’s model writes them from up to eight notes in your recaps, from what you let the AI bring up, and from what the person is to you. Your names are taken out first. Nobody sees the questions but you.",
   ],
   [
     "What you plan and what you keep",
@@ -47,7 +47,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you share calls out in a week plan",
-    "For each other person who makes calls, a first name, a time zone and when they’re usually free. Your own free times, the group’s name, the changes you make, such as who is away until when, and the plan. When you use a plan, your own calls become reminders and the others’ calls show in your calendar. We contact none of them. A plan goes in the daily clean-up once it’s old, and the group stays until you delete it.",
+    "For each other person who makes calls, a first name, a time zone and when they’re usually free. Your own free times, the group’s name, who of your people is in it, a club’s training and match times, the changes you make, such as who is away until when, and the plan. When you use a plan, your own calls become reminders and the others’ calls show in your calendar. We contact none of them. A plan goes in the daily clean-up once it’s old, and the group stays until you delete it.",
   ],
   [
     "If someone you call uses the phone app",
@@ -67,15 +67,19 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you use the phone app yourself",
-    "Its kind, the address that Google or Apple gives it for ringing, and its key in a scrambled form. They go when you sign out there. If you pick people from your contacts, the app gets only the ones you pick, and we keep only the names you then add. Picking someone never lets the app call them.",
+    "Its kind, the address that Google or Apple gives it for ringing, and its key in a scrambled form. They go when you sign out there. If you pick people from your contacts, the app gets only the ones you pick, and we keep only the people you then add, without their numbers. Picking someone never lets the app call them.",
   ],
   [
     "If people can ring a phone number that the AI answers",
-    "This works only for the maker of this app and for accounts that the maker has named. On a number that several accounts share, it answers for you only once you switch it on in Settings, and then says your first name to anyone who rings from a number you have saved, or who fakes it. For someone you add, a scrambled form of their number and its last four digits, never the number itself. That someone you saved is on the phone with the AI right now, for a day. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. With “Only my people” switched on, or on a shared number, nothing is kept of a call from a number that nobody has saved, except how many were turned away. If a caller seems to need help, also when you were alerted and those four digits, for 30 days.",
+    "For now only the maker of this app has this. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days.",
+  ],
+  [
+    "What that phone number could do later",
+    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all. An alert while someone you saved is on the phone with the AI: we would keep who it is, when it began and ended, and whether you pressed Join, until the daily clean-up once it’s a day old. Join, only for the maker: the AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
-    "This is switched off for now, and would work only for the maker and the accounts that the maker has named. The app would keep when it rang and whether anyone picked up, and the same short notes. You type the number for each call. It goes to Sarvam, which places the call, and the app doesn’t keep it.",
+    "This is off for now, and would work only for the maker and the accounts that the maker has named. The app would keep when it rang and whether anyone picked up, and the same short notes. You type the number for each call. It goes to Sarvam, which places the call, and the app doesn’t keep it.",
   ],
   [
     "If you turn on notifications",
@@ -91,11 +95,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "Your Google account, if you sign in",
-    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. The maker of this app uses an email address only to name who may use the phone line. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
+    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line. The maker of this app names those accounts by their email address, sees only theirs, and uses it for nothing else. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
   ],
   [
     "What you write to the maker of this app",
-    "Your words, the version of the app, your language and when you sent it. The maker reads it. It goes when you delete everything.",
+    "Your words, the version of the app, your language and when you sent it. The maker reads it without your name or email address. It goes when you delete everything.",
   ],
   [
     "One note in your browser, if you choose a language other than English",
@@ -106,10 +110,10 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call to a phone number that the AI answers: Sarvam records it and keeps it for a day, and says so at the start. The app never fetches that recording.",
   "Transcripts. The words stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are dropped in the same way.",
-  "What you say to each other. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that.",
+  "What you say to each other. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the phone number would be different, as described above. That is off for now.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
-  "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the names you then add. If you invite someone, WhatsApp opens with their number, and our server never gets that.",
+  "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
   "Memory cards. The picture is made in your browser, and only you can send it.",
   "Photos of letters. They go to Sarvam to be read, and the app saves only the text you approve. It refuses a page that looks medical, or like a bank or identity paper.",
 ];
@@ -244,8 +248,9 @@ export default function PrivacyPage() {
           stays until you delete it. Signing out only closes it in that browser.
         </p>
         <p>
-          Two things can last longer. Daily limits need a count of visits, calls and recordings, so
-          the kind and time of each stays, without your name. The AI voice’s fixed lines, some of
+          Two things can last longer. Daily limits need a count of what is used, such as visits, calls,
+          recordings, feedback and questions made from recaps. So the kind and time of each stays,
+          without your name. The AI voice’s fixed lines, some of
           which say your names, can stay on our servers’ temporary disks until those restart.
         </p>
       </Section>

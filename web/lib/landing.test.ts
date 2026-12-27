@@ -75,6 +75,18 @@ test("the phone line is told as it is, and nobody is invited to ring", () => {
   assert.doesNotMatch(text, /tel:|\bring (it|us|me)\b|\bcall (it|us|me)\b|<button|<a /i);
 });
 
+test("what happens when the user is busy, the copied voice and who Rohan is need no press", () => {
+  const hero = file("landing.tsx");
+  assert.match(hero, /An AI says hello, in a copy of your voice if you like, and leaves when you join\. Busy\? It chats with them and sends you a summary\./);
+  const first = file("try-a-call.tsx").split('{scene === "sent" && (')[1].split('{scene === "answered" && (')[0];
+  assert.match(first, /You’re Rohan\..*Nobody is really called\./);
+});
+
+test("without JavaScript the week is there as still pictures", () => {
+  assert.match(file("story.tsx"), /<noscript> <style>\{"\.story-track\{display:none\}"\}<\/style> <Still \/> <\/noscript>/);
+  assert.match(file("story.tsx"), /className="story-track"/);
+});
+
 test("no iPhone app is promised", () => {
   const [, iPhone] = PLACES.find(([where]) => where === "iPhone")!;
   assert.match(iPhone, /browser.*no iPhone app/);
