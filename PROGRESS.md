@@ -25,7 +25,7 @@
 - **A mood note for every adult.** also for people with an account and callers whom the AI answers. The invite, both ways, and the screen before the chat say so.
 - **Keep the words of a chat. Switched on for signed-in users** (M37). A signed-in user can choose 30 days, a year or until deleted. The other person is told first, can say no and still talk, and can delete what was written. Private lines are left out. "What was said" is on a recap, with a search on the person's page and a download in Settings. Checked with made-up chats and the real models in 11 languages: no private line got through, 34 of 159 harmless ones were lost. Not yet on a real call.
 - **The privacy page starts with four cards and three answers.**
-- **The film is off the landing page until it is made again.:** it shows the longer call lines and a question that the AI no longer asks. The maker decided this on 28 December.
+- **A new film is made and waits for the maker's yes to go online.** 143 seconds, 9.5 MB: drawn people in the look of the landing page's story, with the app's real screens on their phones. It shows a direct call, a link with the AI's hello, a chat with the AI and its recap, a spoken reminder, a family's week, languages, translation, the promises and setup. The calls are real ones between made-up people on a local copy, in Hindi with English text, cut short. All voices are stock voices. The translated call is only drawn. Checked by machine: the narrator's words, the captions, the loudness and pictures from the whole film. Nobody has watched it through with sound yet.
 - **Tell the elephant what to do** (M36, first version). Online and switched on. The elephant beside the greeting on Today listens to one sentence and shows a card: call someone, a reminder, who to call today, the last recap, "we talked", "not today", or a page. Nothing happens without a press. If he isn't sure who is meant he asks, and one tap is then enough. Tested on 28 December with 110 sentences that another agent wrote without seeing the rules, spoken by a stock voice in 11 languages: 89 right at once, 19 with one tap, 2 wrong. Every language passed 9 in 10, no wrong person was taken as certain and no danger was missed. Not tried with real people's voices, in a noisy room or on a real phone. The words "Noted: not Asha today" can stay on Today longer than they should.
 
 ## 27 December
@@ -98,7 +98,7 @@
   - Bug found on the way, and fixed: after a phone call, a database error while reading earlier notes came before the check for an emergency. That check now comes first.
   - Not built: a "missed call" notice in the Android app for the person being called. It needs a new build of the app, and probably a new package.
 - **M31, the Android app's part, can be installed since 26 December (0.2.0, a private link from Expo).** The build compiles, the changed Kotlin too. Not confirmed step by step: sign-in, push and `/api/direct` in the app; declining from the notification with the app closed doesn't tell the server. See `mobile/README.md`.
-- **M29, decluttering, is online.** Seen only with made-up data in desktop Chrome at 360×740; no person has tried it, on a phone or with a screen reader. The film shows the new screens since 27 December.
+- **M29, decluttering, is online.** Seen only with made-up data in desktop Chrome at 360×740; no person has tried it, on a phone or with a screen reader. The film of 27 December showed them; the new one shows some of them.
 - **Three fixes for the phone line, online.** They came from the first calls by a real person on the list.
   - Two of three calls were treated as a stranger's. Our server on Vercel took more than 5 seconds to wake up, because it installed the voice worker's packages each time. They are out of it now: 409 MB became 38 MB. Right after the deploy it answered in 0.12 s. A wake-up after a long quiet spell hasn't been measured.
   - Today said nothing about calls from people on the list. It now shows "They rang you" with the notes.
@@ -134,7 +134,7 @@
 - Sarvam's two pages disagree on how long Document AI keeps a photo: 45 days, or with no end date until the workspace owner sets a period. The app says that Sarvam may keep it for a time.
 - The user tried calls in Punjabi, Tamil, Kannada and Hindi. They were good. The inconsistencies they first noticed came from the tool they used to transcribe the calls, not from the app.
 - M20 planned: apps for Android and iPhone, as one cross-platform app.
-- **A film for "How it works" is online.** 95 seconds: the idea, setup at speed, then two real practice calls in Hindi with English text, and the recap. Stock voices and made-up names. The file is in git (`web/public/how-it-works.mp4`), and `scripts/video` makes it again.
+- **The first film for "How it works"** was online until 28 December. 95 seconds: the idea, setup at speed, then two real practice calls in Hindi with English text, and the recap. Stock voices and made-up names. The file is in git (`web/public/how-it-works.mp4`), and `scripts/video` makes it again.
 - **Bug found while checking, and fixed:** two backend tests talked to the live database. They changed nothing there. Now no test can reach a real service.
 
 ## 25 December

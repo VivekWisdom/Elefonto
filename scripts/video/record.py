@@ -1,35 +1,52 @@
-"""Films the app for the "How it works" video: a real setup and two real practice calls.
+"""Films the app for the "How it works" video: a real setup, three real calls, a reminder that is
+said aloud, and a family's week.
 
-It needs the API, the worker and the web app, on a local database. The people are made up and
-their voices are Sarvam's stock voices. Nothing here clones or uses anyone's voice.
+It needs the API (with TELL=1), the worker and the web app, on a local database, which it also
+fills. The people are made up and their voices are Sarvam's stock voices. Nothing here clones or
+uses anyone's voice.
 
-    uv run --project backend --with playwright scripts/video/record.py <folder> [setup] [call]
+    uv run --project backend --with playwright scripts/video/record.py <folder> [setup] [join] ...
 """
 
 import argparse
 import asyncio
 import base64
 import json
+import os
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 from playwright.async_api import Page, async_playwright
+from speak import as_text, speak
 
-from elefonto.core.language import Language, code
-from elefonto.sarvam import voice
+from elefonto import store
+from elefonto.core.language import Language
 
 SITE = "http://localhost:3000"
+PARTS = ["setup", "join", "busy", "direct", "tell", "week"]
 PHONE = {"width": 390, "height": 760}
 MOTHER, SON = "suman_hi_companion", "rahul_hi_conversational"
+HINDI, ENGLISH = Language.HINDI, Language.ENGLISH
 SAID = {
-    "yes": (MOTHER, "हाँ हाँ, बोलो।"),
-    "hello": (SON, "हैलो मम्मी! कैसी हो आप?"),
-    "happy": (MOTHER, "अरे बेटा! कितने दिन बाद फ़ोन किया! मैं एकदम ठीक हूँ।"),
-    "son": (SON, "आपकी बहुत याद आ रही थी।"),
+    "yes": (MOTHER, HINDI, "happy", "हाँ हाँ, बोलो।"),
+    "hello": (SON, HINDI, "happy", "हैलो मम्मी! कैसी हो आप?"),
+    "happy": (MOTHER, HINDI, "excited", "अरे बेटा! कितने दिन बाद फ़ोन किया! मैं एकदम ठीक हूँ।"),
+    "son": (SON, HINDI, "happy", "आपकी बहुत याद आ रही थी।"),
     # Nothing that is in the practice person's sample notes, or the AI asks about both at once.
-    "temple": (MOTHER, "आज सुबह मंदिर गई थी, और फिर मैंने गाजर का हलवा बनाया।"),
-    "bye": (MOTHER, "अच्छा, अब मैं रखती हूँ। नमस्ते।"),
-    "share": (MOTHER, "हाँ हाँ, बता देना।"),
+    "temple": (MOTHER, HINDI, "happy", "बहुत अच्छा! आज मैंने गाजर का हलवा बनाया।"),
+    "secret": (
+        MOTHER,
+        HINDI,
+        "happy",
+        "और सुनो, रोहन को मत बताना, मैं उसके लिए स्वेटर बुन रही हूँ। सरप्राइज़ है!",
+    ),
+    "bye": (MOTHER, HINDI, "happy", "अच्छा, अब मैं रखती हूँ। नमस्ते।"),
+    # The call between two accounts.
+    "ring-her": (MOTHER, HINDI, "excited", "हैलो बेटा! आज तो तूने दिन बना दिया!"),
+    "ring-him": (SON, HINDI, "happy", "मम्मी! बस, आपकी आवाज़ सुननी थी।"),
+    "remind": (SON, ENGLISH, "happy", "Remind me to call Mammi on Sunday at six in the evening."),
 }
 
 # A microphone that says what we tell it to, and a recorder for all that this page hears and says.
@@ -114,8 +131,10 @@ class Phone:
         self.events.append((time.time(), what))
         print(f"  {self.name}: {what}", flush=True)
 
-    async def press(self, name: str, pause: float = 0.5) -> None:
-        button = self.page.get_by_role("button", name=name, exact=True).locator("visible=true")
+    async def press(self, name: str, pause: float = 0.5, exact: bool = True) -> None:
+        button = self.page.get_by_role("button", name=name, exact=exact)
+        button = button.or_(self.page.get_by_role("link", name=name, exact=exact))
+        button = button.locator("visible=true")
         await button.first.wait_for(timeout=30_000)
         await asyncio.sleep(pause)
         await button.first.scroll_into_view_if_needed()
@@ -152,20 +171,10 @@ class Phone:
 
 
 async def speech() -> dict[str, str]:
-    client = voice.client()
-    clips = {}
-    for name, (speaker, text) in SAID.items():
-        path = voice.bulbul_path(speaker, Language.HINDI, text)
-        if not path.exists():
-            made = await client.text_to_speech.convert(
-                text=text,
-                language_code=code(Language.HINDI),
-                model=voice.COMPANION_MODEL,
-                speaker=speaker,
-            )
-            voice._save(path, made.audios[0])
-        clips[name] = base64.b64encode(path.read_bytes()).decode()
-    return clips
+    return {
+        name: as_text(await speak(speaker, text, language, feeling))
+        for name, (speaker, language, feeling, text) in SAID.items()
+    }
 
 
 async def window(browser, folder: Path, name: str, **options) -> Phone:
@@ -186,10 +195,36 @@ async def space(phone: Phone) -> None:
     assert response.ok, await response.text()
 
 
+async def account(phone: Phone, name: str, language: str = "en", step: str = "done") -> int:
+    """A space that is kept with an account, without Google: only a local database allows that."""
+    await space(phone)
+    request = phone.page.request
+    unique = f"Film {''.join(chr(97 + int(one, 16)) for one in uuid4().hex[:12])}"
+    made = await request.patch(f"{SITE}/api/me", data={"name": unique, "language": language})
+    assert made.ok, await made.text()
+    [found] = await store._send("GET", "users", params={"name": f"eq.{unique}", "select": "id"})
+    values = {"name": name, "auth_user_id": str(uuid4()), "expires_at": None}
+    values |= {"setup_step": step, "timezone": "Asia/Kolkata", "adult_said_at": store._now()}
+    await store._send("PATCH", "users", params={"id": f"eq.{found['id']}"}, json=values)
+    return found["id"]
+
+
+async def friend(user: int, name: str, relation: str, days: int, **values) -> int:
+    """Someone on their list who said yes, and with whom they talked that many days ago."""
+    talked = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+    now = store._now()
+    values |= {"consent_at": now, "mood_told_at": now, "last_talked_at": talked}
+    person = await store.add_person(
+        user, name=name, relation=relation, age_group="60_74", language="hi", **values
+    )
+    await store.note_talk(person.id, talked)
+    return person.id
+
+
 async def setup(browser, folder: Path) -> None:
     phone = await window(browser, folder, "setup")
     page = phone.page
-    await space(phone)
+    await account(phone, "Rohan", step="how")
     await page.goto(f"{SITE}/setup")
     await phone.title("You send them a call link")
     await phone.film()
@@ -200,7 +235,7 @@ async def setup(browser, folder: Path) -> None:
     await phone.title("What do they call you?")
     name = page.locator("#name:visible")
     await name.fill("")
-    await name.press_sequentially("रोहन", delay=160)
+    await name.press_sequentially("Rohan", delay=140)
     await phone.press("Next", 0.7)
     await phone.title("Check your sound")
     await phone.press("Skip this step", 0.9)
@@ -212,19 +247,17 @@ async def setup(browser, folder: Path) -> None:
     await phone.press("Add someone", 0.7)
     await phone.title("Add someone")
     form = page.locator("form:visible")
-    await form.locator("[name=name]").press_sequentially("नानी", delay=140)
+    await form.locator("[name=name]").press_sequentially("Nani", delay=140)
     choices = form.locator("select")
     for at, choice in enumerate(["hi", "grandmother", "75_plus", "Asia/Kolkata"]):
         await asyncio.sleep(0.45)
         await choices.nth(at).evaluate("(one) => one.scrollIntoView({ block: 'center' })")
         await choices.nth(at).select_option(choice)
     await phone.press("Add them", 0.6)
-    await phone.title("Ask नानी first")
-    await asyncio.sleep(1)
-    await page.locator("input[type=checkbox]:visible").check()
-    await phone.press("Save their yes", 0.6)
-    await page.get_by_text("Said yes").locator("visible=true").wait_for()
-    phone.mark("said yes")
+    await phone.title("Send the invitations")
+    await asyncio.sleep(2)
+    await phone.press("Next", 1)
+    await phone.title("Who do you want to talk to more?")
     await phone.press("Next", 1)
     await phone.title("Try a call")
     await asyncio.sleep(1.5)
@@ -272,12 +305,9 @@ async def call(browser, folder: Path, clips: dict[str, str], *, joins: bool) -> 
     else:
         await asyncio.sleep(2)
         await me.press("Not now")
-        await quiet(them, 1.2)
-        await them.say(clips, "temple")
-        await quiet(them, 1.2)
-        await them.say(clips, "bye")
-        await quiet(them, 1.2)
-        await them.say(clips, "share")
+        for what in ("temple", "secret", "bye"):
+            await quiet(them, 1.2)
+            await them.say(clips, what)
         await me.page.get_by_text("Mood").first.wait_for(timeout=60_000)
         me.mark("recap")
         await asyncio.sleep(2)
@@ -291,6 +321,91 @@ async def call(browser, folder: Path, clips: dict[str, str], *, joins: bool) -> 
         )
         await asyncio.sleep(1.5)
     await asyncio.gather(me.keep(sound=False), them.keep(sound=True))
+
+
+async def direct(browser, folder: Path, clips: dict[str, str]) -> None:
+    """Two people with accounts ring each other. No AI is in it."""
+    me, them = [await window(browser, folder, f"direct-{who}") for who in ("me", "them")]
+    mine, theirs = await account(me, "Rohan"), await account(them, "मम्मी", "hi")
+    mother = await friend(mine, "Mammi", "mother", 6, linked_user_id=theirs)
+    await friend(theirs, "रोहन", "son", 6, linked_user_id=mine)
+    await them.page.goto(SITE)
+    await me.page.goto(f"{SITE}/talk?person={mother}")
+    await me.page.get_by_role("button", name="Call now").wait_for()
+    await asyncio.gather(me.film(), them.film())
+    await asyncio.sleep(1)
+    await me.press("Call now")
+    ringing = them.page.get_by_role("alertdialog")
+    await ringing.wait_for(timeout=20_000)
+    them.mark("rings")
+    await asyncio.sleep(2)
+    await them.press(await ringing.locator("a,button").first.inner_text())
+    them.mark("pressed")
+    await them.page.wait_for_url("**/talk**")
+    await asyncio.sleep(1.5)
+    await them.press("फ़ोन उठाएँ")
+    await me.page.get_by_role("heading", name="talking").wait_for(timeout=20_000)
+    me.mark("talking")
+    await asyncio.sleep(1)
+    await them.say(clips, "ring-her")
+    await me.say(clips, "ring-him")
+    await asyncio.sleep(1.5)
+    await asyncio.gather(me.keep(sound=False), them.keep(sound=True))
+
+
+async def family(user: int) -> dict[str, int]:
+    """Rohan's people, as on the tour."""
+    people = {"Mammi": ("mother", 6), "Papa": ("father", 3), "Nani": ("grandmother", 9)}
+    people |= {"Didi": ("sister", 2), "Asha Mausi": ("aunt", 12)}
+    return {
+        name: await friend(user, name, relation, days) for name, (relation, days) in people.items()
+    }
+
+
+async def tell(browser, folder: Path, clips: dict[str, str]) -> None:
+    me = await window(browser, folder, "tell")
+    await family(await account(me, "Rohan"))
+    await me.page.goto(SITE)
+    await me.page.get_by_text("Tell me what to do").locator("visible=true").wait_for()
+    await me.film()
+    await asyncio.sleep(1.2)
+    await me.press("Tell me what to do", exact=False)
+    await me.title("What shall I do?")
+    await me.press("Say it", 0.8)
+    await asyncio.sleep(0.6)
+    await me.say(clips, "remind")
+    await me.press("Stop", 0.4)
+    await me.title("Remind me")
+    await asyncio.sleep(2)
+    await me.press("Save", 0.8)
+    await asyncio.sleep(3)
+    await me.page.screenshot(path=folder / "tell.png")
+    await me.keep(sound=True)
+
+
+async def week(browser, folder: Path) -> None:
+    me = await window(browser, folder, "week")
+    people = await family(await account(me, "Rohan"))
+    new = {"kind": "family", "name": "Our family", "about": "Sunday calls with Nani"}
+    new |= {"timezone": "Asia/Kolkata", "people": list(people.values())}
+    new |= {"callers": [{"person_id": people["Papa"]}, {"person_id": people["Didi"]}]}
+    made = await me.page.request.post(f"{SITE}/api/circles", data=new)
+    assert made.ok, await made.text()
+    await me.page.goto(f"{SITE}/people")
+    await me.page.get_by_text("Our family").locator("visible=true").wait_for()
+    await me.film()
+    await asyncio.sleep(1.2)
+    await me.page.get_by_text("Our family").locator("visible=true").click()
+    await me.title("Our family")
+    await me.press("Plan our week", 1.5)
+    await me.page.get_by_role("button", name="Use this plan").wait_for(timeout=30_000)
+    me.mark("plan")
+    await asyncio.sleep(1.5)
+    await me.press("Use this plan", 1)
+    await me.page.wait_for_url("**/calendar**")
+    me.mark("calendar")
+    await asyncio.sleep(3)
+    await me.keep(sound=False)
 
 
 async def quiet(phone: Phone, seconds: float = 0.7) -> None:
@@ -317,6 +432,8 @@ async def quiet(phone: Phone, seconds: float = 0.7) -> None:
 
 
 async def main(folder: Path, parts: list[str]) -> None:
+    if not os.environ.get("SUPABASE_URL", "").startswith("http://127.0.0.1:"):
+        raise SystemExit("Only on a local database: this makes accounts")
     clips = await speech()
     async with async_playwright() as play:
         browser = await play.chromium.launch(
@@ -334,15 +451,23 @@ async def main(folder: Path, parts: list[str]) -> None:
             work.append(call(browser, folder, clips, joins=True))
         if "busy" in parts:
             work.append(call(browser, folder, clips, joins=False))
+        if "direct" in parts:
+            work.append(direct(browser, folder, clips))
+        if "tell" in parts:
+            work.append(tell(browser, folder, clips))
+        if "week" in parts:
+            work.append(week(browser, folder))
         for result in await asyncio.gather(*work, return_exceptions=True):
             if result:
                 print("FAILED", str(result)[:900])
+        for at, context in enumerate(browser.contexts):  # how each window ended
+            await context.pages[0].screenshot(path=folder / f"last-{at}.png")
         await browser.close()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Film the app")
     parser.add_argument("folder", type=Path)
-    parser.add_argument("parts", nargs="*", default=["setup", "join", "busy"])
+    parser.add_argument("parts", nargs="*", default=PARTS)
     args = parser.parse_args()
-    asyncio.run(main(args.folder, args.parts))
+    asyncio.run(main(args.folder / "shots", args.parts))

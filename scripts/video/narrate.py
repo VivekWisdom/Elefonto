@@ -7,31 +7,19 @@ import asyncio
 import sys
 from pathlib import Path
 
-from script import NARRATION
+from script import FEELINGS, NARRATION
+from speak import speak
 
-from elefonto.core.language import Language, code
-from elefonto.sarvam import voice
+from elefonto.core.language import Language
 
-NARRATOR, PACE = "shubh_en_narration", 1.2
+NARRATOR, PACE = "ritu_en_reels", 1.05
 
 
 async def main(folder: Path) -> None:
-    client = voice.client()
-
-    async def speak(name: str, text: str) -> None:
-        path = voice.bulbul_path(NARRATOR, Language.ENGLISH, text, PACE)
-        if not path.exists():
-            made = await client.text_to_speech.convert(
-                text=text,
-                language_code=code(Language.ENGLISH),
-                model=voice.COMPANION_MODEL,
-                speaker=NARRATOR,
-                pace=PACE,
-            )
-            voice._save(path, made.audios[0])
-        (folder / f"say-{name}{path.suffix}").write_bytes(path.read_bytes())
-
-    await asyncio.gather(*(speak(name, text) for name, text in NARRATION.items()))
+    for name, text in NARRATION.items():  # one at a time: Sarvam limits requests
+        feeling = FEELINGS.get(name, "happy")
+        clip = await speak(NARRATOR, text, Language.ENGLISH, feeling, PACE)
+        (folder / f"say-{name}.wav").write_bytes(clip)
 
 
 if __name__ == "__main__":
