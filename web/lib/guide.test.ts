@@ -15,6 +15,7 @@ test("what doesn't work, and that this is no emergency service, is always said",
   const folds = screen.slice(screen.indexOf("<Fold"), screen.lastIndexOf("</Fold>"));
   assert.doesNotMatch(folds, /t\.limit/);
   const help = folds.slice(folds.indexOf("title={t.help}"), folds.indexOf("title={t.voice}"));
+  assert.doesNotMatch(screen, /&& \(? ?<section/);
   assert.match(help, /\{t\.helpText\}.*\{words\.help\.limits\}/);
 });
 
@@ -31,4 +32,9 @@ test("it is linked from the landing page and Settings, and never asks for the mi
   assert.match(read("components/landing/menu.tsx"), /href="\/guide"/);
   assert.match(read("app/(app)/settings/settings-screen.tsx"), /href="\/guide"/);
   assert.doesNotMatch(screen + read("app/guide/pictures.tsx"), /getUserMedia|livekit|useRecorder/i);
+});
+
+test("a language can be chosen, but not before we know whose page it is", () => {
+  assert.match(screen, /\{asked && <LanguageChoice withoutSpace=\{!me\} \/>\}/);
+  assert.match(screen, /asked && <TryIt to="\/" \/>/);
 });

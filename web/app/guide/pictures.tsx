@@ -42,8 +42,7 @@ function Inside({ of, them }: { of: Of; them: string }) {
     case "call":
       return (
         <>
-          <p className="text-2xl font-semibold">{t.ring.answered(them)}</p>
-          <p className={hint}>{t.ring.askingIfFree}</p>
+          <p className="text-2xl font-semibold">{t.ring.free(them)}</p>
           <p className={main}>{t.ring.join}</p>
         </>
       );

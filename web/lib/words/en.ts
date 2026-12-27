@@ -1163,6 +1163,8 @@ export const en = {
   /** The page at `/guide`. */
 
   /** The page at `/guide`. */
+
+  /** The page at `/guide`. */
   guide: {
     title: "Guide",
     about: "How to do the main things.",
@@ -1181,7 +1183,7 @@ export const en = {
     voice: "Your own voice",
     voiceText: "A copy of your voice can say hello for you. It’s made only from the text you read aloud here. You can delete it at any time.",
     limits: "What doesn’t work yet",
-    limitLink: "Their phone rings by itself only with our Android app. Otherwise you send them a link.",
+    limitLink: "Their phone rings by itself only with our Android app. It isn’t in any store yet. Otherwise you send them a link.",
     limitWrong: "The AI can mishear, translate badly, or leave something out of a recap.",
     limitPhone: "There’s no iPhone app. The site opens in its browser.",
   },

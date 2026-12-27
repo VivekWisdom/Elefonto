@@ -79,11 +79,20 @@ async function save(language: Language) {
 }
 
 /** Whether we are inside `Screens`, and whether this browser has a space to save a choice in. */
-const Inside = createContext<{ screens: boolean; me: Me | null }>({ screens: false, me: null });
+const Inside = createContext<{ screens: boolean; me: Me | null; asked: boolean }>({
+  screens: false,
+  me: null,
+  asked: false,
+});
 
 /** Whose space it is. Null until we know, and without a space. */
 export function useMe() {
   return useContext(Inside).me;
+}
+
+/** Whether the server has said, or failed to say, whose space it is. Until then `useMe` means nothing. */
+export function useAsked() {
+  return useContext(Inside).asked;
 }
 
 /** Reads the browser itself, so that parts of a page React wakes later still start in English. */
@@ -119,6 +128,7 @@ export function Screens({ children }: { children: React.ReactNode }) {
   const language = useLanguage(shown);
   const wanted = useLanguage(remembered);
   const [me, setMe] = useState<Me | null>(null);
+  const [asked, setAsked] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -129,11 +139,13 @@ export function Screens({ children }: { children: React.ReactNode }) {
         if (!active) return;
         if (!saving && saves === before) remember(found.language);
         setMe(found);
+        setAsked(true);
       },
-      () => {}, // nobody's space yet, or offline: the page itself says so
+      () => active && setAsked(true), // nobody's space yet, or offline: the page itself says so
     );
     return () => {
       active = false;
+      setAsked(false);
       setMe(null); // coming back asks again, so an old answer can't undo a new choice
     };
   }, []);
@@ -155,7 +167,7 @@ export function Screens({ children }: { children: React.ReactNode }) {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: HIDE_ENGLISH }}
       />
-      <Inside value={{ screens: true, me }}>{children}</Inside>
+      <Inside value={{ screens: true, me, asked }}>{children}</Inside>
     </div>
   );
 }

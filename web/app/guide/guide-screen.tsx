@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { Fold } from "@/components/fold";
+import { IncomingCall } from "@/components/incoming-call";
 import { Wordmark } from "@/components/logo/wordmark";
-import { LanguageChoice, useMe, useWords } from "@/components/screens";
+import { LanguageChoice, useAsked, useMe, useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { heading, primary, secondary, title } from "@/lib/ui";
@@ -17,10 +18,12 @@ export function GuideScreen() {
   const words = useWords();
   const t = words.guide;
   const me = useMe();
+  const asked = useAsked();
   const them = CALL_LANGUAGE[words.language].them;
 
   return (
     <>
+      {me && <IncomingCall />}
       <Link
         href={me ? "/" : "/welcome"}
         className="self-center rounded-lg focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground"
@@ -31,7 +34,8 @@ export function GuideScreen() {
         <h1 className={title}>{t.title}</h1>
         <p className="text-xl">{t.about}</p>
       </header>
-      <LanguageChoice withoutSpace={!me} />
+      {/* Not before we know where to save it: the account's own language would undo the choice. */}
+      <div className="min-h-24">{asked && <LanguageChoice withoutSpace={!me} />}</div>
 
       <div>
         <Fold title={t.add} open>
@@ -87,7 +91,7 @@ export function GuideScreen() {
           {words.ring.backToToday}
         </Link>
       ) : (
-        <TryIt to="/" />
+        asked && <TryIt to="/" />
       )}
     </>
   );
