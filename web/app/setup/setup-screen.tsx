@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Chevron } from "@/components/chevron";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { LanguageChoice, useWords } from "@/components/screens";
 import { api, useLoad } from "@/lib/api";
 import { type Me, STEPS, type Step } from "@/lib/people";
-import { hint, quiet } from "@/lib/ui";
+import { back, hint, quiet } from "@/lib/ui";
 import { How } from "./how";
 import { Hours, Kept, Practice, Ready, Sound } from "./short-steps";
 import { Name } from "./name";
@@ -98,7 +99,8 @@ export function SetupScreen() {
       )}
       <div className="flex justify-between">
         {at > 0 && !last ? (
-          <button type="button" onClick={() => void save(STEPS[at - 1])} className={quiet}>
+          <button type="button" onClick={() => void save(STEPS[at - 1])} className={back}>
+            <Chevron back />
             {t.back}
           </button>
         ) : (

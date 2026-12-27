@@ -7,7 +7,7 @@ const item =
   "flex w-full flex-col items-center gap-1 rounded-2xl p-1 text-center text-lg focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground";
 
 /**
- * Everyone in the group, in one line that slides. An item is a little over a quarter of the line, so
+ * Everyone in the group, in one line that slides, after the way to change who that is. An item is a little over a quarter of the line, so
  * the fourth is cut at the edge and shows that there is more.
  */
 export function MembersLine({ people, onEdit }: { people: Person[]; onEdit: () => void }) {
@@ -17,14 +17,6 @@ export function MembersLine({ people, onEdit }: { people: Person[]; onEdit: () =
       aria-label={t.whoFamily}
       className="-mx-6 flex snap-x scroll-px-6 gap-2 overflow-x-auto px-6 [scrollbar-width:none]"
     >
-      {people.map(({ id, name }) => (
-        <li key={id} className="w-[27%] shrink-0 snap-start">
-          <Link href={`/people/${id}`} className={item}>
-            <Avatar id={id} name={name} />
-            <span className="w-full truncate">{name}</span>
-          </Link>
-        </li>
-      ))}
       <li className="w-[27%] shrink-0 snap-start">
         <button type="button" onClick={onEdit} className={item}>
           <span
@@ -38,6 +30,14 @@ export function MembersLine({ people, onEdit }: { people: Person[]; onEdit: () =
           <span className="w-full leading-tight wrap-break-word text-muted">{t.editPeople}</span>
         </button>
       </li>
+      {people.map(({ id, name }) => (
+        <li key={id} className="w-[27%] shrink-0 snap-start">
+          <Link href={`/people/${id}`} className={item}>
+            <Avatar id={id} name={name} />
+            <span className="w-full truncate">{name}</span>
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }

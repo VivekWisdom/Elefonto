@@ -1,5 +1,6 @@
 """The hours when someone's own phone may ring."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -23,8 +24,9 @@ def at(day: int, clock: str, zone=INDIA) -> datetime:
 @pytest.mark.parametrize(
     ("clock", "may"), [("08:59", False), ("09:00", True), ("19:59", True), ("20:00", False)]
 )
-def test_without_a_choice_it_is_nine_to_eight(clock, may):
-    assert hours.allow(None, "Asia/Kolkata", at(21, clock)) is may
+def test_without_a_choice_an_account_rings_at_any_time_and_nobody_else_does(clock, may):
+    assert hours.usual("Asia/Kolkata", at(21, clock)) is may
+    assert hours.allow(None, "Asia/Kolkata", at(21, clock)) is True
 
 
 @pytest.mark.parametrize(
@@ -67,9 +69,11 @@ def test_someone_with_an_account_is_rung_in_their_hours_and_no_other():
     # What this user thinks their time zone is doesn't count.
     abroad = person(linked_user_id=2, their_side=side(), timezone="America/New_York")
     assert why_not_call(abroad, night) is None
-    # Not chosen: as for anyone.
+    # Not chosen: at any time, but never after a stop.
     plain = person(linked_user_id=2, their_side=side(ring_hours=None))
-    assert why_not_call(plain, noon) is None and why_not_call(plain, night) is not None
+    assert why_not_call(plain, noon) is None and why_not_call(plain, night) is None
+    assert may_ring(plain, night)
+    assert why_not_call(replace(plain, stopped_at="2026-12-02"), night) is Refusal.STOPPED
 
 
 def test_someone_without_an_account_keeps_nine_to_eight():
@@ -104,6 +108,7 @@ def test_the_user_chooses_and_reads_their_own_hours(world):
     asha = world.account("Asha")
     before = asha.get("/api/me/hours").json()
     assert (before["hours"], before["help_in_quiet"]) == (None, True)
+    assert before["may_ring_now"] is True
     chosen = {"hours": NIGHTS, "timezone": "Asia/Kolkata"}
     assert asha.put("/api/me/hours", json=chosen).status_code == 204
     assert asha.get("/api/me/hours").json()["hours"] == NIGHTS

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, ApiError, useLoad } from "@/lib/api";
-import { htmlLang, type Language, LANGUAGES } from "@/lib/languages";
+import { htmlLang, type Language, nameInList } from "@/lib/languages";
 import type { Style } from "@/lib/people";
 import { hint, quiet } from "@/lib/ui";
 import { LoadFailed } from "./load-failed";
@@ -74,7 +74,7 @@ function ReadAloud({ style, onDone, onCancel }: Props) {
             onClick={() => setLanguage(one)}
             className={quiet}
           >
-            {LANGUAGES[one].own}
+            {nameInList(one)}
           </button>
         ))}
       </div>

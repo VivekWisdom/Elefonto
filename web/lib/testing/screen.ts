@@ -16,6 +16,7 @@ const instead: Record<string, string> = {
     export const useEffect = (run, on) => at().useEffect(run, on);
     export const useCallback = (made) => made;
     export const useRef = (first) => at().useState(() => ({ current: first }))[0];
+    export const Fragment = (props) => props.children;
     export const createContext = () => null;
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
     export { missing as useContext, missing as useSyncExternalStore, missing as useMemo };`),

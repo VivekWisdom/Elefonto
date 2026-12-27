@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Back } from "@/components/back";
 import { FromContacts } from "@/components/from-contacts";
 import { useWords } from "@/components/screens";
 import { api, explain } from "@/lib/api";
@@ -32,7 +33,10 @@ export function NewPerson() {
 
   return (
     <>
-      <h1 className={title}>{t.addSomeone}</h1>
+      <header className="flex flex-col gap-3">
+        <Back to="/people">{t.backToPeople}</Back>
+        <h1 className={title}>{t.addSomeone}</h1>
+      </header>
       <FromContacts
         onAdded={() => setAdded(true)}
         onDone={(people) =>

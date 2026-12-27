@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Back } from "@/components/back";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
@@ -10,7 +11,7 @@ import { useLoad } from "@/lib/api";
 import { WEEK, weekOfGroup } from "@/lib/circles";
 import { inOrder } from "@/lib/order";
 import type { Person } from "@/lib/people";
-import { hint, primary, quiet, secondary, title } from "@/lib/ui";
+import { hint, primary, secondary, title } from "@/lib/ui";
 import { type Circle, kindName, mayBeInOne, peopleIn, someoneIsSkipped } from "@/lib/week";
 import { GroupCards } from "../../people/groups";
 import { CircleForm } from "./circle-form";
@@ -62,9 +63,7 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <Link href="/people" className={`${quiet} flex items-center self-start`}>
-          {words.backToPeople}
-        </Link>
+        <Back to="/people">{words.backToPeople}</Back>
         <h1 className={`${title} wrap-anywhere`}>{page.name}</h1>
         {page.about && <p className={`${hint} wrap-anywhere`}>{page.about}</p>}
         {!isNew && !part && circle?.about && (

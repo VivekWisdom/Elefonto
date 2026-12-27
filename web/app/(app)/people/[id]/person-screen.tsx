@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Back } from "@/components/back";
 import { AskFirst } from "@/components/ask-first";
 import { CallsWith } from "@/components/calls-with";
 import { Confirm } from "@/components/confirm";
@@ -91,6 +92,7 @@ export function PersonScreen({ id }: { id: string }) {
   return (
     <>
       <header className="flex flex-col gap-1">
+        <Back to="/people">{words.backToPeople}</Back>
         <h1 className={title}>{person.name}</h1>
         <p className="text-xl text-muted">
           {person.is_practice
