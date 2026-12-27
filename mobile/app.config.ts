@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import type { ExpoConfig } from "expo/config";
-import { withGradleProperties } from "expo/config-plugins";
+import { withGradleProperties, withProjectBuildGradle } from "expo/config-plugins";
 import app from "../app.config.json";
 import { ALL_LANGUAGES, htmlLang } from "../web/lib/languages.ts";
 import { wordsFor } from "./src/words.ts";
@@ -127,7 +127,26 @@ const GRADLE = {
   reactNativeArchitectures: "armeabi-v7a,arm64-v8a",
 };
 
-export default withGradleProperties(config, (made) => {
+// LiveKit's sound switch exists only on JitPack. Gradle would ask Maven Central first, and when
+// that is too busy to say "not found", the whole build fails.
+const ONLY_ON_JITPACK = `
+allprojects {
+  repositories {
+    exclusiveContent {
+      forRepository { maven { url "https://www.jitpack.io" } }
+      filter { includeGroup "com.github.davidliu" }
+    }
+  }
+}
+`;
+const withJitPack = withProjectBuildGradle(config, (made) => {
+  if (!made.modResults.contents.includes(ONLY_ON_JITPACK)) {
+    made.modResults.contents += ONLY_ON_JITPACK;
+  }
+  return made;
+});
+
+export default withGradleProperties(withJitPack, (made) => {
   made.modResults = [
     ...made.modResults.filter((line) => line.type !== "property" || !(line.key in GRADLE)),
     ...Object.entries(GRADLE).map(([key, value]) => ({ type: "property" as const, key, value })),
