@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import type { ExpoConfig } from "expo/config";
-import { withGradleProperties } from "expo/config-plugins";
+import { withGradleProperties, withProjectBuildGradle } from "expo/config-plugins";
 import app from "../app.config.json";
 import { ALL_LANGUAGES, htmlLang } from "../web/lib/languages.ts";
 import { wordsFor } from "./src/words.ts";
@@ -34,7 +34,7 @@ const config: ExpoConfig = {
   name: app.name,
   slug,
   scheme: slug,
-  version: "0.3.0",
+  version: "0.4.0",
   orientation: "portrait",
   icon: "../brand/icon-1024.png",
   userInterfaceStyle: "light",
@@ -59,7 +59,7 @@ const config: ExpoConfig = {
   ),
   android: {
     package: id,
-    versionCode: 3, // raise it with every build, or a phone may refuse the update
+    versionCode: 4, // raise it with every build, or a phone may refuse the update
     adaptiveIcon: { foregroundImage: "./assets/android-icon.png", backgroundColor: "#1f6b4f" },
     googleServicesFile: existsSync(firebase) ? firebase : undefined,
     allowBackup: false, // it would copy the token
@@ -127,7 +127,27 @@ const GRADLE = {
   reactNativeArchitectures: "armeabi-v7a,arm64-v8a",
 };
 
-export default withGradleProperties(config, (made) => {
+// Maven Central has neither of these: LiveKit's sound switch is on JitPack, and Expo's own parts
+// come with its packages. Gradle would ask there anyway, and when Maven Central is too busy to say
+// "not found", the whole build fails.
+const NOT_ON_CENTRAL = `
+allprojects {
+  repositories.withType(MavenArtifactRepository).configureEach { repo ->
+    if (repo.url?.host == "repo.maven.apache.org") {
+      repo.content {
+        excludeGroup "com.github.davidliu"
+        excludeGroup "host.exp.exponent"
+      }
+    }
+  }
+}
+`;
+const withoutUselessQuestions = withProjectBuildGradle(config, (made) => {
+  if (!made.modResults.contents.includes(NOT_ON_CENTRAL)) made.modResults.contents += NOT_ON_CENTRAL;
+  return made;
+});
+
+export default withGradleProperties(withoutUselessQuestions, (made) => {
   made.modResults = [
     ...made.modResults.filter((line) => line.type !== "property" || !(line.key in GRADLE)),
     ...Object.entries(GRADLE).map(([key, value]) => ({ type: "property" as const, key, value })),

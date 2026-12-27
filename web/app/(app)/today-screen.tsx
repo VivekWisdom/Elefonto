@@ -35,6 +35,7 @@ type Today = {
 const REFRESH_MS = 30_000; // an emergency on a call shows up here too
 
 function because({ person, reason, better_time }: Suggestion, { today: t }: Words) {
+  if (person.is_practice && reason !== "emergency") return t.practice; // whatever the samples say
   const since = person.days_since ? t.since(person.days_since) : "";
   switch (reason) {
     case "emergency":
@@ -48,7 +49,7 @@ function because({ person, reason, better_time }: Suggestion, { today: t }: Word
     case "overdue":
       return t.since(person.days_since ?? 0);
     case "never":
-      return person.is_practice ? t.neverPractice : t.never;
+      return t.never;
   }
 }
 
@@ -124,6 +125,7 @@ export function TodayScreen() {
 
   const { person, question } = suggestion;
   const urgent = suggestion.reason === "emergency";
+  const is_practice = person.is_practice && !urgent;
 
   async function send(action: "talked" | "not-today") {
     setBusy(true);
@@ -152,9 +154,6 @@ export function TodayScreen() {
         <p className="text-2xl">
           {calling ? t.callThem : because(suggestion, words)}
         </p>
-        {person.is_practice && suggestion.reason !== "never" && !calling && (
-          <p className={hint}>{t.practice}</p>
-        )}
         {error && <p className="text-xl text-danger">{words.didntSave}</p>}
       </div>
 
@@ -169,13 +168,16 @@ export function TodayScreen() {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={() => setCalling(true)}
-            className={urgent ? danger : primary}
-          >
-            {t.callMyself}
-          </button>
+          {/* Nobody can be rung on a phone in a practice. */}
+          {!is_practice && (
+            <button
+              type="button"
+              onClick={() => setCalling(true)}
+              className={urgent ? danger : primary}
+            >
+              {t.callMyself}
+            </button>
+          )}
           {!urgent &&
             (person.cannot_ring ? (
               <p className={`${hint} py-2 text-center`}>
@@ -188,12 +190,15 @@ export function TodayScreen() {
                 )}
               </p>
             ) : (
-              <Link href={`/ring?person=${person.id}`} className={secondary}>
-                {person.is_practice ? words.practiceCall : words.sendLink}
+              <Link
+                href={`/ring?person=${person.id}`}
+                className={is_practice ? primary : secondary}
+              >
+                {is_practice ? words.practiceCall : words.sendLink}
               </Link>
             ))}
-          {person.is_practice ? (
-            <Link href="/people/new" className={`${quiet} flex items-center justify-center`}>
+          {is_practice ? (
+            <Link href="/people/new" className={secondary}>
               {t.addReal}
             </Link>
           ) : (
@@ -211,7 +216,7 @@ export function TodayScreen() {
         </div>
       )}
       {/* Below the buttons, so that they are in view without scrolling. */}
-      {((question && !urgent) || (!calling && !urgent && !person.is_practice)) && (
+      {((question && !urgent) || (!calling && !urgent && !is_practice)) && (
         <div className="flex flex-col gap-4">
           {question && !urgent && (
             <div className="border-l-4 border-accent pl-4">
@@ -221,7 +226,7 @@ export function TodayScreen() {
               {words.translated && <p className={hint}>{words.translated}</p>}
             </div>
           )}
-          {!calling && !urgent && !person.is_practice && <GoodToday person={person} />}
+          {!calling && !urgent && !is_practice && <GoodToday person={person} />}
         </div>
       )}
     </>

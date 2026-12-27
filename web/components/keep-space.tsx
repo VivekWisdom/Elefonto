@@ -91,6 +91,7 @@ export function KeepSpace({ me }: { me: Me }) {
             <h2 className={`${heading} min-w-0 break-words`}>{t.signedIn(me.name)}</h2>
           </div>
         )}
+        {me.email && <p className={`${hint} wrap-anywhere`}>{me.email}</p>}
         <p className="text-xl">{t.kept}</p>
         {failed && (
           <p role="alert" className="text-xl text-danger">

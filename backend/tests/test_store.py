@@ -23,6 +23,7 @@ def sent(monkeypatch):
             row = {"id": 1, "voice_consent_at": None, "expires_at": None, "voices": []}
             row |= {"setup_step": "how", "setup_paused": False, "language": "en"}
             row |= {"is_owner": False, "auth_user_id": None, "network": None}
+            row |= {"speaks_as": None, "phone_access": False, "email": None}
             row |= {"voice_reports": 0, "voice_reported_at": None}
             return [row | rows[-1][1]] if rows else []
         if table == "people" and method == "POST":

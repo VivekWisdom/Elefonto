@@ -37,6 +37,14 @@ body {
   font-family: var(--font-mukta), var(--font-scripts), sans-serif;
 }
 
+/* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */
+html:has([data-foot]) {
+  scroll-padding-bottom: 6.5rem;
+}
+html:has([data-foot="tabs"]) {
+  scroll-padding-bottom: 10.5rem;
+}
+
 @layer base {
   h1,
   h2,
@@ -168,7 +176,62 @@ main:has([data-urgent]) .hello {
   --drop: 0.01;
 }
 
+/* The week: a sky behind two homes. `lib/story-motion.ts` sets its colours. */
+.story {
+  background: linear-gradient(var(--sky) 45%, var(--horizon));
+}
+/* A phone held sideways: the homes stand at both sides, and the writing goes between them. */
+@media (max-height: 34rem) {
+  .story-moving {
+    --floor: 1.25rem;
+    --home: min(40vw, 35svh);
+  }
+  .story-words {
+    padding-top: 0.5rem;
+  }
+  .story-words > h2 {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+  .story-words > ol {
+    margin-top: 0.375rem;
+  }
+  .story-words li[data-scene] {
+    font-size: min(1.9rem, 8.5svh);
+  }
+  .story-words li[data-scene] > span + span,
+  .story-words li[data-scene] > span:last-child:not(.sr-only) {
+    margin-top: 0.25rem;
+    font-size: 1.125rem;
+  }
+}
+/* Without the height for it above her roof, her news goes below the string, which is tight by then. */
+@media (max-height: 34rem), (min-width: 48rem) and (max-height: 48rem) {
+  .story-moving [data-part="news"] {
+    right: auto;
+    bottom: calc(var(--floor) + 0.3 * var(--home));
+    left: 50%;
+    translate: -50% 0;
+    font-size: 1.125rem;
+    border-radius: 1.5rem;
+  }
+}
+.rain {
+  background: repeating-linear-gradient(100deg, transparent 0 22px, #dbe8df 22px 23.5px, transparent 23.5px 37px);
+  mask: repeating-linear-gradient(#000 0 16px, transparent 16px 48px);
+  opacity: 0.55;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .rain {
+    animation: rain 0.45s linear infinite;
+  }
+  .press {
+    animation: press 2s ease-out infinite;
+  }
+  .steam {
+    animation: steam 2.4s ease-in-out infinite alternate;
+  }
   .pull .held {
     transition: --drop 0.9s cubic-bezier(0.3, 1.7, 0.5, 1);
     animation: go-slack 1.4s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
@@ -214,9 +277,41 @@ main:has([data-urgent]) .hello {
       animation-timeline: view();
       animation-range: entry 20% entry 90%;
     }
+    .slide-in {
+      animation: slide-in linear both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 35%;
+    }
   }
 }
 
+@keyframes rain {
+  to {
+    transform: translate(-8px, 48px);
+  }
+}
+@keyframes press {
+  60%,
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateY(5rem) scale(0.9);
+    opacity: 0;
+  }
+}
+@keyframes steam {
+  from {
+    transform: translateY(2px);
+    opacity: 0.3;
+  }
+  to {
+    transform: translateY(-2px);
+  }
+}
 @keyframes go-slack {
   from {
     --drop: 0.01;

@@ -100,7 +100,8 @@ export function SetupScreen() {
         ) : (
           <span />
         )}
-        {!last && (
+        {/* There it would do the same as Next. */}
+        {!last && step !== "kept" && (
           <button type="button" onClick={next} className={quiet}>
             {t.setup.skip}
           </button>

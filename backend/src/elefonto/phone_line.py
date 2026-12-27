@@ -9,6 +9,7 @@ import logging
 import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime
 from functools import partial
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
@@ -21,6 +22,7 @@ from .core.rules import Person
 from .sarvam import prism, recap, voice
 from .stores import help as alerts
 from .stores import line as lines
+from .stores import live
 from .stores.line import Reached
 
 logger = logging.getLogger("elefonto.phone")
@@ -41,6 +43,10 @@ class Settings:
     # can turn someone away. Before that it would promise a summary that nobody writes.
     closes: bool = False
     shared: bool = False  # one number for everyone who switched it on, not only for `user_id`
+    alerts: bool = False  # the user is told as soon as someone on their list is on the phone
+    # The agent can put a caller through (voice-agents/join.md). It knows only one number for that, the
+    # owner's, so never on the shared line.
+    joins: bool = False
 
 
 def settings() -> Settings | None:
@@ -48,8 +54,17 @@ def settings() -> Settings | None:
     user, *secrets = (os.environ.get(name) or "" for name in names)
     if not user.isdecimal() or any(len(secret) < 24 for secret in secrets):
         return None
-    closes, shared = (os.environ.get(name) == "1" for name in ("LINE_CLOSES", "LINE_SHARED"))
-    return Settings(int(user), *secrets, closes=closes, shared=closes and shared)
+    switches = ("LINE_CLOSES", "LINE_SHARED", "LINE_ALERTS", "LINE_JOINS")
+    closes, shared, alerts, joins = (os.environ.get(name) == "1" for name in switches)
+    shared = closes and shared
+    return Settings(
+        int(user), *secrets, closes=closes, shared=shared, alerts=alerts, joins=joins and not shared
+    )
+
+
+def is_named(user: store.User) -> bool:
+    """Who may use the shared number, and let the AI ring a phone. `lines.on_lists` asks the same."""
+    return user.is_owner or user.phone_access
 
 
 def _key(phone: str, line: Settings) -> str | None:
@@ -75,6 +90,7 @@ class Answer:
     user_name: str
     says: str | None = None  # which fixed line it greets with. None: the agent has only its own
     names: tuple[str, ...] = ()
+    reached: Reached | None = None  # only when there is one user it can be for, and they know them
 
 
 async def on_lists(phone: str, line: Settings) -> list[Reached]:
@@ -85,11 +101,12 @@ async def on_lists(phone: str, line: Settings) -> list[Reached]:
 
 async def answer(user: store.User, person: Person | None, line: Settings) -> Answer:
     """On a line that belongs to one user."""
+    reached = Reached(user, person) if person else None
     if not line.closes:
-        return Answer(incoming.mode_for(person), user.name)
+        return Answer(incoming.mode_for(person), user.name, reached=reached)
     if person is None and (await lines.switches(user.id)).only_my_people:
         return Answer(incoming.Mode.CLOSED, user.name, incoming.SAVED_ONLY)
-    return Answer(incoming.mode_for(person), user.name, incoming.ONE, (user.name,))
+    return Answer(incoming.mode_for(person), user.name, incoming.ONE, (user.name,), reached)
 
 
 async def answer_shared(phone: str, line: Settings) -> Answer:
@@ -110,7 +127,7 @@ async def answer_shared(phone: str, line: Settings) -> Answer:
     if len(found) > 1:
         return Answer(incoming.Mode.CHOOSE, "", incoming.CHOOSE, tuple(names))
     name = incoming.first_name(names[0])
-    return Answer(incoming.mode_for(found[0].person), name, incoming.ONE, (name,))
+    return Answer(incoming.mode_for(found[0].person), name, incoming.ONE, (name,), found[0])
 
 
 async def turned_away(user: store.User) -> None:
@@ -118,6 +135,60 @@ async def turned_away(user: store.User) -> None:
         await lines.count_turned_away(user.id)
     except store.StoreError as error:
         logger.warning("a call wasn't counted (%s)", type(error).__name__)
+
+
+# --- while they are on the phone
+
+
+def _on_screen(person: Person) -> str:
+    """One notification for each person who rings: that they are on the phone, and then that they
+    rang. We hear of a call's own ID only when it is over."""
+    return f"line:{person.id}"
+
+
+async def on_the_phone(reached: Reached) -> None:
+    """Tell the user at once. The agent has its answer by now. Never raises."""
+    user, person = reached.user, reached.person
+    try:
+        live_id = await live.begin(user.id, person.id)
+        tag = _on_screen(person)
+        await notify.tell(user, notify.Note(notify.Kind.ON_LINE, person, str(live_id), tag))
+    except Exception as error:  # noqa: BLE001  the call matters more
+        logger.warning("nobody was told of a call (%s)", type(error).__name__)
+
+
+async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool) -> None:
+    """The call that started then is over. `tell` if nothing else takes "They're on the phone now"
+    off the user's screen, as when they said nothing. Never raises."""
+    try:
+        if line.shared:
+            found = await on_lists(phone, line)
+        else:
+            who, user = await asyncio.gather(
+                who_rang(phone, line), store.find_user_by_id(line.user_id)
+            )
+            found = [Reached(user, who)] if who and user else []
+        if not found:
+            return
+        ended = await live.end([each.person.id for each in found], at)
+        for user, person in ((each.user, each.person) for each in found):
+            if tell and person.id == ended:
+                note = notify.Note(notify.Kind.RANG, person, replaces=_on_screen(person))
+                await notify.tell(user, note)
+    except Exception as error:  # noqa: BLE001  its recap matters more
+        logger.warning("the end of a call wasn't noted (%s)", type(error).__name__)
+
+
+async def at_once(ending: Callable[[], Awaitable[None]], rest: Callable[[], Awaitable[None]]):
+    """`rest` has the check for an emergency, so it never waits for `ending`, nor fails with it."""
+    noting = asyncio.create_task(ending())
+    try:
+        await rest()
+    finally:
+        await asyncio.gather(noting, return_exceptions=True)
+
+
+# --- after the call
 
 
 class Unchecked(Exception):
@@ -250,7 +321,8 @@ async def take(
             logger.error("and it couldn't be marked either")
         await faults.note(faults.Fault.RECAP)
     if kind:
-        await notify.tell(user, notify.Note(kind, person, str(call.id)))
+        tag = _on_screen(person) if person and not call.by_us else ""
+        await notify.tell(user, notify.Note(kind, person, str(call.id), tag))
 
 
 async def _write(

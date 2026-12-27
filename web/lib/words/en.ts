@@ -24,7 +24,7 @@ export const en = {
   nameDidntSave: "That didn’t save. Use a plain name without punctuation, then try again.",
   yourNameDidntSave: "That name didn’t save. Use a plain name without punctuation.",
   personGone: "This person isn’t here any more.",
-  backToPeople: "Back to People",
+  backToPeople: "Back to Circles",
   oneMoment: "One moment…",
   hearIt: "Hear it",
   openingFailed: "The opening couldn’t be made just now. Try again in a moment.",
@@ -42,7 +42,7 @@ export const en = {
     /** Empty in English, which needs no warning. */
     isNew: "",
   },
-  nav: { today: "Today", calendar: "Calendar", people: "People", settings: "Settings" },
+  nav: { today: "Today", calendar: "Calendar", people: "Circles", settings: "Settings" },
   loadFailed: "This page couldn’t load. Try again in a moment.",
 
   welcome: {
@@ -115,7 +115,7 @@ export const en = {
   },
 
   people: {
-    title: "People",
+    title: "Circles",
     line: (who: string, talked: string) => `${who}. ${talked}.`,
     practice: "Practice",
     talked: (days: number) => (days === 1 ? "Talked yesterday" : `Talked ${days} days ago`),
@@ -488,6 +488,7 @@ export const en = {
     rang: "They rang you, and the AI answered.",
     chatted: `They chatted with ${app.name}. See how it went.`,
     asked: "They were busy, and named a better time.",
+    onLine: "They’re on the phone with the AI now.",
     works: "Notifications work. This is how they look.",
   },
 
@@ -629,7 +630,7 @@ export const en = {
     title: "Keep your space",
     text: "Sign in with Google to keep your space after three days, and to open it on your other devices.",
     button: "Continue with Google",
-    what: "Supabase, which runs the sign-in, keeps your Google name and email. The app takes only your first name, and you can change it in setup.",
+    what: "The app keeps the name and email of your Google account until you delete everything. You can change the name people hear in setup.",
     kept: "Your space is kept with your Google account. It isn’t deleted by itself.",
     signedIn: (name: string) => `You’re signed in as ${name}`,
     signOut: "Sign out",
@@ -712,7 +713,7 @@ export const en = {
   setupReady: {
     title: "You’re ready",
     text: "Each day, Today suggests one person to call, and what to ask them.",
-    people: "[People] has their details, their yes, and past chats.",
+    people: "[Circles] has their details, their yes, and past chats.",
     voice: "[My voice] has your name and recordings. You can also delete everything there.",
     see: (name: string) => `See ${name}’s chats and recaps`,
     go: "Go to Today",
@@ -787,6 +788,7 @@ export const en = {
     another: "Another question",
     skip: "Not this time",
     onlyYou: "Only you see the question and your guess.",
+    byAi: "An AI wrote this from your recaps. Only you see it.",
     guessed: (guess: string) => `You guessed: ${guess}`,
     got: "I got it",
     surprised: "They surprised me",
@@ -880,7 +882,7 @@ export const en = {
   numbers: {
     title: "How it’s going",
     about:
-      "Only you see this page. It has counts, and nothing about anyone. Spaces that were deleted are no longer counted.",
+      "Only you see this page. Spaces that were deleted are no longer counted.",
     open: "How calls ended, and what went wrong.",
     days: (days: number) => `The last ${days} days`,
     talked: (talked: number, answered: number) =>
@@ -1107,5 +1109,54 @@ export const en = {
     theirSettings: (name: string) => `${name}’s settings`,
     add: "Add",
     help: "Help",
+  },
+  about: {
+    version: (version: string) => `Version ${version}`,
+    phone: (version: string) => `Phone app ${version}`,
+    title: "Tell us what you think",
+    hint: "The maker of this app reads it. Leave out names and private things.",
+    send: "Send",
+    thanks: "Thank you. It’s been sent.",
+  },
+  speaks: {
+    title: "How should messages in your voice speak of you?",
+    hint: "Some languages say “I will come” differently for a man and a woman.",
+    man: "As a man",
+    woman: "As a woman",
+    neither: "Without showing it",
+  },
+  contactFile: {
+    choose: "Choose a contact file",
+    how: "On an iPhone: open Contacts, hold a list, tap Export, and keep only name and phone. The file stays on your device.",
+    empty: "We found no names in that file.",
+    find: "Find a name",
+    invite: (name: string) => `Invite ${name}`,
+    inviteHint: "WhatsApp opens with the invitation, and you press send. We send nothing.",
+  },
+  live: {
+    title: (name: string) => `${name} is on the phone with the AI`,
+    join: "Put them through to me",
+    joining: "Your phone should ring in a moment. Pick up.",
+    ringBack: "Want to talk? Ring them from your own phone in a few minutes.",
+    over: "This call is over. The summary comes to their page.",
+    missed: "That didn’t go through. Ring them from your own phone.",
+  },
+  circles: {
+    yours: "Your people",
+    groups: "Who calls whom",
+    noPlan: "No plan for this week yet",
+    club: "Club",
+    who: "Who is in it? 8 at most.",
+    busy: "Training and match times",
+    busyHint: "The plan keeps these times free of calls.",
+  },
+  access: {
+    title: "Who may use the phone line",
+    email: "The email they sign in with",
+    give: "Give access",
+    take: "Take it back",
+    given: (email: string) => `${email} may use it now.`,
+    unknown: "Nobody has signed in with that email yet.",
+    wrote: "What people wrote",
   },
 };

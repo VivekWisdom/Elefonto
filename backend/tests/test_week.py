@@ -323,8 +323,8 @@ def world(monkeypatch, client, database):  # noqa: F811
     async def circles_of(_user_id):
         return data["circles"]
 
-    async def add_circle(_user_id, kind, name, callers, people):
-        data["circles"].append(kept.Circle(len(data["circles"]) + 1, kind, name, callers, people))
+    async def add_circle(_user_id, kind, *circle):
+        data["circles"].append(kept.Circle(len(data["circles"]) + 1, kind, *circle))
         return len(data["circles"])
 
     async def forget_circle(circle_id):
@@ -460,7 +460,10 @@ def test_a_circle_holds_five_callers_and_eight_friends(world):
     assert made(world, kind="friends", people=[1]).status_code == 201
     assert made(world, kind="friends", people=[2]).status_code == 404  # not on the user's list
     assert made(world, kind="friends", people=list(range(9))).status_code == 422
-    assert made(world, kind="club").status_code == 422
+    assert made(world, kind="club", people=[1]).status_code == 201
+    assert made(world, kind="club", people=[2]).status_code == 404
+    assert made(world, kind="club", people=list(range(9))).status_code == 422
+    assert made(world, kind="work").status_code == 422
 
 
 def test_a_caller_keeps_their_key_when_the_circle_changes():

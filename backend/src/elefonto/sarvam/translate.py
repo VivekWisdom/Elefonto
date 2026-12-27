@@ -10,13 +10,15 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Iterable, Sequence
+from typing import NamedTuple
 
 import httpx
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 
-from ..core import interpreter, numbers, translation
+from ..core import interpreter, numbers, speaker, translation
 from ..core.language import Language
+from ..core.message import clean
 from ..core.rules import Person
 from . import prism
 from .recap import MODEL, fields_of
@@ -26,6 +28,8 @@ logger = logging.getLogger("elefonto.translate")
 TRANSLATOR = "sarvam-translate:v1"
 SECONDS = 6  # the user is waiting for the page
 CHECK_SECONDS = 3
+OWN_SECONDS = 12  # a message in the user's own voice: up to two tries, each with its check
+MODEL_SECONDS = 5  # for each model in it, so that one that hangs leaves time for the other
 LIVE_SECONDS = 1.5  # for each of the two models, while two people wait
 LIVE_CHECK_SECONDS = 0.6  # Prism usually needs a tenth of that
 TEMPERATURES = (0.2, 0.7)  # the second try has to come up with something else
@@ -120,20 +124,36 @@ async def _batch(
     return done
 
 
+async def _translator(
+    sarvam: AsyncSarvamAI, source: Language, target: Language, said: str, who: str | None = None
+) -> str:
+    """`who` is "man" or "woman". Without it, Sarvam isn't told who is speaking."""
+    told = {}
+    if who and speaker.shows_in(target):
+        told["speaker_gender"] = {speaker.MAN: "Male", speaker.WOMAN: "Female"}[who]
+    response = await sarvam.text.translate(
+        input=numbers.in_digits(said, source),
+        source_language_code=f"{source}-IN",
+        target_language_code=f"{target}-IN",
+        model=TRANSLATOR,
+        **told,
+    )
+    return response.translated_text.strip()
+
+
 async def _said(
-    sarvam: AsyncSarvamAI, language: Language, spoken: Language, line: str
+    sarvam: AsyncSarvamAI,
+    language: Language,
+    spoken: Language,
+    line: str,
+    who: str | None = None,
 ) -> dict[str, str]:
     try:
-        response = await sarvam.text.translate(
-            input=numbers.in_digits(line, spoken),
-            source_language_code=f"{spoken}-IN",
-            target_language_code=f"{language}-IN",
-            model=TRANSLATOR,
-        )
+        text = await _translator(sarvam, spoken, language, line, who)
     except (ApiError, httpx.HTTPError) as error:
         logger.warning("translation failed (%s)", type(error).__name__)
         return {}
-    text = numbers.without_added_part(line, response.translated_text.strip(), spoken, language)
+    text = numbers.without_added_part(line, text, spoken, language)
     state = {"original_1": line, "translated_1": text}
     answers = await prism.ask_safely(CHECK_SECONDS, sarvam, translation.same_questions(1), state)
     answer = (answers or {}).get("line_1")
@@ -172,15 +192,114 @@ async def into(
 
 
 async def message(
-    sarvam: AsyncSarvamAI, source: Language, target: Language, said: str
+    sarvam: AsyncSarvamAI,
+    source: Language,
+    target: Language,
+    said: str,
+    who: str | None = None,
 ) -> str | None:
-    """Someone's own words, for the other one to read or hear. None if any check failed."""
+    """Someone's own words, for the other one to read or hear. None if any check failed.
+
+    `who` only helps the model. What goes out in the user's voice needs `in_their_words`.
+    """
     try:
-        found = await asyncio.wait_for(_said(sarvam, target, source, said), SECONDS)
+        found = await asyncio.wait_for(_said(sarvam, target, source, said, who), SECONDS)
     except TimeoutError:
         logger.warning("translation took too long")
         return None
     return found.get(said)
+
+
+class WhoSpeaks(Exception):
+    """Every translation shows a man or a woman, and nobody knows which. The user can say it."""
+
+
+class Spoken(NamedTuple):
+    text: str
+    who: str | None  # "man" or "woman". None: not known, or the language doesn't show it
+
+
+async def in_their_words(
+    sarvam: AsyncSarvamAI, source: Language, target: Language, said: str, speaks_as: str | None
+) -> Spoken | None:
+    """The user's own words, as they themselves would say them. Where a language shows whether a man
+    or a woman speaks, `WhoSpeaks` rather than a guess. None if it failed for any other reason. A
+    check that didn't answer counts as failed."""
+    if not speaker.shows_in(target):
+        text = await message(sarvam, source, target, said)
+        # What was checked must be what is spoken, so signs that a voice never gets are refused.
+        if not text or clean(text) != " ".join(text.split()):
+            return None
+        return Spoken(clean(text), speaks_as)
+    try:
+        return await asyncio.wait_for(
+            _as_said(sarvam, source, target, said, speaks_as), OWN_SECONDS
+        )
+    except TimeoutError:
+        logger.warning("translation took too long")
+        return None
+
+
+async def _as_said(
+    sarvam: AsyncSarvamAI, source: Language, target: Language, said: str, who: str | None
+) -> Spoken | None:
+    if who is None and speaker.shows_in(source):
+        asked = speaker.question("message", source)
+        answers = await prism.ask_safely(CHECK_SECONDS, sarvam, asked, {"message": said})
+        if (found := speaker.said_by(answers)) is None:
+            return None
+        who = None if found == speaker.NOT_SHOWN else found
+
+    async def chat(temperature: float) -> str:
+        response = await sarvam.chat.completions(
+            model=MODEL,
+            reasoning_effort=None,  # off. /v1 refuses "none"
+            temperature=temperature,
+            max_tokens=600,
+            messages=[
+                {"role": "system", "content": speaker.prompt(source, target, who)},
+                {"role": "user", "content": numbers.in_digits(said, source)},
+            ],
+        )
+        return response.choices[0].message.content or ""
+
+    first, second = TEMPERATURES
+    # Only 105B can be asked for words that show neither.
+    tries = (
+        (lambda: _translator(sarvam, source, target, said, who), lambda: chat(first))
+        if who
+        else (lambda: chat(first), lambda: chat(second))
+    )
+    only_the_form = False
+    for ask in tries:
+        try:
+            given = await asyncio.wait_for(ask(), MODEL_SECONDS)
+        except (ApiError, httpx.HTTPError, TimeoutError) as error:
+            logger.warning("translation failed (%s)", type(error).__name__)
+            continue
+        text = clean(numbers.without_added_part(said, clean(given), source, target))
+        questions = translation.same_questions(1) | speaker.question("translated_1", target)
+        state = {"original_1": said, "translated_1": text}
+        answers = await prism.ask_safely(CHECK_SECONDS, sarvam, questions, state) or {}
+        says_the_same = translation.is_good(
+            said, text, target, answers.get("line_1"), own_words=True
+        ) and numbers.survive(said, text, source, target)
+        right_form = not speaker.gives_two_forms(said, given) and speaker.fits(
+            text, target, who, answers
+        )
+        if says_the_same and right_form:
+            return Spoken(text, who)
+        only_the_form |= says_the_same and speaker.form_is_wrong(given, text, target, who, answers)
+        logger.warning("a translated message didn't pass its checks")
+    if who is None and only_the_form:
+        raise WhoSpeaks
+    return None
+
+
+async def is_english(sarvam: AsyncSarvamAI, text: str) -> bool:
+    """Whether text in Latin letters may be taken for English. False if Prism didn't answer."""
+    answers = await prism.ask_safely(CHECK_SECONDS, sarvam, speaker.IS_ENGLISH, {"message": text})
+    return speaker.is_english(answers)
 
 
 async def _means_the_same(sarvam: AsyncSarvamAI, said: str, text: str) -> bool:

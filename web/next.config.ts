@@ -1,9 +1,26 @@
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { builtFrom } from "./lib/version.ts";
 
 const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
 
+/** Vercel's servers may have no git there. Then the version is the day. */
+function commit() {
+  if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA;
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 const nextConfig: NextConfig = {
+  // Shown in Settings, so that someone can say which version they mean.
+  env: { WEB_VERSION: builtFrom(commit(), new Date()) },
   async rewrites() {
     // Without a space there is nothing to show at these addresses but the landing page. The
     // cookie only picks the page: the API decides what anyone may see. On your own computer you

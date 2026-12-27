@@ -46,7 +46,7 @@ export function SendLink({ message, language, link, note, onSent }: Props) {
   return (
     <>
       <details>
-        <summary className="cursor-pointer text-lg font-semibold">{t.read}</summary>
+        <summary className="cursor-pointer py-2.5 text-lg font-semibold">{t.read}</summary>
         <p lang={htmlLang(language)} className="mt-3 border-l-4 border-accent py-1 pl-4 text-xl wrap-anywhere">
           {text}
         </p>

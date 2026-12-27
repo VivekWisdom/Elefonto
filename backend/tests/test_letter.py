@@ -12,6 +12,7 @@ from elefonto.core.letter import Problem, Refused
 from elefonto.sarvam import letter as reader
 from elefonto.sarvam import prism
 
+from .fake_sarvam import as_105b_takes_it
 from .test_api import client, database  # noqa: F401
 
 READ = "/api/people/1/letters/read"
@@ -252,7 +253,9 @@ def test_allowing_touches_only_that_persons_thing(monkeypatch):
     asyncio.run(store.let_ai(4, 7, None))
     where = {"id": "eq.7", "person_id": "eq.4"}
     assert sent == [
-        ("PATCH", "moments", {"params": where, "json": {"for_jumbo": None, "told_at": None}})
+        ("PATCH", "moments", {"params": where, "json": {"for_jumbo": None, "told_at": None}}),
+        # What was made while the AI knew it. Only that person's.
+        ("DELETE", "asks", {"params": {"person_id": "eq.4", "used_at": "is.null"}}),
     ]
 
 
@@ -283,7 +286,8 @@ class Writes:
     def __init__(self, answer):
         self.answer, self.chat = answer, self
 
-    async def completions(self, **_request):
+    async def completions(self, **request):
+        as_105b_takes_it(request)
         if isinstance(self.answer, Exception):
             raise self.answer
         return Made(choices=[Made(message=Made(content=self.answer))])

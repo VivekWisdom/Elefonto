@@ -1,12 +1,26 @@
 # Progress
 
-**Now:** M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. Building stops at the end of 27 December. 28 December is for the demo video, final checks and submission text.
+**Now:** M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. From 12 PM on 29 December only bugs are fixed.
 
 **Working, for the user's own phone only:** M15, a number that the AI answers, and M20 on Android.
 
-**Built but not in use:** messages in your own voice, and the phone line for everyone (M32) are switched off. The new Android app (0.2.0) is built and can be installed. The user tried it on 26 December and was satisfied; which steps of the list in `mobile/README.md` were covered isn't written down.
+**Built on 27 December, not online yet:** everything under "The open milestones, finished" below.
+
+**Built but not in use:** messages in your own voice, questions made from recaps, the alert and Join during a phone call, and the phone line for more accounts (M32) are switched off. The Android app 0.3.0 can be installed. The user tried the app on 26 and 27 December and was satisfied; which steps of the list in `mobile/README.md` were covered isn't written down. 0.4.0 is in the code, not built.
 
 ## 27 December
+- **The open milestones, finished as far as they can be without real phones. Not online yet.** The database change (`20261228090000`) has to go online before the code.
+  - **Phone line:** an alert when someone on the list is on the phone, a page that shows it, and Join. The shared number and the AI ringing ordinary phones are only for the owner and accounts that the owner names by email. Tested on made-up data; the lookup of accounts also on a real local database. Never tried: a real alert, Join and a transfer at Sarvam. If Sarvam's transcript includes the talk after a transfer, Join must stay off. What to do at Sarvam is in `voice-agents/join.md`, the tests on real phones in `docs/phone-line-tests.md`.
+  - **Accounts:** name and email from Google are kept until the user deletes everything. The owner's page names accounts for the phone line and shows feedback. Settings has the version and a box for feedback. The phone app's own version shows only from 0.4.0. Not tried: a real sign-in with this code.
+  - **Contacts:** a contact file is read in the browser, and after adding someone the user can open WhatsApp with an invite. Not tried: a file from a real iPhone, WhatsApp on a phone.
+  - **Messages in the user's own voice** no longer guess who speaks. Live, ten sentences in each of Hindi, Marathi, Gujarati and Punjabi: 79 of 80 right and 1 refused when the user had chosen man or woman, none wrong. When they hadn't, 6 of 40 were said neutrally and in 34 the app asks. Word lists judged this, not a fluent speaker, and nobody has heard one in a copied voice.
+  - **Questions from recaps**, written by Sarvam 105B, and a **club** as a third kind of circle. Live, 26 made-up people in 11 languages: 29 questions shown, 20 dropped, none about a trap (illness, money, a death, a quarrel, a secret). A few translations are clumsy.
+  - **Landing page:** the story leads, with half the other words, a section on the phone line, and an example in 11 languages beside English. /privacy and /terms match the new code. hello@elefonto.com forwards to the maker; a test mail arrived.
+  - **Circles in place of People,** and main screens that say less: people first, then each group with its week. Old links still work. Seen with made-up people at 360×740 in 11 languages, not on a phone or with a screen reader.
+  - **The Android build failed three times at Expo,** because Maven Central refused requests for two libraries it doesn't even have. The build no longer asks there.
+  - **Checks on GitHub** for every push and pull request. They have not run there yet. `assetlinks.json` for the Android app needs the site to go online.
+  - **Measured live, with made-up voices:** calls with noise behind the caller, 14 of 14 in Hindi (7 like a fan, 7 like a busy room) and 5 of 5 in Tamil. After the 112 line the AI left and the user joined, 7 of 7. Numbers read aloud, 55 of 55 in 11 languages. Recaps in the eight newest languages, 69 of 72 clean and nothing private let through; the three misses left harmless news out.
+  - The new texts in ten languages were written by hand, and no fluent speaker has read them.
 - **A copied voice is safer. Online since 27 December.** Before, nobody compared the consent sentence with the voice that was copied. Now there is one recording instead of two: the user ticks the box and reads a short text that says it is their own voice and that they agree, with three new words at the end each time. The copy is made from that recording only, so the voice that is copied is the voice that agrees. Something else in the recording, an old recording or half the text is refused.
   - Whoever got a call can press "Report a copied voice" when it is over, for a week, with the same link. The copy is deleted at once, here and at Sarvam, and the owner of the app is told. The real owner of a voice reads the text again. After three calls that were reported, the account can't copy a voice any more.
   - Measured with stock voices in 11 languages: 11 of 11 real readings accepted; another voice in front and an old recording refused, 22 of 22.
@@ -21,7 +35,7 @@
 - **Notifications that still said Jumbo.** A browser keeps the script it got when notifications were turned on, so the one browser signed up at the first address showed the old words. The script now fetches itself again with each notification. A browser with the old script gets the new one when that address is opened, or with a notification more than a day after its last look. The user has to turn notifications on again at elefonto.com.
 - **The first address, on vercel.app, is gone,** at Vercel and in Supabase's sign-in list, together with the one browser signed up there. Links sent from it and the phone app before 0.3.0 no longer work.
 - **The user tried the new phone app and the phone line** on 27 December: signed in, and rang the number. No details written down.
-- **Before the public can use it** (read from the code, nothing measured): LiveKit's and Sarvam's plans are sized for a demo; the terms are a draft that no lawyer has read, and there is no contact; Sarvam keeps sound and words without an end date; an alert reaches nobody if notifications are off; the Android build isn't one for the Play Store, which comes later; and no tests run by themselves on GitHub.
+- **Before the public can use it** (read from the code, nothing measured): LiveKit's and Sarvam's plans are sized for a demo; the terms are a draft that no lawyer has read, Sarvam keeps sound and words without an end date; an alert reaches nobody if notifications are off; the Android build isn't one for the Play Store, which comes later. A contact address and tests on GitHub are built, see above.
 - **New name and logo: online since 27 December, on the website, the call worker and the phone line.** The app and the AI in it are both called Elefonto. The name has a red thread from the first o to the last. The elephant is new too: its amber trunk is part of it and holds a phone receiver. The code, the repo and the projects at LiveKit, Supabase and Google have the new name as well. Google sign-in is open to everyone, no longer for test users only. One call with made-up people went through the new worker, in Hindi: it called itself Elefonto, said it is an AI, refused medical advice and passed every check. Google has verified the name and logo for its sign-in screen. Not proven: a call between real people and a real Google sign-in since then, and the new Android app (0.3.0) on a phone. A machine check heard the name well in 10 languages, and Marathi got another spelling. Nobody has listened to it.
   - **The film is made again, with the new name and logo, and is online on the landing page.** 95 seconds, 3.6 MB. It opens with a week in which the call never happens, then shows setup, two real practice calls in Hindi and the recap, all on the screens of today. Stock voices and made-up names. Making it took three practice calls, four new spoken lines and a few short checks of the sound. One call was filmed twice: the recap had mixed what Mammi said with a sample note about pickle. Not proven: nobody has listened to it, only machine checks of the timing and the words.
   - `https://www.elefonto.com` is the main address, kept as `site` in `app.config.json`. Links people send keep the address they are on. The Android app from 0.3.0 opens the main address: a phone paired before goes on ringing, but its owner has to sign in again, and a space that was never kept with Google stays behind at the old address. Not built yet, and never tried on a phone.
@@ -40,10 +54,10 @@
 - **M30, steps 1 and 2, are online for calls in the app.** The alert goes out during a phone call, and one press joins someone who is still on the line. Not proven:
   - The agent at Sarvam has the tool since 26 December (version 5, on the number). In text chats it called it in 2 of 2 emergencies, after "call 112", and once each. On one real call from a phone the alert was sent about 17 seconds before the call ended, and only once: the call's ID is the same during and after it. Not tried by voice in other languages.
   - The live call worker can now ring an Android phone for help (`FCM_SERVICE_ACCOUNT`). It hasn't rung one yet.
-  - The open line was tested with a stand-in for the room, not in a real call between two browsers.
+  - The open line worked on 27 December in 7 real calls with made-up voices, between two programs, not two browsers.
   - The new texts in ten Indian languages need a fluent reader.
 - **M33 is online:** the owner's page of counts, alerts when something breaks, a second try at a recap, a stop that can't be lost, and recap conversations in eight more languages. Not proven:
-  - No recap or spoken number was scored, because that costs credits. `scripts/eval_spoken_numbers.py` ran only with pretend answers.
+  - Recaps in the eight newest languages and spoken numbers were scored on 27 December, see above. Recaps in Hindi, English and Bengali were not scored again.
   - No alert to the owner has reached a real browser.
 - **M27 is online, in part:** messages in your own voice (switched off), a week plan for family and friends, and the memory card. Not proven:
   - The voice has not spoken a message, and the planning agent works at Sarvam since 26 December but found no better plan than our own code, so it stays off. It has a new job since 27 December, see above.
@@ -161,12 +175,12 @@
 - Translated recaps (`scripts/eval_translation.py`, ten languages): 159 of 160 lines passed the check, in under a second for each recap. Of 44 wrong translations written on purpose, 43 are caught. The checks were tuned on these same lines. Three live calls, with the user reading another language, passed.
 
 ## Known gaps
-- A message in the user's voice that is translated can get the wrong gender: "I will come" became the form a woman uses. They see it only if they read that language. Settle this before `OWN_VOICE_MESSAGES` is switched on.
+- A message in the user's own voice has never been heard by a person. Hear one before `OWN_VOICE_MESSAGES` is switched on.
 - A reminder doesn't ring by itself. The user can add it to their phone's calendar, which does. That was checked as a file, not yet on a phone.
 - "This month" knows the days two people talked only from now on.
 - Signing in on a device that has another trial space opens the kept one. The trial one ends by itself, and nobody is told. A kept space has no end date, even when nobody uses it.
 - A translated note can still be slightly off: "went to the temple" in the form for a man, or "you are proud" for "is proud of you". No fluent speaker has checked them.
-- Not tried yet with real people, noisy rooms or strong accents. Neither the 10-minute limit nor the visitors' 5-minute one has been run live.
+- Not tried yet with many real people, in real noisy rooms or with strong accents. Neither the 10-minute limit nor the visitors' 5-minute one has been run live.
 - A roundabout request such as "why tell anyone how I seem?" does not turn off the mood note. A direct one does. The user can also turn it off on the person's page.
 - If someone says fewer than 12 words, the recap keeps only direct messages, because the model makes up news from less.
 - A private thing is not saved, so the AI forgets it too.
@@ -177,12 +191,11 @@
 - An emergency shows on `/ring` and on Today, and as a notification if the user switched those on. Otherwise nobody is alerted. From the phone number, the alert goes out during the call since 26 December, seen on one real call.
 - The shared phone number, "Only my people" and the AI ringing ordinary phones (M32) are built but switched off, and not on the agent at Sarvam. Nothing about them was tried on a real call. Not known: whether the greeting reads its sentence from a variable well, whether the caller's choice arrives as a digit, and whether India's rules cover calls to one's own family.
 - Without signing in, a space belongs to one browser's cookie, so clearing cookies loses it.
-- One person can open several spaces. The limits shared by all visitors still hold, but one person could use them up for the day.
-- The daily clean-up works when called, but hasn't been seen running on its schedule yet.
+- One person can open several spaces, but one internet connection gets at most a quarter of what all visitors share in a day.
 - A real person's phone doesn't ring. The user has to send them the call link, which works for an hour, and keep the page open to join.
 - The nine languages besides Hindi and English were checked by fluent speakers, says the user on 27 December. Texts added since then were not.
 - A story such as "I told him not to keep phoning" is sometimes taken for "stop calling me", mostly in Bengali and the newest languages. On our own calls that blocks later calls. On the phone line it only pauses them.
-- The AI's memory and scope have their own test set only in Hindi, English and Bengali. The recaps now have one in all 11, but it hasn't been run in the other eight.
+- The AI's memory and scope have their own test set only in Hindi, English and Bengali. The recaps have one in all 11, run in the other eight on 27 December (one try each).
 - Deleting a real person and adding them again clears their "stop calling me", unless their phone number was saved both times.
-- Nothing checks that a new recording is the user's own voice. They only tick a box and say so.
+- We can't prove that a voice is the user's. They read a new text aloud and the copy is made only from that, but nothing checks who is speaking.
 - Sarvam limits requests per minute. Several calls at once can slow the checks down.

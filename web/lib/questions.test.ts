@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { questionFor } from "./questions.ts";
+import { moved, questionFor, questionNow } from "./questions.ts";
 import { en } from "./words/en.ts";
 
 const nani = { id: 3, relation: "grandmother", is_adult: true };
@@ -31,4 +31,41 @@ test("no question touches health, money or someone who has died", () => {
     questions.join(" "),
     /health|\bill\b|sick|doctor|medicine|pain|money|salary|earn|loan|cost|died|death|miss\b|late /i,
   );
+});
+
+const day = "2026-12-27";
+const own = { id: 7, question: "How is the tulsi you planted?" };
+const now = (asked: Parameters<typeof moved>[0], ready: typeof own | null) =>
+  questionNow(asked, ready, nani, day, en);
+const start = { step: 0, guess: "" };
+
+test("the one from a recap comes first, and then every fixed one", () => {
+  assert.deepEqual(now(start, own), { question: own.question, own });
+  let asked = start;
+  const next = [];
+  for (let press = 0; press < 8; press++) {
+    asked = moved(asked, own, { step: asked.step + 1 });
+    assert.equal(now(asked, own).own, null);
+    next.push(now(asked, own).question);
+  }
+  assert.equal(next[0], questionFor(nani, day, 0, en));
+  assert.deepEqual(new Set(next), new Set(Object.values(en.question.family)));
+});
+
+test("without one, the fixed question is there as before", () => {
+  assert.deepEqual(now(start, null), { question: questionFor(nani, day, 0, en), own: null });
+  assert.equal(now({ ...start, step: 3 }, null).question, questionFor(nani, day, 3, en));
+});
+
+test("one that comes late doesn't take the place of what the user began with", () => {
+  assert.equal(now(start, own).question, own.question); // nothing had been touched
+  for (const asked of [
+    moved(start, null, { guess: "Lag Ja Gale" }),
+    moved(start, null, { step: 1 }),
+    moved(start, null), // the call has begun
+  ]) {
+    assert.deepEqual(now(asked, own), now(asked, null));
+  }
+  // A guess about the one from a recap keeps that one.
+  assert.equal(now(moved(start, own, { guess: "Green" }), own).question, own.question);
 });

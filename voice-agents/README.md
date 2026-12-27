@@ -6,9 +6,9 @@ Nothing else in the app depends on this folder. Without the settings below, the 
 
 ## How a call flows
 
-1. The agent asks `POST /api/line/start` who is calling. The answer is only `mode` (`chat` or `message`) and the user's first name.
+1. The agent asks `POST /api/line/start` who is calling. The answer is only `mode` (`chat` or `message`) and the user's first name. With `LINE_ALERTS=1` the user is then told that someone on their list is on the phone.
 2. It says the [greeting](greeting.md) and follows the [instructions](instructions.md).
-3. If someone describes an emergency, the agent first says to call 112, and then calls `POST /api/line/help`. The user is alerted at once. **Built, but the agent online doesn't have it yet:** see below.
+3. If someone describes an emergency, the agent first says to call 112, and then calls `POST /api/line/help`. The user is alerted at once. The live agent has this since version 5: see "The alert during a call".
 4. When the call ends, Sarvam posts it, signed, to `POST /api/line/done`. `phone_line.py` checks every reply for a stop or an emergency, writes the recap and drops the transcript. If the alert in step 3 never came, or reached nobody, it is sent now.
 
 ## Settings of the agent
@@ -60,12 +60,24 @@ If Sarvam's assistant writes the tool instead, check the body afterwards: an ext
 
 - [shared-line.md](shared-line.md): "Only my people", and one number for everyone.
 - [ring-out.md](ring-out.md): Elefonto rings an ordinary phone when the user presses for it.
+- [join.md](join.md): the user presses a button during the call, and the agent puts the caller through.
 
 ## Settings of our server
 
 In `.env` and on Vercel, never here: `LINE_USER_ID` (whose line it is), `LINE_HOOK_SECRET` (the agent's bearer token), `LINE_WEBHOOK_SECRET` (shown once by Sarvam when the webhook is saved) and `PHONE_KEY_SECRET` (turns numbers into keys; changing it forgets every saved number). Each secret needs at least 24 characters.
 
+These two are off unless they are `1`:
+
+| Setting | What it does |
+|---|---|
+| `LINE_ALERTS` | When someone on the user's list rings, the user is told at once, and `/live` shows the call. The agent needs no change. First push the migration `20261228090000_accounts_live_line_club.sql` |
+| `LINE_JOINS` | The button on `/live` that puts the caller through. Needs `LINE_ALERTS` and an agent with [join.md](join.md). Only on the owner's own line |
+
+The shared number and the AI ringing an ordinary phone work only for the owner and for accounts that the owner named (`users.phone_access`). Everyone else sees nothing of them, and no caller is ever matched to them.
+
 ## Not proven yet
+
+What only the owner can test, with real phones: [docs/phone-line-tests.md](../docs/phone-line-tests.md).
 
 - Whether the agent calls `alert_someone` every time, in each language. In text chats it did in 2 of 2 emergencies (one written in English, one in Hindi), after the words "call 112", and our server answered in about 0.1 seconds. On one real call it did too. The check after the call covers a miss.
 - Whether a caller's own number survives call forwarding with every operator. It did in the one test, on 26 December.

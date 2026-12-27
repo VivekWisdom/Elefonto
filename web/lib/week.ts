@@ -1,9 +1,10 @@
+import type { Person } from "./people.ts";
 import type { Usual } from "./times.ts";
-import { clockText, dateText } from "./times.ts";
+import { clockText, dateText, NO_TIMES, problemWith } from "./times.ts";
 import type { Words } from "./words";
 
 export type Caller = { key?: string; name: string; timezone: string; free: Usual };
-export type Kind = "family" | "friends";
+export type Kind = "family" | "friends" | "club";
 export type Circle = {
   id: number;
   kind: Kind;
@@ -11,8 +12,10 @@ export type Circle = {
   /** The user's own free times. */
   free: Usual;
   callers: Caller[];
-  /** Only for friends. For a family it is everyone. */
+  /** For a family it is everyone, so this is empty. */
   people: number[];
+  /** Only for a club: its training and match times, on the user's clock. No calls then. */
+  busy: Usual;
 };
 export type Part = "morning" | "afternoon" | "evening";
 /** No time, on these days or until one. Or a person would like a part of the day, or a caller
@@ -58,6 +61,53 @@ export const YOU = "you";
 /** As in core/week.py. */
 export const MOST_CALLERS = 5;
 export const MOST_FRIENDS = 8;
+export const MOST_BUSY = 10;
+
+export function kindName(kind: Kind, words: Words) {
+  return kind === "club" ? words.circles.club : words.family[kind];
+}
+
+/** What to put right in a club's times, or null. One may go on past midnight. */
+export function problemWithBusy(busy: Usual, { times: t }: Words) {
+  if (busy.some(({ days }) => !days.length)) return t.noDays;
+  if (busy.some(({ from, to }) => !from || !to)) return t.noClock;
+  return busy.some(({ from, to }) => from === to) ? t.wrongOrder : null;
+}
+
+/** The first time to put right in a circle, and whose it is, so that the form can show it. */
+export function problemInCircle(
+  { busy, free, callers }: Pick<Circle, "busy" | "free" | "callers">,
+  words: Words,
+) {
+  const inFree = (usual: Usual) => problemWith({ ...NO_TIMES, usual }, words, true);
+  const found = [
+    { where: "busy", text: problemWithBusy(busy, words) },
+    { where: "mine", text: inFree(free) },
+    { where: "callers", text: inFree(callers.flatMap((one) => one.free)) },
+  ] as const;
+  for (const { where, text } of found) if (text) return { where, text };
+  return null;
+}
+
+/** Whether a plan passes over someone, because they are under 18 or haven't said yes to calls. */
+export function someoneIsSkipped({ kind, people: chosen }: Circle, people: Person[]) {
+  return people.some(
+    (one) =>
+      (kind === "family" ? !one.is_practice : chosen.includes(one.id)) &&
+      !one.stopped &&
+      !(one.is_adult && one.consent_at),
+  );
+}
+
+/** The user's first call to each person: only there a question made from a recap may show. By the
+ * number of the line. */
+export function ownCalls({ lines }: Plan) {
+  const mine = new Map<number, number>();
+  lines.forEach(({ caller, person_id }, at) => {
+    if (caller === YOU && !mine.has(person_id)) mine.set(person_id, at);
+  });
+  return new Set(mine.values());
+}
 
 /** Every question of the fixed list, by its name. No name is in both lists: a test checks it. */
 export function questions({ question: t }: Words): Record<string, string> {
@@ -101,7 +151,8 @@ export function whenOf(
   return `${day}, ${clockText(time, words)}${there || ""}`;
 }
 
-/** The plan as the user sends it. Nobody in it is "you" there, so the user's name is used. */
+/** The plan as the user sends it. Nobody in it is "you" there, so the user's name is used. It knows
+ * only the fixed questions, by their names: one made from a recap can't get in. */
 export function planText(plan: Plan, words: Words) {
   const t = words.family;
   const asks = questions(words);

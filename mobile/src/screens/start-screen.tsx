@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, StyleSheet, TextInput } from "react-native";
 import { codeIn } from "../logic/links";
 import { Logo } from "../logo";
-import { Button, color, Notice, Screen, Title, useWords } from "../ui";
+import { Button, color, Line, Notice, Screen, Title, useWords } from "../ui";
 
 /**
  * Before anyone is connected: an account with the website's screens, or a link from someone else.
@@ -50,6 +50,7 @@ export function StartScreen({
       >
         <Logo state="calm" />
         <Title>{Constants.expoConfig?.name ?? ""}</Title>
+        <Line quiet>{Constants.expoConfig?.version ?? ""}</Line>
       </Screen>
     );
   }

@@ -3,7 +3,7 @@
 import hmac
 import os
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID, uuid4
 
@@ -47,6 +47,10 @@ class User:
     voice_reports: int = 0  # how often someone said that the voice was copied without permission
     voice_reported_at: str | None = None
     network: str | None = None  # where a visitor opened it: `limits.network_of`, never an address
+    speaks_as: str | None = None  # "man" or "woman", for messages in their voice. None: not said
+    phone_access: bool = False  # the owner of the app lets this account use the phone line
+    # Of the Google account. Only for the user's own screens, and never in a log.
+    email: str | None = field(default=None, repr=False)
 
     @property
     def is_visitor(self) -> bool:
@@ -94,6 +98,9 @@ def _user(row: dict) -> User:
         row["voice_reports"],
         row["voice_reported_at"],
         row["network"],
+        row["speaks_as"],
+        row["phone_access"],
+        row["email"],
     )
 
 
@@ -134,7 +141,7 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
 
 USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
-    "voice_reports,voice_reported_at,network,voices(*)"
+    "voice_reports,voice_reported_at,network,speaks_as,phone_access,email,voices(*)"
 )
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
 
@@ -815,6 +822,15 @@ async def let_ai(person_id: int, moment_id: int, text: str | None) -> None:
     """What the AI may bring up from it, or None for nothing. Told before or not, it is new again."""
     params = {"id": f"eq.{moment_id}", "person_id": f"eq.{person_id}"}
     await _send("PATCH", "moments", params=params, json={"for_jumbo": text, "told_at": None})
+    await forget_asks(person_id)
+
+
+async def forget_asks(person_id: int, *, used: bool = False) -> None:
+    """The questions made from what the user kept, as one must not outlive the permission. Which one
+    came from which line isn't known, so all go. `used` ones too, but never the marks that a call had
+    its turn (`stores/asks.py`)."""
+    which = {"english": "neq.-"} if used else {"used_at": "is.null"}
+    await _send("DELETE", "asks", params={"person_id": f"eq.{person_id}"} | which)
 
 
 async def told(person_id: int, moment_ids: Sequence[int]) -> None:
@@ -844,10 +860,12 @@ async def keep_moment(person_id: int, text: str, is_letter: bool) -> None:
 
 
 async def forget_moment(person_id: int, moment_id: int) -> None:
-    """The title of their month goes too, because it may be about this line."""
+    """The title of their month goes too, because it may be about this line. So may a question, also
+    a used one: those are sent again, to never ask the same twice."""
     params = {"id": f"eq.{moment_id}", "person_id": f"eq.{person_id}"}
     await _send("DELETE", "moments", params=params)
     await _send("DELETE", "months", params={"person_id": f"eq.{person_id}"})
+    await forget_asks(person_id, used=True)
 
 
 async def talks_of(person_id: int) -> list[datetime]:

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, limitReached } from "@/lib/api";
+import type { OwnQuestion } from "@/lib/questions";
 import { card, field, hint, label, quiet, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
 
@@ -10,8 +11,29 @@ const LONGEST_GUESS = 120;
 
 const big = "text-2xl font-semibold text-balance";
 
+/** One that was made from the user's recaps, if there is one ready. Any failure means there is none:
+ * then the page shows a fixed one. `justLook` never starts making one: a page about many people
+ * would use up the day's few. */
+export function useOwnQuestion(personId: number | null, justLook = false) {
+  const [found, setFound] = useState<{ personId: number; own: OwnQuestion | null } | null>(null);
+  useEffect(() => {
+    if (personId === null) return;
+    let active = true;
+    api<OwnQuestion | null>(`/api/people/${personId}/ask${justLook ? "?just_look=true" : ""}`).then(
+      (own) => active && setFound({ personId, own }),
+      () => null,
+    );
+    return () => {
+      active = false;
+    };
+  }, [personId, justLook]);
+  return found && found.personId === personId ? found.own : null;
+}
+
 type AskProps = {
   question: string;
+  /** A model wrote it, so the page says so. */
+  byAi: boolean;
   guess: string;
   onGuess: (guess: string) => void;
   onAnother: () => void;
@@ -19,11 +41,14 @@ type AskProps = {
 };
 
 /** Before a call. The guess stays on this page: it is never sent or saved. */
-export function AskThem({ question, guess, onGuess, onAnother, onSkip }: AskProps) {
+export function AskThem({ question, byAi, guess, onGuess, onAnother, onSkip }: AskProps) {
   const t = useWords().question;
   return (
     <section className={`${card} flex flex-col gap-3`}>
-      <p className={big}>{question}</p>
+      <div className="flex flex-col gap-1">
+        <p className={big}>{question}</p>
+        {byAi && <p className={hint}>{t.byAi}</p>}
+      </div>
       <label className="flex flex-col gap-2">
         <span className={label}>{t.guess}</span>
         <input
@@ -34,7 +59,8 @@ export function AskThem({ question, guess, onGuess, onAnother, onSkip }: AskProp
           onChange={(event) => onGuess(event.target.value)}
         />
       </label>
-      <p className={hint}>{t.onlyYou}</p>
+      {/* The line about the AI says so already. */}
+      {!byAi && <p className={hint}>{t.onlyYou}</p>}
       <button type="button" onClick={onAnother} className={quiet}>
         {t.another}
       </button>

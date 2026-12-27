@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
+import { Chevron } from "@/components/chevron";
 import { Fold } from "@/components/fold";
+import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { Marked } from "@/components/marked";
 import { KeepMoment } from "@/components/keep-moment";
-import { AskThem, TheirAnswer } from "@/components/one-question";
+import { AskThem, TheirAnswer, useOwnQuestion } from "@/components/one-question";
 import { OurTime } from "@/components/our-time";
 import { useWords } from "@/components/screens";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
@@ -20,7 +22,7 @@ import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang, langOf } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { type Me, openingFor, type Person, type Refusal, type Style } from "@/lib/people";
-import { questionFor } from "@/lib/questions";
+import { type Asked, moved, questionNow } from "@/lib/questions";
 import { messageWithLink } from "@/lib/to-them";
 import { clockIn, dateIn, dayIn, ownZone, sameClock, slotIn } from "@/lib/times";
 import { chip, danger, hint, primary, quiet, secondary } from "@/lib/ui";
@@ -161,7 +163,7 @@ export function RingScreen({
   const [refused, setRefused] = useState<Refusal | null>(null);
   const [confirming, setConfirming] = useState(false);
   // The question for this call, or null once it is skipped. In setup there is enough to do.
-  const [asked, setAsked] = useState(inSetup ? null : { step: 0, guess: "" });
+  const [asked, setAsked] = useState<Asked | null>(inSetup ? null : { step: 0, guess: "" });
   const [today] = useState(() => dateIn(ownZone()));
   const practice = usePracticeLanguage(person, () => {
     setRefused(null); // the last one may have been switched off
@@ -180,6 +182,11 @@ export function RingScreen({
   useEffect(() => {
     if (direct) router.replace(direct);
   }, [direct, router]);
+
+  const asks = !inSetup && !direct && person && !person.is_practice;
+  const ready = useOwnQuestion(asks ? person.id : null);
+  const { question = null, own = null } =
+    asked && person ? questionNow(asked, ready, person, today, words) : {};
 
   useEffect(() => {
     if (!call || done) return;
@@ -263,6 +270,7 @@ export function RingScreen({
       setCopied(false);
       setSent(false);
       setRangOut(false);
+      setAsked((now) => now && moved(now, ready)); // it stays for the whole call
       setCall(made);
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 409) {
@@ -316,6 +324,9 @@ export function RingScreen({
       });
       if (!response.ok) throw new Error("the answer was not accepted");
       if (!join) return;
+      if (own && person && status.state !== "help") {
+        void api(`/api/people/${person.id}/ask/${own.id}/used`, { method: "POST" }).catch(() => null);
+      }
       roomRef.current = await joinCall(await response.json(), {
         onAi: setAiHere,
         // The room still says "Join?" for a moment, and later that they stopped or need help.
@@ -392,11 +403,29 @@ export function RingScreen({
         : aiHere
           ? t.aiLeaving
           : t.aiLeft;
-  const question = asked && questionFor(person, today, asked.step, words);
   const link = call ? new URL(`/call?in=${call.language}#${call.id}`, window.location.href).href : "";
 
+  const ringThem = (
+    <button
+      type="button"
+      onClick={() => ring()}
+      disabled={busy || practice.saving}
+      className={primary}
+    >
+      {!person.is_practice
+        ? call
+          ? t.makeNewLink
+          : t.makeLink
+        : status.outcome === "companion"
+          ? t.callNow
+          : call
+            ? t.ringAgain
+            : t.ring}
+    </button>
+  );
+
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 px-6 py-14">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 px-6 py-8">
       <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
         {call && !confirming && !cannot && !urgent && (
           <LogoMark
@@ -433,7 +462,7 @@ export function RingScreen({
       {call && ended && status.outcome === "companion" && (
         <RecapView key={call.id} callId={call.id} hostKey={call.host_key} person={call.person} />
       )}
-      {call && ended && status.outcome === "connected" && question && (
+      {call && ended && status.outcome === "connected" && asked && question && (
         <TheirAnswer
           key={`answer-${call.id}`}
           person={person}
@@ -454,24 +483,30 @@ export function RingScreen({
       {!call && !cannot && !person.is_practice && person.suits_now === null && (
         <p className="text-xl">{t.timesUnknown}</p>
       )}
-      {(!call || ended) && person.is_practice && !person.stopped && me && (
+      {/* In setup it was chosen on the page before. */}
+      {(call ? ended : !inSetup) && person.is_practice && !person.stopped && me && (
         <PracticeLanguage practice={practice} offered={me.call_languages} disabled={busy} />
-      )}
-      {!call && !cannot && !confirming && me && !style && (
-        <p className="text-xl">
-          <Marked text={t.aiVoice}>
-            {(record) => (
-              <Link href="/voice" className="font-semibold underline underline-offset-4">
-                {record}
-              </Link>
-            )}
-          </Marked>
-        </p>
       )}
 
       {/* Who, and one button. How to open and what to ask are a tap away. */}
-      {!call && !cannot && !confirming && (opening || question) && (
+      {!call && !cannot && !confirming && me && (
         <div>
+          {!style && (
+            <Link
+              href="/voice"
+              className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-xl font-semibold">{t.howToOpen}</span>
+                <span className={`block ${hint}`}>
+                  <Marked text={t.aiVoice}>{(record) => record}</Marked>
+                </span>
+              </span>
+              <span className="text-muted">
+                <Chevron />
+              </span>
+            </Link>
+          )}
           {opening && (
             <Fold
               title={
@@ -503,13 +538,14 @@ export function RingScreen({
               </fieldset>
             </Fold>
           )}
-          {question && (
+          {asked && question && (
             <Fold title={words.question.ask}>
               <AskThem
                 question={question}
+                byAi={Boolean(own)}
                 guess={asked.guess}
-                onGuess={(guess) => setAsked({ ...asked, guess })}
-                onAnother={() => setAsked({ step: asked.step + 1, guess: "" })}
+                onGuess={(guess) => setAsked(moved(asked, ready, { guess }))}
+                onAnother={() => setAsked(moved(asked, ready, { step: asked.step + 1, guess: "" }))}
                 onSkip={() => setAsked(null)}
               />
             </Fold>
@@ -517,28 +553,12 @@ export function RingScreen({
         </div>
       )}
 
+      {!call && !cannot && !confirming && <Foot>{ringThem}</Foot>}
       <div className="flex flex-col gap-3">
+        {call && ended && !cannot && !confirming && ringThem}
         {confirming && !cannot && (
           <button type="button" onClick={() => ring(true)} disabled={busy} className={secondary}>
             {t.confirm}
-          </button>
-        )}
-        {(!call || ended) && !cannot && !confirming && (
-          <button
-            type="button"
-            onClick={() => ring()}
-            disabled={busy || practice.saving}
-            className={primary}
-          >
-            {!person.is_practice
-              ? call
-                ? t.makeNewLink
-                : t.makeLink
-              : status.outcome === "companion"
-                ? t.callNow
-                : call
-                  ? t.ringAgain
-                  : t.ring}
           </button>
         )}
         {ringing && status.state === "waiting" && (
@@ -557,8 +577,7 @@ export function RingScreen({
         {call && status.state === "waiting" && person.is_practice && (
           <>
             <p className="text-lg text-muted">
-              {t.openTheirSideFirst} <AnswerHint person={name} language={call.language} />{" "}
-              {t.headphones}
+              <AnswerHint person={name} language={call.language} /> {t.headphones}
             </p>
             <a href={link} target="_blank" rel="noreferrer" className={secondary}>
               {t.openTheirSide}

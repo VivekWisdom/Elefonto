@@ -5,7 +5,7 @@ import { Chevron } from "@/components/chevron";
 import { useWords } from "@/components/screens";
 
 const arrow =
-  "flex size-11 items-center justify-center rounded-full disabled:opacity-30 focus-visible:outline-4 focus-visible:outline-foreground";
+  "flex size-12 items-center justify-center rounded-full disabled:opacity-30 focus-visible:outline-4 focus-visible:outline-foreground";
 
 type Props = {
   title: ReactNode;

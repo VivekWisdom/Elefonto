@@ -23,13 +23,18 @@ const card = "rounded-3xl bg-white px-4 py-3 shadow-sm shadow-foreground/10";
 const outline =
   "focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
-function Name({ id, name }: { id: number; name: string }) {
+/** Their picture, name and a line about them: all of it opens their page. */
+function Who({ id, name, children }: { id: number; name: string; children?: React.ReactNode }) {
   return (
     <Link
       href={`/people/${id}`}
-      className={`block truncate text-xl font-semibold underline-offset-4 hover:underline ${outline}`}
+      className={`flex min-h-12 min-w-min max-w-full flex-1 items-center gap-3 rounded-lg ${outline}`}
     >
-      {name}
+      <Avatar id={id} name={name} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xl font-semibold">{name}</span>
+        {children && <span className={`block ${hint}`}>{children}</span>}
+      </span>
     </Link>
   );
 }
@@ -41,7 +46,7 @@ function CallLink({ id, name }: { id: number; name: string }) {
     <Link
       href={`/ring?person=${id}`}
       aria-label={words.ring.call(name)}
-      className={`flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-accent px-4 text-lg font-semibold text-white ${outline}`}
+      className={`ml-auto flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-accent px-4 text-lg font-semibold text-white ${outline}`}
     >
       <svg viewBox="0 0 24 24" aria-hidden className="size-5 fill-none stroke-current stroke-2">
         <path
@@ -66,11 +71,9 @@ export function TalkedCard({ talk }: { talk: Talked }) {
   const words = useWords();
   return (
     <div className={`${card} flex items-center gap-3`}>
-      <Avatar id={talk.person_id} name={talk.name} />
-      <div className="min-w-0 flex-1">
-        <Name id={talk.person_id} name={talk.name} />
-        <p className={hint}>{words.calendar.talked}</p>
-      </div>
+      <Who id={talk.person_id} name={talk.name}>
+        {words.calendar.talked}
+      </Who>
       <span className="flex size-12 items-center justify-center rounded-full bg-accent/15 text-accent">
         <Tick />
       </span>
@@ -173,12 +176,10 @@ export function PlannedCard({ entry, isToday, onChange, onDone }: PlannedProps) 
 
   return (
     <div className={`${card} flex flex-col gap-1`}>
-      <div className="flex items-center gap-3">
-        <Avatar id={person_id} name={name} />
-        <div className="min-w-0 flex-1">
-          <Name id={person_id} name={name} />
-          <p className={hint}>{whenText(entry, words) ?? (reminder ? null : why)}</p>
-        </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Who id={person_id} name={name}>
+          {whenText(entry, words) ?? (reminder ? null : why)}
+        </Who>
         {isToday && <CallLink id={person_id} name={name} />}
       </div>
       {!reminder && time && <p className={hint}>{why}</p>}
@@ -225,13 +226,9 @@ export function Suggested({ entries, people, onChange }: SuggestedProps) {
             key={person_id}
             className={`${card} flex w-64 shrink-0 snap-start flex-col justify-between gap-3`}
           >
-            <div className="flex items-center gap-3">
-              <Avatar id={person_id} name={name} />
-              <div className="min-w-0 flex-1">
-                <Name id={person_id} name={name} />
-                <p className={hint}>{dayHeading(date, words)}</p>
-              </div>
-            </div>
+            <Who id={person_id} name={name}>
+              {dayHeading(date, words)}
+            </Who>
             {person && <p className="text-lg">{lastTalked(person.days_since, words)}</p>}
             <button
               type="button"

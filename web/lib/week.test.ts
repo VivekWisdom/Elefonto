@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changeText, type Line, type Plan, planText, questions } from "./week.ts";
+import {
+  changeText,
+  kindName,
+  type Line,
+  ownCalls,
+  type Plan,
+  planText,
+  problemWithBusy,
+  questions,
+} from "./week.ts";
 import { en } from "./words/en.ts";
 
 const line: Line = {
@@ -51,4 +60,37 @@ test("each kind of change is one line, and says for how long", () => {
   assert.equal(text({ caller: "c1", until: plan.ends, to: "c2" }), "Arjun takes over Kavya’s calls (this week)");
   assert.equal(text({ caller: "c1", until: plan.ends, to: "you" }), "You take over Kavya’s calls (this week)");
   assert.match(text({ caller: "you", days: [monday], to: "c2" }), /^Arjun takes over your calls \(Monday.*28.*\)$/);
+});
+
+test("a question made from a recap can't get into the plan that is sent or saved", () => {
+  const own = "How is the tulsi you planted?";
+  const odd = { ...plan, lines: [{ ...line, ask: own }, { ...line, own, question: own }] };
+  assert.doesNotMatch(planText(odd, en), /tulsi/);
+  assert.equal(planText(odd, en).match(/Ask:/g)?.length, 1); // only the fixed one, by its name
+  assert.doesNotMatch(JSON.stringify(questions(en)), /tulsi/); // what goes to "Use this plan"
+});
+
+test("it may show once for each person, and only on the user's own calls", () => {
+  const lines = [
+    { ...line, caller: "c1" },
+    line,
+    { ...line, date: "2026-12-31" },
+    { ...line, person_id: 2, caller: "c1" },
+    { ...line, person_id: 3 },
+  ];
+  assert.deepEqual([...ownCalls({ ...plan, lines })], [1, 4]);
+});
+
+test("a club has a name, and its times may go on past midnight", () => {
+  assert.deepEqual(
+    (["family", "friends", "club"] as const).map((kind) => kindName(kind, en)),
+    ["Family", "Friends", "Club"],
+  );
+  const problem = (from: string, to: string, days = [5]) => problemWithBusy([{ days, from, to }], en);
+  assert.equal(problem("18:00", "20:00"), null);
+  assert.equal(problem("22:00", "01:00"), null);
+  assert.equal(problem("18:00", "18:00"), en.times.wrongOrder);
+  assert.equal(problem("18:00", ""), en.times.noClock);
+  assert.equal(problem("18:00", "20:00", []), en.times.noDays);
+  assert.equal(problemWithBusy([], en), null);
 });

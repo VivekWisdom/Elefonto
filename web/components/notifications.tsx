@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useLoad } from "@/lib/api";
 import { type Notifying, notifying, startHere, stopHere, testHere } from "@/lib/notify";
 import type { Me } from "@/lib/people";
-import { card, heading, hint, quiet, secondary } from "@/lib/ui";
+import { heading, hint, quiet, secondary } from "@/lib/ui";
+import { Fold } from "./fold";
 import { useWords } from "./screens";
 
 /** What this browser does now, and a way to change it. Null until it is known. */
@@ -124,7 +125,7 @@ function saidLater() {
   }
 }
 
-/** Offers it once on Today, where a call would show up. Settings always has it. */
+/** Offers it on Today in one line, where a call would show up. Settings always has it. */
 export function NotificationOffer() {
   const { data: me } = useLoad<Me>("/api/me");
   return me?.notify_key ? <Offer publicKey={me.notify_key} /> : null;
@@ -138,7 +139,7 @@ function Offer({ publicKey }: { publicKey: string }) {
 
   if (state !== "off" || closed || saidLater()) return null;
   return (
-    <section className={`${card} flex flex-col gap-3`}>
+    <Fold title={t.turnOn}>
       <p className="text-xl">{t.about}</p>
       <p className={hint}>{words.help.limits}</p>
       {busy && (
@@ -167,6 +168,6 @@ function Offer({ publicKey }: { publicKey: string }) {
       >
         {t.later}
       </button>
-    </section>
+    </Fold>
   );
 }

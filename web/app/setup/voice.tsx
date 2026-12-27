@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { Fold } from "@/components/fold";
+import { Foot } from "@/components/foot";
 import { RecordStyle } from "@/components/record-style";
 import { useWords } from "@/components/screens";
 import { explain, loadSound, useLoad } from "@/lib/api";
 import type { Person } from "@/lib/people";
-import { hint, primary, secondary, title } from "@/lib/ui";
+import { primary, secondary, title } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
 
 export function Voice({ me, reload, next }: StepProps) {
@@ -48,9 +50,11 @@ export function Voice({ me, reload, next }: StepProps) {
             </p>
           )}
         </div>
-        <button type="button" onClick={next} className={primary}>
-          {words.next}
-        </button>
+        <Foot>
+          <button type="button" onClick={next} className={primary}>
+            {words.next}
+          </button>
+        </Foot>
       </>
     );
   }
@@ -61,9 +65,11 @@ export function Voice({ me, reload, next }: StepProps) {
         <p className="text-xl">{words.voice.blocked}</p>
       ) : (
         <>
-          <p className="text-xl">{t.text}</p>
+          <p className="text-xl">{me.is_visitor ? t.visitorCopy : t.ownerCopy}</p>
           <RecordStyle style="warm" onDone={reload} />
-          <p className={hint}>{me.is_visitor ? t.visitorCopy : t.ownerCopy}</p>
+          <Fold title={words.declutter.help}>
+            <p className="text-xl">{t.text}</p>
+          </Fold>
         </>
       )}
     </div>

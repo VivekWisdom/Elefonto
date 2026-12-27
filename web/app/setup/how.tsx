@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Wordmark } from "@/components/logo/wordmark";
 import { useWords } from "@/components/screens";
-import { hint, primary, title } from "@/lib/ui";
+import { primary, title } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
 
 export function How({ next }: StepProps) {
@@ -19,11 +19,11 @@ export function How({ next }: StepProps) {
   return (
     <>
       <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
-        {at === 0 && <Wordmark className="mb-6 h-16 self-center" />}
-        <p className={hint}>{t.part(at + 1, parts.length)}</p>
+        {at === 0 && <Wordmark className="mb-2 h-12 self-center" />}
         <h1 className={title}>{part.title}</h1>
         <p className="text-2xl">{part.text}</p>
       </div>
+      {/* Not kept in view: that an AI speaks first has to pass by before it. */}
       <button
         type="button"
         className={primary}

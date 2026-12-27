@@ -1,5 +1,6 @@
 """The product name must come from app.config.json and never be hard-coded. The AI has the same name."""
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -27,6 +28,8 @@ OLD_NAME = re.compile(r"miss[ _-]?u[ _?-]*call|\bMiss U\b", re.IGNORECASE)
 OLD_NAME_STAYS = {
     # Installed phone apps, both stores, Firebase and expo.dev know the app by it.
     "app.config.json": ['"phoneId": "missucall"'],
+    # Android checks by it that our site and the installed app belong together.
+    "web/public/.well-known/assetlinks.json": ['"package_name": "app.missucall"'],
     "backend/tests/test_config.py": ['"phoneId": "missucall"', '"missucall://', "phone_id() == "],
     "mobile/src/app-config.test.ts": ['const known = "missucall"'],
     # The address of the project at LiveKit, which can't be renamed.
@@ -69,6 +72,13 @@ def test_name_is_not_hard_coded():
 @pytest.mark.parametrize("address", ["elefonto.com", "vercel.app"])
 def test_the_address_is_not_hard_coded(address):
     assert files_with(address) == []
+
+
+def test_the_address_to_write_to_is_at_our_own_site():
+    contact = json.loads((ROOT / "app.config.json").read_text(encoding="utf-8"))["contact"]
+    name, _, domain = contact.partition("@")
+    assert name == "hello"
+    assert app_site().endswith(f"//www.{domain}")
 
 
 def tracked() -> list[str]:
