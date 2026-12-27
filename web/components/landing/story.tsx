@@ -125,7 +125,7 @@ function Still() {
   const { days, week } = usePage().t;
   return (
     <div className="mx-auto max-w-6xl px-6 py-16 md:px-12">
-      <h2 className="text-center text-4xl font-semibold tracking-tight md:text-5xl">{week.title}</h2>
+      <h2 className="text-center text-4xl font-semibold tracking-tight text-balance md:text-5xl [&:is(:lang(ta),:lang(ml))]:max-md:text-3xl">{week.title}</h2>
       <ol className="mt-8 grid gap-6 md:grid-cols-3">
         {week.lines.map((text, at) => (
           <li

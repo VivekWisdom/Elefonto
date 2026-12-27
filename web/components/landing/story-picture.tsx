@@ -216,7 +216,7 @@ export function StoryPicture({ p, small, hello, news }: { p: number; small?: boo
             <path d="M10 14L14 10M9 9L6.5 11.5A3.9 3.9 0 0 0 12 17.5L14.5 15M15 15L17.5 12.5A3.9 3.9 0 0 0 12 6.5L9.5 9" />
           </svg>
         </span>
-        <span {...part("hello")} className={`on-paper absolute bottom-[calc(0.53*var(--home))] left-1/2 -translate-x-1/2 rounded-3xl px-4 py-2 text-lg font-semibold whitespace-nowrap shadow-lg ${small ? "" : "md:text-2xl"}`}>
+        <span {...part("hello")} className={`on-paper absolute bottom-[calc(0.53*var(--home))] left-1/2 -translate-x-1/2 rounded-3xl px-4 py-2 text-lg font-semibold shadow-lg ${small ? "w-max max-w-68 text-center leading-snug text-balance" : "whitespace-nowrap md:text-2xl"}`}>
           {hello}
         </span>
       </div>

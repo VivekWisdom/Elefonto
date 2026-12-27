@@ -23,7 +23,7 @@ async function find(signal: AbortSignal): Promise<Language | undefined> {
 }
 
 const button =
-  "flex min-h-12 items-center justify-center gap-1.5 rounded-full px-4 text-lg font-semibold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
+  "flex min-h-12 items-center justify-center gap-1.5 rounded-full px-3 text-lg font-semibold md:px-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
 function ignore(event: Event) {
   event.preventDefault();
@@ -104,7 +104,7 @@ export function Offer() {
               label={`${words.others}, Other languages`}
               value=""
               onChoose={choose}
-              className={`${button} border-2 border-foreground/20 max-md:px-3`}
+              className={`${button} border-2 border-foreground/20`}
             >
               <span aria-hidden className="max-md:sr-only">
                 {words.others}
