@@ -44,6 +44,11 @@ const OUTSIDE_THEIR_TIMES = "outside_their_times";
 const JOIN_SECONDS = 25;
 
 /** The elephant is the AI, so it leaves the logo only once the AI has left the call. */
+/** Something was said on both sides, whatever came of it. */
+function wasACall(outcome: CallStatus["outcome"]) {
+  return Boolean(outcome) && !["no_answer", "failed", "hung_up"].includes(outcome ?? "");
+}
+
 function logoFor({ state, outcome }: CallStatus, aiHere: boolean): LogoState {
   switch (state) {
     case "waiting":
@@ -226,6 +231,14 @@ export function RingScreen({
     return () => clearTimeout(timer);
   }, [call]);
 
+  // The practice step is done once they have talked, however the user leaves this page. If this
+  // doesn't save, setup opens at the practice step again, which is harmless.
+  const practised = inSetup && ended && wasACall(status.outcome);
+  useEffect(() => {
+    if (!practised) return;
+    api("/api/me/setup", { method: "PUT", json: { step: "ready" } }).catch(() => null);
+  }, [practised]);
+
   const ringing = Boolean(call?.rings) && !sent && !rangOut;
   const asking = status.state === "checking_me";
   const tab = asking && call ? t.freeTab(call.person) : null;
@@ -292,13 +305,6 @@ export function RingScreen({
     }
   }
 
-  async function backToSetup() {
-    // If this doesn't save, setup opens at the practice step again, which is harmless.
-    if (call) {
-      await api("/api/me/setup", { method: "PUT", json: { step: "ready" } }).catch(() => null);
-    }
-    router.push("/setup");
-  }
 
   async function sendAway() {
     if (!call) return;
@@ -370,6 +376,12 @@ export function RingScreen({
   }
 
   const cannot = refused ?? person.cannot_ring;
+  // Not while the user is needed here. A practice call waits for nobody but them.
+  const mayLeave =
+    !call ||
+    ended ||
+    status.state === "waiting" ||
+    (person.is_practice && !talking && !asking && status.state !== "help");
   const name = call?.person ?? person.name;
   const [title, detail] =
     confirming && !cannot
@@ -633,11 +645,14 @@ export function RingScreen({
             {t.leave}
           </button>
         )}
-        {(!call || ended) &&
+        {mayLeave &&
           (inSetup ? (
-            <button type="button" onClick={backToSetup} className={call ? secondary : quiet}>
-              {call ? words.today.finishSetup : t.backToSetup}
-            </button>
+            <Link
+              href="/setup"
+              className={practised ? secondary : `${quiet} flex items-center justify-center`}
+            >
+              {practised ? words.today.finishSetup : t.backToSetup}
+            </Link>
           ) : (
             <Link href="/" className={`${quiet} flex items-center justify-center`}>
               {t.backToToday}

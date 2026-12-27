@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { type Added, canInvite, makeInvitation, mayBeInvited } from "./invitation.ts";
 import type { Me, Person } from "./people.ts";
+import { messageToConnect } from "./to-them.ts";
 
 const MOBILE = `9${"0".repeat(9)}`; // made up
 const someone = (values: Partial<Person> = {}, phone = MOBILE): Added => ({
@@ -41,15 +42,17 @@ test("our server never gets the number, and WhatsApp gets it with the invitation
     return { code: "secret" };
   };
   const sender = { adult: true, timezone: "Asia/Kolkata" };
-  const made = await makeInvitation(someone(), sender, send, "https://example.com/people/new");
+  const made = await makeInvitation(someone(), sender, send, "https://example.com/people/new", "en");
   assert.deepEqual(sent, [["/api/people/7/connect", sender]]);
   assert.ok(!JSON.stringify(sent).includes(MOBILE));
   assert.equal(made.link, "https://example.com/connect#secret");
   const chat = new URL(made.chat!);
   assert.equal(chat.pathname, `/91${MOBILE}`);
   assert.equal(chat.searchParams.get("text"), `${made.message}\n${made.link}`);
+  // In the language of the user's screens, although their calls are in Hindi.
+  assert.equal(made.message, messageToConnect("en", "Didi"));
   // A number whose country isn't sure: the user shares the link in another way.
-  const abroad = await makeInvitation(someone({ timezone: "America/New_York" }), sender, send, "https://example.com");
+  const abroad = await makeInvitation(someone({ timezone: "America/New_York" }), sender, send, "https://example.com", "en");
   assert.equal(abroad.chat, null);
 });
 
@@ -58,4 +61,9 @@ test("the screen has no other way to a list of people or to our server", () => {
   assert.equal(screen.match(/\bapi[<(]/g)?.length, 1);
   assert.match(screen, /mayBeInvited\(people\)\.map\(/);
   assert.equal(screen.match(/people\b(?=[.)])/g)?.length, 1);
+});
+
+test("an invitation made on someone's page is in the user's own language too", () => {
+  const page = readFileSync("app/(app)/people/[id]/connection.tsx", "utf8");
+  assert.match(page, /messageToConnect\(words\.language, person\.name\)/);
 });

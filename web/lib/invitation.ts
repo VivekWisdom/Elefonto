@@ -1,4 +1,5 @@
 import { whatsAppDigits, whatsAppLink } from "./contacts.ts";
+import type { Language } from "./languages.ts";
 import type { Me, Person } from "./people.ts";
 import { messageToConnect } from "./to-them.ts";
 
@@ -17,7 +18,7 @@ export function canInvite(me: Me) {
 
 export type Invitation = {
   link: string;
-  /** In the language of their calls. */
+  /** In the language of the user's screens: it is the user who writes to them. */
   message: string;
   /** Opens a chat with them in WhatsApp, with both filled in. Null if their number isn't sure. */
   chat: string | null;
@@ -32,11 +33,12 @@ export async function makeInvitation(
   sender: { adult: boolean; timezone: string },
   send: (path: string, json: object) => Promise<{ code: string }>,
   site: string,
+  language: Language,
 ): Promise<Invitation> {
   const { code } = await send(`/api/people/${person.id}/connect`, sender);
   // After the # so that it never reaches a server log.
   const link = new URL(`/connect#${code}`, site).href;
-  const message = messageToConnect(person.language, person.name);
+  const message = messageToConnect(language, person.name);
   const digits = whatsAppDigits(phone, person.timezone);
   return { link, message, chat: digits && whatsAppLink(digits, `${message}\n${link}`) };
 }

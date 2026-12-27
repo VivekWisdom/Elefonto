@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
 import { test } from "node:test";
-import { fromPage, pkceScript, toPage, whereTo } from "./bridge.ts";
+import { besideThis, fromPage, pkceScript, toPage, whereTo } from "./bridge.ts";
 
 const SITE = "https://example.com";
 const read = (message: unknown, url = `${SITE}/ring`) =>
@@ -122,4 +122,11 @@ test("our site is shown here, other addresses in the phone's apps, the rest nowh
   for (const url of ["file:///etc/hosts", "javascript:alert(1)", "intent://x#Intent;end", "content://x"]) {
     assert.equal(where(url), "nowhere", url);
   }
+});
+
+test("the other side of a practice call opens in the browser, and never in place of the user's own", () => {
+  assert.equal(besideThis(`${SITE}/call?in=hi#abc`, SITE), "outside");
+  assert.equal(besideThis("https://wa.me/?text=hi", SITE), "outside");
+  assert.equal(besideThis(`${SITE}/api/sign-in`, SITE), "sign-in");
+  assert.equal(besideThis("javascript:alert(1)", SITE), "nowhere");
 });
