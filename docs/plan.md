@@ -732,6 +732,29 @@ Calls cost ₹3.50 for each started minute and ₹0.20 for each 30 seconds on Sa
 
 **Needs:** a yes to the cost, and Sarvam's answer. It doesn't depend on M31.
 
+### Switching it on: the plan of 28 December
+
+Everything but a number for each user. The owner has a second number, and that settles a conflict: **Join works only on a number that belongs to one user, and is off on a shared one** (`phone_line.settings`). So:
+
+| Number | Agent at Sarvam | What it does |
+|---|---|---|
+| 1, the owner's, as today | The live agent, with Join and "closed" added | Answers for the owner, alerts, Join, "Only my people" |
+| 2, new | A copy, with "choose", "closed" and "full" | The shared number, for the accounts the owner named |
+| 2 as well | A second copy, for ringing out | The AI rings an ordinary phone, after a press. If people mark it as spam, number 1 isn't harmed |
+
+Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/deploy/telephony/manage-numbers.md). A number from elsewhere works only through a phone provider that Sarvam can connect to; an ordinary SIM can't be used.
+
+**In this order. Each step is useful alone, and a step that fails stays off.**
+
+1. **Alert.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. Test 12 in [phone-line-tests.md](phone-line-tests.md).
+2. **"Only my people".** Try the newer agent in Sarvam's text chat, then one real call in each mode. Then `LINE_CLOSES=1`.
+3. **Join.** The trial in [join.md](../voice-agents/join.md), on a copy, with two phones. It stays off if the transcript holds your own talk after the transfer, or if "call 112" comes late.
+4. **Two lines in our code.** Today the server knows one line. It has to know two, by the secret that the agent sends, each with its own switches. Tests: nothing from one line reaches the other.
+5. **The shared number.** Number 2 with its own agent, then `LINE_SHARED=1`. The owner names accounts on `/numbers`, and each switches it on in Settings.
+6. **Ringing out.** Only after Sarvam has declared the number, in writing (see "Law first" in [phone-line.md](phone-line.md)). Then `RING_OUT=1`, and first to the owner's own phone.
+
+**Still true:** Sarvam keeps these calls for at least a day. So only the owner, accounts the owner named, and callers who hear it in the greeting. `/privacy` has to say that the recording goes on after Join, before anyone but the owner has it.
+
 ## M33: trust and quality (online)
 
 New on 26 December. It gathers what no other milestone covers. Built on 26 December: steps 1, 2 and 4, the second try and the test sets of step 3, and the script of step 7. **Scored on 27 December** in the eight newest languages: 69 of 72 clean (88 to 99%), nothing private let through. So 95% is possible but not shown, and the prompts are unchanged. Spoken numbers were right in 55 of 55. With made-up noise 19 of 19 calls passed. Steps 5 and 6 need people: `docs/checks-with-people.md` is the list to follow.
@@ -980,9 +1003,19 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 Asked for on 27 December. The plan is in [admin-app.md](admin-app.md). The first small step is built: the owner names accounts for the phone line on `/numbers`.
 
-## M39: see how the elephant understands, and make him better (planned)
+## M39: the elephant answers aloud, and we see how he understands (planned)
 
-Asked for on 28 December. M36 works, but nobody can see why he understood something, how often he had to ask, or where he fails. Only the test script shows that, with made-up voices.
+Asked for on 28 December. **First, he speaks.** You send him a voice message, and he answers with one, saying what he did.
+
+- **What he says is fixed,** in 11 languages, with only names, days and times filled in, at most ten words: "Done. Sunday at six, call Mammi." No model writes it, so he can't claim something that didn't happen. He speaks after the server has answered, never before.
+- **Reminders and "not today"** are done at once when he is certain, with Undo on the screen. If he isn't certain, he asks: "Which Asha?"
+- **A call still needs a yes,** because a wrong name would ring a real person. He asks "Call Mammi now?", and saying "yes" is as good as a press.
+- **"We talked" keeps its question,** because it can't be taken back.
+- **Recaps are never read aloud,** because others may be near. He says "It's on your screen."
+- Danger still comes first: 112 on the screen and aloud. A switch in Settings makes him silent.
+- **Changes a rule:** "Nothing is called, saved or changed without a press" becomes "nothing that can't be undone".
+
+**Then, see how he works.** M36 works, but nobody can see why he understood something, how often he had to ask, or where he fails. Only the test script shows that, with made-up voices.
 
 **1. A bench for the maker, on `/numbers`.** Say or type one sentence and see each step: what Dictate wrote down, the form it filled in, how the person was matched and how sure that is, what the check for danger said, how long each took, and the card that comes out. It has the owner's people, does nothing, and keeps nothing.
 
@@ -994,9 +1027,44 @@ Asked for on 28 December. M36 works, but nobody can see why he understood someth
 
 **Changes a rule:** "never keep or log the recording or the words" stays for steps 1 and 2. Step 3 needs an exception for a sentence that the user chose to send, and `/privacy` has to say so.
 
-**Order:** step 1 first, because it is useful alone and touches no one's data. Not before the deadline: from 12 PM on 29 December only bugs are fixed.
+**Order:** the spoken answer, then step 1, because it is useful alone and touches no one's data.
 
 **To decide:** whether step 3 is wanted at all, and which of the "Later" tasks matters most.
+
+## M40: one chat for each person (planned)
+
+Asked for on 28 December: messages should look like a chat that goes both ways, with text too, and the AI puts its recaps in it. Today a person's page has messages, recaps, kept things and the thread in separate places.
+
+**What it looks like.** One conversation for each person, newest at the bottom, with one line to type or speak in.
+
+| In the chat | Who sees it |
+|---|---|
+| Text, typed or spoken | Both |
+| A message in your own voice, after you heard it | Both |
+| "You talked", with the day | Both |
+| Their answer | Both |
+| **The AI's recap,** as a card with "Only you see this" | **Only you** |
+
+**The recap must never be in their view.** It holds a mood, what to ask next and what the AI noticed about them. So the chat is two views: what was sent is shared, and what the AI wrote is not.
+
+**How it works for whom**
+
+- **Both have an account:** a real chat in both apps, with a notification that says who, never what.
+- **They have no account:** they get the link, as today. The page shows this one message and a way to answer by voice or text. Their answer lands in your chat.
+
+**Rules**
+
+- No AI reads or suggests a text between two people, as no AI is in their calls. Answers that come by the link are still checked for a stop and an emergency.
+- The same consent as a call, 18 or over, never after a stop. Either can block, and report.
+- Each account has its own copy (two rows, as with calls), so nobody reads the other one's space. Deleting takes away your copy, and the screen says so.
+- Locked in the database like kept words, never logged, deleted after a time the user chooses.
+- `/privacy`, `/terms`, the guide and "nothing said between you two is kept" have to change with it.
+
+**In this order:** 1. the chat view with what exists already: messages in your voice, answers, recap cards, "you talked". 2. Text through the link, both ways. 3. Text between two accounts, with notifications. 4. The elephant's own chat, where voice messages to him and his answers stand (M39).
+
+**Behind a switch, off by default.** Step 1 stores nothing new, so it is the safe one before the deadline.
+
+**To decide:** how long texts are kept (recommended: 30 days, a year or until deleted, as with kept words).
 
 ## Order
 
@@ -1049,7 +1117,8 @@ M33 can run beside the others. The iPhone app comes last in M31, and ringing ord
 | 3 | **M36** Tell the elephant what to do | Its first version reuses what the calendar has. It needs a check in 11 languages | 3 |
 | 4 | **M38** An admin app | Before the phone line opens to people the maker doesn't know | 4 |
 | 5 | **M37** Keep the words of a chat | Changes what called people are promised, so it needs the most care | 4 |
-| 6 | **M39** See how the elephant understands | Added on 28 December. Its first step shows where he can get better | 3 |
+| 6 | **M39** The elephant answers aloud | Added on 28 December. He says what he did, then we see where he can get better | 3 |
+| 7 | **M40** One chat for each person | Added on 28 December. It brings together what is spread over four places today | 4 |
 
 **How the parts were ranked.** Each got 1 to 5 for new things people can do, for quality and safety, and for how many users it helps. The scores are a judgment, not a measurement. Impact is the mean of the first two, times the third. To see how much the scores matter, the ranking was repeated 20,000 times, each score moved by up to 1 and the weights between 30 and 70%.
 
