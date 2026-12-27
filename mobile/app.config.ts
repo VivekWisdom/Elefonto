@@ -127,26 +127,27 @@ const GRADLE = {
   reactNativeArchitectures: "armeabi-v7a,arm64-v8a",
 };
 
-// LiveKit's sound switch exists only on JitPack. Gradle would ask Maven Central first, and when
-// that is too busy to say "not found", the whole build fails.
-const ONLY_ON_JITPACK = `
+// Maven Central has neither of these: LiveKit's sound switch is on JitPack, and Expo's own parts
+// come with its packages. Gradle would ask there anyway, and when Maven Central is too busy to say
+// "not found", the whole build fails.
+const NOT_ON_CENTRAL = `
 allprojects {
-  repositories {
-    exclusiveContent {
-      forRepository { maven { url "https://www.jitpack.io" } }
-      filter { includeGroup "com.github.davidliu" }
+  repositories.withType(MavenArtifactRepository).configureEach { repo ->
+    if (repo.url?.host == "repo.maven.apache.org") {
+      repo.content {
+        excludeGroup "com.github.davidliu"
+        excludeGroup "host.exp.exponent"
+      }
     }
   }
 }
 `;
-const withJitPack = withProjectBuildGradle(config, (made) => {
-  if (!made.modResults.contents.includes(ONLY_ON_JITPACK)) {
-    made.modResults.contents += ONLY_ON_JITPACK;
-  }
+const withoutUselessQuestions = withProjectBuildGradle(config, (made) => {
+  if (!made.modResults.contents.includes(NOT_ON_CENTRAL)) made.modResults.contents += NOT_ON_CENTRAL;
   return made;
 });
 
-export default withGradleProperties(withJitPack, (made) => {
+export default withGradleProperties(withoutUselessQuestions, (made) => {
   made.modResults = [
     ...made.modResults.filter((line) => line.type !== "property" || !(line.key in GRADLE)),
     ...Object.entries(GRADLE).map(([key, value]) => ({ type: "property" as const, key, value })),
