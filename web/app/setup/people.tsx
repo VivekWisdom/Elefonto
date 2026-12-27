@@ -73,7 +73,8 @@ export function People({ next }: StepProps) {
   return (
     <>
       <div className="flex flex-1 flex-col gap-6">
-        <h1 className={title}>{t.title}</h1>
+        {/* In Telugu one word of it is wider than a small phone. */}
+        <h1 className={`${title} wrap-anywhere`}>{t.title}</h1>
         {real.length ? (
           <ul className="flex flex-col divide-y divide-foreground/10">
             {real.map((one) => (
