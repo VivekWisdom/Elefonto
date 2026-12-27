@@ -33,6 +33,8 @@ PARENTS = {
     ("week_plans", "circles"): ("circle_id", "id"),
     ("line_calls", "users"): ("user_id", "id"),
     ("line_calls", "people"): ("person_id", "id"),
+    ("help_alerts", "users"): ("user_id", "id"),
+    ("help_alerts", "people"): ("person_id", "id"),
     ("asks", "people"): ("person_id", "id"),
     ("asks", "calls"): ("call_id", "id"),
     ("feedback", "users"): ("user_id", "id"),
@@ -57,6 +59,8 @@ DEFAULTS = {
         "ring_hours": None,
         "timezone": None,
         "help_in_quiet": True,
+        "line_on": False,
+        "only_my_people": False,
         "adult_said_at": None,
     },
     "people": lambda: {
@@ -115,6 +119,7 @@ DEFAULTS = {
         "told_agent_at": None,
         "ended_at": None,
     },
+    "help_alerts": lambda: {"created_at": now(), "sent_at": None},
     "asks": lambda: {"texts": {}, "created_at": now(), "used_at": None},
     "feedback": lambda: {"version": "", "created_at": now()},
 }
@@ -181,18 +186,26 @@ def _one(row: dict, part: str) -> bool:
     return _compare(row[column], wanted)
 
 
+def _is(row: dict, wanted: dict) -> bool:
+    return all(_any(row, w) if c == "or" else _compare(row[c], w) for c, w in wanted.items())
+
+
 class FakeDb:
     def __init__(self) -> None:
         self.tables: dict[str, list[dict]] = {}
         self.ids = count(1)
         self.log: list[tuple[str, str]] = []
+        self.asked: list[tuple[str, dict]] = []  # what is in the address of each request
 
     def rows(self, table: str) -> list[dict]:
         return self.tables.setdefault(table, [])
 
     async def send(self, method, table, *, prefer="", params=None, json=None) -> list[dict]:
         self.log.append((method, table))
+        self.asked.append((table, dict(params or {})))
         params = dict(params or {})
+        if table == "rpc/set_phone_access":
+            return self._set_phone_access(**json)
         if method == "POST":
             new = json if isinstance(json, list) else [json]
             return [
@@ -213,6 +226,16 @@ class FakeDb:
         if method == "DELETE":
             self._remove(table, found)
         return shown
+
+    def _set_phone_access(self, wanted: str, allowed: bool) -> bool:
+        found = [
+            row
+            for row in self.rows("users")
+            if row["auth_user_id"] and (row["email"] or "").lower() == wanted.lower()
+        ]
+        for row in found:
+            row["phone_access"] = allowed
+        return bool(found)
 
     def _add(self, table, given, prefer, params) -> dict | None:
         row = DEFAULTS.get(table, lambda: {"created_at": now()})() | given
@@ -238,7 +261,7 @@ class FakeDb:
 
     def _embeds(self, select: str):
         for part in split(select):
-            if found := re.fullmatch(r"(?:(\w+):)?(\w+)(!inner)?\((.*)\)", part):
+            if found := re.fullmatch(r"(?:(\w+):)?(\w+)(?:!\w+_fkey)?(!inner)?\((.*)\)", part):
                 alias, table, inner, columns = found.groups()
                 yield alias or table, table, bool(inner), columns
 
@@ -266,7 +289,7 @@ class FakeDb:
             if inner:
                 _, found = self._related(table, row, other)
                 wanted = self._inner(params, name)
-                if not any(all(_compare(o[c], w) for c, w in wanted.items()) for o in found):
+                if not any(_is(one, wanted) for one in found):
                     return False
         return True
 
@@ -280,7 +303,7 @@ class FakeDb:
         for name, other, _, columns in self._embeds(select):
             single, found = self._related(table, row, other)
             wanted = self._inner(params, name)
-            found = [o for o in found if all(_compare(o[c], w) for c, w in wanted.items())]
+            found = [one for one in found if _is(one, wanted)]
             inside = [self._show(other, one, columns, {}) for one in found]
             shown[name] = (inside[0] if inside else None) if single else inside
         return shown

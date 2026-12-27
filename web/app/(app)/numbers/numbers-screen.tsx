@@ -5,6 +5,8 @@ import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
 import { useLoad } from "@/lib/api";
 import { card, heading, hint, label, title } from "@/lib/ui";
+import { PhoneAccess } from "./phone-access";
+import { Wrote } from "./wrote";
 
 type Counts = { talked: number; answered: number; ended: { outcome: string; calls: number }[] };
 type Period = {
@@ -48,6 +50,9 @@ export function NumbersScreen() {
           )}
         </section>
       ))}
+      {/* Not counts, so they have routes of their own. */}
+      <PhoneAccess />
+      <Wrote />
     </>
   );
 }

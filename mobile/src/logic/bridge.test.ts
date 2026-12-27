@@ -15,6 +15,7 @@ test("the agreed messages are read", () => {
     { type: "device", token: "abc.DEF-123" },
     { type: "signed-out" },
     { type: "pick-contacts" },
+    { type: "version" },
     { type: "share", text: "Come and join me" },
     { type: "pkce", verifier: HASH, challenge: HASH },
   ]) {

@@ -71,9 +71,11 @@ MyPerson = Annotated[Person, Depends(my_person)]
 
 
 def may_use(user: store.User) -> tuple[ring_out.Settings, phone_line.Settings] | None:
-    """Both settings, or None while this is off. Never for a space that ends by itself."""
+    """Both settings, or None while this is off. Only for accounts that the owner named, and never
+    for a space that ends by itself."""
     using, line = ring_out.settings(), phone_line.settings()
-    return (using, line) if using and line and user.expires_at is None else None
+    allowed = phone_line.is_named(user) and user.expires_at is None
+    return (using, line) if using and line and allowed else None
 
 
 # --- the ticket: which ring it was, and proof that it is one of ours. Sarvam doesn't sign these.

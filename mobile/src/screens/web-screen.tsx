@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -44,6 +45,7 @@ function Page({
     webApp({
       site,
       platform: services.platform,
+      version: Constants.expoConfig?.version ?? "",
       account: {
         read: services.account.read,
         write: async (account) => {

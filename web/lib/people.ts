@@ -63,6 +63,8 @@ export const STEPS = [
 ] as const;
 export type Step = (typeof STEPS)[number];
 
+export type SpeaksAs = "man" | "woman" | null;
+
 export type Me = {
   setup_step: Step | "done";
   /** Their space ends by itself, unless they sign in. */
@@ -71,6 +73,10 @@ export type Me = {
   name: string;
   /** They still have the name we gave them, so it isn't theirs. */
   name_is_made_up: boolean;
+  /** Of their Google account. Null until they sign in. */
+  email: string | null;
+  /** In messages in their voice. Null: they haven't said, and nothing is guessed. */
+  speaks_as: SpeaksAs;
   /** Someone who got a call said the voice was copied without permission. */
   voice_reported: "no" | "deleted" | "blocked";
   styles: Opening[];

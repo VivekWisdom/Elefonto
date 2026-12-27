@@ -109,7 +109,8 @@ def world(monkeypatch, client, database):  # noqa: F811
     async def stop_calls(person_id):
         seen["steps"].append(("stopped", person_id))
 
-    async def translated(_sarvam, source, target, said):
+    async def translated(_sarvam, source, target, said, who=None):
+        seen["who"] = who
         return seen.get("translation", {}).get(target)
 
     monkeypatch.setattr(voice, "client", lambda: None)
@@ -396,6 +397,7 @@ def test_the_user_reads_the_answer_in_their_own_language(world):
     world["translation"] = {Language.ENGLISH: "It was lovely"}
     reply(world, link(world))
     assert world["steps"][-1] == ("translated", "It was lovely")
+    assert world["who"] is None  # nothing is claimed about who answered
 
 
 def test_no_code_is_ever_stored(world):

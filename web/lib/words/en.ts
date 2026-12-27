@@ -882,7 +882,7 @@ export const en = {
   numbers: {
     title: "How it’s going",
     about:
-      "Only you see this page. It has counts, and nothing about anyone. Spaces that were deleted are no longer counted.",
+      "Only you see this page. Spaces that were deleted are no longer counted.",
     open: "How calls ended, and what went wrong.",
     days: (days: number) => `The last ${days} days`,
     talked: (talked: number, answered: number) =>

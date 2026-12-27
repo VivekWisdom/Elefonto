@@ -3,7 +3,7 @@
 import hmac
 import os
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID, uuid4
 
@@ -49,6 +49,8 @@ class User:
     network: str | None = None  # where a visitor opened it: `limits.network_of`, never an address
     speaks_as: str | None = None  # "man" or "woman", for messages in their voice. None: not said
     phone_access: bool = False  # the owner of the app lets this account use the phone line
+    # Of the Google account. Only for the user's own screens, and never in a log.
+    email: str | None = field(default=None, repr=False)
 
     @property
     def is_visitor(self) -> bool:
@@ -98,6 +100,7 @@ def _user(row: dict) -> User:
         row["network"],
         row["speaks_as"],
         row["phone_access"],
+        row["email"],
     )
 
 
@@ -138,7 +141,7 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
 
 USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
-    "voice_reports,voice_reported_at,network,speaks_as,phone_access,voices(*)"
+    "voice_reports,voice_reported_at,network,speaks_as,phone_access,email,voices(*)"
 )
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
 

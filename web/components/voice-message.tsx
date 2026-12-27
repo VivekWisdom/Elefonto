@@ -7,14 +7,16 @@ import { ApiError, api, askForSound, explain, useLoad } from "@/lib/api";
 import type { CallLanguage } from "@/lib/call-languages";
 import { useClip } from "@/lib/clip";
 import { htmlLang, langOf } from "@/lib/languages";
-import type { Me, Person } from "@/lib/people";
+import type { Me, Person, SpeaksAs } from "@/lib/people";
 import { dayAndMonth } from "@/lib/times";
 import { MESSAGE_PAGE } from "@/lib/to-them";
 import { field, hint, label, primary, quiet, secondary } from "@/lib/ui";
+import { asksWhoSpeaks, saveAndDraft } from "@/lib/who-speaks";
 import type { Words } from "@/lib/words";
 import { Fold } from "./fold";
 import { Record } from "./record";
 import { useWords } from "./screens";
+import { WhoSpeaks } from "./who-speaks";
 
 const LONGEST = 300; // as in core/message.py
 
@@ -36,6 +38,7 @@ function whyItFailed(error: unknown, words: Words) {
   const known: Record<string, string> = {
     ...words.whyNot,
     ...{ no_voice: t.sayNoVoice, not_translated: t.sayNotTranslated, hear_again: t.sayAgain },
+    who_speaks: t.sayNotTranslated, // they have just said it, so they aren't asked again
   };
   return (typeof detail === "string" && known[detail]) || explain(error, t.sayFailed, words);
 }
@@ -82,8 +85,37 @@ function Compose({ person, onSent }: Props & { onSent: () => void }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [approval, setApproval] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  /** Their words need the form of a man or a woman, and nobody knows which. */
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const askForDraft = () => api<Draft>(`${path}/draft`, { method: "POST", json: { text } });
+
+  function prepare() {
+    return run(async () => {
+      try {
+        setDraft(await askForDraft());
+      } catch (reason) {
+        if (!asksWhoSpeaks(reason)) throw reason;
+        setAsking(true);
+      }
+    });
+  }
+
+  function speakAs(speaks_as: NonNullable<SpeaksAs>) {
+    return run(async () => {
+      const save = () => api("/api/me", { method: "PATCH", json: { speaks_as } });
+      const after = await saveAndDraft(save, askForDraft);
+      if ("unsaved" in after) {
+        setError(explain(after.unsaved, words.didntSave, words));
+        return;
+      }
+      setAsking(false);
+      if ("refused" in after) throw after.refused;
+      setDraft(after.draft);
+    });
+  }
 
   async function run(change: () => Promise<void>) {
     setBusy(true);
@@ -133,9 +165,7 @@ function Compose({ person, onSent }: Props & { onSent: () => void }) {
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          void run(async () => {
-            setDraft(await api<Draft>(`${path}/draft`, { method: "POST", json: { text } }));
-          });
+          void prepare();
         }}
       >
         <p className="text-xl">{t.sayAbout(person.name)}</p>
@@ -146,12 +176,17 @@ function Compose({ person, onSent }: Props & { onSent: () => void }) {
             rows={3}
             maxLength={LONGEST}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              setAsking(false); // other words may not need it
+            }}
             className={`${field} py-3`}
           />
         </label>
         {problem}
-        {text.trim() ? (
+        {asking ? (
+          <WhoSpeaks busy={busy} onChoose={(who) => void speakAs(who)} />
+        ) : text.trim() ? (
           <button type="submit" disabled={busy} className={primary}>
             {busy ? t.sayPreparing : t.sayNext}
           </button>

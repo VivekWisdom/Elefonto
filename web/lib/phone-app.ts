@@ -11,12 +11,14 @@ type ToApp =
   | { type: "device"; token: string }
   | { type: "signed-out" }
   | { type: "pick-contacts" }
+  | { type: "version" }
   | { type: "share"; text: string };
 
 type FromApp =
   | { type: "push-token"; platform: "android" | "ios"; token: string }
   | { type: "signed-in"; code: string; verifier: string }
-  | { type: "contacts"; people: Picked[] };
+  | { type: "contacts"; people: Picked[] }
+  | { type: "version"; version: string };
 
 type Bridge = { postMessage: (message: string) => void };
 
@@ -40,11 +42,14 @@ const text = (value: unknown): value is string => typeof value === "string" && v
 export function read(detail: unknown): FromApp | null {
   if (typeof detail !== "object" || detail === null) return null;
   const found = detail as Record<string, unknown>;
-  const { type, platform, token, code, verifier, people } = found;
+  const { type, platform, token, code, verifier, people, version } = found;
   if (type === "push-token" && (platform === "android" || platform === "ios") && text(token)) {
     return { type, platform, token };
   }
   if (type === "signed-in" && text(code) && text(verifier)) return { type, code, verifier };
+  if (type === "version" && text(version) && /^[\d.]{1,20}$/.test(version)) {
+    return { type, version };
+  }
   if (type === "contacts" && Array.isArray(people)) {
     const known = people.filter((one) => typeof one === "object" && one !== null && text(one.name));
     return {
@@ -63,4 +68,15 @@ export function hearApp(heard: (message: FromApp) => void) {
   };
   window.addEventListener(EVENT, listen);
   return () => window.removeEventListener(EVENT, listen);
+}
+
+/**
+ * Asks which version of the phone app this is. Apps before 0.4.0 don't know the question and stay
+ * silent, so `heard` may never be called. Returns what stops waiting.
+ */
+export function askVersion(heard: (version: string) => void) {
+  if (!inPhoneApp()) return () => {};
+  const stop = hearApp((message) => message.type === "version" && heard(message.version));
+  tellApp({ type: "version" });
+  return stop;
 }

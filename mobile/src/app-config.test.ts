@@ -23,6 +23,12 @@ test("only the shown name follows the product name", () => {
   assert.equal(made.android.package, `app.${known}`);
 });
 
+test("the version is one that the website takes", () => {
+  const made = config();
+  assert.match(made.version, /^[\d.]{1,20}$/); // as in web/lib/phone-app.ts
+  assert.ok(made.android.versionCode >= 4);
+});
+
 test("the app shows the main address, and opens links from no other", () => {
   const made = config();
   assert.equal(made.extra.site, app.site);
