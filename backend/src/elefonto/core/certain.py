@@ -120,6 +120,24 @@ def _same(one: _Word, other: _Word) -> bool:
     return bool(mine & theirs)
 
 
+# --- how a word is spelled
+
+_CHILLUS = {f"{plain}\u0d4d\u200d": one for plain, one in zip("ണനരലള", "ൺൻർൽൾ", strict=True)}
+
+
+def as_written(word: str) -> str:
+    """One spelling for what looks the same: joiners nobody sees, and हूँ and हूं."""
+    word = unicodedata.normalize("NFC", word).casefold()
+    for typed, one in _CHILLUS.items():
+        word = word.replace(typed, one)
+    return re.sub("[\u200c\u200d]", "", word).replace("\u0901", "\u0902")
+
+
+def composed(text: str) -> set[str]:
+    """The words of a list, the way `as_written` gives them."""
+    return {as_written(word) for word in text.split()}
+
+
 # --- endings
 
 # To, by, from, with. And whose: then it may be about someone else.
@@ -142,16 +160,21 @@ _ENDINGS = {
 }
 _PLAIN = {name: plain.split() for name, (plain, _) in _ENDINGS.items()}
 _WHOSE = {name: whose.split() for name, (_, whose) in _ENDINGS.items()}
-_PLAIN_ALONE = {one for each in _PLAIN.values() for one in each} | set(
-    "ko ne se ku ji जी ਜੀ જી জি গারু గారు".split()
+# Dictate also writes an ending as a word of its own: "ரவி கிட்ட", "Mammi એ".
+_PLAIN_ALONE = {one for each in _PLAIN.values() for one in each} | composed(
+    "ko ne se ku ji जी ਜੀ જી জি গারু గారు கிட்டே கிட்டயே നോട് తోటి ਤੋਂ"
 )
-_WHOSE_ALONE = {one for each in _WHOSE.values() for one in each} | set("ka ki ke".split())
+_WHOSE_ALONE = {one for each in _WHOSE.values() for one in each} | composed("ka ki ke")
 _JI = set("ji जी ਜੀ જી গারু గారు".split())
 # After "whose" these say "with": "রবির সঙ্গে", "रवि के साथ".
-_WITH = set(
-    "saath sath साथ संग सोबत बरोबर সঙ্গে সাথে ਨਾਲ સાથે ସହ ସହିତ ସଙ୍ଗେ ಜೊತೆ കൂടെ ഒപ്പം "
-    "பேச பேசு பேசணும் பேசனும் பேசிட்டேன் பேசினேன்".split()
+_TOGETHER = composed(
+    """
+    saath sath साथ संग सोबत बरोबर সঙ্গে সাথে ਨਾਲ સાથે જોડે ସହ ସହିତ ସଙ୍ଗେ ସାଥିରେ ସାଙ୍ଗରେ
+    கூட கூடவே உடன் ಜೊತೆ ಜೊತೆಗೆ ಹತ್ತಿರ കൂടെ ഒപ്പം
+    """
 )
+_WITH = _TOGETHER | composed("பேச பேசு பேசணும் பேசனும் பேசிட்டேன் பேசினேன்")
+_ENDS_A_NAME = _PLAIN_ALONE | _TOGETHER
 # Names that look like a shorter one with an ending: Manju and Manjula, Hari and Harini.
 _NOT_ENDED = [
     _read(one)
@@ -208,6 +231,7 @@ _NOT_BESIDE = set(
     unki unke tumhara iska iski iske ka ki ke mora more mane mala may maru mara
     आपका आपकी आपके उनका उनकी उनके उसका उसकी उसके तुम्हारा का की के माने माना मना माला
     तुझा तुझी तिचा त्याचा त्यांचा त्यांची त्यांचे ती ते त्या
+    sakti karna amar দেব দেবেন রাজি ਕਰਨ
     আপনার তোমার তার তাদের তারা ওর ওদের তাঁর
     உங்க உன் அவங்க அவர் அவள் அவன் அந்த இந்த
     మీ నీ వారు వాళ్లు వాళ్ళు ఆమె ఆయన అతను తను
@@ -217,6 +241,70 @@ _NOT_BESIDE = set(
     ਤੁਹਾਡਾ ਉਸ ਇਸ ਉਹ ਉਹਨਾਂ ਉਨ੍ਹਾਂ
     ଆପଣଙ୍କ ତାଙ୍କ ତାଙ୍କର ତାର ତୁମର ସେ ସେମାନେ
     """.split()
+)
+# Times, "talked with", "want to", "put me through" and "remind me", in the forms and spellings that
+# speech is written down in. None of them may be a first name.
+_AS_SAARAS_WRITES = composed(
+    """
+    afternoon afternoons mornings evenings hey connect message text video audio number quick chatting
+    speaking phoned rang met just already currently sometime someday recently lately gonna wanna gotta
+    actually really then sure thanks thank anything something couple
+    jaldi thoda thodi kripya karwao karwa karao karunga karungi karenge karni karke hui huyi gai chahta
+    chahti hogi lagwao milwao batana boldo savere saadhe sadhe paune ghante minat bajkar dobara
+    vaapas wapas turant
+
+    सवेरे तड़के आधे घंटे घंटा मिनट बजकर बातें करनी करानी करवानी करवाओ कराओ करें कीजिए करूंगा करूंगी
+    करेंगे करके हुईं होनी होगी होगा चुका चुकी चुके रहा लेना लूं चाहते चाहूंगा चाहूंगी चाहिये मिलवाओ जोड़ो
+    जोड़ कनेक्ट डायल नंबर रिंग मैसेज वीडियो कॉलिंग लगवाओ लगवा लगाइए लगाकर मिलाइए बुलाओ दिलाइए
+    दिलवाना बोलिए बताइए पूछिए दिखाइए खोलिए जल्दी तुरंत फ़ौरन फौरन थोड़ी थोड़ा सिर्फ बस तो वापस दोबारा
+    दुबारा इक
+
+    वाजून सकाळ दुपारी दुपारच्या संध्याकाळ रात्र पहाटे तास तासाने मिनिटे मिनिटांनी लगेच आजच आत्ताच
+    उद्याच वाजले करायचाय करायचीय करायचंय करतो करते करीन करणार करूया लावायचा लावायचाय लावून लावू
+    देऊ बोलायचंय बोलायची बोलायचे बोलू बोलणे बोललो बोलून झाली झाले झाला गप्पा हवं हवंय पाहिजे जोडून
+    मेसेज सांगा विचारा थोडं थोडा लवकर पुन्हा परत करून फोनवर कॉलवर एकदा
+
+    সকালবেলা বিকেলবেলা সন্ধ্যেবেলা সন্ধেবেলা সন্ধ্যাবেলা দুপুরবেলা রাত্রে রাত্রি ভোরে ঘণ্টা মিনিট
+    মিনিটে পরে সাড়ে পৌনে সোয়া এক্ষুনি এক্ষুণি এখুনি এখনি এইমাত্র আজই কালই বলতে চাই বলব বলবো
+    বললাম বলেছি বলেছিলাম বলার কথাবার্তা গল্প হয়ে হয় হলো হল গেছে গেল গেলো গিয়েছে চাইছি চাইব
+    চাইছিলাম দরকার লাগবে করবো করছি করলাম করেছি করেছিলাম করুন করবেন করানো করাও করাতে হোক ধরিয়ে
+    মিলিয়ে লাগিয়ে লাগান প্লীজ একবার আবার তাড়াতাড়ি একটা ফোনে কলে মেসেজ ভিডিও নম্বর রাখো রেখো বলুন
+
+    காலைல மாலைல சாயந்திரம் சாயங்காலத்துல ராத்திரி இரவுல மதியானம் மத்தியானம் மணிநேரம் நிமிஷம் நிமிடம்
+    நிமிஷத்துல இப்பவே இப்போவே இன்னிக்கு இன்றைக்கு நாளைக்கே பேசியாச்சு பேசிட்டு பேசிட்டோம் பேசினோம்
+    பேசலாம் பேசுங்க பேசுறேன் பேசறேன் பேசப் ஒரு ஒருதடவை பண்ணலாம் பண்ணிட்டு பண்ணிடு பண்ணுறேன் பண்றேன்
+    பண்ணச் போடு போட்டு போடுங்க செய்யணும் செய்யுங்க வேண்டும் டயல் நம்பர் மெசேஜ் வீடியோ கனெக்ட் சீக்கிரம்
+    மறுபடியும் திரும்ப ஃபோன்ல போன்ல நினைவுபடுத்துங்க ஞாபகம்
+
+    గంటలకి గంటకి గంటల గంట నిమిషాల్లో నిమిషాలు ఉదయాన్నే పొద్దున పొద్దున్న పొద్దున్నే సాయంత్రానికి ఇవాళ
+    ఇవ్వాళ ఈరోజే రేపే ఇప్పుడే మాట్లాడా మాట్లాడతాను మాట్లాడదాం మాట్లాడు మాట్లాడి మాట్లాడించు కబుర్లు
+    కావాలి చేద్దాం చేస్తా చేశా చేశాను చెయ్యి చెయ్యాలి చెయ్యండి చేయించు కలుపు కలపండి డయల్ నంబర్ మెసేజ్
+    వీడియో ఒక ఒక్కసారి మళ్ళీ మళ్లీ త్వరగా కాస్త దయచేసి వెంటనే గుర్తుచెయ్యి చెయ్యమని చెయ్యడం
+
+    ಬೆಳಗ್ಗೆ ಮಧ್ಯಾಹ್ನಕ್ಕೆ ಗಂಟೆ ನಿಮಿಷ ನಿಮಿಷದಲ್ಲಿ ಇವತ್ತೇ ನಾಳೆಯೇ ಈಗಲೇ ಇವಾಗ ಈವಾಗ ಮಾತಾಡು ಮಾತಾಡಿ ಮಾತಾಡೋಣ
+    ಮಾತಾಡ್ತೀನಿ ಮಾತಾಡೋಕೆ ಮಾತನಾಡಬೇಕು ಮಾತನಾಡಿದೆ ಮಾತನಾಡು ಮಾತಾಡಿದ್ದೇನೆ ಮಾತುಕತೆ ಮಾತು ಆಯ್ತು ಆಯಿತು
+    ಮಾಡಿಸು ಮಾಡ್ಬೇಕು ಮಾಡಿದೆ ಮಾಡೋಣ ಮಾಡೋಕೆ ಹಚ್ಚು ಹಚ್ಚಿ ಡಯಲ್ ನಂಬರ್ ಮೆಸೇಜ್ ವಿಡಿಯೋ ಕನೆಕ್ಟ್ ಒಂದು ಒಮ್ಮೆ ಕೂಡಲೇ
+    ತಕ್ಷಣ ಕೊಡು ಕೊಡಿ ಪ್ಲೀಸ್
+
+    മണിയ്ക്ക് മണിക്കൂർ മിനിറ്റ് വൈകിട്ട് വൈകുന്നേരത്ത് ഉച്ചയ്ക്ക് ഉച്ചക്ക് രാത്രിയിൽ ഇന്നുതന്നെ ഇപ്പോൾത്തന്നെ
+    ഉടനെ ഉടൻ തന്നെ സംസാരിക്കാൻ സംസാരിക്കാം സംസാരിക്കൂ സംസാരിച്ചിരുന്നു സംസാരിച്ചിട്ടുണ്ട് വിളിച്ചു
+    വിളിക്കുക വിളിക്കാം വിളി ഫോണിൽ കണക്ട് ഡയൽ നമ്പർ മെസേജ് വീഡിയോ വേണ്ടി കുറച്ച് ഒരു ഒരിക്കൽ വീണ്ടും
+    പെട്ടെന്ന് പ്ലീസ് ഓർമിപ്പിക്കൂ ഓർമ്മിപ്പിക്കുക ഓർമ്മപ്പെടുത്തൂ ഓർമ്മപ്പെടുത്തണം
+
+    વાગે વાગ્યા વાગતા સવારના સાંજના બપોરના રાતે રાત કલાક મિનિટ મિનિટમાં સાડા સવા પોણા હવે વાતો
+    વાતચીત થઈ થઇ ગઇ કરવાની કરવાનો કર્યો કર્યું કરાવી કરાવો કરીએ માંગું માગું જોઈએ લગાડ લગાડો લગાવી જોડો
+    ડાયલ નંબર મેસેજ વીડિયો કનેક્ટ જલદી જલ્દી તરત ફરી ફરીથી થોડી થોડીવાર એક એકવાર પ્લીઝ કરીને દેજે આપજે
+    ફોનમાં કૉલમાં કોલમાં
+
+    ਸਵੇਰ ਦੁਪਹਿਰ ਸ਼ਾਮੀਂ ਰਾਤੀਂ ਘੰਟੇ ਮਿੰਟ ਸਾਢੇ ਪੌਣੇ ਸਵਾ ਭਲਕੇ ਗੱਲਾਂ ਗੱਲਬਾਤ ਹੋ ਹੋਈ ਗਈ ਗਈਆਂ ਕੀਤੀ ਕਰਾਓ ਕਰਵਾਓ
+    ਕਰਨੀਆਂ ਚਾਹੁੰਦਾ ਚਾਹੁੰਦੀ ਚਾਹੀਦਾ ਚਾਹੀਦੀ ਲਾ ਲਗਾ ਲਾਉਣਾ ਲਗਾਉਣਾ ਮਿਲਾਓ ਜੋੜੋ ਡਾਇਲ ਨੰਬਰ ਮੈਸੇਜ ਵੀਡੀਓ ਛੇਤੀ ਜਲਦੀ
+    ਫਿਰ ਫੇਰ ਦੁਬਾਰਾ ਥੋੜ੍ਹੀ ਥੋੜੀ ਥੋੜ੍ਹਾ ਇੱਕ ਇਕ ਵਾਰੀ ਦਿਵਾ ਦਿਵਾਓ ਦਿਵਾਉਣਾ ਕਰਵਾਉਣਾ ਪਲੀਜ਼
+
+    କଣ ବେଳେ ସକାଳୁ ସନ୍ଧ୍ୟାବେଳେ ଦିପହର ଖରାବେଳେ ରାତି ଘଣ୍ଟା ମିନିଟ ଏଇନେ ଏଇକ୍ଷଣି ଏବେଇ କଥାବାର୍ତ୍ତା ହେବା ହେବାକୁ
+    ହେବାର ହେଲି ହେଲା ହୋଇଛି ହୋଇଗଲା ହୋଇଗଲାଣି ଗଲା କହିବାକୁ କହିବି ଚାହେଁ ଚାହୁଁଛି ଦରକାର କରିଦିଅ କରିଦେବ କରିଛି
+    କରିଥିଲି ଲଗାଇ ଲଗାନ୍ତୁ ଡାଏଲ ନମ୍ବର ମେସେଜ ଭିଡିଓ ଗୋଟିଏ ଥରେ ପୁଣି ଜଲଦି ଶୀଘ୍ର ଟିକିଏ ପ୍ଲିଜ୍ ଫୋନ୍‌ରେ ଫୋନରେ
+    କଲ୍‌ରେ କଲରେ
+    """
 )
 _BESIDE = (
     _EVERYDAY
@@ -283,18 +371,28 @@ _BESIDE = (
         ഓർമ്മിപ്പിക്കൂ ഓർമ്മിപ്പിക്ക് ഓർമ്മിപ്പിക്കണം
         करायला आठवणीने द्या
         કરવા કરાવજે કરાવજો કરાવ યાદી
-        ਕਰਨ ਕਰਾ ਕਰਵਾ ਦੇਣਾ ਦਿਓ
+        ਕਰਾ ਕਰਵਾ ਦੇਣਾ ਦਿਓ
         କରିବାର ପକାଇଦିଅ ପକାଇ ଦିଅ ପକାଇଦେବ ପକାଇଦିଅନ୍ତୁ
         """.split()
     )
-) - _NOT_BESIDE
-_BESIDE = {unicodedata.normalize("NFC", one) for one in _BESIDE}
+    | _AS_SAARAS_WRITES
+)
+_BESIDE = {as_written(one) for one in _BESIDE} - {as_written(one) for one in _NOT_BESIDE}
 # Only after a name: "ask Papa about it", "call Papa and ask". Before one, it is about someone else,
 # or there is a second person.
-_AFTER = _PLAIN_ALONE | set("about and that if aur और আর এবং மற்றும் மேலும் అండ్ మరియు ಮತ್ತು".split())
-_AFTER |= set("പിന്നെ ആണി आणि અને ਤੇ ਅਤੇ ଆଉ".split())
-_NEVER_BEFORE = _AFTER - set("ji".split())
-_HOUR = re.compile(r"\d.*|.{1,6}(?:টায়|টার|ଟାରେ)$")  # Dictate writes "6টায়" for "ছটায়"
+_AFTER = _PLAIN_ALONE | composed(
+    "about and that if aur और আর এবং மற்றும் மேலும் అండ్ మరియు ಮತ್ತು ಮತ್ತೆ പിന്നെ आणि અને ਤੇ ਅਤੇ ଆଉ ଏବଂ"
+)
+# "With" too: in "রোহনের সঙ্গে রবি" there are two of them.
+_NEVER_BEFORE = (_AFTER | _TOGETHER) - {"ji"}
+# Dictate writes "6টায়" for "ছটায়". Only with a number: "রিটার" is Rita's.
+_HOUR = re.compile(
+    unicodedata.normalize(
+        "NFC",
+        r"\d.*|(?:এক|দু|দুই|তিন|চার|পাঁচ|ছ|ছয়|সাত|আট|ন|নয়|দশ|এগারো|বারো|দেড়|আড়াই)?(?:টা|টে|টো)(?:য়|র)?"
+        r"|(?:ଗୋଟା|ଦୁଇ|ତିନି|ଚାରି|ପାଞ୍ଚ|ଛଅ|ସାତ|ଆଠ|ନଅ|ଦଶ|ଏଗାର|ବାର|ଦେଢ଼|ଅଢ଼େଇ)?ଟା(?:ରେ|ର|ବେଳେ)?",
+    )
+)
 
 # "O'clock", "remember" and "app" sound a little like Mammi and Papa. They are only taken for a name
 # if someone's name is just that: "மணிக்கு" is also "to Mani".
@@ -302,14 +400,11 @@ _OTHER_WORDS = {
     unicodedata.normalize("NFC", one) for one in "app মনে পাঠিয়ে ମନେ மணி மணிக்கு മണി മണിക്ക്".split()
 }
 
+_ONLY_AFTER_DIGITS = {"மணி", "മണി"}
+
 # "In the evening" is fine after a name, "in law" and "from the office" say which one it is.
 _WHERE = set("in on at from by with near to".split())
 _ARTICLES = set("the a an my".split())
-
-
-def composed(text: str) -> set[str]:
-    """Its words, with letters written the way `tokens` gives them."""
-    return set(unicodedata.normalize("NFC", text).split())
 
 
 # In a question about last time. They may stand in the sentence, but not beside a name.
@@ -321,7 +416,7 @@ _IN_A_QUESTION = composed(
     tha thi the ne hua hui haal bataya batayi sunao aakhri dafa page
     बताया बताई हाल हालचाल बातचीत हुआ सुनाओ सुना जब आख़िरी आखिरी दफ़ा दफा लास्ट पेज चैट किया
 
-    খবর গত শেষের হয়েছিল হয়েছে বলছিল বলছিলেন জানাও শোনাও লাস্ট টাইম পেজ আগের
+    খবর গত বার শেষের হয়েছিল হয়েছে বলছিল বলছিলেন জানাও শোনাও লাস্ট টাইম পেজ আগের
     போனதடவை கடைசி முறை சொன்னது சொன்னாரு இருந்தார் இருந்தாரு சொல்லு பக்கம் பேஜ் லாஸ்ட் டைம்
     గత పోయిన సారి చివరిసారి చివరి ఏమన్నారు ఏమంది ఉన్నారో చెప్పిందో చెప్పారో చెప్పు పేజీ
     ಕಳೆದ ಹಿಂದಿನ ಹೋದ ಕೊನೆಯ ಏನಂದ್ರು ಏನಂದರು ಹೇಳಿದ್ರು ಹೇಳಿದ ಹೇಳಿದಳು ಹೇಗಿದ್ದರು ಹೇಗಿದ್ರು ಪುಟ ಹೇಳು
@@ -332,10 +427,23 @@ _IN_A_QUESTION = composed(
     ଆଗ ଣ କହୁଥିଲେ ବୋଲିଥିଲେ କହିଥିଲା କହିଲା ଖବର ପେଜ୍
     """
 )
-# Everyday words that are names too: evening is also Shyam or Sandhya.
+# Everyday words that are first names too, or are written like one: evening is also Shyam or Sandhya,
+# "now" is Abhi, "I will give" is Dev in Bengali, "to do" is Karan in Punjabi.
 _ALSO_NAMES = composed(
-    "mark may will march april june august shaam sham शाम ਸ਼ਾਮ संध्या সন্ধ্যা ସନ୍ଧ୍ୟା மாலை"
+    """
+    mark may will march april june august
+    abhi ami karna roz sakti samay sham shaam zara
+    अभी करना किया ज़रा जरा मिला राज़ी रोज़ रोज शाम संध्या समय
+    আমি দেব দেবেন রাজি রোজ সন্ধ্যা সময়
+    ଦିଅ କାଲି ସନ୍ଧ୍ୟା ସମୟ
+    மாலை ಸಮಯ જરા રોજ સમય
+    ਕਰਨ ਕਰਨਾ ਕਿਰਪਾ ਜ਼ਰਾ ਰੋਜ਼ ਸ਼ਾਮ
+    """
 )
+# "My" and "our", and also Amar.
+_MY_OR_AMAR = composed("amar আমার ଆମର")
+# "O'clock" after a number, and also Mani.
+_HOUR_OR_MANI = composed("மணி மணிக்கு മണി മണിക്ക്")
 # After a name: the talk is to be about them. "About" stands before it in English.
 _ABOUT = tuple(
     composed("about baare bare बारे बद्दल विषयी ব্যাপারে বিষয়ে பத்தி பற்றி గురించి ಬಗ್ಗೆ കുറിച്ച് વિશે ਬਾਰੇ ବିଷୟ")
@@ -395,22 +503,26 @@ def leave_out(text: str, people: Sequence[Person]) -> str:
     text = unicodedata.normalize("NFC", text)
     for word in _OTHER_WORDS & {one.casefold() for one in tokens(text)}:
         if not any(_named([word], person) for person in people):
-            text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", "…", text, flags=re.IGNORECASE)
+            hour = r"(?<=\d )" if word in _ONLY_AFTER_DIGITS else ""  # else it is Mani
+            text = re.sub(rf"(?<!\w){hour}{re.escape(word)}(?!\w)", "…", text, flags=re.IGNORECASE)
     return text
 
 
 def _is_everyday(word: str) -> bool:
-    """Or the end of the sentence, or a number."""
+    """Or the end of the sentence, or a number. The word is as `as_written` gives it."""
     if not word or not word[0].isalnum():
         return True
     return word in _BESIDE or bool(_HOUR.fullmatch(word)) or _is_weekday(word)
 
 
 def _is_clean(words: Sequence[str], found: _Found) -> bool:
-    before = words[found.first - 1].casefold() if found.first else ""
+    before = as_written(words[found.first - 1]) if found.first else ""
     if before in _NEVER_BEFORE | _WHOSE_ALONE or not _is_everyday(before):
         return False  # "कल मम्मी" is fine, "रोहन की मम्मी" isn't
-    after = [one.casefold() for one in words[found.last + 1 : found.last + 6]]
+    ending_of_an_hour = before[:1] in ("ট", "ଟ") and _HOUR.fullmatch(before)
+    if ending_of_an_hour and not (found.first > 1 and words[found.first - 2][0].isdigit()):
+        return False  # "10 টায়" is an hour, "রোহন টার" is Rohan's
+    after = [as_written(one) for one in words[found.last + 1 : found.last + 6]]
     if after and after[0] in _JI and not found.ending:
         after = after[1:]
     after += [""] * 4
@@ -434,16 +546,55 @@ def is_clearly(person: Person, text: str) -> bool:
     return bool(found) and all(_is_clean(words, one) for one in found)
 
 
+def is_the_name(person: Person, text: str) -> bool:
+    """Nothing but their name. Dictate gives it with its ending, as in "রবির সঙ্গে"."""
+    words = tokens(text)
+    return bool(words) and _places(_named(words, person)) == set(range(len(words)))
+
+
+def is_called_like(person: Person, other: Person) -> bool:
+    """Geeta and Gita."""
+    return bool(_named(_names_alone(other)[:1], person))
+
+
+def without_endings(text: str, people: Sequence[Person]) -> str:
+    """Without an ending or "with" that stands by itself after a name. In "ரவி கிட்ட" it is "to",
+    though in Tamil letters it reads just like Gita."""
+    text = unicodedata.normalize("NFC", text)
+    places = [one for one in _TOKEN.finditer(text) if one.group() != "."]
+    words = [one.group() for one in places]
+    after = {
+        one.last + 1
+        for person in people
+        for one in _named(words, person)
+        if not one.ending and as_written("".join(words[one.last + 1 :][:1])) in _ENDS_A_NAME
+    }
+    for at in sorted(after, reverse=True):
+        text = f"{text[: places[at].start()]}…{text[places[at].end() :]}"
+    return text
+
+
+def words_that_are_nobody(text: str, people: Sequence[Person]) -> set[str]:
+    """The everyday words of the text. "கிட்ட" is "to" and sounds a little like Gita. A word that is
+    also a first name isn't among them, or that is the very name of one of these people."""
+    also_names = _ALSO_NAMES | _MY_OR_AMAR | _HOUR_OR_MANI
+    return {
+        word
+        for word in set(tokens(text))
+        if as_written(word) in (_BESIDE | _PLAIN_ALONE | _WITH) - also_names
+        and not any(_named([word], person) for person in people)
+    }
+
+
+def _places(found: Sequence[_Found]) -> set[int]:
+    return {at for one in found for at in range(one.first, one.last + 1)}
+
+
 def others(text: str, people: Sequence[Person]) -> list[str]:
     """Every word of the text that names none of these people."""
     words = tokens(text)
-    theirs = {
-        at
-        for person in people
-        for one in _named(words, person)
-        for at in range(one.first, one.last + 1)
-    }
-    return [word.casefold() for at, word in enumerate(words) if at not in theirs]
+    theirs = _places([one for person in people for one in _named(words, person)])
+    return [as_written(word) for at, word in enumerate(words) if at not in theirs]
 
 
 def is_known(word: str) -> bool:
@@ -465,10 +616,25 @@ def _without_the_subject(text: str, note: str) -> str:
 def is_only_about(person: Person, text: str, note: str = "") -> bool:
     """ "What did Rohan tell Papa?" names Papa beyond doubt, and still isn't about him. So this wants
     no word at all that could be someone else."""
-    return all(
-        (is_known(word) or word in _IN_A_QUESTION | {*_ABOUT}) and word not in _ALSO_NAMES
-        for word in others(_without_the_subject(text, note), [person])
-    )
+    words = tokens(_without_the_subject(text, note))
+    found, words = _named(words, person), [as_written(word) for word in words]
+    # "আমার পাপা" is "my Papa". Anywhere else, or before "to Papa", it may be Amar.
+    mine = {
+        one.first - 1
+        for one in found
+        if not one.ending and not {*words[one.last + 1 :][:1]} & (_PLAIN_ALONE | _WHOSE_ALONE)
+    }
+    theirs = _places(found)
+    for at, word in enumerate(words):
+        if at in theirs:
+            continue
+        if word in _MY_OR_AMAR and (at not in mine or word.isascii()):
+            return False
+        if word in _HOUR_OR_MANI and not (at and words[at - 1].isdecimal()):
+            return False
+        if word in _ALSO_NAMES or not (is_known(word) or word in _IN_A_QUESTION | {*_ABOUT}):
+            return False
+    return True
 
 
 def is_a_subject(person: Person, text: str) -> bool:

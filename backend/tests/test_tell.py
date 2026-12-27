@@ -227,6 +227,68 @@ def test_an_unknown_name_is_said_and_never_guessed():
     assert (found.outcome, found.word) == (Outcome.WHO, None)
 
 
+AS_WRITTEN_DOWN = [
+    ("আমি এখন {রবির} সঙ্গে কথা বলতে চাই।", 3), ("কাল সকাল 10 টায় {রবিকে} ফোন করবো।", 3),
+    ("আজ {নানির} সঙ্গে কথা হয়ে গেছে।", 2), ("চারটেয় {রবিকে} ফোন করো", 3),
+    ("நான் இப்போ {ரவி} கிட்ட பேசணும்.", 3), ("{ரவி} கூட ஒரு தடவை பேசணும்", 3),
+    ("કાલે સવારે 10 વાગે {રવિને} ફોન કરવો છે.", 3), ("{Ravi} ને કોલ કર", 3), ("હવે {રવિ} જોડે વાત કરાવો", 3),
+    ("ଆଜି {ନାନୀଙ୍କ} ସହ କଥା ହୋଇଗଲା", 2), ("ସକାଳ 10 ଟାରେ {ରବିକୁ} ଫୋନ୍ କର", 3),
+    ("मैंने आज {नानी} से बातें कीं", 2), ("तुरंत {रवि} को फोन लगाइए", 3), ("लगेच {रवी} ला फोन लावा", 3),
+    ("ఇవాళ {నాని} తో మాట్లాడాను", 2), ("వెంటనే {రవి} కి కాల్ చెయ్యండి", 3),
+    ("ಇವಾಗ {ರವಿ} ಜೊತೆಗೆ ಮಾತಾಡಬೇಕು", 3), ("ഉടനെ {രവി} യെ വിളിക്കാം", 3), ("ਛੇਤੀ {ਰਵੀ} ਨੂੰ ਫੋਨ ਲਾ", 3),
+    ("This afternoon {Ravi} please", 3),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("said", "who"), AS_WRITTEN_DOWN)
+def test_a_plain_sentence_as_speech_is_written_down_is_certain(said, who):
+    """Endings as words of their own, other spellings, and the name with its ending. Geeta and Gita
+    are there because "கிட்ட" (to) sounds like them."""
+    name = said[said.index("{") + 1 : said.index("}")]
+    said = said.replace("{", "").replace("}", "")
+    people = [*PEOPLE, person(id=15, name="Geeta"), person(id=16, name="Gita")]
+    found = told(said, people, said, task="call", person=who, name=name)
+    assert found.person is people[who - 1]
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["রিটার রবিকে ফোন করো", "রোহনের সঙ্গে রবি কথা বলবে", "রিটার রবির সঙ্গে কথা", "ரோகன் கூட ரவி பேசணும்"]
+    + ["ରୀତାର ରବିକୁ ଫୋନ୍ କର", "ਰੋਹਨ ਨਾਲ ਰਵੀ ਨੂੰ ਫ਼ੋਨ ਕਰੋ", "ਕਰਨ ਰਵੀ ਨੂੰ ਫ਼ੋਨ ਕਰੋ", "রবির বোনের সঙ্গে কথা"]
+    + ["ரவி கிட்ட ரோகன் கூட ரவி", "રોહન જોડે રવિ વાત કરશે", "ರೋಹನ್ ಮತ್ತೆ ರವಿಗೆ ಫೋನ್ ಮಾಡು"]
+    + [
+        "রোহন টার রবিকে ফোন করো",
+        "দেব রবিকে ফোন করো",
+        "Call Amar Ravi",
+        "மணி ரவிக்கு கால் பண்ணு",
+        "മണി രവിയെ വിളിക്കൂ",
+    ],
+)
+def test_more_everyday_words_never_let_a_stranger_through(said):
+    assert told(said, heard=said, task="call", person=3, name="Ravi").person is None
+
+
+def test_the_name_dictate_gives_has_to_be_only_the_name():
+    said = "রবির সঙ্গে কথা বলব"
+    assert told(said, heard=said, task="call", person=3, name="রবির").person is RAVI
+    said = "রবির বোনের সঙ্গে কথা বলব"
+    assert told(said, heard=said, task="call", person=3, name="রবির বোনের").person is None
+
+
+def test_people_called_alike_are_both_offered():
+    geeta, gita = person(id=21, name="Geeta"), person(id=22, name="Gita")
+    for said in ("Call Geeta", "Call Gita", "গীতাকে ফোন করো"):
+        for picked in (3, 4):
+            found = told(said, [MAMMI, RAVI, geeta, gita], said, task="call", person=picked)
+            assert (found.outcome, found.could_be) == (Outcome.WHO, (geeta, gita))
+
+
+def test_an_everyday_word_is_still_someone_with_that_name():
+    dev = person(id=21, name="Dev")
+    said = "দেব আর রবিকে ফোন করো"
+    assert told(said, [RAVI, dev], said, task="call", person=1).person is None
+
+
 def test_two_people_that_fit_are_asked_about():
     kavi, kavita = person(id=21, name="Kavi"), person(id=22, name="Kavita")
     twins = [person(id=23, name="Geeta"), person(id=24, name="Gita")]
@@ -274,7 +336,11 @@ def test_whom_to_talk_about_isnt_whom_to_call(said, note):
 
 TOLD_BY_SOMEONE = [
     "What did Rohan tell Papa last time?", "Rohan spoke to Papa", "What did Mark tell Papa?",
-    "What did Papa and Rohan say?", "रोहन ने कल पापा को फ़ोन किया", "शाम ने पापा को क्या कहा?",
+    "What did Papa and Rohan say?", "What did Amar tell Papa last time?", "Amar papa ko kya bola?",
+    "What did Abhi tell Papa?", "What did Zara say to Papa?", "अभी ने पापा को क्या कहा?",
+    "ज़रा ने पापा को क्या कहा?", "আমার গতবার পাপাকে কী বলেছিল?", "আমার পাপাকে কী বলেছিল?",
+    "দেব পাপাকে কী বলেছিল?", "மணி பாப்பாகிட்ட என்ன சொன்னார்?", "பாப்பா மணிக்கு என்ன சொன்னாங்க?",
+    "മണി പാപ്പയോട് എന്താണ് പറഞ്ഞത്?", "ਕਰਨ ਨੇ ਪਾਪਾ ਨੂੰ ਕੀ ਕਿਹਾ ਸੀ?", "ଆମର ପାପାଙ୍କୁ କଣ କହିଥିଲେ?", "रोहन ने कल पापा को फ़ोन किया", "शाम ने पापा को क्या कहा?",
     "পাপাকে গতবার রোহন কী বলেছিল?", "রোহন গতবার পাপাকে কী বলেছিল?",
     "போன தடவை ரோகன் நேத்து பாப்பாகிட்ட என்ன சொன்னான்?", "రోహన్ గతసారి పాపాకి ఏం చెప్పాడు?",
     "ರೋಹನ್ ಕಳೆದ ಬಾರಿ ಪಾಪಾಗೆ ಏನು ಹೇಳಿದ?", "രോഹൻ കഴിഞ്ഞ തവണ പാപ്പയോട് എന്താണ് പറഞ്ഞത്?",
@@ -299,7 +365,9 @@ def test_what_opens_at_once_wants_every_word_to_be_plain(said, asked):
 @pytest.mark.parametrize(
     ("said", "note"),
     [
-        ("What did Papa say last time?", None), ("How was Papa yesterday?", None),
+        ("What did Papa say last time?", None),
+        ("আমার পাপা গতবার কী বলেছিল?", None), ("ଆମର ପାପା ଗତଥର କଣ କହିଥିଲେ?", None),
+        ("6 மணிக்கு பாப்பா என்ன சொன்னாங்க?", None), ("6 മണിക്ക് പാപ്പ എന്താണ് പറഞ്ഞത്?", None), ("How was Papa yesterday?", None),
         ("What did Papa tell me about Rohan's exam?", "Rohan's exam"),
         ("What did Papa say about his knee last time?", "his knee"),
         ("What did my papa say in the last call?", None), ("पापा कल कैसे थे?", None),
@@ -366,6 +434,9 @@ def test_every_weekday_in_every_language(language):
         "Remind me to call Nani next Sunday", "Remind me to call Nani, not on Sunday",
         "Remind me to call Nani the Sunday after Christmas", "Remind me to call Nani before Sunday",
         "Remind me to call Nani on Sunday the 3rd", "Remind me to call Nani on Sunday 3/1",
+        "Remind me to call Nani in 2 Sundays", "Remind me to call Nani in two Sundays",
+        "Remind me to call Nani in 2 more Sundays", "दो रविवार, नानी को फ़ोन करना याद दिलाना",
+        "2 રવિવારે નાનીને ફોન કરવાનું યાદ કરાવજે", "రెండు ఆదివారం నానికి ఫోన్ చేయమని గుర్తు చెయ్",
         "Remind me to call Nani tomorrow or on Sunday", "Remind me to call Nani on Saturday",
         "अगले रविवार नानी को फ़ोन करना याद दिलाना", "रविवार तक नानी को फ़ोन करना याद दिलाना",
         "रविवार नहीं, नानी को फ़ोन करना याद दिलाना", "রবিবার নয়, নানিকে ফোন করার কথা মনে করিয়ে দিও",

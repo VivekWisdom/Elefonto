@@ -197,6 +197,18 @@ def people_said(text: str, people: Sequence[Person]) -> Said:
     return Said(frozenset(sure), frozenset(unsure))
 
 
+def _names_heard(text: str, people: Sequence[Person]) -> Said:
+    """The same, without everyday words that only sound like someone."""
+    text = certain.without_endings(text, people)
+    found = people_said(text, people)
+    if len(found.everyone) < 2:
+        return found
+    for word in certain.words_that_are_nobody(text, people):
+        if people_said(word, people).everyone:
+            text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", "…", text)
+    return people_said(text, people)
+
+
 @dataclass(frozen=True)
 class _Meant:
     person: Person | None = None
@@ -210,8 +222,8 @@ def _who(row: dict, picked: int | None, said: str, heard: str, people: Sequence[
     way: without it, a stranger's name that was "corrected" to one on the list would look certain."""
     word = _name_said(row.get("name"), said)
     said, heard = certain.leave_out(said, people), certain.leave_out(heard, people)
-    in_text, in_note = people_said(said, people), people_said(_text(row.get("note")), people)
-    in_heard, in_word = people_said(heard, people), people_said(word or "", people)
+    in_text, in_note = _names_heard(said, people), _names_heard(_text(row.get("note")), people)
+    in_heard, in_word = _names_heard(heard, people), _names_heard(word or "", people)
     by_id = {person.id: person for person in people}
     # "Call Nani and ask about Papa's knee" is for Nani. "Call Nani and Papa" isn't, even if Dictate
     # puts Papa in the note.
@@ -221,12 +233,14 @@ def _who(row: dict, picked: int | None, said: str, heard: str, people: Sequence[
         [one] = left
         # Dictate hears nothing of someone who said stop, so it can't choose them.
         chosen = picked == one or (picked is None and by_id[one].stopped_at)
-        texts = [text for text in (said, heard, word) if text]
+        texts = [text for text in (said, heard) if text]
         clearly = all(certain.is_clearly(by_id[one], text) for text in texts)
+        clearly = clearly and (not word or certain.is_the_name(by_id[one], word))
+        plain = [certain.without_endings(text, people) for text in texts]
         others = {
             person.id
             for person in people
-            if any(certain.is_clearly(person, text) for text in texts)
+            if any(certain.is_clearly(person, text) for text in plain)
         }
         if chosen and one in in_text.sure and clearly and not others - subjects - {one}:
             return _Meant(by_id[one])
@@ -235,6 +249,10 @@ def _who(row: dict, picked: int | None, said: str, heard: str, people: Sequence[
     doubt = left | ({picked} - {None})
     if doubt and heard:
         doubt |= in_heard.sure - subjects
+    # "Call Gita" was heard as "Call Geeta". Both are there to choose from.
+    doubt |= {
+        one.id for one in people if any(certain.is_called_like(one, by_id[like]) for like in doubt)
+    }
     return _Meant(could_be=tuple(one for one in people if one.id in doubt), word=word)
 
 
