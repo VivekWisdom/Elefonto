@@ -17,7 +17,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, Field
 
 from .. import notify, store
-from ..core import decisions, incoming, limits, message
+from ..core import decisions, incoming, limits, message, speaker
 from ..core.age import pace
 from ..core.flow import Event, State
 from ..core.language import Language, in_language
@@ -173,16 +173,23 @@ async def draft(user: MyUser, person: MyPerson, typed: Typed) -> Draft:
     # Hindi and Marathi share an alphabet, so there the language of the screens decides.
     usual = mine if mine in (Language.HINDI, Language.MARATHI) else theirs
     written = incoming.language_of(typed.text, usual)
-    if written is theirs:
-        return Draft(wrote=typed.text, says=typed.text, language=theirs, back=None)
+    unsure = speaker.may_not_be_english(typed.text, written, mine, theirs)
+    as_it_is = Draft(wrote=typed.text, says=typed.text, language=theirs, back=None)
+    if written is theirs and not unsure:
+        return as_it_is
     await allow(limits.Kind.TRANSLATE, user)
     sarvam = voice.client()
-    says = await translate.message(sarvam, written, theirs, typed.text)
-    back = says and await translate.message(sarvam, theirs, written, says)
+    if unsure and not await translate.is_english(sarvam, typed.text):
+        raise HTTPException(422, "not_translated")
+    if written is theirs:
+        return as_it_is
+    own = await translate.in_their_words(sarvam, written, theirs, typed.text, user.speaks_as)
+    says = own and own.text  # already clean: these are the words that were checked
+    back = says and await translate.message(sarvam, theirs, written, says, own.who)
     if not says or not back:
         # Without it in their own language, the user couldn't know what they approve.
         raise HTTPException(422, "not_translated")
-    return Draft(wrote=typed.text, says=message.clean(says), language=theirs, back=back)
+    return Draft(wrote=typed.text, says=says, language=theirs, back=back)
 
 
 @router.post("/people/{person_id}/messages/hear")
