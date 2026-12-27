@@ -708,3 +708,50 @@ def test_the_whole_talk_fits_in_the_time_livekit_gives_after_a_call():
     """LiveKit ends a job five minutes after its AI has left."""
     longest = rules.TALK_SECONDS + module.SPARE_SECONDS + module.HANDOVER_SECONDS
     assert longest + 3 * module.CLOSE_SECONDS < 300
+
+
+@pytest.mark.parametrize("practice", [True, False])
+@pytest.mark.parametrize("asked_for", ["actor", ""])
+def test_the_worker_decides_who_answers_and_keeps_no_words(monkeypatch, practice, asked_for):
+    """Whatever the API sent: she is only ever the practice person."""
+    monkeypatch.setenv("PRACTICE_ACTOR", "1")
+    monkeypatch.setenv("SARVAM_API_KEY", "none")
+    one = person(is_practice=practice)
+    record = store.Call(uuid4(), datetime.now(UTC), one, store.User(1, "रोहन"))
+    ran, closed = [], []
+
+    async def found(_call_id):
+        return record
+
+    async def nothing(_person_id):
+        return []
+
+    async def words(*_args):
+        return "written down"
+
+    async def run_it(call):
+        ran.append((type(call) is module.ActedCall, call.words))
+
+    async def delete_room(wanted):
+        closed.append(wanted.room)
+
+    monkeypatch.setattr(store, "find_call", found)
+    monkeypatch.setattr(store, "remembered", nothing)
+    monkeypatch.setattr(store, "for_jumbo", nothing)
+    monkeypatch.setattr(agent, "for_call", words)
+    monkeypatch.setattr(agent, "why_not_call", lambda *_: None)
+    monkeypatch.setattr(agent.Call, "run", run_it)
+    name = f"call-{record.id}"
+    ctx = SimpleNamespace(
+        job=SimpleNamespace(id="job", metadata=asked_for, room=SimpleNamespace(name=name)),
+        api=SimpleNamespace(room=SimpleNamespace(delete_room=delete_room)),
+        shutdown=lambda **_: None,
+    )
+    run(agent.call(ctx))
+    agent.running.pop("job", None)
+    if not asked_for:
+        assert (ran, closed) == ([(False, "written down")], [])
+    elif practice:
+        assert (ran, closed) == ([(True, None)], [])
+    else:
+        assert (ran, closed) == ([], [name])
