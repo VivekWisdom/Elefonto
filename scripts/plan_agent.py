@@ -56,7 +56,7 @@ def _person(number: int, name: str, relation: str) -> Person:
     return Person(
         id=number, name=name, relation=relation, timezone=INDIA, language=Language.HINDI,
         is_adult=True, age_group=None, speak_slower=False, wait_longer=False, is_practice=False,
-        consent_at=NOW.isoformat(), stopped_at=None, mood_enabled=False, mood_told_at=None,
+        consent_at=NOW.isoformat(), stopped_at=None, mood_enabled=False,
         mood_refused_at=None, opening_style=Style.WARM, every_days=2,
         availability={"usual": good, "once": [], "away": []}, last_talked_at=None,
         snoozed_until=None, created_at=NOW.isoformat(),

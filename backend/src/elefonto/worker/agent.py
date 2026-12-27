@@ -74,17 +74,13 @@ LISTEN_FOR = {
 }
 
 # States where we are waiting for the relative to speak.
-LISTENING = {State.CHECKING_THEM, State.COMPANION, State.SHARING, State.WRAP_UP}
-# States whose words go into the recap.
-CHATTING = {State.COMPANION, State.SHARING}
+LISTENING = {State.CHECKING_THEM, State.COMPANION, State.WRAP_UP}
 # Questions they may answer early. Every other fixed line plays to the end.
 INTERRUPTIBLE = {
     Line.ASK_AGAIN,
     Line.WHO_I_AM,
     Line.ASK_TIME,
     Line.STILL_THERE,
-    Line.ASK_SHARE,
-    Line.ASK_SHARE_AGAIN,
 }
 
 # No call starts without these: the disclosure, and the lines for a stop, an emergency, a fault and a
@@ -197,8 +193,7 @@ class Call:
         self.kept = kept  # what the user kept and lets the AI bring up
         self.took_back = False  # they may not know the user, so none of it is for them
         self.companion: Companion | None = None
-        self.mood_wanted = self.person.mood_allowed
-        self.mood_told = self.person.mood_told_at is not None
+        self.mood_wanted = self.person.mood_allowed and self.person.knows_of_mood
         self.talk: list[recap.Turn] = []  # the companion chat, kept only until the recap is written
         self.saves: set[asyncio.Task] = set()
         self.sarvam = voice.client()
@@ -284,12 +279,7 @@ class Call:
 
     def lines_to_speak(self) -> Clips:
         """Every fixed line of this call, in the order they are likely to be needed."""
-        texts = lines.companion_lines(
-            self.user_name,
-            self.language,
-            tell_mood=self.mood_wanted and not self.mood_told,
-            returning=bool(self.memories),
-        )
+        texts = lines.companion_lines(self.user_name, self.language, returning=bool(self.memories))
         makers = {
             Line.OPENING: partial(
                 voice.opening_clip,
@@ -502,9 +492,6 @@ class Call:
 
     def introduced(self) -> None:
         """The introduction has played in full."""
-        if self.mood_wanted and not self.mood_told:
-            self.mood_told = True
-            self.save(lambda: store.told_about_mood(self.person.id))
         # Unless they are already talking, begin with something they told her before.
         waiting = self.owed or self.checks or self.session.user_state == "speaking"
         if self.memories and not waiting:
@@ -660,28 +647,25 @@ class Call:
         return found
 
     async def write_recap(self) -> None:
-        if self.flow.keep_all:
-            found = recap.Recap()  # not even a mood: they were promised nothing would be passed on
-        else:
-            talk = recap.Talk(
-                user=self.user_name,
-                person=self.record.person.name,
-                turns=self.talk,
-                now=self.local_time(),
-                language=self.language,
-                known=[
-                    *(memory.text for memory in self.memories),
-                    *(one.text for one in self.kept),
-                ],
-                mood=self.mood_wanted and self.mood_told,
-                rang=self.ended_well is notify.Kind.RANG,
-            )
-            try:
-                found = self.shown(await recap.write(self.sarvam, talk))
-            except recap.RecapError:
-                self.save(lambda: store.recap_failed(self.record.id))
-                self.count(faults.Fault.RECAP)
-                return
+        talk = recap.Talk(
+            user=self.user_name,
+            person=self.record.person.name,
+            turns=self.talk,
+            now=self.local_time(),
+            language=self.language,
+            known=[
+                *(memory.text for memory in self.memories),
+                *(one.text for one in self.kept),
+            ],
+            mood=self.mood_wanted,
+            rang=self.ended_well is notify.Kind.RANG,
+        )
+        try:
+            found = self.shown(await recap.write(self.sarvam, talk))
+        except recap.RecapError:
+            self.save(lambda: store.recap_failed(self.record.id))
+            self.count(faults.Fault.RECAP)
+            return
         # Two saves, so that trying one again can't store the notes twice.
         if await self.save(lambda: store.save_notes(self.record, found)):
             self.save(lambda: store.save_recap(self.record, found))
@@ -748,7 +732,9 @@ class Call:
         await self.disclosed.wait()  # nothing cuts the AI disclosure short
         state = self.flow.state
         started = time.perf_counter()
-        if state in CHATTING:
+        # "Don't tell him any of this" may well be the last thing they say, over our goodbye.
+        chat_over = state is State.ENDED and self.flow.outcome is Outcome.COMPANION
+        if state is State.COMPANION or chat_over:
             self.talk.append(recap.Turn(True, said.strip()))
         reading, _ = await asyncio.gather(
             prism.understand(self.sarvam, state, said, self.last_said, self.language),
@@ -843,7 +829,7 @@ class Call:
         role = getattr(item, "role", None)
         if role == "assistant":
             self.last_said = item.text_content or ""
-            if self.flow.state in CHATTING and self.last_said:
+            if self.flow.state is State.COMPANION and self.last_said:
                 self.talk.append(recap.Turn(False, self.last_said))
         elif role == "user":
             said = item.text_content or ""

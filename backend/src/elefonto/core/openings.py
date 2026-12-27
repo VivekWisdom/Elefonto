@@ -20,13 +20,11 @@ class Voice:
     voice_id: str
 
 
-def template(style: Style, language: Language, *, cloned: bool) -> str:
-    """Without a cloned voice it must not claim to be theirs."""
+def template(style: Style, language: Language) -> str:
+    """The same in a cloned voice and in the AI's own."""
     words = CALL_WORDS[language].opening
-    disclosure = words.disclosure + (words.in_their_voice if cloned else "") + words.full_stop
     greeting = words.greetings.get(style, words.greeting)
-    parts = [greeting, disclosure, words.feeling.get(style), words.question]
-    return " ".join(filter(None, parts))
+    return f"{greeting} {words.disclosure} {words.question}"
 
 
 def pick_voice(voices: Sequence[Voice], wanted: Style) -> Voice | None:

@@ -27,7 +27,6 @@ def saved(monkeypatch):
     writes = []
     for name in (
         "stop_calls",
-        "told_about_mood",
         "refuse_mood",
         "they_talked",
         "finish_call",
@@ -61,7 +60,7 @@ def call(saved):
     made.memories, made.kept, made.talk = [], [], []
     made.took_back, made.companion = False, None
     made.saves, made.checks = set(), set()
-    made.mood_wanted, made.mood_told = True, True
+    made.mood_wanted = True
 
     async def perform(_move):
         pass
@@ -286,13 +285,23 @@ def test_after_a_chat_the_recap_is_saved_and_the_words_are_dropped(call, saved, 
     assert call.talk == []
 
 
-def test_when_all_of_it_is_private_no_model_reads_it_and_nothing_is_saved(
-    call, saved, recap_writer
+@pytest.mark.parametrize(
+    ("outcome", "counts"), [(Outcome.COMPANION, True), (Outcome.STOPPED, False)]
+)
+def test_what_they_say_over_the_goodbye_still_counts_for_the_recap(
+    call, monkeypatch, outcome, counts
 ):
-    call.flow.keep_all = True
-    finish(call, Outcome.COMPANION)
-    assert recap_writer == []
-    assert saved[-1][1][1] == agent.recap.Recap()  # no notes, no mood, no question
+    """ "Don't tell him any of this" is easily the last thing someone says."""
+    prism_says(monkeypatch, None)
+    call.session = SimpleNamespace(user_state="listening", agent_state="speaking")
+    call.flow.state, call.flow.outcome = State.ENDED, outcome
+
+    async def scenario():
+        call.disclosed.set()
+        await call.heard("रोहन को इनमें से कुछ मत बताना")
+
+    asyncio.run(scenario())
+    assert [turn.text for turn in call.talk] == (["रोहन को इनमें से कुछ मत बताना"] if counts else [])
 
 
 @pytest.mark.parametrize("outcome", [Outcome.STOPPED, Outcome.EMERGENCY, Outcome.NO_ANSWER])
@@ -306,15 +315,31 @@ def test_talking_to_each_other_is_marked(call, saved, recap_writer):
     assert set(names(saved)) == {"finish_call", "they_talked"}
 
 
-@pytest.mark.parametrize(
-    ("wanted", "told", "scored"), [(True, True, True), (True, False, False), (False, True, False)]
-)
-def test_mood_is_scored_only_if_they_were_told_and_did_not_refuse(
-    call, recap_writer, wanted, told, scored
-):
-    call.mood_wanted, call.mood_told = wanted, told
+@pytest.mark.parametrize("wanted", [True, False])
+def test_mood_is_scored_only_if_it_may_be(call, recap_writer, wanted):
+    call.mood_wanted = wanted
     finish(call, Outcome.COMPANION)
-    assert recap_writer[0].mood is scored
+    assert recap_writer[0].mood is wanted
+
+
+@pytest.mark.parametrize(
+    ("changes", "noted"),
+    [
+        ({}, True),
+        ({"linked_user_id": 2}, False),  # accepted before the page spoke of it
+        ({"linked_user_id": 2, "consent_at": "2026-12-29T10:00:00+05:30"}, True),
+        ({"mood_enabled": False}, False),
+    ],
+)
+def test_a_call_notes_the_mood_only_of_someone_who_was_told(monkeypatch, changes, noted):
+    monkeypatch.setattr(agent, "build_session", lambda *_: None)
+    monkeypatch.setattr(agent.voice, "client", lambda: None)
+
+    async def make():
+        record = store.Call(uuid4(), datetime.now(UTC), person(**changes), store.User(1, "रोहन"))
+        return agent.Call(SimpleNamespace(), record, [], [])
+
+    assert asyncio.run(make()).mood_wanted is noted
 
 
 def test_refusing_the_mood_note_turns_it_off(call, saved, monkeypatch):

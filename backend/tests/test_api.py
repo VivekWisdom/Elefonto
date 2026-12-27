@@ -223,7 +223,6 @@ def test_the_relative_cannot_act_as_the_host(client, room_state):
         ("checking_them", False),
         ("checking_me", True),
         ("companion", True),
-        ("sharing", True),
         ("wrap_up", False),
         ("ended", False),
     ],

@@ -25,8 +25,8 @@ export const HELLOS: [lang: string, word: string][] = [
  * The openings in `examples.ts` that can be heard, and when each line starts in the file, in seconds.
  */
 export const SOUNDS: Partial<Record<Language, { file: string; starts: number[] }>> = {
-  hi: { file: "/example-opening.mp3", starts: [0, 1.1, 3, 4.6] },
-  en: { file: "/example-opening-en.mp3", starts: [0, 1, 3.45, 5.63] },
+  hi: { file: "/example-opening.mp3", starts: [0, 1.07, 3.28] },
+  en: { file: "/example-opening-en.mp3", starts: [0, 0.91, 3.19] },
 };
 
 /** Sarvam's own names for its models, and what each does here: a text in `page-words`. */

@@ -116,9 +116,7 @@ def make_call(room=None, **about) -> agent.Call:
 
 def said(call: agent.Call, line: Line) -> str:
     if line is Line.OPENING:
-        return lines.opening(
-            "रोहन", call.person.name, call.language, call.person.opening_style, cloned=False
-        )
+        return lines.opening("रोहन", call.person.name, call.language, call.person.opening_style)
     return lines.companion_lines("रोहन", call.language)[line]
 
 
@@ -295,7 +293,6 @@ def test_an_interrupted_wait_does_not_lose_the_line(sarvam):
         # Mid-call: say sorry, and hang up.
         (Move(State.WRAP_UP, Line.ASK_TIME), [Line.TECHNICAL], State.ENDED),
         (Move(State.COMPANION, Line.COMPANION_INTRO), [Line.TECHNICAL], State.ENDED),
-        (Move(State.SHARING, Line.ASK_SHARE), [Line.TECHNICAL], State.ENDED),
         # Already saying goodbye: a plain goodbye will do.
         (Move(State.ENDED, Line.ANOTHER_TIME, Outcome.BUSY), [Line.GOODBYE], State.ENDED),
         # The two of them are together, so nothing needs saying.

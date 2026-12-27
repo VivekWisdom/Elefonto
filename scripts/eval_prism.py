@@ -41,12 +41,11 @@ DAY = {
 def last_said(language: Language) -> dict[State, str]:
     user, person = MADE_UP_NAMES[language]
     said = lines.companion_lines(user, language)
-    opening = lines.opening(user, person, language, Style.NEUTRAL, cloned=False)
+    opening = lines.opening(user, person, language, Style.NEUTRAL)
     return {
         State.CHECKING_THEM: opening,
         State.CHECKING_ME: said[Line.HOLD],
         State.COMPANION: DAY[language],
-        State.SHARING: said[Line.ASK_SHARE],
         State.WRAP_UP: said[Line.ASK_TIME],
     }
 

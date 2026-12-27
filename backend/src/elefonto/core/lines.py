@@ -27,24 +27,17 @@ def clean_name(value: str) -> str:
     return cleaned
 
 
-def opening(
-    user: str, person: str, language: Language, style: Style = Style.WARM, *, cloned: bool
-) -> str:
-    text = openings.template(style, language, cloned=cloned)
+def opening(user: str, person: str, language: Language, style: Style = Style.WARM) -> str:
+    text = openings.template(style, language)
     return text.format(user=clean_name(user), person=clean_name(person))
 
 
-def companion_lines(
-    user: str, language: Language, *, tell_mood: bool = True, returning: bool = False
-) -> dict[Line, str]:
-    """Every fixed line except the opening.
-
-    `tell_mood` adds that the user gets a mood note. When she is `returning`, she asks about
-    something from an earlier call instead of the usual first question.
-    """
+def companion_lines(user: str, language: Language, *, returning: bool = False) -> dict[Line, str]:
+    """Every fixed line except the opening. When she is `returning`, she asks about something from
+    an earlier call instead of the usual first question."""
     values = {"user": clean_name(user), "name": CALL_WORDS[language].companion}
     words = CALL_WORDS[language].intro
-    intro = [words.start, words.tells_mood if tell_mood else words.tells, words.private]
+    intro = [words.start, words.tells]
     if not returning:
         intro.append(words.question)
     texts = {**CALL_WORDS[language].lines, Line.COMPANION_INTRO: " ".join(intro)}
@@ -60,7 +53,6 @@ def message_lines(user: str, language: Language) -> dict[Line, str]:
         [
             words.lines[Line.CANT_ANSWER],
             words.intro.tells,
-            words.intro.private,
             words.lines[Line.LEAVE_MESSAGE],
         ]
     ).format(user=clean_name(user), name=words.companion)
@@ -71,10 +63,7 @@ def message_lines(user: str, language: Language) -> dict[Line, str]:
         Line.TECHNICAL,
         Line.GOODBYE,
         Line.STILL_THERE,
-        Line.ASK_SHARE,
-        Line.ASK_SHARE_AGAIN,
-        Line.SHARE_NOTED,
-        Line.KEPT,
+        Line.CHAT_OVER,
         Line.CANT_COME,
     )
     return {Line.OPENING: opening} | {line: usual[line] for line in needed}

@@ -105,7 +105,7 @@ app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
 
-CAN_JOIN = {State.CHECKING_ME, State.COMPANION, State.SHARING}
+CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
 REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
 OWNER = "demo"
@@ -1617,8 +1617,8 @@ async def me(user: MyUser) -> Me:
         StyleView(
             style=style,
             recorded=style in recorded,
-            says=openings.template(style, Language.HINDI, cloned=True),
-            says_in={each: openings.template(style, each, cloned=True) for each in OFFERED},
+            says=openings.template(style, Language.HINDI),
+            says_in={each: openings.template(style, each) for each in OFFERED},
         )
         for style in Style
     ]

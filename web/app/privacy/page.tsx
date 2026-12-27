@@ -21,7 +21,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "What they decided",
-    "Whether they asked for calls to stop, whether they were told about the mood note, and whether they said no to it.",
+    "Whether they asked for calls to stop, and whether they said no to the mood note. For some people also when an earlier version of the app told them about that note.",
   ],
   [
     "About each call",
@@ -61,7 +61,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "When two accounts ring each other",
-    `Both of you keep who it was, when, and whether you talked. No AI is in that call. If nobody answers and the caller chooses to talk to ${app.name}, the AI in this app, the notes go only to the one who was rung. The AI says so first.`,
+    `Both of you keep who it was, when, and whether you talked. No AI is in that call. If nobody answers and the caller chooses to talk to ${app.name}, the AI in this app, the notes, and if the caller is an adult how they seemed, go only to the one who was rung. The screen says so before the chat.`,
   ],
   [
     "If you choose when your phone may ring",

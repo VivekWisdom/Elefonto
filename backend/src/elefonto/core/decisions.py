@@ -164,20 +164,6 @@ CONSENT = {
     },
 }
 
-_SHARING = {
-    "sharing": {
-        "type": "choice",
-        "instructions": "The assistant asked if it may tell the person's relative what they talked "
-        "about. What does their answer mean?",
-        "criteria": {
-            "share": "Yes, they agree, they don't mind, or they simply say goodbye",
-            "keep_some": "They agree, but want one thing or some things kept private",
-            "keep_all": "No, they don't want their relative told about any of it",
-            "unclear": "Their answer doesn't show what they want",
-        },
-    },
-}
-
 
 def _listening(examples: Examples) -> dict:
     return {
@@ -220,7 +206,6 @@ EMERGENCY = 0.4  # lower: a false alarm costs less than a miss
 GOING = 0.7
 REPLY = 0.5
 IN_HINDI = 0.2  # low: a stop said in Hindi mustn't be lost because it was spelled oddly
-KEEP_ALL = 0.3  # low: telling someone too little costs less than telling too much
 NO_MOOD = 0.5
 CONSENT_NEEDS = 0.8  # cloning a voice needs a clear yes to both questions
 STRANGER = 0.3  # low: losing a story costs less than telling it to a stranger
@@ -243,8 +228,8 @@ def questions(state: State, language: Language) -> dict:
         return safety | _REPLY
     if state is State.COMPANION:
         return safety | _GOING | _unfinished(examples) | _no_mood(examples)
-    if state is State.SHARING:
-        return safety | _SHARING | _no_mood(examples)
+    if state is State.ENDED:  # said over our goodbye, when nothing is asked any more
+        return safety | _no_mood(examples)
     if state is State.CHECKING_ME:
         return safety | _GOING
     return safety
@@ -273,8 +258,8 @@ def read(
 ) -> Event | None:
     """Turn Prism's answers into an event. `None` answers mean the check failed."""
     if answers is None:
-        # Unsure whether they are free, or what we may share: ask again rather than assume.
-        return Event.UNCLEAR if state in (State.CHECKING_THEM, State.SHARING) else None
+        # Unsure whether they are free: ask again rather than assume.
+        return Event.UNCLEAR if state is State.CHECKING_THEM else None
     if answers["emergency"]["noul"] >= EMERGENCY:
         return Event.EMERGENCY
     if asks_to_stop(state, answers, language, said):
@@ -284,11 +269,6 @@ def read(
         if reply["probabilities"][reply["choice"]] < REPLY:
             return Event.UNCLEAR
         return _REPLY_EVENTS.get(reply["choice"], Event.UNCLEAR)
-    if state is State.SHARING:
-        sharing = answers["sharing"]
-        if sharing["probabilities"]["keep_all"] >= KEEP_ALL:
-            return Event.KEEP_ALL
-        return Event.UNCLEAR if sharing["choice"] == "unclear" else Event.MAY_SHARE
     if "going" in answers and answers["going"]["noul"] >= GOING:
         return Event.WANTS_TO_GO
     return None

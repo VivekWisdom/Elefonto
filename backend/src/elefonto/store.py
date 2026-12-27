@@ -477,10 +477,6 @@ async def may_have_stopped(person_id: int, said_at: datetime) -> None:
     await _set_person(person_id, {"or": older_yes}, stop_heard_at=at)
 
 
-async def told_about_mood(person_id: int) -> None:
-    await _set_person(person_id, {"mood_told_at": "is.null"}, mood_told_at=_now())
-
-
 async def refuse_mood(person_id: int) -> None:
     """They said no themselves. Unlike the user's own setting, nothing turns this back on."""
     await _set_person(person_id, {"mood_refused_at": "is.null"}, mood_refused_at=_now())

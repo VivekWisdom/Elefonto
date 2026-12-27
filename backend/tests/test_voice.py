@@ -101,7 +101,7 @@ def test_fallback_does_not_claim_their_voice(works, voices):
 
 def test_the_wording_follows_the_voice_that_speaks():
     clip = render(FakeSarvam(clone_works=True), (HAPPY,), Style.SAD)
-    assert clip.text == lines.opening("रोहन", "मम्मी", HINDI, Style.HAPPY, cloned=True)
+    assert clip.text == lines.opening("रोहन", "मम्मी", HINDI, Style.HAPPY)
 
 
 @pytest.mark.parametrize("status", [None, 404])
