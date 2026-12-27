@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { Fold } from "@/components/fold";
+import { Wordmark } from "@/components/logo/wordmark";
+import { LanguageChoice, useMe, useWords } from "@/components/screens";
+import { TryIt } from "@/components/try-it";
+import { CALL_LANGUAGE } from "@/lib/call-languages";
+import { heading, primary, secondary, title } from "@/lib/ui";
+import { Picture } from "./pictures";
+
+/**
+ * One line for each question. Its texts are the app's promises too: check the code before changing
+ * one. The buttons need a space, so without one there is only the way to get it.
+ */
+export function GuideScreen() {
+  const words = useWords();
+  const t = words.guide;
+  const me = useMe();
+  const them = CALL_LANGUAGE[words.language].them;
+
+  return (
+    <>
+      <Link
+        href={me ? "/" : "/welcome"}
+        className="self-center rounded-lg focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground"
+      >
+        <Wordmark className="h-12" />
+      </Link>
+      <header className="flex flex-col gap-1">
+        <h1 className={title}>{t.title}</h1>
+        <p className="text-xl">{t.about}</p>
+      </header>
+      <LanguageChoice withoutSpace={!me} />
+
+      <div>
+        <Fold title={t.add} open>
+          <Picture of="add" them={them} />
+          <p className="text-xl">{t.addText}</p>
+          {me && <Open to="/people/new">{words.addSomeone}</Open>}
+        </Fold>
+        <Fold title={t.call}>
+          <Picture of="call" them={them} />
+          <p className="text-xl">{t.callText}</p>
+          <p className="text-xl">{words.how.talkText}</p>
+          {me && <Open to="/ring">{words.practiceCall}</Open>}
+        </Fold>
+        <Fold title={t.busy}>
+          <Picture of="busy" them={them} />
+          <p className="text-xl">{t.busyText}</p>
+          {me && <Open to="/people">{words.nav.people}</Open>}
+        </Fold>
+        <Fold title={t.remind}>
+          <Picture of="remind" them={them} />
+          <p className="text-xl">{t.remindText}</p>
+          {me && <Open to="/calendar">{words.nav.calendar}</Open>}
+        </Fold>
+        <Fold title={t.secret}>
+          <Picture of="secret" them={them} />
+          <p className="text-xl">{t.secretText}</p>
+        </Fold>
+        <Fold title={t.help}>
+          <Picture of="help" them={them} />
+          <p className="text-xl">{t.helpText}</p>
+          <p className="text-xl font-semibold">{words.help.limits}</p>
+          {me && <Open to="/settings">{words.nav.settings}</Open>}
+        </Fold>
+        <Fold title={t.voice}>
+          <Picture of="voice" them={them} />
+          <p className="text-xl">{t.voiceText}</p>
+          {me && <Open to="/voice">{words.voice.title}</Open>}
+        </Fold>
+      </div>
+
+      {/* Never folded. */}
+      <section className="flex flex-col gap-3">
+        <h2 className={heading}>{t.limits}</h2>
+        <ul className="flex list-disc flex-col gap-2 pl-6 text-xl">
+          <li>{t.limitLink}</li>
+          <li>{t.limitWrong}</li>
+          <li>{t.limitPhone}</li>
+        </ul>
+      </section>
+
+      {me ? (
+        <Link href="/" className={primary}>
+          {words.ring.backToToday}
+        </Link>
+      ) : (
+        <TryIt to="/" />
+      )}
+    </>
+  );
+}
+
+function Open({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <Link href={to} className={secondary}>
+      {children}
+    </Link>
+  );
+}

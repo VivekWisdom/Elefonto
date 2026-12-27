@@ -54,6 +54,9 @@ export function SettingsScreen() {
       )}
 
       <Fold title={words.declutter.help}>
+        <Link href="/guide" className={secondary}>
+          {words.guide.title}
+        </Link>
         <Link href="/setup" className={secondary}>
           {t.setupAgain}
         </Link>
