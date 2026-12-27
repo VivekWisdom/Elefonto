@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.missucall",
+      "sha256_cert_fingerprints": [
+        "44:68:6A:96:B1:F9:5C:75:70:69:01:FE:CF:08:18:83:E4:6D:05:FE:87:63:9A:D9:00:2F:6F:1C:46:F8:C8:CD"
+      ]
+    }
+  }
+]
