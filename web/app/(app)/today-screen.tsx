@@ -9,6 +9,7 @@ import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
 import { NotificationOffer } from "@/components/notifications";
 import { OtherCalls } from "@/components/other-calls";
+import { type Ready, ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
 import { useWords } from "@/components/screens";
 import { api, useLoad } from "@/lib/api";
@@ -29,6 +30,8 @@ type Today = {
   next_up: { name: string; in_days: number } | null;
   /** The user's own, for today. */
   reminders: Entry[];
+  /** They accepted an invitation, and haven't talked with the user since. */
+  ready: Ready[];
   setup: "open" | "paused" | "done";
 };
 
@@ -107,6 +110,7 @@ export function TodayScreen() {
       <div className="flex flex-1 flex-col justify-center gap-4">
         <Hello />
         <OtherCalls>
+          <ReadyToTalk people={data.ready} />
           <Answers />
           <h1 className={title}>{t.caughtUp}</h1>
           {next_up && (
@@ -185,7 +189,11 @@ export function TodayScreen() {
                 {(person.cannot_ring === "no_consent" ||
                   person.cannot_ring === "may_have_stopped") && (
                   <Link href={`/people/${person.id}`} className="underline underline-offset-4">
-                    {t.noteTheirYes}
+                    {!person.is_adult || person.may_have_stopped
+                      ? t.noteTheirYes
+                      : person.invited
+                        ? words.account.invited
+                        : words.account.inviteShort}
                   </Link>
                 )}
               </p>
@@ -237,9 +245,11 @@ export function TodayScreen() {
       {!urgent && <Hello />}
       <OtherCalls urgentChild={urgent}>
         {/* Someone who may need help comes before what others answered. */}
+        {!urgent && <ReadyToTalk people={data.ready} />}
         {!urgent && <Answers />}
         {who}
         {urgent && <Answers />}
+        {urgent && <ReadyToTalk people={data.ready} />}
       </OtherCalls>
       {!urgent && planned}
       {!urgent && data.setup === "done" && <NotificationOffer />}

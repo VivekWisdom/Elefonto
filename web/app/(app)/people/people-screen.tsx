@@ -7,7 +7,7 @@ import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
 import { useLoad } from "@/lib/api";
 import { inOrder } from "@/lib/order";
-import { lastTalked, type Person, relationName } from "@/lib/people";
+import { inShort, type Person } from "@/lib/people";
 import { hint, primary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { Groups } from "./groups";
@@ -18,11 +18,8 @@ function standing(person: Person, words: Words) {
   if (person.stopped) return t.stopped;
   if (person.may_have_stopped) return t.mayHaveStopped;
   if (person.is_practice) return t.youPlayThem;
-  return person.consent_at ? null : t.notAsked;
-}
-
-function about({ relation, days_since }: Person, t: Words) {
-  return t.people.line(relationName(relation, t), lastTalked(days_since, t));
+  if (person.consent_at) return null;
+  return person.invited ? words.account.invited : t.notAsked;
 }
 
 export function PeopleScreen() {
@@ -40,7 +37,7 @@ export function PeopleScreen() {
               className="flex flex-col gap-1 py-4 focus-visible:outline-4 focus-visible:outline-foreground"
             >
               <span className="text-2xl font-semibold">{person.name}</span>
-              {!person.is_practice && <span className={hint}>{about(person, t)}</span>}
+              {!person.is_practice && <span className={hint}>{inShort(person, t)}</span>}
               {standing(person, t) && (
                 <span className={`text-lg ${person.may_have_stopped ? "text-danger" : "text-accent"}`}>{standing(person, t)}</span>
               )}

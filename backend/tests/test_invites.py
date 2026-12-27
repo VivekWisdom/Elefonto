@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from elefonto import push, rings, store
-from elefonto.core import details, today
+from elefonto.core import details, limits, today
 from elefonto.core.language import Language
 from elefonto.core.rules import Person, Refusal, why_not_call
 
@@ -258,3 +258,23 @@ def test_inviting_again_replaces_the_link(world):
     assert other.post("/api/connect/look", json={"code": old}).status_code == 404
     assert accept(other, new).status_code == 200
     assert one.post(f"/api/people/{made['id']}/connect", json=YES).status_code == 409
+
+
+def test_an_account_can_add_more_people_than_a_visitor(world):
+    assert limits.people(signed_in=False) < limits.people(signed_in=True)
+    each, _ = limits.a_day(limits.Kind.INVITE)
+    assert each >= 50
+    one = world.account("Meera")
+    for number in range(limits.PEOPLE):
+        world.person(one, f"Someone {number}")
+    add(one)
+    for number in range(limits.PEOPLE_OF_AN_ACCOUNT):
+        world.person(one, f"Another {number}")
+    assert one.post("/api/people", json=ONLY_NAME).status_code == 429
+
+
+def test_nobody_is_asked_twice_whether_they_are_an_adult(world):
+    one = world.account("Meera")
+    assert one.get("/api/me").json()["said_adult"] is False
+    invite(one, add(one))
+    assert one.get("/api/me").json()["said_adult"] is True

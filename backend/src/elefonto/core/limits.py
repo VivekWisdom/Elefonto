@@ -10,6 +10,7 @@ from ipaddress import ip_address, ip_network
 SPACE_LASTS = timedelta(days=3)
 CHAT_MINUTES = 5  # a visitor's chat with the companion; the owner gets the full ten
 PEOPLE = 20  # in one space
+PEOPLE_OF_AN_ACCOUNT = 100  # they can add many at once, to invite them
 REMINDERS = 50  # in one space
 MOMENTS = 100  # about one person
 ANSWERS = 3  # to one link, in case the microphone was blocked or the line dropped
@@ -56,7 +57,7 @@ _A_DAY = {
     Kind.MONTH: (30, 500),
     Kind.LETTER: (10, 100),  # a page costs ₹0.50, also when it is refused
     Kind.NOTE: (20, 200),
-    Kind.INVITE: (20, 500),
+    Kind.INVITE: (50, 1000),  # costs us nothing, and one is needed for each person
     Kind.DIRECT: (40, 1000),
     Kind.MESSAGE: (10, 100),
     Kind.HEARD: (30, 300),
@@ -67,6 +68,10 @@ _A_DAY = {
     Kind.FEEDBACK: (5, 100),
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
 }
+
+
+def people(signed_in: bool) -> int:
+    return PEOPLE_OF_AN_ACCOUNT if signed_in else PEOPLE
 
 
 def a_day(kind: Kind) -> tuple[int, int]:

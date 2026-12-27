@@ -426,6 +426,7 @@ class StyleView(BaseModel):
 class Me(BaseModel):
     is_visitor: bool  # their space ends by itself
     signed_in: bool
+    said_adult: bool  # that they are 18 or over, so nobody asks them again
     name: str
     name_is_made_up: bool  # the one we gave them, so nobody is greeted by it
     email: str | None  # their own, once they have signed in
@@ -870,7 +871,9 @@ async def people(user: MyUser) -> list[PersonView]:
 
 @app.post("/api/people", status_code=201)
 async def add_person(user: MyUser, new: NewPerson) -> PersonView:
-    if user.is_visitor and len(await store.people_of(user.id)) >= limits.PEOPLE:
+    if user.is_visitor and len(await store.people_of(user.id)) >= limits.people(
+        user.auth_user_id is not None
+    ):
         raise HTTPException(429, limits.TooMany.YOURS)
     slow = new.age_group in STARTS_SLOW
     values = {"speak_slower": slow, "wait_longer": slow} | changes(new, new.timezone)
@@ -1621,6 +1624,7 @@ async def me(user: MyUser) -> Me:
     return Me(
         is_visitor=user.expires_at is not None,
         signed_in=user.auth_user_id is not None,
+        said_adult=user.adult_said_at is not None,
         name=user.name,
         name_is_made_up=is_made_up(user.name),
         email=user.email,

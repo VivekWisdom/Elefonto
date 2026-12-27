@@ -126,7 +126,7 @@ async def _chosen(user: store.User, sent: Accepted) -> Person | None:
     if sent.person_id is None:
         if not sent.relation or not sent.relation.strip():
             raise HTTPException(422, "Who are they to you?")
-        if user.is_visitor and len(await store.people_of(user.id)) >= limits.PEOPLE:
+        if user.is_visitor and len(await store.people_of(user.id)) >= limits.PEOPLE_OF_AN_ACCOUNT:
             raise HTTPException(429, limits.TooMany.YOURS)
         return None
     person = await store.find_person(user.id, sent.person_id)

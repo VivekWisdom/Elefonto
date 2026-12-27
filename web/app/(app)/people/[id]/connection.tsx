@@ -5,14 +5,50 @@ import { useState } from "react";
 import { SendLink } from "@/app/ring/send-link";
 import { Confirm } from "@/components/confirm";
 import { Fold } from "@/components/fold";
+import { GoogleSignIn } from "@/components/keep-space";
 import { useWords } from "@/components/screens";
 import { api, explain, useLoad } from "@/lib/api";
+import { goOnHere } from "@/lib/focus";
+import { ANDROID_APP, canInvite } from "@/lib/invitation";
 import type { Me, Person } from "@/lib/people";
 import { ownZone } from "@/lib/times";
 import { messageToConnect } from "@/lib/to-them";
-import { hint, quiet, secondary } from "@/lib/ui";
+import { heading, hint, primary, quiet, secondary } from "@/lib/ui";
 
 type Props = { person: Person; onDone: () => void };
+
+/** Accepting is their yes, so this comes first for an adult who hasn't agreed to anything yet. */
+export function invitesFirst(person: Person, me: Me | null) {
+  return Boolean(
+    me &&
+      canInvite(me) &&
+      person.is_adult &&
+      !person.is_practice &&
+      !person.consent_at &&
+      person.connection === "none" &&
+      !person.stopped &&
+      !person.may_have_stopped,
+  );
+}
+
+export function InviteFirst({ person, me }: { person: Person; me: Me }) {
+  const words = useWords();
+  const t = words.account;
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className={heading}>{words.contactFile.invite(person.name)}</h2>
+      {person.invited && <p className="text-lg font-semibold text-accent">✓ {t.invited}</p>}
+      {me.signed_in ? (
+        <Invite person={person} me={me} first />
+      ) : (
+        <>
+          <p className="text-xl">{t.signIn}</p>
+          <GoogleSignIn />
+        </>
+      )}
+    </section>
+  );
+}
 
 /** For two people with an account each. Only accepting an invitation connects them. */
 export function Connection({ person, onDone }: Props) {
@@ -38,6 +74,7 @@ export function Connection({ person, onDone }: Props) {
 
   const stopped = person.may_have_stopped || (person.stopped && connection === "none");
   if (!me?.signed_in || person.is_practice || !person.is_adult || stopped) return null;
+  if (invitesFirst(person, me)) return null; // it is at the top of the page
   return (
     <Fold title={t.together}>
       {connection === "on" ? (
@@ -68,10 +105,10 @@ export function Connection({ person, onDone }: Props) {
   );
 }
 
-function Invite({ person, me }: { person: Person; me: Me }) {
+function Invite({ person, me, first }: { person: Person; me: Me; first?: boolean }) {
   const words = useWords();
   const t = words.account;
-  const [adult, setAdult] = useState(false);
+  const [adult, setAdult] = useState(me.said_adult);
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
@@ -95,12 +132,14 @@ function Invite({ person, me }: { person: Person; me: Me }) {
 
   if (link) {
     return (
-      <SendLink
-        message={messageToConnect(words.language, person.name)}
-        language={words.language}
-        link={link}
-        note={t.inviteHint}
-      />
+      <div ref={goOnHere} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+        <SendLink
+          message={messageToConnect(words.language, person.name, ANDROID_APP)}
+          language={words.language}
+          link={link}
+          note={t.inviteHint}
+        />
+      </div>
     );
   }
   return (
@@ -111,14 +150,19 @@ function Invite({ person, me }: { person: Person; me: Me }) {
           {words.calendar.change}
         </Link>
       </p>
-      <Adult on={adult} onChange={setAdult} />
+      {!me.said_adult && <Adult on={adult} onChange={setAdult} />}
       {failed !== null && (
         <p role="alert" className="text-xl text-danger">
           {explain(failed, words.welcome.failed, words)}
         </p>
       )}
-      <button type="button" disabled={busy || !adult} className={secondary} onClick={make}>
-        {busy ? words.oneMoment : t.invite}
+      <button
+        type="button"
+        disabled={busy || !adult}
+        className={first ? primary : secondary}
+        onClick={make}
+      >
+        {busy ? words.oneMoment : person.invited ? t.again : first ? t.inviteShort : t.invite}
       </button>
     </>
   );
