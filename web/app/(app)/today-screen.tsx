@@ -64,7 +64,8 @@ export function TodayScreen() {
   const [calling, setCalling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [telling, setTelling] = useState<"no" | "now" | "done" | "noted">("no");
+  const [telling, setTelling] = useState<"no" | "now" | "done">("no");
+  const [noted, setNoted] = useState<string>(); // what the elephant was told, and about whom
   const router = useRouter();
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
@@ -91,8 +92,9 @@ export function TodayScreen() {
     return (
       <TellScreen
         suggestion={suggestion && { person: suggestion.person, why: because(suggestion, words) }}
-        onClose={(noted) => {
-          setTelling(noted ? "noted" : "done");
+        onClose={(saved) => {
+          setNoted(saved);
+          setTelling("done");
           setCalling(false);
           reload();
         }}
@@ -102,9 +104,9 @@ export function TodayScreen() {
   const hello = (
     <>
       <Hello onTell={() => setTelling("now")} again={telling !== "no"} />
-      {telling === "noted" && (
+      {noted && (
         <p role="status" className="text-xl">
-          {words.tell.noted}
+          {noted}
         </p>
       )}
     </>

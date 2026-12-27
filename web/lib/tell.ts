@@ -42,6 +42,8 @@ export type Someone = {
   /** Only where the user chooses between people. */
   relation?: string;
   is_practice?: boolean;
+  /** What stands beside the name on their button. null when nothing tells them from someone else. */
+  beside?: string | null;
   /** Only for a call: they have an account too, and are rung directly. */
   connected?: boolean;
   cannot_ring?: Refusal;
@@ -80,6 +82,32 @@ export function chosen(card: Card, person: Someone): Card {
 export const SAVED_AT = { talked: "talked", not_today: "not-today" } as const;
 export const saveAt = (task: keyof typeof SAVED_AT, { id }: Someone) =>
   `/api/people/${id}/${SAVED_AT[task]}`;
+
+/**
+ * What to write beside each name, so that no two buttons look the same: the ordinary text, and for
+ * those who still look alike the first of `more` that tells them apart, or all of it. null for
+ * whoever looks like someone else even then.
+ */
+export function apart<One extends { id: number; name: string }>(
+  people: One[],
+  beside: (one: One) => string,
+  more: ((one: One) => string)[],
+): Map<number, string | null> {
+  const join = (texts: string[]) => texts.filter(Boolean).join(" · ");
+  const look = (one: One, text: string) => `${one.name.trim().toLowerCase()}\n${text}`;
+  const found = new Map<number, string | null>();
+  for (const one of people) {
+    const alike = people.filter((other) => look(other, beside(other)) === look(one, beside(one)));
+    const ways = [[], ...more.map((each) => [each]), more].map(
+      (way) => (who: One) => join([beside(who), ...way.map((each) => each(who))]),
+    );
+    const best = ways.find((way) => new Set(alike.map(way)).size === alike.length);
+    const text = (best ?? ways[ways.length - 1])(one);
+    const same = !best && alike.filter((other) => ways[ways.length - 1](other) === text).length > 1;
+    found.set(one.id, same ? null : text);
+  }
+  return found;
+}
 
 /** Today's suggestion, as the cards know people. */
 export function asSomeone({ id, name, connection, cannot_ring }: Person): Someone {
