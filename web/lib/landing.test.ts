@@ -161,7 +161,7 @@ test("the lines that claim something are what was checked, and each is on the pa
   assert.equal(how.madeUp, "Made-up people, and a stock AI voice.");
   assert.equal(how.leaves, "The AI says this, then leaves.");
   assert.equal(how.chats, "It chats, as an AI and never as you. Then you get a recap:");
-  assert.equal(film.what, "Practice calls, cut short. Made-up names, AI voices.");
+  assert.equal(film.what, "Calls on the app, cut short. Made-up names, AI voices.");
   assert.deepEqual(places.android, ["Android", "An early app, not in the Play Store yet."]);
   assert.equal(promises.title, "An elephant can keep a secret");
   // Notes go only with the person or with everything. Sarvam may keep what it hears, so nothing here or on /privacy may promise more.
