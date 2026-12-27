@@ -232,8 +232,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             To delete the words that were written down, open the link of any call from them and press
-            “Delete what was written down”. All of it goes at once, not only that call. The phone app
-            doesn’t have these buttons yet.
+            “Delete what was written down”. All of it goes at once, not only that call. With an account
+            of your own you find it in your Settings, for everyone who has something, also after you’re
+            no longer connected. It goes with your account too. In the phone app, “Don’t write it
+            down” is on the screen that rings, from version 0.4.1. This button isn’t there yet.
           </li>
           <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to

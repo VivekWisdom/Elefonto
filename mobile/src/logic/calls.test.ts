@@ -17,6 +17,8 @@ function setUp({
   token = "mine" as string | null,
   state = "ringing" as "ringing" | "talking" | "ended",
   answer = async () => access,
+  writesFor = null as string | null,
+  refuse = async (): Promise<object> => ({}),
 } = {}) {
   const did: string[] = [];
   let events!: PhoneEvents;
@@ -30,6 +32,8 @@ function setUp({
       declineDirect: async (id, token) => (await note("decline", id, token), null),
       directState: async () => ({ state }),
       answer: (id) => (note("answer", id), answer()),
+      words: async () => ({ writes_for: writesFor }),
+      dontWrite: async (id) => (await note("don't write", id), refuse()),
       withoutAi: async (id) => (await note("without ai", id), null),
     },
     join: async (_, listener) => {
@@ -55,7 +59,7 @@ test("a ring, an answer, a talk and a goodbye", async () => {
   phone.onRing("p1", push, now);
   await settle();
   assert.equal(calls.now()?.phase, "ringing");
-  assert.deepEqual(did, []); // nothing is asked of the server before they pick up
+  assert.deepEqual(did, []); // the server only says if the chat is written down
   phone.onAnswered("p1", push, "r1");
   await settle();
   assert.deepEqual(did, ["answer call-1", "connected p1 r1"]);
@@ -238,4 +242,49 @@ test("while it still rings it goes on, and nothing is asked once answered", asyn
   t.mock.timers.tick(ASK_EVERY_MS);
   await settle();
   assert.equal(calls.now()?.phase, "ringing");
+});
+
+test("while it rings, they read that the chat is written down, and can say no", async () => {
+  const { calls, did, phone } = setUp({ writesFor: "Rohan" });
+  phone.onRing("p1", push, now);
+  await settle();
+  assert.deepEqual(calls.now()?.written, { name: "Rohan", answer: "none" });
+  const asked = calls.dontWrite();
+  assert.equal(calls.now()?.written?.answer, "asking");
+  await calls.dontWrite(); // pressed twice
+  await asked;
+  assert.equal(calls.now()?.written?.answer, "no");
+  assert.deepEqual(did, ["don't write call-1"]);
+});
+
+test("a no that didn't get through says so, and can be pressed again", async () => {
+  let works = false;
+  const refuse = async () => {
+    if (!works) throw new Refused(503, null);
+    return {};
+  };
+  const { calls, phone } = setUp({ writesFor: "Rohan", refuse });
+  phone.onRing("p1", push, now);
+  await settle();
+  await calls.dontWrite();
+  assert.equal(calls.now()?.written?.answer, "failed");
+  works = true;
+  await calls.dontWrite();
+  assert.equal(calls.now()?.written?.answer, "no");
+});
+
+test("nothing is said of writing when it isn't so, and never on another account's ring", async () => {
+  const off = setUp();
+  off.phone.onRing("p1", push, now);
+  await settle();
+  assert.equal(off.calls.now()?.written, null);
+  await off.calls.dontWrite();
+  assert.deepEqual(off.did, []);
+  const direct = setUp({ writesFor: "Rohan" });
+  const metadata = { ...push.metadata, kind: "direct" };
+  direct.phone.onRing("p1", { ...push, metadata }, now);
+  await settle();
+  assert.equal(direct.calls.now()?.phase, "ringing");
+  assert.equal(direct.calls.now()?.written, null);
+  direct.phone.onOver("p1"); // or it goes on asking if it still rings
 });

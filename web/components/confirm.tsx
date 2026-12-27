@@ -13,15 +13,22 @@ type Props = {
   busy?: boolean;
   /** Shows from the start that this is serious. */
   red?: boolean;
+  /** A real button to begin with, not a quiet link. */
+  button?: boolean;
 };
 
 /** A second step before anything that can't be undone. */
-export function Confirm({ ask, warning, confirm, onConfirm, busy, red }: Props) {
+export function Confirm({ ask, warning, confirm, onConfirm, busy, red, button }: Props) {
   const t = useWords();
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} disabled={busy} className={red ? danger : quiet}>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={busy}
+        className={red ? danger : button ? secondary : quiet}
+      >
         {ask}
       </button>
     );

@@ -4,15 +4,16 @@ import { useEffect, useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import type { Me } from "@/lib/people";
 import { ownZone } from "@/lib/times";
-import { chip, hint, primary, secondary } from "@/lib/ui";
+import { WRITTEN_DOWN } from "@/lib/to-them";
+import { chip, heading, hint, primary, secondary } from "@/lib/ui";
 import { Confirm } from "./confirm";
+import { effectOn, type Keep } from "@/lib/keep-words";
 import { Fold } from "./fold";
 import { LoadFailed } from "./load-failed";
 import { Loading } from "./loading";
 import { useWords } from "./screens";
 
-type Keep = "30_days" | "year" | "until_deleted";
-type Choice = { keep: Keep | null; any_saved: boolean };
+type Choice = { keep: Keep | null; any_saved: boolean; endless: boolean };
 const PATH = "/api/words";
 
 /** For Settings: closed, and off until they choose how long. */
@@ -38,7 +39,7 @@ function Form({ start, onChange }: { start: Choice; onChange: () => void }) {
   const t = words.kept;
   const [keep, setKeep] = useState(start.keep);
   const [state, setState] = useState<"" | "busy" | "saved" | "failed">("");
-  const shorter = start.any_saved && (keep === "30_days" || keep === "year");
+  const effect = effectOn(start, keep);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -89,7 +90,7 @@ function Form({ start, onChange }: { start: Choice; onChange: () => void }) {
             </label>
           ))}
         </fieldset>
-        {shorter && keep !== start.keep && <p className={hint}>{t.earlier}</p>}
+        {effect && <p className={hint}>{effect === "shorter" ? t.earlier : t.onlyNew}</p>}
         <button type="submit" disabled={state === "busy"} className={primary}>
           {words.save}
         </button>
@@ -112,6 +113,7 @@ function Form({ start, onChange }: { start: Choice; onChange: () => void }) {
             {t.download}
           </a>
           <Confirm
+            button
             ask={t.remove}
             warning={t.removeWarning}
             confirm={t.removeYes}
@@ -120,6 +122,49 @@ function Form({ start, onChange }: { start: Choice; onChange: () => void }) {
         </>
       )}
     </div>
+  );
+}
+
+/** What the AI wrote down when they were on the line themselves, wherever it is. Whose app has it
+ * isn't said. Nothing shows when there is nothing. */
+export function AboutMe() {
+  const words = useWords();
+  const t = words.kept;
+  const path = `${PATH}/about-me`;
+  const { data } = useLoad<{ any: boolean }>(path);
+  const [state, setState] = useState<"" | "deleted" | "failed">("");
+
+  async function remove() {
+    try {
+      await api(path, { method: "DELETE" });
+      setState("deleted");
+    } catch {
+      setState("failed");
+    }
+  }
+
+  if (!data?.any) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className={heading}>{t.mine}</h2>
+      {state !== "deleted" && (
+        <Confirm
+          button
+          ask={t.remove}
+          warning={t.mineWarning}
+          confirm={t.removeYes}
+          onConfirm={remove}
+        />
+      )}
+      <p role="status" className="text-lg font-semibold empty:hidden">
+        {state === "deleted" && WRITTEN_DOWN[words.language].removed}
+      </p>
+      {state === "failed" && (
+        <p role="alert" className="text-xl text-danger">
+          {words.didntSave}
+        </p>
+      )}
+    </section>
   );
 }
 

@@ -55,8 +55,12 @@ export function Title({ children }: { children: string }) {
   );
 }
 
-export function Line({ children, quiet = false }: { children: ReactNode; quiet?: boolean }) {
-  return <Said style={[look.line, quiet && look.quiet]}>{children}</Said>;
+type LineProps = { children: ReactNode; quiet?: boolean; centred?: boolean };
+
+export function Line({ children, quiet = false, centred = false }: LineProps) {
+  return (
+    <Said style={[look.line, quiet && look.quiet, centred && look.centred]}>{children}</Said>
+  );
 }
 
 /** Something that went wrong or needs doing. */
@@ -128,6 +132,7 @@ const look = StyleSheet.create({
   title: { fontSize: 32, lineHeight: 46, fontWeight: "600", textAlign: "center" },
   line: { fontSize: 21, lineHeight: 32 },
   quiet: { color: color.muted, textAlign: "center" },
+  centred: { textAlign: "center" },
   notice: {
     color: color.danger,
     borderLeftWidth: 4,

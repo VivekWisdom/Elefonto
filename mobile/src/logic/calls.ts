@@ -43,7 +43,16 @@ export type Join = (access: Access, events: LineEvents) => Promise<Line>;
 type Needs = {
   phone: Phone;
   join: Join;
-  server: Pick<Server, "answer" | "withoutAi" | "answerDirect" | "declineDirect" | "directState">;
+  server: Pick<
+    Server,
+    | "answer"
+    | "withoutAi"
+    | "answerDirect"
+    | "declineDirect"
+    | "directState"
+    | "words"
+    | "dontWrite"
+  >;
   /**
    * The phone rings only for someone who agreed: a paired person for the AI's call, a signed-in
    * account for the rest. Not known at once: it is read from storage.
@@ -81,6 +90,12 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
       tell({ type: "over", phase: "ended" });
       void phone.over(rang, "remoteEnded").catch(() => null);
     }, ASK_EVERY_MS);
+  }
+
+  /** Without an answer the screen says nothing. The AI says it on the call too. */
+  async function askIfWritten(rang: string, ring: Ring) {
+    const found = await server.words(ring.callId).catch(() => null);
+    if (found?.writes_for && id === rang) tell({ type: "written", name: found.writes_for });
   }
 
   function decline(ring: Ring) {
@@ -157,7 +172,8 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
       if (id && id !== rang) return; // the phone allows only one call at a time
       id = rang;
       tell({ type: "ring", ring });
-      if (ring.kind !== "call" && call?.phase === "ringing") askWhileRinging(rang, ring);
+      if (ring.kind === "call") void askIfWritten(rang, ring);
+      else if (call?.phase === "ringing") askWhileRinging(rang, ring);
     },
     onAnswered: (answered, details, requestId) => {
       // The app may have started just now, with no ring seen.
@@ -210,6 +226,18 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
       if (id) void phone.setMuted(id, on).catch(() => null);
     },
     setSpeaker: (on: boolean) => phone.setSpeaker(on),
+    dontWrite: async () => {
+      const { ring, written } = call ?? {};
+      if (!ring || !written || written.answer === "asking") return;
+      const say = (answer: "asking" | "no" | "failed") => {
+        if (call?.ring.callId === ring.callId) tell({ type: "dontWrite", answer });
+      };
+      say("asking");
+      await server.dontWrite(ring.callId).then(
+        () => say("no"),
+        () => say("failed"),
+      );
+    },
     withoutAi: () => {
       if (call) void server.withoutAi(call.ring.callId).catch(() => null);
     },

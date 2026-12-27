@@ -646,7 +646,7 @@ export const en = {
     notes: "Short notes and a mood after their chats with the AI",
     voice: "A copy of your voice, if you record one",
     notKept: "Not kept by this app",
-    recordings: "Recordings of calls, or their words unless you switch that on",
+    recordings: "Recordings or transcripts of calls",
     secrets: "Anything they ask to keep private",
     visitor: "All of it is deleted after three days, unless you sign in. You can delete it sooner in Settings.",
     owner: "You can delete all of it at any time in Settings.",
@@ -1264,6 +1264,7 @@ export const en = {
     year: "A year",
     always: "Until I delete them",
     earlier: "This also counts for what is already saved.",
+    onlyNew: "For new chats.",
     download: "Download everything",
     remove: "Delete it all",
     removeWarning: "Everything that was said is deleted now. Your recaps stay.",
@@ -1272,6 +1273,10 @@ export const en = {
     search: "Search in what was said",
     find: "Search",
     nothing: "Nothing found.",
+    mine: "What was written down when I talked to the AI",
+    mineWarning: "It’s deleted for everyone who has it. Nobody is told.",
+    /** In `setupKept`, for someone who can switch it on. */
+    recordings: "Recordings of calls, or their words unless you switch that on",
     invite: (name: string) => `The AI writes chats down for ${name}. You can say no.`,
   },
 };

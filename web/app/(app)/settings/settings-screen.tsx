@@ -6,7 +6,7 @@ import { Chevron } from "@/components/chevron";
 import { DeleteEverything } from "@/components/delete-everything";
 import { Fold } from "@/components/fold";
 import { KeepSpace } from "@/components/keep-space";
-import { KeepWords } from "@/components/keep-words";
+import { AboutMe, KeepWords } from "@/components/keep-words";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { NotificationSettings } from "@/components/notifications";
@@ -46,6 +46,7 @@ export function SettingsScreen() {
       </div>
 
       {me.can_keep_words && <KeepWords />}
+      {me.can_keep_words && <AboutMe />}
 
       <PhoneLine />
 

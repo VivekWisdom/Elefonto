@@ -137,3 +137,19 @@ test("a ring that is gone when answered has simply ended", () => {
   }
   assert.equal(whyNot(new Refused(409, "stopped"), "direct"), "stopped");
 });
+
+test("that the chat is written down stands there only until they talk", () => {
+  const written: CallEvent = { type: "written", name: "Rohan" };
+  const ringing = view(after(written), t);
+  assert.equal(ringing.written, t.writes("Rohan"));
+  assert.ok(ringing.canRefuse);
+  const failed = view(after(written, { type: "dontWrite", answer: "failed" }), t);
+  assert.ok(failed.canRefuse && failed.refuseFailed);
+  const no = view(after(written, { type: "dontWrite", answer: "no" }), t);
+  assert.equal(no.written, t.notWritten);
+  assert.ok(!no.canRefuse);
+  for (const seen of [view(after(), t), view(after(written, ...live("opening")), t)]) {
+    assert.equal(seen.written, null);
+    assert.ok(!seen.canRefuse);
+  }
+});

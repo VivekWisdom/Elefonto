@@ -26,6 +26,8 @@ export type Call = {
   caption: string | null;
   muted: boolean;
   speaker: boolean;
+  /** The chat with the AI is written down for `name`, unless they say no. Null: it isn't. */
+  written: { name: string; answer: "none" | "asking" | "no" | "failed" } | null;
 };
 
 export type CallEvent =
@@ -37,6 +39,8 @@ export type CallEvent =
   | { type: "caption"; text: string }
   | { type: "muted"; on: boolean }
   | { type: "speaker"; on: boolean }
+  | { type: "written"; name: string }
+  | { type: "dontWrite"; answer: "asking" | "no" | "failed" }
   | { type: "over"; phase: Phase }
   | { type: "closed" };
 
@@ -49,6 +53,7 @@ const fresh = (ring: Ring): Call => ({
   caption: null,
   muted: false,
   speaker: false,
+  written: null,
 });
 
 export const inCall = (call: Call | null) => call?.phase === "connecting" || call?.phase === "live";
@@ -72,6 +77,10 @@ export function next(call: Call | null, event: CallEvent): Call | null {
       return { ...call, muted: event.on };
     case "speaker":
       return { ...call, speaker: event.on };
+    case "written":
+      return { ...call, written: { name: event.name, answer: "none" } };
+    case "dontWrite":
+      return { ...call, written: call.written && { ...call.written, answer: event.answer } };
     case "over":
       // Nothing to show for a ring that wasn't answered. A reason already shown stays.
       if (call.phase === "ringing") return null;
@@ -108,6 +117,11 @@ export type View = {
   translating: boolean;
   controls: "answer" | "inCall" | "over";
   canTalkAgain: boolean;
+  /** Before they talk: that the chat is written down, or that it isn't after their no. */
+  written: string | null;
+  /** "Don't write it down". */
+  canRefuse: boolean;
+  refuseFailed: boolean;
 };
 
 export function view(call: Call, words: Words): View {
@@ -124,6 +138,9 @@ export function view(call: Call, words: Words): View {
   // There was no line to join, so nothing has come of it yet. The room says something if there was.
   const notJoined = kind === "help" && (phase === "ended" || phase === "failed") && !status;
   const helpNeeded = (kind === "help" && waiting && !together) || notJoined;
+
+  // In time to say no before the first word. Once they talk, they can tell the AI.
+  const written = phase === "ringing" ? call.written : null;
 
   const titles: Record<Phase, string> = {
     ringing: words.ready,
@@ -161,6 +178,9 @@ export function view(call: Call, words: Words): View {
     controls: phase === "ringing" ? "answer" : inCall(call) ? "inCall" : "over",
     // Calling another account back is done in the app's own screens.
     canTalkAgain: !people && !waiting && !stopped && !emergency && phase !== "usedUp",
+    written: written && (written.answer === "no" ? words.notWritten : words.writes(written.name)),
+    canRefuse: written !== null && written.answer !== "no",
+    refuseFailed: written?.answer === "failed",
   };
 }
 

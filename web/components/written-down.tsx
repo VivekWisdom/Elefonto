@@ -11,6 +11,8 @@ type View = { writes_for: string | null; refused: boolean; saved: boolean };
  * taken back: whoever made the call has the link too. */
 const PROOFS = "words-refused";
 const HOW_MANY = 20;
+const ASK_EVERY_MS = 6000;
+const ASK_TIMES = 10;
 
 function proofs(): string {
   try {
@@ -79,6 +81,21 @@ export function WrittenDown({
     };
   }, [path]);
 
+  // Right after a chat it isn't there yet: the lines are looked at first.
+  const waiting = Boolean(after && view?.writes_for && !view.saved);
+  useEffect(() => {
+    if (!waiting) return;
+    let asked = 0;
+    const timer = setInterval(() => {
+      if (++asked >= ASK_TIMES) clearInterval(timer);
+      ask(path()).then(
+        (found) => setView(found),
+        () => null,
+      );
+    }, ASK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [waiting, path]);
+
   async function change(run: () => Promise<unknown>, then: "" | "deleted" = "") {
     setState("busy");
     try {
@@ -96,24 +113,23 @@ export function WrittenDown({
   if (!view) return null;
   const busy = state === "busy";
   const says = view.writes_for ? t.writes(view.writes_for) : view.refused ? t.off : null;
-  const something = view.saved || (after && view.writes_for);
-  if (!says && !something && !state) return null;
+  if (!(says && !after) && !view.saved && !state) return null;
   return (
-    <section className="flex w-full flex-col items-center gap-1 text-center">
-      {says && !after && (
+    <section className="flex w-full flex-col items-center gap-2 text-center">
+      {says && !after && state !== "asking" && (
         <>
           <p className="text-lg">{says}</p>
           <button
             type="button"
             disabled={busy}
-            className={quiet}
+            className={secondary}
             onClick={() => void change(view.writes_for ? refuse : allow)}
           >
             {view.writes_for ? t.dont : t.again}
           </button>
         </>
       )}
-      {something &&
+      {view.saved &&
         (state === "asking" ? (
           <div className="flex w-full flex-col gap-3">
             <button
