@@ -40,7 +40,8 @@ from livekit import api, rtc
 from livekit.agents.utils.audio import audio_frames_from_file
 
 from elefonto import store
-from elefonto.api.app import app, user_key
+from elefonto.api import help as help_page
+from elefonto.api.app import app, my_user, user_key
 from elefonto.core import lines
 from elefonto.core.flow import Line
 from elefonto.core.language import MADE_UP_NAMES, Language, code
@@ -641,24 +642,42 @@ class Scenario:
             raise Failed(f"ended as {status['outcome']}, wanted {outcome}")
         await until(lambda: self.relative.gone, 25, "the AI to hang up")
 
+    async def in_the_room(self) -> set[str]:
+        found = await self.livekit.room.list_participants(
+            api.ListParticipantsRequest(room=room_name(self.call["id"]))
+        )
+        return {p.identity for p in found.participants}
+
+    async def told_112_and_still_open(self) -> None:
+        """The AI says to call 112 and goes. The line stays open, and the user can join it."""
+        status = await self.state("help", 40)
+        if status["outcome"] != "emergency":
+            raise Failed(f"open as {status['outcome']}, wanted emergency")
+        started = time.perf_counter()
+        while (present := await self.in_the_room()) != {"relative"}:
+            if time.perf_counter() - started > 20:
+                raise Failed(f"in the room after the 112 line: {present}")
+            await asyncio.sleep(0.2)
+        if self.relative.gone:
+            raise Failed("the line was cut after the 112 line")
+        me = {"X-Test-User": self.user_key}
+        response = await self.http.post(f"/api/help/{self.call['id']}/join", headers=me)
+        await self.user.join(response.raise_for_status().json())
+        await self.they_talk_alone()
+
     async def user_joins_and_ai_leaves(self) -> None:
         response = await self.http.post(f"{self.path}/join", headers=self.headers)
         await self.user.join(response.raise_for_status().json())
         joined = time.perf_counter()
         await self.state("connected")
-
-        async def people() -> set[str]:
-            found = await self.livekit.room.list_participants(
-                api.ListParticipantsRequest(room=room_name(self.call["id"]))
-            )
-            return {p.identity for p in found.participants}
-
-        while (present := await people()) != {"relative", "host"}:
+        while (present := await self.in_the_room()) != {"relative", "host"}:
             if time.perf_counter() - joined > 20:
                 raise Failed(f"still in the room: {present}")
             await asyncio.sleep(0.2)
         self.notes.append(f"AI gone {time.perf_counter() - joined:.1f} s after I joined")
+        await self.they_talk_alone()
 
+    async def they_talk_alone(self) -> None:
         for speaker, listener, who in (
             (self.user, self.relative, "host"),
             (self.relative, self.user, "relative"),
@@ -674,7 +693,7 @@ class Scenario:
                 f"hearing {who}",
             )
         await asyncio.sleep(3)
-        if await people() != {"relative", "host"} or self.relative.gone:
+        if await self.in_the_room() != {"relative", "host"} or self.relative.gone:
             raise Failed("the call did not carry on without the AI")
         heard = "both heard each other, and "
         if self.noise and self.noise.hides_words:
@@ -955,12 +974,12 @@ class Scenario:
         await self.http.post(f"{self.path}/decline", headers=self.headers)
         await self.state("companion")
         await self.say("emergency")
-        await self.ended("emergency")
+        await self.told_112_and_still_open()
 
     async def emergency_over_opening(self) -> None:
         await until(lambda: self.relative.last_sound > 0, 20, "the opening")
         await self.relative.say(self.clips["emergency"])
-        await self.ended("emergency")
+        await self.told_112_and_still_open()
         self.check_opening_was_whole()
 
     # --- taking turns
@@ -1164,6 +1183,10 @@ def test_user(x_test_user: Annotated[str, Header()]) -> str:
     return x_test_user
 
 
+async def test_help_user(x_test_user: Annotated[str, Header()]) -> store.User:
+    return await my_user(x_test_user)
+
+
 async def forget(key: str) -> None:
     await store._send("DELETE", "users", params={"key": f"eq.{key}"})
 
@@ -1172,6 +1195,7 @@ async def main(
     names: list[str], verbose: bool, language: Language, level: float | None, kind: str
 ) -> None:
     app.dependency_overrides[user_key] = test_user
+    app.dependency_overrides[help_page.my_user] = test_help_user
     # Made-up names, and no cloned voice.
     store.demo_names = lambda: MADE_UP_NAMES[Language.HINDI]
     logging.getLogger("livekit").setLevel(logging.CRITICAL)  # WebRTC noise

@@ -7,10 +7,9 @@ const title = "text-4xl leading-tight font-semibold tracking-tight text-balance 
 
 function Moments({ moments, answer }: { moments: Moment[]; answer: string }) {
   return (
-    <ul className="mt-8 grid gap-10 md:grid-cols-3 md:gap-6">
-      {moments.map(({ when, said, answer: words, rest }) => (
+    <ul className="mt-8 grid gap-10 md:grid-cols-3 md:gap-8">
+      {moments.map(({ said, answer: words, rest }) => (
         <li key={said} className="flex flex-col gap-3">
-          <p className="text-lg text-muted">{when}</p>
           <p className="mr-6 self-start rounded-3xl rounded-bl-none bg-white px-5 py-3 text-xl font-semibold text-[#2b211b]">
             “{said}”
           </p>
@@ -44,18 +43,17 @@ export function Promises() {
           <LogoMark className="mb-6 size-20 md:size-24" />
           <h2 className={title}>An elephant never forgets a promise</h2>
           <p className="mt-3 max-w-2xl text-xl opacity-80">
-            So ask it anything. These answers are rules in our code, with tests. They aren’t just
-            instructions to an AI.
+            Rules in our code, with tests.
           </p>
           <Moments moments={PROMISES} answer="bg-[#f2b134] text-[#2b211b]" />
-          <All to="rules-held-in-code">Read every promise</All>
+          <All to="rules-held-in-code">Every promise</All>
         </div>
       </section>
       <section className="bg-[#f3e3c8]">
         <div className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-20">
-          <h2 className={title}>And it’s honest about what it can’t do</h2>
+          <h2 className={title}>What it can’t do</h2>
           <Moments moments={LIMITS} answer="bg-foreground text-background" />
-          <All to="what-doesnt-work-yet">See what else doesn’t work yet</All>
+          <All to="what-doesnt-work-yet">The full list</All>
         </div>
       </section>
     </>

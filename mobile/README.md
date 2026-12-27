@@ -97,7 +97,7 @@ On Android it has been built, and one call worked. The rest of these are open:
 
 ### To try on a real phone, for "Use the app"
 
-It needs version 0.2.0 or later: `react-native-webview`, `expo-contacts` and the ring's `kind` are native code. None of these has run on a phone.
+It needs version 0.2.0 or later: `react-native-webview`, `expo-contacts` and the ring's `kind` are native code. The user tried the app on an Android phone on 26 and 27 December; which of these steps that covered is not written down. The version line in Settings needs 0.4.0, which is not built yet.
 
 1. The Android build compiles, with the changed `RingPush.kt`. (Done on 26 December.)
 2. "Use the app" shows the site. Close and reopen: still the same space, still signed in.
