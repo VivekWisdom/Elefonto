@@ -5,10 +5,10 @@
 | Setting | What it allows |
 |---|---|
 | `LINE_CLOSES=1` | The agent below is live, so it can turn someone away. "Only my people" appears in the owner's Settings, switched off |
-| `LINE_SHARED=1` | One number for everyone. Needs `LINE_CLOSES`. Everyone, the owner too, first switches it on in their own Settings |
+| `LINE_SHARED=1` | One number for the owner and the accounts that the owner named. Needs `LINE_CLOSES`. Each of them, the owner too, first switches it on in their own Settings |
 | `LINE_NUMBER` | The number that Settings shows to those who switched it on |
 
-**Don't open it to everyone yet.** Sarvam keeps every call for at least a day, and we can't switch that off. Until we can, only made-up callers and the owner's phones may ring it.
+**It isn't open to everyone.** Sarvam keeps every call for at least a day, and we can't switch that off. Until we can, it works only for accounts that the owner named (`users.phone_access`). Others see no switch, and a caller whom only they have saved counts as saved by nobody.
 
 ## Who gets the message
 

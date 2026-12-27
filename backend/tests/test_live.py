@@ -337,6 +337,28 @@ def test_an_earlier_emergency_does_not_stop_a_later_join(house):
     assert says(house) == "yes"
 
 
+# --- what the agent will be told, in voice-agents/
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        '`{"phone": <User Identifier>}`',
+        "At most once in a reply",
+        "never say that {{user_name}} will pick up",
+        "After an emergency, never call either of them again in this call",
+        "Never transfer this call, even if connect is yes.",
+    ],
+)
+def test_the_instructions_for_join_have_the_safety_rules(rule):
+    assert rule in (ROOT / "voice-agents/join.md").read_text(encoding="utf-8")
+
+
+def test_the_live_agents_instructions_know_nothing_of_join_yet():
+    text = (ROOT / "voice-agents/instructions.md").read_text(encoding="utf-8")
+    assert "can_connect" not in text and "transfer" not in text
+
+
 # --- the end
 
 

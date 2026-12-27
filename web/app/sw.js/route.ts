@@ -12,9 +12,9 @@ async function script() {
   const texts = Object.fromEntries(
     ALL_LANGUAGES.map((language) => {
       const { notify, numbers, account, family } = wordsIn(language) ?? en;
-      const { someone, emergency, rang, chatted, asked, works } = notify;
+      const { someone, emergency, rang, onLine, chatted, asked, works } = notify;
       const says = {
-        ...{ emergency, rang, chatted, asked, test: works },
+        ...{ emergency, rang, on_line: onLine, chatted, asked, test: works },
         ...{ direct: account.callsYou, broken: numbers.broken, answered: family.answered },
       };
       return [language, { lang: htmlLang(language), someone, says }];
