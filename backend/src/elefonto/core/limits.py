@@ -34,6 +34,7 @@ class Kind(StrEnum):
     CHANGE = "change"  # a change to that week in the user's own words. The agent costs credits
     LINE = "line"  # a call to the shared phone number
     RING_OUT = "ring_out"  # The AI ringing an ordinary phone
+    FEEDBACK = "feedback"  # what the user thinks of the app, written to its maker
 
 
 class TooMany(StrEnum):
@@ -62,6 +63,7 @@ _A_DAY = {
     Kind.CHANGE: (5, 20),
     Kind.LINE: (10, 50),  # ₹3.70 or more for each
     Kind.RING_OUT: (2, 10),  # for the owner too: India's rules count these as automated calls
+    Kind.FEEDBACK: (5, 100),
 }
 
 

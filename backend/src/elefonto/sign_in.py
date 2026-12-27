@@ -1,13 +1,15 @@
 """Signing in with Google, through Supabase Auth, all on the server.
 
-The browser never gets Supabase's tokens. We ask who signed in, keep their ID and at most their
-first name, and give the browser a cookie of our own. The proof key (PKCE) ties a sign-in to the browser that started it.
+The browser never gets Supabase's tokens. We ask who signed in, keep their ID, name and email until
+they delete everything, and give the browser a cookie of our own. The proof key (PKCE) ties a
+sign-in to the browser that started it.
 """
 
 import base64
 import hashlib
 import os
 import secrets
+from dataclasses import dataclass, field
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -17,10 +19,20 @@ from .core.lines import clean_name
 
 SECONDS = 8
 NAME_SECONDS = 3  # someone is waiting to get in, and it works without a name
+LONGEST_NAME, LONGEST_EMAIL = 200, 320  # what the database takes
 
 
 class SignInFailed(Exception):
     """Supabase or Google said no, or didn't answer. The words are never shown or logged."""
+
+
+@dataclass(frozen=True)
+class Known:
+    """What Google says about them. Not in `repr`, so that it can't get into a log."""
+
+    first_name: str | None = field(default=None, repr=False)  # one that people can be called by
+    full_name: str | None = field(default=None, repr=False)
+    email: str | None = field(default=None, repr=False)  # in small letters, to be found by it
 
 
 def _auth(path: str) -> str:
@@ -72,15 +84,24 @@ def _first_of(full: str) -> str | None:
         return None
 
 
-async def first_name(account: UUID) -> str | None:
-    """What Google calls them. None if that isn't known: a name must never stop a sign-in."""
+def _text(value: object, longest: int) -> str | None:
+    """On one line. None if it isn't a text we can keep whole."""
+    found = " ".join(value.split()) if isinstance(value, str) else ""
+    return found if 0 < len(found) <= longest else None
+
+
+async def who_they_are(account: UUID) -> Known:
+    """What isn't known is None: a name or an email must never stop a sign-in."""
     try:
         async with httpx.AsyncClient(headers=_headers(), timeout=NAME_SECONDS) as http:
             response = await http.get(_auth(f"admin/users/{account}"))
             response.raise_for_status()
-            return _first_of(response.json()["user_metadata"]["full_name"])
-    except (httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError):
-        return None
+            found = response.json()
+            email = _text(found.get("email"), LONGEST_EMAIL)
+            full = _text((found.get("user_metadata") or {}).get("full_name"), LONGEST_NAME)
+    except (httpx.HTTPError, AttributeError, TypeError, ValueError):
+        return Known()
+    return Known(_first_of(full or ""), full, email and email.lower())
 
 
 async def forget_account(auth_user_id: str) -> None:
