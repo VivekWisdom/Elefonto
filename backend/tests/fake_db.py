@@ -66,7 +66,7 @@ DEFAULTS = {
     },
     "people": lambda: {
         **dict.fromkeys(field.name for field in fields(Person) if not field.metadata),
-        "relation": "",
+        "relation": "relative",
         "timezone": "Asia/Kolkata",
         "language": "hi",
         "is_adult": True,

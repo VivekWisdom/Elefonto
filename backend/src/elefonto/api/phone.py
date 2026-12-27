@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import push, store
+from ..core import details
 from ..core.language import Language, in_language
 from ..core.rules import Person, Refusal, may_ring
 
@@ -93,6 +94,8 @@ async def invite(person: Person) -> InviteCode:
     """For the user to send. It works once, and replaces the one before."""
     if person.stopped_at:
         raise HTTPException(409, Refusal.STOPPED)
+    if details.missing(person):  # agreeing there is a yes to calls, by a clock we don't know yet
+        raise HTTPException(409, "details_missing")
     code = secrets.token_urlsafe(32)
     ends = (datetime.now(UTC) + INVITE_LASTS).replace(microsecond=0)
     await store.save_invite(person.id, fingerprint(code), ends)
