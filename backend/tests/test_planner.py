@@ -124,10 +124,12 @@ class Home:
         self.papa = self.person("Papa", relation="father", every_days=2, **good)
         self.kamla = self.person("Kamla", relation="grandmother", every_days=3, **good)
         free = [{"days": DAILY, "from": "08:00", "to": "22:00"}]
-        callers = [{"name": name, "timezone": ZONE, "free": free} for name in ("Kavya", "Arjun")]
-        new = {"kind": "family", "name": "Sharma house", "timezone": ZONE, "free": free}
-        assert self.me.post("/api/circles", json=new | {"callers": callers}).status_code == 201
-        self.path = f"/api/circles/{world.db.rows('circles')[0]['id']}/plan"
+        world.own_hours(self.me, "08:00", "22:00")
+        new = {"kind": "family", "name": "Sharma house", "timezone": ZONE}
+        made = self.me.post("/api/circles", json=new)
+        assert made.status_code == 201, made.text
+        world.typed_callers(made.json()["id"], "Kavya", "Arjun", free=free)
+        self.path = f"/api/circles/{made.json()['id']}/plan"
         self.starts = datetime.now(module.ZoneInfo(ZONE)).date() + timedelta(days=1)
         self.days = [self.starts + timedelta(days=n) for n in range(7)]
 
