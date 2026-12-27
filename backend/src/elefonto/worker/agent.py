@@ -44,6 +44,7 @@ from ..sarvam import prism, recap, voice
 from ..store import StoreError
 from ..stores import direct
 from ..stores import words as saved_words
+from . import warm
 from .clips import Clips, NoClip
 from .interpreter import Interpreter, Side
 from .words import Words, for_call
@@ -113,6 +114,7 @@ SPOKEN_NEXT = (
 
 server = AgentServer()
 
+server.on("worker_started", lambda: warm.start(lambda: bool(server.active_jobs)))
 
 def build_session(
     language: Language, waits: age.Waits = age.USUAL_WAITS, pace: float = age.USUAL_PACE
