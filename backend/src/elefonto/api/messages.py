@@ -183,7 +183,10 @@ async def draft(user: MyUser, person: MyPerson, typed: Typed) -> Draft:
         raise HTTPException(422, "not_translated")
     if written is theirs:
         return as_it_is
-    own = await translate.in_their_words(sarvam, written, theirs, typed.text, user.speaks_as)
+    try:
+        own = await translate.in_their_words(sarvam, written, theirs, typed.text, user.speaks_as)
+    except translate.WhoSpeaks:
+        raise HTTPException(422, "who_speaks") from None
     says = own and own.text  # already clean: these are the words that were checked
     back = says and await translate.message(sarvam, theirs, written, says, own.who)
     if not says or not back:

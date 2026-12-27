@@ -210,6 +210,10 @@ async def message(
     return found.get(said)
 
 
+class WhoSpeaks(Exception):
+    """Every translation shows a man or a woman, and nobody knows which. The user can say it."""
+
+
 class Spoken(NamedTuple):
     text: str
     who: str | None  # "man" or "woman". None: not known, or the language doesn't show it
@@ -219,7 +223,8 @@ async def in_their_words(
     sarvam: AsyncSarvamAI, source: Language, target: Language, said: str, speaks_as: str | None
 ) -> Spoken | None:
     """The user's own words, as they themselves would say them. Where a language shows whether a man
-    or a woman speaks, None rather than a guess. A check that didn't answer counts as failed."""
+    or a woman speaks, `WhoSpeaks` rather than a guess. None if it failed for any other reason. A
+    check that didn't answer counts as failed."""
     if not speaker.shows_in(target):
         text = await message(sarvam, source, target, said)
         # What was checked must be what is spoken, so signs that a voice never gets are refused.
@@ -248,7 +253,7 @@ async def _as_said(
     async def chat(temperature: float) -> str:
         response = await sarvam.chat.completions(
             model=MODEL,
-            reasoning_effort="none",
+            reasoning_effort=None,  # off. /v1 refuses "none"
             temperature=temperature,
             max_tokens=600,
             messages=[
@@ -265,6 +270,7 @@ async def _as_said(
         if who
         else (lambda: chat(first), lambda: chat(second))
     )
+    only_the_form = False
     for ask in tries:
         try:
             given = await asyncio.wait_for(ask(), MODEL_SECONDS)
@@ -275,14 +281,18 @@ async def _as_said(
         questions = translation.same_questions(1) | speaker.question("translated_1", target)
         state = {"original_1": said, "translated_1": text}
         answers = await prism.ask_safely(CHECK_SECONDS, sarvam, questions, state) or {}
-        if (
-            translation.is_good(said, text, target, answers.get("line_1"), own_words=True)
-            and numbers.survive(said, text, source, target)
-            and not speaker.gives_two_forms(said, given)
-            and speaker.fits(text, target, who, answers)
-        ):
+        says_the_same = translation.is_good(
+            said, text, target, answers.get("line_1"), own_words=True
+        ) and numbers.survive(said, text, source, target)
+        right_form = not speaker.gives_two_forms(said, given) and speaker.fits(
+            text, target, who, answers
+        )
+        if says_the_same and right_form:
             return Spoken(text, who)
+        only_the_form |= says_the_same and speaker.form_is_wrong(given, text, target, who, answers)
         logger.warning("a translated message didn't pass its checks")
+    if who is None and only_the_form:
+        raise WhoSpeaks
     return None
 
 

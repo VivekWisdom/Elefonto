@@ -12,6 +12,7 @@ from elefonto.core.letter import Problem, Refused
 from elefonto.sarvam import letter as reader
 from elefonto.sarvam import prism
 
+from .fake_sarvam import as_105b_takes_it
 from .test_api import client, database  # noqa: F401
 
 READ = "/api/people/1/letters/read"
@@ -283,7 +284,8 @@ class Writes:
     def __init__(self, answer):
         self.answer, self.chat = answer, self
 
-    async def completions(self, **_request):
+    async def completions(self, **request):
+        as_105b_takes_it(request)
         if isinstance(self.answer, Exception):
             raise self.answer
         return Made(choices=[Made(message=Made(content=self.answer))])
