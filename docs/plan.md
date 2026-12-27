@@ -830,7 +830,7 @@ Asked for on 27 December. On the first visit, a slim banner under the header ask
 
 **Done when** all 11 are complete, each was looked at on a phone and a wide screen, and a fluent speaker has read the promises and limits.
 
-## M35: a guide (built), and a tour with the elephant (planned)
+## M35: a guide and a tour with the elephant (both built)
 
 Asked for on 27 December: a guide page, and an interactive guide in which the elephant goes around and shows how the app works.
 
@@ -853,7 +853,9 @@ It works without a space and without a microphone. It is in the languages of the
 
 **As built:** one line for each question, which opens with a tap. "What doesn't work yet" is always open. The pictures are drawn with the app's own words and styles instead of screenshots, so they are in all 11 languages and change with the app. Without a space there are no buttons to screens, only "Try it".
 
-### Part 2: the tour
+### Part 2: the tour. **Built on 28 December**
+
+It shows made-up people instead of the user's own, at `/tour`, so it needs no account. Not tried on a real phone or with a screen reader, and nobody has been watched using it.
 
 1. After setup the elephant asks once: "Shall I show you around?" **Yes** or **Not now**. It can be started again from Settings and the guide.
 2. It walks from place to place on the real screens. The thing it means is lit up, the rest is dimmed, and a bubble says one or two short sentences.

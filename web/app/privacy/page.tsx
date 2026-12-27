@@ -107,6 +107,10 @@ const KEPT: [string, string][] = [
     "Two notes in your browser about your language",
     "One says which language to show the screens in next time, if that isn’t English. It stays after your space closes, until you choose English, delete everything or clear your browser’s data for this site. The other says only that a language is set here, by you or by opening the app, so that we don’t suggest one. It stays until you clear that data.",
   ],
+  [
+    "Notes in your browser about the tour",
+    "That Today has offered to show you around, and the stop where you left the tour. They never leave your browser. They stay until you clear its data for this site; the stop goes when you finish the tour.",
+  ],
 ];
 
 const NEVER: string[] = [
