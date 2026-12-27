@@ -23,7 +23,7 @@ test("someone under 18 is asked to look at it with their parents", () => {
 });
 
 test("the invitation to connect names them and says how long it works, in every language", () => {
-  const seen = ALL_LANGUAGES.map((language) => messageToConnect(language, "Mammi"));
+  const seen = ALL_LANGUAGES.map((language) => messageToConnect(language, "Mammi", null));
   for (const message of seen) {
     assert.match(message, /Mammi/);
     assert.match(message, /7|৭/);
@@ -54,4 +54,11 @@ test("asking for their yes names the AI and calls it one, and only an adult may 
     assert.equal(adult.includes(`an AI called ${app.name}`), language === "en", language);
     assert.ok(!minor.includes(app.name), language);
   }
+});
+
+test("once there is an app, the invitation says where to get it before the link", () => {
+  const app = "https://example.com/app.apk";
+  const seen = ALL_LANGUAGES.map((language) => messageToConnect(language, "Mammi", app));
+  for (const message of seen) assert.match(message, /Mammi[^]*Android[^]*https:\/\/example\.com\/app\.apk\n[^]*(7|৭)/);
+  assert.equal(new Set(seen).size, ALL_LANGUAGES.length);
 });

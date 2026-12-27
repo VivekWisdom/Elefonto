@@ -108,6 +108,7 @@ export const mock: Services = {
   site: "https://example.com",
   scheme: "app",
   pickContacts: () => soon([]),
+  listContacts: () => soon({ allowed: true, people: [] }),
   account: { read: async () => account, write: async (next) => void (account = next) },
   verifier: { read: async () => verifier, write: async (next) => void (verifier = next) },
   server: {

@@ -26,7 +26,7 @@ test("only the shown name follows the product name", () => {
 test("the version is one that the website takes", () => {
   const made = config();
   assert.match(made.version, /^[\d.]{1,20}$/); // as in web/lib/phone-app.ts
-  assert.ok(made.android.versionCode >= 4);
+  assert.ok(made.android.versionCode >= 5);
 });
 
 test("the app shows the main address, and opens links from no other", () => {
@@ -35,7 +35,10 @@ test("the app shows the main address, and opens links from no other", () => {
   const { host } = new URL(app.site);
   assert.deepEqual(made.ios.associatedDomains, [`applinks:${host}`]);
   const data = made.android.intentFilters.flatMap((one: { data: object[] }) => one.data);
-  assert.deepEqual(data, [{ scheme: "https", host, path: "/app" }]);
+  assert.deepEqual(data, [
+    { scheme: "https", host, path: "/app" },
+    { scheme: "https", host, path: "/connect" },
+  ]);
 });
 
 test("the website opens the app with the same scheme", () => {

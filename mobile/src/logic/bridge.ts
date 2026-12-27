@@ -10,7 +10,9 @@ export type FromPage =
   | { type: "sign-in"; language: Language }
   | { type: "device"; token: string }
   | { type: "signed-out" }
+  /** One person at a time. What websites asked for before there was a list. */
   | { type: "pick-contacts" }
+  | { type: "list-contacts" }
   | { type: "version" }
   | { type: "share"; text: string }
   /** Not from the website: the answer to `pkceScript`. */
@@ -22,6 +24,8 @@ export type ToPage =
   | { type: "push-token"; platform: "android" | "ios"; token: string }
   | { type: "signed-in"; code: string; verifier: string }
   | { type: "contacts"; people: Person[] }
+  /** Everyone, for the page to tick from. Not allowed: the phone keeps its contacts to itself. */
+  | { type: "contact-list"; allowed: boolean; people: Person[] }
   /** Only when asked. A website that doesn't know it never asks. */
   | { type: "version"; version: string };
 
@@ -61,6 +65,7 @@ export function fromPage(data: string, url: string, site: string): FromPage | nu
       return typeof token === "string" && TOKEN.test(token) ? { type, token } : null;
     case "signed-out":
     case "pick-contacts":
+    case "list-contacts":
     case "version":
       return { type };
     case "share":

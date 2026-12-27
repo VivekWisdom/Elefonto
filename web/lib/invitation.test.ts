@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { type Added, canInvite, makeInvitation, mayBeInvited } from "./invitation.ts";
+import { type Added, ANDROID_APP, appLink, canInvite, getsApp, makeInvitation, mayBeInvited } from "./invitation.ts";
 import type { Me, Person } from "./people.ts";
 import { messageToConnect } from "./to-them.ts";
 
@@ -50,7 +50,7 @@ test("our server never gets the number, and WhatsApp gets it with the invitation
   assert.equal(chat.pathname, `/91${MOBILE}`);
   assert.equal(chat.searchParams.get("text"), `${made.message}\n${made.link}`);
   // In the language of the user's screens, although their calls are in Hindi.
-  assert.equal(made.message, messageToConnect("en", "Didi"));
+  assert.equal(made.message, messageToConnect("en", "Didi", ANDROID_APP));
   // A number whose country isn't sure: the user shares the link in another way.
   const abroad = await makeInvitation(someone({ timezone: "America/New_York" }), sender, send, "https://example.com", "en");
   assert.equal(abroad.chat, null);
@@ -65,5 +65,15 @@ test("the screen has no other way to a list of people or to our server", () => {
 
 test("an invitation made on someone's page is in the user's own language too", () => {
   const page = readFileSync("app/(app)/people/[id]/connection.tsx", "utf8");
-  assert.match(page, /messageToConnect\(words\.language, person\.name\)/);
+  assert.match(page, /messageToConnect\(words\.language, person\.name, ANDROID_APP\)/);
+});
+
+test("the app is offered on Android only, and never inside the app or before it can be had", () => {
+  const get = "https://example.com/app.apk";
+  const pixel = "Mozilla/5.0 (Linux; Android 16; Pixel 9a) Chrome/140";
+  assert.equal(getsApp(pixel, false, get), get);
+  assert.equal(getsApp(pixel, true, get), null);
+  assert.equal(getsApp(pixel, false, null), null);
+  assert.equal(getsApp("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)", false, get), null);
+  assert.match(appLink("Ab_1-x"), /^[a-z]+:\/\/connect\?invite=Ab_1-x$/); // read by mobile/src/logic/links.ts
 });

@@ -1,9 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Keyboard, Linking, StatusBar, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { isLanguage, type Language } from "../../web/lib/languages";
 import { makeCalls } from "./logic/calls";
-import { codeIn, signInCode } from "./logic/links";
+import { codeIn, connectCode, signInCode } from "./logic/links";
 import { mayRing, refresh } from "./logic/pairing";
 import type { Account } from "./logic/web-app";
 import { CallScreen } from "./screens/call-screen";
@@ -23,6 +23,9 @@ const calls = makeCalls({
   accountToken: async () => (await services.account.read())?.deviceToken ?? null,
 });
 
+/** Someone at the website's screens who hasn't signed in. */
+const NOBODY: Account = { language: null, deviceToken: null };
+
 /** The phone's language, until a link or a call says which one is theirs. */
 function phoneLanguage(): Language {
   const code = Intl.DateTimeFormat().resolvedOptions().locale.split("-")[0];
@@ -39,7 +42,15 @@ export function App() {
   const [inApp, setInApp] = useState(false);
   /** The one-time code that signing in came back with. */
   const [returned, setReturned] = useState<string | null>(null);
+  /** An invitation from another account. `turn` makes the same one open again when it is pressed. */
+  const [invite, setInvite] = useState<{ code: string; turn: number } | null>(null);
   const [phoneSpeaks] = useState(phoneLanguage);
+
+  const openInvite = useCallback((invited: string) => {
+    setInvite((before) => ({ code: invited, turn: (before?.turn ?? 0) + 1 }));
+    setCode(null);
+    setInApp(true);
+  }, []);
 
   useEffect(() => {
     void services.saved.read().then(setPaired, () => setPaired(null));
@@ -50,13 +61,15 @@ export function App() {
         setReturned(signedIn);
         setInApp(true);
       }
+      const invited = connectCode(url, services.scheme, services.site);
+      if (invited) openInvite(invited);
       const found = codeIn(url);
       if (found) setCode(found);
     };
     void Linking.getInitialURL().then(open);
     const opened = Linking.addEventListener("url", ({ url }) => open(url));
     return () => opened.remove();
-  }, []);
+  }, [openInvite]);
 
   // A keyboard left open would cover the call screen's buttons.
   const ringing = call !== null;
@@ -89,11 +102,13 @@ export function App() {
   if ((paired === undefined || account === undefined) && !call) return null; // while storage is read
 
   // The website's screens, for an account. A paired phone keeps its own home too.
-  const web = account && !code && (!paired || inApp) ? account : null;
+  // Someone who was invited comes in by that page, without choosing first.
+  const known = account ?? (invite ? NOBODY : null);
+  const web = known && !code && (!paired || inApp) ? known : null;
   const language = web?.language ?? paired?.language ?? phoneSpeaks;
 
   function openApp() {
-    const next = account ?? { language: null, deviceToken: null };
+    const next = account ?? NOBODY;
     void services.account.write(next).catch(() => null);
     setAccount(next);
     setInApp(true);
@@ -102,11 +117,13 @@ export function App() {
   /** Back, with no page left to go back to. False lets the phone close the app. */
   function leaveWeb() {
     if (paired) {
+      setInvite(null);
       setInApp(false);
       return true;
     }
     if (account?.deviceToken) return false;
     void services.account.write(null).catch(() => null);
+    setInvite(null);
     setAccount(null); // nobody signed in, so the first screen is the way to an invite code
     return true;
   }
@@ -135,6 +152,8 @@ export function App() {
             />
           ) : web ? (
             <Web
+              key={invite?.turn ?? 0}
+              invite={invite?.code ?? null}
               account={web}
               hidden={ringing}
               returned={returned}
@@ -145,7 +164,7 @@ export function App() {
           ) : paired ? (
             <HomeScreen key={paired.token} paired={paired} onChange={setPaired} onUseApp={openApp} />
           ) : (
-            <StartScreen onUseApp={openApp} onCode={setCode} />
+            <StartScreen onUseApp={openApp} onCode={setCode} onInvite={openInvite} />
           )}
         </InLanguage>
       </View>

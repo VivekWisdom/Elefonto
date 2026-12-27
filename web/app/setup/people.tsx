@@ -99,40 +99,40 @@ export function People({ me, reload: reloadMe, next }: StepProps) {
       <div className="flex flex-1 flex-col gap-6">
         {!picking && (
           <>
-        {/* In Telugu one word of it is wider than a small phone. */}
-        <h1 className={`${title} wrap-anywhere`}>{t.title}</h1>
-        {real.length ? (
-          <ul className="flex flex-col divide-y divide-foreground/10">
-            {real.map((one) => (
-              <li key={one.id} className="flex items-center justify-between gap-4 py-4">
-                <div>
-                  <p className="text-2xl font-semibold">{one.name}</p>
-                  <p className={hint}>
-                    {standing(one)}
-                  </p>
-                </div>
-                {!one.consent_at && (
-                  <button type="button" onClick={() => setAsking(one.id)} className={quiet}>
-                    {!invites(one)
-                      ? words.today.noteTheirYes
-                      : one.invited
-                        ? words.account.again
-                        : words.account.inviteShort}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xl">{t.start}</p>
-        )}
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className={real.length ? secondary : primary}
-        >
-          {real.length ? t.addElse : words.addSomeone}
-        </button>
+            {/* In Telugu one word of it is wider than a small phone. */}
+            <h1 className={`${title} wrap-anywhere`}>{t.title}</h1>
+            {real.length ? (
+              <ul className="flex flex-col divide-y divide-foreground/10">
+                {real.map((one) => (
+                  <li key={one.id} className="flex items-center justify-between gap-4 py-4">
+                    <div>
+                      <p className="text-2xl font-semibold">{one.name}</p>
+                      <p className={hint}>
+                        {standing(one)}
+                      </p>
+                    </div>
+                    {!one.consent_at && (
+                      <button type="button" onClick={() => setAsking(one.id)} className={quiet}>
+                        {!invites(one)
+                          ? words.today.noteTheirYes
+                          : one.invited
+                            ? words.account.again
+                            : words.account.inviteShort}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xl">{t.start}</p>
+            )}
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className={real.length ? secondary : primary}
+            >
+              {real.length ? t.addElse : words.addSomeone}
+            </button>
           </>
         )}
         <FromContacts onAdded={reload} onOpen={setPicking} />

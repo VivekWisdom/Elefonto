@@ -6,7 +6,7 @@ const SITE = "https://example.com";
 const HASH = "a".repeat(43);
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-function setUp() {
+function setUp(list = { allowed: true, people: [{ name: "Ravi", phone: "+910000000001" }] }) {
   const scripts: string[] = [];
   const did: string[] = [];
   const kept: { account: Account | null; verifier: string | null } = {
@@ -29,6 +29,7 @@ function setUp() {
     open: (url) => void did.push(`open ${url}`),
     share: (text) => void did.push(`share ${text}`),
     pickContacts: async () => [{ name: "Asha", phone: "+910000000000" }],
+    listContacts: async () => list,
     pushToken: async () => (did.push("asked to ring"), "push"),
   });
   const page = (message: object, url = `${SITE}/`) =>
@@ -109,13 +110,16 @@ test("contacts and sharing", async () => {
   const { page, told, did } = setUp();
   await page({ type: "pick-contacts" });
   assert.deepEqual(told(), [{ type: "contacts", people: [{ name: "Asha", phone: "+910000000000" }] }]);
+  await page({ type: "list-contacts" });
+  const people = [{ name: "Ravi", phone: "+910000000001" }];
+  assert.deepEqual(told().at(-1), { type: "contact-list", allowed: true, people });
   await page({ type: "share", text: "hello" });
   assert.deepEqual(did, ["share hello"]);
 });
 
 test("another site can ask for nothing", async () => {
   const { page, told, scripts, did, kept } = setUp();
-  for (const message of [ready(true), { type: "pick-contacts" }, { type: "device", token: "x" }]) {
+  for (const message of [ready(true), { type: "pick-contacts" }, { type: "list-contacts" }, { type: "device", token: "x" }]) {
     await page(message, "https://elsewhere.example/");
   }
   assert.deepEqual([told(), scripts, did, kept.account], [[], [], [], null]);
