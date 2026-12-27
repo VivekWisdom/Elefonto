@@ -14,13 +14,12 @@ from livekit import api as livekit
 from pydantic import BaseModel
 
 from .. import notify, push, rings, store
-from ..config import agent_name
 from ..core import availability, limits
 from ..core.rules import Person, Refusal, may_leave_message, why_not_call
 from ..rooms import HOST, RELATIVE
 from ..stores import accounts, direct
 from ..stores.direct import Direct, Side
-from . import help_ring
+from . import help_ring, places
 from .accounts import connected
 from .who import Anyone, MyAccount, my_person
 
@@ -85,25 +84,11 @@ def _only(mine: tuple[Direct, Side] | store.Call, *, caller: bool | None = None)
     return call
 
 
-def _access(call_id: UUID, identity: str, *, with_ai: bool = False) -> Access:
+def _access(call_id: UUID, identity: str) -> Access:
     from .app import access
 
-    agents = [livekit.RoomAgentDispatch(agent_name=agent_name())] if with_ai else []
-    room = livekit.RoomConfiguration(
-        max_participants=3 if with_ai else 2,  # with the AI, room for the other one in an emergency
-        empty_timeout=60,
-        departure_timeout=20,
-        agents=agents,
-    )
+    room = livekit.RoomConfiguration(max_participants=2, empty_timeout=60, departure_timeout=20)
     return Access(**access(call_id, identity, room).model_dump())
-
-
-async def _room_for_one_more() -> None:
-    from .app import active_calls
-
-    async with livekit.LiveKitAPI() as server:
-        if await active_calls(server) >= limits.ACTIVE_CALLS:
-            raise HTTPException(429, limits.TooMany.BUSY)
 
 
 async def _ring(call_id: UUID, rung: store.User, caller_as_known: Person) -> None:
@@ -125,11 +110,6 @@ async def call(user: MyAccount, wanted: Wanted) -> NewDirect:
 
     person = await my_person(wanted.person_id, user)
     if not connected(person):
-        # They may have ended the connection while all of this was looked up.
-        now_agreed = await store.find_person(user.id, person.id)
-        if now_agreed is None or not connected(now_agreed):
-            await direct.never_rang(call_id)
-            raise HTTPException(409, Refusal.STOPPED)
         raise HTTPException(409, Refusal.STOPPED if person.stopped_at else Refusal.NO_CONSENT)
     now = datetime.now(UTC)
     reason = why_not_call(person, now)
@@ -141,11 +121,15 @@ async def call(user: MyAccount, wanted: Wanted) -> NewDirect:
     rung = await store.find_user_by_id(person.linked_user_id)
     if theirs is None or rung is None:
         raise HTTPException(409, Refusal.NO_CONSENT)
-    await _room_for_one_more()
     await allow(limits.Kind.DIRECT, user)
     silent = reason is Refusal.OUTSIDE_HOURS
     call_id = await direct.new(person.id, theirs.id, silent=silent)
     if not silent:
+        # They may have ended the connection while all of this was looked up.
+        now_agreed = await store.find_person(user.id, person.id)
+        if now_agreed is None or not connected(now_agreed):
+            await direct.never_rang(call_id)
+            raise HTTPException(409, Refusal.STOPPED)
         await _ring(call_id, rung, theirs)
     return NewDirect(id=call_id, name=person.name, silent=silent)
 
@@ -210,7 +194,7 @@ async def end(mine: MyCall) -> None:
 async def leave_a_message(mine: MyCall) -> Access:
     """The AI talks to the caller, in a room of its own. What comes of it goes to the other one's
     space, and the caller gets no way to read it."""
-    from .app import allow
+    from .app import access
 
     call, now = _only(mine, caller=True), datetime.now(UTC)
     if call.answered or call.state(now) != "ended" or now - call.created_at > MESSAGE_WITHIN:
@@ -218,11 +202,9 @@ async def leave_a_message(mine: MyCall) -> Access:
     [person] = await accounts.with_their_side(call.rung.user.id, [call.rung.person])
     if not may_leave_message(person, now):
         raise HTTPException(409, Refusal.NO_CONSENT)
-    await _room_for_one_more()
-    await allow(limits.Kind.CALL, call.caller.user)
     message = store.Call(
         call.rung.call_id, call.created_at, person, call.rung.user, call.rung.answers, "direct"
     )
-    if not await store.take_answer(message):
+    if not await places.bring_in(message, call.caller.user):
         raise HTTPException(409, "over")
-    return _access(message.id, RELATIVE, with_ai=True)
+    return Access(**access(message.id, RELATIVE, places.room_for_ai()).model_dump())

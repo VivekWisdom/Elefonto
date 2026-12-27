@@ -35,7 +35,7 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 
 from .. import faults, notify, phone_line, push, sign_in, store
-from ..config import agent_name, app_name, local_owner, owner_code, phone_id
+from ..config import app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
     details,
@@ -68,6 +68,7 @@ from ..rooms import (
     HOST,
     NO_TRANSLATION,
     RELATIVE,
+    WAITING,
     CallStatus,
     room_name,
 )
@@ -82,7 +83,19 @@ from ..stores import messages as own_messages
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from . import access as phone_access
-from . import accounts, asks, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
+from . import (
+    accounts,
+    asks,
+    circles,
+    direct,
+    messages,
+    my_hours,
+    own_phone,
+    phone,
+    places,
+    ring_out,
+    trust,
+)
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
@@ -126,6 +139,7 @@ OUTSIDE_THEIR_TIMES = "outside_their_times"  # not a refusal: the user can confi
 SPACES_TAKE = (
     60  # seconds, at most, for deleting expired spaces. The clean-up has 120 for everything
 )
+PLAIN_SPACES_TAKE = 40  # of these, for the ones that go hundreds at a time
 ONE_SPACE_TAKES = 20
 LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 
@@ -139,7 +153,6 @@ class NewCall(BaseModel):
     id: UUID
     host_key: str
     person: str
-PLAIN_SPACES_TAKE = 40  # of these, for the ones that go hundreds at a time
     language: Language  # of the call, for the link
     rings: bool  # their phone has the app, and was sent a ring
 
@@ -621,14 +634,20 @@ def access(call_id: UUID, identity: str, room: api.RoomConfiguration | None = No
     return Access(url=os.environ["LIVEKIT_URL"], token=token.to_jwt())
 
 
-async def read_status(livekit: api.LiveKitAPI, call_id: UUID) -> CallStatus | None:
-    found = await livekit.room.list_rooms(api.ListRoomsRequest(names=[room_name(call_id)]))
-    return CallStatus.load(found.rooms[0].metadata) if found.rooms else None
+async def read_status(livekit: api.LiveKitAPI | None, call_id: UUID) -> CallStatus | None:
+    """Without `livekit` it is up to a second old, and costs hardly a request."""
+    if livekit is None:
+        rooms = [room for room in await places.glance() if room.name == room_name(call_id)]
+    else:
+        wanted = api.ListRoomsRequest(names=[room_name(call_id)])
+        rooms = (await livekit.room.list_rooms(wanted)).rooms
+    return CallStatus.load(rooms[0].metadata) if rooms else None
 
 
 async def active_calls(livekit: api.LiveKitAPI) -> int:
+    """Only those with the AI in them, or on its way."""
     rooms = (await livekit.room.list_rooms(api.ListRoomsRequest())).rooms
-    return sum(room.num_participants > 0 for room in rooms)
+    return sum(places.has_ai(room) for room in rooms)
 
 
 @app.post("/api/calls")
@@ -671,31 +690,21 @@ async def answer(call_id: UUID) -> Access:
     ):
         raise HTTPException(404, "This link has expired")
     refuse_if_not_allowed(call.person)
-    async with api.LiveKitAPI() as livekit:
-        if await active_calls(livekit) >= limits.ACTIVE_CALLS:
-            raise HTTPException(429, limits.TooMany.BUSY)
-    await allow(limits.Kind.CALL, call.user)
-    if not await store.take_answer(call):
+    if not await places.bring_in(call, call.user):
         raise HTTPException(404, "This link has just been answered")
-    room = api.RoomConfiguration(
-        max_participants=3,  # the relative, the user and the AI
-        empty_timeout=60,
-        departure_timeout=60,  # keeps the outcome readable just after the call
-        agents=[api.RoomAgentDispatch(agent_name=agent_name())],
-    )
-    return access(call_id, RELATIVE, room)
+    return access(call_id, RELATIVE, places.room_for_ai())
 
 
 @app.get("/api/calls/{call_id}")
 async def status(call_id: Host) -> Status:
-    async with api.LiveKitAPI() as livekit:
-        found = await read_status(livekit, call_id)
-        open_for_help = found is not None and found.state == State.HELP
-        # They were told to call 112. The user may join only while they are still here.
-        if open_for_help and RELATIVE not in await helping.who_is_here(livekit, call_id):
-            return Status(state=State.ENDED, outcome=found.outcome)
+    found = await read_status(None, call_id)
     if found is None:
-        return Status(state="waiting")
+        return Status(state=WAITING)
+    if found.state == State.HELP:
+        # They were told to call 112. The user may join only while they are still here.
+        async with api.LiveKitAPI() as livekit:
+            if RELATIVE not in await helping.who_is_here(livekit, call_id):
+                return Status(state=State.ENDED, outcome=found.outcome)
     left = max(0.0, found.join_by - time.time()) if found.join_by else None
     note = found.note
     if note and found.outcome and (call := await store.find_call(call_id)):
@@ -1986,15 +1995,6 @@ async def forget_expired(at_most: int) -> int:
     started = time.monotonic()
     gone, stops_at = 0, started + SPACES_TAKE
     failures = (ApiError, httpx.HTTPError, store.StoreError, sign_in.SignInFailed, TimeoutError)
-    for user in await store.expired_users(at_most):
-        if time.monotonic() >= stops_at:
-            break
-        try:
-            async with asyncio.timeout(ONE_SPACE_TAKES):
-                await forget_everything(user)
-            gone += 1
-        except failures as error:
-            logger.warning("an expired space is still here (%s)", type(error).__name__)
     last: int | None = 0
     try:
         for _ in range(at_most):
@@ -2004,6 +2004,15 @@ async def forget_expired(at_most: int) -> int:
             gone += went
     except store.StoreError as error:
         logger.warning("expired spaces are still here (%s)", type(error).__name__)
+    for user in await store.expired_users(at_most):
+        if time.monotonic() >= stops_at:
+            break
+        try:
+            async with asyncio.timeout(ONE_SPACE_TAKES):
+                await forget_everything(user)
+            gone += 1
+        except failures as error:
+            logger.warning("an expired space is still here (%s)", type(error).__name__)
     return gone
 
 
@@ -2031,6 +2040,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         store.forget_old_invites,
         store.forget_old_others,
         store.forget_old_networks,
+        store.forget_old_usage,
         alerts.forget_old,
         live.forget_old,
         own_phones.forget_old_codes,
@@ -2040,7 +2050,6 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         stops.forget_old_faults,
     ):
         await by_itself(step)
-        store.forget_old_usage,
     if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
     return {"deleted": deleted}

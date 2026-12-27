@@ -124,9 +124,9 @@ def _past_call(row: dict) -> PastCall:
 
 
 async def _send(method: str, table: str, *, prefer: str = "", **request) -> list[dict]:
+    """A GET brings at most 1,000 rows, without a word about the rest. Use `_count` to count."""
     headers = {
         "apikey": os.environ["SUPABASE_SECRET_KEY"],
-    """A GET brings at most 1,000 rows, without a word about the rest. Use `_count` to count."""
         "Prefer": ",".join(filter(None, ["return=representation", prefer])),
     }
     url = f"{os.environ['SUPABASE_URL'].rstrip('/')}/rest/v1/{table}"
@@ -134,22 +134,22 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
         async with httpx.AsyncClient(headers=headers, timeout=5) as http:
             response = await http.request(method, url, **request)
             response.raise_for_status()
-            return response.json()
-    except httpx.HTTPStatusError as error:
             if method == "HEAD":  # only how many there are: "0-24/3573" or "*/0"
                 return [{"count": int(response.headers["content-range"].rpartition("/")[2])}]
+            return response.json()
+    except httpx.HTTPStatusError as error:
         # The code only: the body can repeat what we sent.
         raise StoreError(f"{method} {table}: HTTP {error.response.status_code}") from None
     except httpx.HTTPError as error:
         raise StoreError(f"{method} {table}: {type(error).__name__}") from None
 
 
-# --- the user
-
 async def _count(table: str, params: dict) -> int:
     """How many rows there are. The database counts, and sends none of them."""
     return (await _send("HEAD", table, prefer="count=exact", params=params))[0]["count"]
 
+
+# --- the user
 
 
 USER_COLUMNS = (
@@ -344,6 +344,8 @@ async def _refused(
     since = (datetime.now(UTC) - A_DAY).isoformat()
     today = {"kind": f"eq.{kind}", "created_at": f"gte.{since}"} | more
 
+    async def used(column: str, value) -> int:
+        return await _count("usage", today | {column: f"eq.{value}"}) if value else 0
 
     everyones, mine, networks = await asyncio.gather(
         _count("usage", today), used("user_id", user_id), used("network", network)
@@ -356,19 +358,19 @@ async def forget_old_networks() -> None:
     params = {
         "network": "not.is.null",
         "created_at": f"lt.{(datetime.now(UTC) - A_DAY).isoformat()}",
+        "select": "id",
     }
     await _send("PATCH", "usage", params=params, json={"network": None})
-        "select": "id",
 
 
-async def change_user(user_id: int, **values) -> None:
-    await _send("PATCH", "users", params={"id": f"eq.{user_id}"}, json=values)
 async def forget_old_usage() -> None:
     """The limits look back one day only."""
     before = (datetime.now(UTC) - USAGE_KEPT).isoformat()
     await _send("DELETE", "usage", params={"created_at": f"lt.{before}", "select": "id"})
 
 
+async def change_user(user_id: int, **values) -> None:
+    await _send("PATCH", "users", params={"id": f"eq.{user_id}"}, json=values)
 
 
 async def save_setup(user_id: int, step: SetupStep, *, paused: bool) -> None:
@@ -377,8 +379,6 @@ async def save_setup(user_id: int, step: SetupStep, *, paused: bool) -> None:
 
 
 async def set_voice_consent(user_id: int, agreed: bool) -> None:
-    async def used(column: str, value) -> int:
-        return await _count("usage", today | {column: f"eq.{value}"}) if value else 0
     row = {"voice_consent_at": _now() if agreed else None}
     await _send("PATCH", "users", params={"id": f"eq.{user_id}"}, json=row)
 
@@ -679,6 +679,12 @@ async def take_answer(call: Call) -> bool:
         return False
     params = {"id": f"eq.{call.id}", "answers": f"eq.{call.answers}"}
     return bool(await _send("PATCH", "calls", params=params, json={"answers": call.answers + 1}))
+
+
+async def give_answer_back(call: Call) -> None:
+    """They were refused after all, so it doesn't count."""
+    params = {"id": f"eq.{call.id}", "answers": f"eq.{call.answers + 1}"}
+    await _send("PATCH", "calls", params=params, json={"answers": call.answers})
 
 
 async def finish_call(call_id: UUID, outcome: str | None, **values) -> None:

@@ -12,6 +12,8 @@ HOST = "host"
 ANSWER_TOPIC = "host-answer"
 DECLINE = b"decline"
 NO_TRANSLATION = b"no-translation"  # either of them can send this
+WAITING = "waiting"  # the state before the AI is there. The flow knows the others
+ACTOR = "actor"  # sent along with the AI when another one plays the person who is called
 CAPTION_TOPIC = "caption"  # from the interpreter, to one person: what the other one said
 
 
