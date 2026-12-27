@@ -78,7 +78,9 @@ from ..stores import line as lines
 from ..stores import live, own_phones
 from ..stores import messages as own_messages
 from ..stores import trust as stops
+from . import access as phone_access
 from . import accounts, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
+from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
 from . import live as going_on
@@ -98,6 +100,8 @@ app.include_router(circles.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
 app.include_router(ring_out.router)
+app.include_router(thoughts.router)
+app.include_router(phone_access.router)
 
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION, State.SHARING}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
@@ -404,6 +408,8 @@ class Me(BaseModel):
     signed_in: bool
     name: str
     name_is_made_up: bool  # the one we gave them, so nobody is greeted by it
+    email: str | None  # their own, once they have signed in
+    speaks_as: Literal["man", "woman"] | None  # in messages in their voice. None: not said
     voice_reported: Literal["no", "deleted", "blocked"]  # said to be someone else's
     styles: list[StyleView]
     setup_step: SetupStep
@@ -429,6 +435,7 @@ class Visit(BaseModel):
 class MeEdit(BaseModel, extra="forbid"):
     name: Name | None = None
     language: Language | None = None  # of the screens
+    speaks_as: Literal["man", "woman"] | None = None  # null takes it back, and nothing is guessed
 
 
 @app.exception_handler(sign_in.SignInFailed)
@@ -1569,6 +1576,8 @@ async def me(user: MyUser) -> Me:
         signed_in=user.auth_user_id is not None,
         name=user.name,
         name_is_made_up=is_made_up(user.name),
+        email=user.email,
+        speaks_as=user.speaks_as,
         voice_reported=how_reported(user),
         styles=styles,
         setup_step=user.setup_step,
@@ -1607,6 +1616,8 @@ async def edit_me(user: MyUser, edit: MeEdit) -> None:
         await store.change_user(user.id, name=edit.name)
     if edit.language is not None:
         await set_language(user, edit.language)
+    if "speaks_as" in edit.model_fields_set:
+        await store.change_user(user.id, speaks_as=edit.speaks_as)
 
 
 async def set_language(user: store.User, language: Language) -> None:
@@ -1824,11 +1835,23 @@ async def open_kept_space(account: UUID, user: store.User | None, chosen: str) -
                 await set_language(user, Language(chosen))
         await store.keep_space(user, account)
         kept = user
-    if is_made_up(kept.name) and (name := await sign_in.first_name(account)):
-        await store.change_user(kept.id, name=name)
+    await keep_what_google_says(kept, await sign_in.who_they_are(account))
     token = SIGNED_IN + secrets.token_urlsafe(32)
     await store.open_session(key_of(token), kept.id, SIGNED_IN_FOR)
     return token
+
+
+async def keep_what_google_says(user: store.User, known: sign_in.Known) -> None:
+    """Their name and email, as they are now. What isn't known stays as it was, and no failure stops
+    a sign-in. A name they typed themselves always wins."""
+    found = {"email": known.email, "full_name": known.full_name}
+    if is_made_up(user.name):
+        found["name"] = known.first_name
+    try:
+        if values := {column: value for column, value in found.items() if value}:
+            await store.change_user(user.id, **values)
+    except store.StoreError as error:
+        logger.warning("a name and email weren't saved (%s)", type(error).__name__)
 
 
 @app.get("/api/sign-in/back")

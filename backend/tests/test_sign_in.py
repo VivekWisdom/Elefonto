@@ -56,8 +56,8 @@ def world(monkeypatch):
         key = next(key for key, value in kept["spaces"].items() if value.id == user_id)
         kept["spaces"][key] = replace(kept["spaces"][key], **values)
 
-    async def first_name(account):
-        return kept["names"].get(account)
+    async def who_they_are(account):
+        return sign_in.Known(first_name=kept["names"].get(account))
 
     async def open_session(key, user_id, _lasts):
         kept["sessions"][key] = user_id
@@ -97,7 +97,7 @@ def world(monkeypatch):
     ):
         monkeypatch.setattr(store, fake.__name__, fake)
     monkeypatch.setattr(sign_in, "who_signed_in", who_signed_in)
-    monkeypatch.setattr(sign_in, "first_name", first_name)
+    monkeypatch.setattr(sign_in, "who_they_are", who_they_are)
     return kept
 
 
@@ -382,7 +382,7 @@ def test_only_the_id_of_the_account_is_taken(monkeypatch):
 def test_only_the_first_name_is_taken(monkeypatch, full, first):
     account = {"id": str(ASHA), "email": "a@example.test", "user_metadata": {"full_name": full}}
     asked = supabase(monkeypatch, httpx.Response(200, json=account))
-    assert asyncio.run(sign_in.first_name(ASHA)) == first
+    assert asyncio.run(sign_in.who_they_are(ASHA)).first_name == first
     assert asked[0].method == "GET" and asked[0].url.path == f"/auth/v1/admin/users/{ASHA}"
 
 
@@ -392,7 +392,25 @@ STRANGE = [httpx.Response(400), httpx.Response(200, json={}), httpx.Response(200
 @pytest.mark.parametrize("answer", [*STRANGE, httpx.Response(200, json=[])])
 def test_no_name_is_no_problem(monkeypatch, answer):
     supabase(monkeypatch, answer)
-    assert asyncio.run(sign_in.first_name(ASHA)) is None
+    assert asyncio.run(sign_in.who_they_are(ASHA)) == sign_in.Known()
+
+
+@pytest.mark.parametrize(
+    ("google", "known"),
+    [
+        (
+            {"email": " Asha@Example.test", "user_metadata": {"full_name": " Asha  Rao "}},
+            ("Asha", "Asha Rao", "asha@example.test"),
+        ),
+        ({"email": "a@example.test"}, (None, None, "a@example.test")),
+        ({"email": "a@example.test", "user_metadata": None}, (None, None, "a@example.test")),
+        ({"email": 5, "user_metadata": {"full_name": "Asha"}}, ("Asha", "Asha", None)),
+        ({"email": "", "user_metadata": {"full_name": "a" * 201}}, (None, None, None)),
+    ],
+)
+def test_one_part_that_is_missing_or_strange_does_not_spoil_the_rest(monkeypatch, google, known):
+    supabase(monkeypatch, httpx.Response(200, json={"id": str(ASHA)} | google))
+    assert asyncio.run(sign_in.who_they_are(ASHA)) == sign_in.Known(*known)
 
 
 @pytest.mark.parametrize("answer", STRANGE)

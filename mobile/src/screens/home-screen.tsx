@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { useEffect, useState } from "react";
 import { AppState, Linking } from "react-native";
 import { stop, unpair } from "../logic/pairing";
@@ -118,6 +119,7 @@ export function HomeScreen({
           <Line>{t.hours}</Line>
         </>
       )}
+      <Line quiet>{Constants.expoConfig?.version ?? ""}</Line>
     </Screen>
   );
 }

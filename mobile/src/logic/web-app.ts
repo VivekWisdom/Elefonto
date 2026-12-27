@@ -8,6 +8,8 @@ export type Account = { language: Language | null; deviceToken: string | null };
 type Needs = {
   site: string;
   platform: Platform;
+  /** Of this app, for the website's Settings. */
+  version: string;
   account: { read: () => Promise<Account | null>; write: (account: Account) => Promise<void> };
   /** The sign-in secret, kept in case the phone closes the app while the browser is open. */
   verifier: { read: () => Promise<string | null>; write: (value: string | null) => Promise<void> };
@@ -87,6 +89,9 @@ export function webApp(needs: Needs) {
         break;
       case "pick-contacts":
         say({ type: "contacts", people: await needs.pickContacts().catch(() => []) });
+        break;
+      case "version":
+        say({ type: "version", version: needs.version });
         break;
       case "share":
         needs.share(message.text);

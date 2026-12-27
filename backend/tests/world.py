@@ -25,14 +25,16 @@ class World:
         self.codes: dict[str, tuple] = {}
         self.pushed: list[tuple[str, dict]] = []
         self.told: list = []  # notifications in browsers
+        self.known: dict = {}  # what Google says about an account, by its ID
 
     def browser(self) -> TestClient:
         return TestClient(module.app, base_url=SITE, follow_redirects=False)
 
-    def account(self, name: str, **values) -> TestClient:
+    def account(self, name: str, *, email: str | None = None, **values) -> TestClient:
         """Someone with an account, on a browser that is signed in."""
-        client = self.browser()
-        self.sign_in(client, uuid4())
+        client, account = self.browser(), uuid4()
+        self.known[account] = sign_in.Known(email=email)
+        self.sign_in(client, account)
         self.user(client).update({"name": name, "adult_said_at": None} | values)
         return client
 
@@ -77,8 +79,8 @@ def world(monkeypatch):
             raise sign_in.SignInFailed("no")
         return account
 
-    async def first_name(_account):
-        return None
+    async def who_they_are(account):
+        return made.known.get(account, sign_in.Known())
 
     async def send(phones, ring):
         made.pushed += [(push_token, ring.payload()) for _, push_token in phones]
@@ -106,7 +108,7 @@ def world(monkeypatch):
     monkeypatch.setattr(livekit, "LiveKitAPI", NoRooms)
     monkeypatch.setattr(notify, "tell", tell)
     monkeypatch.setattr(sign_in, "who_signed_in", who_signed_in)
-    monkeypatch.setattr(sign_in, "first_name", first_name)
+    monkeypatch.setattr(sign_in, "who_they_are", who_they_are)
     monkeypatch.setattr(push, "send", send)
     monkeypatch.setattr(push, "services", lambda: {push.Platform.ANDROID: None})
     return made

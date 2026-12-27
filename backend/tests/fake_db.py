@@ -195,13 +195,17 @@ class FakeDb:
         self.tables: dict[str, list[dict]] = {}
         self.ids = count(1)
         self.log: list[tuple[str, str]] = []
+        self.asked: list[tuple[str, dict]] = []  # what is in the address of each request
 
     def rows(self, table: str) -> list[dict]:
         return self.tables.setdefault(table, [])
 
     async def send(self, method, table, *, prefer="", params=None, json=None) -> list[dict]:
         self.log.append((method, table))
+        self.asked.append((table, dict(params or {})))
         params = dict(params or {})
+        if table == "rpc/set_phone_access":
+            return self._set_phone_access(**json)
         if method == "POST":
             new = json if isinstance(json, list) else [json]
             return [
@@ -222,6 +226,16 @@ class FakeDb:
         if method == "DELETE":
             self._remove(table, found)
         return shown
+
+    def _set_phone_access(self, wanted: str, allowed: bool) -> bool:
+        found = [
+            row
+            for row in self.rows("users")
+            if row["auth_user_id"] and (row["email"] or "").lower() == wanted.lower()
+        ]
+        for row in found:
+            row["phone_access"] = allowed
+        return bool(found)
 
     def _add(self, table, given, prefer, params) -> dict | None:
         row = DEFAULTS.get(table, lambda: {"created_at": now()})() | given
