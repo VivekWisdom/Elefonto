@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import { api, useLoad } from "@/lib/api";
+import { DAYS, type Hours, hoursLines, type Span } from "@/lib/hours";
 import { dayNames, ownZone } from "@/lib/times";
 import { field, hint, primary, secondary } from "@/lib/ui";
 import { Fold } from "./fold";
+import { Foot } from "./foot";
 import { LoadFailed } from "./load-failed";
 import { Loading } from "./loading";
 import { useWords } from "./screens";
 
-const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
-type Span = { from: string; to: string };
-type Hours = Record<(typeof DAYS)[number], Span | null>;
 type View = { hours: Hours | null; timezone: string | null; help_in_quiet: boolean };
 
 /** Only what the form starts with. What counts is what they save. */
@@ -19,10 +18,10 @@ const SUGGESTED: Span = { from: "09:00", to: "20:00" };
 const NOT_CHOSEN = Object.fromEntries(DAYS.map((day) => [day, SUGGESTED])) as Hours;
 
 /** When the user's own phone may ring. Nobody else ever sees these hours. */
-export function OwnHours({ save: saveText, onSaved }: { save?: string; onSaved?: () => void }) {
+export function OwnHours({ save, onSaved }: { save?: string; onSaved?: () => void }) {
   const { data, failed, reload } = useLoad<View>("/api/me/hours");
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
-  return <Form start={data} saveText={saveText} onSaved={onSaved} />;
+  return <Form start={data} saveText={save} onSaved={onSaved} />;
 }
 
 function Form({
@@ -56,6 +55,32 @@ function Form({
     }
   }
 
+  /** In setup most people keep what is suggested, so seven days are one line until they change it. */
+  const inSetup = Boolean(saveText);
+  const days = (
+    <>
+      {DAYS.map((day, at) => (
+        <Day key={day} name={names[at]} span={hours[day]} onChange={(span) => change(day, span)} />
+      ))}
+      <button
+        type="button"
+        className={secondary}
+        onClick={() => {
+          setState("");
+          setHours(Object.fromEntries(DAYS.map((day) => [day, hours.mon])) as Hours);
+        }}
+      >
+        {t.sameAll}
+      </button>
+    </>
+  );
+  const submit = (
+    <button type="submit" disabled={state === "busy"} className={primary}>
+      {saveText ?? words.save}
+    </button>
+  );
+  const help = <Help start={start.help_in_quiet} />;
+
   return (
     <div className="flex flex-col gap-5">
       <form
@@ -65,22 +90,26 @@ function Form({
           void save();
         }}
       >
-        {DAYS.map((day, at) => (
-          <Day key={day} name={names[at]} span={hours[day]} onChange={(span) => change(day, span)} />
-        ))}
-        <button
-          type="button"
-          className={secondary}
-          onClick={() => {
-            setState("");
-            setHours(Object.fromEntries(DAYS.map((day) => [day, hours.mon])) as Hours);
-          }}
-        >
-          {t.sameAll}
-        </button>
-        <button type="submit" disabled={state === "busy"} className={primary}>
-          {saveText ?? words.save}
-        </button>
+        {inSetup ? (
+          <>
+            <ul className="flex flex-col gap-1">
+              {hoursLines(hours, words).map((line) => (
+                <li key={line.hours} className="flex flex-wrap gap-x-2 text-xl">
+                  <span className="font-semibold">{line.days}</span>
+                  <span>{line.hours}</span>
+                </li>
+              ))}
+            </ul>
+            <Fold title={words.calendar.change}>{days}</Fold>
+            {help}
+            <Foot>{submit}</Foot>
+          </>
+        ) : (
+          <>
+            {days}
+            {submit}
+          </>
+        )}
         <p role="status" className="text-lg font-semibold empty:hidden">
           {state === "saved" && t.saved}
         </p>
@@ -90,7 +119,7 @@ function Form({
           </p>
         )}
       </form>
-      <Help start={start.help_in_quiet} />
+      {!inSetup && help}
     </div>
   );
 }

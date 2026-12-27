@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AskFirst } from "@/components/ask-first";
+import { Foot } from "@/components/foot";
 import { FromContacts } from "@/components/from-contacts";
 import { useWords } from "@/components/screens";
 import { api, explain, useLoad } from "@/lib/api";
@@ -10,7 +11,7 @@ import { hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PersonForm } from "../(app)/people/person-form";
 import type { StepProps } from "./setup-screen";
 
-export function People({ me, next }: StepProps) {
+export function People({ next }: StepProps) {
   const words = useWords();
   const t = words.setupPeople;
   const { data: people, reload } = useLoad<Person[]>("/api/people");
@@ -19,7 +20,6 @@ export function People({ me, next }: StepProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const real = people?.filter((one) => !one.is_practice) ?? [];
-  const practice = people?.find((one) => one.is_practice);
   const ask = real.find((one) => one.id === asking);
 
   async function add(values: Record<string, unknown>) {
@@ -98,11 +98,6 @@ export function People({ me, next }: StepProps) {
         ) : (
           <p className="text-xl">{t.start}</p>
         )}
-        {me.is_visitor && !real.length && (
-          <p className={hint}>
-            {practice ? t.lookingAroundNamed(practice.name) : t.lookingAround}
-          </p>
-        )}
         <button
           type="button"
           onClick={() => setAdding(true)}
@@ -113,9 +108,11 @@ export function People({ me, next }: StepProps) {
         <FromContacts onAdded={reload} />
       </div>
       {real.length > 0 && (
-        <button type="button" onClick={next} className={primary}>
-          {words.next}
-        </button>
+        <Foot>
+          <button type="button" onClick={next} className={primary}>
+            {words.next}
+          </button>
+        </Foot>
       )}
     </>
   );

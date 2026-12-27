@@ -1,12 +1,14 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { Foot } from "@/components/foot";
 import { Marked } from "@/components/marked";
 import { useWords } from "@/components/screens";
 import { SpeaksOf } from "@/components/speaks-of";
 import { api, explain, loadSound } from "@/lib/api";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
+import { inOtherLetters } from "@/lib/letters";
 import { likelyCallLanguage } from "@/lib/people";
 import { field, hint, label, primary, secondary, title } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
@@ -69,12 +71,14 @@ export function Name({ me, reload, next }: StepProps) {
             autoComplete="off"
             className={field}
           />
-          <p className={hint}>
-            <Marked text={t.hint(CALL_LANGUAGE[likely].you)}>
-              {(example) => <span lang={htmlLang(likely)}>{example}</span>}
-            </Marked>
-            {me.is_visitor && ` ${t.madeUp}`}
-          </p>
+          {inOtherLetters(name, likely) && (
+            <p className={hint}>
+              <Marked text={t.hint(CALL_LANGUAGE[likely].you)}>
+                {(example) => <span lang={htmlLang(likely)}>{example}</span>}
+              </Marked>
+            </p>
+          )}
+          {me.is_visitor && <p className={hint}>{t.madeUp}</p>}
         </div>
         {sound && (
           <audio controls autoPlay src={sound} className="w-full" aria-label={t.player} />
@@ -99,9 +103,11 @@ export function Name({ me, reload, next }: StepProps) {
           </p>
         )}
       </div>
-      <button type="submit" disabled={busy || !name.trim()} className={primary}>
-        {words.next}
-      </button>
+      <Foot>
+        <button type="submit" disabled={busy || !name.trim()} className={primary}>
+          {words.next}
+        </button>
+      </Foot>
     </form>
   );
 }

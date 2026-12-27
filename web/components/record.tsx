@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, explain } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
 import { type Recording, startRecording } from "@/lib/recorder";
-import { danger, hint, primary, quiet, secondary } from "@/lib/ui";
+import { danger, primary, quiet, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
 
 type Props = {
@@ -112,7 +112,6 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
           {t.cancel}
         </button>
       )}
-      {!clip && <p className={hint}>{t.record.stopsAfter(seconds)}</p>}
     </div>
   );
 }
