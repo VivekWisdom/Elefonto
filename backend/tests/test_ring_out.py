@@ -207,6 +207,38 @@ def test_the_days_limit_counts_for_the_owner_too(out, client):  # noqa: F811
     assert 0 < each <= everyone <= 10
 
 
+@pytest.mark.parametrize("step", ["claim", "use"])
+@pytest.mark.parametrize(
+    ("then", "reason"),
+    [
+        ({"stopped_at": "2026-12-26T06:59:59+00:00"}, "stopped"),
+        ({"stop_heard_at": "2026-12-26T06:59:59+00:00"}, "may_have_stopped"),
+        ({"consent_at": None}, "no_consent"),
+    ],
+)
+def test_a_stop_that_comes_while_we_prepare_the_call_wins(
+    out,
+    client,  # noqa: F811
+    database,  # noqa: F811
+    monkeypatch,
+    step,
+    then,
+    reason,
+):
+    """Between the first check and the ring are several trips to the database."""
+    where = rings if step == "claim" else store
+    does = getattr(where, step)
+
+    async def meanwhile(*args):
+        database["person"] = person(phone_ending="1234", **then)
+        return await does(*args)
+
+    monkeypatch.setattr(where, step, meanwhile)
+    answer = press(client)
+    assert (answer.status_code, answer.json()["detail"]) == (409, reason)
+    assert not out["placed"] and out["given_back"] == 1
+
+
 def test_the_number_is_neither_logged_nor_sent_back(out, client, caplog):  # noqa: F811
     out["answer"] = ring_out.NotPlaced("HTTP 400")
     with caplog.at_level(logging.DEBUG):

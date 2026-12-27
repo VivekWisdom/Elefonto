@@ -136,6 +136,9 @@ DEFAULTS = {
 }
 
 
+MOST_ROWS = 1000  # what Supabase sends for one GET, without saying that there are more
+
+
 def now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -234,6 +237,12 @@ class FakeDb:
         for part in reversed(order.split(",") if order else []):
             column, _, way = part.partition(".")
             found.sort(key=lambda row: row[column], reverse=way == "desc")
+        if method == "HEAD":
+            assert "count=exact" in prefer, "without it there is no count to read"
+            return [{"count": len(found)}]
+        assert "count=" not in prefer, "read a count with HEAD, which brings no rows"
+        if method == "GET":
+            found = found[:MOST_ROWS]
         found = found[: int(limit)] if limit else found
         if method == "PATCH":
             for row in found:

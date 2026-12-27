@@ -262,12 +262,12 @@ def test_signing_in_works_without_a_name_from_google(world):
     assert me["signed_in"] and me["name_is_made_up"]
 
 
-def test_a_new_space_through_google_counts_like_any_other(world):
+def test_a_new_space_through_google_counts_but_is_never_refused(world):
     world["refuse"] = limits.TooMany.EVERYONE
     visitor = browser()
     response = visitor.get(google_says(world, visitor, ASHA))
-    assert response.headers["location"] == "/?sign-in=failed"
-    assert world["used"] == [limits.Kind.VISIT] and world["spaces"] == {}
+    assert response.headers["location"] == "/"
+    assert world["used"] == [limits.Kind.VISIT] and len(world["spaces"]) == 1
 
 
 def test_signing_out_closes_the_space_in_this_browser_only(world):

@@ -24,6 +24,7 @@ LONGEST_REPLY = 220  # letters
 KEEPS_IN_MIND = 12  # turns of the talk with the visitor, only while it lasts
 
 ACTED = "acted_"  # how `calls.outcome` starts, so that no such call counts as a talk
+NOT_OVER = f"{ACTED}not_over"  # until the worker has saved how it went, or for good if it can't
 
 
 def is_on() -> bool:

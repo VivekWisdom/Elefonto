@@ -1,6 +1,7 @@
 """HTTP API: start a call, let each side in, and show the user what is happening."""
 
 import asyncio
+import contextlib
 import hashlib
 import hmac
 import logging
@@ -35,7 +36,7 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 
 from .. import faults, notify, phone_line, push, sign_in, store
-from ..config import agent_name, app_name, local_owner, owner_code, phone_id
+from ..config import app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
     details,
@@ -64,12 +65,12 @@ from ..core.rules import Person, Refusal, why_not_call
 from ..core.setup import SetupStep
 from ..core.words.samples import SAMPLES
 from ..rooms import (
-    ACTOR,
     ANSWER_TOPIC,
     DECLINE,
     HOST,
     NO_TRANSLATION,
     RELATIVE,
+    WAITING,
     CallStatus,
     room_name,
 )
@@ -84,7 +85,19 @@ from ..stores import messages as own_messages
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from . import access as phone_access
-from . import accounts, asks, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
+from . import (
+    accounts,
+    asks,
+    circles,
+    direct,
+    messages,
+    my_hours,
+    own_phone,
+    phone,
+    places,
+    ring_out,
+    trust,
+)
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
@@ -114,8 +127,6 @@ app.include_router(written.router)
 app.include_router(telling.router)
 
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
-ROOM_FOR = 3  # the relative, the user and the AI
-ROOM_WAITS = 60  # seconds, empty. The outcome stays readable for that long after a call
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
 REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
 OWNER = "demo"
@@ -130,6 +141,7 @@ OUTSIDE_THEIR_TIMES = "outside_their_times"  # not a refusal: the user can confi
 SPACES_TAKE = (
     60  # seconds, at most, for deleting expired spaces. The clean-up has 120 for everything
 )
+PLAIN_SPACES_TAKE = 40  # of these, for the ones that go hundreds at a time
 ONE_SPACE_TAKES = 20
 LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 
@@ -626,14 +638,20 @@ def access(call_id: UUID, identity: str, room: api.RoomConfiguration | None = No
     return Access(url=os.environ["LIVEKIT_URL"], token=token.to_jwt())
 
 
-async def read_status(livekit: api.LiveKitAPI, call_id: UUID) -> CallStatus | None:
-    found = await livekit.room.list_rooms(api.ListRoomsRequest(names=[room_name(call_id)]))
-    return CallStatus.load(found.rooms[0].metadata) if found.rooms else None
+async def read_status(livekit: api.LiveKitAPI | None, call_id: UUID) -> CallStatus | None:
+    """Without `livekit` it is up to a second old, and costs hardly a request."""
+    if livekit is None:
+        rooms = [room for room in await places.glance() if room.name == room_name(call_id)]
+    else:
+        wanted = api.ListRoomsRequest(names=[room_name(call_id)])
+        rooms = (await livekit.room.list_rooms(wanted)).rooms
+    return CallStatus.load(rooms[0].metadata) if rooms else None
 
 
 async def active_calls(livekit: api.LiveKitAPI) -> int:
+    """Only those with the AI in them, or on its way."""
     rooms = (await livekit.room.list_rooms(api.ListRoomsRequest())).rooms
-    return sum(room.num_participants > 0 for room in rooms)
+    return sum(places.has_ai(room) for room in rooms)
 
 
 @app.post("/api/calls")
@@ -668,34 +686,25 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
 
 
 async def call_mammi(user: store.User, person: Person) -> NewCall:
-    """A call that nobody has to answer. The room opens at once, and she joins it from the worker."""
-    async with api.LiveKitAPI() as livekit:
-        if await active_calls(livekit) >= limits.ACTIVE_CALLS:
-            raise HTTPException(429, limits.TooMany.BUSY)
+    """A call that nobody has to answer: she joins it from the worker. Whoever is refused has lost
+    nothing, and there was no call."""
+    call_id = await store.new_call(person.id, acted=True)
+    opened = False
+    try:
+        opened = await places.open_room(call_id, actor=True)
         await allow(limits.Kind.CALL, user)
-        # Answered already: whoever opened its link would take her place.
-        call_id = await store.new_call(person.id, answers=limits.ANSWERS)
-        await open_room(livekit, call_id, actor=True)
+    except Exception:
+        if opened:
+            await places.close(call_id)
+        with contextlib.suppress(store.StoreError):
+            await store.forget_call(call_id)
+        raise
     return NewCall(
         id=call_id,
         host_key=host_key(call_id),
         person=person.name,
         language=person.language,
         rings=False,
-    )
-
-
-async def open_room(livekit: api.LiveKitAPI, call_id: UUID, *, actor: bool = False) -> None:
-    """Opens the room from here and brings the AI into it, and Mammi with it if she is wanted."""
-    ai = api.RoomAgentDispatch(agent_name=agent_name(), metadata=ACTOR if actor else "")
-    await livekit.room.create_room(
-        api.CreateRoomRequest(
-            name=room_name(call_id),
-            max_participants=ROOM_FOR,
-            empty_timeout=ROOM_WAITS,
-            departure_timeout=ROOM_WAITS,
-            agents=[ai],
-        )
     )
 
 
@@ -712,31 +721,21 @@ async def answer(call_id: UUID) -> Access:
     ):
         raise HTTPException(404, "This link has expired")
     refuse_if_not_allowed(call.person)
-    async with api.LiveKitAPI() as livekit:
-        if await active_calls(livekit) >= limits.ACTIVE_CALLS:
-            raise HTTPException(429, limits.TooMany.BUSY)
-    await allow(limits.Kind.CALL, call.user)
-    if not await store.take_answer(call):
+    if not await places.bring_in(call, call.user):
         raise HTTPException(404, "This link has just been answered")
-    room = api.RoomConfiguration(
-        max_participants=ROOM_FOR,
-        empty_timeout=ROOM_WAITS,
-        departure_timeout=ROOM_WAITS,
-        agents=[api.RoomAgentDispatch(agent_name=agent_name())],
-    )
-    return access(call_id, RELATIVE, room)
+    return access(call_id, RELATIVE, places.room_for_ai())
 
 
 @app.get("/api/calls/{call_id}")
 async def status(call_id: Host) -> Status:
-    async with api.LiveKitAPI() as livekit:
-        found = await read_status(livekit, call_id)
-        open_for_help = found is not None and found.state == State.HELP
-        # They were told to call 112. The user may join only while they are still here.
-        if open_for_help and RELATIVE not in await helping.who_is_here(livekit, call_id):
-            return Status(state=State.ENDED, outcome=found.outcome)
+    found = await read_status(None, call_id)
     if found is None:
-        return Status(state="waiting")
+        return Status(state=WAITING)
+    if found.state == State.HELP:
+        # They were told to call 112. The user may join only while they are still here.
+        async with api.LiveKitAPI() as livekit:
+            if RELATIVE not in await helping.who_is_here(livekit, call_id):
+                return Status(state=State.ENDED, outcome=found.outcome)
     left = max(0.0, found.join_by - time.time()) if found.join_by else None
     note = found.note
     if note and found.outcome and (call := await store.find_call(call_id)):
@@ -797,7 +796,7 @@ async def report_voice(call_id: UUID, tasks: BackgroundTasks) -> None:
 @app.get("/api/calls/{call_id}/recap")
 async def read_recap(call_id: Host) -> RecapView:
     row = await store.read_recap(call_id)
-    if row["recap"] == "none" and not row["outcome"]:
+    if row["recap"] == "none" and row["outcome"] in (None, mammi.NOT_OVER):
         return RecapView(state="writing")  # the worker hasn't saved how the call went yet
     if row["recap"] != "ready":
         return RecapView(state=row["recap"])
@@ -1877,10 +1876,12 @@ async def visit(
         if space and await store.find_user(key_of(space)):
             return  # pressed twice: keep the space they have
         secret = os.environ["SUPABASE_SECRET_KEY"]  # one that every server has already
-        network = limits.network_of(phone.address_of(request), secret)
-        if reason := await store.use(limits.Kind.VISIT, None, network):
+        address = phone.address_of(request)
+        # Anyone gets thousands of IPv6 lines for free, so a new space counts for all of them at once.
+        customer = limits.network_of(address, secret, limits.ONE_CUSTOMER)
+        if reason := await store.use(limits.Kind.VISIT, None, customer):
             raise HTTPException(429, reason)
-        token, lasts, _ = await new_space(network)
+        token, lasts, _ = await new_space(limits.network_of(address, secret))
         tasks.add_task(forget_expired, 3)
     give_cookie(request, response, COOKIE, token, lasts)
 
@@ -1946,8 +1947,9 @@ async def open_kept_space(account: UUID, user: store.User | None, chosen: str) -
     kept = await store.find_signed_in(account)
     if kept is None:
         if user is None or user.auth_user_id or user.is_owner:
-            if await store.use(limits.Kind.VISIT, None):
-                raise sign_in.SignInFailed("too many new spaces today")
+            # Counted, but never refused: it is the way in once the day is used up, and each one
+            # takes a Google account.
+            await store.use(limits.Kind.VISIT, None)
             _, _, user = await new_space()
             if chosen in Language and chosen != Language.ENGLISH:
                 await set_language(user, Language(chosen))
@@ -2019,10 +2021,21 @@ async def sign_out(response: Response, space: Annotated[str | None, Cookie()] = 
 
 
 async def forget_expired(at_most: int) -> int:
-    """Deletes spaces whose time is up, with their cloned voices. One failure waits its turn, and what
-    there is no time for waits for the next night."""
-    gone, stops_at = 0, time.monotonic() + SPACES_TAKE
+    """Deletes spaces whose time is up. `at_most` so many times it takes hundreds at once, and then so
+    many others one by one, with their cloned voices. One failure waits its turn, and what there is
+    no time for waits for the next night."""
+    started = time.monotonic()
+    gone, stops_at = 0, started + SPACES_TAKE
     failures = (ApiError, httpx.HTTPError, store.StoreError, sign_in.SignInFailed, TimeoutError)
+    last: int | None = 0
+    try:
+        for _ in range(at_most):
+            if last is None or time.monotonic() >= started + PLAIN_SPACES_TAKE:
+                break
+            went, last = await store.forget_plain_spaces(last)
+            gone += went
+    except store.StoreError as error:
+        logger.warning("expired spaces are still here (%s)", type(error).__name__)
     for user in await store.expired_users(at_most):
         if time.monotonic() >= stops_at:
             break
@@ -2052,13 +2065,14 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
     if not secret or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(403, "Not allowed")
     # First what we promised to delete.
-    deleted = await by_itself(lambda: forget_expired(50))
+    deleted = await by_itself(lambda: forget_expired(100))
     for step in (
         kept_chats.forget_due,
         store.forget_old_sessions,
         store.forget_old_invites,
         store.forget_old_others,
         store.forget_old_networks,
+        store.forget_old_usage,
         alerts.forget_old,
         live.forget_old,
         own_phones.forget_old_codes,

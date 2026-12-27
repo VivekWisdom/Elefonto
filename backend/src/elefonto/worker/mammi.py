@@ -28,7 +28,7 @@ from ..core.flow import Line, Outcome, State
 from ..core.language import code, live_code
 from ..core.mammi import Heard
 from ..core.words.mammi import MAMMI
-from ..rooms import HOST, RELATIVE
+from ..rooms import HOST, RELATIVE, CallStatus
 from ..sarvam import mammi as model
 from ..sarvam import voice
 from .agent import SPOKEN_FIRST, Call
@@ -140,6 +140,7 @@ class Mammi:
     async def join(self) -> None:
         """Picks up. Raises NoClip if she can't, which ends the call with an apology."""
         self.room.on("disconnected", lambda *_: self.gone.set())
+        self.room.on("participant_connected", self._on_joined)
         self.room.on("participant_disconnected", self._on_left)
         self.room.on("track_published", self._on_published)
         name = self.call.ctx.job.room.name
@@ -173,6 +174,10 @@ class Mammi:
             raise NoClip("mammi") from None
         # From here on `_answer` hangs up, whatever goes wrong.
         self.answering = asyncio.create_task(self._answer())
+
+    def _on_joined(self, participant: rtc.RemoteParticipant) -> None:
+        if participant.identity == HOST:  # they must hear first who she is
+            self.voice.hush()
 
     def _on_left(self, participant: rtc.RemoteParticipant) -> None:
         if participant.identity == HOST:
@@ -288,7 +293,7 @@ class Mammi:
             while not saying.done():
                 await asyncio.wait({saying}, timeout=TICK)
                 if self.call.flow.state is not state:
-                    self.voice.hush()  # the visitor has joined, and must hear first who she is
+                    self.voice.hush()
         finally:
             saying.cancel()
 
@@ -521,6 +526,10 @@ class ActedCall(Call):
 
     def tell(self, kind: notify.Kind) -> asyncio.Task[bool] | None:
         return None if kind is notify.Kind.EMERGENCY else super().tell(kind)
+
+    async def publish(self, status: CallStatus) -> None:
+        """Her part keeps the worker busy when the AI has gone, so the room still takes a place."""
+        await super().publish(replace(status, acted=True))
 
     def saved_as(self, outcome: Outcome) -> str:
         return mammi.saved_as(outcome)

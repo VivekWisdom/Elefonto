@@ -2,14 +2,17 @@
 message that the user approved after hearing it (`core/message.py`)."""
 
 import array
+import asyncio
 import base64
+import fcntl
 import hashlib
 import io
 import logging
 import os
 import shutil
 import wave
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -105,6 +108,25 @@ def _save(path: Path, audio: str) -> None:
     partial.replace(path)
 
 
+LOOK_AGAIN = 0.05  # seconds
+
+
+@asynccontextmanager
+async def _alone(path: Path) -> AsyncIterator[None]:
+    """One at a time for this file, also among the processes of other calls on this machine. The
+    system lets go of the lock when a process dies, so nobody waits for one that is gone."""
+    locks = path.parent / "locks"
+    locks.mkdir(parents=True, exist_ok=True)
+    with (locks / path.stem).open("w") as lock:
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                await asyncio.sleep(LOOK_AGAIN)
+        yield
+
+
 async def companion_clip(
     sarvam: AsyncSarvamAI,
     text: str,
@@ -112,9 +134,20 @@ async def companion_clip(
     pace: float = USUAL_PACE,
     speaker: str | None = None,
 ) -> Clip:
+    """Spoken once, and then the same for every call. Calls that start together need the same lines,
+    because new visitors have the same made-up names."""
     speaker = speaker or COMPANION_VOICE[language]
     path = bulbul_path(speaker, language, text, pace)
-    if new := not path.exists():
+    if path.exists():
+        return Clip(text, path)
+    async with _alone(path):
+        return await _companion_clip(sarvam, text, language, pace, path, speaker)
+
+
+async def _companion_clip(
+    sarvam: AsyncSarvamAI, text: str, language: Language, pace: float, path: Path, speaker: str
+) -> Clip:
+    if new := not path.exists():  # someone else may have made it meanwhile
         response = await sarvam.text_to_speech.convert(
             text=text,
             language_code=code(language),
