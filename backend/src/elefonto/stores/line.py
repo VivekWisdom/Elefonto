@@ -26,11 +26,14 @@ class Switches:
 
 async def on_lists(phone_key: str) -> list[Reached]:
     """Everyone who has this number on their list and switched the shared line on, always in the
-    same order. The only query that looks into more than one space, so it is used for nothing but
-    an incoming call. The link is named, because people could point at users in a second way."""
+    same order. Only accounts that the owner named, and the owner (`phone_line.is_named`): the
+    database leaves the others out, so they can't take up the limit. The only query that looks into
+    more than one space, so it is used for nothing but an incoming call. The link is named, because
+    people could point at users in a second way."""
     params = {
         "phone_key": f"eq.{phone_key}",
         "user.line_on": "is.true",
+        "user.or": "(is_owner.is.true,phone_access.is.true)",
         "select": f"*,user:users!people_user_id_fkey!inner({store.USER_COLUMNS})",
         "order": "user_id",
         "limit": MOST_FOUND,

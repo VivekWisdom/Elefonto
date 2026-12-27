@@ -34,8 +34,9 @@ def what_is_there(user: store.User) -> LineView:
     if not line:
         return LineView()
     return LineView(
-        # Not for a space that ends by itself: their people would ring a number that forgot them.
-        shared=line.shared and user.expires_at is None,
+        # Only for accounts that the owner named, and never for a space that ends by itself: their
+        # people would ring a number that forgot them.
+        shared=line.shared and phone_line.is_named(user) and user.expires_at is None,
         has_own=line.closes and not line.shared and line.user_id == user.id,
         calls_a_day=limits.a_day(limits.Kind.LINE)[0],
     )

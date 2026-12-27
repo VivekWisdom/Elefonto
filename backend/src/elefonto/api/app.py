@@ -7,6 +7,7 @@ import logging
 import os
 import secrets
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
@@ -73,12 +74,13 @@ from ..sarvam import month as chooser
 from ..stores import accounts as linked
 from ..stores import help as alerts
 from ..stores import line as lines
+from ..stores import live, own_phones
 from ..stores import messages as own_messages
-from ..stores import own_phones
 from ..stores import trust as stops
 from . import accounts, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
 from . import help as helping
 from . import line as line_switches
+from . import live as going_on
 
 logger = logging.getLogger("elefonto.api")
 
@@ -93,6 +95,7 @@ app.include_router(direct.router)
 app.include_router(messages.router)
 app.include_router(circles.router)
 app.include_router(line_switches.router)
+app.include_router(going_on.router)
 app.include_router(ring_out.router)
 
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION, State.SHARING}
@@ -1311,7 +1314,7 @@ async def sarvam_unreachable(_request: Request, _error: httpx.HTTPError) -> JSON
 async def has_line(user: store.User) -> bool:
     line = phone_line.settings()
     if line and line.shared:
-        return (await lines.switches(user.id)).line_on
+        return phone_line.is_named(user) and (await lines.switches(user.id)).line_on
     return line is not None and line.user_id == user.id
 
 
@@ -1389,6 +1392,8 @@ async def someone_is_ringing(
         found = await phone_line.answer(user, person, line)
         if found.mode is incoming.Mode.CLOSED:
             tasks.add_task(phone_line.turned_away, user)
+    if line.alerts and found.reached:
+        tasks.add_task(phone_line.on_the_phone, found.reached)
     caller = Caller(mode=found.mode, user_name=found.user_name)
     if found.says:
         caller.says_hi = incoming.says(found.says, Language.HINDI, found.names)
@@ -1413,6 +1418,10 @@ async def call_is_over(
         sent = FinishedCall.model_validate_json(body)
     except ValidationError:
         raise HTTPException(422, "Not a finished call") from None  # its text would repeat the call
+    at = sent.start_datetime or now
+    at = at if at.tzinfo else at.replace(tzinfo=UTC)
+    if line.alerts:
+        tasks.add_task(phone_line.hung_up, sent.user_phone_number, at, line)
     turns = [
         (each.role == "user", text)
         for each in sent.interaction_transcript or []
@@ -1420,11 +1429,10 @@ async def call_is_over(
     ]
     if not any(by_caller for by_caller, _ in turns):
         return  # they hung up without a word
-    at = sent.start_datetime or now
     call = incoming.Finished(
         id=incoming.id_for(sent.interaction_id),
         phone=sent.user_phone_number,
-        at=at if at.tzinfo else at.replace(tzinfo=UTC),
+        at=at,
         turns=turns,
     )
     told = sent.final_agent_variables or {}
@@ -1866,23 +1874,38 @@ async def forget_expired(at_most: int) -> int:
     return gone
 
 
+async def by_itself(step: Callable[[], Awaitable[int | None]]) -> int:
+    """One part of the clean-up. If it fails, the others still run, and the owner hears of it."""
+    try:
+        return await step() or 0
+    except Exception as error:  # noqa: BLE001
+        logger.error("a part of the clean-up failed (%s)", type(error).__name__)
+        await faults.note(faults.Fault.SAVE)
+        return 0
+
+
 @app.get("/api/clean-up")
 async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, int]:
     """For a daily timer, so that spaces go even when nobody new arrives."""
     secret = os.environ.get("CRON_SECRET") or ""
     if not secret or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(403, "Not allowed")
-    await store.forget_old_sessions()
-    await store.forget_old_invites()
-    await store.forget_old_others()
-    await store.forget_old_networks()
-    await alerts.forget_old()
-    await own_phones.forget_old_codes()
-    await linked.forget_old_invites()
-    await own_messages.forget_old()
-    await circles.tidy_up()
-    deleted = await forget_expired(50)
-    await stops.forget_old_faults()
-    if lost := await stops.give_up_on_lost_recaps():
+    # First what we promised to delete.
+    deleted = await by_itself(lambda: forget_expired(50))
+    for step in (
+        store.forget_old_sessions,
+        store.forget_old_invites,
+        store.forget_old_others,
+        store.forget_old_networks,
+        alerts.forget_old,
+        live.forget_old,
+        own_phones.forget_old_codes,
+        linked.forget_old_invites,
+        own_messages.forget_old,
+        circles.tidy_up,
+        stops.forget_old_faults,
+    ):
+        await by_itself(step)
+    if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
     return {"deleted": deleted}
