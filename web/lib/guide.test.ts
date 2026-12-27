@@ -36,5 +36,5 @@ test("it is linked from the landing page and Settings, and never asks for the mi
 
 test("a language can be chosen, but not before we know whose page it is", () => {
   assert.match(screen, /\{asked && <LanguageChoice withoutSpace=\{!me\} \/>\}/);
-  assert.match(screen, /asked && \(\s*<div[^>]*>\s*<p className=\{hint\}>\{words\.welcome\.kept\}<\/p>\s*<TryIt to="\/" \/>/);
+  assert.match(screen, /asked && \(\s*<div[^>]*>\s*<TryMammi \/>\s*<p className=\{hint\}>\{words\.welcome\.kept\}<\/p>\s*<TryIt to="\/" \/>/);
 });

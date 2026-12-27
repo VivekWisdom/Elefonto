@@ -4,9 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ownApi, whyFull } from "@/lib/api";
 import { type Full, insteadOfLive } from "@/lib/practice/instead";
-import { primary } from "@/lib/ui";
+import { primary, secondary } from "@/lib/ui";
 import { remembered, useWords } from "./screens";
-import { TryLink } from "./try-link";
 
 const OWNER = "#code=";
 
@@ -17,7 +16,16 @@ export function enter(to?: string) {
 }
 
 /** Opens a private space, in the language last used here. Nothing is stored about anyone until they press this. */
-export function TryIt({ to, className = "" }: { to?: string; className?: string }) {
+export function TryIt({
+  to,
+  className = "",
+  main,
+}: {
+  to?: string;
+  className?: string;
+  /** Once they have seen the recorded call. Before that, `TryMammi` is the main button. */
+  main?: boolean;
+}) {
   const t = useWords();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,11 +79,10 @@ export function TryIt({ to, className = "" }: { to?: string; className?: string 
         onClick={open}
         disabled={busy}
         aria-busy={busy}
-        className={`${primary} tug`}
+        className={main ? primary : secondary}
       >
         {busy ? t.welcome.opening : t.welcome.open}
       </button>
-      {error && <TryLink />}
     </div>
   );
 }

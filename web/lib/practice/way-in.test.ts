@@ -13,7 +13,7 @@ const read = (path: string) => readFileSync(new URL(path, web), "utf8").replace(
 const { TryIt } = (await import("../../components/try-it.tsx")) as { TryIt: unknown };
 
 type Reply = () => Promise<Response>;
-async function start(reply: Reply, path = "/") {
+async function opened(reply: Reply, path = "/") {
   const before = [globalThis.fetch, globalThis.window] as const;
   Object.assign(globalThis, { fetch: reply, window: { location: { hash: "" } } });
   const page = await screen(TryIt, { to: "/" }, en, path);
@@ -26,24 +26,42 @@ const refuse = (detail: string) => async () => Response.json({ detail }, { statu
 
 test("someone who gets no space goes straight to the recorded call, without an error", async () => {
   for (const why of ["everyone_limit", "network_limit", "busy"]) {
-    const page = await start(refuse(why));
+    const page = await opened(refuse(why));
     assert.deepEqual(page.went, [`/try?full=${why}`]);
     assert.ok(!page.text().includes(en.limits.busy));
   }
 });
 
 test("already there, they are told in plain words", async () => {
-  const page = await start(refuse("everyone_limit"), "/try");
+  const page = await opened(refuse("everyone_limit"), "/try");
   assert.deepEqual(page.went, []);
   assert.ok(page.text().includes(en.limits.everyone_limit));
 });
 
-test("when the API doesn't answer, the recorded call is below the error", async () => {
-  const page = await start(async () => {
+test("when the API doesn't answer, it says so and can be pressed again", async () => {
+  const page = await opened(async () => {
     throw new TypeError("offline");
   });
   assert.ok(page.text().includes(en.welcome.failed));
-  assert.equal(page.all("a").find((link) => link.text === en.practice.tryIt)?.props.href, "/try");
+  assert.ok(page.all("button").some((button) => button.text === en.welcome.open && !button.props.disabled));
+});
+
+test("the recorded call is the main button wherever a stranger can open a space, and comes first", async () => {
+  const { TryMammi } = (await import("../../components/try-link.tsx")) as { TryMammi: unknown };
+  const button = (await screen(TryMammi, {}, en)).all("a")[0];
+  assert.equal(button.props.href, "/try");
+  assert.match(String(button.props.className), /bg-accent/);
+  assert.equal(button.text, `${en.practice.title("Mammi")}${en.practice.noAccount}`);
+  assert.match(en.practice.noAccount, /^Made up\. /); // it must never promise a real call
+
+  const start = (await opened(refuse("busy"))).all("button")[0];
+  assert.doesNotMatch(String(start.props.className), /bg-accent/);
+  for (const page of ["components/landing/landing.tsx", "components/welcome.tsx", "app/tour/tour-screen.tsx", "app/guide/guide-screen.tsx"]) {
+    const [before, after] = read(page).split("<TryIt ");
+    assert.match(before, /<TryMammi /, page);
+    assert.ok(after && !after.includes("<TryMammi"), page);
+  }
+  assert.match(read("app/try/try-screen.tsx"), /<TryIt to="\/" main \/>/); // after the call
 });
 
 test("each refusal of a call is known, and an unknown one counts as busy", () => {
@@ -63,7 +81,7 @@ test("a refused call to the practice person becomes the recorded one", () => {
 });
 
 test("whoever is turned away anywhere else finds it too", () => {
-  for (const page of ["components/load-failed.tsx", "components/welcome.tsx", "components/try-it.tsx", "app/ring/ring-screen.tsx", "app/call/call-screen.tsx"]) {
+  for (const page of ["components/load-failed.tsx", "app/ring/ring-screen.tsx", "app/call/call-screen.tsx"]) {
     assert.match(read(page), /<TryLink/, page);
   }
 });

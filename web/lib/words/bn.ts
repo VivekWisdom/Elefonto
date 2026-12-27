@@ -186,6 +186,7 @@ export const bn: Words = {
   // The recorded practice call. Its lines are in lib/practice.
   practice: {
     tryIt: "আগে একটা বানানো কল করে দেখুন",
+    noAccount: "বানানো কল। অ্যাকাউন্ট লাগে না।",
     allBusy: (name) =>
       `এখন সব লাইনেই কথা চলছে। তবে এখানে ${name} সব সময় আপনার জন্য আছেন।`,
     doneToday: (name) =>

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type Full, insteadOfLive } from "@/lib/practice/instead";
-import { secondary } from "@/lib/ui";
-import { useWords } from "./screens";
+import { CALL_LANGUAGE } from "@/lib/call-languages";
+import { primary, secondary } from "@/lib/ui";
+import { useScreenLanguage, useWords } from "./screens";
 
 /**
  * To the recorded practice call. It stands below whatever turned someone away, so that nobody is left
@@ -16,6 +17,21 @@ export function TryLink({ className = secondary, full }: { className?: string; f
   return (
     <Link href={full ? insteadOfLive(full) : "/try"} className={className}>
       {t.practice.tryIt}
+    </Link>
+  );
+}
+
+/**
+ * The main button for someone without a space: the recorded call. It says on the button itself that
+ * the call is made up. `TryIt`, which opens a space, comes after it.
+ */
+export function TryMammi({ className = "" }: { className?: string }) {
+  const { practice: t } = useWords();
+  const { them } = CALL_LANGUAGE[useScreenLanguage()];
+  return (
+    <Link href="/try" className={`${primary} flex-col text-balance ${className}`}>
+      <span className="leading-tight">{t.title(them)}</span>
+      <span className="text-base leading-snug font-normal">{t.noAccount}</span>
     </Link>
   );
 }

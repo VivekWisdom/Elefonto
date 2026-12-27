@@ -8,8 +8,8 @@ import { OpeningWordmark } from "@/components/logo/opening-wordmark";
 import { GoogleSignIn } from "@/components/keep-space";
 import { useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
-import { TryLink } from "@/components/try-link";
-import { primary, quiet, secondary } from "@/lib/ui";
+import { TryMammi } from "@/components/try-link";
+import { primary, secondary } from "@/lib/ui";
 import { Answers } from "./answers";
 import { Hello } from "./hello";
 import { HowItWorks } from "./how";
@@ -47,7 +47,7 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
   const { ring } = useWords();
   return (
     <div
-      className={`on-paper relative mx-auto group flex w-full flex-col gap-2 rounded-3xl px-4 pt-3 pb-1 text-center md:gap-3 md:px-5 md:pt-5 ${inside ? "max-w-md pb-4 md:pb-5" : "max-w-3xl [&:is(:lang(ta),:lang(ml))]:max-w-4xl"}`}
+      className={`on-paper relative mx-auto flex w-full flex-col gap-2 rounded-3xl px-4 py-2.5 text-center md:gap-3 md:p-5 ${inside ? "max-w-md" : "max-w-3xl [&:is(:lang(ta),:lang(ml))]:max-w-4xl"}`}
     >
       {line && <p className="text-lg leading-snug font-semibold text-balance md:text-xl">{line}</p>}
       {inside ? (
@@ -56,14 +56,14 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
         </Link>
       ) : (
         <>
-          {/* Above the buttons, so that it is seen before they can be pressed. */}
+          {/* The recorded call comes first: it needs no space, and shows what the app is for. */}
+          <TryMammi className="tug max-md:px-4 max-md:py-1.5 max-md:text-xl" />
+          {/* Above the other two, which open a space, so that it is seen before they can be pressed. */}
           <p className="text-base leading-snug text-muted text-balance">{note}</p>
-          <div className="grid items-end gap-2 md:gap-3 lg:grid-cols-[1fr_auto]">
+          <div className="grid items-end gap-2 max-md:[&_button]:text-lg md:gap-3 [&_button]:min-h-12 [&_button]:py-1 lg:grid-cols-2">
             <TryIt to="/" />
-            <GoogleSignIn className={`${secondary} lg:min-h-16 lg:px-6 lg:text-lg lg:whitespace-nowrap`} />
+            <GoogleSignIn className={`${secondary} min-h-12! py-1! px-3! text-lg max-md:text-base! max-md:[&:is(:lang(ta),:lang(ml),:lang(kn))]:text-[0.9rem]!`} />
           </div>
-          {/* For someone who isn't ready to press either. After an error `TryIt` shows its own. */}
-          <TryLink className={`${quiet} -mt-1 flex items-center justify-center group-has-[[role=alert]]:hidden md:-mt-2`} />
         </>
       )}
     </div>

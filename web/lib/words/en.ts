@@ -168,6 +168,8 @@ export const en = {
   // The recorded practice call. Its lines are in lib/practice.
   practice: {
     tryIt: "Try a made-up call first",
+    /** Small, on the button to that call, below its title. */
+    noAccount: "Made up. No account needed.",
     allBusy: (name: string) =>
       `Every line is busy with someone else’s call right now. But here ${name} always has time for you.`,
     doneToday: (name: string) =>

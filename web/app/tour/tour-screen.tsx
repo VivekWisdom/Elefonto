@@ -11,7 +11,7 @@ import { LogoMark } from "@/components/logo/logo-mark";
 import { Nav } from "@/components/nav";
 import { BelongsTo, useAsked, useMe, useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
-import { TryLink } from "@/components/try-link";
+import { TryMammi } from "@/components/try-link";
 import { showMadeUp } from "@/lib/made-up";
 import { ABOUT, madeUpMe, madeUpSpace } from "@/lib/made-up-people";
 import {
@@ -354,7 +354,7 @@ function End({ onBack, onLeave }: { onBack: () => void; onLeave: () => void }) {
         )}
         {!me && asked && (
           <>
-            <TryLink />
+            <TryMammi />
             <TryIt to="/" />
           </>
         )}

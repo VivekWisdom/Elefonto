@@ -25,6 +25,7 @@ const instead: Record<string, string> = {
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
+    export const useScreenLanguage = () => "en";
     export const remembered = () => "en";
     export const Small = () => null;`),
   // Only for someone without a space, and it brings half the app with it.

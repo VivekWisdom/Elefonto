@@ -49,7 +49,7 @@ export function TryScreen({ full, first }: { full?: Full; first?: Language }) {
             ) : (
               <>
                 <p className={hint}>{words.welcome.kept}</p>
-                <TryIt to="/" />
+                <TryIt to="/" main />
                 <GoogleSignIn />
               </>
             )

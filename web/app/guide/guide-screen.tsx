@@ -9,7 +9,7 @@ import { Wordmark } from "@/components/logo/wordmark";
 import { LanguageChoice, useAsked, useMe, useWords } from "@/components/screens";
 import { TourLink } from "@/components/tour-offer";
 import { TryIt } from "@/components/try-it";
-import { TryLink } from "@/components/try-link";
+import { TryLink, TryMammi } from "@/components/try-link";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { heading, hint, primary, secondary, title } from "@/lib/ui";
 import { Picture } from "./pictures";
@@ -100,6 +100,7 @@ export function GuideScreen() {
       ) : (
         asked && (
           <div className="flex flex-col gap-3">
+            <TryMammi />
             <p className={hint}>{words.welcome.kept}</p>
             <TryIt to="/" />
           </div>
