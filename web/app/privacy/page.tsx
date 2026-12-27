@@ -101,6 +101,10 @@ const KEPT: [string, string][] = [
     "The kind of failure and its time, such as “a recap”, for 90 days. The maker of this app sees how many there were, and how many calls ended in which way, only as numbers. Neither says whom it was about.",
   ],
   [
+    "The made-up call that anyone can try",
+    "Nothing. It runs in your browser, without the microphone and without an account. What you press there isn’t sent to anyone. Only its words and sounds are fetched from this site.",
+  ],
+  [
     "One cookie",
     "A random key that opens your space. The database holds only a scrambled form of it. While you sign in, a second one ties the sign-in to your browser. There are no ads and no trackers.",
   ],
