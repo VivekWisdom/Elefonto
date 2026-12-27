@@ -127,8 +127,45 @@ test("the page follows the language of its reader, and only their space is asked
   assert.match(wrapper, /document\.title = title;/);
   assert.match(file("landing.tsx"), /<InLanguage inside=\{inside\}> <Page inside=\{inside\} \/> <\/InLanguage>/);
   assert.match(file("menu.tsx"), /\{!inside && \( <Languages /);
-  // The words come first and then the choice, so that nothing is half in each language.
-  assert.match(wrapper, /await Promise\.all\(\[loadPageWords\(language\), loadWords\(language\)\]\)\.catch\(\(\) => \{\}\); remember\(language\);/);
+  // The choice comes before its words are fetched: the newest one wins, and "Try it" opens the app in it.
+  assert.match(wrapper, /remember\(language\); await Promise\.all\(\[loadPageWords\(language\), loadWords\(language\)\]\)\.catch\(\(\) => \{\}\); \}/);
+  assert.match(file("menu.tsx"), /value=\{chosen\} onChoose=\{switchTo\}/);
+});
+
+test("the page is never half in each language, and never empty for long", () => {
+  const screens = file("../screens.tsx");
+  // Until all words are here the page stays in the one before. What `useWords` gives follows the same rule.
+  assert.match(screens, /const here = \(language: Language\) => wordsIn\(language\) && more\.here\(language\); return \[remembered\(\), last\]\.find\(here\) \?\? "en";/);
+  assert.match(screens, /const \{ screens, more \} = useContext\(Inside\); const language = useShownLanguage\(more\);/);
+  assert.match(screens, /<Inside value=\{\{ screens: true, me, more[^}]*\}\}>/);
+  // English is hidden at first, also after a link in the app, but for 3 seconds at most.
+  assert.match(screens, /const SLOW_MS = 3000;/);
+  assert.match(screens, /s\.style\.visibility="hidden";setTimeout\(\(\)=>\{s\.dataset\.late="1";s\.style\.visibility=""\},\$\{SLOW_MS\}\)/);
+  assert.match(screens, /root\.current\.style\.visibility = "hidden"; const late = setTimeout\(show, SLOW_MS\);/);
+  assert.match(screens, /\.then\(tell, show\);/);
+});
+
+test("the lines that claim something are what was checked, and each is on the page", () => {
+  const { top, how, film, places, promises, limits, end } = en;
+  assert.equal(top.space, "A private space, kept with a cookie. Deleted after three days unless you sign in.");
+  assert.equal(how.madeUp, "Made-up people, and a stock AI voice.");
+  assert.equal(how.leaves, "The AI says this, then leaves.");
+  assert.equal(how.chats, "It chats, as an AI and never as you. Then you get a recap:");
+  assert.equal(film.what, "Practice calls, cut short. Made-up names, AI voices.");
+  assert.deepEqual(places.android, ["Android", "An early app, not in the Play Store yet."]);
+  assert.equal(promises.what, "Rules in our code, with tests.");
+  assert.deepEqual(promises.who.slice(1), ["I’m an AI.", "No AI can skip this line."]);
+  assert.deepEqual(promises.secret.slice(1), ["Then it won’t.", "In doubt, it’s left out."]);
+  assert.deepEqual(promises.listening.slice(1), ["No, it has left.", "It stays only to translate."]);
+  assert.deepEqual(limits.help.slice(1), ["Call 112 now.", "It tries to alert you, but can’t send help."]);
+  assert.deepEqual(limits.recap.slice(1), ["No.", "About one in seven has a mistake."]);
+  assert.deepEqual(limits.language.slice(1), ["Yes, and 10 more.", "Fluent speakers checked them, but not every newer text."]);
+  assert.equal(end.careful, "Please use made-up names, and nothing private.");
+  const page = file("landing.tsx");
+  for (const shown of ["{t.top.space}", "{t.film.what}", "places.android", "{t.end.careful}", "{t.end.isNew}"]) assert.ok(page.includes(shown), shown);
+  const call = file("try-a-call.tsx");
+  for (const shown of ["{how.madeUp}", "{how.leaves}", "{how.chats}"]) assert.ok(call.includes(shown), shown);
+  assert.match(file("promises.tsx"), /\{said\}.*\{words\}.*\{rest\}/);
 });
 
 test("no text of the page is left in a component", () => {

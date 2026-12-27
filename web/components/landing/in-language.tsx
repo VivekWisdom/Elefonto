@@ -15,11 +15,13 @@ export function usePage() {
   return { language, t: pageWordsIn(language) ?? en };
 }
 
-/** Changes the page once all its words are here, so that it never shows half of each. */
+/**
+ * The choice counts at once, for "Try it" too, and the newest one wins. `Screens` changes the page
+ * when all its words are here, so that it never shows half of each. Done when they are.
+ */
 export async function switchTo(language: Language) {
-  // If this fails, `Screens` tries once more and otherwise stays in English.
-  await Promise.all([loadPageWords(language), loadWords(language)]).catch(() => {});
   remember(language);
+  await Promise.all([loadPageWords(language), loadWords(language)]).catch(() => {});
 }
 
 function Head({ inside }: { inside?: boolean }) {

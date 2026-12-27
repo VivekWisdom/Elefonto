@@ -108,7 +108,7 @@ export function Joys() {
             >
               {art(t)}
             </span>
-            <h3 className="p-5 text-2xl leading-tight font-semibold text-balance">{t.more[name]}</h3>
+            <h3 className="p-5 text-2xl leading-tight font-semibold wrap-break-word text-balance [&:is(:lang(ta),:lang(ml))]:p-4 [&:is(:lang(ta),:lang(ml))]:text-xl lg:[&:is(:lang(ta),:lang(ml))]:text-lg">{t.more[name]}</h3>
           </li>
         ))}
       </ul>

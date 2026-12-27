@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { htmlLang, isLanguage, type Language, LANGUAGES } from "@/lib/languages";
 import { fromBrowser, SETTLE_MS, SUGGEST, WAIT_MS } from "@/lib/offer";
 import { en } from "@/lib/words/en";
-import { hasChosen, remember, useHasChosen } from "../screens";
+import { hasChosen, useHasChosen } from "../screens";
 import { switchTo } from "./in-language";
 import { Languages } from "./languages";
 import { isFinished, loadPageWords, pageWordsIn } from "./page-words";
@@ -65,12 +65,10 @@ export function Offer() {
     return stop;
   }, []);
 
-  function choose(language: Language) {
-    // The buttons go, so whoever uses a keyboard goes on from the title.
-    const next = () => document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
-    if (language !== "en") return void switchTo(language).then(next);
-    remember("en");
-    next();
+  async function choose(language: Language) {
+    await switchTo(language);
+    // The buttons are gone, so whoever uses a keyboard goes on from the title.
+    document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
   }
 
   return (
@@ -102,7 +100,7 @@ export function Offer() {
             </button>
             <Languages
               label={`${words.others}, Other languages`}
-              value=""
+              careful
               onChoose={choose}
               className={`${button} border-2 border-foreground/20`}
             >

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { htmlLang, type Language, LANGUAGES } from "@/lib/languages";
+import { htmlLang, LANGUAGES } from "@/lib/languages";
 import { useChosenLanguage } from "../screens";
 import { switchTo, usePage } from "./in-language";
 import { Languages } from "./languages";
@@ -16,13 +15,6 @@ const item =
 export function Menu({ inside }: { inside?: boolean }) {
   const { t } = usePage();
   const chosen = useChosenLanguage();
-  const [coming, setComing] = useState<Language | null>(null);
-  const shows = coming ?? chosen;
-
-  function choose(language: Language) {
-    setComing(language); // at once, also while its words are still to come
-    void switchTo(language).then(() => setComing(null));
-  }
 
   return (
     <nav aria-label={t.menu.label} className="flex shrink-0 items-center gap-1.5 md:gap-3">
@@ -36,9 +28,9 @@ export function Menu({ inside }: { inside?: boolean }) {
         <span className="max-md:sr-only">{t.menu.guide}</span>
       </a>
       {!inside && (
-        <Languages label={t.menu.language} value={shows} onChoose={choose} className={item}>
-          <span aria-hidden lang={htmlLang(shows)}>
-            {LANGUAGES[shows].own}
+        <Languages label={t.menu.language} value={chosen} onChoose={switchTo} className={item}>
+          <span aria-hidden lang={htmlLang(chosen)}>
+            {LANGUAGES[chosen].own}
           </span>
         </Languages>
       )}

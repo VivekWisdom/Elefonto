@@ -35,12 +35,12 @@ test("the server answers with a language only, and neither keeps nor logs anythi
   assert.equal(SUGGEST, "/suggest-language");
   assert.match(route, /new Response\(language \?\? null, \{ status: language \? 200 : 204/);
   assert.match(route, /"Cache-Control": "private, no-store"/);
-  assert.doesNotMatch(route, /console|cookie|x-forwarded-for|x-real-ip|city|fetch\(/i);
+  assert.doesNotMatch(route, /console|process|import\(|node:|cookie|x-forwarded-for|x-real-ip|city|fetch\(/i);
   assert.deepEqual([...route.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name), [
     "x-vercel-ip-country",
     "x-vercel-ip-country-region",
   ]);
-  assert.match(read("app/privacy/page.tsx"), /the state that your internet address points to is used once, to suggest a language\. It isn’t kept or logged\./);
+  assert.match(read("app/privacy/page.tsx"), /the state that your internet address points to is used to suggest a language, each time the front page needs to know\. It’s never kept or logged\./);
 });
 
 test("nothing is offered late, twice, in an unfinished language, or once the page is in use", () => {
@@ -55,14 +55,13 @@ test("nothing is offered late, twice, in an unfinished language, or once the pag
   assert.match(offer, /function ignore\(event: Event\) \{ event\.preventDefault\(\); event\.stopPropagation\(\); \}/);
   // Both answers go through `remember`, which notes that a language was chosen, English too.
   assert.match(read("components/screens.tsx"), /export function remember\(language: Language\) \{ try \{ localStorage\.setItem\(CHOSEN, "1"\);/);
-  assert.match(offer, /remember\("en"\);/);
 });
 
 test("the page changes only after a press, and a signed-in user is offered nothing", () => {
-  // `switchTo` and `remember` are what change it, and only `choose` calls them.
+  // `switchTo` is what changes it, and only `choose` calls it.
   const [before, after] = offer.split("function choose(language: Language)");
   assert.doesNotMatch(before.split("export function Offer")[1], /switchTo\(|remember\(/);
-  assert.equal(after.match(/switchTo\(|remember\(/g)?.length, 2);
+  assert.equal(after.match(/switchTo\(|remember\(/g)?.length, 1);
   assert.deepEqual(offer.match(/on\w+=\{[^}]*choose[^}]*\}/g), [
     'onKeyDown={(event) => event.key === "Escape" && choose("en")}',
     "onClick={() => choose(offered)}",
@@ -70,6 +69,14 @@ test("the page changes only after a press, and a signed-in user is offered nothi
     "onChoose={choose}",
   ]);
   assert.match(read("components/landing/landing.tsx"), /\{!inside && <Offer \/>\}/);
+});
+
+test("the list in the offer doesn't choose by an arrow key alone", () => {
+  assert.match(offer, /<Languages [^>]*careful/);
+  const list = read("components/landing/languages.tsx");
+  assert.match(list, /if \(careful && event\.timeStamp - key\.current < AT_ONCE_MS\) setOn\(language\); else onChoose\(language\);/);
+  assert.match(list, /if \(event\.key === "Enter"\) decide\(\);/);
+  assert.match(list, /if \(document\.activeElement !== event\.target\) decide\(\);/);
 });
 
 test("the offer lies in the page and covers nothing, and says it in both languages", () => {

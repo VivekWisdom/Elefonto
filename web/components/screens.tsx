@@ -61,10 +61,13 @@ function tell() {
 export type MoreWords = { here: (language: Language) => boolean; load: (language: Language) => Promise<void> };
 const NO_MORE: MoreWords = { here: () => true, load: async () => {} };
 
-/** The same, but English until the words for it are here. */
+/** What the screens were last in. They stay in it while the words for another are fetched. */
+let last: Language = "en";
+
+/** The same, but the one before, or English, until the words for it are here. */
 function shown(more = NO_MORE): Language {
-  const language = remembered();
-  return wordsIn(language) && more.here(language) ? language : "en";
+  const here = (language: Language) => wordsIn(language) && more.here(language);
+  return [remembered(), last].find(here) ?? "en";
 }
 
 function watch(changed: () => void) {
@@ -77,7 +80,9 @@ function watch(changed: () => void) {
 }
 
 // Pages are made beforehand in English. Hides that until React has put the other language in.
-const HIDE_ENGLISH = `try{if(localStorage.getItem("${KEY}"))document.currentScript.parentElement.style.visibility="hidden"}catch{}`;
+// Not for longer than `SLOW_MS`, or a file that never comes would leave the page empty.
+const SLOW_MS = 3000;
+const HIDE_ENGLISH = `try{if(localStorage.getItem("${KEY}")){const s=document.currentScript.parentElement;s.style.visibility="hidden";setTimeout(()=>{s.dataset.late="1";s.style.visibility=""},${SLOW_MS})}}catch{}`;
 
 // So that an answer from before a choice was saved can't undo that choice.
 let saving = 0;
@@ -94,7 +99,11 @@ async function save(language: Language) {
 }
 
 /** Whether we are inside `Screens`, and whether this browser has a space to save a choice in. */
-const Inside = createContext<{ screens: boolean; me: Me | null }>({ screens: false, me: null });
+const Inside = createContext<{ screens: boolean; me: Me | null; more: MoreWords }>({
+  screens: false,
+  me: null,
+  more: NO_MORE,
+});
 
 /** Whose space it is. Null until we know, and without a space. */
 export function useMe() {
@@ -123,8 +132,9 @@ export function useShownLanguage(more: MoreWords) {
 
 /** The words for the user's language. Always English outside `Screens`. */
 export function useWords(): Words {
-  const language = useLanguage(() => shown());
-  return (useContext(Inside).screens && wordsIn(language)) || en;
+  const { screens, more } = useContext(Inside);
+  const language = useShownLanguage(more); // the same as the page around it
+  return (screens && wordsIn(language)) || en;
 }
 
 /**
@@ -156,6 +166,12 @@ export function Screens({
   const wanted = useLanguage(remembered);
   const [me, setMe] = useState<Me | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const seen = useRef(false); // once it shows, it is never hidden again
+
+  function show() {
+    seen.current = true;
+    root.current?.style.removeProperty("visibility");
+  }
 
   useEffect(() => {
     if (!space) return;
@@ -176,15 +192,21 @@ export function Screens({
   }, [space]);
 
   useEffect(() => {
-    // Without them the page stays in English, which is better than nothing.
-    Promise.all([more.load(wanted), loadWords(wanted)]).then(tell, () =>
-      root.current?.style.removeProperty("visibility"),
-    );
+    // Without them the page stays as it is, which is better than nothing.
+    Promise.all([more.load(wanted), loadWords(wanted)]).then(tell, show);
   }, [wanted, more]);
 
   useLayoutEffect(() => {
     // Also when only the wanted one changes: this browser remembered Hindi, the account says English.
-    if (language === remembered()) root.current?.style.removeProperty("visibility");
+    if (language === remembered()) {
+      last = language;
+      show();
+    }
+    if (seen.current || !root.current || root.current.dataset.late) return;
+    // Also for someone who comes here by a link in the app, where the script below doesn't run.
+    root.current.style.visibility = "hidden";
+    const late = setTimeout(show, SLOW_MS);
+    return () => clearTimeout(late);
   }, [language, wanted]);
 
   return (
@@ -194,7 +216,7 @@ export function Screens({
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: HIDE_ENGLISH }}
       />
-      <Inside value={{ screens: true, me }}>{children}</Inside>
+      <Inside value={{ screens: true, me, more }}>{children}</Inside>
     </div>
   );
 }
