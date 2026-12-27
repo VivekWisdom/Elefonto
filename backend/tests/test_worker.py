@@ -9,8 +9,10 @@ from uuid import uuid4
 
 import aiohttp
 import pytest
-from livekit import api
-from livekit.agents import AgentSession, StopResponse, llm
+from livekit import api, rtc
+from livekit.agents import AgentSession, StopResponse, llm, stt
+from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
+from livekit.agents.voice import io
 
 from elefonto import store
 from elefonto.core import age
@@ -427,29 +429,135 @@ def test_what_they_say_and_hang_up_on_after_the_goodbye_is_read(call, monkeypatc
     assert [turn.text for turn in call.talk] == ["रोहन को मत बताना"]
 
 
-@pytest.mark.parametrize(("speaks", "kept"), [([(0, 9)], ["रोहन को मत बताना"]), ([], [])])
-def test_half_a_sentence_counts_when_the_user_comes_in(call, monkeypatch, speaks, kept):
-    """The AI stops listening at that moment, so nothing would ever end their turn."""
+@pytest.mark.parametrize(
+    ("speaks", "at_least", "at_most"),
+    [
+        ([(0.2, 3)], 0.5, 1.5),  # begun after the line
+        ([(0, 0.7)], 1.1, 2.5),  # a sentence already begun over it may end, as before
+        ([(0, 0.2), (0.5, 3)], 0.6, 1.7),
+    ],
+)
+def test_after_the_112_line_nobody_waits_for_what_they_begin_to_say(
+    call, speaks, at_least, at_most
+):
+    """The user can come in only after that."""
+    call.flow.state, call.flow.outcome = State.ENDED, Outcome.EMERGENCY
+
+    async def scenario():
+        line = Sound(call, speaks)
+        await call.catch_last_words()
+        return line.now
+
+    assert at_least <= asyncio.run(scenario()) < at_most
+
+
+class EarStream(stt.RecognizeStream):
+    """Like Saaras: words come only once it has heard half a second of silence."""
+
+    async def _run(self):
+        speaking, quiet = False, 0.0
+        async for frame in self._input_ch:
+            if not isinstance(frame, rtc.AudioFrame):
+                continue
+            if any(bytes(frame.data)):
+                quiet = 0.0
+                if not speaking:
+                    self._event_ch.send_nowait(stt.SpeechEvent(stt.SpeechEventType.START_OF_SPEECH))
+                speaking = True
+            elif speaking:
+                quiet += frame.duration
+                if quiet >= 0.5:
+                    speaking = False
+                    words = [stt.SpeechData(language="hi", text="रोहन को मत बताना")]
+                    final = stt.SpeechEventType.FINAL_TRANSCRIPT
+                    self._event_ch.send_nowait(stt.SpeechEvent(final, alternatives=words))
+                    self._event_ch.send_nowait(stt.SpeechEvent(stt.SpeechEventType.END_OF_SPEECH))
+
+
+class Ear(stt.STT):
+    def __init__(self):
+        super().__init__(capabilities=stt.STTCapabilities(streaming=True, interim_results=False))
+
+    async def _recognize_impl(self, *_args, **_values):
+        raise NotImplementedError
+
+    def stream(self, *, language=None, conn_options=DEFAULT_API_CONNECT_OPTIONS):
+        return EarStream(stt=self, conn_options=conn_options)
+
+
+class Mic(io.AudioInput):
+    """Someone who speaks without a pause, or says nothing."""
+
+    def __init__(self, speaks: bool) -> None:
+        super().__init__(label="mic")
+        self.sound = (b"\x10\x10" if speaks else b"\0\0") * 320
+
+    async def __anext__(self):
+        await asyncio.sleep(0.02)
+        return rtc.AudioFrame(self.sound, 16000, 1, 320)
+
+
+@pytest.mark.parametrize("translates", [False, True])
+@pytest.mark.parametrize("speaks", [True, False])
+def test_half_a_sentence_counts_when_the_user_comes_in(call, monkeypatch, translates, speaks):
+    """With LiveKit's own session: the AI stops hearing at that moment, so no silence ever ends
+    their turn. LiveKit adds some while the session closes, and that must stay so."""
     prism_says(monkeypatch, None)
+    monkeypatch.setattr(agent, "Interpreter", FakeInterpreter)
+    call.flow = Flow(translate=translates)
     call.perform = agent.Call.perform.__get__(call)
-    call.interpreter, call.clips = None, None
+    call.interpreter, call.interpreter_lines, call.turns = None, [], []
+    call.interpreter_clips = {Line.SAY_AGAIN: {}, Line.TRANSLATING: {}}
+    call.pace, call.watcher = 1.0, None
     in_a_chat(call)
 
     async def nothing(*_args, **_values):
         pass
 
-    for name in ("play", "publish", "leave"):
-        monkeypatch.setattr(call, name, nothing, raising=False)
+    monkeypatch.setattr(call, "publish", nothing, raising=False)
+    monkeypatch.setattr(call, "play", nothing, raising=False)
+    people = SimpleNamespace(remote_participants={agent.RELATIVE: object()})
+    call.ctx = SimpleNamespace(room=people, shutdown=lambda reason: None)
 
     async def scenario():
         call.disclosed.set()
-        Sound(call, speaks).interrupt = nothing
+        call.session = AgentSession(
+            stt=Ear(),
+            vad=None,
+            turn_handling={"turn_detection": "stt", "interruption": {"mode": "vad"}},
+            aec_warmup_duration=None,
+            user_away_timeout=None,
+        )
+        call.session.on("conversation_item_added", call.on_item)
+        call.session.input.audio = Mic(speaks)
+        await call.session.start(agent=agent.Companion(call, "x"), record=False)
+        await asyncio.sleep(0.3)
+        assert call.session.user_state == ("speaking" if speaks else "listening")
         call.dispatch(Event.I_JOINED)
+        assert call.session.user_state == "listening"  # so nobody can ask for it afterwards
         await call.action
+        if translates:
+            await call.closing
+        for timer in call.timers:
+            timer.cancel()
         await asyncio.gather(*call.checks)
 
     asyncio.run(scenario())
-    assert [turn.text for turn in call.talk] == kept
+    assert [turn.text for turn in call.talk] == (["रोहन को मत बताना"] if speaks else [])
+
+
+class FakeInterpreter:
+    def __init__(self, *_args) -> None:
+        pass
+
+    async def start(self) -> None:
+        pass
+
+    async def say(self, _clips) -> None:
+        pass
+
+    def begin(self) -> None:
+        pass
 
 
 @pytest.mark.parametrize("outcome", [Outcome.STOPPED, Outcome.EMERGENCY, Outcome.NO_ANSWER])

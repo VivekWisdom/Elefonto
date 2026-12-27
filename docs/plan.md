@@ -880,7 +880,7 @@ It shows made-up people instead of the user's own, at `/tour`, so it needs no ac
 
 **Done when** someone who has never seen the app adds a person and makes a practice call after the tour, without help. Watch at least three people.
 
-## M36: tell the elephant what to do (planned, explored on 27 December)
+## M36: tell the elephant what to do (first version built on 28 December, off without `TELL=1`)
 
 Asked for on 27 December: a voice helper on the home screen that does things in the app. "Call Mammi" calls her, "put it in my calendar" does that.
 

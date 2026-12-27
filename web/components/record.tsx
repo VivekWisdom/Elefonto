@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, explain } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
+import { goOnHere } from "@/lib/focus";
 import { type Recording, startRecording } from "@/lib/recorder";
 import { danger, primary, quiet, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
@@ -30,7 +31,25 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
   const [error, setError] = useState<string | null>(null);
   const recording = useRef<Recording | null>(null);
 
-  useEffect(() => () => recording.current?.cancel(), []);
+  const here = useRef(true);
+  const main = useRef<HTMLButtonElement>(null);
+  const recorded = useRef(false);
+
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      recording.current?.cancel();
+    };
+  }, []);
+
+  // The Stop button is gone after a recording, so a keyboard goes on at the main button, unless the
+  // page has moved it elsewhere.
+  useEffect(() => {
+    if (busy || !recorded.current) return;
+    recorded.current = false;
+    if (document.activeElement === document.body) main.current?.focus();
+  }, [busy]);
 
   async function record() {
     let said: Blob | null = null;
@@ -41,7 +60,10 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
     let timer: ReturnType<typeof setInterval> | undefined;
     try {
       const current = await startRecording();
+      // They left while the browser was still asking for the microphone.
+      if (!here.current) return current.cancel();
       recording.current = current;
+      recorded.current = true;
       const started = Date.now();
       setLeft(seconds);
       timer = setInterval(() => {
@@ -83,7 +105,12 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
         <p className="text-5xl font-semibold text-danger tabular-nums" aria-live="off">
           {left.toLocaleString(t.locale)}
         </p>
-        <button type="button" onClick={() => recording.current?.stop()} className={danger}>
+        <button
+          ref={goOnHere}
+          type="button"
+          onClick={() => recording.current?.stop()}
+          className={danger}
+        >
           {t.record.stop}
         </button>
       </div>
@@ -100,11 +127,23 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
         </p>
       )}
       {clip && (
-        <button type="button" onClick={() => send(clip.blob)} disabled={busy} className={primary}>
+        <button
+          ref={main}
+          type="button"
+          onClick={() => send(clip.blob)}
+          disabled={busy}
+          className={primary}
+        >
           {busy ? saving : save}
         </button>
       )}
-      <button type="button" onClick={record} disabled={busy} className={clip || calm ? secondary : primary}>
+      <button
+        ref={clip ? undefined : main}
+        type="button"
+        onClick={record}
+        disabled={busy}
+        className={clip || calm ? secondary : primary}
+      >
         {clip ? t.record.again : atOnce && busy ? saving : start}
       </button>
       {onCancel && (

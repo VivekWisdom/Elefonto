@@ -1,0 +1,441 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Chevron } from "@/components/chevron";
+import { LoadFailed } from "@/components/load-failed";
+import { Loading } from "@/components/loading";
+import { type Recap, RecapBody } from "@/components/recap-body";
+import { Record } from "@/components/record";
+import { useWords } from "@/components/screens";
+import { ApiError, api, useLoad } from "@/lib/api";
+import { EMPTY } from "@/lib/calendar";
+import { goOnHere } from "@/lib/focus";
+import { type Person, relationName } from "@/lib/people";
+import { asSomeone, type Card, callPath, chosen, pathOf, type Someone } from "@/lib/tell";
+import { dayAndMonth, ownZone } from "@/lib/times";
+import { back, danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
+import { ReminderForm } from "./calendar/reminder-form";
+
+const SECONDS = 20; // one sentence. The server takes 30
+
+type Props = {
+  /** Who to call today, and why. */
+  suggestion: { person: Person; why: string } | null;
+  /** Back to Today. `noted` when something was saved. */
+  onClose: (noted?: boolean) => void;
+};
+
+/**
+ * The user says what to do, and sees what was understood. Looking and opening a page go straight
+ * through. Whatever calls, saves or changes something waits for a press, and goes the ordinary way.
+ */
+export function TellScreen({ suggestion, onClose }: Props) {
+  const words = useWords();
+  const t = words.tell;
+  const router = useRouter();
+  const [card, setCard] = useState<Card | null>(null);
+  const [turn, setTurn] = useState(0); // each answer is read aloud, also the same one twice
+  const [unsure, setUnsure] = useState(false); // nobody listened, so danger may have been missed
+  const here = useRef(true);
+  const canWait = suggestion && !suggestion.person.is_practice;
+
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false; // an answer that comes late opens nothing
+    };
+  }, []);
+
+  function show(found: Card) {
+    setTurn((now) => now + 1);
+    // If danger couldn't be ruled out, the page doesn't open by itself: 112 has to be seen first.
+    if (found.outcome === "card" && found.task === "open" && found.page && found.checked) {
+      if (found.page === "today") onClose();
+      else router.push(pathOf(found.page, found.person));
+      return;
+    }
+    // "Not today" is about the suggestion. The practice person can't be put aside, so there is
+    // nothing to change, and Today shows what there is.
+    if (found.task === "not_today" && found.outcome === "card" && !found.person && !canWait) {
+      if (found.checked) return onClose();
+      return setCard({ ...found, task: "open", page: "today" });
+    }
+    setCard(found);
+  }
+
+  async function send(clip: Blob) {
+    setUnsure(false);
+    try {
+      const path = `/api/tell?timezone=${encodeURIComponent(ownZone())}`;
+      const found = await api<Card>(path, { method: "POST", body: clip });
+      if (here.current) show(found);
+    } catch (reason) {
+      if (!here.current) return;
+      setUnsure(true);
+      // `Record` has words for a limit and for a clip that can't be used.
+      if (reason instanceof ApiError && [422, 429].includes(reason.status)) throw reason;
+      show({ outcome: "missed", checked: false });
+    }
+  }
+
+  const checked = card ? card.checked : !unsure;
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <button type="button" onClick={() => onClose()} className={`${back} self-start`}>
+        <Chevron back />
+        {words.nav.today}
+      </button>
+      {/* Before the card, which may be longer than the screen. */}
+      <div role="alert" className="empty:hidden">
+        {!checked && (
+          <a href="tel:112" className={`${secondary} text-balance text-danger`}>
+            {t.inDanger}
+          </a>
+        )}
+      </div>
+      {card && !["missed", "one_thing", "unknown", "not_here"].includes(card.outcome) ? (
+        <Found
+          key={turn}
+          card={card}
+          suggestion={suggestion}
+          onWho={(person) => show(chosen(card, person))}
+          onAgain={() => setCard(null)}
+          onClose={onClose}
+        />
+      ) : (
+        <>
+          <Ask key={card ? turn : 0} card={card} />
+          <Record
+            atOnce
+            seconds={SECONDS}
+            start={words.moment.say}
+            save={words.save}
+            saving={words.oneMoment}
+            onSave={send}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Heading({ children, red }: { children: React.ReactNode; red?: boolean }) {
+  return (
+    <h1
+      ref={goOnHere}
+      tabIndex={-1}
+      className={`${title} break-words outline-none ${red ? "text-danger" : ""}`}
+    >
+      {children}
+    </h1>
+  );
+}
+
+function Examples({ say }: { say: string[] }) {
+  return (
+    <ul className="flex flex-col gap-2 text-xl text-muted">
+      {say.map((one) => (
+        <li key={one}>“{one}”</li>
+      ))}
+    </ul>
+  );
+}
+
+/** Before the first try, and after one that led to nothing. */
+function Ask({ card }: { card: Card | null }) {
+  const words = useWords();
+  const t = words.tell;
+  const unknown = card?.outcome === "unknown";
+  return (
+    <div className="flex flex-1 flex-col justify-center gap-4">
+      <Heading>
+        {unknown
+          ? t.unknown(card.word ?? "")
+          : card?.outcome === "one_thing"
+            ? t.one
+            : card?.outcome === "not_here"
+              ? t.notHere
+              : card
+                ? t.missed
+                : t.title}
+      </Heading>
+      {card?.said && <p className={hint}>{words.calendar.said(card.said)}</p>}
+      {unknown ? (
+        <Link href="/people" className={secondary}>
+          {words.nav.people}
+        </Link>
+      ) : (
+        <Examples say={[t.sayCall, t.sayRemind, t.sayLast]} />
+      )}
+    </div>
+  );
+}
+
+type FoundProps = Props & { card: Card; onWho: (person: Someone) => void; onAgain: () => void };
+
+function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
+  const words = useWords();
+  const t = words.tell;
+  const today = suggestion && asSomeone(suggestion.person);
+  const again = (
+    <button type="button" onClick={onAgain} className={quiet}>
+      {t.again}
+    </button>
+  );
+
+  function page(heading: React.ReactNode, buttons: React.ReactNode, text?: React.ReactNode) {
+    return (
+      <>
+        <div className="flex flex-1 flex-col justify-center gap-4">
+          {heading}
+          {text}
+        </div>
+        <div className="flex flex-col gap-3">
+          {buttons}
+          {again}
+        </div>
+      </>
+    );
+  }
+
+  const suggested = () =>
+    suggestion && today
+      ? page(
+          <Heading>{words.today.call(today.name)}</Heading>,
+          <CallThem person={today} />,
+          <p className="text-2xl">{suggestion.why}</p>,
+        )
+      : page(<Heading>{words.today.caughtUp}</Heading>, null);
+
+  if (card.outcome === "danger") {
+    return (
+      <div data-urgent className="flex flex-1 flex-col gap-6">
+        {page(
+          <Heading red>{t.danger}</Heading>,
+          <a href="tel:112" className={danger}>
+            {words.help.call112}
+          </a>,
+        )}
+      </div>
+    );
+  }
+
+  if (card.outcome === "who") {
+    const { word, could_be = [] } = card;
+    return page(
+      <Heading>{word ? words.family.tellWho(word) : words.family.tellWhoElse}</Heading>,
+      <>
+        {could_be.map((one) => (
+          <button key={one.id} type="button" onClick={() => onWho(one)} className={secondary}>
+            <span>
+              {one.name}
+              {(one.is_practice || one.relation) && (
+                <span className="font-normal text-muted">
+                  {" · "}
+                  {one.is_practice ? words.people.practice : relationName(one.relation ?? "", words)}
+                </span>
+              )}
+            </span>
+          </button>
+        ))}
+        {!could_be.length && (
+          <Link href="/people" className={secondary}>
+            {words.nav.people}
+          </Link>
+        )}
+      </>,
+    );
+  }
+
+  const { page: to, person } = card;
+  if (card.outcome === "by_hand" || card.task === "open") {
+    const names = {
+      today: words.nav.today,
+      calendar: words.nav.calendar,
+      week: words.family.weekTitle,
+      people: words.nav.people,
+      person: person?.name ?? words.nav.people,
+      settings: words.nav.settings,
+      voice: words.voice.title,
+      guide: words.guide.title,
+    };
+    if (!to) return null;
+    return page(
+      <Heading>{card.outcome === "by_hand" ? t.here : names[to]}</Heading>,
+      to === "today" ? ( // it is this page, so a link would go nowhere
+        <button type="button" onClick={() => onClose()} className={primary}>
+          {names[to]}
+        </button>
+      ) : (
+        <Link href={pathOf(to, person)} className={primary}>
+          {names[to]}
+        </Link>
+      ),
+    );
+  }
+
+  switch (card.task) {
+    case "remind":
+      return <Remind card={card} onCancel={onAgain} />;
+    case "call":
+      return (
+        person &&
+        page(
+          <Heading>{person.cannot_ring ? words.ring.cannotCall(person.name) : t.call(person.name)}</Heading>,
+          <CallThem person={person} />,
+        )
+      );
+    case "last_time":
+      return person && <LastTime person={person}>{again}</LastTime>;
+    case "talked":
+      return (
+        person &&
+        page(
+          <Heading>{words.today.didYouTalk(person.name)}</Heading>,
+          <Note path={`/api/people/${person.id}/talked`} onDone={() => onClose(true)}>
+            {words.today.weTalked}
+          </Note>,
+        )
+      );
+    case "not_today": {
+      const who = person ?? today; // without a name it is about the suggestion
+      if (!who) return null;
+      return page(
+        <Heading>{t.notToday(who.name)}</Heading>,
+        <Note path={`/api/people/${who.id}/not-today`} onDone={() => onClose(true)}>
+          {words.today.notToday}
+        </Note>,
+      );
+    }
+    case "suggest":
+      return suggested();
+    default:
+      return page(
+        <Heading>{t.you}</Heading>,
+        <Link href="/tour" className={secondary}>
+          {t.tour}
+        </Link>,
+        <Examples
+          say={[
+            t.sayCall,
+            t.sayRemind,
+            t.saySuggest,
+            t.sayLast,
+            t.sayTalked,
+            t.sayNotToday,
+            t.sayOpen,
+          ]}
+        />,
+      );
+  }
+}
+
+/** Opens the ordinary page for a call, or says why there is none. */
+function CallThem({ person }: { person: Someone }) {
+  const words = useWords();
+  if (!person.cannot_ring) {
+    return (
+      <Link href={callPath(person)} className={primary}>
+        {words.tell.yesCall}
+      </Link>
+    );
+  }
+  return (
+    <>
+      <p className="text-xl">{words.whyNot[person.cannot_ring]}</p>
+      <Link href={`/people/${person.id}`} className={secondary}>
+        {person.name}
+      </Link>
+    </>
+  );
+}
+
+/** One press that saves something, by the route of the ordinary button. */
+function Note({ path, onDone, children }: { path: string; onDone: () => void; children: string }) {
+  const words = useWords();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function save() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await api(path, { method: "POST" });
+      onDone();
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {failed && (
+        <p role="alert" className="text-xl text-danger">
+          {words.didntSave}
+        </p>
+      )}
+      <button type="button" disabled={busy} onClick={save} className={primary}>
+        {children}
+      </button>
+    </>
+  );
+}
+
+/** The calendar's own form, filled in. Saved, it opens the calendar on that day. */
+function Remind({ card, onCancel }: { card: Card; onCancel: () => void }) {
+  const words = useWords();
+  const router = useRouter();
+  const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
+  if (!people) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
+  return (
+    <>
+      {card.word && (
+        <p ref={goOnHere} tabIndex={-1} className="text-xl outline-none">
+          {words.tell.unknown(card.word)}
+        </p>
+      )}
+      <ReminderForm
+        draft={{ ...EMPTY, ...card.draft, said: card.said }}
+        people={people.filter((person) => !person.stopped)}
+        onDone={(day) => router.push(day ? `/calendar?day=${day}` : "/calendar")}
+        onCancel={onCancel}
+      />
+    </>
+  );
+}
+
+type Past = { recaps: (Recap & { created_at: string; is_sample: boolean })[] };
+
+/** Their last recap, as their own page shows it. Never read aloud: others may be near. */
+function LastTime({ person, children }: { person: Someone; children: React.ReactNode }) {
+  const words = useWords();
+  const { data, failed, reload } = useLoad<Past>(`/api/people/${person.id}`);
+  if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
+  const last = data.recaps[0];
+  return (
+    <>
+      <div className="flex flex-1 flex-col gap-4">
+        <Heading>{person.name}</Heading>
+        {!last && <p className="text-xl">{words.tell.noRecap}</p>}
+        {last && (
+          <>
+            <p className={hint}>
+              {dayAndMonth(new Date(last.created_at), words)}
+              {last.is_sample && ` · ${words.person.sample}`}
+            </p>
+            <RecapBody recap={last} person={person.name} past />
+          </>
+        )}
+      </div>
+      <div className="flex flex-col gap-3">
+        <Link href={`/people/${person.id}`} className={secondary}>
+          {words.setupReady.see(person.name)}
+        </Link>
+        {children}
+      </div>
+    </>
+  );
+}

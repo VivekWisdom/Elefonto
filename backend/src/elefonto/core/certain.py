@@ -1,0 +1,384 @@
+"""Whether a sentence names one person beyond doubt. No network here.
+
+`core/names.py` finds whoever could be meant, and lets a little pass, because there the user sees the
+result. Here the result may open the wrong person's recap. So a name has to sound the same, apart
+from a case ending we know, and nothing beside it may make it someone else: "Rohan's mother",
+"Papa's friend", "Ravi Sharma". Whatever isn't sure is asked. It may ask too often, never too rarely.
+"""
+# ruff: noqa: SIM905  the word lists read better as text
+
+import itertools
+import re
+import unicodedata
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
+
+from .decisions import TO_HINDI
+from .names import _EVERYDAY, _FAMILY, _TITLES, _is_weekday, said_as
+from .rules import Person
+
+# --- how a word sounds, exactly
+
+_CONSONANTS = dict(
+    zip(
+        "कखगघङचछजझञटठडढणतथदधनऩपफबभमयरऱलळऴवशषसह",
+        "kKgGnccjJnttdDnttdDnnpPbBmyrrlllvSSsh",
+        strict=True,
+    )
+)
+_VOWELS = dict(zip("अआइईउऊएऍऎओऑऒऐऔ", "aaiiuueeeoooEO", strict=True)) | {"ऋ": "ri"}
+_SIGNS = dict(zip("ािीुूेॅॆोॉॊैौ", "aiiuueeeoooEO", strict=True)) | {"ृ": "ri"}
+_NO_VOWEL = "्"
+# Two letters that are one sound come first. "Savitha" is Savita, but Dhara isn't Dara.
+_LATIN = {
+    "chh": "c", "ch": "c", "kh": "K", "gh": "G", "jh": "J", "th": "t", "dh": "D", "ph": "P",
+    "bh": "B", "sh": "S", "zh": "l", "ck": "k", "aa": "a", "ee": "i", "oo": "u", "au": "O",
+    "x": "kS", "q": "k", "w": "v", "f": "P", "z": "j", "c": "k",
+}  # fmt: skip
+# Tamil has one letter for each of these groups, and Bengali and Odia often one for "b" and "v".
+_IN_TAMIL = str.maketrans("KgGhJjsStdDPbB", "kkkkcccctttppp")
+_IN_BENGALI = str.maketrans("v", "b")
+
+
+def _alphabet(word: str) -> str:
+    """The name of the first letters that aren't Latin."""
+    for char in word:
+        if char.isalpha() and not (name := unicodedata.name(char, "LATIN")).startswith("LATIN"):
+            return name.split()[0]
+    return "LATIN"
+
+
+def _latin(word: str) -> set[str]:
+    word = "".join(
+        char for char in unicodedata.normalize("NFD", word.lower()) if "a" <= char <= "z"
+    )
+    said, at = "", 0
+    while at < len(word):
+        pair = next((one for one in _LATIN if word.startswith(one, at)), word[at])
+        said += _LATIN.get(pair, pair)
+        at += len(pair)
+    said = re.sub("(?<=[^aeiou])y$", "i", said)  # "Mummy", but not "Vijay"
+    return {said.replace("ai", "E"), said, re.sub("ai$", "ay", said)}
+
+
+def _indian(word: str, alphabet: str, cut: bool) -> set[str]:
+    """Letters have an "a" of their own. At the end most languages drop it, and in the middle too:
+    "कमला" is Kamala and Kamla. `cut`: an ending has taken the last vowel."""
+    letters = [char for char in word.translate(TO_HINDI) if char != "\u093c"]  # the dot below
+    parts: list[tuple[str, ...]] = []
+    for at, char in enumerate(letters):
+        after = letters[at + 1] if at + 1 < len(letters) else ""
+        if char in _CONSONANTS:
+            parts.append((_CONSONANTS[char],))
+            if after in _SIGNS or after == _NO_VOWEL:
+                continue
+            if not after:
+                if cut:
+                    continue
+                if alphabet in ("TAMIL", "TELUGU", "MALAYALAM"):
+                    parts.append(("a",))
+                elif at and letters[at - 1] == _NO_VOWEL and _CONSONANTS[char] in "nmyrlv":
+                    # "कृष्ण" is Krishna, but "हर्ष" is Harsh.
+                    parts.append(("", "a"))
+                continue
+            follows = letters[at + 2] if at + 2 < len(letters) else ""
+            between = at > 0 and letters[at - 1] != _NO_VOWEL and after in _CONSONANTS
+            spoken = follows in _SIGNS or (follows not in ("", _NO_VOWEL))
+            last = not follows and not cut and alphabet in ("TAMIL", "TELUGU", "MALAYALAM")
+            parts.append(("a", "") if between and (spoken or last) else ("a",))
+        elif char in _VOWELS or char in _SIGNS:
+            parts.append(((_VOWELS | _SIGNS)[char],))
+        elif char in "ंँ":
+            at_end = ("n", "m", "") if char == "ं" else ("n", "")
+            parts.append(at_end if not after else ("m",) if after in "पफबभम" else ("n",))
+    return {"".join(one) for one in itertools.islice(itertools.product(*parts), 64)}
+
+
+@dataclass(frozen=True)
+class _Word:
+    sounds: frozenset[str]
+    alphabet: str
+
+
+def _read(word: str, cut: bool = False) -> _Word:
+    """Every way to say it. A double letter counts once, and "Pria" is Priya."""
+    word = unicodedata.normalize("NFC", word)
+    alphabet = _alphabet(word)
+    found = _latin(word) if alphabet == "LATIN" else _indian(word, alphabet, cut)
+    return _Word(
+        frozenset(re.sub(r"(.)\1+", r"\1", one).replace("iya", "ia") for one in found if one),
+        alphabet,
+    )
+
+
+def _same(one: _Word, other: _Word) -> bool:
+    mine, theirs = set(one.sounds), set(other.sounds)
+    for alphabets, letters in (({"TAMIL"}, _IN_TAMIL), ({"BENGALI", "ORIYA"}, _IN_BENGALI)):
+        if one.alphabet != other.alphabet and alphabets & {one.alphabet, other.alphabet}:
+            mine = {re.sub(r"(.)\1+", r"\1", each.translate(letters)) for each in mine}
+            theirs = {re.sub(r"(.)\1+", r"\1", each.translate(letters)) for each in theirs}
+    return bool(mine & theirs)
+
+
+# --- endings
+
+# To, by, from, with. And whose: then it may be about someone else.
+_ENDINGS = {
+    "DEVANAGARI": ("को ने से ला शी कडे साठी", "का की के चा ची चे च्या"),
+    "BENGALI": ("কে", "র ের য়ের"),
+    "GURMUKHI": ("ਨੂੰ ਨੇ", "ਦਾ ਦੀ ਦੇ"),
+    "GUJARATI": ("ને થી એ", "નો ની નું ના"),
+    "ORIYA": ("ଙ୍କୁ କୁ", "ଙ୍କର ଙ୍କ ର"),
+    "TAMIL": (
+        "க்கு வுக்கு ுக்கு யை வை ை கிட்ட விடம் யிடம் ிடம்",
+        "ோட வோட யோட வின் யின் ின் உடைய வுடைய யுடைய ுடைய",
+    ),
+    "TELUGU": ("కి కు ని ను తో గారికి గారితో", "గారి"),
+    "KANNADA": ("ಗೆ ಿಗೆ ನಿಗೆ ಯನ್ನು ವನ್ನು ನನ್ನು ನ್ನು", "ಯ ನ"),
+    "MALAYALAM": (
+        "ക്ക് യ്ക്ക് ിന് യെ നെ ിനെ വിനെ യോട് ോട് ിനോട് വിനോട്",
+        "യുടെ ിന്റെ ിൻറെ ന്റെ വിന്റെ",
+    ),
+}
+_PLAIN = {name: plain.split() for name, (plain, _) in _ENDINGS.items()}
+_WHOSE = {name: whose.split() for name, (_, whose) in _ENDINGS.items()}
+_PLAIN_ALONE = {one for each in _PLAIN.values() for one in each} | set(
+    "ko ne se ku ji जी ਜੀ જી জি গারু గారు".split()
+)
+_WHOSE_ALONE = {one for each in _WHOSE.values() for one in each} | set("ka ki ke".split())
+_JI = set("ji जी ਜੀ જી গারু గారు".split())
+# After "whose" these say "with": "রবির সঙ্গে", "रवि के साथ".
+_WITH = set(
+    "saath sath साथ संग सोबत बरोबर সঙ্গে সাথে ਨਾਲ સાથે ସହ ସହିତ ସଙ୍ଗେ ಜೊತೆ കൂടെ ഒപ്പം "
+    "பேச பேசு பேசணும் பேசனும் பேசிட்டேன் பேசினேன்".split()
+)
+# Names that look like a shorter one with an ending: Manju and Manjula, Hari and Harini.
+_NOT_ENDED = [
+    _read(one)
+    for one in (
+        "manjula urmila sharmila pramila nirmala vimala komala premala sushila sunila kokila "
+        "harini nandini yamini malini padmini sarojini sarojani kamini mohini rohini ragini "
+        "shalini bhavani shivani hansini ashwini raveena ravina karina"
+    ).split()
+]
+
+
+@dataclass(frozen=True)
+class _Stem:
+    word: _Word
+    text: str
+    ending: str = ""  # "", "plain" or "whose"
+
+
+def _stems(word: str) -> Iterator[_Stem]:
+    whole = _read(word)
+    yield _Stem(whole, word)
+    if any(_same(whole, one) for one in _NOT_ENDED):
+        return
+    for kind, endings in (("whose", _WHOSE), ("plain", _PLAIN)):
+        for ending in endings.get(whole.alphabet, ()):
+            stem = word.removesuffix(ending).rstrip("\u200c\u200d")
+            if stem != word and len(stem) > 1:
+                cut = unicodedata.category(ending[0]).startswith("M")
+                yield _Stem(_read(stem, cut), stem, kind)
+
+
+# --- family words
+
+_RELATIONS: dict[str, set[str]] = {}  # each word as it is written
+for _relation, _words in _FAMILY.items():
+    for _word in _words.split():
+        _RELATIONS.setdefault(unicodedata.normalize("NFC", _word), set()).add(_relation)
+# They mean someone else in another language here, or anyone at all.
+_TWO_MEANINGS = set("tai ताई baba बाबा mama मामा nana नाना dada दादा anna bhai भाई ben".split())
+
+
+def _relation(stem: str) -> str | None:
+    stem = unicodedata.normalize("NFC", stem.casefold())
+    found = _RELATIONS.get(stem, set())
+    return next(iter(found)) if len(found) == 1 and stem not in _TWO_MEANINGS else None
+
+
+# --- what may stand beside a name
+
+# Someone else's: "her mother", "your Papa". Or a name in another language: "মোনা", "More".
+_NOT_BESIDE = set(
+    """
+    who wala wale wali he she him her hers his their them they your you its of or aapka aapki uska uske uski unka
+    unki unke tumhara iska iski iske ka ki ke mora more mane mala may maru mara
+    आपका आपकी आपके उनका उनकी उनके उसका उसकी उसके तुम्हारा का की के माने माना मना माला
+    तुझा तुझी तिचा त्याचा त्यांचा त्यांची त्यांचे ती ते त्या
+    আপনার তোমার তার তাদের তারা ওর ওদের তাঁর
+    உங்க உன் அவங்க அவர் அவள் அவன் அந்த இந்த
+    మీ నీ వారు వాళ్లు వాళ్ళు ఆమె ఆయన అతను తను
+    ನಿಮ್ಮ ಅವರ ಅವರು ಅವನು ಅವಳು ನಿನಗೆ
+    അവരുടെ അവർ അവൻ അവൾ അദ്ദേഹം നീ നിങ്ങൾ
+    તમારું એ તે તેઓ મારા મારું મારો
+    ਤੁਹਾਡਾ ਉਸ ਇਸ ਉਹ ਉਹਨਾਂ ਉਨ੍ਹਾਂ
+    ଆପଣଙ୍କ ତାଙ୍କ ତାଙ୍କର ତାର ତୁମର ସେ ସେମାନେ
+    """.split()
+)
+_BESIDE = (
+    _EVERYDAY
+    | set(
+        """
+        please hey hi hello ok okay yes ring phone dial contact reach ask tell remind speak spoke
+        spoken talked talking chat chatted called calling hear heard show see view open close delete
+        remove put add mark note did does had were are say said saying feel feeling doing last time
+        recap again right quickly once daily weekly noon night tonight midnight o clock weekend month
+        minute minutes hour hours later back up already should must might my dear wants need allow
+        agreed agree agrees what how where why this i ve just am pm next app
+        january february march july august september october november december
+        first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth
+        one two three four five six seven eight nine ten eleven twelve half quarter past
+        batao bolo bol lagao lagana milao fone kholo khol dikhao hatao puchho pucho puchna yaad dilana
+        dilao dena pichli pichle baar kya kaise kaisi kaha bola boli zara haan saath hamari hamare
+
+        बता बताओ बताना बोल बोलो कहो कहा कह कहना बोली बोला बोले कैसे कैसी कैसा थीं रही याद दिला
+        दिलाना दिलाओ देना दे लगाओ लगाना लगा मिलाओ मिला मिलाना खोलो खोल दिखाओ दिखा हटाओ हटा मिटाओ
+        मिटा डिलीट पूछो पूछना पूछ लो लिख लिखो पिछली पिछले बार प्लीज़ प्लीज कृपया ज़रा जरा हाँ हां ठीक
+        बजे सवा साढ़े पौने साथ हर इस चाहिए चाहता चाहती हुई गया गए ली लिया अपनी अपने राज़ी तैयार अलविदा
+        तीन चार पाँच पांच छह छः सात आठ नौ दस ग्यारह बारह
+
+        ফোন কল করো কর করে করা করতে করি দাও দিও দেব লাগাও খোলো খোল দেখাও মুছে মোছো সরিয়ে জিজ্ঞেস বলো
+        বলেছে বলেছিল বলেছিলেন বললেন বলল বলেছেন কী কি কেমন ছিল ছিলেন আছেন গতবার আগেরবার শেষবার হ্যাঁ
+        রাজি সঙ্গে সাথে আজকে কালকে এখন এখনই একটু প্লিজ রোজ প্রতি সকাল সন্ধ্যা সন্ধে বিকেল দুপুর রাত
+
+        போன் ஃபோன் பண்ணு பண்ணுங்க பண்ணி பண்ணணும் பண்ணனும் செய் பேசு பேசணும் பேசனும் பேசிட்டேன்
+        பேசினேன் திற காட்டு நீக்கு என்ன சொன்னாங்க சொன்னார் சொன்னா சொல்லிட்டாங்க சரின்னு எப்படி இருந்தாங்க
+        இருக்காங்க போன தடவை கடைசியா ப்ளீஸ் கொஞ்சம் இப்போ இப்ப உடனே மணி மணிக்கு தினமும் ஞாபகப்படுத்து
+        எங்க எங்கள் திங்கட்கிழமை செவ்வாய்க்கிழமை புதன்கிழமை வியாழக்கிழமை வெள்ளிக்கிழமை சனிக்கிழமை
+        ஞாயிற்றுக்கிழமை சனி ஞாயிறு
+
+        ఫోన్ చెయ్ చేయి చేయండి చేయాలి చేయమని చేసి మాట్లాడాలి మాట్లాడాను తెరువు చూపించు తీసేయ్ ఏం ఏమి
+        చెప్పింది చెప్పారు చెప్పాడు ఎలా ఉంది ఉన్నారు ఉన్నాడు సరే ఒప్పుకుంది గతసారి పోయినసారి ఇప్పుడు గంటలకు
+        గంటకు ప్లీజ్ కొంచెం ఒకసారి ప్రతి సోమవారం మంగళవారం బుధవారం గురువారం శుక్రవారం శనివారం ఆదివారం
+
+        ಫೋನ್ ಕರೆ ಮಾಡು ಮಾಡಿ ಮಾಡಬೇಕು ಜೊತೆ ಹತ್ತಿರ ಮಾತಾಡಬೇಕು ಮಾತಾಡಿದೆ ತೆರೆ ತೋರಿಸು ತೆಗೆ ಏನು ಹೇಳಿದರು
+        ಹೇಳಿದ್ದರು ಅಂದರು ಹೇಗೆ ಇದ್ದರು ಸರಿ ಒಪ್ಪಿದ್ದಾರೆ ಬಾರಿ ಸಲ ಈಗ ಗಂಟೆಗೆ ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಪ್ರತಿ ಸೋಮವಾರ ಮಂಗಳವಾರ
+        ಬುಧವಾರ ಗುರುವಾರ ಶುಕ್ರವಾರ ಶನಿವಾರ ಭಾನುವಾರ ರವಿವಾರ
+
+        ഫോൺ വിളിക്കൂ വിളിക്കണം വിളിക്കാൻ വിളിക്ക് ചെയ്യൂ ചെയ്യണം സംസാരിക്കണം സംസാരിച്ചു തുറക്കൂ കാണിക്കൂ
+        നീക്കൂ എന്താണ് എന്ത് പറഞ്ഞത് പറഞ്ഞു എങ്ങനെ സമ്മതിച്ചു തവണ ഇപ്പോൾ ഇപ്പൊ മണിക്ക് ദയവായി ഒന്ന്
+        തിങ്കളാഴ്ച ചൊവ്വാഴ്ച ബുധനാഴ്ച വ്യാഴാഴ്ച വെള്ളിയാഴ്ച ശനിയാഴ്ച ഞായറാഴ്ച
+
+        करा करायचा करायची करायचं लाव लावा उघड दाखव काढून काय म्हणाली म्हणाले म्हणाला कशी कसे कसा होती
+        होते होता बोलणं झालं बोलले बोलायचं मागच्या वेळी वाजता आत्ता आता सोबत बरोबर आठवण दर
+
+        ફોન કૉલ કોલ કર કરો કરવો કરવાનું લગાવ લગાવો ખોલ ખોલો બતાવ બતાવો કાઢી શું કહ્યું કેમ કેવી કેવું કેવા
+        હતા હતી હતું હા સાથે વખતે હમણાં અત્યારે વાગ્યે જરા મહેરબાની યાદ દર રોજ કાલ આજ સાંજ સવાર
+
+        ਫ਼ੋਨ ਫੋਨ ਕਾਲ ਕਰੋ ਕਰਨਾ ਲਾਓ ਲਗਾਓ ਨਾਲ ਖੋਲ੍ਹੋ ਵਿਖਾਓ ਦਿਖਾਓ ਹਟਾ ਕੀ ਕਿਹਾ ਕਿਵੇਂ ਸੀ ਸਨ ਹਾਂ ਵਾਰ ਵਜੇ ਹੁਣੇ
+        ਹੁਣ ਜ਼ਰਾ ਯਾਦ ਕਿਰਪਾ ਹਰ ਰੋਜ਼
+
+        ଫୋନ୍ ଫୋନ କଲ୍ କଲ କର କରନ୍ତୁ କରିବା କରିବାକୁ ସହ ସହିତ ସଙ୍ଗେ ଖୋଲ ଖୋଲନ୍ତୁ ଦେଖାଅ ହଟାଇଦିଅ ଲଗାଅ କ କହିଲେ
+        କହିଥିଲେ କହିଛନ୍ତି କେମିତି ଥିଲେ ହଁ ଥର ଏବେ ଟିକେ ଦୟାକରି ପ୍ରତି ସନ୍ଧ୍ୟା ସକାଳ
+        """.split()
+    )
+) - _NOT_BESIDE
+_BESIDE = {unicodedata.normalize("NFC", one) for one in _BESIDE}
+# Only after a name: "ask Papa about it", "call Papa and ask". Before one, it is about someone else,
+# or there is a second person.
+_AFTER = _PLAIN_ALONE | set("about and that if aur और আর এবং மற்றும் மேலும் అండ్ మరియు ಮತ್ತು".split())
+_AFTER |= set("പിന്നെ ആണി आणि અને ਤੇ ਅਤੇ ଆଉ".split())
+_NEVER_BEFORE = _AFTER - set("ji".split())
+_HOUR = re.compile(r"\d+|.{1,6}(?:টায়|টার|ଟାରେ)$")
+
+# "O'clock", "remember" and "app" sound a little like Mammi and Papa. They are only taken for a name
+# if someone's name is just that: "மணிக்கு" is also "to Mani".
+_OTHER_WORDS = {
+    unicodedata.normalize("NFC", one) for one in "app মনে পাঠিয়ে ମନେ மணி மணிக்கு മണി മണിക്ക്".split()
+}
+
+# "In the evening" is fine after a name, "in law" and "from the office" say which one it is.
+_WHERE = set("in on at from by with near to".split())
+_ARTICLES = set("the a an my".split())
+
+# --- the sentence
+
+_TOKEN = re.compile(r"\d+|[^\W\d_](?:[^\W\d_]|[\u0300-\u036f\u0900-\u0d7f\u200c\u200d])*|[.!?।…]")
+
+
+def _tokens(text: str) -> list[str]:
+    """Without full stops: in "Dr. Ravi" there is no new sentence."""
+    return [one for one in _TOKEN.findall(unicodedata.normalize("NFC", text)) if one != "."]
+
+
+def _names_alone(person: Person) -> list[str]:
+    """Each word of their name that names them by itself."""
+    return [one for one in _tokens(person.name) if len(one) > 1 and said_as(one) not in _TITLES]
+
+
+@dataclass(frozen=True)
+class _Found:
+    first: int
+    last: int
+    ending: str
+
+
+def _named(words: Sequence[str], person: Person) -> list[_Found]:
+    """Where they are named, by the very sound of their name, or as "Papa"."""
+    whole = [_read(one) for one in _tokens(person.name) if one[0].isalpha()]
+    alone = [_read(one) for one in _names_alone(person)]
+    known_as = {person.relation, _relation(person.name)} - {None, ""}
+    found, at = [], 0
+    while at < len(words):
+        last = at + len(whole) - 1
+        if len(whole) > 1 and last < len(words):
+            before = zip(whole[:-1], words[at:last], strict=True)
+            if all(_same(name, _read(word)) for name, word in before):
+                stem = next((x for x in _stems(words[last]) if _same(whole[-1], x.word)), None)
+                if stem:
+                    found.append(_Found(at, last, stem.ending))
+                    at = last + 1
+                    continue
+        for stem in _stems(words[at]):
+            if any(_same(one, stem.word) for one in alone) or _relation(stem.text) in known_as:
+                found.append(_Found(at, at, stem.ending))
+                break
+        at += 1
+    return found
+
+
+def leave_out(text: str, people: Sequence[Person]) -> str:
+    """Without the everyday words that would be taken for a name, unless someone has that name."""
+    text = unicodedata.normalize("NFC", text)
+    for word in _OTHER_WORDS & {one.casefold() for one in _tokens(text)}:
+        if not any(_named([word], person) for person in people):
+            text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", "…", text, flags=re.IGNORECASE)
+    return text
+
+
+def _is_everyday(word: str) -> bool:
+    """Or the end of the sentence, or a number."""
+    if not word or not word[0].isalnum():
+        return True
+    return word in _BESIDE or bool(_HOUR.fullmatch(word)) or _is_weekday(word)
+
+
+def _is_clean(words: Sequence[str], found: _Found) -> bool:
+    before = words[found.first - 1].casefold() if found.first else ""
+    if before in _NEVER_BEFORE | _WHOSE_ALONE or not _is_everyday(before):
+        return False  # "कल मम्मी" is fine, "रोहन की मम्मी" isn't
+    after = [one.casefold() for one in words[found.last + 1 : found.last + 6]]
+    if after and after[0] in _JI and not found.ending:
+        after = after[1:]
+    after += [""] * 4
+    if found.ending == "whose":
+        return after[0] in _WITH
+    if found.ending == "plain":
+        return after[0] not in _PLAIN_ALONE | _WHOSE_ALONE
+    if after[0] in _PLAIN_ALONE:
+        return True
+    if after[0] in _WHOSE_ALONE:
+        return after[1] in _WITH
+    if after[0] in _WHERE:
+        return _is_everyday(next(one for one in after[1:] if one not in _ARTICLES))
+    return after[0] in _AFTER | _WITH or _is_everyday(after[0])
+
+
+def is_clearly(person: Person, text: str) -> bool:
+    """The text names them, and each time beyond doubt."""
+    words = _tokens(text)
+    found = _named(words, person)
+    return bool(found) and all(_is_clean(words, one) for one in found)

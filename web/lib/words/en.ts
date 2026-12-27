@@ -1227,6 +1227,33 @@ export const en = {
     get: "Get the Android app",
     allow: "Android asks you to allow installs from the browser. It isn’t in the Play Store.",
   },
+  /** Telling the elephant on Today what to do. `say…` are things one can say. */
+  tell: {
+    open: "Tell me what to do",
+    title: "What shall I do?",
+    you: "You can say",
+    sayCall: "Call Mammi",
+    sayRemind: "Remind me to call Nani on Sunday evening",
+    sayLast: "What did Papa say last time?",
+    saySuggest: "Who should I call today?",
+    sayTalked: "I talked to Papa today",
+    sayNotToday: "Not today",
+    sayOpen: "Open the calendar",
+    call: (name: string) => `Call ${name}?`,
+    yesCall: "Yes, call",
+    notToday: (name: string) => `Not ${name} today?`,
+    missed: "I didn’t get that",
+    one: "One thing at a time, please",
+    unknown: (word: string) => `“${word}” isn’t in your circles`,
+    here: "You can do that here",
+    notHere: "I can’t do that here",
+    noRecap: "No recap yet",
+    danger: "It sounds like someone is in danger",
+    inDanger: "If someone is in danger, call 112",
+    noted: "Noted.",
+    tour: "Show me around",
+    again: "Say something else",
+  },
 
   /** The words of chats with the AI, once the user keeps them. */
   kept: {
