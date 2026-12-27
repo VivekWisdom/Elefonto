@@ -47,6 +47,8 @@ class User:
     voice_reports: int = 0  # how often someone said that the voice was copied without permission
     voice_reported_at: str | None = None
     network: str | None = None  # where a visitor opened it: `limits.network_of`, never an address
+    speaks_as: str | None = None  # "man" or "woman", for messages in their voice. None: not said
+    phone_access: bool = False  # the owner of the app lets this account use the phone line
 
     @property
     def is_visitor(self) -> bool:
@@ -94,6 +96,8 @@ def _user(row: dict) -> User:
         row["voice_reports"],
         row["voice_reported_at"],
         row["network"],
+        row["speaks_as"],
+        row["phone_access"],
     )
 
 
@@ -134,7 +138,7 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
 
 USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
-    "voice_reports,voice_reported_at,network,voices(*)"
+    "voice_reports,voice_reported_at,network,speaks_as,phone_access,voices(*)"
 )
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
 

@@ -31,6 +31,11 @@ PARENTS = {
     ("circle_people", "circles"): ("circle_id", "id"),
     ("circle_people", "people"): ("person_id", "id"),
     ("week_plans", "circles"): ("circle_id", "id"),
+    ("line_calls", "users"): ("user_id", "id"),
+    ("line_calls", "people"): ("person_id", "id"),
+    ("asks", "people"): ("person_id", "id"),
+    ("asks", "calls"): ("call_id", "id"),
+    ("feedback", "users"): ("user_id", "id"),
 }
 
 DEFAULTS = {
@@ -43,6 +48,10 @@ DEFAULTS = {
         "is_owner": False,
         "auth_user_id": None,
         "network": None,
+        "email": None,
+        "full_name": None,
+        "speaks_as": None,
+        "phone_access": False,
         "voice_reports": 0,
         "voice_reported_at": None,
         "ring_hours": None,
@@ -98,6 +107,16 @@ DEFAULTS = {
         "created_at": now(),
     },
     "moments": lambda: {"created_at": now(), "for_jumbo": None, "told_at": None},
+    "circles": lambda: {"callers": [], "busy": [], "created_at": now()},
+    "line_calls": lambda: {
+        "id": str(uuid4()),
+        "started_at": now(),
+        "join_pressed_at": None,
+        "told_agent_at": None,
+        "ended_at": None,
+    },
+    "asks": lambda: {"texts": {}, "created_at": now(), "used_at": None},
+    "feedback": lambda: {"version": "", "created_at": now()},
 }
 
 
