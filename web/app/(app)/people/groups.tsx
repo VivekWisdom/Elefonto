@@ -33,7 +33,7 @@ export function Groups() {
 
 function Group({ circle }: { circle: Circle }) {
   const words = useWords();
-  const { data } = useLoad<{ in_use: Plan | null }>(`/api/circles/${circle.id}/plan`);
+  const { data, failed } = useLoad<{ in_use: Plan | null }>(`/api/circles/${circle.id}/plan`);
   const week = data && thisWeek(data.in_use, words);
   return (
     <Link
@@ -44,6 +44,7 @@ function Group({ circle }: { circle: Circle }) {
         <span className="min-w-0 text-xl font-semibold wrap-anywhere">{circle.name}</span>
         <span className={`${hint} shrink-0`}>{kindName(circle.kind, words)}</span>
       </span>
+      {failed && <span className="text-lg text-danger">{words.loadFailed}</span>}
       {typeof week === "string" ? (
         <span className={hint}>{week}</span>
       ) : (

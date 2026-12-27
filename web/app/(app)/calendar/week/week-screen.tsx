@@ -1,20 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
 import { useLoad } from "@/lib/api";
+import { WEEK, weekOfGroup } from "@/lib/circles";
 import type { Person } from "@/lib/people";
 import { hint, quiet, secondary, title } from "@/lib/ui";
-import type { Circle } from "@/lib/week";
+import { type Circle, someoneIsSkipped } from "@/lib/week";
 import { CircleForm } from "./circle-form";
 import { CirclePlan } from "./circle-plan";
 
 /** Who shares the calls out, and their week. The app contacts nobody in it. */
 export function WeekScreen({ open }: { open: number | "new" | null }) {
   const words = useWords();
+  const router = useRouter();
   const t = words.family;
   const { data: circles, failed, reload } = useLoad<Circle[]>("/api/circles");
   const { data: people, failed: noPeople, reload: again } = useLoad<Person[]>("/api/people");
@@ -42,9 +45,10 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
   const only = circles.filter((one) => one.id === open);
   const shown = only.length ? only : circles;
 
-  function done() {
+  /** The address says "new" until then, and loading it again would open an empty form. */
+  function close(made?: number) {
     setEditing(null);
-    reload();
+    if (open === "new") router.replace(made ? weekOfGroup(made) : WEEK);
   }
 
   return (
@@ -61,8 +65,11 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
           key={editing}
           circle={edited}
           people={adults}
-          onDone={done}
-          onCancel={circles.length ? () => setEditing(null) : undefined}
+          onDone={(made) => {
+            close(made);
+            reload();
+          }}
+          onCancel={circles.length ? () => close() : undefined}
         />
       ) : (
         <>
@@ -71,6 +78,7 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
               key={circle.id}
               circle={circle}
               people={adults}
+              skips={someoneIsSkipped(circle, people)}
               onEdit={() => setEditing(circle.id)}
             />
           ))}

@@ -1,5 +1,6 @@
+import type { Person } from "./people.ts";
 import type { Usual } from "./times.ts";
-import { clockText, dateText } from "./times.ts";
+import { clockText, dateText, NO_TIMES, problemWith } from "./times.ts";
 import type { Words } from "./words";
 
 export type Caller = { key?: string; name: string; timezone: string; free: Usual };
@@ -71,6 +72,31 @@ export function problemWithBusy(busy: Usual, { times: t }: Words) {
   if (busy.some(({ days }) => !days.length)) return t.noDays;
   if (busy.some(({ from, to }) => !from || !to)) return t.noClock;
   return busy.some(({ from, to }) => from === to) ? t.wrongOrder : null;
+}
+
+/** The first time to put right in a circle, and whose it is, so that the form can show it. */
+export function problemInCircle(
+  { busy, free, callers }: Pick<Circle, "busy" | "free" | "callers">,
+  words: Words,
+) {
+  const inFree = (usual: Usual) => problemWith({ ...NO_TIMES, usual }, words, true);
+  const found = [
+    { where: "busy", text: problemWithBusy(busy, words) },
+    { where: "mine", text: inFree(free) },
+    { where: "callers", text: inFree(callers.flatMap((one) => one.free)) },
+  ] as const;
+  for (const { where, text } of found) if (text) return { where, text };
+  return null;
+}
+
+/** Whether a plan passes over someone, because they are under 18 or haven't said yes to calls. */
+export function someoneIsSkipped({ kind, people: chosen }: Circle, people: Person[]) {
+  return people.some(
+    (one) =>
+      (kind === "family" ? !one.is_practice : chosen.includes(one.id)) &&
+      !one.stopped &&
+      !(one.is_adult && one.consent_at),
+  );
 }
 
 /** The user's first call to each person: only there a question made from a recap may show. By the

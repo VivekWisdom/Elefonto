@@ -97,13 +97,13 @@ export function Name({ me, reload, next }: StepProps) {
           {busy ? words.oneMoment : t.hear}
         </button>
         {me.can_send_messages && <SpeaksOf folded value={speaksAs} onChange={setSpeaksAs} />}
+      </div>
+      <Foot>
         {error && (
           <p role="alert" className="text-xl text-danger">
             {error}
           </p>
         )}
-      </div>
-      <Foot>
         <button type="submit" disabled={busy || !name.trim()} className={primary}>
           {words.next}
         </button>

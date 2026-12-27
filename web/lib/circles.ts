@@ -24,6 +24,7 @@ export function thisWeek(plan: Plan | null, words: Words): Turn[] | string {
   return plan.lines.length ? plan.lines.map((line) => turn(line, words)) : words.family.noCalls;
 }
 
+export const WEEK = "/calendar/week";
 /** Where a card goes: the week of that group alone. */
-export const weekOfGroup = (id: number) => `/calendar/week?group=${id}`;
-export const NEW_GROUP = "/calendar/week?group=new";
+export const weekOfGroup = (id: number) => `${WEEK}?group=${id}`;
+export const NEW_GROUP = `${WEEK}?group=new`;

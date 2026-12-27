@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
+import { Chevron } from "@/components/chevron";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
@@ -479,6 +480,9 @@ export function RingScreen({
           <KeepMoment key={`keep-${call.id}`} person={person} />
         )}
 
+      {!call && !cannot && !person.is_practice && person.suits_now === null && (
+        <p className="text-xl">{t.timesUnknown}</p>
+      )}
       {/* In setup it was chosen on the page before. */}
       {(call ? ended : !inSetup) && person.is_practice && !person.stopped && me && (
         <PracticeLanguage practice={practice} offered={me.call_languages} disabled={busy} />
@@ -488,17 +492,20 @@ export function RingScreen({
       {!call && !cannot && !confirming && me && (
         <div>
           {!style && (
-            <Fold title={t.howToOpen}>
-              <p className="text-xl">
-                <Marked text={t.aiVoice}>
-                  {(record) => (
-                    <Link href="/voice" className="font-semibold underline underline-offset-4">
-                      {record}
-                    </Link>
-                  )}
-                </Marked>
-              </p>
-            </Fold>
+            <Link
+              href="/voice"
+              className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-xl font-semibold">{t.howToOpen}</span>
+                <span className={`block ${hint}`}>
+                  <Marked text={t.aiVoice}>{(record) => record}</Marked>
+                </span>
+              </span>
+              <span className="text-muted">
+                <Chevron />
+              </span>
+            </Link>
           )}
           {opening && (
             <Fold

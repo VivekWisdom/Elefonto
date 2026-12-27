@@ -79,6 +79,11 @@ function Form({
       {saveText ?? words.save}
     </button>
   );
+  const problem = state === "failed" && (
+    <p role="alert" className="text-xl text-danger">
+      {words.didntSave}
+    </p>
+  );
   const help = <Help start={start.help_in_quiet} />;
 
   return (
@@ -100,24 +105,24 @@ function Form({
                 </li>
               ))}
             </ul>
-            <Fold title={words.calendar.change}>{days}</Fold>
+            {/* Before the days, because it is on unless they switch it off: they read it before Next. */}
             {help}
-            <Foot>{submit}</Foot>
+            <Fold title={words.calendar.change}>{days}</Fold>
+            <Foot>
+              {problem}
+              {submit}
+            </Foot>
           </>
         ) : (
           <>
             {days}
             {submit}
+            {problem}
           </>
         )}
         <p role="status" className="text-lg font-semibold empty:hidden">
           {state === "saved" && t.saved}
         </p>
-        {state === "failed" && (
-          <p role="alert" className="text-xl text-danger">
-            {words.didntSave}
-          </p>
-        )}
       </form>
       {!inSetup && help}
     </div>

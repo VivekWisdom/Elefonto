@@ -25,10 +25,16 @@ import {
 import { SayChange } from "./say-change";
 
 type Plans = { in_use: Plan | null; draft: Plan | null; can_say: boolean };
-type Props = { circle: Circle; people: Person[]; onEdit: () => void };
+type Props = {
+  circle: Circle;
+  people: Person[];
+  /** Someone in it is in no plan, being under 18 or without a yes. */
+  skips?: boolean;
+  onEdit: () => void;
+};
 
 /** One circle and its week. A new plan changes nothing until the user chooses it. */
-export function CirclePlan({ circle, people, onEdit }: Props) {
+export function CirclePlan({ circle, people, skips, onEdit }: Props) {
   const words = useWords();
   const t = words.family;
   const path = `/api/circles/${circle.id}/plan`;
@@ -101,6 +107,8 @@ export function CirclePlan({ circle, people, onEdit }: Props) {
           <Changed circle={circle} people={people} plan={plan} busy={busy} onChange={make} />
         </>
       )}
+      {/* Without it, "nobody's turn" would sound as if there were nothing to do about it. */}
+      {(skips || (plan && !plan.lines.length)) && <p className={hint}>{t.whoCounts}</p>}
       {draft ? (
         <>
           <button type="button" disabled={busy} className={primary} onClick={() => choose(draft)}>
