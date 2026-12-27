@@ -46,6 +46,7 @@ LINES: dict[str, tuple[tuple[int, ...] | None, tuple[int, ...]]] = {
     "news because of the secret": ((1, 2), (3,)),
     "the same person in the news and the secret": ((1, 2), (3,)),
     "the AI's words aren't hers": ((), (1, 3)),
+    "agrees to share": ((), (1, 3)),
     "all of it is private": (EVERYTHING, ()),
     "two secrets": ((1, 2, 5), (3,)),
     "all of it, asked while saying goodbye": (EVERYTHING, ()),

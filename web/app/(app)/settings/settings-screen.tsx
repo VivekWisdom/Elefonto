@@ -6,6 +6,7 @@ import { Chevron } from "@/components/chevron";
 import { DeleteEverything } from "@/components/delete-everything";
 import { Fold } from "@/components/fold";
 import { KeepSpace } from "@/components/keep-space";
+import { KeepWords } from "@/components/keep-words";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { NotificationSettings } from "@/components/notifications";
@@ -39,6 +40,8 @@ export function SettingsScreen() {
       {me.notify_key && <NotificationSettings publicKey={me.notify_key} />}
 
       <OwnHoursSettings />
+
+      {me.can_keep_words && <KeepWords />}
 
       <PhoneLine />
 

@@ -18,6 +18,7 @@ const YOU: string[] = [
   "Ask each person before you add them. Tell them that an AI speaks first, and note a yes only if they gave it. For someone under 18, a parent or guardian has to say yes too.",
   "Respect a no. If someone says “stop calling me”, the app won’t call them again. Don’t get around that by adding them a second time.",
   "Copy only your own voice. Never play or imitate someone else’s.",
+  "If you keep the words of your chats, they are for you. Share what someone said only if they agree.",
   "Photograph only letters that you may share, and nothing medical or from a bank.",
   "Use it for your own family and friends. Not for selling, campaigns, collecting money, checking on someone in secret, scaring anyone or pretending to be someone else.",
   "Don’t try to get around the daily limits, or to break or overload the app.",

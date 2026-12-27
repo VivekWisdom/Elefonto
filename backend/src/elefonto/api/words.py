@@ -29,6 +29,7 @@ from .who import MyAccount, MyPerson
 
 LOOKED_THROUGH = 500  # chats, for one search
 FOUND = 50
+PROOFS = 1400  # characters: twenty of them
 
 
 def only_if_on() -> None:
@@ -78,7 +79,9 @@ class TheirView(BaseModel):
 
 
 class Proof(BaseModel):
-    proof: Annotated[str, Field(max_length=100)]
+    """One, or all that a browser has, with commas: it may have a link from several users."""
+
+    proof: Annotated[str, Field(max_length=PROOFS)]
 
 
 def _lines(lines: tuple[Line, ...] | list[Line]) -> list[LineView]:
@@ -196,12 +199,12 @@ async def _fits(person_id: int, proof: str) -> bool:
     if them is None or not them.words_refused_at:
         return False
     made = kept_words.refusal_proof(person_id, them.words_refused_at)
-    return hmac.compare_digest(made.encode(), proof.encode())
+    return any(hmac.compare_digest(made.encode(), one.encode()) for one in proof.split(","))
 
 
 @router.get("/calls/{call_id}/words")
 async def what_happens(
-    on: ByLink, x_words_proof: Annotated[str, Header(max_length=100)] = ""
+    on: ByLink, x_words_proof: Annotated[str, Header(max_length=PROOFS)] = ""
 ) -> TheirView:
     """After a no, the page looks as if the user had never switched it on. Only the browser that has
     the proof is told, or the user could find out here, and take the no back."""
@@ -237,7 +240,7 @@ async def delete_theirs(on: ByLink) -> None:
 
 @router.get("/direct/{call_id}/words")
 async def what_happens_there(
-    on: ByAccount, x_words_proof: Annotated[str, Header(max_length=100)] = ""
+    on: ByAccount, x_words_proof: Annotated[str, Header(max_length=PROOFS)] = ""
 ) -> TheirView:
     return await what_happens(on, x_words_proof)
 

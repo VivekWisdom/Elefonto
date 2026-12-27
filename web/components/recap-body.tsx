@@ -3,6 +3,7 @@ import { langOf } from "@/lib/languages";
 import { clockIn, dateIn, dateText, ownZone } from "@/lib/times";
 import type { Words } from "@/lib/words";
 import { useWords } from "./screens";
+import { WhatWasSaid } from "./what-was-said";
 
 export type Mood = "bright" | "okay" | "low" | "not_sure";
 
@@ -17,6 +18,8 @@ export type Recap = {
   suggested_at: string | null;
   trend: Mood[];
   call_today: boolean;
+  /** What was said was written down. When it wasn't, nothing says so. */
+  has_words: boolean;
 };
 
 function when(iso: string, t: Words) {
@@ -34,9 +37,11 @@ type Props = {
   person: string;
   /** An older recap, where a time to call no longer means anything. */
   past?: boolean;
+  /** To open what was said. Only with `has_words`. */
+  callId?: string;
 };
 
-export function RecapBody({ recap, person, past }: Props) {
+export function RecapBody({ recap, person, past, callId }: Props) {
   const t = useWords();
   const messages = recap.notes.filter((note) => note.kind === "message");
   // The mood already shows these as its reason.
@@ -107,6 +112,7 @@ export function RecapBody({ recap, person, past }: Props) {
           <p className="text-xl">{when(recap.suggested_at, t)}</p>
         </section>
       )}
+      {recap.has_words && callId && <WhatWasSaid callId={callId} person={person} />}
     </div>
   );
 }

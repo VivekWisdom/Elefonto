@@ -13,6 +13,7 @@ import { type Mood, type Recap, RecapBody } from "@/components/recap-body";
 import { Loading } from "@/components/loading";
 import { Moments } from "@/components/moments";
 import { useWords } from "@/components/screens";
+import { SearchWords } from "@/components/search-words";
 import { Thread } from "@/components/thread";
 import { VoiceMessage } from "@/components/voice-message";
 import { ApiError, api, useLoad } from "@/lib/api";
@@ -177,7 +178,7 @@ export function PersonScreen({ id }: { id: string }) {
             {day(newest.created_at)}
             {marks(newest)}
           </h2>
-          <RecapBody recap={newest} person={person.name} past />
+          <RecapBody recap={newest} person={person.name} past callId={newest.id} />
         </section>
       )}
 
@@ -215,6 +216,8 @@ export function PersonScreen({ id }: { id: string }) {
         <Fold title={words.moment.title}>
           <Moments person={person} onChange={() => setChanges((now) => now + 1)} />
         </Fold>
+
+        {person.recaps.some((recap) => recap.has_words) && <SearchWords person={person} />}
 
         {(older.length > 0 || stories.length > 0 || person.trend.length > 0) && (
           <Fold title={t.chats}>
@@ -254,7 +257,7 @@ export function PersonScreen({ id }: { id: string }) {
                       {marks(recap)}
                     </summary>
                     <div className="pt-3 pb-2">
-                      <RecapBody recap={recap} person={person.name} past />
+                      <RecapBody recap={recap} person={person.name} past callId={recap.id} />
                     </div>
                   </details>
                 ))}

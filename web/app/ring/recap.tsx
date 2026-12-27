@@ -5,7 +5,7 @@ import { type Recap, RecapBody } from "@/components/recap-body";
 import { useWords } from "@/components/screens";
 
 const POLL_MS = 1000;
-const GIVE_UP_MS = 60_000;
+const GIVE_UP_MS = 90_000;
 type Props = { callId: string; hostKey: string; person: string };
 
 /** What the user is told after the companion's chat. */
@@ -48,5 +48,5 @@ export function RecapView({ callId, hostKey, person }: Props) {
   }
   if (!recap) return <p className="text-xl text-muted">{t.recapWriting}</p>;
 
-  return <RecapBody recap={recap} person={person} />;
+  return <RecapBody recap={recap} person={person} callId={callId} />;
 }

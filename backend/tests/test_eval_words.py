@@ -12,6 +12,7 @@ from elefonto.sarvam import prism, recap
 
 from .scripts import script
 
+script("eval_recap")  # the other one borrows from it
 evals = script("eval_words")
 CASE = {"name": "private in the middle", "talk": ["M: a", "P: news", "M: b", "P: secret", "M: ok"]}
 

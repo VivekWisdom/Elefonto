@@ -21,7 +21,7 @@ import { ownZone } from "@/lib/times";
 import { hint, primary, secondary, title } from "@/lib/ui";
 
 const KEPT = "connect"; // the code, while they are at Google
-type Found = { name: string; state: "open" | "own" | "already"; knows: boolean };
+type Found = { name: string; state: "open" | "own" | "already"; knows: boolean; writes: boolean };
 type Loaded = { code: string; found: Found | null; me: Me | null; people: Person[] };
 
 /** The code is after the # in the link. It stays in this tab, and goes once it has been used. */
@@ -87,6 +87,7 @@ export function ConnectScreen() {
           <header className="flex flex-col gap-3">
             <h1 className={title}>{t.wants(found.name)}</h1>
             <p className="text-xl">{t.means}</p>
+            {found.writes && <p className="text-xl">{words.kept.invite(found.name)}</p>}
           </header>
           {me?.signed_in ? (
             <Accept {...loaded} found={found} onAgreed={() => setAgreed(true)} />

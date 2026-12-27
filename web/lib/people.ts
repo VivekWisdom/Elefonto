@@ -99,6 +99,8 @@ export type Me = {
   sees_numbers: boolean;
   /** Messages in the user's own voice are switched on. */
   can_send_messages: boolean;
+  /** The words of chats can be written down for them, once they switch it on. */
+  can_keep_words: boolean;
   /** For this browser's notifications. Null: there are none. */
   notify_key: string | null;
 };

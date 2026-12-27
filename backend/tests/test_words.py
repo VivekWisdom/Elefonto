@@ -30,6 +30,7 @@ from elefonto.worker import agent
 from elefonto.worker import words as at_work
 
 from .test_direct import rows_of, rung
+from .world import invite
 
 SECRET = "Loan instalments worry me."
 NEWS = "Tomorrow I make mango pickle with Kavita."
@@ -708,7 +709,7 @@ def test_the_page_of_the_call_says_it_and_takes_a_no(home, finish):
     assert them.get(path).json() == nothing
     assert home.user.post(f"{path}/allow", json={"proof": "0" * 64}).status_code == 403
     assert them.get(path, headers={"X-Words-Proof": proof}).json() == nothing | {"refused": True}
-    assert them.post(f"{path}/allow", json={"proof": proof}).status_code == 204
+    assert them.post(f"{path}/allow", json={"proof": f"{'0' * 64},{proof}"}).status_code == 204
     assert them.get(path).json()["writes_for"] == "Rohan"
     assert them.get(path, headers={"X-Words-Proof": proof}).json()["refused"] is False
 
@@ -803,3 +804,13 @@ def test_every_period_has_an_end_or_says_that_it_has_none():
     made = datetime(2026, 1, 1, tzinfo=UTC)
     found = [kept_words.delete_at(keep, made) for keep in Keep]
     assert found == [made + timedelta(days=30), made + timedelta(days=365), None]
+
+
+@pytest.mark.parametrize("keeps", [True, False])
+def test_an_invitation_says_it_only_when_it_is_so(world, on, keeps):
+    one, other = world.account("Meera"), world.account("Tara")
+    one.put("/api/words", json={"keep": "year" if keeps else None})
+    code = invite(one, world.person(one, "Didi", timezone="Asia/Kolkata"))
+    for looking in (other, world.browser()):
+        found = looking.post("/api/connect/look", json={"code": code}).json()
+        assert found["writes"] is keeps

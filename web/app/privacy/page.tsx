@@ -32,6 +32,14 @@ const KEPT: [string, string][] = [
     "Short notes, a mood with its reason, a question to ask next and a time to call. Some notes are only for the AI, such as a subject they’d rather avoid, and you don’t see those.",
   ],
   [
+    "The words of your chats with the AI, only if you want them",
+    "Off until you sign in and switch it on in Settings. Then what someone says to the AI, and what the AI answers, is kept as text: on a call you make, on a practice call, and when the AI answers for you in the app. Never the sound, never a call between two people, never a call that is translated, never with someone under 18, and nothing from a call with a stop request or an emergency. They are told before the chat and can say no. AI models look at every line first. What they ask to keep private is left out, and so is any line the models are unsure of. You choose 30 days, a year, or until you delete it. The text is locked with a key of your own. The app holds that key, because it has to open the text for you, so we don’t say that only you could read it. Our team doesn’t. After that no AI reads it: not on a later call, not for a question and not for This month. You can search it, download it and delete it.",
+  ],
+  [
+    "If someone says no to that",
+    "That they said no, when they did, and when they last had their words deleted. You aren’t told.",
+  ],
+  [
     "Questions made from your recaps",
     "Off for now. If they’re switched on: questions for you to ask someone, in the languages you read them in, and when you used one. Sarvam’s model writes them from up to eight notes in your recaps, from what you let the AI bring up, and from what the person is to you. Your names are taken out first. Nobody sees the questions but you.",
   ],
@@ -109,11 +117,22 @@ const KEPT: [string, string][] = [
   ],
 ];
 
+/** Each is true to the code, and to what is said in full below. */
+const PROMISES: [string, string][] = [
+  ["Never the sound.", "This app doesn’t record calls."],
+  [
+    "You choose.",
+    "What is said to the AI is written down only if you switch that on. For 30 days, a year, or until you delete it.",
+  ],
+  ["Locked with your own key.", "Our team doesn’t read it."],
+  ["Not for sale.", "We don’t sell what you say, and we don’t train AI on it."],
+];
+
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call to a phone number that the AI answers: Sarvam records it and keeps it for a day, and says so at the start. The app never fetches that recording.",
-  "Transcripts. The words stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are dropped in the same way.",
+  "The words of a call, unless you switched that on for your chats with the AI. Otherwise they stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are always dropped in the same way.",
   "What you say to each other. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the phone number would be different, as described above. That is off for now.",
-  "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note is left out.",
+  "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
   "Where you are. If you are new here and your browser asks for none of our Indian languages, the state that your internet address points to is used to suggest a language, each time the front page needs to know. It’s never kept or logged.",
@@ -124,7 +143,7 @@ const NEVER: string[] = [
 const HANDLERS: [string, string, string][] = [
   [
     "Sarvam",
-    "Its AI models hear the call, speak, chat, write the notes, translate, write down what you dictate and read the letters you photograph, so it receives the sound, the words, the photos, the names and earlier notes. It may keep them with no end date, and the app can’t delete them there. An open model that it runs, DeepSeek, picks the lines for This month. It gets only lines you can already see. It also makes and holds the copy of your voice, and speaks a message in it if you approve one. The week plan is made without it. If it has a box where you say a change in your own words, an agent at Sarvam reads what you send there. We put labels such as P1 in place of the names in the group, and take out phone numbers and links first. A name we don’t know stays in, so leave out anything private. The agent also gets the days, who calls whom, and the changes so far, all with labels. We don’t keep the sentence, and we ask Sarvam to delete that conversation when you use or drop the plan, or in the daily clean-up once it’s a day old. If people can ring a phone number that the AI answers, Sarvam carries and holds those calls, so it knows the caller’s number too.",
+    "Its AI models hear the call, speak, chat, write the notes, look for what is private in the words you keep, translate, write down what you dictate and read the letters you photograph, so it receives the sound, the words, the photos, the names and earlier notes. It may keep them with no end date, and the app can’t delete them there. An open model that it runs, DeepSeek, picks the lines for This month. It gets only lines you can already see. It also makes and holds the copy of your voice, and speaks a message in it if you approve one. The week plan is made without it. If it has a box where you say a change in your own words, an agent at Sarvam reads what you send there. We put labels such as P1 in place of the names in the group, and take out phone numbers and links first. A name we don’t know stays in, so leave out anything private. The agent also gets the days, who calls whom, and the changes so far, all with labels. We don’t keep the sentence, and we ask Sarvam to delete that conversation when you use or drop the plan, or in the daily clean-up once it’s a day old. If people can ring a phone number that the AI answers, Sarvam carries and holds those calls, so it knows the caller’s number too.",
     "https://www.sarvam.ai/privacy-policy",
   ],
   [
@@ -177,8 +196,18 @@ export default function PrivacyPage() {
           What {app.name} keeps about you and the people you call, who else handles it, and how to
           delete it.
         </p>
+        <p className="text-2xl font-semibold">
+          What you tell the people you love belongs to the two of you. We built the app that way.
+        </p>
+        <ul className="flex flex-col gap-3">
+          {PROMISES.map(([promise, meaning]) => (
+            <li key={promise}>
+              <b className="font-semibold">{promise}</b> {meaning}
+            </li>
+          ))}
+        </ul>
         <p>
-          The most important first: the AI runs at Sarvam, an Indian company, and it may keep what is
+          The most important to know: the AI runs at Sarvam, an Indian company, and it may keep what is
           said to the AI with no end date. So leave out what must never be kept, such as health
           details, passwords and bank matters. If you’re only looking around, use made-up names. The
           app is for adults and isn’t an emergency service. What you agree to is in the{" "}
@@ -201,9 +230,19 @@ export default function PrivacyPage() {
           </li>
           <li>
             When you two talk, nobody listens, unless one of you asked the AI to translate. When you
-            talk to the AI, that person gets short notes and, if you’re an adult, how you seemed. No
-            recording and no transcript, except on the phone number that the AI answers, as described
-            below.
+            talk to the AI, that person gets short notes and, if you’re an adult, how you seemed.
+            Nothing is recorded, except on the phone number that the AI answers, as described below.
+          </li>
+          <li>
+            They may also have chosen to keep the words of your chats with the AI. Then the call’s
+            page says so before you talk, and so does the AI. Press “Don’t write it down”, or just
+            tell the AI. You can still talk. It counts for later calls too, until you change it on
+            that page, in the same browser. What you ask to keep private is left out anyway.
+          </li>
+          <li>
+            To delete the words that were written down, open the link of any call from them and press
+            “Delete what was written down”. All of it goes at once, not only that call. The phone app
+            doesn’t have these buttons yet.
           </li>
           <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to
@@ -217,9 +256,9 @@ export default function PrivacyPage() {
             doesn’t have that button yet.
           </li>
           <li>
-            To see, correct or delete what is kept about you, ask the person who added you. They see
-            most notes about you and can delete you with all of them. There is no page yet where you can do that
-            yourself.
+            To see, correct or delete anything else that is kept about you, ask the person who added
+            you. They see most notes about you and can delete you with all of them. There is no page
+            yet where you can do that yourself.
           </li>
         </ul>
       </Section>
@@ -285,11 +324,15 @@ export default function PrivacyPage() {
             your sign-in at Supabase. This browser forgets which language you chose.
           </li>
           <li>
+            <b className="font-semibold">The words of your chats:</b> in Settings, under “Keep the
+            words of chats”. When their time is up, the daily clean-up deletes them.
+          </li>
+          <li>
             <b className="font-semibold">One voice:</b> delete it in My voice.
           </li>
           <li>
             <b className="font-semibold">One person:</b> open them in People and delete them. Their
-            calls, moods, notes, reminders, what you kept about them and their paired phone go too.
+            calls, moods, notes, the words of your chats, reminders, what you kept about them and their paired phone go too.
           </li>
         </ul>
         <p>

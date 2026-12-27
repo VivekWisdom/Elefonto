@@ -19,7 +19,7 @@ from ..stores import words as saved
 
 logger = logging.getLogger("elefonto.words")
 
-SECONDS = 60  # LiveKit gives everything after a call five minutes, and the recap needs most of it
+SECONDS = 30  # the recap shows only afterwards, and the user's page may be waiting for it
 SAVE_TRIES = 3
 
 

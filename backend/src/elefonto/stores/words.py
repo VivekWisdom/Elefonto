@@ -48,6 +48,13 @@ async def setting(user_id: int) -> Setting:
     return store._pick(Setting, rows[0]) if rows else Setting()
 
 
+async def does(user: store.User) -> bool:
+    """Whether this user keeps the words of chats at all."""
+    if not kept_words.is_on() or not user.auth_user_id:
+        return False
+    return (await setting(user.id)).keep_words is not None
+
+
 async def choose(user_id: int, keep: Keep | None) -> None:
     """A shorter time counts for what is already saved too. See the migration."""
     await store._send("POST", "rpc/choose_words", json={"owner": user_id, "choice": keep})
