@@ -82,6 +82,15 @@ def test_i_and_my_are_never_a_relative(said):
     assert hide(said, known).text == said
 
 
+@pytest.mark.parametrize(
+    "said",
+    ["add it to the app", "মনে করিয়ে দিও", "পাঠিয়ে দাও", "ମନେ ପକାଇଦିଅ", "ஆறு மணிக்கு", "ആറ് മണിക്ക്"],
+)
+def test_words_for_a_time_or_a_reminder_are_not_names(said):
+    known = [Known("P1", "Mammi", "mother"), Known("P2", "Papa", "father"), Known("P3", "Dadi")]
+    assert hide(said, known).text == said
+
+
 def test_an_everyday_word_that_sounds_just_like_a_name_is_asked_about():
     """Bengali for "they" is also Tara. Sent as it is, it could be her name."""
     known = [Known("P1", "Tara"), Known("C2", "Kavya")]
