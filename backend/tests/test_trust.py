@@ -227,7 +227,7 @@ def test_a_recap_is_tried_once_more_and_no_more(monkeypatch, caplog, trouble, fa
         tries.append(1)
         if len(tries) <= failures:
             raise trouble
-        return Recap(question="Ask how the temple was.")
+        return Recap(question="Ask how the temple was."), None
 
     monkeypatch.setattr(writer, "_write_once", once)
     monkeypatch.setattr(writer, "AGAIN_AFTER", 0)

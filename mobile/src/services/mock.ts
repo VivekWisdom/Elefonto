@@ -129,6 +129,8 @@ export const mock: Services = {
     unpair: async () => soon(null),
     stop: async () => soon(null),
     answer: answered,
+    words: async () => ({ writes_for: paired?.user_name ?? CALL_LANGUAGE.hi.you }),
+    dontWrite: async () => soon({}),
     withoutAi: async () => {
       line?.onStatus({ state: "connected", outcome: "connected" });
       later(1500, () => line?.onAi(false));

@@ -32,7 +32,7 @@ def test_the_invite_names_only_its_sender(world):
     one = world.account("Meera")
     code = invite(one, world.person(one, "Didi", relation="secret cousin"))
     answer = world.browser().post("/api/connect/look", json={"code": code})
-    assert answer.json() == {"name": "Meera", "state": "open", "knows": False}
+    assert answer.json() == {"name": "Meera", "state": "open", "knows": False, "writes": False}
 
 
 def test_looking_neither_uses_it_nor_connects(world):

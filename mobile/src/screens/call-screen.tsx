@@ -1,12 +1,18 @@
-import { Linking, StyleSheet, Text, View } from "react-native";
-import { type Call, view } from "../logic/call";
+import { Linking, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { type Call, pictureSize, view } from "../logic/call";
 import type { Calls } from "../logic/calls";
 import { Logo } from "../logo";
 import { Button, color, Line, Notice, Screen, Title, useWords } from "../ui";
 
 export function CallScreen({ call, calls }: { call: Call; calls: Calls }) {
   const t = useWords();
-  const { title, note, caption, logo, emergency, translating, controls, canTalkAgain } = view(call, t);
+  const { title, note, caption, logo, emergency, translating, controls, canTalkAgain, ...words } = view(
+    call,
+    t,
+  );
+
+  const ringing = controls === "answer" && !emergency;
+  const picture = pictureSize(ringing || words.written !== null, useWindowDimensions().fontScale);
 
   function call112() {
     calls.hangUp(); // the phone can't make one call from inside another
@@ -15,6 +21,7 @@ export function CallScreen({ call, calls }: { call: Call; calls: Calls }) {
 
   return (
     <Screen
+      pinned={controls !== "over" && !emergency}
       foot={
         emergency ? (
           <>
@@ -73,10 +80,21 @@ export function CallScreen({ call, calls }: { call: Call; calls: Calls }) {
         )
       }
     >
-      {logo && <Logo state={logo} />}
+      {logo && picture > 0 && <Logo state={logo} size={picture} />}
       {!emergency && controls !== "over" && <Text style={look.who}>{call.ring.userName}</Text>}
-      <Title>{title}</Title>
+      <Title small={ringing}>{title}</Title>
       {note && <Line quiet>{note}</Line>}
+      {words.written && <Line centred>{words.written}</Line>}
+      {words.canRefuse && (
+        <Button
+          kind="plain"
+          disabled={call.written?.answer === "asking"}
+          onPress={() => void calls.dontWrite()}
+        >
+          {t.dontWrite}
+        </Button>
+      )}
+      {words.refuseFailed && <Notice>{t.failed}</Notice>}
       {call.muted && controls === "inCall" && <Notice>{t.muted}</Notice>}
       {caption && <Line>{caption}</Line>}
     </Screen>

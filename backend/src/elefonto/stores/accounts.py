@@ -8,7 +8,9 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from .. import store
+from ..core import kept_words
 from ..core.rules import Person, TheirSide
+from . import words
 
 INVITE_LASTS = timedelta(days=7)
 
@@ -82,7 +84,10 @@ async def end(user_id: int, other_id: int) -> None:
 
 async def leave_all(user_id: int) -> None:
     """Their account goes. For the others it is as if they never had one, and nobody rings them
-    before they are asked again."""
+    before they are asked again. Without it they couldn't delete what was written down any more, so
+    that goes first."""
+    if kept_words.is_on():
+        await words.forget_about(user_id)
     params = {"linked_user_id": f"eq.{user_id}"}
     values = {"linked_user_id": None, "consent_at": None}
     await store._send("PATCH", "people", params=params, json=values)

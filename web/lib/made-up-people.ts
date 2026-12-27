@@ -43,6 +43,7 @@ export function madeUpMe({ language }: Words): Me {
     can_ring_phones: false,
     sees_numbers: false,
     can_send_messages: false,
+    can_keep_words: false,
     notify_key: null,
     ...ON,
   };
@@ -114,6 +115,7 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     suggested_at: null,
     trend: [],
     call_today: false,
+    has_words: false,
   };
   const reminder: Entry = {
     person_id: AGREED,

@@ -17,6 +17,7 @@ from ..core import limits
 from ..core.language import OFFERED, Language
 from ..core.rules import INVITES_TELL_OF_MOOD, Person, Refusal
 from ..stores import accounts, my_hours
+from ..stores import words as kept_chats
 from . import phone
 from .my_hours import _known as known_zone
 from .who import MyAccount, MyPerson, me
@@ -45,6 +46,7 @@ class Found(BaseModel):
     name: str  # what the sender calls themselves
     state: Literal["open", "own", "already"]
     knows: bool  # the one looking has a row for them from before
+    writes: bool = False  # chats with the AI are written down for the sender
 
 
 class Accepted(Sender):
@@ -111,14 +113,18 @@ async def look(sent: Looking, space: Annotated[str | None, Cookie()] = None) -> 
     try:
         user = await me(space)
     except HTTPException:
-        return Found(name=found.user.name, state="open", knows=False)  # they sign in next
+        writes = await kept_chats.does(found.user)
+        return Found(
+            name=found.user.name, state="open", knows=False, writes=writes
+        )  # they sign in next
     if found.user.id == user.id:
         return Found(name=found.user.name, state="own", knows=False)
     if not _still_open(found, user):
         raise GONE
     mine = await accounts.find_linked(user.id, found.user.id)
     state = "already" if mine and connected(mine) else "open"
-    return Found(name=found.user.name, state=state, knows=mine is not None)
+    writes = await kept_chats.does(found.user)
+    return Found(name=found.user.name, state=state, knows=mine is not None, writes=writes)
 
 
 async def _chosen(user: store.User, sent: Accepted) -> Person | None:

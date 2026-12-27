@@ -34,6 +34,7 @@ class Intro:
 
     start: str  # says that she is an AI
     tells: str  # that she passes on a message
+    writes: str  # instead of that, when the user keeps the words of chats
     question: str
 
 

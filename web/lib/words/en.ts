@@ -1254,4 +1254,29 @@ export const en = {
     tour: "Show me around",
     again: "Say something else",
   },
+
+  /** The words of chats with the AI, once the user keeps them. */
+  kept: {
+    title: "Keep the words of chats",
+    about: "What people tell the AI, as text. They’re told first, and can say no.",
+    off: "Off",
+    month: "30 days",
+    year: "A year",
+    always: "Until I delete them",
+    earlier: "This also counts for what is already saved.",
+    onlyNew: "For new chats.",
+    download: "Download everything",
+    remove: "Delete it all",
+    removeWarning: "Everything that was said is deleted now. Your recaps stay.",
+    removeYes: "Yes, delete it all",
+    said: "What was said",
+    search: "Search in what was said",
+    find: "Search",
+    nothing: "Nothing found.",
+    mine: "What was written down when I talked to the AI",
+    mineWarning: "It’s deleted for everyone who has it. Nobody is told.",
+    /** In `setupKept`, for someone who can switch it on. */
+    recordings: "Recordings of calls, or their words unless you switch that on",
+    invite: (name: string) => `The AI writes chats down for ${name}. You can say no.`,
+  },
 };

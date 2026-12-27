@@ -43,8 +43,11 @@ from ..rooms import (
 from ..sarvam import prism, recap, voice
 from ..store import StoreError
 from ..stores import direct
+from ..stores import words as saved_words
 from .clips import Clips, NoClip
 from .interpreter import Interpreter, Side
+from .words import Words, for_call
+from .words import forget as forget_words
 
 logger = logging.getLogger("elefonto.worker")
 
@@ -177,6 +180,7 @@ class Companion(Agent):
 
 class Call:
     ended_well = notify.Kind.CHATTED  # what the user is told after a chat
+    words: Words | None = None  # set when this chat may be written down for the user
 
     def __init__(
         self,
@@ -268,7 +272,23 @@ class Call:
             details.relation_told(self.person),
             self.person.age_group,
             () if self.took_back else [one.text for one in self.kept],
+            written=self.is_written,
         )
+
+    @property
+    def is_written(self) -> bool:
+        return self.words is not None and not self.words.off
+
+    async def write_nothing(self) -> None:
+        """They said no before the chat began, so the AI must not say that it writes it down."""
+        text = lines.companion_lines(self.user_name, self.language, returning=bool(self.memories))[
+            Line.COMPANION_INTRO
+        ]
+        self.clips.change(
+            Line.COMPANION_INTRO,
+            partial(voice.companion_clip, self.sarvam, text, self.language, self.pace),
+        )
+        await self.companion.update_instructions(self.instructions())
 
     async def take_back(self, said: str) -> None:
         """Someone who doesn't know the user mustn't hear what the user kept. In tests the prompt
@@ -282,7 +302,12 @@ class Call:
 
     def lines_to_speak(self) -> Clips:
         """Every fixed line of this call, in the order they are likely to be needed."""
-        texts = lines.companion_lines(self.user_name, self.language, returning=bool(self.memories))
+        texts = lines.companion_lines(
+            self.user_name,
+            self.language,
+            returning=bool(self.memories),
+            written=self.words is not None,
+        )
         makers = {
             Line.OPENING: partial(
                 voice.opening_clip,
@@ -614,6 +639,10 @@ class Call:
             await asyncio.wait(self.checks, timeout=2)
         outcome = self.flow.outcome or Outcome.FAILED
         chatted = outcome in GET_A_RECAP and any(turn.by_person for turn in self.talk)
+        # First, whatever this round was: they may have talked on the same link before.
+        gone = await forget_words(self.record)
+        if outcome is not Outcome.COMPANION or not gone:
+            self.words = None  # the user came in, or it broke off: there is only the recap
         values: dict = {"recap": "writing" if chatted else "none"}
         if self.note:
             values["better_time"] = self.note
@@ -672,14 +701,22 @@ class Call:
             rang=self.ended_well is notify.Kind.RANG,
         )
         try:
-            found = self.shown(await recap.write(self.sarvam, talk))
+            if self.words:
+                found, private = await recap.write_both(self.sarvam, talk)
+            else:
+                found, private = await recap.write(self.sarvam, talk), None
+            found = self.shown(found)
         except recap.RecapError:
             self.save(lambda: store.recap_failed(self.record.id))
             self.count(faults.Fault.RECAP)
             return
         # Two saves, so that trying one again can't store the notes twice.
         if await self.save(lambda: store.save_notes(self.record, found)):
-            self.save(lambda: store.save_recap(self.record, found))
+            if self.words:  # before the recap is there to be opened, so that both are
+                await self.words.keep(self.sarvam, talk, private)
+            done = self.save(lambda: store.save_recap(self.record, found))
+            if self.words and not await done:
+                await self.words.forget()
         else:
             self.save(lambda: store.recap_failed(self.record.id))
 
@@ -747,26 +784,37 @@ class Call:
         # just as the user joins. From then on the AI hears nothing, so this was said to it. Half a
         # sentence at that moment comes once the session closes: LiveKit then ends the turn.
         chat_over = self.flow.chatted and self.flow.outcome in GET_A_RECAP
-        if state is State.COMPANION or chat_over:
+        in_chat = state is State.COMPANION or chat_over
+        if in_chat:
             self.talk.append(recap.Turn(True, said.strip()))
         asked_in = State.ENDED if chat_over else state
         reading, _ = await asyncio.gather(
-            prism.understand(self.sarvam, asked_in, said, self.last_said, self.language),
+            prism.understand(
+                self.sarvam, asked_in, said, self.last_said, self.language, self.words is not None
+            ),
             self.take_back(said),
         )
-        event, unfinished, refuses_mood, _ = reading
+        event, unfinished, refuses_mood, *_ = reading
         logger.info("Prism %.2f s in %s: %s", time.perf_counter() - started, state, event)
         self.keep_stop(reading)
         if refuses_mood:  # it counts for later calls too, whether or not this one notes a mood
             self.mood_wanted = False
             self.save(lambda: store.refuse_mood(self.person.id))
+        if self.words:
+            was_off = self.words.off
+            if self.words.heard(reading, in_chat=in_chat):
+                self.save(lambda: saved_words.refuse(self.person.id))
+            chat_may_come = not in_chat and event not in (Event.STOP, Event.EMERGENCY)
+            if self.words.off and not was_off and chat_may_come:
+                await self.write_nothing()
         if safety_only or self.flow.state is not state:
             # Not an answer, or the call moved on while Prism was reading. Only safety matters.
             if event in (Event.STOP, Event.EMERGENCY):
                 self.dispatch(event)
             return True
         if state is State.WRAP_UP and event is None:
-            self.note = said.strip()[:200]
+            if not reading.no_words:  # the user would read it, and is never told of a no
+                self.note = said.strip()[:200]
             event = Event.GAVE_TIME
         if event and self.dispatch(event):
             return True
@@ -955,5 +1003,6 @@ async def call(ctx: JobContext) -> None:
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.job.room.name))
         ctx.shutdown(reason="this call is not allowed")
         return
+    made.words = await for_call(made.record, made.person, made.memories)
     running[ctx.job.id] = made
     await running[ctx.job.id].run()

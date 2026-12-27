@@ -32,12 +32,15 @@ def opening(user: str, person: str, language: Language, style: Style = Style.WAR
     return text.format(user=clean_name(user), person=clean_name(person))
 
 
-def companion_lines(user: str, language: Language, *, returning: bool = False) -> dict[Line, str]:
+def companion_lines(
+    user: str, language: Language, *, returning: bool = False, written: bool = False
+) -> dict[Line, str]:
     """Every fixed line except the opening. When she is `returning`, she asks about something from
-    an earlier call instead of the usual first question."""
+    an earlier call instead of the usual first question. When the chat is `written` down for the
+    user, she says that instead of offering to pass on a message."""
     values = {"user": clean_name(user), "name": CALL_WORDS[language].companion}
     words = CALL_WORDS[language].intro
-    intro = [words.start, words.tells]
+    intro = [words.start, words.writes if written else words.tells]
     if not returning:
         intro.append(words.question)
     texts = {**CALL_WORDS[language].lines, Line.COMPANION_INTRO: " ".join(intro)}
@@ -46,13 +49,13 @@ def companion_lines(user: str, language: Language, *, returning: bool = False) -
     return {line: text.format(**values) for line, text in texts.items()}
 
 
-def message_lines(user: str, language: Language) -> dict[Line, str]:
+def message_lines(user: str, language: Language, *, written: bool = False) -> dict[Line, str]:
     """For someone who rang the user and got no answer. The AI says first what it is."""
     words = CALL_WORDS[language]
     opening = " ".join(
         [
             words.lines[Line.CANT_ANSWER],
-            words.intro.tells,
+            words.intro.writes if written else words.intro.tells,
             words.lines[Line.LEAVE_MESSAGE],
         ]
     ).format(user=clean_name(user), name=words.companion)

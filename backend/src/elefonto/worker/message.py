@@ -60,7 +60,7 @@ class MessageCall(Call):
         )
 
     def lines_to_speak(self) -> Clips:
-        texts = lines.message_lines(self.user_name, self.language)
+        texts = lines.message_lines(self.user_name, self.language, written=self.words is not None)
         return Clips(
             {
                 line: partial(
@@ -69,6 +69,10 @@ class MessageCall(Call):
                 for line in dict.fromkeys((*SPOKEN_FIRST, *texts))
             }
         )
+
+    async def write_nothing(self) -> None:
+        # Nothing introduces the chat here: the opening said it all, before they spoke.
+        await self.companion.update_instructions(self.instructions())
 
     def shown(self, found: Recap) -> Recap:
         # The mood is left out there for the phone line, where a number can be faked.

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { CALL_PAGE } from "../../../web/lib/to-them.ts";
 import { wordsFor } from "../words.ts";
 import { Refused } from "./api.ts";
-import { type Call, type CallEvent, next, view, whyNot } from "./call.ts";
+import { type Call, type CallEvent, next, pictureSize, view, whyNot } from "./call.ts";
 import type { Ring } from "./ring.ts";
 
 const ring: Ring = { callId: "1", userName: "Rohan", language: "en", expiresAt: 0, kind: "call" };
@@ -136,4 +136,38 @@ test("a ring that is gone when answered has simply ended", () => {
     assert.equal(whyNot(new Refused(status, null)), "failed");
   }
   assert.equal(whyNot(new Refused(409, "stopped"), "direct"), "stopped");
+});
+
+test("that the chat is written down stands there only until they talk", () => {
+  const written: CallEvent = { type: "written", name: "Rohan" };
+  const ringing = view(after(written), t);
+  assert.equal(ringing.written, t.writes("Rohan"));
+  assert.ok(ringing.canRefuse);
+  const failed = view(after(written, { type: "dontWrite", answer: "failed" }), t);
+  assert.ok(failed.canRefuse && failed.refuseFailed);
+  const no = view(after(written, { type: "dontWrite", answer: "no" }), t);
+  assert.equal(no.written, t.notWritten);
+  assert.ok(!no.canRefuse);
+  for (const seen of [view(after(), t), view(after(written, ...live("opening")), t)]) {
+    assert.equal(seen.written, null);
+    assert.ok(!seen.canRefuse);
+  }
+});
+
+test("while it rings, the picture makes room for the words, and more so for larger ones", () => {
+  assert.equal(pictureSize(true, 1), 72);
+  assert.equal(pictureSize(true, 1.3), 0);
+  assert.equal(pictureSize(false, 1.3), 144);
+});
+
+test("in the call, only what came of their no is shown, and only while the AI may chat", () => {
+  const no = (answer: "asking" | "no" | "failed", ...events: CallEvent[]) =>
+    view(after({ type: "written", name: "Rohan" }, { type: "dontWrite", answer }, ...events), t);
+  const failed = no("failed", ...live("opening"));
+  assert.equal(failed.written, t.writes("Rohan"));
+  assert.ok(failed.canRefuse && failed.refuseFailed);
+  assert.equal(no("no", ...live("companion")).written, t.notWritten);
+  assert.equal(no("failed", ...live("connected")).written, null);
+  assert.equal(no("failed", ...live("companion", "emergency")).written, null);
+  assert.equal(no("failed", ...live("ended"), over).written, null);
 });
