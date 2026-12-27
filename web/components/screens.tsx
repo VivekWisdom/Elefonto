@@ -20,6 +20,8 @@ import { SMALL } from "@/lib/words/small";
 
 /** The setting is kept with the user. This copy lets the next visit start in it at once. */
 const KEY = "language";
+/** That a language was chosen here at all, English too. Then the landing page offers none. */
+const CHOSEN = "language-chosen";
 const watching = new Set<() => void>();
 
 /** The language this browser last showed the screens in, even where the page itself is English. */
@@ -32,8 +34,17 @@ export function remembered(): Language {
   }
 }
 
+export function hasChosen() {
+  try {
+    return localStorage.getItem(CHOSEN) !== null || localStorage.getItem(KEY) !== null;
+  } catch {
+    return true; // it could never be remembered, so it would be asked at every visit
+  }
+}
+
 export function remember(language: Language) {
   try {
+    localStorage.setItem(CHOSEN, "1");
     if (language === "en") localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, language);
   } catch {
@@ -46,10 +57,14 @@ function tell() {
   watching.forEach((changed) => changed());
 }
 
+/** Words that a page needs besides the app's own, as the landing page does. */
+export type MoreWords = { here: (language: Language) => boolean; load: (language: Language) => Promise<void> };
+const NO_MORE: MoreWords = { here: () => true, load: async () => {} };
+
 /** The same, but English until the words for it are here. */
-function shown(): Language {
+function shown(more = NO_MORE): Language {
   const language = remembered();
-  return wordsIn(language) ? language : "en";
+  return wordsIn(language) && more.here(language) ? language : "en";
 }
 
 function watch(changed: () => void) {
@@ -91,14 +106,24 @@ function useLanguage(which: () => Language) {
   return useSyncExternalStore<Language>(watch, which, () => "en");
 }
 
+/** Whether a language was ever chosen in this browser. */
+export function useHasChosen() {
+  return useSyncExternalStore(watch, hasChosen, () => true);
+}
+
 /** The language chosen in this browser, also outside `Screens`. */
 export function useChosenLanguage() {
   return useLanguage(remembered);
 }
 
-/** The words for the user's language. Always English outside `Screens`, as on the landing page. */
+/** The language a page with words of its own is shown in. */
+export function useShownLanguage(more: MoreWords) {
+  return useLanguage(() => shown(more));
+}
+
+/** The words for the user's language. Always English outside `Screens`. */
 export function useWords(): Words {
-  const language = useLanguage(shown);
+  const language = useLanguage(() => shown());
   return (useContext(Inside).screens && wordsIn(language)) || en;
 }
 
@@ -114,14 +139,26 @@ export function Small({ word }: { word: keyof (typeof SMALL)["en"] }) {
   ));
 }
 
-/** Shows everything inside it in the user's language. */
-export function Screens({ children }: { children: React.ReactNode }) {
-  const language = useLanguage(shown);
+/**
+ * Shows everything inside it in the user's language. Without a `space` nobody is asked whose it is,
+ * and what this browser remembers counts.
+ */
+export function Screens({
+  children,
+  space = true,
+  more = NO_MORE,
+}: {
+  children: React.ReactNode;
+  space?: boolean;
+  more?: MoreWords;
+}) {
+  const language = useShownLanguage(more);
   const wanted = useLanguage(remembered);
   const [me, setMe] = useState<Me | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!space) return;
     let active = true;
     const before = saves;
     api<Me>("/api/me").then(
@@ -136,12 +173,14 @@ export function Screens({ children }: { children: React.ReactNode }) {
       active = false;
       setMe(null); // coming back asks again, so an old answer can't undo a new choice
     };
-  }, []);
+  }, [space]);
 
   useEffect(() => {
     // Without them the page stays in English, which is better than nothing.
-    loadWords(wanted).then(tell, () => root.current?.style.removeProperty("visibility"));
-  }, [wanted]);
+    Promise.all([more.load(wanted), loadWords(wanted)]).then(tell, () =>
+      root.current?.style.removeProperty("visibility"),
+    );
+  }, [wanted, more]);
 
   useLayoutEffect(() => {
     // Also when only the wanted one changes: this browser remembered Hindi, the account says English.

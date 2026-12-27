@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import app from "../../../app.config.json";
 import { htmlLang } from "@/lib/languages";
 import { useChosenLanguage } from "../screens";
+import { usePage } from "./in-language";
 import { Held } from "./string-phone";
 import { HELLOS } from "./words";
 
@@ -16,6 +16,7 @@ export function Hello({ children, ...held }: React.ComponentProps<typeof Held>) 
   const [pressed, setPressed] = useState(0);
   const [lang, word] = HELLOS[said % HELLOS.length];
   const chosen = useChosenLanguage();
+  const { t } = usePage();
   const [heard, setHeard] = useState(chosen);
 
   if (chosen !== heard) {
@@ -44,7 +45,7 @@ export function Hello({ children, ...held }: React.ComponentProps<typeof Held>) 
         </span>
         <button
           type="button"
-          aria-label={`Say hello to ${app.name}`}
+          aria-label={t.top.hello}
           onClick={() => {
             setPressed(pressed + 1);
             setSaid(said + 1);

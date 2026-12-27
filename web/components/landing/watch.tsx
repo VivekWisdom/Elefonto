@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePage } from "./in-language";
 
 /**
  * The film of a real setup and two real practice calls. `scripts/video` makes it. Nothing loads
@@ -8,6 +9,7 @@ import { useEffect, useRef } from "react";
  * the picture.
  */
 export function Watch() {
+  const { film } = usePage().t;
   const video = useRef<HTMLVideoElement>(null);
 
   // Next keeps this page alive after leaving it, so stop the sound then.
@@ -25,7 +27,7 @@ export function Watch() {
       poster="/how-it-works.jpg"
       width={1920}
       height={1080}
-      aria-label="How it works, a film of 95 seconds"
+      aria-label={film.label}
       className="h-auto w-full border-4 border-foreground bg-background focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground"
     >
       <source src="/how-it-works.mp4" type="video/mp4" />

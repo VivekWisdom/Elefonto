@@ -1,9 +1,10 @@
-import app from "../../../app.config.json";
 import { Elephant } from "@/components/logo/elephant";
 import { still } from "@/lib/logo-motion";
+import { usePage } from "./in-language";
 
 /** A drawn phone that rings while its owner is busy. Nothing on it can be pressed. */
 function Phone() {
+  const { t } = usePage();
   return (
     <div aria-hidden className="relative mx-auto h-104 w-full max-w-88 select-none md:h-120">
       <div className="absolute top-0 left-1/2 flex h-104 w-52 -translate-x-1/2 -rotate-3 flex-col items-center rounded-[2.2rem] border-[7px] border-[#1a1310] bg-[#8a5a34] px-4 pt-9 pb-7 text-white md:h-120 md:w-60">
@@ -18,7 +19,7 @@ function Phone() {
           <circle cx="112" cy="112" r="1.9" fill="#2b211b" />
           <circle cx="124" cy="112" r="1.9" fill="#2b211b" />
         </svg>
-        <b className="mt-3 font-display text-3xl leading-tight font-semibold">Mammi</b>
+        <b className="mt-3 font-display text-3xl leading-tight font-semibold">{t.mammi}</b>
         <span className="mt-auto flex w-full justify-between">
           <span className="relative flex size-16 items-center justify-center">
             <span className="press absolute inset-0 rounded-full border-4 border-white" />
@@ -37,7 +38,7 @@ function Phone() {
         <svg viewBox="0 0 100 100" className="size-12 shrink-0 rounded-xl bg-accent">
           <Elephant at={still("calm")} receiver="#fdf8f1" ground="#1f6b4f" />
         </svg>
-        <span className="leading-snug font-semibold">Mammi left a message</span>
+        <span className="leading-snug font-semibold">{t.line.left}</span>
       </div>
     </div>
   );
@@ -53,20 +54,16 @@ function Handset({ className = "" }: { className?: string }) {
 
 /** The phone line, which only the maker of the app has. It must never invite anyone to ring. */
 export function Answers() {
+  const { line } = usePage().t;
   return (
     <section className="on-green">
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 pt-10 pb-16 md:grid-cols-2 md:gap-6 md:px-12 md:pt-14 md:pb-24">
         <div>
           <h2 className="text-4xl leading-[1.05] font-semibold tracking-tight text-balance md:text-6xl">
-            Can’t pick up? {app.name} answers your phone.
+            {line.title}
           </h2>
-          <p className="mt-5 text-xl md:text-2xl">
-            Decline a call, and it takes a message and sends you a summary. It says that it’s an AI
-            and that the call is recorded.
-          </p>
-          <p className="mt-5 border-l-4 border-[#f2b134] pl-4 text-lg text-muted">
-            For now this works on the maker’s phone only. Sarvam keeps the recording for a day.
-          </p>
+          <p className="mt-5 text-xl md:text-2xl">{line.what}</p>
+          <p className="mt-5 border-l-4 border-[#f2b134] pl-4 text-lg text-muted">{line.limit}</p>
         </div>
         <Phone />
       </div>

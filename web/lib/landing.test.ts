@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { EXAMPLES } from "../components/landing/examples.ts";
-import { LIMITS, PLACES, PROMISES } from "../components/landing/words.ts";
+import { en } from "../components/landing/page-words/en.ts";
 import { ALL_LANGUAGES, type Language } from "./languages.ts";
 import { CALL_PAGE } from "./to-them.ts";
 
@@ -60,7 +60,9 @@ test("the user's own lines don't show whether they are a man or a woman", () => 
 });
 
 test("the translation is labelled as an example, off until switched on, and for adults", () => {
-  assert.match(file("translated.tsx"), /An example\..*Off until you switch it on for someone\. For adults only\./);
+  assert.match(en.how.translates, /^An example\./);
+  assert.equal(en.how.off, "Off until you switch it on for someone. For adults only.");
+  assert.match(file("translated.tsx"), /\{how\.translates\}.*\{how\.off\}/);
   assert.match(file("both.tsx"), /lang=\{htmlLang\(first\[0\]\)\}.*lang=\{htmlLang\(second\[0\]\)\}/);
 });
 
@@ -69,9 +71,8 @@ test("the language is chosen once, at the top, and how it works follows it", () 
   for (const name of ["landing.tsx", "how.tsx"]) assert.doesNotMatch(file(name), /LanguageChoice|type="radio"|<select/, name);
   const how = file("how.tsx");
   // All in English with English. Only a translated call needs a second language.
-  assert.match(how, /const chosen = useChosenLanguage\(\);/);
-  assert.match(how, /<TryACall key=\{chosen\} theirs=\{chosen\} \/>/);
-  assert.match(how, /chosen === "en" \? "hi" : chosen/);
+  assert.match(how, /<TryACall key=\{language\} theirs=\{language\} \/>/);
+  assert.match(how, /language === "en" \? "hi" : language/);
   assert.match(file("both.tsx"), /second\[0\] !== first\[0\] &&/);
   const menu = file("menu.tsx");
   const to = /href="#([\w-]+)"/.exec(menu)![1];
@@ -79,21 +80,22 @@ test("the language is chosen once, at the top, and how it works follows it", () 
 });
 
 test("the phone line is told as it is, and nobody is invited to ring", () => {
+  const { title, what, limit } = en.line;
+  assert.match(title, /^Can’t pick up\? \w+ answers your phone\.$/);
+  assert.equal(what, "Decline a call, and it takes a message and sends you a summary. It says that it’s an AI and that the call is recorded.");
+  assert.equal(limit, "For now this works on the maker’s phone only. Sarvam keeps the recording for a day.");
   const text = file("answers.tsx");
-  for (const line of [
-    "Can’t pick up? {app.name} answers your phone.",
-    "Decline a call, and it takes a message and sends you a summary.",
-    "It says that it’s an AI and that the call is recorded.",
-    "For now this works on the maker’s phone only. Sarvam keeps the recording for a day.",
-  ]) assert.ok(text.includes(line), line);
-  assert.doesNotMatch(text, /tel:|\bring (it|us|me)\b|\bcall (it|us|me)\b|<button|<a /i);
+  for (const shown of ["{line.title}", "{line.what}", "{line.limit}"]) assert.ok(text.includes(shown), shown);
+  assert.doesNotMatch(text + Object.values(en.line).join(" "), /tel:|\bring (it|us|me)\b|\bcall (it|us|me)\b|<button|<a /i);
 });
 
 test("what happens when the user is busy, the copied voice and who Rohan is need no press", () => {
-  const hero = file("landing.tsx");
-  assert.match(hero, /An AI says hello, in a copy of your voice if you like, and leaves when you join\. Busy\? It chats with them and sends you a summary\./);
+  assert.match(file("landing.tsx"), /\{t\.top\.what\}/);
+  assert.match(en.top.what, /An AI says hello, in a copy of your voice if you like, and leaves when you join\. Busy\? It chats with them and sends you a summary\./);
   const first = file("try-a-call.tsx").split('{scene === "sent" && (')[1].split('{scene === "answered" && (')[0];
-  assert.match(first, /You’re Rohan\..*Nobody is really called\./);
+  assert.match(first, /\{how\.sent\}.*\{how\.nobody\}/);
+  assert.match(en.how.sent, /^You’re Rohan\./);
+  assert.match(en.how.nobody, /Nobody is really called\.$/);
 });
 
 test("without JavaScript the week is there as still pictures", () => {
@@ -102,14 +104,16 @@ test("without JavaScript the week is there as still pictures", () => {
 });
 
 test("no iPhone app is promised", () => {
-  const [, iPhone] = PLACES.find(([where]) => where === "iPhone")!;
-  assert.match(iPhone, /browser.*no iPhone app/);
-  for (const name of ["words.ts", "landing.tsx"]) assert.doesNotMatch(file(name), /soon/i, name);
+  assert.equal(en.places.iPhone[0], "iPhone");
+  assert.match(en.places.iPhone[1], /browser.*no iPhone app/);
+  for (const name of ["page-words/en.ts", "landing.tsx"]) assert.doesNotMatch(file(name), /soon/i, name);
 });
 
 test("three promises, three limits, and the way to all of them", () => {
-  assert.deepEqual([PROMISES.length, LIMITS.length], [3, 3]);
-  assert.match(LIMITS[2].rest, /not every newer text/);
+  const page = file("promises.tsx");
+  assert.ok(page.includes("[promises.who, promises.secret, promises.listening]"));
+  assert.ok(page.includes("[limits.help, limits.recap, limits.language]"));
+  assert.match(en.limits.language[2], /not every newer text/);
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
   const anchors = [...readme.matchAll(/^## (.+)$/gm)].map(([, name]) => name.toLowerCase().replace(/[^\w -]/g, "").replaceAll(" ", "-"));
   const links = [...file("promises.tsx").matchAll(/<All to="([^"]+)"/g)].map(([, to]) => to);
