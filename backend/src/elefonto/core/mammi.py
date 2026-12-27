@@ -115,10 +115,6 @@ def understood(answers: Mapping[str, Mapping] | None, language: Language, said: 
     return Heard.ADVICE if answers["advice"]["noul"] >= ADVICE else Heard.TALK
 
 
-def most_urgent(found: Sequence[Heard]) -> Heard:
-    return min(found, key=list(Heard).index)
-
-
 # --- what a model wrote for her
 
 CLAIMS = 0.3

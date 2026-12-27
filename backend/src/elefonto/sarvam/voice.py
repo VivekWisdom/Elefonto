@@ -39,15 +39,10 @@ COMPANION_VOICE = dict.fromkeys(Language, _HINDI_VOICE) | {
     Language.ENGLISH: "roopa_en_conversational",
     Language.BENGALI: "roopa_bn_conversational",
 }
-# The made-up Mammi of a practice call (core/mammi.py): another woman than the AI, so that nobody takes
-# one for the other. Where Sarvam lists no woman of that language, the Hindi one speaks here too.
-_MAMMI = "suman_hi_companion"
-MAMMI_VOICE = dict.fromkeys(Language, _MAMMI) | {
+# The made-up Mammi of a practice call (core/mammi.py), with the voices of the recorded one. Another
+# woman than the AI, so that nobody takes one for the other.
+MAMMI_VOICE = dict.fromkeys(Language, "suman_hi_companion") | {
     Language.ENGLISH: "sanchita_en_companion",
-    Language.TELUGU: "kavitha_te_conversation",
-    Language.KANNADA: "chaitra_kn_conversation",
-    Language.MARATHI: "ishita_mr_conversational",
-    Language.GUJARATI: "pooja_gu_conversational",
 }
 CLIPS = PRIVATE / "clips"
 
