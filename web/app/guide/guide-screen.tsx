@@ -9,6 +9,7 @@ import { Wordmark } from "@/components/logo/wordmark";
 import { LanguageChoice, useAsked, useMe, useWords } from "@/components/screens";
 import { TourLink } from "@/components/tour-offer";
 import { TryIt } from "@/components/try-it";
+import { TryLink } from "@/components/try-link";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { heading, hint, primary, secondary, title } from "@/lib/ui";
 import { Picture } from "./pictures";
@@ -53,6 +54,7 @@ export function GuideScreen() {
           <p className="text-xl">{t.callText}</p>
           <p className="text-xl">{words.how.talkText}</p>
           {me && <Open to="/ring">{words.practiceCall}</Open>}
+          {!me && asked && <TryLink />}
         </Fold>
         <Fold title={t.busy}>
           <Picture of="busy" them={them} />

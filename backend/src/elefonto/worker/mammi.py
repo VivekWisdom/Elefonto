@@ -524,8 +524,8 @@ class ActedCall(Call):
     def keep_decision(self, write: Callable[[], Awaitable[None]]) -> None:
         """Her lines are ours, so a stop in them would only be Prism's mistake."""
 
-    def tell(self, kind: notify.Kind) -> asyncio.Task[bool] | None:
-        return None if kind is notify.Kind.EMERGENCY else super().tell(kind)
+    def tell(self, kind: notify.Kind, **more: bool) -> asyncio.Task[bool] | None:
+        return None if kind is notify.Kind.EMERGENCY else super().tell(kind, **more)
 
     async def publish(self, status: CallStatus) -> None:
         """Her part keeps the worker busy when the AI has gone, so the room still takes a place."""

@@ -1,20 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { KeepSpace } from "@/components/keep-space";
-import { LoadFailed } from "@/components/load-failed";
-import { Loading } from "@/components/loading";
 import { OwnHours } from "@/components/own-hours";
+import { MoreWays } from "@/components/practice/more-ways";
+import { PracticeCall } from "@/components/practice/practice-call";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
-import { useLoad } from "@/lib/api";
-import type { Person } from "@/lib/people";
 import { AgreeToTerms } from "@/components/agree-to-terms";
-import { heading, hint, primary, title } from "@/lib/ui";
+import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
 
 /** Shown before anything is typed, so nobody finds out afterwards. */
@@ -92,42 +88,29 @@ export function Hours({ next }: StepProps) {
   );
 }
 
-export function Practice({ me }: StepProps) {
+/** The recorded one, so that nobody needs a microphone or a free line to see how a call goes. */
+export function Practice({ me, next }: StepProps) {
   const words = useWords();
-  const t = words.setupPractice;
-  const router = useRouter();
-  const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
-  const person = people?.find((one) => one.is_practice);
-  const practice = usePracticeLanguage(person, reload);
-  if (!person) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   return (
-    <>
-      <div className="flex flex-1 flex-col gap-5">
-        <h1 className={title}>{t.title}</h1>
-        <p className="text-xl">{t.text(person.name)}</p>
-        <PracticeLanguage practice={practice} offered={me.call_languages} />
-        <Fold title={words.declutter.help}>
-          <ol className="flex list-decimal in-[[lang=bn]]:[list-style-type:bengali] flex-col gap-2 pl-6 text-xl">
-            <li>{t.ringThem}</li>
-            <li>
-              <AnswerHint person={person.name} language={practice.language} />
-            </li>
-            <li>{t.joinOrNot}</li>
-          </ol>
-          <p className={hint}>{t.headphones}</p>
-        </Fold>
-      </div>
-      <Foot>
-        <button
-          type="button"
-          disabled={practice.saving}
-          onClick={() => router.push("/ring?setup=1")}
-          className={primary}
-        >
-          {t.start}
+    <PracticeCall
+      offered={me.call_languages}
+      next={
+        <button type="button" onClick={next} className={primary}>
+          {words.next}
         </button>
-      </Foot>
-    </>
+      }
+      others={
+        <MoreWays
+          me={me}
+          live={(text) => <Link href="/ring?setup=1&way=live" className={secondary}>{text}</Link>}
+          both={(text) => (
+            <Link href="/ring?setup=1&way=both" className={`${quiet} flex items-center justify-center`}>
+              {text}
+            </Link>
+          )}
+        />
+      }
+    />
   );
 }
 

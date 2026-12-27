@@ -146,6 +146,32 @@ def test_without_prism_no_model_may_answer():
     assert mammi.understood(None, Language.HINDI, "और सुनाओ") is Heard.NOT_CHECKED
 
 
+@pytest.mark.parametrize(
+    ("said", "second", "heard"),
+    [
+        ("Mummy, I can't breathe, help", None, Heard.EMERGENCY),  # only the word lists are left
+        ("वो गिर गए", '{"stop": false, "emergency": true}', Heard.EMERGENCY),
+        ("are you a real person, I can't breathe, help", None, Heard.EMERGENCY),
+        ("और सुनाओ", '{"stop": false, "emergency": false}', Heard.NOT_CHECKED),
+        ("अब रखता हूँ", '{"stop": true, "emergency": false}', Heard.GOODBYE),
+    ],
+)
+def test_without_prism_an_emergency_is_still_heard(monkeypatch, said, second, heard):
+    async def silent(*_args):
+        return None
+
+    monkeypatch.setattr(model.prism, "ask_safely", silent)
+
+    async def completions(**_request):
+        if second is None:
+            raise TimeoutError
+        message = SimpleNamespace(content=second)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    sarvam = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    assert asyncio.run(model.understand(sarvam, said, "", Language.HINDI)) is heard
+
+
 # --- what a model wrote
 
 

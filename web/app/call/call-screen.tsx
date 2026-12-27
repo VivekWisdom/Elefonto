@@ -1,13 +1,17 @@
 "use client";
 
 import type { Room } from "livekit-client";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/logo/logo-mark";
+import { asFull, insteadOfLive } from "@/lib/practice/instead";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { CALL_PAGE } from "@/lib/to-them";
+import { Screens } from "@/components/screens";
+import { TryLink } from "@/components/try-link";
 import { WrittenDown } from "@/components/written-down";
 import { ReportVoice } from "./report-voice";
 import { secondary } from "@/lib/ui";
@@ -34,9 +38,13 @@ function logoFor(phase: Phase, status: CallStatus | null, aiHere: boolean): Logo
   return phase === "ended" && talked ? "goodbye" : "calm";
 }
 
-/** The page has no data about the person, so the link says which language to use. */
-export function CallScreen({ language }: { language: CallLanguage }) {
+/**
+ * The page has no data about the person, so the link says which language to use, and whether the user
+ * plays them in a `practice` call.
+ */
+export function CallScreen({ language, practice }: { language: CallLanguage; practice: boolean }) {
   const words = CALL_PAGE[language];
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("ready");
   const [status, setStatus] = useState<CallStatus | null>(null);
   const [aiHere, setAiHere] = useState(true);
@@ -60,6 +68,7 @@ export function CallScreen({ language }: { language: CallLanguage }) {
       if (response.status === 429) {
         // Only a full line is worth trying again soon. The others are limits for the day.
         const { detail } = await response.json().catch(() => ({}));
+        if (practice) return router.replace(insteadOfLive(asFull(detail) ?? "busy", language));
         return setPhase(detail === "busy" ? "busy" : "usedUp");
       }
       if (!response.ok) throw new Error("the call could not be answered");
@@ -159,6 +168,11 @@ export function CallScreen({ language }: { language: CallLanguage }) {
             {inCall ? words.hangUp : phase === "ready" ? words.talk : words.talkAgain}
           </button>
         )
+      )}
+      {practice && ["blocked", "failed"].includes(phase) && (
+        <Screens space={false}>
+          <TryLink />
+        </Screens>
       )}
       {!inCall && !emergency && (
         <div className="flex w-full flex-col gap-4">

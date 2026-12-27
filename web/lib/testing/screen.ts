@@ -20,10 +20,12 @@ const instead: Record<string, string> = {
     export const createContext = () => null;
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
     export { missing as useContext, missing as useSyncExternalStore, missing as useMemo };`),
-  "next/navigation": fake("export const useRouter = () => globalThis.testHooks.router;"),
+  "next/navigation": fake(`export const useRouter = () => globalThis.testHooks.router;
+    export const usePathname = () => globalThis.testHooks.path;`),
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
+    export const remembered = () => "en";
     export const Small = () => null;`),
   // Only for someone without a space, and it brings half the app with it.
   "./welcome": fake("export const Welcome = () => null;"),
@@ -68,7 +70,7 @@ type Props = Record<string, unknown> & { children?: unknown };
 type Element = { type: unknown; props: Props; key?: string | null };
 export type Shown = { tag: string; props: Props; text: string };
 
-export async function screen(component: unknown, props: Props, words: unknown) {
+export async function screen(component: unknown, props: Props, words: unknown, path = "/") {
   const state = new Map<string, unknown>();
   const effects = new Map<string, { on: unknown[]; run: Effect; end?: Effect }>();
   const went: string[] = [];
@@ -83,6 +85,7 @@ export async function screen(component: unknown, props: Props, words: unknown) {
 
   const hooks = {
     words,
+    path,
     router: {
       push: (path: string) => went.push(path),
       replace: (path: string) => went.push(path),

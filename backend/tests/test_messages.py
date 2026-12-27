@@ -21,6 +21,7 @@ from elefonto.core.words import CALL_WORDS
 from elefonto.sarvam import dictate, prism, translate, voice
 from elefonto.stores import messages as kept
 
+from .sarvam_down import EMERGENCY, STOP, Sarvam, outage
 from .test_api import client, database, room_state  # noqa: F401
 from .test_rules import person
 from .test_voice import wav
@@ -388,8 +389,29 @@ def test_a_stop_in_an_answer_blocks_everything_also_beside_an_emergency(world):
 
 def test_an_answer_that_could_not_be_checked_goes_nowhere(world):
     world["prism"] = None
+    world["heard"] = "अच्छा लगा, कल मिलते हैं"
     assert reply(world, link(world)).status_code == 502
     assert world["steps"] == []
+
+
+@pytest.mark.parametrize("second", ["well", "down"])
+def test_without_prism_a_stop_or_an_emergency_in_an_answer_still_counts(world, monkeypatch, second):
+    async def pause(person_id, _at):
+        world["steps"].append(("paused", person_id))
+
+    monkeypatch.setattr(store, "may_have_stopped", pause)
+    down = outage("429", float("inf")) if second == "down" else None
+    monkeypatch.setattr(
+        voice, "client", lambda: Sarvam({STOP: {"stop"}, EMERGENCY: {"emergency"}}, second=down)
+    )
+    world["prism"], world["heard"] = None, STOP
+    assert reply(world, link(world)).json()["stopped"] is True
+    # Words alone aren't sure, so our calls only pause.
+    assert world["steps"][0] == ("paused" if second == "down" else "stopped", 1)
+    world["steps"].clear()
+    world["heard"] = EMERGENCY
+    assert reply(world, link(world)).json()["emergency"] is True
+    assert world["steps"][0] == ("told", "emergency")
 
 
 def test_the_user_reads_the_answer_in_their_own_language(world):

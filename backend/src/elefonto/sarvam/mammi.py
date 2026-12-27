@@ -11,7 +11,7 @@ from sarvamai.core.api_error import ApiError
 from ..core import mammi
 from ..core.language import Language
 from ..core.mammi import Heard
-from . import prism
+from . import prism, safety
 from .recap import MODEL
 
 logger = logging.getLogger("elefonto.mammi")
@@ -24,7 +24,14 @@ async def understand(sarvam: AsyncSarvamAI, said: str, asked: str, language: Lan
     questions = mammi.questions(language)
     state = prism.turn(said, language, asked)
     found = await prism.ask_safely(CHECK_SECONDS, sarvam, questions, state)
-    return mammi.understood(found, language, said)
+    heard = mammi.understood(found, language, said)
+    if found is None:  # Prism's silence is never a no
+        unsure = await safety.without_prism(sarvam, said, asked, language, CHECK_SECONDS)
+        if unsure.emergency:
+            return Heard.EMERGENCY
+        if unsure.stop and heard is Heard.NOT_CHECKED:
+            return Heard.GOODBYE
+    return heard
 
 
 async def write(

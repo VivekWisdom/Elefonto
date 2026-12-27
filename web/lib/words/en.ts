@@ -70,9 +70,8 @@ export const en = {
     asked: (time: string) => `They were busy last time. A better time, they said: “${time}”`,
     chatted: "They’ve talked to the AI since, but not to you.",
     never: "You haven’t noted a talk with them yet.",
-    neverPractice:
-      "This is a practice person. You play both sides, so nobody is really called.",
-    practice: "This is a practice person. You play both sides.",
+    neverPractice: "A made-up person, to try calls with. Nobody is really called.",
+    practice: "A made-up person, to try calls with.",
     finishSetup: "Finish setting up",
     caughtUp: "You’re all caught up",
     nextUp: (name: string, days: number) =>
@@ -121,7 +120,7 @@ export const en = {
     talkedUnknown: "No last talk noted",
     stopped: "Asked the app to stop calling",
     mayHaveStopped: "May have asked us to stop calling",
-    youPlayThem: "You play this person yourself",
+    toTry: "Made up, to try calls with",
     notAsked: "Hasn’t said yes to calls yet",
   },
 
@@ -166,6 +165,42 @@ export const en = {
     pa: "Punjabi",
     od: "Odia",
   },
+  // The recorded practice call. Its lines are in lib/practice.
+  practice: {
+    tryIt: "Try a made-up call first",
+    allBusy: (name: string) =>
+      `Every line is busy with someone else’s call right now. But here ${name} always has time for you.`,
+    doneToday: (name: string) =>
+      `That’s all the live calls for today. There are new ones tomorrow. But here ${name} always has time for you.`,
+    title: (name: string) => `Try a call with ${name}`,
+    text: (you: string) =>
+      `You’re ${you}, and you ring your mother. It’s all made up: nobody is called, and it needs no microphone and no account. It takes about two minutes.`,
+    label: (name: string) => `Made up. ${name} is played by an AI.`,
+    sound: "Sound",
+    noSound: "There’s no sound right now, but all the words are here.",
+    allowSound: "Turn the sound on",
+    timeLeft: "You have 25 seconds. After that, the AI chats with them.",
+    ranOut: "The 25 seconds are over, so the AI is chatting.",
+    listenIn: "Here you can listen in. On a real call, you hear nothing until you join.",
+    answer: "What do you say?",
+    said: "What was said",
+    twoLanguages: (call: string, reads: string) =>
+      `The call is in ${call}. Below each line is the ${reads}.`,
+    toRecap: "Go to the recap",
+    noRecap:
+      "The AI was gone by then. What two people tell each other stays theirs, so there’s no recap of it.",
+    private: (name: string) =>
+      `${name} asked to keep one thing private, so it isn’t here. A real recap wouldn’t even mention it.`,
+    ifBusy: "And if you don’t have time?",
+    ifFree: "And if you join?",
+    live: (name: string) => `Talk to ${name} yourself`,
+    liveText: (name: string) =>
+      `An AI plays ${name} here. You speak with the microphone, and only once you’ve joined.`,
+    liveNoMic:
+      "This needs the microphone. Allow it and press “Join” again, or choose “Not now”: then the AI chats, and you get the recap.",
+    bothSides: "Play both sides yourself",
+  },
+
   callLanguage: {
     tryWhich: "Which language would you like to try?",
     answerAs: (person: string, language: string, yes: string) =>
@@ -247,7 +282,7 @@ export const en = {
   },
 
   person: {
-    practice: (talked: string) => `Practice person, played by you. ${talked}.`,
+    practice: (talked: string) => `Made up, to try calls with. ${talked}.`,
     yours: (relation: string, talked: string) => `Your ${relation}. ${talked}.`,
     askFirst: "Ask them first",
     talkedToday: "We talked today",
@@ -697,15 +732,11 @@ export const en = {
     addElse: "Add someone else",
   },
   setupPractice: {
-    title: "Try a call",
-    text: (name: string) =>
-      `${name} is a practice person, and you play both sides. Nobody is really called.`,
     ringThem: "Ring them, then open their side.",
     joinOrNot:
       `Back on your side, press Join to talk, or Not now to let ${app.name} chat with them.`,
     headphones:
       "Use headphones, or open their side on your phone, so the two sides don’t echo. Choose Not now to see a recap.",
-    start: "Start the practice call",
   },
   setupReady: {
     title: "You’re ready",

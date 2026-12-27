@@ -37,11 +37,13 @@ type Props = {
   person: string;
   /** An older recap, where a time to call no longer means anything. */
   past?: boolean;
+  /** The lines were written by us in this language, so nothing was translated. */
+  byHand?: boolean;
   /** To open what was said. Only with `has_words`. */
   callId?: string;
 };
 
-export function RecapBody({ recap, person, past, callId }: Props) {
+export function RecapBody({ recap, person, past, byHand, callId }: Props) {
   const t = useWords();
   const messages = recap.notes.filter((note) => note.kind === "message");
   // The mood already shows these as its reason.
@@ -56,7 +58,7 @@ export function RecapBody({ recap, person, past, callId }: Props) {
   return (
     <div className="flex flex-col gap-7">
       {empty && <p className="text-xl">{t.recap.empty}</p>}
-      {written && t.translated && <p className={hint}>{t.translated}</p>}
+      {written && !byHand && t.translated && <p className={hint}>{t.translated}</p>}
       {recap.call_today && (
         <p className="text-xl font-semibold text-accent">
           {t.recap.callToday(person)}
