@@ -78,7 +78,7 @@ export function Sound({ next }: StepProps) {
   );
 }
 
-/** Skipping it leaves 9 AM to 8 PM. */
+/** Skipping it leaves any time. */
 export function Hours({ next }: StepProps) {
   const words = useWords();
   return (

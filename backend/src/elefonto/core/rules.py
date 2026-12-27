@@ -69,10 +69,11 @@ class Refusal(StrEnum):
 
 
 def in_calling_hours(person: Person, when: datetime) -> bool:
-    """9 AM to 8 PM where they live, or the hours they chose themselves in their account."""
+    """With an account, the hours they chose there, or any if they chose none. Without one, 9 AM to
+    8 PM where they live."""
     if side := person.their_side:
         return hours.allow(side.ring_hours, side.timezone or person.timezone, when)
-    return hours.allow(None, person.timezone, when)
+    return hours.usual(person.timezone, when)
 
 
 def why_not_call(person: Person, now: datetime) -> Refusal | None:

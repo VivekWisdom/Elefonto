@@ -1,18 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import { Back } from "@/components/back";
 import { Confirm } from "@/components/confirm";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { RecordStyle } from "@/components/record-style";
-import { remember, useWords } from "@/components/screens";
+import { useWords } from "@/components/screens";
 import { SpeaksOf } from "@/components/speaks-of";
 import { api, explain, loadSound, useLoad } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
 import { lastWins } from "@/lib/last-wins";
-import { leavePhoneApp } from "@/components/phone-app";
-import { stopHere } from "@/lib/notify";
 import { type Me, openingFor, type Person, type SpeaksAs, type Style } from "@/lib/people";
 import { field, heading, hint, label, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
@@ -90,9 +88,7 @@ export function VoiceScreen() {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <Link href="/settings" className={`${quiet} flex items-center self-start`}>
-          {words.nav.settings}
-        </Link>
+        <Back to="/settings">{words.nav.settings}</Back>
         <h1 className={title}>{t.title}</h1>
         <p className="text-xl text-muted">{me.can_send_messages ? words.family.voiceAbout : t.about}</p>
         {me.is_visitor && <p className={hint}>{t.aboutCopy}</p>}
@@ -202,22 +198,6 @@ export function VoiceScreen() {
           </ul>
         </section>
       )}
-
-      <Confirm
-        ask={t.forgetMe}
-        warning={t.forgetMeWarning}
-        confirm={t.forgetMeConfirm}
-        busy={busy}
-        onConfirm={() =>
-          send(async () => {
-            await api("/api/me", { method: "DELETE" });
-            await stopHere();
-            leavePhoneApp();
-            remember("en");
-            window.location.reload(); // so that Back can't show pages kept from before
-          }, (t) => t.voice.forgetMeFailed)
-        }
-      />
     </>
   );
 }

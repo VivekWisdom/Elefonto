@@ -124,8 +124,6 @@ export const en = {
     who: ["Who is this?", "I’m an AI.", "No AI can skip this line."],
     secret: ["Don’t tell him about my knee.", "Then it won’t.", "In doubt, it’s left out."],
     listening: ["Is it still listening?", "No, it has left.", "It stays only to translate."],
-    /** Leads to the README, which is in English: the other languages say so. */
-    all: "Every promise",
   },
 
   limits: {
@@ -137,8 +135,6 @@ export const en = {
       `Yes, and ${MORE} more.`,
       "Fluent speakers checked them, but not every newer text.",
     ],
-    /** To the README too. */
-    all: "The full list",
   },
 
   /** What each of Sarvam's models does. Their names stay as they are. */
@@ -160,8 +156,6 @@ export const en = {
 
   end: {
     careful: "Please use made-up names, and nothing private.",
-    /** Said only in a language that no fluent speaker has read here yet. Empty in English. */
-    isNew: "",
   },
 };
 

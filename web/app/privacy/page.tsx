@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { quiet } from "@/lib/ui";
+import { Back } from "@/components/back";
+import { Footer } from "@/components/footer";
+import { en } from "@/lib/words/en";
 import app from "../../../app.config.json";
 
 export const metadata: Metadata = {
@@ -166,11 +168,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function PrivacyPage() {
   return (
+    <>
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-16 px-6 py-10 text-xl md:py-16">
       <header className="flex flex-col gap-6">
-        <Link href="/" className={`${quiet} flex items-center self-start`}>
-          {app.name}
-        </Link>
+        <Back to="/">{app.name}</Back>
         <h1 className="text-5xl leading-none font-semibold tracking-tight md:text-7xl">Privacy</h1>
         <p className="text-2xl">
           What {app.name} keeps about you and the people you call, who else handles it, and how to
@@ -276,11 +277,11 @@ export default function PrivacyPage() {
       <Section title="How to delete it">
         <ul className="flex list-disc flex-col gap-3 pl-6">
           <li>
-            <b className="font-semibold">Everything:</b> open{" "}
-            <Link href="/voice" className={link}>
-              My voice
-            </Link>{" "}
-            in Settings and choose “Delete everything about me”. Your voices are deleted at Sarvam too, and so is
+            <b className="font-semibold">Everything:</b> it’s the last thing in{" "}
+            <Link href="/settings" className={link}>
+              Settings
+            </Link>
+            , “Delete everything about me”. Your voices are deleted at Sarvam too, and so is
             your sign-in at Supabase. This browser forgets which language you chose.
           </li>
           <li>
@@ -309,5 +310,7 @@ export default function PrivacyPage() {
         </p>
       </Section>
     </main>
+    <Footer words={en} />
+    </>
   );
 }

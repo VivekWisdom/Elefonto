@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Back } from "@/components/back";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { OurTime } from "@/components/our-time";
@@ -11,7 +12,7 @@ import { isMicrophoneDenied } from "@/lib/call";
 import { goIn, leave, stateOf, WATCH_MS } from "@/lib/direct";
 import type { Person } from "@/lib/people";
 import { CALL_PAGE } from "@/lib/to-them";
-import { danger, primary, quiet, secondary } from "@/lib/ui";
+import { danger, primary, secondary } from "@/lib/ui";
 import { Now, useLine } from "./line";
 
 type Phase =
@@ -144,9 +145,9 @@ function Ring({ person }: { person: Person }) {
     </p>
   );
   const back = (
-    <Link href="/" className={`${quiet} flex items-center justify-center`}>
+    <Back to="/" center>
       {ring.backToToday}
-    </Link>
+    </Back>
   );
 
   // The AI heard an emergency in what the user themselves said.
