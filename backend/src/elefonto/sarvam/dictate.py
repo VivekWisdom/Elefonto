@@ -22,6 +22,7 @@ class Written:
     text: str  # empty if nobody spoke
     rough: bool  # it couldn't be tidied up, so this is exactly what was heard
     form: str | None = None  # JSON, still to be checked
+    heard: str = ""  # before names were spelled as they are saved
 
 
 async def write_down(clip: bytes, names: Iterable[str], rules: str | None = None) -> Written:
@@ -47,4 +48,5 @@ async def write_down(clip: bytes, names: Iterable[str], rules: str | None = None
         text=(found.get("text") or "").strip(),
         rough=found.get("degraded") is not None,
         form=None if output.get("degraded") else output.get("text"),
+        heard=(found.get("transcript") or "").strip(),
     )

@@ -19,6 +19,7 @@ import { langOf } from "@/lib/languages";
 import type { Person } from "@/lib/people";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
+import { TellScreen } from "./tell-screen";
 
 type Suggestion = {
   person: Person;
@@ -64,6 +65,7 @@ export function TodayScreen() {
   const [calling, setCalling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [telling, setTelling] = useState<"no" | "now" | "done" | "noted">("no");
   const router = useRouter();
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
@@ -85,6 +87,29 @@ export function TodayScreen() {
   if (settingUp) return <Loading />;
 
   const { suggestion, next_up } = data;
+  // Someone who may need help comes first, also while the user is telling the elephant something.
+  if (telling === "now" && suggestion?.reason !== "emergency") {
+    return (
+      <TellScreen
+        suggestion={suggestion && { person: suggestion.person, why: because(suggestion, words) }}
+        onClose={(noted) => {
+          setTelling(noted ? "noted" : "done");
+          setCalling(false);
+          reload();
+        }}
+      />
+    );
+  }
+  const hello = (
+    <>
+      <Hello onTell={() => setTelling("now")} again={telling !== "no"} />
+      {telling === "noted" && (
+        <p role="status" className="text-xl">
+          {words.tell.noted}
+        </p>
+      )}
+    </>
+  );
   const unfinished = data.setup === "paused" && (
     <Link
       href="/setup"
@@ -109,7 +134,7 @@ export function TodayScreen() {
   if (!suggestion) {
     return (
       <div className="flex flex-1 flex-col justify-center gap-4">
-        <Hello />
+        {hello}
         {data.setup === "done" && <TourOffer />}
         <OtherCalls>
           <ReadyToTalk people={data.ready} />
@@ -136,6 +161,7 @@ export function TodayScreen() {
   async function send(action: "talked" | "not-today") {
     setBusy(true);
     setError(false);
+    setTelling("no");
     try {
       await api(`/api/people/${person.id}/${action}`, { method: "POST" });
       setCalling(false);
@@ -248,7 +274,7 @@ export function TodayScreen() {
 
   return (
     <>
-      {!urgent && <Hello />}
+      {!urgent && hello}
       {!urgent && !calling && data.setup === "done" && <TourOffer />}
       <OtherCalls urgentChild={urgent}>
         {/* Someone who may need help comes before what others answered. */}

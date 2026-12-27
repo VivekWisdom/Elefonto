@@ -31,7 +31,7 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 | Sarvam 105B | The AI's side of the chat, the notes for the recap, and translation. It can also write the question before a call, from recaps (switched off for now). |
 | Sarvam Translate | What the person said themselves in a recap, and live translation when 105B fails. |
 | Bulbul v4 Flash | The AI's voice. |
-| Sarvam Dictate | Writes down a reminder or a moment you say aloud, and fills in the form. Nothing is saved until you check it. |
+| Sarvam Dictate | Writes down a reminder, a moment or what you tell the elephant to do, and fills in the form. Nothing is saved until you check it. |
 | Document AI | Reads a photographed letter or recipe from home. You correct the text, and the photo isn't saved. |
 | Cowork (Managed Agents), an agent on Sarvam 105B | Turns a change to the week plan, such as "Kavya is travelling till Thursday", into changes from a fixed list. It sees labels instead of the group's names. Our code checks each change and makes the plan. |
 | DeepSeek V4.1 Flash, an open model on Sarvam's Token Factory | Picks the moments for "This month" and gives them a title. |
@@ -90,6 +90,7 @@ cd backend && uv run pytest                               # rules, no network
 uv run --project backend scripts/live_calls.py            # 20 real calls with synthetic people
 uv run --project backend scripts/eval_prism.py            # Prism on labelled replies
 uv run --project backend scripts/eval_recap.py            # recaps: privacy, mood, notes
+uv run --project backend scripts/eval_tell.py             # what the elephant understands (--pretend calls nothing)
 ```
 
 All with made-up conversations and synthetic voices:
