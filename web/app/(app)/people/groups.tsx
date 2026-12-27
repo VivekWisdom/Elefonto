@@ -15,19 +15,24 @@ export function Groups() {
     <section className="flex flex-col gap-4">
       <h2 className={heading}>{words.circles.groups}</h2>
       {!circles && failed && <p className="text-xl text-danger">{words.loadFailed}</p>}
-      {circles && circles.length > 0 && (
-        <ul className="flex flex-col gap-3">
-          {circles.map((circle) => (
-            <li key={circle.id}>
-              <Group circle={circle} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {circles && circles.length > 0 && <GroupCards circles={circles} />}
       <Link href={NEW_GROUP} className={secondary}>
         {words.family.newCircle}
       </Link>
     </section>
+  );
+}
+
+/** Each opens the group's own page. */
+export function GroupCards({ circles }: { circles: Circle[] }) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {circles.map((circle) => (
+        <li key={circle.id}>
+          <Group circle={circle} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

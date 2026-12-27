@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { Back } from "@/components/back";
 import { Fold } from "@/components/fold";
+import { Footer } from "@/components/footer";
 import { IncomingCall } from "@/components/incoming-call";
 import { Wordmark } from "@/components/logo/wordmark";
 import { LanguageChoice, useAsked, useMe, useWords } from "@/components/screens";
@@ -24,6 +26,7 @@ export function GuideScreen() {
   return (
     <>
       {me && <IncomingCall />}
+      {me && <Back to="/settings">{words.nav.settings}</Back>}
       <Link
         href={me ? "/" : "/welcome"}
         className="self-center rounded-lg focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground"
@@ -93,6 +96,7 @@ export function GuideScreen() {
       ) : (
         asked && <TryIt to="/" />
       )}
+      {!me && <Footer words={words} />}
     </>
   );
 }

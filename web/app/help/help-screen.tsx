@@ -1,13 +1,13 @@
 "use client";
 
 import type { Room } from "livekit-client";
-import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Back } from "@/components/back";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
 import { ApiError, api } from "@/lib/api";
 import { type Access, isMicrophoneDenied, joinCall } from "@/lib/call";
-import { danger, quiet, secondary } from "@/lib/ui";
+import { danger, secondary } from "@/lib/ui";
 
 type Help = {
   /** phone: they rang from an ordinary phone, so there is nothing to join. */
@@ -150,9 +150,9 @@ function Alert({ id }: { id: string }) {
             {words.ring.leave}
           </button>
         ) : (
-          <Link href="/" className={`${quiet} flex items-center justify-center`}>
+          <Back to="/" center>
             {words.ring.backToToday}
-          </Link>
+          </Back>
         )}
       </div>
     </Page>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { About } from "@/components/about";
 import { Chevron } from "@/components/chevron";
+import { DeleteEverything } from "@/components/delete-everything";
 import { Fold } from "@/components/fold";
 import { KeepSpace } from "@/components/keep-space";
 import { LoadFailed } from "@/components/load-failed";
@@ -74,6 +75,8 @@ export function SettingsScreen() {
       </Fold>
 
       <About />
+
+      <DeleteEverything />
     </>
   );
 }

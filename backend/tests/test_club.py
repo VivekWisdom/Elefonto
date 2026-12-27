@@ -186,15 +186,15 @@ class Club:
             "kind": "club",
             "name": "River Cricket Club",
             "timezone": ZONE,
-            "free": [{"days": DAILY, "from": "08:00", "to": "22:00"}],
-            "callers": [{"name": "Kavya", "timezone": ZONE, "free": FREE}],
             "people": [one["id"] for one in self.team[:2]],
             "busy": self.training,
         }
         answer = self.me.post("/api/circles", json=self.new)
         assert answer.status_code == 201, answer.text
-        self.circle = answer.json()
-        self.path = f"/api/circles/{self.circle['id']}"
+        self.path = f"/api/circles/{answer.json()['id']}"
+        world.own_hours(self.me, "08:00", "22:00")
+        world.typed_callers(answer.json()["id"], "Kavya", free=FREE)
+        [self.circle] = self.me.get("/api/circles").json()
 
     def plan(self):
         answer = self.me.post(f"{self.path}/plan", json={"timezone": ZONE})
@@ -214,14 +214,13 @@ def test_a_club_has_its_chosen_people_and_its_times(team):
     assert {one["name"] for one in lines} == {"Gopal", "Kamla"}
     assert all("17:30" <= one["time"] < "20:00" for one in lines)
     assert {one["ask"] for one in lines} <= set(week.FRIENDS_ASKS)  # none of its own
-    edit = {key: value for key, value in team.new.items() if key != "kind"} | {"busy": []}
-    assert team.me.put(team.path, json=edit).status_code == 204
+    edited(team, busy=[])
     assert team.me.get("/api/circles").json()[0]["busy"] == []
     assert any(one["time"] < "17:30" for one in team.plan()["lines"])
 
 
 def edited(team, **more):
-    same = {"callers": team.circle["callers"]}  # with their keys
+    same = {"callers": [{"key": one["key"]} for one in team.circle["callers"]]}
     edit = {key: value for key, value in team.new.items() if key != "kind"} | same | more
     assert team.me.put(team.path, json=edit).status_code == 204
 
@@ -272,7 +271,7 @@ def test_ten_times_at_most_and_only_for_a_club(team):
     assert post(busy=team.training * 11).status_code == 422
     assert post(busy=team.training * 10).status_code == 201
     assert post(kind="friends").json()["busy"] == []
-    assert post(kind="family").json()["busy"] == post(kind="family").json()["people"] == []
+    assert post(kind="family").json()["busy"] == []
 
 
 def test_the_agent_works_for_a_club_and_gets_labels_only(team, cowork):  # noqa: F811

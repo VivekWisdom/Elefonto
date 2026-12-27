@@ -330,6 +330,8 @@ def kept(monkeypatch, line, database):  # noqa: F811
             row = {"user_id": 1, "phone_key": key} | seen["row"]
             stopped = row.get("stopped_at") or row.get("stop_heard_at")
             return [row] if stopped and method == "GET" else []
+        if table == "circles":  # they are in none
+            return []
         assert table == "stopped_phones"
         if method == "POST":
             for row in json:

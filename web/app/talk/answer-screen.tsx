@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Back } from "@/components/back";
 import { Loading } from "@/components/loading";
 import { OurTime } from "@/components/our-time";
 import { useWords } from "@/components/screens";
 import { isMicrophoneDenied } from "@/lib/call";
 import { goIn, leave, type Rings, stateOf, WATCH_MS, whoRings } from "@/lib/direct";
-import { danger, primary, quiet, secondary } from "@/lib/ui";
+import { danger, primary, secondary } from "@/lib/ui";
 import { Now, useLine } from "./line";
 
 type Phase = "looking" | "ringing" | "talking" | "talked" | "missed" | "over";
@@ -79,9 +80,9 @@ export function AnswerScreen() {
 
   if (phase === "looking") return <Loading />;
   const back = (
-    <Link href="/" className={`${quiet} flex items-center justify-center`}>
+    <Back to="/" center>
       {ring.backToToday}
-    </Link>
+    </Back>
   );
   if (!call || phase === "over") {
     return (

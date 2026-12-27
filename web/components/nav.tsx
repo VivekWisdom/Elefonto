@@ -17,7 +17,7 @@ export function Nav() {
               <Link
                 href={href}
                 aria-current={here ? "page" : undefined}
-                className={`flex min-h-16 items-center justify-center border-t-4 px-1 text-center text-lg leading-tight font-semibold focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${
+                className={`flex min-h-16 items-center justify-center border-t-4 px-1 text-center text-lg leading-tight font-semibold max-[400px]:[&:lang(ml)]:text-base focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${
                   here ? "border-accent text-accent" : "border-transparent text-muted"
                 }`}
               >

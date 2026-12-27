@@ -761,15 +761,17 @@ So understanding a reply is good, and the recap is the weakest part we measure. 
 
 **Costs Sarvam credits:** steps 3, 6 and 7. Ask before each.
 
-## M34: the landing page in the user's language (planned)
+## M34: the landing page in the user's language (built on 28 December)
 
 Asked for on 27 December. Someone who doesn't read English should be able to decide whether to try the app.
 
-**What is there.** The language list already stands under "Try it" on the landing page, but it changes only the screens that come after. The page itself is always English: its texts are in `components/landing/words.ts` and in the sections beside it, outside `Screens`.
+**As built:** the whole page in 11 languages, the banner below, and one address for all. Terms, privacy and the README are still in English. Not done yet: a fluent speaker reading the promises and limits, a look on a real phone, and whether Vercel's states are right on Jio and Airtel.
+
+**What was there before.** The language list already stands under "Try it" on the landing page, but it changes only the screens that come after. The page itself is always English: its texts are in `components/landing/words.ts` and in the sections beside it, outside `Screens`.
 
 **What the user sees**
 
-1. A language button at the top of the page, with each language in its own script. The same 11 as the app. **Built on 28 December,** beside a "Guide" button that goes to "How it works" until M35's page is there. So far only "How it works" and the app follow the choice.
+1. A language button at the top of the page, with each language in its own script. The same 11 as the app.
 2. The whole page changes at once: headings, the story, the promises, the limits and the buttons.
 3. The choice is remembered, and setup and the app open in it.
 4. A small banner offers the language that probably suits them. See below.

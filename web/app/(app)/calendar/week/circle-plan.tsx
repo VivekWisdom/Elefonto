@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Marked } from "@/components/marked";
 import { useOwnQuestion } from "@/components/one-question";
 import { useWords } from "@/components/screens";
 import { api, limitReached, useLoad } from "@/lib/api";
@@ -12,8 +14,8 @@ import {
   type Change,
   changeText,
   type Circle,
+  everyoneIn,
   keyOf,
-  kindName,
   ownCalls,
   type Plan,
   planText,
@@ -75,26 +77,29 @@ export function CirclePlan({ circle, people, skips, onEdit }: Props) {
   }
 
   const makePlan = (
-    <button
-      type="button"
-      disabled={busy}
-      className={in_use ? secondary : primary}
-      onClick={() => make([], true)}
-    >
-      {t.makePlan}
-    </button>
+    <div className="flex flex-col items-start">
+      <button type="button" disabled={busy} className={quiet} onClick={() => make([], true)}>
+        {t.makePlan}
+      </button>
+      <p className={hint}>
+        <Marked text={words.circles.times}>
+          {(text) => (
+            <Link href="/settings" className="inline-block py-2 underline underline-offset-4">
+              {text}
+            </Link>
+          )}
+        </Marked>
+      </p>
+    </div>
   );
   const editCircle = (
-    <button type="button" disabled={busy} className={quiet} onClick={onEdit}>
+    <button type="button" disabled={busy} className={`${quiet} self-start`} onClick={onEdit}>
       {t.editCircle}
     </button>
   );
   return (
-    <section className={`${card} flex flex-col gap-4`}>
-      <header className="flex items-baseline justify-between gap-4">
-        <h2 className={`${heading} min-w-0 wrap-anywhere`}>{circle.name}</h2>
-        <span className={hint}>{kindName(circle.kind, words)}</span>
-      </header>
+    <section className={plan ? `${card} flex flex-col gap-4` : "flex flex-col gap-2"}>
+      {plan && <h2 className={heading}>{draft ? t.newPlan : t.weekTitle}</h2>}
       {error && (
         <p role="alert" className="text-xl text-danger">
           {error}
@@ -102,7 +107,6 @@ export function CirclePlan({ circle, people, skips, onEdit }: Props) {
       )}
       {plan && (
         <>
-          {draft && <p className={label}>{t.newPlan}</p>}
           <Lines plan={plan} />
           <Changed circle={circle} people={people} plan={plan} busy={busy} onChange={make} />
         </>
@@ -217,35 +221,25 @@ type ChangedProps = {
   onChange: (changes: Change[]) => void;
 };
 
-/** Everybody a change can be about: who calls, and who is called. */
-function everyoneIn(circle: Circle, people: Person[], you: string) {
-  const called =
-    circle.kind === "family" ? people : people.filter((one) => circle.people.includes(one.id));
-  return [
-    { key: YOU, name: you },
-    ...circle.callers.map((one) => ({ key: one.key ?? "", name: one.name })),
-    ...called.map((one) => ({ key: `p${one.id}`, name: one.name })),
-  ];
-}
-
 /** What has been changed, each with a way back. */
 function Changed({ circle, people, plan, busy, onChange }: ChangedProps) {
   const words = useWords();
-  const t = words.family;
-  const everyone = everyoneIn(circle, people, t.you);
+  const everyone = everyoneIn(circle, people, words);
   const nameOf = (key: string) => everyone.find((one) => one.key === key)?.name ?? "";
+  // Only a caller hands calls over, so it needs no word about which of the two they are.
+  const plainName = (key: string) => everyone.find((one) => one.key === key)?.plain ?? "";
   if (!plan.changes.length) return null;
   return (
     <ul className="flex flex-col gap-1 text-xl">
       {plan.changes.map((change, at) => {
-        const text = changeText(change, nameOf, plan, words);
+        const text = changeText(change, change.to ? plainName : nameOf, plan, words);
         return (
           nameOf(keyOf(change)) && (
             <li key={text} className="flex flex-wrap items-center gap-x-4">
               <span>
                 {text}
                 {plan.not_everywhere.includes(at) && (
-                  <span className={`block ${hint}`}>{t.notEverywhere}</span>
+                  <span className={`block ${hint}`}>{words.family.notEverywhere}</span>
                 )}
               </span>
               <button
@@ -277,7 +271,7 @@ function ChangeMore({ circle, people, plan, path, onPlan, busy, onChange }: Chan
   const t = words.family;
   const [who, setWho] = useState("");
   const [until, setUntil] = useState(plan.starts);
-  const everyone = everyoneIn(circle, people, t.you);
+  const everyone = everyoneIn(circle, people, words);
   const today = dateIn(ownZone());
 
   return (
@@ -351,13 +345,13 @@ function SharePlan({ text }: { text: string }) {
   }
 
   return hasMenu ? (
-    <button type="button" className={primary} onClick={share}>
+    <button type="button" className={secondary} onClick={share}>
       {t.sharePlan}
     </button>
   ) : (
     <button
       type="button"
-      className={primary}
+      className={secondary}
       onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))}
     >
       {copied ? words.copied : words.askFirst.copyMessage}

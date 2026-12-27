@@ -12,10 +12,12 @@ from elefonto import store
 from elefonto.api import circles as module
 from elefonto.config import ROOT
 from elefonto.core import week
+from elefonto.core.hours import DAYS as WEEKDAYS
 from elefonto.core.reminders import Reminder
 from elefonto.core.week import Caller, Change, Free, Kind, Line, Plan, Problem, Week
 from elefonto.sarvam import planner
 from elefonto.stores import circles as kept
+from elefonto.stores import my_hours
 
 from .test_api import client, database, room_state  # noqa: F401
 from .test_rules import person
@@ -323,9 +325,12 @@ def world(monkeypatch, client, database):  # noqa: F811
     async def circles_of(_user_id):
         return data["circles"]
 
-    async def add_circle(_user_id, kind, *circle):
-        data["circles"].append(kept.Circle(len(data["circles"]) + 1, kind, *circle))
+    async def add_circle(_user_id, new):
+        data["circles"].append(replace(new, id=len(data["circles"]) + 1))
         return len(data["circles"])
+
+    async def read_hours(_user_id):
+        return my_hours.MyHours({day: EVENING for day in WEEKDAYS}, "Asia/Kolkata", True)
 
     async def forget_circle(circle_id):
         data["gone"].append(("circle", circle_id))
@@ -375,15 +380,15 @@ def world(monkeypatch, client, database):  # noqa: F811
     for fake in (add_reminder, forget_reminder):
         monkeypatch.setattr(store, fake.__name__, fake)
     monkeypatch.setattr(planner, "forget", forget)
+    monkeypatch.setattr(my_hours, "read", read_hours)
     return data
 
 
+EVENING = {"from": "18:00", "to": "20:00"}
 FAMILY = {
     "kind": "family",
     "name": "Our family",
     "timezone": "Asia/Kolkata",
-    "free": [{"days": DAILY, "from": "18:00", "to": "20:00"}],
-    "callers": [{"name": "Asha", "timezone": "Asia/Dubai", "free": []}],
 }
 WANTED = {"timezone": "Asia/Kolkata"}
 
@@ -454,7 +459,7 @@ def test_someone_who_says_stop_after_the_plan_is_no_longer_in_it(world):
 
 
 def test_a_circle_holds_five_callers_and_eight_friends(world):
-    caller = {"name": "Asha", "timezone": "Asia/Dubai"}
+    caller = {"person_id": 1}
     assert made(world, callers=[caller] * 5).status_code == 201
     assert made(world, callers=[caller] * 6).status_code == 422
     assert made(world, kind="friends", people=[1]).status_code == 201
@@ -466,20 +471,19 @@ def test_a_circle_holds_five_callers_and_eight_friends(world):
     assert made(world, kind="work").status_code == 422
 
 
-def test_a_caller_keeps_their_key_when_the_circle_changes():
-    user = store.User(1, "Rohan")
-    before = kept.Circle(1, Kind.FAMILY, "Home", (YOU, ASHA), ())
-    edit = module.CircleEdit(
-        name="Home",
-        timezone="Asia/Kolkata",
-        callers=[
-            {"name": "Meera", "timezone": "Asia/Kolkata"},
-            {"key": "c1", "name": "Asha", "timezone": "Asia/Dubai"},
-            {"key": "c1", "name": "Dev", "timezone": "Asia/Dubai"},
-        ],
-    )
-    keys = [one.key for one in module.callers_from(user, edit, before)]
-    assert keys == ["you", "c2", "c1", "c3"]
+def test_a_caller_keeps_their_key_and_a_plans_key_never_goes_to_someone_else():
+    user, nani = store.User(1, "Rohan"), replace(KAMLA, id=7, name="Nani")
+    papa = replace(KAMLA, id=8, name="Papa")
+    before = kept.Circle(1, Kind.FAMILY, "Home", (YOU, ASHA, Caller("c2", "", "", (), 8)), ())
+    given = [{"person_id": 7}, {"person_id": 8}, {"key": "c1"}, {"person_id": 7}]
+    edit = module.CircleEdit(name="Home", timezone="Asia/Kolkata", callers=given)
+    found = module.callers_from(user, edit, {7: nani, 8: papa}, before, frozenset({"c3"}))
+    assert [(one.key, one.name) for one in found] == [
+        ("you", "Rohan"),
+        ("c4", "Nani"),
+        ("c2", "Papa"),
+        ("c1", "Asha"),
+    ]
 
 
 def test_plans_count_for_a_visitor(world, monkeypatch):

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Back } from "@/components/back";
 import { FromContacts } from "@/components/from-contacts";
 import { InviteAdded } from "@/components/invite-added";
 import { useWords } from "@/components/screens";
@@ -48,7 +49,12 @@ export function NewPerson() {
   }
   return (
     <>
-      {!picking && <h1 className={title}>{t.addSomeone}</h1>}
+      {!picking && (
+        <header className="flex flex-col gap-3">
+          <Back to="/people">{t.backToPeople}</Back>
+          <h1 className={title}>{t.addSomeone}</h1>
+        </header>
+      )}
       <FromContacts
         onOpen={setPicking}
         onDone={(people) =>

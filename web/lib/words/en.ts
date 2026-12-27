@@ -39,8 +39,6 @@ export const en = {
 
   choice: {
     label: "Language of the app",
-    /** Empty in English, which needs no warning. */
-    isNew: "",
   },
   nav: { today: "Today", calendar: "Calendar", people: "Circles", settings: "Settings" },
   loadFailed: "This page couldn’t load. Try again in a moment.",
@@ -171,9 +169,6 @@ export const en = {
     od: "Odia",
   },
   callLanguage: {
-    newName: (language: string) => `${language} (new)`,
-    isNew: (language: string) =>
-      `${language} is new. No fluent speaker has checked it yet.`,
     tryWhich: "Which language would you like to try?",
     answerAs: (person: string, language: string, yes: string) =>
       `Answer as ${person}, in ${language}. If it asks whether you’re free, say “[${yes}]”.`,
@@ -333,12 +328,14 @@ export const en = {
     forgetMe: "Delete everything about me",
     forgetMeWarning:
       "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
+    forgetMeSure: "Are you sure? Nothing can be brought back.",
     forgetMeConfirm: "Delete everything",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
-    /** Both of these pages are in English. */
     howItWorks: "How it works",
+    /** These three pages are in English, so the other languages say so. */
     privacy: "Privacy",
     terms: "Terms of use",
+    openSource: "Open source",
   },
 
   ring: {
@@ -655,8 +652,8 @@ export const en = {
     notKept: "Not kept by this app",
     recordings: "Recordings or transcripts of calls",
     secrets: "Anything they ask to keep private",
-    visitor: "All of it is deleted after three days, unless you sign in. You can delete it sooner in My voice.",
-    owner: "You can delete all of it at any time in My voice.",
+    visitor: "All of it is deleted after three days, unless you sign in. You can delete it sooner in Settings.",
+    owner: "You can delete all of it at any time in Settings.",
     who: "You should be 18 or over to use this. Sarvam’s AI models listen, talk and write the notes. LiveKit carries the sound.",
     privacy: "More about privacy",
     terms: "If you go on, you agree to the [terms of use].",
@@ -718,7 +715,6 @@ export const en = {
     title: "You’re ready",
     text: "Each day, Today suggests one person to call, and what to ask them.",
     people: "[Circles] has their details, their yes, and past chats.",
-    voice: "[My voice] has your name and recordings. You can also delete everything there.",
     see: (name: string) => `See ${name}’s chats and recaps`,
     go: "Go to Today",
   },
@@ -925,7 +921,9 @@ export const en = {
   account: {
     hours: "When your phone may ring",
     hoursAbout:
-      "Only people you are connected with can ring you here. At other times your phone stays silent, and the AI takes a message. 9 AM to 8 PM is only a suggestion.",
+      "Only people you are connected with can ring you here. If you choose hours, your phone stays silent at other times, and the AI takes a message.",
+    anyTime: "Any time",
+    onlyThen: "Only at these times",
     nextDay: "Goes on into the next day",
     noCalls: "No calls",
     sameAll: "Use the first day’s hours for every day",
@@ -1020,21 +1018,15 @@ export const en = {
     /** In a notification, under their name. */
     answered: "They answered your message.",
     weekTitle: "Who calls whom this week",
-    weekAbout: "Share the calls out in your family or among friends, so that someone talks every day.",
     family: "Family",
     friends: "Friends",
     which: "Who is it for?",
     circleName: "Name of this group",
-    onlyYou: "Only you see this name.",
-    mine: "When are you usually free?",
     theirs: "When are they usually free?",
     noTimes: "Without a time, the plan only gives a day.",
     callers: "Who else makes calls?",
-    callersHint: "Only first names of people aged 18 or over, 5 at most. We never contact them.",
-    addCaller: "Add someone",
-    caller: "First name",
+    callersHint: "Tick those who make calls too, 5 at most. We never contact them.",
     removeCaller: "Remove them from the group",
-    whichFriends: "Which friends? 8 at most.",
     whoCounts: "A plan only has people who are 18 or over and said yes to calls.",
     editCircle: "Change this group",
     deleteCircle: "Delete this group",
@@ -1050,14 +1042,12 @@ export const en = {
     usePlan: "Use this plan",
     keepOld: "Keep the old one",
     newPlan: "A new plan",
-    yourPlan: "Your plan",
     change: "Change something",
     whoIsAway: "Who is away or busy?",
     untilWhen: "Until which day?",
     awayUntil: (name: string, date: string) => `${name}: no time until ${date}`,
     you: "You",
     sharePlan: "Send the plan",
-    shareHint: "You send it yourself. We send nothing to anyone.",
     tell: "Say what should change",
     tellExample: "For example: “Kavya is travelling till Thursday.”",
     tellNames: "Use the names in this group. Leave out anything private.",
@@ -1164,6 +1154,16 @@ export const en = {
     who: "Who is in it? 8 at most.",
     busy: "Training and match times",
     busyHint: "The plan keeps these times free of calls.",
+    about: "A short description",
+    aboutHint: "If you like. Only you see it.",
+    whoFamily: "Who is in it?",
+    nobody: "There’s nobody here yet. Add your people first, then put them in a group.",
+    pickSome: "Choose at least one person.",
+    missing: "Someone missing? Add them to your people first.",
+    editPeople: "Edit people",
+    times: "Your free times come from [Settings].",
+    callsTo: (name: string) => `Calls to ${name}`,
+    callsFrom: (name: string) => `Calls from ${name}`,
   },
   access: {
     title: "Who may use the phone line",
@@ -1174,10 +1174,6 @@ export const en = {
     unknown: "Nobody has signed in with that email yet.",
     wrote: "What people wrote",
   },
-
-  /** The page at `/guide`. */
-
-  /** The page at `/guide`. */
 
   /** The page at `/guide`. */
   guide: {

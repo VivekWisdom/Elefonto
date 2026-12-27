@@ -1,7 +1,7 @@
 """When someone's own phone may ring: the hours they chose, on their own clock. No network here.
 
-Only people with an account can choose. For everyone else, and until someone has chosen, it is
-9 AM to 8 PM. A phone that may not ring stays silent, and the caller is offered the AI instead.
+Only people with an account can choose. Until they have, their phone may ring at any time. Someone
+without an account can't choose, so for them it is `usual`: 9 AM to 8 PM. A phone that may not ring stays silent, and the caller is offered the AI instead.
 """
 
 from datetime import datetime, timedelta
@@ -43,11 +43,17 @@ class RingHours(BaseModel, extra="forbid", frozen=True):
         return getattr(self, DAYS[day.weekday()])
 
 
+def usual(timezone: str, when: datetime) -> bool:
+    """9 AM to 8 PM there, for someone who has no way to choose."""
+    return FIRST_HOUR <= when.astimezone(ZoneInfo(timezone)).hour < LAST_HOUR
+
+
 def allow(chosen: dict | None, timezone: str, when: datetime) -> bool:
-    """Whether a phone there may ring at that moment. Hours we can't read allow nothing."""
-    local = when.astimezone(ZoneInfo(timezone))
+    """Whether the phone of someone with an account may ring at that moment. None: they chose no
+    hours, so at any. Hours we can't read allow nothing."""
     if chosen is None:
-        return FIRST_HOUR <= local.hour < LAST_HOUR
+        return True
+    local = when.astimezone(ZoneInfo(timezone))
     try:
         hours = RingHours.model_validate(chosen)
     except ValidationError:
