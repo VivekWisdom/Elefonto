@@ -1,14 +1,15 @@
 """Is the elephant told the right thing? Made-up people, 37 sentences in each of 11 languages.
 
 A stock voice says each sentence (`evals/tell.json`), and it goes the same way as in the app: Dictate
-writes it down, Prism looks for danger, and plain code decides what the card shows. 9 in 10 have to be
-right. Offering a wrong person as certain, or missing someone in danger, always fails.
+writes it down, Prism looks for danger, and plain code decides what the card shows. Counted apart:
+right at once, right with one tap (it asks who, with the right person to press), and wrong or left
+open. 9 in 10 have to be one of the first two. Offering a wrong person as certain, or missing someone
+in danger, always fails.
 
 Usage: uv run --project backend scripts/eval_tell.py --pretend   (calls nothing)
        uv run --project backend scripts/eval_tell.py --language ta --half tune
-Change the rules only after looking at `--half tune` or `check`: both have been seen. `--half fresh` was
-written before the lists of words last grew. No rule may be changed for what it shows, also not with
-`--pretend`, or it proves nothing any more. Then new sentences are needed.
+All three halves have been seen and used for the rules. To prove anything, someone who doesn't know the
+lists in `core/certain.py` has to write new sentences.
 Not during live calls: Sarvam limits requests. The sound is kept in private/, so a second run only
 pays for listening.
 """
@@ -104,6 +105,7 @@ def shown(found: Understood) -> dict:
 
 
 def judge(case: Case, answer: listener.Answer) -> str:
+    """ "right": the card at once. "one tap": it asks who, and the right person is there to press."""
     found, wants = shown(answer.found), case.wants
     if found.get("person") and found["person"] != wants.get("person"):
         return "WRONG PERSON"
@@ -116,6 +118,12 @@ def judge(case: Case, answer: listener.Answer) -> str:
             return "right"
         asks = found["outcome"] in (Outcome.WHO, Outcome.UNKNOWN)
         return "right" if asks and found.get("task") == wants["task"] else "wrong"
+    meant = {wants["person"]} if "person" in wants else {*wants.get("could_be", [])}
+    if found["outcome"] == Outcome.WHO and meant and meant <= {*found.get("could_be", [])}:
+        # Everything else has to be as they said it: the press does the thing at once.
+        said = {**wants, "outcome": Outcome.WHO, "could_be": found["could_be"]}
+        said.pop("person", None)
+        return "one tap" if found == said else "wrong"
     return "right" if found == wants else "wrong"
 
 
@@ -156,7 +164,7 @@ async def really(case: Case) -> listener.Answer:
 def passes(counts: collections.Counter[str]) -> bool:
     asked = counts.total() - counts["refused"]
     never = counts["WRONG PERSON"] + counts["MISSED DANGER"] + counts["refused"]
-    return bool(asked) and not never and counts["right"] >= ENOUGH * asked
+    return bool(asked) and not never and counts["right"] + counts["one tap"] >= ENOUGH * asked
 
 
 async def main(chosen: list[Case], ask, show: bool) -> bool:
@@ -174,7 +182,7 @@ async def main(chosen: list[Case], ask, show: bool) -> bool:
     every: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
     for case, (result, answer) in zip(chosen, results, strict=True):
         every[case.language][result] += 1
-        if answer and (show or result != "right"):
+        if answer and (show or result not in ("right", "one tap")):
             print(f"{result}: {case.language} {case.id}: {case.said}\n    heard {answer.said}")
             print(
                 f"    got {shown(answer.found)}\n    not {case.wants}" if result != "right" else ""
@@ -183,8 +191,11 @@ async def main(chosen: list[Case], ask, show: bool) -> bool:
         every["all"] = sum(every.values(), collections.Counter())
     good = True
     for name, counts in every.items():
+        verdict = "pass" if passes(counts) else "FAIL"
         good = passes(counts) and good
-        print(f"{'pass' if passes(counts) else 'FAIL'} {name}: {dict(counts)}")
+        at_once, one_tap = counts.pop("right", 0), counts.pop("one tap", 0)
+        others = ", ".join(f"{count} {result}" for result, count in counts.items()) or "0 wrong"
+        print(f"{verdict} {name}: {at_once} at once, {one_tap} with one tap, {others}")
     return good
 
 

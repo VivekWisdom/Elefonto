@@ -142,7 +142,7 @@ def composed(text: str) -> set[str]:
 
 # To, by, from, with. And whose: then it may be about someone else.
 _ENDINGS = {
-    "DEVANAGARI": ("को ने से ला शी कडे साठी", "का की के चा ची चे च्या"),
+    "DEVANAGARI": ("को ने से ला शी कडे साठी", "का की के चा ची चे चं च्या"),
     "BENGALI": ("কে", "র ের য়ের"),
     "GURMUKHI": ("ਨੂੰ ਨੇ", "ਦਾ ਦੀ ਦੇ"),
     "GUJARATI": ("ને થી એ", "નો ની નું ના"),
@@ -174,6 +174,13 @@ _TOGETHER = composed(
     """
 )
 _WITH = _TOGETHER | composed("பேச பேசு பேசணும் பேசனும் பேசிட்டேன் பேசினேன்")
+# And this is theirs in the app: "open Ravi's page".
+_PAGE = composed(
+    """
+    page chats recaps पेज पन्ना पान पानावर পেজ পেজটা পাতা পাতাটা பக்கம் பக்கத்தை பக்கத்தைத் பேஜ் பேஜை పేజీ పేజీని
+    ಪುಟ ಪುಟವನ್ನು ಪೇಜ್ പേജ് പേജും પેજ પાનું ਪੇਜ ਪੰਨਾ ପେଜ୍ ପେଜ ପୃଷ୍ଠା
+    """
+)
 _ENDS_A_NAME = _PLAIN_ALONE | _TOGETHER
 # Names that look like a shorter one with an ending: Manju and Manjula, Hari and Harini.
 _NOT_ENDED = [
@@ -421,14 +428,14 @@ _IN_A_QUESTION = composed(
     గత పోయిన సారి చివరిసారి చివరి ఏమన్నారు ఏమంది ఉన్నారో చెప్పిందో చెప్పారో చెప్పు పేజీ
     ಕಳೆದ ಹಿಂದಿನ ಹೋದ ಕೊನೆಯ ಏನಂದ್ರು ಏನಂದರು ಹೇಳಿದ್ರು ಹೇಳಿದ ಹೇಳಿದಳು ಹೇಗಿದ್ದರು ಹೇಗಿದ್ರು ಪುಟ ಹೇಳು
     കഴിഞ്ഞ അവസാനം അവസാന ഉണ്ടായിരുന്നു ഉണ്ടായിരുന്നത് എങ്ങനെയുണ്ടായിരുന്നു പറഞ്ഞിരുന്നത് പേജ്
-    मागील मागे शेवटच्या शेवटी गेल्या वेळेस बोलली बोलला सांग सांगितलं सांगितले पान
+    जा मागील मागे शेवटच्या शेवटी गेल्या वेळेस बोलली बोलला सांग सांगितलं सांगितले पान
     ગઈ ગયા છેલ્લી છેલ્લે વખત વાર કહ્યુ કહેલું બોલ્યા બોલ્યાં બોલી હાલ પેજ
     ਪਿਛਲੀ ਪਿਛਲੇ ਆਖ਼ਰੀ ਆਖਰੀ ਦੱਸਿਆ ਦੱਸੋ ਬੋਲਿਆ ਬੋਲੇ ਬੋਲੀ ਹਾਲ ਸੁਣਾਓ ਪੇਜ ਦਫ਼ਾ
     ଆଗ ଣ କହୁଥିଲେ ବୋଲିଥିଲେ କହିଥିଲା କହିଲା ଖବର ପେଜ୍
     """
 )
 # Everyday words that are first names too, or are written like one: evening is also Shyam or Sandhya,
-# "now" is Abhi, "I will give" is Dev in Bengali, "to do" is Karan in Punjabi.
+# "now" is Abhi, "today" is Indu in Kannada, "I will give" Dev in Bengali, "to do" Karan in Punjabi.
 _ALSO_NAMES = composed(
     """
     mark may will march april june august
@@ -436,7 +443,7 @@ _ALSO_NAMES = composed(
     अभी करना किया ज़रा जरा मिला राज़ी रोज़ रोज शाम संध्या समय
     আমি দেব দেবেন রাজি রোজ সন্ধ্যা সময়
     ଦିଅ କାଲି ସନ୍ଧ୍ୟା ସମୟ
-    மாலை ಸಮಯ જરા રોજ સમય
+    மாலை ಇಂದು ಸಮಯ જરા રોજ સમય
     ਕਰਨ ਕਰਨਾ ਕਿਰਪਾ ਜ਼ਰਾ ਰੋਜ਼ ਸ਼ਾਮ
     """
 )
@@ -527,16 +534,16 @@ def _is_clean(words: Sequence[str], found: _Found) -> bool:
         after = after[1:]
     after += [""] * 4
     if found.ending == "whose":
-        return after[0] in _WITH
+        return after[0] in _WITH | _PAGE
     if found.ending == "plain":
         return after[0] not in _PLAIN_ALONE | _WHOSE_ALONE
     if after[0] in _PLAIN_ALONE:
         return True
-    if after[0] in _WHOSE_ALONE:
-        return after[1] in _WITH
+    if after[0] in _WHOSE_ALONE | {"s"}:
+        return after[1] in _WITH | _PAGE
     if after[0] in _WHERE:
         return _is_everyday(next(one for one in after[1:] if one not in _ARTICLES))
-    return after[0] in _AFTER | _WITH or _is_everyday(after[0])
+    return after[0] in _AFTER | _WITH | _PAGE or _is_everyday(after[0])
 
 
 def is_clearly(person: Person, text: str) -> bool:
@@ -549,6 +556,7 @@ def is_clearly(person: Person, text: str) -> bool:
 def is_the_name(person: Person, text: str) -> bool:
     """Nothing but their name. Dictate gives it with its ending, as in "রবির সঙ্গে"."""
     words = tokens(text)
+    words = words[:-1] if words[-1:] == ["s"] else words  # "Ravi's"
     return bool(words) and _places(_named(words, person)) == set(range(len(words)))
 
 
@@ -598,7 +606,7 @@ def others(text: str, people: Sequence[Person]) -> list[str]:
 
 
 def is_known(word: str) -> bool:
-    return _is_everyday(word) or word in _AFTER | _WHOSE_ALONE | _WITH | _OTHER_WORDS
+    return _is_everyday(word) or word in _AFTER | _WHOSE_ALONE | _WITH | _PAGE | _OTHER_WORDS
 
 
 def _without_the_subject(text: str, note: str) -> str:

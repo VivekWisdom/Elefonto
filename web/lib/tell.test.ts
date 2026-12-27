@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { type Card, callPath, chosen, OUTCOMES, PAGES, pathOf, TASKS } from "./tell.ts";
+import { apart, type Card, callPath, chosen, OUTCOMES, PAGES, pathOf, saveAt, TASKS } from "./tell.ts";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const core = read("../backend/src/elefonto/core/tell.py");
@@ -46,14 +46,101 @@ test("whom the user chooses goes on the card and in the form", () => {
 });
 
 test("only a press saves, and only by the ordinary routes", () => {
-  const posts = [...screen.matchAll(/api(?:<\w+>)?\((\w+), \{ method: "(\w+)"/g)];
-  assert.equal(posts.length, 2); // the recording, and `Note`
-  assert.match(screen, /onClick=\{save\}/);
-  const saved = [...screen.matchAll(/<Note path=\{`([^`]*)`\}/g)].map((found) => found[1]);
-  assert.deepEqual(saved, [
-    "/api/people/${person.id}/talked",
-    "/api/people/${who.id}/not-today",
+  const posts = [...screen.matchAll(/api(?:<\w+>)?\((path|saveAt\(task, person\)), \{ method: "(\w+)"/g)];
+  assert.equal(posts.length, 2); // the recording, and `useSave`
+  assert.equal([...screen.matchAll(/method: "/g)].length, 2);
+  const saves = [...screen.matchAll(/(\S+ \S+ \S+ \S+) save\(task, \w+\)/g)].map(([found]) => found);
+  assert.equal(saves.length, 3); // `Note`, "Not today" beside a name, and "Yes, we talked"
+  assert.equal([...screen.matchAll(/\bsave\(/g)].length, 4); // and `save` itself
+  assert.match(screen, /onClick=\{\(\) => save\(task, person\)\}/);
+  assert.match(screen, /onClick=\{\(\) => \(task === "talked" \? save\(task, one\) : pick\(one\)\)\}/);
+  assert.match(screen, /onClick=\{\(\) => onPick\(one\)\}/);
+  assert.equal([...screen.matchAll(/\b(pick|onPick)\(one\)/g)].length, 2);
+  assert.equal(saveAt("talked", { id: 3, name: "Nani" }), "/api/people/3/talked");
+  assert.equal(saveAt("not_today", { id: 3, name: "Nani" }), "/api/people/3/not-today");
+});
+
+test("asked who, a press does it at once, and one person is still a question", () => {
+  const who = screen.slice(screen.indexOf("function Who("), screen.indexOf("function besideName("));
+  assert.match(who, /task === "call" && !person\.cannot_ring\) return router\.push\(callPath\(person\)\)/);
+  assert.match(who, /if \(task === "not_today"\) return void save\(task, person\)/);
+  assert.match(who, /call: \[t\.call\(one\.name\), t\.yesCall\]/);
+  assert.match(who, /words\.personForm\.someoneElse/);
+  assert.ok(!who.includes("useEffect")); // nothing without a press
+});
+
+test("a talk can't be taken back, so a name on a list is confirmed first", () => {
+  const pick = screen.slice(screen.indexOf("function pick("), screen.indexOf("const what ="));
+  assert.ok(!pick.includes("talked"));
+  assert.match(pick, /onShow\(person\);/); // "Did you talk to Ravi?"
+  assert.match(screen, /case "talked":[^:]*words\.today\.didYouTalk\(person\.name\)/);
+});
+
+test("what was noted names the one it was saved for", () => {
+  assert.match(
+    screen,
+    /await api\(saveAt\(task, person\), \{ method: "POST" \}\); onSaved\(task === "talked" \? t\.notedTalked\(person\.name\) : t\.notedNotToday\(person\.name\)\)/,
+  );
+  assert.match(read("app/(app)/today-screen.tsx"), /\{noted && \(\s*<p role="status"[^>]*>\s*\{noted\}/);
+});
+
+test("someone who can't be called gets the reason, not a question", () => {
+  const who = screen.slice(screen.indexOf("function Who("), screen.indexOf("function besideName("));
+  const reason = who.indexOf('if (task === "call" && one.cannot_ring) { return page( "cannot"');
+  assert.ok(reason > 0 && reason < who.indexOf("t.yesCall"));
+});
+
+test("the practice person isn't offered for not today", () => {
+  assert.match(screen, /const fits = [^;]*!\(task === "not_today" && one\.is_practice\)/);
+  assert.match(screen, /could_be = \(card\.could_be \?\? \[\]\)\.filter\(fits\)/);
+  assert.match(screen, /const others = \(one: Person\) => fits\(one\) &&/);
+});
+
+test("no two buttons look the same", () => {
+  type One = { id: number; name: string; is: string; talked: string; speaks: string };
+  const one = (id: number, name: string, is = "", talked = "", speaks = ""): One => ({
+    id,
+    name,
+    is,
+    talked,
+    speaks,
+  });
+  const beside = (...people: One[]) => [
+    ...apart(people, ({ is }) => is, [({ talked }) => talked, ({ speaks }) => speaks]).values(),
+  ];
+  // The relation is enough.
+  assert.deepEqual(beside(one(1, "Asha", "Aunt", "Today"), one(2, "Asha", "Friend", "Today")), [
+    "Aunt",
+    "Friend",
   ]);
+  // The last talk, or the language, or both.
+  assert.deepEqual(beside(one(1, "Asha", "", "Today"), one(2, "asha ", "", "Yesterday")), [
+    "Today",
+    "Yesterday",
+  ]);
+  assert.deepEqual(
+    beside(one(1, "Asha", "Aunt", "Today", "Hindi"), one(2, "Asha", "Aunt", "Today", "Tamil")),
+    ["Aunt · Hindi", "Aunt · Tamil"],
+  );
+  assert.deepEqual(
+    beside(
+      one(1, "Asha", "", "Today", "Hindi"),
+      one(2, "Asha", "", "Today", "Tamil"),
+      one(3, "Asha", "", "Yesterday", "Hindi"),
+    ),
+    ["Today · Hindi", "Today · Tamil", "Yesterday · Hindi"],
+  );
+  // Nothing does: no button for those two, only for the third.
+  assert.deepEqual(
+    beside(one(1, "Asha"), one(2, "Asha"), one(3, "Asha", "", "Today"), one(4, "Ravi")),
+    [null, null, "Today", ""],
+  );
+});
+
+test("a name that nothing tells apart opens the list of people, and does nothing", () => {
+  const names = screen.slice(screen.indexOf("function Names("), screen.indexOf("function People("));
+  assert.match(names, /one\.beside !== null && \( <button/);
+  assert.match(names, /\[\.\.\.same\]\.map\(\(name\) => \( <Link key=\{name\} href="\/people"/);
 });
 
 test("danger is looked at before any card, and 112 stays when nobody could check", () => {
