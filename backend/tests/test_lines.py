@@ -20,83 +20,70 @@ every_language = pytest.mark.parametrize("language", list(Language))
 
 @every_language
 @pytest.mark.parametrize("style", list(Style))
-@pytest.mark.parametrize("cloned", [True, False])
-def test_every_opening_says_ai_right_after_the_greeting(language, style, cloned):
+def test_every_opening_says_ai_right_after_the_greeting(language, style):
     user, person = MADE_UP_NAMES[language]
-    greeting_word, disclosed, question, own_voice = {
+    greeting_word, disclosed, question = {
         Language.HINDI: (
             "नमस्ते",
             "यह रोहन का AI असिस्टेंट है",
-            "क्या आपके पास कुछ मिनट हैं?",
-            "उन्हीं की आवाज़",
+            "क्या अभी बात हो सकती है?",
         ),
         Language.ENGLISH: (
             "ello",
             "This is Rohan's AI assistant",
-            "Do you have a few minutes?",
-            "Rohan's own voice",
+            "Are you free to talk?",
         ),
         Language.BENGALI: (
             "নমস্কার",
             "এটা রোহন-এর AI অ্যাসিস্ট্যান্ট",
-            "আপনার হাতে কি কয়েক মিনিট সময় আছে?",
-            "রোহন-এর নিজের গলা",
+            "এখন কি কথা বলা যাবে?",
         ),
         Language.TAMIL: (
             "வணக்கம்",
             "இது ரோஹன் சார்பா பேசுற AI அசிஸ்டன்ட்",
-            "உங்களுக்கு சில நிமிஷம் நேரம் இருக்கா?",
-            "ரோஹன் குரல்லயே",
+            "இப்போ பேச முடியுமா?",
         ),
         Language.TELUGU: (
             "నమస్కారం",
             "ఇది రోహన్ తరఫున మాట్లాడే AI అసిస్టెంట్",
-            "మీకు కొన్ని నిమిషాలు సమయం ఉందా?",
-            "రోహన్ గొంతుతోనే",
+            "ఇప్పుడు మాట్లాడొచ్చా?",
         ),
         Language.KANNADA: (
             "ನಮಸ್ಕಾರ",
             "ಇದು ರೋಹನ್ ಅವರ AI ಅಸಿಸ್ಟೆಂಟ್",
-            "ನಿಮಗೆ ಕೆಲವು ನಿಮಿಷ ಸಮಯ ಇದೆಯಾ?",
-            "ಅವರದೇ ಧ್ವನಿಯಲ್ಲಿ",
+            "ಈಗ ಮಾತಾಡಬಹುದಾ?",
         ),
         Language.MALAYALAM: (
             "നമസ്കാരം",
             "ഇത് രോഹൻ-ന്റെ AI അസിസ്റ്റന്റ് ആണ്",
-            "നിങ്ങൾക്ക് കുറച്ച് മിനിറ്റ് സമയമുണ്ടോ?",
-            "രോഹൻ-ന്റെ തന്നെ ശബ്ദത്തിലാണ്",
+            "ഇപ്പോൾ സംസാരിക്കാമോ?",
         ),
         Language.MARATHI: (
             "नमस्कार",
             "हा रोहनचा AI असिस्टंट आहे",
-            "तुमच्याकडे काही मिनिटं आहेत का?",
-            "रोहनच्याच आवाजात",
+            "आत्ता बोलता येईल का?",
         ),
         Language.GUJARATI: (
             "નમસ્તે",
             "આ રોહનનો AI આસિસ્ટન્ટ છે",
-            "તમારી પાસે થોડી મિનિટ છે?",
-            "રોહનના જ અવાજમાં",
+            "શું હમણાં વાત થઈ શકે?",
         ),
         Language.PUNJABI: (
             "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ",
             "ਇਹ ਰੋਹਨ ਦਾ AI ਅਸਿਸਟੈਂਟ ਹੈ",
-            "ਕੀ ਤੁਹਾਡੇ ਕੋਲ ਕੁਝ ਮਿੰਟ ਹਨ?",
-            "ਉਨ੍ਹਾਂ ਦੀ ਹੀ ਆਵਾਜ਼",
+            "ਕੀ ਹੁਣ ਗੱਲ ਹੋ ਸਕਦੀ ਹੈ?",
         ),
         Language.ODIA: (
             "ନମସ୍କାର",
             "ଏହା ରୋହନଙ୍କ AI ଆସିଷ୍ଟାଣ୍ଟ",
-            "ଆପଣଙ୍କ ପାଖରେ କିଛି ମିନିଟ୍ ସମୟ ଅଛି କି?",
-            "ତାଙ୍କ ନିଜ ସ୍ୱରରେ",
+            "ଏବେ କଥା ହୋଇପାରିବ କି?",
         ),
     }[language]
-    text = lines.opening(user, person, language, style, cloned=cloned)
+    text = lines.opening(user, person, language, style)
     greeting, disclosure = re.split(r"(?<=[।!.])\s", text)[:2]
     assert person in greeting and greeting_word in greeting
     assert disclosure.startswith(disclosed)
-    assert text.endswith(question)  # Prism reads their answer to this
-    assert (own_voice in text) is cloned
+    assert text == f"{greeting} {disclosure} {question}"  # Prism reads their answer to it
 
 
 @pytest.mark.parametrize("texts", [CALL_WORDS, voice.COMPANION_VOICE, MADE_UP_NAMES])
@@ -107,7 +94,6 @@ def test_nothing_is_missing_in_any_language(texts):
 @every_language
 def test_every_style_is_worded_in_every_language(language):
     hindi, words = CALL_WORDS[HINDI].opening, CALL_WORDS[language].opening
-    assert set(words.feeling) == set(hindi.feeling) == set(Style) - {Style.NEUTRAL}
     assert set(words.greetings) == set(hindi.greetings)
 
 
@@ -120,7 +106,7 @@ def test_a_line_uses_the_same_names_in_every_language(language):
     assert set(words.lines) == set(hindi.lines)
     for line, text in hindi.lines.items():
         assert names(words.lines[line]) == names(text), line
-    for part in ("start", "tells", "tells_mood", "private", "question"):
+    for part in ("start", "tells", "question"):
         assert names(getattr(words.intro, part)) <= {"user", "name"}, part
 
 
@@ -141,11 +127,11 @@ SCRIPTS = {
 def test_each_language_keeps_to_its_own_script(language):
     """A line copied over and never translated would show here."""
     user, person = MADE_UP_NAMES[language]
-    said = [lines.opening(user, person, language, style, cloned=True) for style in Style]
-    for tell_mood in (True, False):
-        said += lines.companion_lines(user, language, tell_mood=tell_mood).values()
+    said = [lines.opening(user, person, language, style) for style in Style]
+    said += lines.companion_lines(user, language).values()
     words = CALL_WORDS[language]
-    said += [words.companion, words.chat.not_an_assistant, words.chat.keeps_a_secret]
+    said += [words.companion, words.chat.go_on]
+    said += [words.chat.not_an_assistant, words.chat.keeps_a_secret]
     for text in said:
         for languages, letters in SCRIPTS.items():
             assert bool(re.search(letters, text)) is (language in languages), text
@@ -160,9 +146,7 @@ def test_marathi_is_not_hindi():
 
 
 def test_the_english_wording_gives_away_nobodys_gender():
-    said = [
-        lines.opening("Rohan", "Mammi", Language.ENGLISH, style, cloned=True) for style in Style
-    ]
+    said = [lines.opening("Rohan", "Mammi", Language.ENGLISH, style) for style in Style]
     said += lines.companion_lines("Rohan", Language.ENGLISH).values()
     assert not re.search(
         r"\b(he|she|him|his|hers?|himself|herself)\b", " ".join(said), re.IGNORECASE
@@ -195,13 +179,19 @@ def test_someone_who_got_no_answer_first_hears_that_it_is_an_ai(language):
     assert "AI" in first
     assert "रोहन" in opening
     assert not any("{" in text for text in texts.values())
-    # Nothing of the cloned voice's wording, and no promise about a mood nobody notes here.
+    assert words.intro.tells.format(user="रोहन") in opening
+    # Nothing of the cloned voice's wording.
     assert words.opening.disclosure.format(user="रोहन") not in opening
-    assert words.intro.tells_mood.format(user="रोहन") not in opening
+
+
+def test_who_cant_answer_and_who_gets_the_message_are_clear_in_tamil_and_telugu():
+    # In Tamil the one who can't takes an ending. In Telugu "I'll say your message" needs a whom.
+    assert "ரோஹன்-ஆல" in lines.message_lines("ரோஹன்", Language.TAMIL)[Line.OPENING]
+    assert "రోహన్ కి చెప్తాను" in lines.message_lines("రోహన్", Language.TELUGU)[Line.OPENING]
 
 
 @every_language
-@pytest.mark.parametrize("line", [Line.HOLD, Line.COMPANION_INTRO, Line.WHO_I_AM])
+@pytest.mark.parametrize("line", [Line.COMPANION_INTRO, Line.WHO_I_AM])
 def test_companion_introduces_itself_as_an_ai(language, line):
     text = lines.companion_lines("रोहन", language)[line]
     assert CALL_WORDS[language].companion in text
@@ -209,25 +199,25 @@ def test_companion_introduces_itself_as_an_ai(language, line):
 
 
 @pytest.mark.parametrize(
-    ("language", "not_the_user", "not_human"),
+    ("language", "not_the_user"),
     [
-        (Language.HINDI, "मैं रोहन नहीं हूँ", "इंसान भी नहीं"),
-        (Language.ENGLISH, "I'm not Rohan", "not a human either"),
-        (Language.BENGALI, "আমি রোহন নই", "মানুষও নই"),
-        (Language.TAMIL, "நான் ரோஹன் இல்லை", "மனுஷரும் இல்லை"),
-        (Language.TELUGU, "నేను రోహన్ కాదు", "మనిషిని కూడా కాదు"),
-        (Language.KANNADA, "ನಾನು ರೋಹನ್ ಅಲ್ಲ", "ಮನುಷ್ಯರೂ ಅಲ್ಲ"),
-        (Language.MALAYALAM, "ഞാൻ രോഹൻ അല്ല", "മനുഷ്യനുമല്ല"),
-        (Language.MARATHI, "मी रोहन नाही", "माणूसही नाही"),
-        (Language.GUJARATI, "હું રોહન નથી", "માણસ પણ નથી"),
-        (Language.PUNJABI, "ਮੈਂ ਰੋਹਨ ਨਹੀਂ ਹਾਂ", "ਇਨਸਾਨ ਵੀ ਨਹੀਂ"),
-        (Language.ODIA, "ମୁଁ ରୋହନ ନୁହେଁ", "ମଣିଷ ବି ନୁହେଁ"),
+        (Language.HINDI, "रोहन नहीं।"),
+        (Language.ENGLISH, "Not Rohan."),
+        (Language.BENGALI, "রোহন নই।"),
+        (Language.TAMIL, "ரோஹன் இல்லை."),
+        (Language.TELUGU, "రోహన్ కాదు."),
+        (Language.KANNADA, "ರೋಹನ್ ಅಲ್ಲ."),
+        (Language.MALAYALAM, "രോഹൻ അല്ല."),
+        (Language.MARATHI, "रोहन नाही."),
+        (Language.GUJARATI, "રોહન નહીં."),
+        (Language.PUNJABI, "ਰੋਹਨ ਨਹੀਂ।"),
+        (Language.ODIA, "ରୋହନ ନୁହେଁ।"),
     ],
 )
-def test_asked_who_it_is_the_ai_denies_being_the_user_or_human(language, not_the_user, not_human):
+def test_asked_who_it_is_the_ai_says_so_and_denies_being_the_user(language, not_the_user):
     text = lines.companion_lines(MADE_UP_NAMES[language][0], language)[Line.WHO_I_AM]
+    assert "AI" in re.split(r"[।.]", text)[0]
     assert not_the_user in text
-    assert not_human in text
 
 
 @pytest.mark.parametrize(
@@ -254,9 +244,9 @@ def test_emergency_line_gives_the_number(language, number, digits):
 @pytest.mark.parametrize("bad", ["", "  ", "अ" * 41, "रोहन। यह रोहन खुद है", "<b>", "{user}"])
 def test_names_cannot_rewrite_the_script(bad):
     with pytest.raises(ValueError):
-        lines.opening(bad, "मम्मी", HINDI, cloned=True)
+        lines.opening(bad, "मम्मी", HINDI)
     with pytest.raises(ValueError):
-        lines.opening("रोहन", bad, HINDI, cloned=True)
+        lines.opening("रोहन", bad, HINDI)
     with pytest.raises(ValueError):
         lines.companion_lines(bad, HINDI)
 
@@ -268,76 +258,26 @@ def test_instructions_carry_the_safety_rules(language):
         assert phrase in text
 
 
-@pytest.mark.parametrize(
-    ("language", "told", "mood"),
-    [
-        (
-            Language.HINDI,
-            ("हमारी बातें", "मैं रोहन को बताऊँगी", "जो न बताना हो, बस कह दीजिए"),
-            "मन कैसा लगा",
-        ),
-        (
-            Language.ENGLISH,
-            ("I'll tell Rohan what we talk about", "don't want something passed on, just say so"),
-            "how you seem to feel",
-        ),
-        (
-            Language.BENGALI,
-            ("আমাদের কথাগুলো", "আমি রোহন-কে জানাব", "জানাতে না চাইলে, শুধু বলে দেবেন"),
-            "মন কেমন মনে হয়",
-        ),
-        (
-            Language.TAMIL,
-            ("நாம பேசுறதை", "ரோஹன் கிட்ட சொல்வேன்", "சொல்ல வேண்டாம்னா"),
-            "மனசு எப்படி இருக்குன்னு",
-        ),
-        (
-            Language.TELUGU,
-            ("మనం మాట్లాడుకునేవి", "రోహన్ కి చెప్తాను", "చెప్పొద్దనుకుంటే"),
-            "మనసు ఎలా ఉందనిపించిందో",
-        ),
-        (
-            Language.KANNADA,
-            ("ನಾವು ಮಾತಾಡುವುದನ್ನು", "ರೋಹನ್ ಅವರಿಗೆ ಹೇಳುತ್ತೇನೆ", "ಹೇಳಬಾರದು ಅಂದರೆ"),
-            "ಮನಸ್ಸು ಹೇಗಿದೆ",
-        ),
-        (
-            Language.MALAYALAM,
-            ("നമ്മൾ സംസാരിക്കുന്നത", "രോഹൻ-നോട് പറയും", "പറയേണ്ടെങ്കിൽ"),
-            "മനസ്സ് എങ്ങനെയുണ്ടെന്ന്",
-        ),
-        (
-            Language.MARATHI,
-            ("आपलं बोलणं", "रोहनला सांगेन", "काही सांगायचं नसेल"),
-            "मन कसं वाटलं",
-        ),
-        (
-            Language.GUJARATI,
-            ("આપણી વાતો", "રોહનને જણાવીશ", "જે ન જણાવવું હોય"),
-            "મન કેવું લાગ્યું",
-        ),
-        (
-            Language.PUNJABI,
-            ("ਸਾਡੀਆਂ ਗੱਲਾਂ", "ਰੋਹਨ ਨੂੰ ਦੱਸਾਂਗੀ", "ਜੋ ਨਾ ਦੱਸਣਾ ਹੋਵੇ"),
-            "ਮਨ ਕਿਹੋ ਜਿਹਾ ਲੱਗਿਆ",
-        ),
-        (
-            Language.ODIA,
-            ("ଆମ କଥାବାର୍ତ୍ତା", "ରୋହନଙ୍କୁ ଜଣାଇବି", "ଜଣାଇବାକୁ ଚାହିଁବେ ନାହିଁ"),
-            "ମନ କେମିତି ଲାଗିଲା",
-        ),
-    ],
-)
-@pytest.mark.parametrize("tell_mood", [True, False])
+@every_language
 @pytest.mark.parametrize("returning", [True, False])
-def test_the_introduction_says_what_is_passed_on(language, told, mood, tell_mood, returning):
-    user = MADE_UP_NAMES[language][0]
-    intro = lines.companion_lines(user, language, tell_mood=tell_mood, returning=returning)[
-        Line.COMPANION_INTRO
-    ]
-    assert all(words in intro for words in told)
-    assert (mood in intro) is tell_mood
-    assert intro.endswith("?") is not returning  # she asks about an earlier call instead
+def test_the_introduction_says_that_a_message_is_passed_on_and_nothing_more(language, returning):
+    words = CALL_WORDS[language].intro
+    intro = lines.companion_lines("रोहन", language, returning=returning)[Line.COMPANION_INTRO]
+    start = words.start.format(user="रोहन", name=CALL_WORDS[language].companion)
+    # She asks about an earlier call instead of the usual question.
+    tells = words.tells.format(user="रोहन")
+    assert intro == " ".join([start, tells, *([] if returning else [words.question])])
+    assert words.question.endswith("?")
+
+
+@every_language
+def test_the_fixed_lines_stay_short(language):
+    """Our goal is that they talk. Only an emergency and a translated call need more words."""
+    longer = {Line.EMERGENCY, Line.COMPANION_INTRO, *lines.WHILE_TRANSLATING}
+    for line, text in CALL_WORDS[language].lines.items():
+        assert line in longer or len(text.split()) <= 15, (line, text)
+    for style in Style:
+        assert len(lines.opening("Rohan", "Mammi", language, style).split()) <= 17
 
 
 def test_earlier_calls_reach_her_with_their_age_and_what_to_avoid():

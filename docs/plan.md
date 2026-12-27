@@ -38,7 +38,7 @@ Most of the delay is Saaras deciding that someone has finished. It waits 1000 ms
 ## Memory and recap (M3)
 
 1. During the companion chat, what is said stays in the worker's memory only.
-2. Before a normal goodbye, it asks what may be passed on. It also says at the start that it passes things on, so hanging up suddenly still gives a fair recap. "Nothing" means no notes and no mood.
+2. The chat ends with one short goodbye. What they asked to keep private, also over the goodbye, is left out of the recap. If they asked it of everything, there are no notes and no mood.
 3. After it has left the room, 105B writes short notes and names what was asked to be kept private.
 4. Prism checks each note: is it private, did they really say it, what feeling does it show. If someone asked for privacy and we can't tell about what, nothing is shared.
 5. The mood reason is made of shared notes, never written by a model. The suggested question is written from shared notes only, and Prism checks that it doesn't invent anything.

@@ -1,13 +1,17 @@
 """Who may be called, and when. No network here."""
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 
 from . import hours
 from .age import AgeGroup
 from .language import OFFERED, Language
 from .openings import Style
+
+# Since then the pages where an invite is made and accepted say that the AI passes on how someone
+# seems. It is midnight in India. An invite made before told neither of the two.
+INVITES_TELL_OF_MOOD = datetime(2026, 12, 28, 18, 30, tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -35,7 +39,6 @@ class Person:
     consent_at: str | None
     stopped_at: str | None
     mood_enabled: bool
-    mood_told_at: str | None
     mood_refused_at: str | None  # they said no themselves; the user can't turn it back on
     opening_style: Style
     every_days: int  # how often the user wants to talk
@@ -47,6 +50,7 @@ class Person:
     translate_calls: bool = False  # the AI stays and translates; see core/interpreter.py
     stop_heard_at: str | None = None  # they may have asked us to stop; the user must ask them
     linked_user_id: int | None = None  # their own account, once they have accepted an invite
+    mood_told_at: str | None = None  # with an account: when an invite that spoke of it was accepted
     # Not a column. `stores/accounts.py` adds it for someone with an account.
     their_side: TheirSide | None = field(default=None, metadata={"not_a_column": True})
 
@@ -58,6 +62,15 @@ class Person:
     @property
     def mood_allowed(self) -> bool:
         return self.is_adult and self.mood_enabled and not self.mood_refused_at
+
+    @property
+    def knows_of_mood(self) -> bool:
+        """Whether they were told of the mood note before their yes. Without an account, the
+        message that asks for it says so. The user plays the practice person themselves."""
+        if self.linked_user_id is None:
+            return True
+        told = self.mood_told_at and datetime.fromisoformat(self.mood_told_at)
+        return bool(told) and told >= INVITES_TELL_OF_MOOD
 
 
 class Refusal(StrEnum):

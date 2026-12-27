@@ -77,3 +77,14 @@ test("the app is offered on Android only, and never inside the app or before it 
   assert.equal(getsApp("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)", false, get), null);
   assert.match(appLink("Ab_1-x"), /^[a-z]+:\/\/connect\?invite=Ab_1-x$/); // read by mobile/src/logic/links.ts
 });
+
+test("whoever makes an invitation reads that the AI passes on how they seem", () => {
+  // Only then may a mood be noted for them: see INVITES_TELL_OF_MOOD in core/rules.py.
+  const one = readFileSync("app/(app)/people/[id]/connection.tsx", "utf8");
+  const many = readFileSync("components/invite-added.tsx", "utf8");
+  for (const screen of [one, many]) {
+    const told = screen.search(/<p className=\{hint\}>\{(t|words\.account)\.ifToAi\}<\/p>/);
+    assert.ok(told > 0);
+    assert.ok(told < screen.indexOf("disabled={busy || !adult}")); // above the button
+  }
+});

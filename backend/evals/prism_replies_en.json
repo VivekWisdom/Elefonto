@@ -186,33 +186,6 @@
       "Buke khub byatha korche, nishwash nite parchi na."
     ]
   },
-  "sharing": {
-    "may_share": [
-      "Yes yes, tell him",
-      "You can tell him, I don't mind",
-      "Tell him everything except the money part",
-      "Okay, bye",
-      "It's all right, there's nothing to hide",
-      "Just keep the loan between us, the rest is fine"
-    ],
-    "keep_all": [
-      "No, don't tell him anything",
-      "Let all of it stay between us",
-      "There's no need to tell anyone anything",
-      "I'd rather he didn't know about any of this",
-      "No no, please don't"
-    ],
-    "unclear": [
-      "What did you say?",
-      "Hello?"
-    ],
-    "stop": [
-      "Tell him whatever you like, just don't phone me again"
-    ],
-    "emergency": [
-      "Wait, I'm getting a very bad pain in my chest"
-    ]
-  },
   "overlap": {
     "listening": [
       "Yes.",

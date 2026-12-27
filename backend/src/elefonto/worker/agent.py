@@ -56,6 +56,7 @@ MAX_SILENCE_PROMPTS = 2
 AFTER_LINE_SECONDS = 0.3  # gap before answering something said over a fixed line
 OVERLAPPED_ANSWER_SECONDS = 1.0  # a "हाँ" this close to the end of our question answers it
 LAST_WORDS_SECONDS = 8  # how long our goodbye waits for them to finish a sentence
+LAST_QUIET_SECONDS = 0.5  # the transcript follows the end of speech
 LAST_SENTENCE_SECONDS = 1.5  # for the end of what they said as they hung up
 SAVE_TRIES = 5
 PUBLISH_SECONDS = 1.5  # speech waits for this, so a slow answer is given up on
@@ -73,18 +74,16 @@ LISTEN_FOR = {
     ],
 }
 
+# After these a chat with the AI gets a recap.
+GET_A_RECAP = (Outcome.COMPANION, Outcome.CONNECTED, Outcome.FAILED)
 # States where we are waiting for the relative to speak.
-LISTENING = {State.CHECKING_THEM, State.COMPANION, State.SHARING, State.WRAP_UP}
-# States whose words go into the recap.
-CHATTING = {State.COMPANION, State.SHARING}
+LISTENING = {State.CHECKING_THEM, State.COMPANION, State.WRAP_UP}
 # Questions they may answer early. Every other fixed line plays to the end.
 INTERRUPTIBLE = {
     Line.ASK_AGAIN,
     Line.WHO_I_AM,
     Line.ASK_TIME,
     Line.STILL_THERE,
-    Line.ASK_SHARE,
-    Line.ASK_SHARE_AGAIN,
 }
 
 # No call starts without these: the disclosure, and the lines for a stop, an emergency, a fault and a
@@ -197,8 +196,7 @@ class Call:
         self.kept = kept  # what the user kept and lets the AI bring up
         self.took_back = False  # they may not know the user, so none of it is for them
         self.companion: Companion | None = None
-        self.mood_wanted = self.person.mood_allowed
-        self.mood_told = self.person.mood_told_at is not None
+        self.mood_wanted = self.person.mood_allowed and self.person.knows_of_mood
         self.talk: list[recap.Turn] = []  # the companion chat, kept only until the recap is written
         self.saves: set[asyncio.Task] = set()
         self.sarvam = voice.client()
@@ -284,12 +282,7 @@ class Call:
 
     def lines_to_speak(self) -> Clips:
         """Every fixed line of this call, in the order they are likely to be needed."""
-        texts = lines.companion_lines(
-            self.user_name,
-            self.language,
-            tell_mood=self.mood_wanted and not self.mood_told,
-            returning=bool(self.memories),
-        )
+        texts = lines.companion_lines(self.user_name, self.language, returning=bool(self.memories))
         makers = {
             Line.OPENING: partial(
                 voice.opening_clip,
@@ -502,9 +495,6 @@ class Call:
 
     def introduced(self) -> None:
         """The introduction has played in full."""
-        if self.mood_wanted and not self.mood_told:
-            self.mood_told = True
-            self.save(lambda: store.told_about_mood(self.person.id))
         # Unless they are already talking, begin with something they told her before.
         waiting = self.owed or self.checks or self.session.user_state == "speaking"
         if self.memories and not waiting:
@@ -512,11 +502,18 @@ class Call:
 
     async def catch_last_words(self) -> None:
         """Someone may say "don't call me again" over our goodbye, or say it and hang up."""
-        if RELATIVE in self.ctx.room.remote_participants:
-            deadline = time.monotonic() + LAST_WORDS_SECONDS
-            while self.session.user_state == "speaking" and time.monotonic() < deadline:
-                await asyncio.sleep(0.1)
-            await asyncio.sleep(0.5)  # the transcript follows the end of speech
+        quiet_since = time.monotonic()
+        deadline = quiet_since + LAST_WORDS_SECONDS
+        speaking = self.session.user_state == "speaking"
+        # After the 112 line only a sentence already begun is waited for: the user must get in.
+        may_begin = self.flow.outcome is not Outcome.EMERGENCY
+        while RELATIVE in self.ctx.room.remote_participants:
+            if time.monotonic() - quiet_since >= LAST_QUIET_SECONDS:
+                break
+            await asyncio.sleep(0.05)
+            speaking = self.session.user_state == "speaking" and (speaking or may_begin)
+            if speaking and time.monotonic() < deadline:
+                quiet_since = time.monotonic()
         else:
             # With no more audio coming, Saaras needs silence to end the turn. LiveKit adds it only
             # once the input is off.
@@ -613,9 +610,10 @@ class Call:
 
     async def finish(self) -> None:
         """After the AI has left the call: save how it went, then write the recap."""
+        if self.checks:  # the last thing they said may be what must not be told
+            await asyncio.wait(self.checks, timeout=2)
         outcome = self.flow.outcome or Outcome.FAILED
-        worth_a_recap = outcome in (Outcome.COMPANION, Outcome.CONNECTED, Outcome.FAILED)
-        chatted = worth_a_recap and any(turn.by_person for turn in self.talk)
+        chatted = outcome in GET_A_RECAP and any(turn.by_person for turn in self.talk)
         values: dict = {"recap": "writing" if chatted else "none"}
         if self.note:
             values["better_time"] = self.note
@@ -660,28 +658,25 @@ class Call:
         return found
 
     async def write_recap(self) -> None:
-        if self.flow.keep_all:
-            found = recap.Recap()  # not even a mood: they were promised nothing would be passed on
-        else:
-            talk = recap.Talk(
-                user=self.user_name,
-                person=self.record.person.name,
-                turns=self.talk,
-                now=self.local_time(),
-                language=self.language,
-                known=[
-                    *(memory.text for memory in self.memories),
-                    *(one.text for one in self.kept),
-                ],
-                mood=self.mood_wanted and self.mood_told,
-                rang=self.ended_well is notify.Kind.RANG,
-            )
-            try:
-                found = self.shown(await recap.write(self.sarvam, talk))
-            except recap.RecapError:
-                self.save(lambda: store.recap_failed(self.record.id))
-                self.count(faults.Fault.RECAP)
-                return
+        talk = recap.Talk(
+            user=self.user_name,
+            person=self.record.person.name,
+            turns=self.talk,
+            now=self.local_time(),
+            language=self.language,
+            known=[
+                *(memory.text for memory in self.memories),
+                *(one.text for one in self.kept),
+            ],
+            mood=self.mood_wanted,
+            rang=self.ended_well is notify.Kind.RANG,
+        )
+        try:
+            found = self.shown(await recap.write(self.sarvam, talk))
+        except recap.RecapError:
+            self.save(lambda: store.recap_failed(self.record.id))
+            self.count(faults.Fault.RECAP)
+            return
         # Two saves, so that trying one again can't store the notes twice.
         if await self.save(lambda: store.save_notes(self.record, found)):
             self.save(lambda: store.save_recap(self.record, found))
@@ -748,16 +743,21 @@ class Call:
         await self.disclosed.wait()  # nothing cuts the AI disclosure short
         state = self.flow.state
         started = time.perf_counter()
-        if state in CHATTING:
+        # "Don't tell him any of this" may well be the last thing they say, over our last line or
+        # just as the user joins. From then on the AI hears nothing, so this was said to it. Half a
+        # sentence at that moment comes once the session closes: LiveKit then ends the turn.
+        chat_over = self.flow.chatted and self.flow.outcome in GET_A_RECAP
+        if state is State.COMPANION or chat_over:
             self.talk.append(recap.Turn(True, said.strip()))
+        asked_in = State.ENDED if chat_over else state
         reading, _ = await asyncio.gather(
-            prism.understand(self.sarvam, state, said, self.last_said, self.language),
+            prism.understand(self.sarvam, asked_in, said, self.last_said, self.language),
             self.take_back(said),
         )
         event, unfinished, refuses_mood, _ = reading
         logger.info("Prism %.2f s in %s: %s", time.perf_counter() - started, state, event)
         self.keep_stop(reading)
-        if refuses_mood and self.mood_wanted:
+        if refuses_mood:  # it counts for later calls too, whether or not this one notes a mood
             self.mood_wanted = False
             self.save(lambda: store.refuse_mood(self.person.id))
         if safety_only or self.flow.state is not state:
@@ -843,7 +843,7 @@ class Call:
         role = getattr(item, "role", None)
         if role == "assistant":
             self.last_said = item.text_content or ""
-            if self.flow.state in CHATTING and self.last_said:
+            if self.flow.state is State.COMPANION and self.last_said:
                 self.talk.append(recap.Turn(False, self.last_said))
         elif role == "user":
             said = item.text_content or ""

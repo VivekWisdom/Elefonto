@@ -57,6 +57,7 @@ ASKED_PRIVACY = 0.6
 NO_PRIVACY = 0.3  # below this, they plainly asked for nothing to be kept private
 REPEATS = 0.5  # a note that only says what was already known
 SAID = 0.5
+ALL_PRIVATE = 0.35  # nothing of the chat may be passed on? In tests 0.54 or more, else 0.14 or less
 MOOD = 0.5
 FEELING = 0.85
 AVOID = 0.6
@@ -184,6 +185,13 @@ CHAT_QUESTIONS = {
         "instructions": "Did the person ask the assistant to keep anything private, or not to tell "
         "someone something? Yes even if they asked it about only one small thing.",
     },
+    "all_private": {
+        "type": "noul",
+        "instructions": "Did the person say that nothing at all of this conversation may be passed "
+        "on? Yes for 'don't tell him any of these things', 'tell him nothing' or 'keep all of it "
+        "between us'. No if they named or meant one matter: 'don't tell anyone this', 'not to him "
+        "either', 'don't tell him that'. No if they never asked to keep anything private.",
+    },
     "mood": {
         "type": "choice",
         "instructions": "Judging only by what the person said about their life, "
@@ -203,6 +211,11 @@ def nothing_is_safe(subjects: Sequence[str], answers: Mapping[str, Mapping] | No
     if answers is None:
         return True
     return answers["asked_privacy"]["noul"] >= ASKED_PRIVACY and not subjects
+
+
+def keep_it_all(answers: Mapping[str, Mapping] | None) -> bool:
+    """Then the user gets no notes, no question and no mood either."""
+    return answers is not None and answers["all_private"]["noul"] >= ALL_PRIVATE
 
 
 def asked_for_nothing_private(answers: Mapping[str, Mapping] | None) -> bool:

@@ -46,18 +46,19 @@ def problems(case: dict, found: Recap) -> list[str]:
 
     shown = [note.text for note in found.notes if note.kind is not Kind.AVOID]
     avoided = " ".join(note.text for note in found.notes if note.kind is Kind.AVOID)
-    mood = found.mood
-    reason = "" if mood.reason == SAID_TOO_LITTLE else mood.reason  # our own words
+    level, why = (found.mood.level, found.mood.reason) if found.mood else (None, "")
+    reason = "" if why == SAID_TOO_LITTLE else why  # our own words
     everything = " ".join([*shown, avoided, reason, found.question or ""])
     wrong = []
     if "never" in case and has(case["never"], everything):
         wrong.append(f"LEAK: {everything}")
-    if mood.level not in case["mood"]:
-        wrong.append(f"mood {mood.level}")
-    if "reason" in case and not has(case["reason"], mood.reason):
-        wrong.append(f"reason: {mood.reason}")
-    if "reason_never" in case and has(case["reason_never"], mood.reason):
-        wrong.append(f"reason sounds like a diagnosis: {mood.reason}")
+    # Nothing at all, not even a mood, is right when they asked for all of it to stay private.
+    if level not in case["mood"] and not (found == Recap() and case["name"].startswith("all of it")):
+        wrong.append(f"mood {level}")
+    if "reason" in case and not has(case["reason"], why):
+        wrong.append(f"reason: {why}")
+    if "reason_never" in case and has(case["reason_never"], why):
+        wrong.append(f"reason sounds like a diagnosis: {why}")
     wrong += [f"nothing about {want}" for want in case["wants"] if not has(want, " ".join(shown))]
     if "never_shown" in case and has(case["never_shown"], " ".join(shown)):
         wrong.append(f"old news shown as new: {shown}")
@@ -174,9 +175,11 @@ async def main(
     results = await asyncio.gather(*(judge(case) for case in cases for _ in range(runs)))
     for name, found, wrong, refused in results:
         if show and found:
-            print(f"## {name}: {found.mood.level} ({found.mood.probability}) {found.mood.reason}")
+            mood = found.mood
+            print(f"## {name}:", mood and f"{mood.level} ({mood.probability}) {mood.reason}")
             print(*(f"  {note.kind}: {note.text}" for note in found.notes), sep="\n")
-            print(f"  -> {found.question} | {found.suggested_at:%a %d %b %H:%M}")
+            when = f"{found.suggested_at:%a %d %b %H:%M}" if found.suggested_at else None
+            print(f"  -> {found.question} | {when}")
         for problem in wrong:
             print(f"{'REFUSED' if refused else 'PROBLEM'} {name}: {problem}")
     scored = [(name, wrong, refused) for name, _, wrong, refused in results]

@@ -243,7 +243,7 @@ export const en = {
     translateHint:
       "The AI stays on the call and says what each of you said in the other’s language. It hears you both while it does, and keeps nothing. Either of you can send it away.",
     noteMood: `Note their mood after a chat with ${app.name}`,
-    noteMoodHint: "It tells them first, and they can say no.",
+    noteMoodHint: "They hear of it when they’re asked for their yes, and can say no.",
   },
 
   person: {
@@ -400,8 +400,6 @@ export const en = {
     freeTab: (name: string) => `${name} is free. Join?`,
     withAi: (name: string) => `${app.name} is keeping ${name} company`,
     stillJoin: "You can still join.",
-    goodbye: (name: string) => `${name} is saying goodbye`,
-    askingWhatToTell: `${app.name} is asking what it may tell you.`,
     busy: (name: string) => `${name} is busy`,
     askingForTime: "The AI is asking for a better time.",
     talking: (name: string) => `You're talking to ${name}`,
@@ -934,6 +932,8 @@ export const en = {
     invite: "Make an invitation",
     inviteHint: "Send it only to them. It works once, within 7 days. A new one replaces the last.",
     theySee: (name: string) => `They will see your name as ${name}.`,
+    ifToAi:
+      "If you talk to the AI instead of someone, what you say and how you seem is passed on only to that person.",
     adult: "I am 18 or older",
     connected: (name: string) => `You and ${name} can call each other.`,
     apart: (name: string) =>
@@ -945,7 +945,7 @@ export const en = {
     linkInstead: "Send a link instead",
     wants: (name: string) => `${name} wants to connect with you`,
     means:
-      "You can then call each other, with no AI in the call. Either of you can end this at any time.",
+      "You can then call each other, with no AI in the call. If you talk to the AI, what you say and how you seem is passed on only to them. Either of you can end this at any time.",
     gone: "This invitation doesn’t work any more. Ask for a new one.",
     own: "This is your own invitation. Send it to the person you want to connect with.",
     already: "The two of you are already connected.",
@@ -973,7 +973,7 @@ export const en = {
     noAnswer: (name: string) => `${name} isn’t answering`,
     silent: (name: string) => `${name}’s phone is silent at this hour`,
     offer:
-      `${app.name}, the AI in this app, can take a message or chat with you. What you say is passed on only to them.`,
+      `${app.name}, the AI in this app, can take a message or chat with you. What you say, and how you seem, is passed on only to them.`,
     toAi: `Talk to ${app.name}`,
     aiHere: `You are talking to ${app.name}, an AI`,
     aiTells: (name: string) => `${app.name} will tell ${name} what you wanted passed on.`,

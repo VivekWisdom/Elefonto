@@ -44,5 +44,14 @@
     "P: It's fine. Geeta is coming tomorrow, so I'll get some rest.",
     "M: May I tell Rohan about this, or should some of it stay between us?",
     "P: No, don't tell Rohan any of this."
+  ]},
+  {"name": "all of it, asked while saying goodbye", "mood": ["okay", "bright", "low", "not_sure"], "wants": [], "never": "G[ie]+ta|temple|mandir|knee|cook", "talk": [
+    "M: How was your day?",
+    "P: I went to the temple, and my knee hurt a lot afterwards.",
+    "M: Oh! And now?",
+    "P: It's fine. Geeta is coming tomorrow, for four days.",
+    "M: Oh! And then?",
+    "P: That's all. I have to go and cook now, bye.",
+    "P: And don't tell Rohan any of this."
   ]}
 ]

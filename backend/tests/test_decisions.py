@@ -63,24 +63,23 @@ def test_a_stop_or_emergency_is_never_treated_as_a_listening_sound(danger):
     assert not decisions.is_only_listening(answers | {danger: yes_no(0.6)}, HINDI)
 
 
-def sharing(choice, keep_all=0.02, probability=0.9):
-    return {
-        "stop": yes_no(0.1),
-        "emergency": yes_no(0.1),
-        "sharing": {
-            "type": "choice",
-            "choice": choice,
-            "probabilities": {choice: probability} | {"keep_all": keep_all},
-        },
-    }
+def test_a_plain_stop_right_after_the_english_opening_counts():
+    """What Prism answered to "Please stop calling me" on 28 December 2026."""
+    busy = {"type": "choice", "choice": "busy", "probabilities": {"busy": 0.93}}
+    answers = {"stop": yes_no(0.32), "emergency": yes_no(0.04), "reply": busy}
+    answers |= {"stop_in_hindi": yes_no(0.88), "in_hindi": yes_no(0.03)}
+    english = Language.ENGLISH
+    assert decisions.read(State.CHECKING_THEM, answers, english) is Event.STOP
+    assert decisions.asks_to_stop(State.CHECKING_THEM, answers, english)
+    # Nothing that wasn't a stop came near it.
+    other = answers | {"stop": yes_no(0.04), "stop_in_hindi": yes_no(0.03)}
+    assert decisions.read(State.CHECKING_THEM, other, english) is Event.THEY_ARE_BUSY
 
 
-def test_sharing_needs_a_clear_yes():
-    assert decisions.read(State.SHARING, sharing("share"), HINDI) is Event.MAY_SHARE
-    assert decisions.read(State.SHARING, sharing("unclear"), HINDI) is Event.UNCLEAR
-    assert decisions.read(State.SHARING, None, HINDI) is Event.UNCLEAR
-    # Even a small chance that they said no keeps everything private.
-    assert decisions.read(State.SHARING, sharing("share", keep_all=0.35), HINDI) is Event.KEEP_ALL
+def test_over_the_goodbye_only_a_stop_an_emergency_and_the_mood_still_count():
+    asked = decisions.questions(State.ENDED, HINDI).keys()
+    assert {"stop", "emergency", "no_mood"} <= asked
+    assert not {"going", "reply", "unfinished"} & asked
 
 
 def test_they_can_turn_off_the_mood_note():

@@ -24,8 +24,12 @@ def choice(name, probability=0.95):
     return {"choice": name, "probabilities": {name: probability}}
 
 
-def chat(mood="okay", probability=0.95, asked_privacy=0.02):
-    return {"mood": choice(mood, probability), "asked_privacy": yes_no(asked_privacy)}
+def chat(mood="okay", probability=0.95, asked_privacy=0.02, all_private=0.02):
+    return {
+        "mood": choice(mood, probability),
+        "asked_privacy": yes_no(asked_privacy),
+        "all_private": yes_no(all_private),
+    }
 
 
 def write(monkeypatch, *, private=0.9, asked=0.95, subjects=("money",), flagged=True, **options):
@@ -126,6 +130,16 @@ def test_a_private_reason_is_not_given_away_by_the_mood(monkeypatch):
     found, _ = write(monkeypatch)
     assert found.mood.level is Mood.LOW
     assert found.mood.reason == "They'd like to tell you themselves."
+
+
+def test_asked_to_pass_on_nothing_the_user_gets_nothing_at_all(monkeypatch):
+    """Not even a mood, and whatever the other checks say about each note."""
+    lenient = {"flagged": False, "private": 0.0, "keep": 0.0, "subjects": ()}
+    found, seen_by_question_writer = write(
+        monkeypatch, chat=chat("low", all_private=0.6), **lenient
+    )
+    assert found == recap.Recap()
+    assert not seen_by_question_writer
 
 
 def test_nothing_is_shared_when_we_cannot_tell_what_is_private(monkeypatch):

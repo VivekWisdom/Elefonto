@@ -105,7 +105,6 @@ function describe(
     opening: [t.answered(person), introducing],
     checking_them: [t.answered(person), t.askingIfFree],
     companion: [t.withAi(person), t.stillJoin],
-    sharing: [t.goodbye(person), t.askingWhatToTell],
     wrap_up: [t.busy(person), t.askingForTime],
     connected: [t.talking(person)],
     translating: [t.talking(person)],
@@ -607,7 +606,7 @@ export function RingScreen({
             </button>
           </>
         )}
-        {(asking || status.state === "companion" || status.state === "sharing") && (
+        {(asking || status.state === "companion") && (
           <button
             type="button"
             onClick={() => respond(true)}

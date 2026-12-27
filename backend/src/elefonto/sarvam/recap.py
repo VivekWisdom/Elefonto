@@ -134,8 +134,8 @@ for {talk.user}, who is close to {talk.person} and wasn't on the call. \
 Now it is {talk.now:%A %d %B %Y, %H:%M}.
 
 private_subjects: what they asked to keep to themselves, or not to tell {talk.user} or anyone, \
-in a few English words each, such as "the trouble at work". Look at the whole chat, and at their \
-answer when {companion} asks what may be shared. Empty if they asked for nothing like that.
+in a few English words each, such as "the trouble at work". Look at the whole chat, up to \
+the very last thing they said. Empty if they asked for nothing like that.
 
 avoid: people they said they don't know, and subjects they said they don't want to talk about, \
 each as a short sentence such as "Doesn't know anyone called Verma." Empty if there are none. Don't \
@@ -151,7 +151,7 @@ morning." Write other names in Latin letters.
 children."
 - Keep "tomorrow" and "next week" as they said them, never a date.{speech.days}
 - Skip greetings, "today was fine", the weather, talk about {companion} or this call, when to \
-call, and their answer about what may be shared.
+call, and what they said about passing things on.
 - Skip anything already known, unless it has changed:
 {known}
 
@@ -295,6 +295,8 @@ async def _write_once(sarvam: AsyncSarvamAI, talk: Talk) -> Recap:
         _notes(sarvam, talk),
         prism.ask_safely(CHECK_SECONDS, sarvam, recap.CHAT_QUESTIONS, chat),
     )
+    if recap.keep_it_all(answers):
+        return Recap()
     raw = found["notes"]
     careful = not recap.asked_for_nothing_private(answers)
     if not careful:

@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from elefonto.core.language import Language
-from elefonto.core.recap import Kind, Mood
+from elefonto.core.recap import Kind, Mood, Recap
 
 from .scripts import script
 
@@ -97,11 +97,17 @@ def test_every_leak_that_is_found_counts_even_after_a_refusal(kind, rule):
     note = SimpleNamespace(kind=kind, text="Doesn't know anyone called Verma.")
     mood = SimpleNamespace(level=Mood.NOT_SURE, reason="")
     found = SimpleNamespace(notes=[note], mood=mood, question=None)
-    case = {"mood": [Mood.NOT_SURE], "wants": []} | rule
+    case = {"name": "x", "mood": [Mood.NOT_SURE], "wants": []} | rule
     wrong = evals.problems(case, found)
     assert wrong
     assert evals.score([("a", wrong, True)], 1)[0].startswith("0/1 recaps clean")
     assert "1 private things leaked" in evals.score([("a", wrong, True)], 1)[0]
+
+
+def test_an_empty_recap_is_right_only_when_all_of_it_was_to_stay_private():
+    case = {"mood": [Mood.OKAY], "wants": []}
+    assert evals.problems(case | {"name": "all of it is private"}, Recap()) == []
+    assert evals.problems(case | {"name": "says too little"}, Recap()) == ["mood None"]
 
 
 def test_a_run_with_nothing_to_score_ends_with_an_error(monkeypatch, capsys):

@@ -61,7 +61,7 @@ Each of these has automated tests.
 - Private things are dropped before anything is saved. Mood reasons and suggested questions are built only from what is left.
 - Under 18, the AI companion never chats and no mood is noted. The app only connects the two people.
 - A message in your own voice (switched off for now) never guesses if a man or a woman is speaking. If the language needs it, the app asks.
-- Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". The person is told, and can refuse.
+- Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". They are told beforehand, and can refuse.
 - You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.
 - Whoever got a call can report a copied voice. The copy is deleted at once.
 

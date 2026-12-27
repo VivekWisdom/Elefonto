@@ -11,7 +11,6 @@ export type CallStatus = {
     | "connected"
     | "translating"
     | "companion"
-    | "sharing"
     | "wrap_up"
     | "ended"
     /** They were told to call 112. The AI has gone, and the line stays open for the user. */
