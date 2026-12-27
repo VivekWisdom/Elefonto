@@ -42,7 +42,7 @@ function personIn(card: string[]): Picked | null {
   let phone = "";
   let mobile = "";
   for (const { name, parts, settings } of fieldsIn(card)) {
-    if (name === "FN") full ||= oneLine(parts.join(";"));
+    if (name === "FN") full ||= oneLine(parts[0]);
     if (name === "N") {
       const [family = "", given = "", more = ""] = parts;
       inParts ||= oneLine(`${given} ${more} ${family}`);
@@ -78,7 +78,11 @@ function* fieldsIn(card: string[]): Generator<Field> {
       pieces.push(pieces.pop()!.slice(0, -1), lines[(at += 1)]);
     }
     const charset = /CHARSET="?([\w.:-]+)/i.exec(settings)?.[1];
-    const parts = partsOf(pieces.join("")).map((part) =>
+    const value = pieces.join("");
+    // A full name is one text. Of the others no more than three parts are used, and a broken file
+    // can have millions.
+    const used = name.toUpperCase() === "FN" ? [value] : partsOf(value).slice(0, 3);
+    const parts = used.map((part) =>
       unescaped(lettersOf(quoted ? unquoted(part) : part, charset)),
     );
     yield { name: name.toUpperCase(), parts, settings };

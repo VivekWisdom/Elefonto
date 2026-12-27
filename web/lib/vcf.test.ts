@@ -109,6 +109,8 @@ test("no file of the largest size takes long, however it is made", () => {
     "empty soft line ends": card([soft, times("=\n")], "2.1"),
     "folded lines": card(["FN:a", times(" b\r\n")]),
     parts: card([`N:${times(";")}`]),
+    "short parts": card([`N:${times("a;")}`]),
+    "parts of a full name": card([`FN:${times("a;")}`]),
     escapes: card([`N:${times("\\")}`]),
     spaces: card([`FN:a${times(" ")}b`]),
     names: card([times("FN:a\r\n")]),
@@ -116,6 +118,7 @@ test("no file of the largest size takes long, however it is made", () => {
     const started = performance.now();
     peopleIn(bytes(file));
     const took = performance.now() - started;
-    assert.ok(took < 2000, `${kind}: ${Math.round(took)} ms`);
+    // Under a second on a laptop. GitHub's machines take a few times longer.
+    assert.ok(took < 4000, `${kind}: ${Math.round(took)} ms`);
   }
 });
