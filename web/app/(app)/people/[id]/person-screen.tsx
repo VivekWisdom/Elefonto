@@ -22,7 +22,7 @@ import { dayAndMonth } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PersonForm } from "../person-form";
 import { AppInvite } from "./app-invite";
-import { Connection } from "./connection";
+import { Connection, InviteFirst, invitesFirst } from "./connection";
 import { RingTheirPhone } from "./ring-their-phone";
 import { TheirNumber } from "./their-number";
 import { type BetterTime, TheirTimes } from "./their-times";
@@ -97,7 +97,9 @@ export function PersonScreen({ id }: { id: string }) {
         <p className="text-xl text-muted">
           {person.is_practice
             ? t.practice(talked)
-            : t.yours(relationInside(person.relation, words), talked)}
+            : person.relation
+              ? t.yours(relationInside(person.relation, words), talked)
+              : talked}
         </p>
       </header>
       {error && (
@@ -121,12 +123,25 @@ export function PersonScreen({ id }: { id: string }) {
           />
         </section>
       )}
-      {!person.is_practice && !person.stopped && !person.may_have_stopped && !person.consent_at && (
-        <section className="flex flex-col gap-4">
-          <h2 className={heading}>{t.askFirst}</h2>
-          <AskFirst person={person} onDone={reload} />
-        </section>
-      )}
+      {!person.is_practice &&
+        !person.stopped &&
+        !person.may_have_stopped &&
+        !person.consent_at &&
+        me &&
+        (invitesFirst(person, me) ? (
+          <div className="flex flex-col gap-4">
+            <InviteFirst person={person} me={me} />
+            {/* A call by link is for someone without an account, and still needs a yes. */}
+            <Fold title={t.withoutAccount}>
+              <AskFirst person={person} onDone={reload} />
+            </Fold>
+          </div>
+        ) : (
+          <section className="flex flex-col gap-4">
+            <h2 className={heading}>{t.askFirst}</h2>
+            <AskFirst person={person} onDone={reload} />
+          </section>
+        ))}
 
       <div className="flex flex-col gap-3">
         {person.cannot_ring ? (

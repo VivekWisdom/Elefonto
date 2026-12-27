@@ -26,7 +26,7 @@ from livekit.plugins import sarvam
 
 from .. import faults, notify, store
 from ..config import agent_name
-from ..core import age, companion, interpreter, limits, lines
+from ..core import age, companion, details, interpreter, limits, lines
 from ..core.flow import Event, Flow, Line, Move, Outcome, State
 from ..core.language import Language, code, in_language, live_code
 from ..core.rules import Person, may_leave_message, why_not_call
@@ -267,7 +267,7 @@ class Call:
             self.language,
             self.memories,
             self.local_time(),
-            self.person.relation,
+            details.relation_told(self.person),
             self.person.age_group,
             () if self.took_back else [one.text for one in self.kept],
         )
@@ -471,7 +471,7 @@ class Call:
             self.ctx.room,
             self.sarvam,
             (them, me),
-            self.person.relation,
+            details.relation_told(self.person),
             self.said_while_translating,
             lambda: self.dispatch(Event.SERVICE_ERROR),
             self.interpreter_clips[Line.SAY_AGAIN],

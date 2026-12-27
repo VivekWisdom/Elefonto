@@ -44,6 +44,10 @@ export type Person = {
   stopped: boolean;
   /** Whether they have an account and are connected with the user. Never who ended it. */
   connection: "none" | "on" | "ended";
+  /** An invitation to connect is still open. */
+  invited: boolean;
+  /** Added only to be invited: nobody has said who they are, how old, or where. */
+  details_missing: boolean;
   /** Heard after a phone call. Our calls are paused until the user has asked them. */
   may_have_stopped: boolean;
   days_since: number | null;
@@ -70,6 +74,8 @@ export type Me = {
   /** Their space ends by itself, unless they sign in. */
   is_visitor: boolean;
   signed_in: boolean;
+  /** They have said that they are 18 or over, so they aren't asked again. */
+  said_adult: boolean;
   name: string;
   /** They still have the name we gave them, so it isn't theirs. */
   name_is_made_up: boolean;
@@ -160,6 +166,12 @@ export function relationName(relation: string, t: Words) {
 /** The same inside a sentence: "your aunt". */
 export function relationInside(relation: string, t: Words) {
   return RELATIONS.includes(relation) ? relationName(relation, t).toLowerCase() : relation;
+}
+
+/** One line about them. Who they are is left out until someone has said it. */
+export function inShort(person: Person, t: Words) {
+  const talked = lastTalked(person.days_since, t);
+  return person.relation ? t.people.line(relationName(person.relation, t), talked) : talked;
 }
 
 export function lastTalked(days: number | null, { people: t }: Words) {

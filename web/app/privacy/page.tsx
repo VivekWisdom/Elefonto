@@ -57,7 +57,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you connect with someone who has an account too",
-    "On your side, that you two are connected, that you said you are 18 or over, and when you agreed. An invite works once and for seven days, and we keep only a scrambled form of it. Each of you has your own space: neither sees the other’s notes, recaps, moods, calling hours, or what the other calls them. The invite shows your name. Either of you can end it, and it then ends for both.",
+    "On your side, that you two are connected, that you said you are 18 or over, and when you agreed. An invite works once and for seven days, and we keep only a scrambled form of it. Each of you has your own space: neither sees the other’s notes, recaps, moods, calling hours, or what the other calls them. The invite shows your name. Once they accept, you’re told that they’re ready to talk: on Today, and as a notification if yours are on or you use our Android app. Either of you can end it, and it then ends for both.",
   ],
   [
     "When two accounts ring each other",
@@ -69,7 +69,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you use the phone app yourself",
-    "Its kind, the address that Google or Apple gives it for ringing, and its key in a scrambled form. They go when you sign out there. If you pick people from your contacts, the app gets only the ones you pick, and we keep only the people you then add, without their numbers. Picking someone never lets the app call them.",
+    "Its kind, the address that Google or Apple gives it for ringing, and its key in a scrambled form. They go when you sign out there. If you choose people from your contacts, the app shows you the list on your phone. The list never leaves it. We get only the names of those you tick and add, never their numbers. That doesn’t let the app call them: they have to accept your invitation first.",
   ],
   [
     "If people can ring a phone number that the AI answers",

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   addTicked,
   canPickContacts,
+  givesList,
   hasName,
   pickContacts,
   type Row,
@@ -40,7 +41,7 @@ test("in the app, only its answer to our question is heard", () => {
   assert.deepEqual(sent, ['{"type":"pick-contacts"}']);
   answer();
   answer();
-  assert.deepEqual(heard, [[DIDI]]);
+  assert.deepEqual(heard, [{ people: [DIDI], chosen: true, allowed: true }]);
 });
 
 test("a name from a phone becomes one that a call can say", () => {
@@ -59,33 +60,33 @@ test("a name is found by any part of it", () => {
   assert.ok(!hasName({ name: "Didi" }, "rao"));
 });
 
-const ABOUT = { relation: "sister", age_group: "40_59", timezone: "Asia/Kolkata" };
+const SHARED = { language: "ta", timezone: "Asia/Kolkata" };
 
 test("only ticked people are sent, and never a number", async () => {
   const rows: Row[] = [
-    { ...DIDI, ...ABOUT, ticked: true },
-    { name: "Stranger", phone: "00000 00002", ...ABOUT, ticked: false },
-    { name: "Mama", phone: "00000 00003", ...ABOUT, relation: "uncle", ticked: true },
+    { ...DIDI, ticked: true },
+    { name: "Stranger", phone: "00000 00002", ticked: false },
+    { name: "Mama", phone: "00000 00003", ticked: true },
   ];
   const sent: object[] = [];
   const done: string[] = [];
   const send = async (json: object) => sent.push(json);
-  await addTicked(rows, "ta", send, (row, id) => done.push(`${row.name} ${id}`));
+  await addTicked(rows, SHARED, send, (row, id) => done.push(`${row.name} ${id}`));
   assert.deepEqual(sent, [
-    { name: "Didi", ...ABOUT, language: "ta" },
-    { name: "Mama", ...ABOUT, relation: "uncle", language: "ta" },
+    { name: "Didi", ...SHARED, adult: true },
+    { name: "Mama", ...SHARED, adult: true },
   ]);
   assert.deepEqual(done, ["Didi 1", "Mama 2"]);
   assert.ok(!JSON.stringify(sent).includes("00000"));
 });
 
 test("when one can't be saved, those before are done and nobody after is sent", async () => {
-  const rows = ["A", "B", "C"].map((name) => ({ name, phone: "", ...ABOUT, ticked: true }));
+  const rows = ["A", "B", "C"].map((name) => ({ name, phone: "", ticked: true }));
   const done: string[] = [];
   const send = async ({ name }: { name: string }) => {
     if (name === "B") throw new Error("no");
   };
-  await assert.rejects(addTicked(rows, "hi", send, ({ name }) => done.push(name)));
+  await assert.rejects(addTicked(rows, SHARED, send, ({ name }) => done.push(name)));
   assert.deepEqual(done, ["A"]);
 });
 
@@ -117,4 +118,8 @@ test("the link opens a chat with the words filled in", () => {
   assert.equal(link.origin + link.pathname, "https://wa.me/910");
   assert.equal(link.searchParams.get("text"), "नमस्ते & hi\nhttps://example.com/connect#a");
   assert.equal(link.hash, "");
+});
+
+test("only an app that knows the list is asked for it, and nobody in it is ticked by itself", () => {
+  assert.deepEqual([null, "0.3.9", "0.4.0", "0.4.1", "0.10.0", "1.0"].map(givesList), [false, false, false, true, true, true]);
 });

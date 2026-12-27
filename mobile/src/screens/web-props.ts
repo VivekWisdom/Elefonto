@@ -6,6 +6,8 @@ export type WebProps = {
   /** A call is on top. */
   hidden: boolean;
   returned: string | null;
+  /** The code of an invitation between accounts that the app was opened with. */
+  invite: string | null;
   onReturned: () => void;
   onAccount: (account: Account) => void;
   onLeave: () => boolean;

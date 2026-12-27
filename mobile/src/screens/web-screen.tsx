@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { besideThis, type Where, whereTo } from "../logic/bridge";
+import { startAt } from "../logic/links";
 import { webApp } from "../logic/web-app";
 import { Logo } from "../logo";
 import { services } from "../services";
@@ -25,7 +26,17 @@ const outside = (url: string) => void Linking.openURL(url).catch(() => null);
 export function WebScreen(props: WebProps) {
   // A new web view after "Try again", with a bridge of its own.
   const [tries, setTries] = useState(0);
-  return <Page key={tries} {...props} onAgain={() => setTries(tries + 1)} />;
+  // An invitation is opened once. After that, a new web view starts at the beginning.
+  const [seen, setSeen] = useState(false);
+  return (
+    <Page
+      key={tries}
+      {...props}
+      start={startAt(site, seen ? null : props.invite)}
+      onSeen={() => setSeen(true)}
+      onAgain={() => setTries(tries + 1)}
+    />
+  );
 }
 
 function Page({
@@ -35,7 +46,11 @@ function Page({
   onAccount,
   onLeave,
   onAgain,
-}: WebProps & { onAgain: () => void }) {
+  start,
+  onSeen,
+}: WebProps & { start: string; onSeen: () => void; onAgain: () => void }) {
+  // Another address here would make the web view leave the page it is on.
+  const [uri] = useState(start);
   const t = useWords();
   const { top, bottom } = useSafeAreaInsets();
   const view = useRef<WebView<object>>(null);
@@ -58,6 +73,7 @@ function Page({
       open: outside,
       share: (text) => void Share.share({ message: text }).catch(() => null),
       pickContacts: services.pickContacts,
+      listContacts: services.listContacts,
       pushToken: async () => {
         await services.askToRing();
         return services.pushToken();
@@ -106,7 +122,7 @@ function Page({
       <View style={[look.all, { paddingTop: top, paddingBottom: bottom }]}>
         <WebView<object>
           ref={view}
-          source={{ uri: `${site}/` }}
+          source={{ uri }}
           style={look.all}
           // Every address is asked about in `mayOpen`, so none is left to the library to open.
           originWhitelist={["*"]}
@@ -124,6 +140,7 @@ function Page({
             }
           }}
           onMessage={({ nativeEvent: { data, url } }) => void bridge.message(data, url).catch(() => null)}
+          onLoad={onSeen}
           onError={() => setOffline(true)}
           onRenderProcessGone={onAgain}
           onContentProcessDidTerminate={() => view.current?.reload()}

@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
 from functools import partial
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from urllib.parse import urlencode
 from uuid import UUID
 from zoneinfo import ZoneInfo, available_timezones
@@ -31,13 +31,14 @@ from fastapi import (
 )
 from fastapi.responses import JSONResponse, RedirectResponse
 from livekit import api
-from pydantic import AfterValidator, BaseModel, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
 from sarvamai.core.api_error import ApiError
 
 from .. import faults, notify, phone_line, push, sign_in, store
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
+    details,
     incoming,
     interpreter,
     letter,
@@ -113,6 +114,7 @@ SIGN_IN_COOKIE = "sign_in"  # the proof key, only while the user is at Google
 SIGNED_IN = "s."  # how a signed-in browser's cookie starts. The other tokens have no dot
 SIGNED_IN_FOR = timedelta(days=90)
 SIGN_IN_TAKES = timedelta(minutes=10)
+DETAILS_MISSING = "details_missing"
 COME_BACK_TO = {"connect": "/connect"}  # after signing in. Never an address from a link
 OUTSIDE_THEIR_TIMES = "outside_their_times"  # not a refusal: the user can confirm and go ahead
 SPACES_TAKE = (
@@ -208,10 +210,19 @@ class PersonEdit(BaseModel, extra="forbid"):
 
 
 class NewPerson(PersonEdit):
+    """Either with who they are and how old, or only to be invited, as an adult. Nobody can be called
+    from here before they accept, or before the rest is known and they said yes."""
+
     name: Name
-    relation: Name
     timezone: TimeZone  # no default: a wrong guess would call them at night
-    age_group: AgeGroup  # no default: chat and mood are for adults only, so someone has to say
+    adult: Literal[True] | None = None  # the user said so for all the people they picked
+
+    @model_validator(mode="after")
+    def _all_or_nothing(self) -> Self:
+        known = (self.relation is not None, self.age_group is not None)
+        if known != ((False, False) if self.adult else (True, True)):
+            raise ValueError("either relation and age_group, or adult")
+        return self
 
 
 class Agreed(BaseModel):
@@ -242,6 +253,8 @@ class PersonView(BaseModel):
     consent_at: datetime | None
     stopped: bool
     connection: Literal["none", "on", "ended"]  # with an account of their own
+    invited: bool = False  # an invitation to connect is still open. Only where people are read
+    details_missing: bool  # their relation, age and zone. A yes can't be noted without them
     may_have_stopped: bool  # our calls are paused until the user has asked them
     days_since: int | None
     cannot_ring: Refusal | None
@@ -390,10 +403,16 @@ class NextUp(BaseModel):
     in_days: int
 
 
+class ReadyView(BaseModel):
+    id: int
+    name: str
+
+
 class TodayView(BaseModel):
     suggestion: SuggestionView | None = None
     next_up: NextUp | None = None
     reminders: list[EntryView] = []  # the user's own, for today
+    ready: list[ReadyView] = []  # connected a short time ago, and not called yet
     setup: Literal["open", "paused", "done"]
 
 
@@ -407,6 +426,7 @@ class StyleView(BaseModel):
 class Me(BaseModel):
     is_visitor: bool  # their space ends by itself
     signed_in: bool
+    said_adult: bool  # that they are 18 or over, so nobody asks them again
     name: str
     name_is_made_up: bool  # the one we gave them, so nobody is greeted by it
     email: str | None  # their own, once they have signed in
@@ -759,6 +779,15 @@ def connection(person: Person) -> str:
     return "on" if accounts.connected(person) else "ended"
 
 
+async def is_invited(user: store.User, person: Person) -> bool:
+    """Whether an invitation is still open. Not asked about someone who couldn't have one."""
+    if person.is_practice or not person.is_adult or connection(person) == "on":
+        return False
+    if person.consent_at and not person.linked_user_id:
+        return False  # they can be called by a link, so there is nothing to wait for
+    return person.id in await linked.invited(user.id)
+
+
 def view(person: Person) -> dict:
     now = datetime.now(UTC)
     reason = why_not_call(person, now)
@@ -770,6 +799,7 @@ def view(person: Person) -> dict:
         "days_since": today.days_since(person, now),
         "cannot_ring": None if hides_hours(person, reason) else reason,
         "connection": connection(person),
+        "details_missing": details.missing(person),
         "availability": availability.current(person, now),
         "suits_now": availability.suits_now(person, now),
         "good_today": availability.good_today(person, now),
@@ -779,7 +809,7 @@ def view(person: Person) -> dict:
 
 def changes(edit: PersonEdit, timezone: str) -> dict:
     """Database values. A day becomes noon there, or now if noon hasn't come yet."""
-    apart = {"last_talked_on", "availability", "phone"}
+    apart = {"last_talked_on", "availability", "phone", "adult"}
     values = edit.model_dump(mode="json", exclude_none=True, exclude=apart)
     if edit.age_group:
         values["is_adult"] = is_adult(edit.age_group)
@@ -832,15 +862,23 @@ async def people(user: MyUser) -> list[PersonView]:
     """Real people first, then the one the user plays."""
     await store.practice_person(user)
     found = [person for person, _ in await store.people_of(user.id)]
-    return [PersonView(**view(p)) for p in sorted(found, key=lambda p: p.is_practice)]
+    invited = await linked.invited(user.id)
+    return [
+        PersonView(**view(p), invited=p.id in invited)
+        for p in sorted(found, key=lambda p: p.is_practice)
+    ]
 
 
 @app.post("/api/people", status_code=201)
 async def add_person(user: MyUser, new: NewPerson) -> PersonView:
-    if user.is_visitor and len(await store.people_of(user.id)) >= limits.PEOPLE:
+    if user.is_visitor and len(await store.people_of(user.id)) >= limits.people(
+        user.auth_user_id is not None
+    ):
         raise HTTPException(429, limits.TooMany.YOURS)
     slow = new.age_group in STARTS_SLOW
     values = {"speak_slower": slow, "wait_longer": slow} | changes(new, new.timezone)
+    if new.adult:
+        values |= {"relation": "", "is_adult": True}  # the column's own default would be a guess
     await refuse_a_shared_phone(user, values)
     await keep_a_stop(user, values)
     added = await store.add_person(user.id, **values)
@@ -866,6 +904,7 @@ async def read_person(person: MyPerson, user: MyUser) -> PersonDetail:
         better = replace(better, said=(await about(user, person, call))["better_time"])
     return PersonDetail(
         **view(person),
+        invited=await is_invited(user, person),
         recaps=recaps,
         trend=recap.trend(moods),
         better_time=better,
@@ -875,6 +914,11 @@ async def read_person(person: MyPerson, user: MyUser) -> PersonDetail:
 @app.patch("/api/people/{person_id}", status_code=204)
 async def edit_person(user: MyUser, person: MyPerson, edit: PersonEdit) -> None:
     values = changes(edit, person.timezone)
+    if details.missing(person) and (about_them := details.TOGETHER & set(values)):
+        if len(about_them) < 3:
+            raise HTTPException(422, DETAILS_MISSING)  # or a placeholder would pass as known
+        if edit.age_group in STARTS_SLOW:
+            values = {"speak_slower": True, "wait_longer": True} | values
     await refuse_a_shared_phone(user, values, person)
     if edit.phone is not None:
         await stops.remember_stop(person)  # under the number they had when they said it
@@ -915,6 +959,8 @@ async def record_consent(person: MyPerson, _said_yes: Agreed) -> None:
         raise HTTPException(409, Refusal.STOPPED)
     if person.linked_user_id and not person.stop_heard_at:
         raise HTTPException(409, "connected")  # they said yes themselves, in their account
+    if details.missing(person):
+        raise HTTPException(409, DETAILS_MISSING)
     await store.record_consent(person.id)
 
 
@@ -963,7 +1009,9 @@ async def suggest(user: MyUser) -> TodayView:
     setup = "paused" if user.setup_paused else "open"
     if user.setup_step is SetupStep.DONE:
         setup = "done"
+    ready = [ReadyView(id=p.id, name=p.name) for p in today.ready([p for p, _ in found], now)]
     if best := today.suggest(found, now):
+        invited = await is_invited(user, best.person)
         calls = next(calls for person, calls in found if person.id == best.person.id)
         shown = {"better_time": best.better_time, "question": best.question}
         for field, line in shown.items():
@@ -973,15 +1021,16 @@ async def suggest(user: MyUser) -> TodayView:
         return TodayView(
             setup=setup,
             reminders=mine,
+            ready=ready,
             suggestion=SuggestionView(
-                person=PersonView(**view(best.person)),
+                person=PersonView(**view(best.person), invited=invited),
                 reason=best.reason,
                 **shown,
             ),
         )
     after = today.next_up(found, now)
     next_up = after and NextUp(name=after[0].name, in_days=after[1])
-    return TodayView(setup=setup, next_up=next_up, reminders=mine)
+    return TodayView(setup=setup, next_up=next_up, reminders=mine, ready=ready)
 
 
 # --- the calendar
@@ -1576,6 +1625,7 @@ async def me(user: MyUser) -> Me:
     return Me(
         is_visitor=user.expires_at is not None,
         signed_in=user.auth_user_id is not None,
+        said_adult=user.adult_said_at is not None,
         name=user.name,
         name_is_made_up=is_made_up(user.name),
         email=user.email,

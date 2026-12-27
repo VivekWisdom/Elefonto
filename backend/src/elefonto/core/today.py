@@ -16,7 +16,7 @@ from .availability import (
 )
 from .flow import Outcome
 from .recap import Mood, should_call_today
-from .rules import Person
+from .rules import Person, why_not_reach
 
 EMERGENCY_LASTS = timedelta(hours=24)
 
@@ -51,6 +51,23 @@ class Suggestion:
     days_since: int | None
     better_time: str | None = None
     question: str | None = None
+
+
+READY_FOR = timedelta(days=3)
+
+
+def ready(people: Sequence[Person], now: datetime) -> list[Person]:
+    """Whose account was connected in the last days, and who hasn't talked with the user since. The
+    newest first."""
+    found = [
+        person
+        for person in people
+        if person.linked_user_id
+        and why_not_reach(person, now) is None
+        and now - _time(person.consent_at) < READY_FOR
+        and not (person.last_talked_at and _time(person.last_talked_at) > _time(person.consent_at))
+    ]
+    return sorted(found, key=lambda person: person.consent_at, reverse=True)
 
 
 def _time(value: str | None) -> datetime | None:

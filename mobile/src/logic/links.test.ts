@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { codeIn, signInCode } from "./links.ts";
+import { codeIn, connectCode, signInCode, startAt } from "./links.ts";
 
 test("the code is found in both kinds of link, and in a pasted message", () => {
   assert.equal(codeIn("https://example.com/app?code=abc-123"), "abc-123");
@@ -29,4 +29,30 @@ test("signing in comes back by its own link, which is no invite", () => {
   ]) {
     assert.equal(signInCode(other, "anyscheme"), null, String(other));
   }
+});
+
+test("an invitation between accounts opens our own page, from our own address only", () => {
+  const code = (url: string | null) => connectCode(url, "anyscheme", "https://example.com");
+  assert.equal(code("https://example.com/connect#Ab_1-x"), "Ab_1-x");
+  assert.equal(code("anyscheme://connect?invite=Ab_1-x"), "Ab_1-x");
+  assert.equal(code("Hello!\nhttps://example.com/connect#Ab_1-x\nBye"), "Ab_1-x");
+  for (const other of [
+    null,
+    "",
+    "https://example.com/connect",
+    "https://example.com/connect#",
+    "https://elsewhere.example/connect#Ab_1-x",
+    "https://example.com.elsewhere.example/connect#Ab_1-x",
+    "https://example.com/connect#a/../../b",
+    'https://example.com/connect#a"b',
+    "otherscheme://connect?invite=Ab_1-x",
+  ]) {
+    assert.equal(code(other), null, String(other));
+  }
+  // Neither kind of link is taken for the other.
+  assert.equal(codeIn("https://example.com/connect#Ab_1-x"), null);
+  assert.equal(codeIn("anyscheme://connect?invite=Ab_1-x"), null);
+  assert.equal(code("https://example.com/app?code=Ab_1-x"), null);
+  assert.equal(startAt("https://example.com", "Ab_1-x"), "https://example.com/connect#Ab_1-x");
+  assert.equal(startAt("https://example.com", null), "https://example.com/");
 });

@@ -34,7 +34,7 @@ const config: ExpoConfig = {
   name: app.name,
   slug,
   scheme: slug,
-  version: "0.4.0",
+  version: "0.4.1",
   orientation: "portrait",
   icon: "../brand/icon-1024.png",
   userInterfaceStyle: "light",
@@ -59,7 +59,7 @@ const config: ExpoConfig = {
   ),
   android: {
     package: id,
-    versionCode: 4, // raise it with every build, or a phone may refuse the update
+    versionCode: 5, // raise it with every build, or a phone may refuse the update
     adaptiveIcon: { foregroundImage: "./assets/android-icon.png", backgroundColor: "#1f6b4f" },
     googleServicesFile: existsSync(firebase) ? firebase : undefined,
     allowBackup: false, // it would copy the token
@@ -67,7 +67,7 @@ const config: ExpoConfig = {
       "ACCESS_NETWORK_STATE",
       "MODIFY_AUDIO_SETTINGS",
       "POST_NOTIFICATIONS",
-      // Asked for only when they press to pick someone: the picker hands over no number without it.
+      // Asked for only when they press to choose people. The list is for them to tick from.
       "READ_CONTACTS",
       "RECORD_AUDIO",
       "WAKE_LOCK",
@@ -86,7 +86,12 @@ const config: ExpoConfig = {
         autoVerify: true,
         // Only the main address. Before Android 12 one unproven address spoils the rest, and a link
         // with an older one opens a page whose button opens the app anyway.
-        data: [{ scheme: "https", host: new URL(site).host, path: "/app" }],
+        // The code of an invitation between accounts is after the "#", which no filter can look at.
+        data: ["/app", "/connect"].map((path) => ({
+          scheme: "https",
+          host: new URL(site).host,
+          path,
+        })),
         category: ["BROWSABLE", "DEFAULT"],
       },
     ],

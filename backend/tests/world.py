@@ -157,6 +157,7 @@ def connect(world, one, other) -> tuple[dict, dict]:
     answer = accept(other, invite(one, mine))
     assert answer.status_code == 200, answer.text
     theirs = next(p for p in world.db.rows("people") if p["id"] == answer.json()["person_id"])
+    world.told.clear()  # that they are ready to talk; see test_invites.py
     return mine, theirs
 
 

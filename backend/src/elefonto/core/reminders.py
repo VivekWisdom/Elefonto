@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
+from . import details
 from .availability import is_away, nearest_usual
 from .rules import Person, in_calling_hours
 from .today import PastCall, Reason, days_until, talked_at, why_call
@@ -193,7 +194,9 @@ class Draft:
 
 def form_rules(people: Sequence[Person], now: datetime) -> str:
     """What Dictate should pick out. `now` is the user's local time."""
-    listed = "; ".join(f"{n} = {p.name} ({p.relation})" for n, p in enumerate(people, 1))
+    listed = "; ".join(
+        f"{n} = {p.name} ({details.relation_told(p)})" for n, p in enumerate(people, 1)
+    )
     days = []
     for ahead in range(8):
         day = now.date() + timedelta(days=ahead)

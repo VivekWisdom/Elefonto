@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chosen } from "./contacts.ts";
+import { chosen, everyone } from "./contacts.ts";
 
 test("one person and one number: the main one, else a mobile, else the first", () => {
   const home = { number: "080 0000 0000", label: "home" };
@@ -17,4 +17,12 @@ test("nobody without a name and a number, and nothing else is taken", () => {
   assert.deepEqual(chosen({ name: " ", phoneNumbers: [{ number: "1" }] }), []);
   const contact = { name: "Asha", phoneNumbers: [{ number: "1" }], emails: ["a@example.com"] };
   assert.deepEqual(chosen(contact), [{ name: "Asha", phone: "1" }]);
+});
+
+test("the list has a line for everyone who can be invited, with one number", () => {
+  const numbers = [{ number: "1", label: "home" }, { number: "2", label: "mobile" }];
+  const people = everyone([{ name: "Asha", phoneNumbers: numbers }, { name: "No number" }, {}]);
+  assert.deepEqual(people, [{ name: "Asha", phone: "2" }]);
+  const many = Array.from({ length: 6000 }, (_, at) => ({ name: `P${at}`, phoneNumbers: numbers }));
+  assert.equal(everyone(many).length, 5000);
 });

@@ -10,7 +10,8 @@ import { type Added, type Invitation, makeInvitation, mayBeInvited } from "@/lib
 import type { Me } from "@/lib/people";
 import { inPhoneApp } from "@/lib/phone-app";
 import { ownZone } from "@/lib/times";
-import { heading, hint, primary, secondary } from "@/lib/ui";
+import { heading, hint, primary } from "@/lib/ui";
+import { Foot } from "./foot";
 import { GoogleSignIn } from "./keep-space";
 import { useWords } from "./screens";
 
@@ -18,33 +19,34 @@ type Props = {
   me: Me;
   people: Added[];
   onDone: () => void;
+  /** On a page with the tabs below. */
+  aboveTabs?: boolean;
 };
 
 /**
- * Right after adding people: an invitation for each adult, which the user sends from WhatsApp. Only
+ * An invitation for each adult, which the user sends from WhatsApp, one press for each. Only
  * accepting it is a yes to calls. Nobody under 18 is ever offered one.
  */
-export function InviteAdded({ me, people, onDone }: Props) {
+export function InviteAdded({ me, people, onDone, aboveTabs }: Props) {
   const words = useWords();
   const t = words.contactFile;
-  const [adult, setAdult] = useState(false);
+  const [adult, setAdult] = useState(me.said_adult);
   return (
-    <section className="flex flex-col gap-5">
+    <section className="flex flex-1 flex-col gap-5">
       <h2 ref={goOnHere} tabIndex={-1} className={`${heading} outline-none`}>
-        {words.account.together}
+        {words.account.sendTitle}
       </h2>
       {me.signed_in ? (
         <>
           <p className={hint}>{t.inviteHint}</p>
-          <Adult on={adult} onChange={setAdult} />
-          <ul className="flex flex-col gap-4">
+          {!me.said_adult && <Adult on={adult} onChange={setAdult} />}
+          <ul className="flex flex-col divide-y divide-foreground/10">
             {mayBeInvited(people).map((one) => (
-              <li key={one.person.id} className="flex flex-col gap-4">
+              <li key={one.person.id} className="flex flex-col gap-4 py-4">
                 <InviteOne one={one} adult={adult} />
               </li>
             ))}
           </ul>
-          <p className={hint}>{words.account.theySee(me.name)}</p>
         </>
       ) : (
         <>
@@ -52,15 +54,21 @@ export function InviteAdded({ me, people, onDone }: Props) {
           <GoogleSignIn />
         </>
       )}
-      <button type="button" onClick={onDone} className={primary}>
-        {words.next}
-      </button>
+      <Foot aboveTabs={aboveTabs}>
+        <button type="button" onClick={onDone} className={primary}>
+          {words.next}
+        </button>
+      </Foot>
     </section>
   );
 }
 
+const small =
+  "flex min-h-12 min-w-28 max-w-[55%] shrink-0 items-center justify-center rounded-full px-4 py-2 text-center text-lg font-semibold disabled:opacity-60 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground";
+
 function InviteOne({ one, adult }: { one: Added; adult: boolean }) {
   const words = useWords();
+  const t = words.account;
   const { person, phone } = one;
   const name = words.contactFile.invite(person.name);
   const [made, setMade] = useState<Invitation | null>(null);
@@ -95,37 +103,51 @@ function InviteOne({ one, adult }: { one: Added; adult: boolean }) {
     }
   }
 
-  if (made?.chat) {
-    return (
-      // The same invitation again, if WhatsApp didn't open or was closed.
-      <a
-        ref={goOnHere}
-        href={made.chat}
-        target="_blank"
-        rel="noreferrer"
-        className={secondary}
-      >
-        {name}
-      </a>
-    );
-  }
-  if (made) {
-    return (
-      <div ref={goOnHere} tabIndex={-1} className="flex flex-col gap-4 outline-none">
-        <SendLink
-          message={made.message}
-          language={words.language}
-          link={made.link}
-          note={words.account.inviteHint}
-        />
-      </div>
-    );
-  }
   return (
     <>
-      <button type="button" disabled={busy || !adult} onClick={make} className={secondary}>
-        {busy ? words.oneMoment : name}
-      </button>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 wrap-anywhere">
+          <p className="text-xl font-semibold">{person.name}</p>
+          <p role="status" className="text-lg font-semibold text-accent empty:hidden">
+            {made && `✓ ${t.invited}`}
+          </p>
+        </div>
+        {!made ? (
+          <button
+            type="button"
+            disabled={busy || !adult}
+            onClick={make}
+            aria-label={name}
+            className={`${small} border-2 border-accent text-accent`}
+          >
+            {busy ? words.oneMoment : t.inviteShort}
+          </button>
+        ) : (
+          made.chat && (
+            // The same invitation, if WhatsApp didn't open or was closed.
+            <a
+              ref={goOnHere}
+              href={made.chat}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${t.again}: ${person.name}`}
+              className={`${small} border-2 border-foreground/20`}
+            >
+              {t.again}
+            </a>
+          )
+        )}
+      </div>
+      {made && !made.chat && (
+        <div ref={goOnHere} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+          <SendLink
+            message={made.message}
+            language={words.language}
+            link={made.link}
+            note={t.inviteHint}
+          />
+        </div>
+      )}
       {failed !== null && (
         <p role="alert" className="text-xl text-danger">
           {explain(failed, words.welcome.failed, words)}

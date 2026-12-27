@@ -1,5 +1,6 @@
 import type { Language } from "../../../web/lib/languages.ts";
 import type { Platform } from "./api.ts";
+import type { ContactList } from "./contacts.ts";
 import { type FromPage, fromPage, type Person, pkceScript, type ToPage, toPage } from "./bridge.ts";
 
 /** Someone using the app with the website's screens. `deviceToken` is set once they sign in. */
@@ -20,6 +21,8 @@ type Needs = {
   share: (text: string) => void;
   /** Only the people they choose. */
   pickContacts: () => Promise<Person[]>;
+  /** Everyone, for the page to tick from. */
+  listContacts: () => Promise<ContactList>;
   /** Asks for what ringing needs, then gives the address for pushes. */
   pushToken: () => Promise<string | null>;
 };
@@ -90,6 +93,11 @@ export function webApp(needs: Needs) {
       case "pick-contacts":
         say({ type: "contacts", people: await needs.pickContacts().catch(() => []) });
         break;
+      case "list-contacts": {
+        const none = { allowed: false, people: [] };
+        say({ type: "contact-list", ...(await needs.listContacts().catch(() => none)) });
+        break;
+      }
       case "version":
         say({ type: "version", version: needs.version });
         break;

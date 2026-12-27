@@ -1,4 +1,5 @@
-"""Rings the user's own phones: for a call from another account, and when someone may need help."""
+"""Reaches the user's own phones: a ring for a call from another account or when someone may need
+help, and a plain line once someone they invited is ready to talk."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -6,6 +7,7 @@ from uuid import UUID
 
 from . import push, store
 from .core import hours
+from .core.language import Language
 from .core.rules import Person
 from .stores import my_hours, own_phones
 
@@ -13,6 +15,21 @@ logger = logging.getLogger("elefonto.rings")
 
 HELP_RINGS_FOR = timedelta(seconds=30)
 HOME = "Asia/Kolkata"  # for someone who never said when their phone may ring
+
+# What the phone shows under the person's name. The same as `notify.ready` in `web/lib/words`.
+READY = {
+    Language.HINDI: "बात के लिए तैयार। अब आप एक-दूसरे को कॉल कर सकते हैं।",
+    Language.ENGLISH: "Ready to talk. You can call each other now.",
+    Language.BENGALI: "কথা বলার জন্য তৈরি। এখন আপনারা একে অপরকে কল করতে পারেন।",
+    Language.TAMIL: "பேசத் தயார். இப்போ நீங்க ஒருத்தரை ஒருத்தர் அழைக்கலாம்.",
+    Language.TELUGU: "మాట్లాడటానికి సిద్ధం. ఇప్పుడు మీరు ఒకరికొకరు కాల్ చేసుకోవచ్చు.",
+    Language.KANNADA: "ಮಾತಾಡಲು ಸಿದ್ಧ. ಈಗ ನೀವು ಒಬ್ಬರಿಗೊಬ್ಬರು ಕರೆ ಮಾಡಬಹುದು.",
+    Language.MALAYALAM: "സംസാരിക്കാൻ തയ്യാർ. ഇപ്പോൾ നിങ്ങൾക്ക് പരസ്പരം വിളിക്കാം.",
+    Language.MARATHI: "बोलायला तयार. आता तुम्ही एकमेकांना कॉल करू शकता.",
+    Language.GUJARATI: "વાત કરવા તૈયાર. હવે તમે એકબીજાને કૉલ કરી શકો છો.",
+    Language.PUNJABI: "ਗੱਲ ਕਰਨ ਲਈ ਤਿਆਰ। ਹੁਣ ਤੁਸੀਂ ਇੱਕ-ਦੂਜੇ ਨੂੰ ਕਾਲ ਕਰ ਸਕਦੇ ਹੋ।",
+    Language.ODIA: "କଥା ହେବାକୁ ପ୍ରସ୍ତୁତ। ଏବେ ଆପଣମାନେ ପରସ୍ପରକୁ କଲ୍ କରିପାରିବେ।",
+}
 
 
 async def ring(user_id: int, call: push.Ring) -> bool:
@@ -24,11 +41,34 @@ async def ring(user_id: int, call: push.Ring) -> bool:
         if not phones:
             return False
         answers = await push.send([(one.platform, one.push_token) for one in phones], call)
-        for phone, answer in zip(phones, answers, strict=True):
-            if answer is push.Sent.GONE:
-                await own_phones.forget_phone(phone.id)
+        await _forget_gone(phones, answers)
     except store.StoreError as error:
         logger.warning("a ring failed (%s)", type(error).__name__)
+        return False
+    return push.Sent.YES in answers
+
+
+async def _forget_gone(phones: list[store.Phone], answers: list[push.Sent]) -> None:
+    for phone, answer in zip(phones, answers, strict=True):
+        if answer is push.Sent.GONE:
+            await own_phones.forget_phone(phone.id)
+
+
+async def say_ready(user: store.User, person: Person) -> bool:
+    """Someone accepted the user's invitation: a line on their phone, never a ring. Says only who.
+    Whether at least one phone was sent it. Never raises."""
+    if not push.services():
+        return False
+    try:
+        every = await own_phones.phones_of(user.id)
+        phones = [one for one in every if one.platform == push.Platform.ANDROID]
+        if not phones:
+            return False
+        notice = push.Notice(person.name, READY[Language(user.language)])
+        answers = await push.show([one.push_token for one in phones], notice)
+        await _forget_gone(phones, answers)
+    except store.StoreError as error:
+        logger.warning("a notice failed (%s)", type(error).__name__)
         return False
     return push.Sent.YES in answers
 

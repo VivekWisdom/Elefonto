@@ -104,7 +104,7 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
   const words = useWords();
   const t = words.personForm;
   const saved = person?.relation.toLowerCase() ?? "";
-  const known = !person || RELATIONS.includes(saved);
+  const known = !saved || RELATIONS.includes(saved);
   const [relation, setRelation] = useState(known ? saved : OTHER);
   const { data: me } = useLoad<Me>("/api/me");
   const [picked, setLanguage] = useState<CallLanguage | undefined>(person?.language);
@@ -122,7 +122,9 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
   const choices = [...new Set([...EVERY, every])];
   // Known only in the browser, so the page made beforehand leaves it out.
   const mine = useSyncExternalStore(never, ownZone, () => null);
-  const [zone, setZone] = useState(person?.timezone ?? "");
+  // For someone who was only invited, the one we have is the user's own.
+  const missing = person?.details_missing ?? false;
+  const [zone, setZone] = useState(missing ? "" : (person?.timezone ?? ""));
   const likely = [...new Set([mine, INDIA].filter((one) => one !== null))];
   const zones = [
     ...new Set([...Intl.supportedValuesOf("timeZone").map(zoneName), ...(zone ? [zone] : [])]),
@@ -224,7 +226,7 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
       )}
       <Row name={t.age} note={adult === false && t.minorNote}>
         <select
-          required={!person}
+          required={!person || missing}
           value={age}
           onChange={(event) => {
             const group = event.target.value as AgeGroup;
@@ -236,7 +238,7 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
           className={field}
         >
           <option value="" disabled>
-            {!person ? t.choose : person.is_adult ? t.adult : t.minor}
+            {!person || missing ? t.choose : person.is_adult ? t.adult : t.minor}
           </option>
           {AGE_GROUPS.map((group) => (
             <option key={group} value={group}>

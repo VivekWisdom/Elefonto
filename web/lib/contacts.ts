@@ -41,25 +41,24 @@ export function hasName({ name }: { name: string }, wanted: string) {
   return plain(name).includes(plain(wanted.trim()));
 }
 
-/** What contacts don't hold, and nobody may guess: it decides hours, chat and mood notes. */
-export type Details = { relation: string; age_group: string; timezone: string };
-export type Row = Picked & Details & { ticked: boolean };
+export type Row = Picked & { ticked: boolean };
+
+/** What our server learns about someone picked here: no number, and nothing that nobody asked. */
+export type OnlyInvited = { name: string; language: string; timezone: string; adult: true };
 
 /**
- * Saves the ticked ones, one after another, through `send`. Their numbers stay in the page: only
- * what is listed here goes to our server. `done` is told each time, so that trying again after a
- * failure adds nobody twice.
+ * Saves the ticked ones, one after another, through `send`. Their numbers stay in the page. The
+ * user has said that all of them are adults. `timezone` is the user's own until theirs is known.
+ * `done` is told each time, so that trying again after a failure adds nobody twice.
  */
 export async function addTicked<Added>(
   rows: Row[],
-  language: string,
-  send: (json: Details & { name: string; language: string }) => Promise<Added>,
+  shared: { language: string; timezone: string },
+  send: (json: OnlyInvited) => Promise<Added>,
   done: (row: Row, added: Added) => void,
 ) {
   for (const row of rows) {
-    if (!row.ticked) continue;
-    const { name, relation, age_group, timezone } = row;
-    done(row, await send({ name, relation, age_group, timezone, language }));
+    if (row.ticked) done(row, await send({ name: row.name, ...shared, adult: true }));
   }
 }
 
@@ -88,22 +87,37 @@ export function whatsAppLink(digits: string, text: string) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
-/** Opens the phone's picker. Returns what stops waiting for the answer. */
-export function pickContacts(found: (people: Picked[]) => void) {
+/** Whether this version of the phone app can hand over the whole list. "0.10.0" is after "0.4.1". */
+export function givesList(version: string | null) {
+  const [first = 0, second = 0, third = 0] = (version ?? "").split(".").map(Number);
+  return first > 0 || second > 4 || (second === 4 && third >= 1);
+}
+
+/** What the phone gave: people the user chose there, or everyone, to tick from here. */
+export type FromPhone = { people: Picked[]; chosen: boolean; allowed: boolean };
+
+/**
+ * Opens the phone's picker, or asks our app for the list. `version` is the app's: an older one only
+ * has a picker for one person. Returns what stops waiting for the answer.
+ */
+export function pickContacts(found: (from: FromPhone) => void, version: string | null = null) {
+  const picked = (people: Picked[]) => found({ people: tidy(people), chosen: true, allowed: true });
   if (inPhoneApp()) {
     const stop = hearApp((message) => {
-      if (message.type !== "contacts") return;
+      if (message.type !== "contacts" && message.type !== "contact-list") return;
       stop();
-      found(tidy(message.people));
+      if (message.type === "contacts") return picked(message.people);
+      const people = tidy(message.people).sort((a, b) => a.name.localeCompare(b.name));
+      found({ people, chosen: false, allowed: message.allowed });
     });
-    tellApp({ type: "pick-contacts" });
+    tellApp({ type: givesList(version) ? "list-contacts" : "pick-contacts" });
     return stop;
   }
   picker()
     ?.select(["name", "tel"], { multiple: true })
     .then(
       (people) =>
-        found(tidy(people.map(({ name, tel }) => ({ name: name?.[0] ?? "", phone: tel?.[0] ?? "" })))),
+        picked(people.map(({ name, tel }) => ({ name: name?.[0] ?? "", phone: tel?.[0] ?? "" }))),
       () => {}, // closed without choosing anyone
     );
   return () => {};

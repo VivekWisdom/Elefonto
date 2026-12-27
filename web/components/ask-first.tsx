@@ -7,6 +7,7 @@ import type { Person } from "@/lib/people";
 import { messageAsking } from "@/lib/to-them";
 import { hint, primary, secondary } from "@/lib/ui";
 import app from "../../app.config.json";
+import { AboutThem } from "./about-them";
 import { useWords } from "./screens";
 
 type Props = {
@@ -25,6 +26,8 @@ export function AskFirst({ person, again, onDone }: Props) {
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const text = messageAsking(person.language, person.name, person.is_adult, app.name);
+
+  if (person.details_missing) return <AboutThem person={person} onDone={onDone} />;
 
   async function save() {
     setBusy(true);

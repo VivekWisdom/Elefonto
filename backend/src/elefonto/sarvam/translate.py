@@ -16,7 +16,7 @@ import httpx
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 
-from ..core import interpreter, numbers, speaker, translation
+from ..core import details, interpreter, numbers, speaker, translation
 from ..core.language import Language
 from ..core.message import clean
 from ..core.rules import Person
@@ -179,7 +179,10 @@ async def into(
             logger.warning("translation took too long")
             return {}
 
-    work = [_batch(sarvam, language, person.name, person.relation, batch) for batch in batches]
+    work = [
+        _batch(sarvam, language, person.name, details.relation_told(person), batch)
+        for batch in batches
+    ]
     work += [_said(sarvam, language, Language(person.language), line) for line in said]
     found: dict[str, str] = {}
     for words in await asyncio.gather(*map(one, work)):

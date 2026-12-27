@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Back } from "@/components/back";
 import { FromContacts } from "@/components/from-contacts";
+import { InviteAdded } from "@/components/invite-added";
 import { useWords } from "@/components/screens";
-import { api, explain } from "@/lib/api";
-import type { Person } from "@/lib/people";
+import { api, explain, useLoad } from "@/lib/api";
+import { canInvite } from "@/lib/invitation";
+import type { Me, Person } from "@/lib/people";
 import { title } from "@/lib/ui";
 import { PersonForm } from "../person-form";
 
@@ -15,15 +17,20 @@ export function NewPerson() {
   const t = useWords();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
-  /** People from the contacts are saved, and can be invited now. */
-  const [added, setAdded] = useState(false);
+  const { data: me } = useLoad<Me>("/api/me");
+  /** The user is picking people from the contacts, or inviting them. */
+  const [picking, setPicking] = useState(false);
+  /** Someone added with the form, who can be invited now. */
+  const [made, setMade] = useState<Person | null>(null);
 
   async function add(values: Record<string, unknown>) {
     setBusy(true);
     setFailed(null);
     try {
-      const made = await api<Person>("/api/people", { method: "POST", json: values });
-      router.push(`/people/${made.id}`);
+      const added = await api<Person>("/api/people", { method: "POST", json: values });
+      // Accepting is the consent. Someone under 18 can't: their page says how to ask.
+      if (added.is_adult && me && canInvite(me)) setMade(added);
+      else router.push(`/people/${added.id}`);
     } catch (error) {
       setFailed(error);
     } finally {
@@ -31,19 +38,32 @@ export function NewPerson() {
     }
   }
 
+  if (made && me) {
+    return (
+      <InviteAdded
+        aboveTabs
+        me={me}
+        people={[{ person: made, phone: "" }]}
+        onDone={() => router.push(`/people/${made.id}`)}
+      />
+    );
+  }
   return (
     <>
-      <header className="flex flex-col gap-3">
-        <Back to="/people">{t.backToPeople}</Back>
-        <h1 className={title}>{t.addSomeone}</h1>
-      </header>
+      {!picking && (
+        <header className="flex flex-col gap-3">
+          <Back to="/people">{t.backToPeople}</Back>
+          <h1 className={title}>{t.addSomeone}</h1>
+        </header>
+      )}
       <FromContacts
-        onAdded={() => setAdded(true)}
+        aboveTabs
+        onOpen={setPicking}
         onDone={(people) =>
           router.push(people.length === 1 ? `/people/${people[0].id}` : "/people")
         }
       />
-      {!added && <PersonForm busy={busy} submit={t.addThem} onSubmit={add} />}
+      {!picking && <PersonForm busy={busy} submit={t.addThem} onSubmit={add} />}
       {failed !== null && (
         <p role="alert" className="text-xl text-danger">
           {explain(failed, t.nameDidntSave, t)}

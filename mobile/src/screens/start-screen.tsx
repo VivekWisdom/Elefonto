@@ -1,8 +1,9 @@
 import Constants from "expo-constants";
 import { useEffect, useState } from "react";
 import { BackHandler, StyleSheet, TextInput } from "react-native";
-import { codeIn } from "../logic/links";
+import { codeIn, connectCode } from "../logic/links";
 import { Logo } from "../logo";
+import { services } from "../services";
 import { Button, color, Line, Notice, Screen, Title, useWords } from "../ui";
 
 /**
@@ -12,9 +13,12 @@ import { Button, color, Line, Notice, Screen, Title, useWords } from "../ui";
 export function StartScreen({
   onUseApp,
   onCode,
+  onInvite,
 }: {
   onUseApp: () => void;
   onCode: (code: string) => void;
+  /** From another account, which the website's own page answers. */
+  onInvite: (code: string) => void;
 }) {
   const t = useWords();
   const [pasting, setPasting] = useState(false);
@@ -31,8 +35,10 @@ export function StartScreen({
   }, [pasting]);
 
   function goOn() {
+    const invited = connectCode(text, services.scheme, services.site);
     const code = codeIn(text);
-    if (code) onCode(code);
+    if (invited) onInvite(invited);
+    else if (code) onCode(code);
     else setWrong(true);
   }
 

@@ -5,13 +5,14 @@ of the two can end it. Nobody learns anything the other keeps: an answer here ho
 the sender gave themselves.
 """
 
+import asyncio
 import secrets
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Cookie, HTTPException
 from pydantic import AfterValidator, BaseModel, Field
 
-from .. import store
+from .. import notify, rings, store
 from ..core import limits
 from ..core.language import OFFERED, Language
 from ..core.rules import Person, Refusal
@@ -125,7 +126,7 @@ async def _chosen(user: store.User, sent: Accepted) -> Person | None:
     if sent.person_id is None:
         if not sent.relation or not sent.relation.strip():
             raise HTTPException(422, "Who are they to you?")
-        if user.is_visitor and len(await store.people_of(user.id)) >= limits.PEOPLE:
+        if user.is_visitor and len(await store.people_of(user.id)) >= limits.PEOPLE_OF_AN_ACCOUNT:
             raise HTTPException(429, limits.TooMany.YOURS)
         return None
     person = await store.find_person(user.id, sent.person_id)
@@ -174,6 +175,9 @@ async def accept(user: MyAccount, sent: Accepted) -> NewlyConnected:
     # One alone lets nobody ring: `why_not_call` needs both.
     await accounts.link(theirs.id, user.id)
     await accounts.link(mine.id, found.user.id)
+    # They read the name they gave this person themselves, and nothing else.
+    note = notify.Note(notify.Kind.READY, theirs, replaces=f"ready:{theirs.id}")
+    await asyncio.gather(rings.say_ready(found.user, theirs), notify.tell(found.user, note))
     return NewlyConnected(person_id=mine.id)
 
 

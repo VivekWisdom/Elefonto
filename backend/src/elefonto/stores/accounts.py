@@ -102,6 +102,17 @@ async def save_invite(person_id: int, code_hash: str) -> None:
     )
 
 
+async def invited(user_id: int) -> set[int]:
+    """Whose invitation is still open."""
+    params = {
+        "expires_at": f"gt.{store._now()}",
+        "people.user_id": f"eq.{user_id}",
+        "select": "person_id,people!inner(id)",
+    }
+    rows = await store._send("GET", "account_invites", params=params)
+    return {row["person_id"] for row in rows}
+
+
 async def find_invite(code_hash: str) -> store.Paired | None:
     """Who sent it, and which of their people it is for. Looking doesn't use it."""
     still = f"gt.{store._now()}"
