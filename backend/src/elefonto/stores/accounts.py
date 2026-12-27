@@ -53,16 +53,18 @@ async def has_any(user_id: int) -> bool:
     return bool(await store._send("GET", "people", params=params))
 
 
-async def link(person_id: int, linked_user_id: int) -> None:
+async def link(person_id: int, linked_user_id: int, *, told_of_mood: bool) -> None:
     """They both said yes just now, which also takes back an earlier ending. Only for a row that
     is about nobody else's account."""
+    now = store._now()
     params = {
         "id": f"eq.{person_id}",
         "or": f"(linked_user_id.is.null,linked_user_id.eq.{linked_user_id})",
     }
     values = {
         "linked_user_id": linked_user_id,
-        "consent_at": store._now(),
+        "consent_at": now,
+        "mood_told_at": now if told_of_mood else None,
         "stopped_at": None,
         "stop_heard_at": None,
     }
@@ -120,10 +122,11 @@ async def find_invite(code_hash: str) -> store.Paired | None:
     return store.Paired(**store._paired(row)) if row else None
 
 
-async def take_invite(code_hash: str) -> bool:
-    """Uses it up. False if someone was first."""
+async def take_invite(code_hash: str) -> datetime | None:
+    """Uses it up, and says when it was made. None if someone was first."""
     params = {"code_hash": f"eq.{code_hash}", "expires_at": f"gt.{store._now()}"}
-    return bool(await store._send("DELETE", "account_invites", params=params))
+    rows = await store._send("DELETE", "account_invites", params=params)
+    return datetime.fromisoformat(rows[0]["expires_at"]) - INVITE_LASTS if rows else None
 
 
 async def forget_invite(person_id: int) -> None:

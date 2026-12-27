@@ -934,6 +934,8 @@ export const en = {
     invite: "Make an invitation",
     inviteHint: "Send it only to them. It works once, within 7 days. A new one replaces the last.",
     theySee: (name: string) => `They will see your name as ${name}.`,
+    ifToAi:
+      "If you talk to the AI instead of someone, what you say and how you seem is passed on only to that person.",
     adult: "I am 18 or older",
     connected: (name: string) => `You and ${name} can call each other.`,
     apart: (name: string) =>

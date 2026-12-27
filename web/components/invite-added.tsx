@@ -39,6 +39,7 @@ export function InviteAdded({ me, people, onDone, aboveTabs }: Props) {
       {me.signed_in ? (
         <>
           <p className={hint}>{t.inviteHint}</p>
+          <p className={hint}>{words.account.ifToAi}</p>
           {!me.said_adult && <Adult on={adult} onChange={setAdult} />}
           <ul className="flex flex-col divide-y divide-foreground/10">
             {mayBeInvited(people).map((one) => (

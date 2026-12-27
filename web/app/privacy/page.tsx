@@ -22,7 +22,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "What they decided",
-    "Whether they asked for calls to stop, and whether they said no to the mood note. For some people also when an earlier version of the app told them about that note.",
+    "Whether they asked for calls to stop, and whether they said no to the mood note. For some people also when they were told about that note.",
   ],
   [
     "About each call",
@@ -66,7 +66,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you connect with someone who has an account too",
-    "On your side, that you two are connected, that you said you are 18 or over, and when you agreed. An invite works once and for seven days, and we keep only a scrambled form of it. Each of you has your own space: neither sees the other’s notes, recaps, moods, calling hours, or what the other calls them. The invite shows your name. Once they accept, you’re told that they’re ready to talk: on Today, and as a notification if yours are on or you use our Android app. Either of you can end it, and it then ends for both.",
+    "On your side, that you two are connected, that you said you are 18 or over, when you agreed, and whether the invite spoke of the mood note. An invite works once and for seven days, and we keep only a scrambled form of it. Each of you has your own space: neither sees the other’s notes, recaps, moods, calling hours, or what the other calls them. The invite shows your name. Once they accept, you’re told that they’re ready to talk: on Today, and as a notification if yours are on or you use our Android app. Either of you can end it, and it then ends for both.",
   ],
   [
     "When two accounts ring each other",

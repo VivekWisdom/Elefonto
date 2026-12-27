@@ -152,6 +152,7 @@ class Flow:
         self._for_message = for_message  # they rang the user, so nobody has to be fetched
         self.state = State.OPENING
         self.outcome: Outcome | None = None
+        self.chatted = False  # the companion's chat has begun, however the call ends
         self._asks = 0
 
     def handle(self, event: Event) -> Move | None:
@@ -175,6 +176,7 @@ class Flow:
             if self._asks > MAX_ASKS:
                 move = Move(State.ENDED, Line.ANOTHER_TIME, Outcome.BUSY)
         self.state, self.outcome = move.state, move.outcome
+        self.chatted = self.chatted or self.state is State.COMPANION
         return move
 
     def _still_matters(self, event: Event) -> bool:

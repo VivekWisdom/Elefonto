@@ -9,8 +9,8 @@ from .age import AgeGroup
 from .language import OFFERED, Language
 from .openings import Style
 
-# Since then the page where an invite is accepted says that the AI passes on how they seem. It is
-# midnight in India. A yes from before was given without knowing.
+# Since then the pages where an invite is made and accepted say that the AI passes on how someone
+# seems. It is midnight in India. An invite made before told neither of the two.
 INVITES_TELL_OF_MOOD = datetime(2026, 12, 28, 18, 30, tzinfo=UTC)
 
 
@@ -50,6 +50,7 @@ class Person:
     translate_calls: bool = False  # the AI stays and translates; see core/interpreter.py
     stop_heard_at: str | None = None  # they may have asked us to stop; the user must ask them
     linked_user_id: int | None = None  # their own account, once they have accepted an invite
+    mood_told_at: str | None = None  # with an account: when an invite that spoke of it was accepted
     # Not a column. `stores/accounts.py` adds it for someone with an account.
     their_side: TheirSide | None = field(default=None, metadata={"not_a_column": True})
 
@@ -68,8 +69,8 @@ class Person:
         message that asks for it says so. The user plays the practice person themselves."""
         if self.linked_user_id is None:
             return True
-        agreed = self.consent_at and datetime.fromisoformat(self.consent_at)
-        return bool(agreed) and agreed >= INVITES_TELL_OF_MOOD
+        told = self.mood_told_at and datetime.fromisoformat(self.mood_told_at)
+        return bool(told) and told >= INVITES_TELL_OF_MOOD
 
 
 class Refusal(StrEnum):

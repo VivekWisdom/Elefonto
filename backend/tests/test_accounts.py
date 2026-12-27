@@ -4,6 +4,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from elefonto import store
+from elefonto.api import accounts as api
+from elefonto.core import rules
+from elefonto.stores import accounts
+
 from .world import ALWAYS, NEVER, YES, ZONE, accept, connect, invite
 
 
@@ -53,6 +58,28 @@ def test_only_the_newest_invite_works(world):
     old, new = invite(one, person), invite(one, person)
     assert accept(other, old).status_code == 404
     assert accept(other, new).status_code == 200
+
+
+@pytest.mark.parametrize(("made", "noted"), [(timedelta(seconds=-1), False), (timedelta(0), True)])
+def test_an_invite_from_before_it_spoke_of_the_mood_note_lets_nobody_note_one(
+    world, monkeypatch, made, noted
+):
+    """Then the one who made it never read of it, even if it was accepted later."""
+    now = datetime.now(UTC)
+    monkeypatch.setattr(rules, "INVITES_TELL_OF_MOOD", now - timedelta(days=1))
+    monkeypatch.setattr(api, "INVITES_TELL_OF_MOOD", now - timedelta(days=1))
+    one, other = world.account("Meera"), world.account("Tara")
+    mine = world.person(one, "Didi")
+    code = invite(one, mine)
+    ends = now - timedelta(days=1) + made + accounts.INVITE_LASTS
+    world.db.rows("account_invites")[0]["expires_at"] = ends.isoformat()
+    theirs = accept(other, code).json()["person_id"]
+    for person_id in (mine["id"], theirs):
+        row = next(one for one in world.db.rows("people") if one["id"] == person_id)
+        person = store._pick(rules.Person, row)
+        assert person.consent_at
+        assert person.mood_allowed
+        assert person.knows_of_mood is noted
 
 
 def test_an_invite_expires_after_a_week(world):

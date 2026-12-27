@@ -179,9 +179,15 @@ def test_someone_who_got_no_answer_first_hears_that_it_is_an_ai(language):
     assert "AI" in first
     assert "रोहन" in opening
     assert not any("{" in text for text in texts.values())
-    assert words.intro.tells in opening
+    assert words.intro.tells.format(user="रोहन") in opening
     # Nothing of the cloned voice's wording.
     assert words.opening.disclosure.format(user="रोहन") not in opening
+
+
+def test_who_cant_answer_and_who_gets_the_message_are_clear_in_tamil_and_telugu():
+    # In Tamil the one who can't takes an ending. In Telugu "I'll say your message" needs a whom.
+    assert "ரோஹன்-ஆல" in lines.message_lines("ரோஹன்", Language.TAMIL)[Line.OPENING]
+    assert "రోహన్ కి చెప్తాను" in lines.message_lines("రోహన్", Language.TELUGU)[Line.OPENING]
 
 
 @every_language
@@ -259,7 +265,8 @@ def test_the_introduction_says_that_a_message_is_passed_on_and_nothing_more(lang
     intro = lines.companion_lines("रोहन", language, returning=returning)[Line.COMPANION_INTRO]
     start = words.start.format(user="रोहन", name=CALL_WORDS[language].companion)
     # She asks about an earlier call instead of the usual question.
-    assert intro == " ".join([start, words.tells, *([] if returning else [words.question])])
+    tells = words.tells.format(user="रोहन")
+    assert intro == " ".join([start, tells, *([] if returning else [words.question])])
     assert words.question.endswith("?")
 
 

@@ -200,6 +200,8 @@ STOP = dict.fromkeys(Language, 0.35) | {
     Language.ENGLISH: 0.5,
     Language.BENGALI: 0.3,
 }
+# After "Are you free to talk?" a plain "please stop calling me" got 0.32, and nothing else over 0.04.
+STOP_AT_FIRST = {Language.ENGLISH: 0.15}
 # Higher: "nobody phones like my son" gets 0.47.
 STOP_IN_HINDI = dict.fromkeys(Language, 0.5) | {Language.BENGALI: 0.3}
 STOP_IF_DONT_PHONE = 0.1  # when they used the words, and the call isn't in Hindi
@@ -246,6 +248,8 @@ def asks_to_stop(
     if answers is None:
         return False
     needs, needs_in_hindi = STOP[language], STOP_IN_HINDI[language]
+    if state is State.CHECKING_THEM:
+        needs = STOP_AT_FIRST.get(language, needs)
     in_hindi = "in_hindi" in answers and answers["in_hindi"]["noul"] >= IN_HINDI
     if "in_hindi" in answers and says_dont_phone(said):
         in_hindi, needs, needs_in_hindi = True, STOP_IF_DONT_PHONE, STOP_IF_DONT_PHONE

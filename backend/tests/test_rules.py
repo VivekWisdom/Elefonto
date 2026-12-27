@@ -88,7 +88,7 @@ def test_no_mood_for_a_child_or_when_turned_off():
 
 
 @pytest.mark.parametrize(
-    ("consent_at", "knows"),
+    ("told_at", "knows"),
     [
         ("2026-12-28T23:59:59+05:30", False),
         ("2026-12-29T00:00:00+05:30", True),
@@ -96,12 +96,12 @@ def test_no_mood_for_a_child_or_when_turned_off():
         (None, False),
     ],
 )
-def test_an_invite_accepted_before_it_spoke_of_the_mood_note_doesnt_count(consent_at, knows):
-    linked = person(linked_user_id=2, consent_at=consent_at)
+def test_an_invite_accepted_before_it_spoke_of_the_mood_note_doesnt_count(told_at, knows):
+    linked = person(linked_user_id=2, mood_told_at=told_at)
     assert linked.mood_allowed
     assert linked.knows_of_mood is knows
     # Without an account the message that asks for their yes has always said so.
-    assert person(consent_at=consent_at).knows_of_mood
+    assert person(mood_told_at=told_at).knows_of_mood
 
 
 def test_the_user_cannot_turn_on_a_mood_note_the_person_refused():
