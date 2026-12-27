@@ -59,7 +59,8 @@ export function AskThem({ question, byAi, guess, onGuess, onAnother, onSkip }: A
           onChange={(event) => onGuess(event.target.value)}
         />
       </label>
-      <p className={hint}>{t.onlyYou}</p>
+      {/* The line about the AI says so already. */}
+      {!byAi && <p className={hint}>{t.onlyYou}</p>}
       <button type="button" onClick={onAnother} className={quiet}>
         {t.another}
       </button>
