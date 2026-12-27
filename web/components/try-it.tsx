@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { limitReached, ownApi } from "@/lib/api";
 import { primary } from "@/lib/ui";
 import { remembered, useWords } from "./screens";
+import { TryLink } from "./try-link";
 
 const OWNER = "#code=";
 
@@ -60,6 +61,7 @@ export function TryIt({ to, className = "" }: { to?: string; className?: string 
       >
         {busy ? t.welcome.opening : t.welcome.open}
       </button>
+      {error && <TryLink />}
     </div>
   );
 }

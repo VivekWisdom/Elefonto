@@ -45,6 +45,13 @@ html:has([data-foot="tabs"]) {
   scroll-padding-bottom: 10.5rem;
 }
 
+/* On a phone nothing but the call fits, as on a real one. */
+body:has([data-calling]) footer,
+main:has([data-calling]) > header {
+  display: none;
+}
+@custom-variant short (@media (max-height: 40rem));
+
 @layer base {
   h1,
   h2,
@@ -364,6 +371,13 @@ main:has([data-urgent]) :is(.hello, .tour-offer),
   .press {
     animation: press 2s ease-out infinite;
   }
+  /* The recorded practice call. */
+  .speaks {
+    animation: speaks 0.16s ease-in-out infinite alternate;
+  }
+  .said {
+    animation: said 0.25s ease-out;
+  }
   .steam {
     animation: steam 2.4s ease-in-out infinite alternate;
   }
@@ -435,6 +449,17 @@ main:has([data-urgent]) :is(.hello, .tour-offer),
 @keyframes slide-in {
   from {
     transform: translateY(5rem) scale(0.9);
+    opacity: 0;
+  }
+}
+@keyframes speaks {
+  from {
+    transform: scaleY(0.35);
+  }
+}
+@keyframes said {
+  from {
+    transform: translateY(0.75rem);
     opacity: 0;
   }
 }

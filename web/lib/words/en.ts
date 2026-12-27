@@ -166,6 +166,36 @@ export const en = {
     pa: "Punjabi",
     od: "Odia",
   },
+  // The recorded practice call. Its lines are in lib/practice.
+  practice: {
+    tryIt: "Hear a made-up call first",
+    title: (name: string) => `Try a call with ${name}`,
+    text: (you: string) =>
+      `You’re ${you}, and you ring your mother. It’s all made up: nobody is called, and it needs no microphone and no account. It takes about two minutes.`,
+    label: (name: string) => `Made up. ${name} is played by an AI.`,
+    sound: "Sound",
+    noSound: "There’s no sound right now, but all the words are here.",
+    allowSound: "Turn the sound on",
+    timeLeft: "You have 25 seconds. After that, the AI chats with them.",
+    ranOut: "The 25 seconds are over, so the AI is chatting.",
+    listenIn: "Here you can listen in. On a real call, you hear nothing until you join.",
+    answer: "What do you say?",
+    said: "What was said",
+    toRecap: "Go to the recap",
+    noRecap:
+      "The AI was gone by then. What two people tell each other stays theirs, so there’s no recap of it.",
+    private: (name: string) =>
+      `${name} asked to keep one thing private, so it isn’t here. A real recap wouldn’t even mention it.`,
+    ifBusy: "And if you don’t have time?",
+    ifFree: "And if you join?",
+    live: (name: string) => `Talk to ${name} yourself`,
+    liveText: (name: string) =>
+      `An AI plays ${name} here. You speak with the microphone, and only once you’ve joined.`,
+    liveNoMic:
+      "This needs the microphone. Allow it and press “Join” again, or choose “Not now”: then the AI chats, and you get the recap.",
+    bothSides: "Play both sides yourself",
+  },
+
   callLanguage: {
     tryWhich: "Which language would you like to try?",
     answerAs: (person: string, language: string, yes: string) =>
