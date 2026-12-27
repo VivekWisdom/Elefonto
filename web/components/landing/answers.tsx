@@ -59,7 +59,7 @@ export function Answers() {
     <section className="on-green">
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 pt-10 pb-16 md:grid-cols-2 md:gap-6 md:px-12 md:pt-14 md:pb-24">
         <div>
-          <h2 className="text-4xl leading-[1.05] [&:not(:lang(en))]:leading-[1.15] font-semibold tracking-tight text-balance md:text-6xl">
+          <h2 className="text-4xl leading-[1.05] [&:not(:lang(en))]:leading-[1.15] font-semibold tracking-tight text-balance md:text-6xl [&:is(:lang(ta),:lang(ml))]:max-md:text-3xl">
             {line.title}
           </h2>
           <p className="mt-5 text-xl md:text-2xl">{line.what}</p>

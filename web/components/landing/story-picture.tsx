@@ -220,7 +220,7 @@ export function StoryPicture({ p, small, hello, news }: { p: number; small?: boo
           {hello}
         </span>
       </div>
-      <span {...part("news")} className={`on-paper absolute right-3 bottom-[calc(var(--floor)+1.42*var(--home))] rounded-3xl rounded-br-none px-4 py-2 font-semibold whitespace-nowrap shadow-lg ${small ? "text-lg" : "text-xl md:right-[calc(0.72*var(--home))] md:text-3xl"}`}>
+      <span {...part("news")} className={`on-paper absolute right-3 bottom-[calc(var(--floor)+1.42*var(--home))] rounded-3xl rounded-br-none px-4 py-2 font-semibold whitespace-nowrap shadow-lg ${small ? "text-lg" : "text-xl md:right-[calc(0.72*var(--home))] md:text-3xl md:[&:not(:lang(en))]:text-2xl"}`}>
         {news}
       </span>
       <span className="absolute inset-x-0 bottom-0 h-(--floor) bg-[#1f6b4f]" />

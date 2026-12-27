@@ -3,7 +3,7 @@ import type { PageWords } from "./index.ts";
 
 export const od: PageWords = {
   title: `${app.name}: ନିଜ ଲୋକଙ୍କ ସ୍ୱର`,
-  tagline: "ମନେ ପଡ଼େ? କଲ୍ କରନ୍ତୁ।",
+  tagline: "ମନେ ପଡ଼ୁଛି? କଲ୍ କରନ୍ତୁ।",
 
   mammi: "ମମ୍ମୀ",
   you: "ଆପଣ",

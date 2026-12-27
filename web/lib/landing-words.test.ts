@@ -67,9 +67,15 @@ for (const language of HERE.filter((one) => one !== "en")) {
     const digits = (text: string) =>
       text.replace(/[০-৯]/g, (digit) => String("০১২৩৪৫৬৭৮৯".indexOf(digit))).match(/\d+/g);
     assert.match(words.get("limits.help.1")!, /112/);
+    assert.deepEqual(digits(words.get("how.off")!), ["18"]); // "adults" in English
     for (const key of ["film.label", "limits.help.1", "limits.language.1"]) {
       assert.deepEqual(digits(words.get(key)!), digits(english.get(key)!), key);
     }
+  });
+
+  test(`${language} says what is in English, and that it is new`, () => {
+    for (const key of ["promises.all", "limits.all"]) assert.match(words.get(key)!, /\(.+\)$/, key);
+    assert.ok(words.get("end.isNew"));
   });
 
   test(`${language} doesn't show whether the user is a man or a woman`, () => {

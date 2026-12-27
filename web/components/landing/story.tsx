@@ -20,13 +20,13 @@ const sizes =
 /** How far to scroll for each scene, and to stay with the last one, in hundredths of the screen. */
 const [EACH, LAST] = [62, 45];
 
-const small = "mt-3 block text-xl leading-snug font-semibold tracking-normal md:mt-5 md:text-3xl";
+const small = "mt-3 block text-xl leading-snug font-semibold tracking-normal md:mt-5 md:text-3xl md:[&:not(:lang(en))]:text-2xl";
 
 /** A bead for each day, on a string. The ones before today are filled. */
 function Days({ today }: { today: number }) {
   const { days } = usePage().t;
   return (
-    <ol aria-hidden className="relative mx-auto mt-3 flex w-full max-w-md justify-between md:mt-4">
+    <ol aria-hidden className="relative mx-auto mt-3 flex w-full max-w-md justify-between max-md:-ml-3 max-md:w-[calc(100%+1.5rem)] md:mt-4">
       <span className="absolute inset-x-3 top-3 -mt-px h-0.5 bg-foreground/50" />
       {days.map((day, at) => (
         <li key={day} className="relative flex w-8 flex-col items-center gap-0.5">

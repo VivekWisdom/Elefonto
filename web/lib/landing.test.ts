@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import ts from "typescript";
 import { EXAMPLES } from "../components/landing/examples.ts";
 import { en } from "../components/landing/page-words/en.ts";
 import { ALL_LANGUAGES, type Language } from "./languages.ts";
@@ -117,4 +118,34 @@ test("three promises, three limits, and the way to all of them", () => {
   const links = [...file("promises.tsx").matchAll(/<All to="([^"]+)"/g)].map(([, to]) => to);
   assert.equal(links.length, 2);
   for (const link of links) assert.ok(anchors.includes(link), link);
+});
+
+test("the page follows the language of its reader, and only their space is asked for it", () => {
+  const wrapper = file("in-language.tsx");
+  assert.match(wrapper, /<Screens space=\{inside === true\} more=\{PAGE\}>/);
+  assert.match(wrapper, /document\.documentElement\.lang = htmlLang\(language\);/);
+  assert.match(wrapper, /document\.title = title;/);
+  assert.match(file("landing.tsx"), /<InLanguage inside=\{inside\}> <Page inside=\{inside\} \/> <\/InLanguage>/);
+  assert.match(file("menu.tsx"), /\{!inside && \( <Languages /);
+  // The words come first and then the choice, so that nothing is half in each language.
+  assert.match(wrapper, /await Promise\.all\(\[loadPageWords\(language\), loadWords\(language\)\]\)\.catch\(\(\) => \{\}\); remember\(language\);/);
+});
+
+test("no text of the page is left in a component", () => {
+  // Names, and what is said in English beside another language. Everything else is in page-words.
+  const STAYS = ["Powered by", "Sarvam AI", "Sarvam Year-End Hackathon", "See this page in", "Stay in English", "AI:", "English"];
+  const SAID = ["aria-label", "alt", "title", "label"];
+  for (const name of ["landing", "menu", "offer", "answers", "how", "joys", "promises", "story", "translated", "try-a-call", "watch", "hello"]) {
+    const code = readFileSync(new URL(`../components/landing/${name}.tsx`, import.meta.url), "utf8");
+    const look = (node: ts.Node) => {
+      const said = ts.isJsxText(node)
+        ? node.text
+        : ts.isJsxAttribute(node) && SAID.includes(node.name.getText()) && node.initializer && ts.isStringLiteral(node.initializer)
+          ? node.initializer.text
+          : "";
+      if (/[A-Za-z]/.test(said)) assert.ok(STAYS.includes(said.trim()), `${name}: ${said.trim()}`);
+      ts.forEachChild(node, look);
+    };
+    look(ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  }
 });

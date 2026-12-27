@@ -70,7 +70,8 @@ html:has([data-foot="tabs"]) {
 
 /* Words are longer in these languages, so the largest letters of the landing page are smaller. */
 [data-screens="te"],
-[data-screens="kn"] {
+[data-screens="kn"],
+[data-screens="or"] {
   --fit: 0.8;
 }
 [data-screens="ta"],
