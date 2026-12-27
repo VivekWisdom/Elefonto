@@ -64,6 +64,12 @@ async def new(person_id: int, their_person_id: int, *, silent: bool) -> UUID:
     return call_id
 
 
+async def never_rang(call_id: UUID) -> None:
+    """Both rows go, so that nobody sees a call from someone they had just left."""
+    params = {"or": f"(id.eq.{call_id},direct_id.eq.{call_id})", "select": "id"}
+    await store._send("DELETE", "calls", params=params)
+
+
 def _side(row: dict) -> Side:
     paired = store._paired(row)
     return Side(UUID(row["id"]), **paired, answers=row["answers"])

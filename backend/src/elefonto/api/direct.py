@@ -125,6 +125,11 @@ async def call(user: MyAccount, wanted: Wanted) -> NewDirect:
 
     person = await my_person(wanted.person_id, user)
     if not connected(person):
+        # They may have ended the connection while all of this was looked up.
+        now_agreed = await store.find_person(user.id, person.id)
+        if now_agreed is None or not connected(now_agreed):
+            await direct.never_rang(call_id)
+            raise HTTPException(409, Refusal.STOPPED)
         raise HTTPException(409, Refusal.STOPPED if person.stopped_at else Refusal.NO_CONSENT)
     now = datetime.now(UTC)
     reason = why_not_call(person, now)
