@@ -406,10 +406,6 @@ class Call:
                     self.introduced()
             if move.state is State.ENDED:
                 await self.catch_last_words()
-            elif self.cut_short(move):
-                # The user joined, and the AI has heard nothing since. What was said to it until
-                # then still counts for the recap.
-                await self.end_turn()
         except (RuntimeError, TimeoutError, api.ServerError) as error:
             logger.warning("move to %s hit %s", move.state, type(error).__name__)
         self.touch()
@@ -508,31 +504,26 @@ class Call:
         """Someone may say "don't call me again" over our goodbye, or say it and hang up."""
         quiet_since = time.monotonic()
         deadline = quiet_since + LAST_WORDS_SECONDS
+        speaking = self.session.user_state == "speaking"
+        # After the 112 line only a sentence already begun is waited for: the user must get in.
+        may_begin = self.flow.outcome is not Outcome.EMERGENCY
         while RELATIVE in self.ctx.room.remote_participants:
             if time.monotonic() - quiet_since >= LAST_QUIET_SECONDS:
                 break
             await asyncio.sleep(0.05)
-            # Also when they begin only after our line.
-            if self.session.user_state == "speaking" and time.monotonic() < deadline:
+            speaking = self.session.user_state == "speaking" and (speaking or may_begin)
+            if speaking and time.monotonic() < deadline:
                 quiet_since = time.monotonic()
         else:
+            # With no more audio coming, Saaras needs silence to end the turn. LiveKit adds it only
+            # once the input is off.
             self.session.input.set_audio_enabled(False)
-            await self.end_turn()
+            said = await self.session.commit_user_turn(
+                transcript_timeout=2, stt_flush_duration=1.0, skip_reply=True
+            )
+            self.check(said)
         if self.checks:
             await asyncio.wait(self.checks, timeout=2)
-
-    def cut_short(self, move: Move) -> bool:
-        """They were telling the AI something when the user came in."""
-        in_chat = self.flow.chatted and move.outcome is Outcome.CONNECTED
-        return in_chat and self.session.user_state == "speaking"
-
-    async def end_turn(self) -> None:
-        """With no more audio coming, Saaras needs silence to end the turn. LiveKit adds it only
-        once the input is off."""
-        said = await self.session.commit_user_turn(
-            transcript_timeout=2, stt_flush_duration=1.0, skip_reply=True
-        )
-        self.check(said)
 
     async def play(self, line: Line) -> None:
         clip = await self.clips.get(line)
@@ -753,7 +744,8 @@ class Call:
         state = self.flow.state
         started = time.perf_counter()
         # "Don't tell him any of this" may well be the last thing they say, over our last line or
-        # just as the user joins. From then on the AI hears nothing, so this was said to it.
+        # just as the user joins. From then on the AI hears nothing, so this was said to it. Half a
+        # sentence at that moment comes once the session closes: LiveKit then ends the turn.
         chat_over = self.flow.chatted and self.flow.outcome in GET_A_RECAP
         if state is State.COMPANION or chat_over:
             self.talk.append(recap.Turn(True, said.strip()))
