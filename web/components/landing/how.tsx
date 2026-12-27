@@ -18,6 +18,7 @@ export function HowItWorks() {
       <h2 className="px-3 text-center text-4xl leading-tight font-semibold tracking-tight md:text-6xl">
         {t.how.title}
       </h2>
+      <p className="mx-auto mt-3 max-w-3xl px-3 text-center text-xl text-balance text-muted">{t.how.voice}</p>
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-12 md:gap-6 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
         <TryACall key={language} theirs={language} />
         <Translated key={`${other} translated`} theirs={other} />

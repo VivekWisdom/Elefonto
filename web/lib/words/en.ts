@@ -45,11 +45,9 @@ export const en = {
 
   welcome: {
     title: "You need a space to see this",
-    text: (app: string) =>
-      `${app} keeps each visitor’s people and recaps in a private space. Opening one takes a moment, and you don’t need to sign in.`,
     whatIs: (app: string) => `What is ${app}?`,
-    kept: "Your space is kept in this browser with a cookie, and deleted after three days unless you sign in. Please don’t use real names or private matters.",
-    open: "Try it",
+    kept: "Your space uses a cookie. Deleted after three days unless you sign in.",
+    open: "Start calling family",
     opening: "Opening…",
     badLink: "That link doesn’t work any more.",
     failed: "That didn’t work. Try again in a moment.",
@@ -1197,6 +1195,37 @@ export const en = {
     limitLink: "Their phone rings by itself only with our Android app. It isn’t in any store yet. Otherwise you send them a link.",
     limitWrong: "The AI can mishear, translate badly, or leave something out of a recap.",
     limitPhone: "There’s no iPhone app. The site opens in its browser.",
+  },
+
+  /** The tour at `/tour`, and the line on Today that offers it. */
+  tour: {
+    title: "A tour of the app",
+    ask: "Shall I show you around?",
+    yes: "Yes",
+    madeUp: "The people here are made up.",
+    other: "Asha",
+    skip: "Skip",
+    step: (nth: number, of: number) => `${nth} of ${of}`,
+    today: "This is who to call today, and why.",
+    call: "Call from your own phone, or send a link.",
+    tell: "Or press here and just tell me what to do.",
+    recap: "If you can’t talk, the AI does. Then you get a recap like this.",
+    calendar: "Say it or type it: who to call, and when.",
+    person: "Calls start after their yes. When it suits them goes here too.",
+    settings: "Choose your language here, and when your phone may ring.",
+    goOn: "Go on from where you stopped?",
+    goOnYes: "Go on",
+    again: "From the start",
+    done: "Now you try.",
+    /** From the sample chats, word for word. */
+    flowers: "The marigolds on the balcony have finally bloomed.",
+    askFlowers: "Ask for a picture of the marigolds.",
+    umbrella: "As a girl, shared one umbrella with sister Kamla all monsoon, walking to school.",
+  },
+  share: {
+    title: "Share the app",
+    get: "Get the Android app",
+    allow: "Android asks you to allow installs from the browser. It isn’t in the Play Store.",
   },
 
   /** The words of chats with the AI, once the user keeps them. */

@@ -1,23 +1,53 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { madeUp, onTour } from "./made-up.ts";
 import type { Words } from "./words";
 
 export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly detail: unknown,
-    /** Which problem a recording has. */
-    readonly code?: unknown,
-  ) {
+  readonly status: number;
+  readonly detail: unknown;
+  /** Which problem a recording has. */
+  readonly code?: unknown;
+
+  // Written out, because the tests run this file as it is.
+  constructor(status: number, detail: unknown, code?: unknown) {
     super(`HTTP ${status}`);
+    this.status = status;
+    this.detail = detail;
+    this.code = code;
   }
 }
 
-/** Call our API. Sends JSON, or a recording as it is. */
-export async function api<T = void>(
+type Ask = { method?: string; json?: unknown; body?: Blob };
+
+/** Call our API. Sends JSON, or a recording as it is. On the tour it never reaches the server. */
+export async function api<T = void>(path: string, ask: Ask = {}): Promise<T> {
+  return apiHere()<T>(path, ask);
+}
+
+/**
+ * `api` for the page the user is on now. Take it at the press if something else is waited for before
+ * the request: by then they may be on the tour, which would refuse it, or back from it.
+ */
+export const apiHere = () => (onTour() ? tourApi : ownApi);
+
+async function tourApi<T = void>(path: string, ask: Ask = {}): Promise<T> {
+  const found = madeUp(path, ask.method ?? "GET");
+  if (found === undefined) throw notOnTour();
+  return found as T;
+}
+
+/** What a screen of the tour gets for anything but reading what was made up for it. */
+const notOnTour = () => new ApiError(403, "tour");
+
+/**
+ * The same for what stands around the screens and not in them: whose space it is, the phone app and
+ * "Try it". It reaches the server from the tour too, so no screen may use it. A test lists who does.
+ */
+export async function ownApi<T = void>(
   path: string,
-  { method = "GET", json, body }: { method?: string; json?: unknown; body?: Blob } = {},
+  { method = "GET", json, body }: Ask = {},
 ): Promise<T> {
   const response = await fetch(path, {
     method,
@@ -33,6 +63,7 @@ export async function api<T = void>(
 
 /** Fetch a sound to play. Returns a URL that the caller should revoke when done. */
 export async function loadSound(path: string) {
+  if (onTour()) throw notOnTour();
   const response = await fetch(path);
   if (!response.ok) {
     throw new ApiError(response.status, (await response.json().catch(() => null))?.detail);
@@ -42,6 +73,7 @@ export async function loadSound(path: string) {
 
 /** The same for a sound that has to be asked for with something. Also gives the reply's headers. */
 export async function askForSound(path: string, json: unknown) {
+  if (onTour()) throw notOnTour();
   const response = await fetch(path, {
     method: "POST",
     body: JSON.stringify(json),

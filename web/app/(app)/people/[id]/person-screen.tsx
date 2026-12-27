@@ -130,7 +130,7 @@ export function PersonScreen({ id }: { id: string }) {
         !person.consent_at &&
         me &&
         (invitesFirst(person, me) ? (
-          <div className="flex flex-col gap-4">
+          <div data-tour="yes" className="flex flex-col gap-4">
             <InviteFirst person={person} me={me} />
             {/* A call by link is for someone without an account, and still needs a yes. */}
             <Fold title={t.withoutAccount}>
@@ -138,7 +138,7 @@ export function PersonScreen({ id }: { id: string }) {
             </Fold>
           </div>
         ) : (
-          <section className="flex flex-col gap-4">
+          <section data-tour="yes" className="flex flex-col gap-4">
             <h2 className={heading}>{t.askFirst}</h2>
             <AskFirst person={person} onDone={reload} />
           </section>
@@ -173,7 +173,7 @@ export function PersonScreen({ id }: { id: string }) {
       </div>
 
       {newest && (
-        <section className="flex flex-col gap-3">
+        <section data-tour="recap" className="flex flex-col gap-3">
           <h2 className={heading}>
             {day(newest.created_at)}
             {marks(newest)}
@@ -194,20 +194,22 @@ export function PersonScreen({ id }: { id: string }) {
         />
 
         {!person.is_practice && !person.stopped && (
-          <TheirTimes
-            person={person}
-            better={person.better_time}
-            busy={busy}
-            onSave={(availability, then) =>
-              send(
-                () => api(path, { method: "PATCH", json: { availability } }),
-                () => {
-                  then?.();
-                  reload();
-                },
-              )
-            }
-          />
+          <div data-tour="times">
+            <TheirTimes
+              person={person}
+              better={person.better_time}
+              busy={busy}
+              onSave={(availability, then) =>
+                send(
+                  () => api(path, { method: "PATCH", json: { availability } }),
+                  () => {
+                    then?.();
+                    reload();
+                  },
+                )
+              }
+            />
+          </div>
         )}
 
         <Connection person={person} onDone={reload} />

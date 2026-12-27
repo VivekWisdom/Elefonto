@@ -116,6 +116,10 @@ const KEPT: [string, string][] = [
     "Two notes in your browser about your language",
     "One says which language to show the screens in next time, if that isn’t English. It stays after your space closes, until you choose English, delete everything or clear your browser’s data for this site. The other says only that a language is set here, by you or by opening the app, so that we don’t suggest one. It stays until you clear that data.",
   ],
+  [
+    "Notes in your browser about the tour",
+    "That Today has offered to show you around, and the stop where you left the tour. They never leave your browser. They stay until you clear its data for this site; the stop goes when you finish the tour.",
+  ],
 ];
 
 const NEVER: string[] = [
@@ -182,6 +186,12 @@ export default function PrivacyPage() {
       <header className="flex flex-col gap-6">
         <Back to="/">{app.name}</Back>
         <h1 className="text-5xl leading-none font-semibold tracking-tight md:text-7xl">Privacy</h1>
+        <div className="flex flex-col gap-2">
+          <p className="text-3xl leading-tight font-semibold text-balance">
+            An elephant can keep a secret.
+          </p>
+          <p>We never record what you two say to each other.</p>
+        </div>
         <p className="text-2xl">
           What {app.name} keeps about you and the people you call, who else handles it, and how to
           delete it.

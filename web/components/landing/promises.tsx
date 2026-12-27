@@ -30,7 +30,7 @@ export function Promises() {
         <div className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-24">
           <LogoMark className="mb-6 size-20 md:size-24" />
           <h2 className={title}>{promises.title}</h2>
-          <p className="mt-3 max-w-2xl text-xl opacity-80">{promises.what}</p>
+          <p className="mt-3 max-w-2xl text-xl text-balance opacity-80">{promises.what}</p>
           <Moments moments={[promises.who, promises.secret, promises.listening]} answer="bg-[#f2b134] text-[#2b211b]" />
         </div>
       </section>

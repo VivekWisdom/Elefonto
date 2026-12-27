@@ -16,7 +16,7 @@ export function usePage() {
 }
 
 /**
- * The choice counts at once, for "Try it" too, and the newest one wins. `Screens` changes the page
+ * The choice counts at once, for the main button too, and the newest one wins. `Screens` changes the page
  * when all its words are here, so that it never shows half of each. Done when they are.
  */
 export async function switchTo(language: Language) {

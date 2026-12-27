@@ -273,11 +273,13 @@ def test_the_ai_says_that_it_writes_it_down_and_nothing_longer():
         usual = companion_lines("Rohan", language)[Line.COMPANION_INTRO]
         written = companion_lines("Rohan", language, written=True)[Line.COMPANION_INTRO]
         says = words.intro.writes.format(user="Rohan")
-        assert written == usual.replace(words.intro.tells, says)
+        tells = words.intro.tells.format(user="Rohan")
+        assert tells in usual
+        assert written == usual.replace(tells, says)
         assert len(says.split()) <= 8
         rang = message_lines("Rohan", language, written=True)[Line.OPENING]
         assert says in rang
-        assert words.intro.tells not in rang
+        assert tells not in rang
 
 
 def test_the_ai_knows_of_it_only_when_it_is_so():
