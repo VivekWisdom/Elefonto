@@ -57,6 +57,7 @@ class Choice(BaseModel, extra="forbid"):
 
 class ChoiceView(Choice):
     any_saved: bool
+    endless: bool  # some of it has no end yet, so choosing a year makes it shorter
 
 
 class ToFind(BaseModel, extra="forbid"):
@@ -70,6 +71,13 @@ class FoundView(ChatView):
 
     call_id: UUID
     made_at: datetime
+
+
+class AboutMe(BaseModel):
+    """Whether anything is written down of what this user said to the AI on calls with others.
+    Never whose app has it."""
+
+    any: bool
 
 
 class TheirView(BaseModel):
@@ -94,7 +102,11 @@ def _lines(lines: tuple[Line, ...] | list[Line]) -> list[LineView]:
 @router.get("/words")
 async def read_choice(user: MyAccount) -> ChoiceView:
     mine = await saved.setting(user.id)
-    return ChoiceView(keep=mine.keep_words, any_saved=await saved.has_any("user_id", user.id))
+    return ChoiceView(
+        keep=mine.keep_words,
+        any_saved=await saved.has_any("user_id", user.id),
+        endless=await saved.has_any("user_id", user.id, delete_at="is.null"),
+    )
 
 
 @router.put("/words", status_code=204)
@@ -107,14 +119,28 @@ async def delete_all(user: MyAccount) -> None:
     await saved.forget_all(user.id)
 
 
+@router.get("/words/about-me")
+async def anything_about_me(user: MyAccount) -> AboutMe:
+    return AboutMe(any=await saved.any_about(user.id))
+
+
+@router.delete("/words/about-me", status_code=204)
+async def delete_about_me(user: MyAccount) -> None:
+    await saved.forget_about(user.id)
+
+
 @router.get("/words/file")
 async def download(user: MyAccount, timezone: TimeZone) -> Response:
     """Everything, as plain text."""
     ai, zone = app_name(), ZoneInfo(timezone)
+    try:
+        chats = await saved.all_of(user.id)
+    except Unreadable:
+        raise HTTPException(500, "It can't be opened") from None
 
     async def written() -> AsyncIterator[str]:
         yield f"{ai}\n"
-        async for one in saved.all_of(user.id):
+        async for one in chats:
             yield f"\n{one.made_at.astimezone(zone):%Y-%m-%d %H:%M} · {one.person}\n"
             for line in one.chat.lines:
                 yield f"{one.person if line.by_person else ai}: {line.text}\n"

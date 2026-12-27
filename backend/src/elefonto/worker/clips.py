@@ -86,6 +86,14 @@ class Clips:
         self._background += workers
         return asyncio.gather(*workers)
 
+    def change(self, key: Hashable, maker: Callable[[], Awaitable[Clip]]) -> None:
+        """Something else has to be said there now. Made at once, because it may be needed soon."""
+        self.ready.pop(key, None)
+        if task := self._making.pop(key, None):
+            task.cancel()
+        self._makers = {**self._makers, key: maker}
+        self._start(key)
+
     async def get(self, key: Hashable) -> Clip:
         """This line, made now if it isn't ready. Raises NoClip."""
         if key in self.ready:

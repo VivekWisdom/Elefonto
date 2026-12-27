@@ -21,6 +21,7 @@ create table public.saved_words (
   call_id uuid primary key references public.calls (id) on delete cascade,
   user_id bigint not null references public.users (id) on delete cascade,
   person_id bigint not null references public.people (id) on delete cascade,
+  answers integer not null, -- which time the link was answered. Only the newest counts
   made_at timestamptz not null, -- when the call was
   delete_at timestamptz, -- null: until somebody deletes it
   nonce text not null,
@@ -35,6 +36,25 @@ alter table public.word_keys enable row level security;
 alter table public.saved_words enable row level security;
 revoke all on public.word_keys, public.saved_words from anon, authenticated;
 grant select, insert, update, delete on public.word_keys, public.saved_words to service_role;
+
+-- A link can be answered again. What an earlier round left goes as soon as the next one ends, and
+-- here if that failed. Until then nobody can read it.
+create function public.forget_old_rounds()
+returns integer
+language plpgsql
+set search_path = ''
+as $$
+declare
+  gone integer;
+begin
+  delete from public.saved_words as words using public.calls
+  where calls.id = words.call_id and calls.answers <> words.answers;
+  get diagnostics gone = row_count;
+  return gone;
+end;
+$$;
+revoke execute on function public.forget_old_rounds() from public, anon, authenticated;
+grant execute on function public.forget_old_rounds() to service_role;
 
 -- The user's choice, and with it a shorter time for what is already saved. Never a longer one: that
 -- counts for new chats only. In one step, so that the two can't differ.

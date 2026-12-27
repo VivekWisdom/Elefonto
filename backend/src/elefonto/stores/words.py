@@ -29,6 +29,7 @@ class Theirs:
 
     words_refused_at: str | None = None
     words_deleted_at: str | None = None
+    is_adult: bool = True  # not a decision, but it can change while they talk
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,7 @@ async def choose(user_id: int, keep: Keep | None) -> None:
 
 async def theirs(person_id: int) -> Theirs | None:
     """None: they are gone."""
-    params = {"id": f"eq.{person_id}", "select": "words_refused_at,words_deleted_at"}
+    params = {"id": f"eq.{person_id}", "select": "words_refused_at,words_deleted_at,is_adult"}
     rows = await store._send("GET", "people", params=params)
     return store._pick(Theirs, rows[0]) if rows else None
 
@@ -100,6 +101,8 @@ async def wanted(call: store.Call) -> Keep | None:
     mine, them = await asyncio.gather(setting(call.user.id), theirs(call.person.id))
     if not (mine.keep_words and mine.keep_words_since and them) or them.words_refused_at:
         return None
+    if not them.is_adult:
+        return None
     if call.created_at < datetime.fromisoformat(mine.keep_words_since):
         return None
     if them.words_deleted_at and datetime.fromisoformat(them.words_deleted_at) > call.created_at:
@@ -136,10 +139,16 @@ async def _key(user_id: int) -> bytes:
 # --- the chats
 
 
+async def _is_newest(call: store.Call) -> bool:
+    """Not if the link was answered again since."""
+    params = {"id": f"eq.{call.id}", "answers": f"eq.{call.answers}", "select": "id"}
+    return bool(await store._send("GET", "calls", params=params))
+
+
 async def save(call: store.Call, chat: Chat) -> bool:
     """False: somebody decided otherwise, also in the moment while it was saved."""
     keep = await wanted(call)
-    if keep is None:
+    if keep is None or not await _is_newest(call):
         return False
     ends = kept_words.delete_at(keep, call.created_at)
     locked = kept_words.lock_chat(await _key(call.user.id), chat, call.id, call.user.id)
@@ -147,6 +156,7 @@ async def save(call: store.Call, chat: Chat) -> bool:
         "call_id": str(call.id),
         "user_id": call.user.id,
         "person_id": call.person.id,
+        "answers": call.answers,
         "made_at": call.created_at.isoformat(),
         "delete_at": ends and ends.isoformat(),
         "nonce": locked.nonce,
@@ -181,8 +191,38 @@ async def forget_theirs(person_id: int) -> None:
     await store._send("DELETE", "saved_words", params={"person_id": f"eq.{person_id}"})
 
 
+async def forget_person(person_id: int) -> None:
+    await store._send("DELETE", "saved_words", params={"person_id": f"eq.{person_id}"})
+
+
 async def forget_due() -> None:
+    """The daily clean-up. Switched off, the tables may not even be there."""
+    if not kept_words.is_on():
+        return
     await store._send("DELETE", "saved_words", params={"delete_at": f"lte.{store._now()}"})
+    await store._send("POST", "rpc/forget_old_rounds", json={})
+
+
+# --- about someone who has an account, in the spaces of others
+
+
+async def _rows_about(user_id: int) -> list[int]:
+    """The rows that others have about them, also after either side ended the connection."""
+    params = {"linked_user_id": f"eq.{user_id}", "select": "id"}
+    return [row["id"] for row in await store._send("GET", "people", params=params)]
+
+
+async def any_about(user_id: int) -> bool:
+    if not (rows := await _rows_about(user_id)):
+        return False
+    params = {"person_id": f"in.({','.join(map(str, rows))})", "select": "call_id", "limit": "1"}
+    return bool(await store._send("GET", "saved_words", params=params))
+
+
+async def forget_about(user_id: int) -> None:
+    """Everything they said to the AI, whoever it was for. The others aren't told."""
+    for person_id in await _rows_about(user_id):
+        await forget_theirs(person_id)
 
 
 def _still_kept(**more: str) -> dict:
@@ -193,11 +233,17 @@ def _still_kept(**more: str) -> dict:
 async def _rows(user_id: int, **more) -> list[dict]:
     params = _still_kept(
         user_id=f"eq.{user_id}",
-        select="call_id,made_at,nonce,ciphertext,people!inner(name),calls!inner(recap)",
+        select="call_id,answers,made_at,nonce,ciphertext,"
+        "people!inner(name),calls!inner(recap,answers)",
         **{"calls.recap": "eq.ready"},
         **more,
     )
     return await store._send("GET", "saved_words", params=params)
+
+
+def _newest(rows: list[dict]) -> list[dict]:
+    """Without what an earlier round of the same call left."""
+    return [row for row in rows if row["answers"] == row["calls"]["answers"]]
 
 
 def _open(key: bytes, user_id: int, row: dict) -> Saved:
@@ -207,28 +253,33 @@ def _open(key: bytes, user_id: int, row: dict) -> Saved:
 
 
 async def of_call(user_id: int, call_id: UUID) -> Saved | None:
-    rows = await _rows(user_id, call_id=f"eq.{call_id}")
+    rows = _newest(await _rows(user_id, call_id=f"eq.{call_id}"))
     key = await _read_key(user_id) if rows else None
     return _open(key, user_id, rows[0]) if key else None
 
 
 async def of_person(user_id: int, person_id: int, *, at_most: int) -> list[Saved]:
     """Newest first."""
-    rows = await _rows(
-        user_id, person_id=f"eq.{person_id}", order="made_at.desc", limit=str(at_most)
+    rows = _newest(
+        await _rows(user_id, person_id=f"eq.{person_id}", order="made_at.desc", limit=str(at_most))
     )
     key = await _read_key(user_id) if rows else None
     return [_open(key, user_id, row) for row in rows] if key else []
 
 
 async def all_of(user_id: int) -> AsyncIterator[Saved]:
-    """Oldest first, in parts: the database gives only so many rows at a time."""
-    key, seen, since = await _read_key(user_id), set(), None
+    """Oldest first. The key is opened here, so that trouble with it shows before anything is sent."""
+    return _in_parts(user_id, await _read_key(user_id))
+
+
+async def _in_parts(user_id: int, key: bytes | None) -> AsyncIterator[Saved]:
+    """The database gives only so many rows at a time."""
+    seen, since = set(), None
     while key:
         more = {"made_at": f"gte.{since}"} if since else {}
         rows = await _rows(user_id, order="made_at.asc,call_id.asc", limit=str(PAGE), **more)
         new = [row for row in rows if row["call_id"] not in seen]
-        for row in new:
+        for row in _newest(new):
             yield _open(key, user_id, row)
         if len(rows) < PAGE or not new:
             return
@@ -240,11 +291,14 @@ async def which_have(user_id: int, call_ids: list[str]) -> set[str]:
     if not call_ids:
         return set()
     params = _still_kept(
-        user_id=f"eq.{user_id}", call_id=f"in.({','.join(call_ids)})", select="call_id"
+        user_id=f"eq.{user_id}",
+        call_id=f"in.({','.join(call_ids)})",
+        select="call_id,answers,calls!inner(answers)",
     )
-    return {row["call_id"] for row in await store._send("GET", "saved_words", params=params)}
+    rows = await store._send("GET", "saved_words", params=params)
+    return {row["call_id"] for row in _newest(rows)}
 
 
-async def has_any(column: str, value: int) -> bool:
-    params = _still_kept(**{column: f"eq.{value}"}, select="call_id", limit="1")
+async def has_any(column: str, value: int, **more: str) -> bool:
+    params = _still_kept(**{column: f"eq.{value}"}, select="call_id", limit="1") | more
     return bool(await store._send("GET", "saved_words", params=params))

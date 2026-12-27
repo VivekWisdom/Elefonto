@@ -29,6 +29,7 @@ class Reading(NamedTuple):
     refuses_mood: bool = False  # they don't want the user told about their mood
     stops: bool = False  # also when the event is an emergency, which comes first
     no_words: bool = False  # they don't want the chat written down
+    failed: bool = False  # Prism didn't answer
 
 
 async def ask(sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]) -> dict:
@@ -75,6 +76,7 @@ async def understand(
         decisions.refuses_mood(found),
         decisions.asks_to_stop(state, found, language, said),
         kept_words.refuses_words(found),
+        found is None,
     )
 
 

@@ -221,6 +221,8 @@ class FakeDb:
             return self._set_phone_access(**json)
         if table == "rpc/choose_words":
             return self._choose_words(**json)
+        if table == "rpc/forget_old_rounds":
+            return self._forget_old_rounds()
         if method == "POST":
             new = json if isinstance(json, list) else [json]
             return [
@@ -251,6 +253,13 @@ class FakeDb:
         for row in found:
             row["phone_access"] = allowed
         return bool(found)
+
+    def _forget_old_rounds(self) -> int:
+        """As the function in the migration."""
+        answers = {row["id"]: row["answers"] for row in self.rows("calls")}
+        old = [row for row in self.rows("saved_words") if row["answers"] != answers[row["call_id"]]]
+        self._remove("saved_words", old)
+        return len(old)
 
     def _choose_words(self, owner: int, choice: str | None) -> bool:
         """As the function in the migration."""

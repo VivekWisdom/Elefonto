@@ -7,6 +7,7 @@ import logging
 from sarvamai import AsyncSarvamAI
 
 from .. import store
+from ..core import kept_words
 from ..core.flow import Event
 from ..core.kept_words import Chat, Private
 from ..core.recap import Kind
@@ -41,10 +42,17 @@ class Words:
         self.avoid = avoid  # from earlier calls
         self.no_mood = no_mood
         self.refused = False
+        self.unsure = False  # before the chat, a turn that nobody could check: see `heard`
         self.never = False  # a stop or an emergency was heard, whatever the call ends with
 
-    def heard(self, reading: prism.Reading) -> bool:
-        """True the first time they say that nothing may be written down."""
+    @property
+    def off(self) -> bool:
+        return self.refused or self.unsure
+
+    def heard(self, reading: prism.Reading, *, in_chat: bool = True) -> bool:
+        """True the first time they say that nothing may be written down. What they say before the
+        chat isn't looked at again afterwards, so if Prism missed it, nothing is written down."""
+        self.unsure |= reading.failed and not in_chat
         self.no_mood = self.no_mood or reading.refuses_mood
         self.never |= reading.stops or reading.event in (Event.STOP, Event.EMERGENCY)
         first = reading.no_words and not self.refused
@@ -53,7 +61,7 @@ class Words:
 
     async def keep(self, sarvam: AsyncSarvamAI, talk: Talk, private: Private) -> None:
         """Never raises: the recap comes first. What is logged is only the kind of trouble."""
-        if self.refused or self.never:
+        if self.off or self.never:
             return
         try:
             async with asyncio.timeout(SECONDS):
@@ -74,13 +82,24 @@ class Words:
             await saved.save(self.call, Chat(talk.language, lines))
 
     async def forget(self) -> None:
-        await self._try(lambda: saved.forget_call(self.call.id))
+        await forget(self.call)
 
     async def _try(self, write) -> None:
-        for attempt in range(SAVE_TRIES):
-            try:
-                await write()
-                return
-            except StoreError as error:
-                logger.warning("attempt %d hit the database (%s)", attempt + 1, error)
-                await asyncio.sleep(2**attempt / 2)
+        await _try(write)
+
+
+async def forget(call: store.Call) -> bool:
+    """What is saved of this call, also by an earlier round of it: a link can be answered again.
+    False if it is still there. Then nobody can read it, and the daily clean-up tries again."""
+    return not kept_words.is_on() or await _try(lambda: saved.forget_call(call.id))
+
+
+async def _try(write) -> bool:
+    for attempt in range(SAVE_TRIES):
+        try:
+            await write()
+            return True
+        except StoreError as error:
+            logger.warning("attempt %d hit the database (%s)", attempt + 1, error)
+            await asyncio.sleep(2**attempt / 2)
+    return False

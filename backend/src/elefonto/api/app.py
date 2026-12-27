@@ -957,6 +957,8 @@ async def edit_person(user: MyUser, person: MyPerson, edit: PersonEdit) -> None:
     if values:
         await store.change_person(person.id, **values)
         await stop_is_kept(user, values)
+        if kept_words.is_on() and values.get("is_adult") is False:
+            await kept_chats.forget_person(person.id)  # nothing is written down under 18
     if when := values.get("last_talked_at"):
         await store.note_talk(person.id, when)
 

@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from elefonto import store
-from elefonto.core import kept_words, recap
+from elefonto.core import decisions, kept_words, recap
 from elefonto.core.companion import instructions
 from elefonto.core.flow import Event, Line, Outcome, State
 from elefonto.core.kept_words import Chat, Keep, Private, Unreadable
@@ -292,7 +292,7 @@ def test_the_ai_knows_of_it_only_when_it_is_so():
 
 @pytest.mark.parametrize("written", [True, False])
 @pytest.mark.parametrize("state", list(State))
-def test_prism_listens_for_a_no_only_while_it_is_written_down(monkeypatch, state, written):
+def test_prism_listens_for_a_no_whenever_they_are_heard(monkeypatch, state, written):
     asked = []
 
     async def ask_safely(_seconds, _sarvam, questions, _state):
@@ -301,8 +301,10 @@ def test_prism_listens_for_a_no_only_while_it_is_written_down(monkeypatch, state
     monkeypatch.setattr(prism, "ask_safely", ask_safely)
     given = (None, state, "…", "", Language.ENGLISH)
     assert not asyncio.run(prism.understand(*given, written)).no_words
-    listens = written and state in (State.COMPANION, State.ENDED)
-    assert ("no_words" in asked[0]) is listens
+    assert ("no_words" in asked[0]) is written
+    # What they are asked about a stop or an emergency is the same, word for word.
+    usual = decisions.questions(state, Language.ENGLISH)
+    assert {key: asked[0][key] for key in usual} == usual
 
 
 def test_a_doubtful_no_is_a_no():
@@ -364,6 +366,207 @@ def finish(home, models, monkeypatch):
 
 async def _at_once(_seconds):
     pass
+
+
+@pytest.mark.parametrize("answer", [0.0, 0.9])
+@pytest.mark.parametrize("state", list(State))
+@pytest.mark.parametrize("marked", ["stop", "emergency"])
+def test_a_no_never_hides_a_stop_or_an_emergency(state, marked, answer):
+    asked = decisions.questions(state, Language.ENGLISH, written=True)
+    found = {
+        key: {"noul": 0.9 if key == marked else 0.0}
+        if one["type"] == "noul"
+        else {"choice": "free", "probabilities": dict.fromkeys(one["criteria"], 0.0)}
+        for key, one in asked.items()
+    } | {"no_words": {"noul": answer}}
+    assert decisions.read(state, found, Language.ENGLISH) == Event(marked)
+    assert decisions.asks_to_stop(state, found, Language.ENGLISH) is (marked == "stop")
+
+
+def say(made, state, reading):
+    """Someone says something at this point of the call, and Prism reads it so."""
+
+    async def understand(*_args):
+        return reading
+
+    async def scenario():
+        made.disclosed.set()
+        made.flow.state = state
+        made.flow.chatted = state is State.COMPANION
+        made.session = SimpleNamespace(user_state="listening", agent_state="listening")
+        made.dispatch = lambda event: made.dispatched.append(event) or True
+        made.dispatched = []
+        made.changed = {}
+        made.clips = SimpleNamespace(change=lambda line, maker: made.changed.update({line: maker}))
+        made.told_ai = []
+        made.companion = SimpleNamespace(update_instructions=lambda text: _note(made, text))
+        with pytest.MonkeyPatch.context() as patched:
+            patched.setattr(agent.prism, "understand", understand)
+            await made.heard("yes, but don't write this down")
+        if made.saves:
+            await asyncio.wait(made.saves)
+
+    return scenario()
+
+
+async def _note(made, text):
+    made.told_ai.append(text)
+
+
+@pytest.mark.parametrize("state", [State.CHECKING_THEM, State.CHECKING_ME])
+@pytest.mark.parametrize("event", [Event.THEY_ARE_FREE, None])
+def test_a_no_before_the_chat_counts_and_the_ai_says_the_usual(home, finish, state, event):
+    async def during(made):
+        await say(made, state, prism.Reading(event, no_words=True))
+        assert made.dispatched == ([event] if event else [])
+        [(line, maker)] = made.changed.items()
+        assert line is Line.COMPANION_INTRO
+        usual = companion_lines("Rohan", Language.ENGLISH)[Line.COMPANION_INTRO]
+        assert usual in maker.args
+        assert "written down for" not in made.told_ai[-1]
+
+    finish(during=during)
+    assert home.person["words_refused_at"]
+    assert kept(home) == []
+
+
+def test_a_turn_before_the_chat_that_nobody_could_check_means_nothing_is_kept(home, finish):
+    async def during(made):
+        await say(made, State.CHECKING_THEM, prism.Reading(Event.UNCLEAR, failed=True))
+        assert made.changed
+
+    finish(during=during)
+    assert kept(home) == []
+    assert home.person["words_refused_at"] is None  # they didn't say it, so later calls may ask
+
+
+def test_in_the_chat_a_failed_check_is_made_up_for_afterwards(home, finish):
+    async def during(made):
+        await say(made, State.COMPANION, prism.Reading(None, failed=True))
+        assert not made.changed
+
+    finish(during=during)
+    assert len(kept(home)) == 1
+
+
+def test_a_no_when_asked_for_a_time_isnt_shown_to_the_user(home, finish):
+    async def during(made):
+        await say(made, State.WRAP_UP, prism.Reading(None, no_words=True))
+        assert made.dispatched == [Event.GAVE_TIME]
+        assert made.note is None or "write" not in made.note
+
+    finish(Outcome.BUSY, during=during)
+    assert home.person["words_refused_at"]
+
+
+# --- talking again on the same link
+
+
+def again(home, row) -> dict:
+    """The link is answered once more, as the API notes it."""
+    [stored] = [one for one in home.world.db.rows("calls") if one["id"] == row["id"]]
+    stored["answers"] += 1
+    return stored
+
+
+@pytest.mark.parametrize("second", [*Outcome, "all private", "refused", "no recap"])
+def test_the_next_round_first_deletes_what_the_last_one_left(home, finish, models, second):
+    row = finish()
+    [before] = kept(home)
+    before = dict(before)
+    outcome = second if isinstance(second, Outcome) else Outcome.COMPANION
+    if second == "all private":
+        home.private = Private()
+    if second == "refused":
+        models.marked = {"refuses"}
+    if second == "no recap":
+        home.private = None
+    again(home, row)
+    assert home.user.get(f"/api/words/calls/{row['id']}").status_code == 404  # as they talk
+    finish(outcome, call=row)
+    left = kept(home)
+    if second is Outcome.COMPANION:
+        assert len(left) == 1
+        assert left[0]["ciphertext"] != before["ciphertext"]
+    else:
+        assert left == []
+
+
+def test_a_round_without_words_deletes_too(home, finish):
+    row = finish()
+    home.user.put("/api/words", json={"keep": None})
+    finish(call=again(home, row))
+    assert not home.told
+    assert kept(home) == []
+
+
+def test_if_that_delete_fails_nothing_new_is_saved_and_the_clean_up_tries_again(
+    home, finish, monkeypatch
+):
+    row = finish()
+    [before] = kept(home)
+
+    async def down(_call_id):
+        raise store.StoreError("down")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(saved, "forget_call", down)
+        finish(call=again(home, row))
+    assert kept(home) == [before]
+    [past] = home.user.get(f"/api/people/{home.person['id']}").json()["recaps"]
+    assert not past["has_words"]
+    assert home.user.get(f"/api/words/calls/{row['id']}").status_code == 404
+    path = f"/api/people/{home.person['id']}/words/search"
+    assert home.user.post(path, json={"text": "pickle"}).json() == []
+    assert NEWS not in home.user.get("/api/words/file?timezone=Asia/Kolkata").text
+    clean_up(home, monkeypatch)
+    assert kept(home) == []
+
+
+def test_a_round_that_is_saved_late_never_replaces_a_newer_one(home):
+    row = ring(home)
+
+    async def scenario():
+        old = await store.find_call(UUID(row["id"]))
+        again(home, row)
+        return await saved.save(old, chat("a", "b"))
+
+    assert asyncio.run(scenario()) is False
+    assert kept(home) == []
+
+
+def clean_up(home, monkeypatch):
+    monkeypatch.setenv("CRON_SECRET", "s")
+    answer = home.user.get("/api/clean-up", headers={"Authorization": "Bearer s"})
+    assert answer.status_code == 200
+
+
+def test_switched_off_the_clean_up_leaves_the_tables_alone(home, monkeypatch):
+    monkeypatch.setenv("KEEP_WORDS", "")
+    home.world.db.log.clear()
+    clean_up(home, monkeypatch)
+    touched = {table for _, table in home.world.db.log}
+    assert touched.isdisjoint({"saved_words", "word_keys", "rpc/forget_old_rounds"})
+
+
+# --- under 18
+
+
+def test_becoming_a_minor_during_the_call_counts(home, finish):
+    async def during(_made):
+        home.person["is_adult"] = False
+
+    finish(during=during)
+    assert kept(home) == []
+
+
+def test_crossing_18_deletes_what_is_saved(home):
+    write(home, "a", NEWS)
+    path = f"/api/people/{home.person['id']}"
+    assert home.user.patch(path, json={"age_group": "60_74"}).status_code == 204
+    assert len(kept(home)) == 1
+    assert home.user.patch(path, json={"age_group": "13_17"}).status_code == 204
+    assert kept(home) == []
 
 
 def kept(home) -> list[dict]:
@@ -601,7 +804,11 @@ def test_a_shorter_time_counts_for_what_is_saved_and_a_longer_one_doesnt(home):
 def test_switching_off_stops_it_and_keeps_what_is_there(home):
     row = write(home, "a", NEWS)
     home.user.put("/api/words", json={"keep": None})
-    assert home.user.get("/api/words").json() == {"keep": None, "any_saved": True}
+    assert home.user.get("/api/words").json() == {
+        "keep": None,
+        "any_saved": True,
+        "endless": False,
+    }
     assert home.user.get(f"/api/words/calls/{row['id']}").status_code == 200
 
 
@@ -650,6 +857,22 @@ def test_everything_can_be_downloaded_and_deleted(home, monkeypatch):
     assert home.user.delete("/api/words").status_code == 204
     assert kept(home) == []
     assert home.user.get("/api/words").json()["any_saved"] is False
+
+
+def test_trouble_with_the_key_shows_before_the_download_begins(home, monkeypatch):
+    write(home, "a", NEWS)
+    monkeypatch.setenv("WORDS_KEY", base64.urlsafe_b64encode(b"x" * 32).decode())
+    answer = home.user.get("/api/words/file?timezone=Asia/Kolkata")
+    assert answer.status_code == 500
+    assert "attachment" not in answer.headers.get("content-disposition", "")
+
+
+def test_only_what_has_no_end_is_shortened_by_a_year(home):
+    write(home, "a", "b")
+    assert home.user.get("/api/words").json()["endless"] is False
+    home.user.put("/api/words", json={"keep": "until_deleted"})
+    write(home, "a", "b")
+    assert home.user.get("/api/words").json()["endless"] is True
 
 
 def test_another_account_gets_nothing(home):
@@ -816,3 +1039,46 @@ def test_an_invitation_says_it_only_when_it_is_so(world, on, keeps):
     for looking in (other, world.browser()):
         found = looking.post("/api/connect/look", json={"code": code}).json()
         assert found["writes"] is keeps
+
+
+# --- someone with an account, about what others have
+
+
+@pytest.fixture
+def about(world, two, on):
+    """Tara said something to the AI, on a call from Meera and on one of her own."""
+    one, other, mine, _theirs = two
+    assert one.put("/api/words", json={"keep": "year"}).status_code == 204
+    for number in range(2):
+        row = world.db._add("calls", {"person_id": mine["id"], "recap": "ready"}, "", {})
+
+        async def scenario(call_id=row["id"], number=number):
+            return await saved.save(await store.find_call(UUID(call_id)), chat("a", str(number)))
+
+        assert asyncio.run(scenario())
+    return SimpleNamespace(world=world, whose=one, about=other, person=mine)
+
+
+@pytest.mark.parametrize("since", ["nothing", "stopped", "disconnected"])
+def test_they_can_delete_what_others_have_as_long_as_it_exists(about, since):
+    path = "/api/words/about-me"
+    if since == "stopped":
+        asyncio.run(store.stop_calls(about.person["id"]))
+    if since == "disconnected":
+        for row in about.world.db.rows("people"):
+            if row["user_id"] == about.world.user(about.about)["id"] and row["linked_user_id"]:
+                assert about.about.delete(f"/api/people/{row['id']}").status_code == 204
+    assert about.about.get(path).json() == {"any": True}  # and never whose app has it
+    assert about.whose.get(path).json() == {"any": False}
+    about.whose.delete(path)
+    assert len(about.world.db.rows("saved_words")) == 2
+    assert about.about.delete(path).status_code == 204
+    assert about.world.db.rows("saved_words") == []
+    assert about.about.get(path).json() == {"any": False}
+    seen = about.whose.get(f"/api/people/{about.person['id']}")
+    assert "deleted_at" not in seen.text
+
+
+def test_with_their_account_goes_what_others_have(about):
+    asyncio.run(store.forget_user(about.world.user(about.about)["id"]))
+    assert about.world.db.rows("saved_words") == []

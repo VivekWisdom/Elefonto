@@ -224,9 +224,10 @@ _REPLY_EVENTS = {
 
 
 def questions(state: State, language: Language, *, written: bool = False) -> dict:
-    """Safety is checked on every turn. The rest depends on where the call is. `written`: the chat
-    is kept for the user, so they may not want that."""
-    if written and state in (State.COMPANION, State.ENDED):
+    """Safety is checked on every turn. The rest depends on where the call is. `written`: a chat with
+    the AI would be kept for the user. They may say no to that at any time, also before it begins.
+    `read` never looks at that answer, so it can't change what the call does."""
+    if written:
         return questions(state, language) | kept_words.NO_WORDS
     examples = CALL_WORDS[language].examples
     safety = _safety(language)

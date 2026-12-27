@@ -373,3 +373,28 @@ def test_every_translating_line_is_ready_for_whoever_hears_it(sarvam):
     call = asyncio.run(scenario())
     assert call.interpreter_lines
     assert set(call.interpreter_lines) <= set(call.clips.ready)
+
+
+def test_a_line_can_be_changed_while_the_old_one_is_still_being_made():
+    async def scenario():
+        started, hold = [], asyncio.Event()
+
+        async def old():
+            started.append("old")
+            await hold.wait()
+
+        async def new():
+            return SimpleNamespace(new=True, text="new")
+
+        made = clips.Clips({"intro": old})
+        made.prepare_rest()
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        made.change("intro", new)
+        hold.set()
+        assert (await made.get("intro")).text == "new"
+        await asyncio.sleep(0.01)
+        assert started == ["old"]
+        assert made.ready["intro"].text == "new"
+
+    asyncio.run(scenario())

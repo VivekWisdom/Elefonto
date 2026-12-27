@@ -70,6 +70,10 @@ class MessageCall(Call):
             }
         )
 
+    async def write_nothing(self) -> None:
+        # Nothing introduces the chat here: the opening said it all, before they spoke.
+        await self.companion.update_instructions(self.instructions())
+
     def shown(self, found: Recap) -> Recap:
         # The mood is left out there for the phone line, where a number can be faked.
         return replace(incoming.may_see(found, self.record.person), mood=found.mood)
