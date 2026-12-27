@@ -236,7 +236,7 @@ AS_WRITTEN_DOWN = [
     ("मैंने आज {नानी} से बातें कीं", 2), ("तुरंत {रवि} को फोन लगाइए", 3), ("लगेच {रवी} ला फोन लावा", 3),
     ("ఇవాళ {నాని} తో మాట్లాడాను", 2), ("వెంటనే {రవి} కి కాల్ చెయ్యండి", 3),
     ("ಇವಾಗ {ರವಿ} ಜೊತೆಗೆ ಮಾತಾಡಬೇಕು", 3), ("ഉടനെ {രവി} യെ വിളിക്കാം", 3), ("ਛੇਤੀ {ਰਵੀ} ਨੂੰ ਫੋਨ ਲਾ", 3),
-    ("This afternoon {Ravi} please", 3),
+    ("This afternoon {Ravi} please", 3), ("ಇಂದು {ರವಿಗೆ} ಫೋನ್ ಮಾಡು", 3), ("ಇಂದು {ನಾನಿ} ಜೊತೆ ಮಾತಾಡಿದೆ", 2),
 ]  # fmt: skip
 
 
@@ -275,12 +275,54 @@ def test_the_name_dictate_gives_has_to_be_only_the_name():
     assert told(said, heard=said, task="call", person=3, name="রবির বোনের").person is None
 
 
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Take me to Ravi's page",
+        "रवि का पेज खोलो",
+        "রবির পাতাটা খোলো",
+        "ரவியோட பக்கத்தைத் திற",
+        "రవి పేజీ తెరువు",
+    ]
+    + [
+        "ರವಿಯ ಪುಟ ತೆರೆ",
+        "രവിയുടെ പേജ് തുറക്കൂ",
+        "रवीच्या पानावर जा",
+        "રવિનું પેજ ખોલ",
+        "ਰਵੀ ਦਾ ਪੇਜ ਖੋਲ੍ਹੋ",
+        "ରବିଙ୍କ ପେଜ୍ ଖୋଲ",
+    ],
+)
+def test_their_page_is_theirs(said):
+    asked = {"task": "open", "page": "person", "person": 3}
+    assert told(said, heard=said, **asked).person is RAVI
+    for other in (
+        "Open Ravi's wife's page",
+        "रवि की पत्नी का पेज खोलो",
+        "Open Rohan and Ravi's page",
+    ):
+        assert told(other, heard=other, **asked).person is None
+
+
 def test_people_called_alike_are_both_offered():
     geeta, gita = person(id=21, name="Geeta"), person(id=22, name="Gita")
     for said in ("Call Geeta", "Call Gita", "গীতাকে ফোন করো"):
         for picked in (3, 4):
             found = told(said, [MAMMI, RAVI, geeta, gita], said, task="call", person=picked)
             assert (found.outcome, found.could_be) == (Outcome.WHO, (geeta, gita))
+
+
+def test_indu_is_a_name_and_today_is_still_today():
+    appa = person(id=14, name="ಅಪ್ಪ", relation="father")
+    asked = {"task": "last_time", "person": 1}
+    for said, who in (
+        ("ಕಳೆದ ಬಾರಿ ಇಂದು ಅಪ್ಪನಿಗೆ ಏನು ಹೇಳಿದರು?", None),
+        ("ಕಳೆದ ಬಾರಿ ಅಪ್ಪ ಏನು ಹೇಳಿದರು?", appa),
+    ):
+        assert told(said, [appa, RAVI], said, **asked).person is who
+    said = "ಇಂದು ರವಿಗೆ ಫೋನ್ ಮಾಡು"
+    found = told(said, [appa, RAVI], said, task="call", person=2, date="2026-12-26")
+    assert (found.task, found.person) == (Task.CALL, RAVI)
 
 
 def test_an_everyday_word_is_still_someone_with_that_name():
@@ -336,7 +378,7 @@ def test_whom_to_talk_about_isnt_whom_to_call(said, note):
 
 TOLD_BY_SOMEONE = [
     "What did Rohan tell Papa last time?", "Rohan spoke to Papa", "What did Mark tell Papa?",
-    "What did Papa and Rohan say?", "What did Amar tell Papa last time?", "Amar papa ko kya bola?",
+    "What did Papa and Rohan say?", "ಕಳೆದ ಬಾರಿ ಇಂದು ಪಾಪಾಗೆ ಏನು ಹೇಳಿದರು?", "What did Amar tell Papa last time?", "Amar papa ko kya bola?",
     "What did Abhi tell Papa?", "What did Zara say to Papa?", "अभी ने पापा को क्या कहा?",
     "ज़रा ने पापा को क्या कहा?", "আমার গতবার পাপাকে কী বলেছিল?", "আমার পাপাকে কী বলেছিল?",
     "দেব পাপাকে কী বলেছিল?", "மணி பாப்பாகிட்ட என்ன சொன்னார்?", "பாப்பா மணிக்கு என்ன சொன்னாங்க?",
