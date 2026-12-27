@@ -19,7 +19,7 @@ export function ShareApp({ link = linkToShare(app) }: { link?: string | null }) 
   const to = link;
 
   async function share() {
-    // The app's web view has no share sheet of its own. Every app since the first can open one.
+    // The app's web view has no share sheet of its own. Every version that shows this site can open one.
     if (inApp) return tellApp({ type: "share", text: to });
     if (typeof navigator.share === "function") {
       try {
