@@ -88,7 +88,7 @@ function Page({ inside }: { inside?: boolean }) {
     <main className="overflow-x-clip">
       {/* Fills the window. The drawing takes the height that the rest leaves, so the buttons stay in view. */}
       <div className="first pull">
-        <header className="mx-auto flex w-full max-w-[95rem] items-center justify-between gap-2 px-4 py-3 md:px-10">
+        <header className="mx-auto flex w-full max-w-[95rem] flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-10">
           <OpeningWordmark className="h-8 shrink-0 md:h-[clamp(2.75rem,8svh,4rem)]" />
           <Menu inside={inside} />
         </header>

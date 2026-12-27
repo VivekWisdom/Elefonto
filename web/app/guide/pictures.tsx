@@ -15,7 +15,7 @@ export type Of = "add" | "call" | "busy" | "remind" | "secret" | "help" | "voice
  */
 export function Picture({ of, them }: { of: Of; them: string }) {
   return (
-    <div aria-hidden inert className="rounded-[2rem] bg-foreground/10 p-2 select-none">
+    <div aria-hidden inert className="rounded-[2rem] bg-foreground/10 p-2 wrap-anywhere select-none">
       <div className="flex flex-col gap-3 rounded-3xl bg-background p-4">
         <Inside of={of} them={them} />
       </div>

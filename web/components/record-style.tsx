@@ -30,7 +30,7 @@ export function RecordStyle({ style, onDone, onCancel, without }: Props) {
           onChange={(event) => setAgreed(event.target.checked)}
           className="mt-1 size-6 shrink-0 accent-accent"
         />
-        {words.voiceConsent.agree}
+        <span className="min-w-0">{words.voiceConsent.agree}</span>
       </label>
       {agreed ? (
         <ReadAloud style={style} onDone={onDone} onCancel={onCancel} without={without} />

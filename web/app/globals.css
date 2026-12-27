@@ -35,6 +35,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-mukta), var(--font-scripts), sans-serif;
+  overflow-wrap: break-word; /* a long word in very large text goes on in the next line */
 }
 
 /* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */

@@ -20,7 +20,7 @@ export function TryScreen({ full, first }: { full?: Full; first?: Language }) {
   return (
     <>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-5 pt-3 pb-6 lg:max-w-5xl lg:px-10">
-        <header className="flex items-center justify-between gap-3">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="rounded-lg focus-visible:outline-4 focus-visible:outline-foreground">
             <Wordmark className="h-9 md:h-12" />
           </Link>

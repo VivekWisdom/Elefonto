@@ -80,7 +80,7 @@ export function SetupScreen() {
     <>
       {at === 0 && <LanguageChoice />}
       <div ref={top} tabIndex={-1} className="flex flex-col gap-3 outline-none">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
           <p className={hint}>{t.setup.step(at + 1, STEPS.length)}</p>
           {!last && (
             <button type="button" onClick={() => void save(step, true)} className={quiet}>
@@ -103,7 +103,7 @@ export function SetupScreen() {
           {t.didntSave}
         </p>
       )}
-      <div className="flex justify-between">
+      <div className="flex flex-wrap justify-between gap-x-4">
         {at > 0 && !last ? (
           <button type="button" onClick={() => void save(STEPS[at - 1])} className={back}>
             <Chevron back />
