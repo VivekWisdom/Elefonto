@@ -16,6 +16,7 @@ from elefonto.core.flow import State
 from elefonto.core.language import Language
 from elefonto.core.tell import Outcome, Page, Task
 from elefonto.sarvam import dictate, prism, voice
+from elefonto.sarvam import tell as listener
 
 from .test_api import client, database  # noqa: F401
 from .test_rules import person
@@ -405,6 +406,7 @@ def test_what_was_said_is_in_no_log_and_no_error(elephant, caplog, capsys, tmp_p
 
 def test_the_module_can_neither_save_nor_call_nor_log():
     source = Path(module.__file__).read_text(encoding="utf-8")
+    assert "logg" not in Path(listener.__file__).read_text(encoding="utf-8").split('"""')[2]
     assert "import logging" not in source and "print(" not in source
     assert [line for line in source.split("\n") if "store." in line] == [
         "    people = tell.who_may_be_meant([person for person, _ in await store.people_of(user.id)])"

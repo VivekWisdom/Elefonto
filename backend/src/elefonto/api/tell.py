@@ -13,18 +13,17 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import store
-from ..core import incoming, limits, reminders, tell
+from ..core import limits, reminders, tell
 from ..core.language import Language
 from ..core.rules import Person, Refusal, why_not_call
 from ..core.tell import Outcome, Page, Task
-from ..sarvam import dictate, prism, voice
+from ..sarvam import tell as listener
+from ..sarvam import voice
 from .accounts import connected
 from .circles import TimeZone
 from .who import MyUser
 
 router = APIRouter(prefix="/api")
-
-CHECK_SECONDS = 4  # the user waits, but danger must not be missed
 
 
 def is_on() -> bool:
@@ -108,18 +107,9 @@ async def tell_the_elephant(request: Request, user: MyUser, timezone: TimeZone) 
         raise HTTPException(404, "Off")
     clip = await spoken(request)
     people = tell.who_may_be_meant([person for person, _ in await store.people_of(user.id)])
-    offered, now = tell.offered(people), datetime.now(ZoneInfo(timezone))
     await allow(limits.Kind.TELL, user)
-    names = [person.name for person in offered]
-    written = await dictate.write_down(clip, names, tell.form_rules(offered, now))
-    if not written.text:
+    now, usual = datetime.now(ZoneInfo(timezone)), Language(user.language)
+    answer = await listener.listen(voice.client(), clip, people, now, usual)
+    if not answer.said:
         raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
-    language = incoming.language_of(written.text, Language(user.language))
-    answers = await prism.ask_safely(
-        CHECK_SECONDS, voice.client(), tell.DANGER, prism.turn(written.text, language)
-    )
-    danger = tell.in_danger(answers, written.form)
-    if danger:
-        return Card(outcome=Outcome.DANGER)  # and nothing else
-    found = tell.understand(written.form, written.text, written.heard, people, now)
-    return card_for(found, written.text, checked=danger is not None)
+    return card_for(answer.found, answer.said, checked=answer.checked)

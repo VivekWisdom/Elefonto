@@ -99,6 +99,8 @@ export type Me = {
   sees_numbers: boolean;
   /** Messages in the user's own voice are switched on. */
   can_send_messages: boolean;
+  /** The elephant on Today can be told what to do. */
+  can_tell: boolean;
   /** For this browser's notifications. Null: there are none. */
   notify_key: string | null;
 };

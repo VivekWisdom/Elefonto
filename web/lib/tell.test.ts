@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { type Card, callPath, chosen, OUTCOMES, PAGES, pathOf, TASKS } from "./tell.ts";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const core = read("../backend/src/elefonto/core/tell.py");
+const screen = read("app/(app)/tell-screen.tsx").replace(/\s+/g, " ");
+
+/** The values of a StrEnum. */
+const listed = (name: string) =>
+  [...core.split(`class ${name}(StrEnum):`)[1].split("\n\n\n")[0].matchAll(/^ {4}[A-Z_]+ = "(\w+)"/gm)]
+    .map((found) => found[1]);
+
+test("the tasks, outcomes and pages are the ones the server knows", () => {
+  assert.deepEqual([...TASKS], listed("Task"));
+  assert.deepEqual([...OUTCOMES], listed("Outcome"));
+  assert.deepEqual(Object.keys(PAGES), listed("Page"));
+});
+
+test("a call goes to the ordinary page, which decides whether it may ring", () => {
+  assert.equal(callPath({ id: 3, name: "Nani", connected: true }), "/talk?person=3");
+  assert.equal(callPath({ id: 3, name: "Nani" }), "/ring?person=3");
+});
+
+test("a page is always one of ours", () => {
+  assert.equal(pathOf("person", { id: 3, name: "Nani" }), "/people/3");
+  assert.equal(pathOf("person"), "/people");
+  assert.equal(pathOf("calendar", { id: 3, name: "Nani" }), "/calendar");
+});
+
+test("whom the user chooses goes on the card and in the form", () => {
+  const card: Card = {
+    outcome: "who",
+    checked: false,
+    task: "remind",
+    word: "Gita",
+    could_be: [{ id: 3, name: "Geeta" }],
+    draft: { time: "18:00" },
+  };
+  const found = chosen(card, { id: 3, name: "Geeta" });
+  assert.equal(found.outcome, "card");
+  assert.deepEqual(found.draft, { time: "18:00", person_id: 3 });
+  assert.equal(found.checked, false); // 112 stays beside it
+  assert.equal(found.word, undefined);
+});
+
+test("only a press saves, and only by the ordinary routes", () => {
+  const posts = [...screen.matchAll(/api(?:<\w+>)?\((\w+), \{ method: "(\w+)"/g)];
+  assert.equal(posts.length, 2); // the recording, and `Note`
+  assert.match(screen, /onClick=\{save\}/);
+  const saved = [...screen.matchAll(/<Note path=\{`([^`]*)`\}/g)].map((found) => found[1]);
+  assert.deepEqual(saved, [
+    "/api/people/${person.id}/talked",
+    "/api/people/${who.id}/not-today",
+  ]);
+});
+
+test("danger is looked at before any card, and 112 stays when nobody could check", () => {
+  const found = screen.slice(screen.indexOf("function Found("));
+  assert.ok(found.indexOf('"danger"') > 0);
+  assert.ok(found.indexOf('"danger"') < found.indexOf('"who"'));
+  assert.ok(found.indexOf('"danger"') < found.indexOf("switch (card.task)"));
+  assert.match(screen, /\{!checked && \( <a href="tel:112"/);
+});
+
+test("the button is there only when the server listens", () => {
+  assert.match(read("components/hello.tsx"), /me\.can_tell \? onTell : undefined/);
+});
