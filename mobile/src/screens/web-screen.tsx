@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
-import { whereTo } from "../logic/bridge";
+import { besideThis, type Where, whereTo } from "../logic/bridge";
 import { webApp } from "../logic/web-app";
 import { Logo } from "../logo";
 import { services } from "../services";
@@ -86,8 +86,7 @@ function Page({
   }, [hidden, offline, onLeave]);
 
   /** False stops the web view, and the address is dealt with here. */
-  function mayOpen(url: string) {
-    const where = whereTo(url, site);
+  function mayOpen(url: string, where: Where = whereTo(url, site)) {
     if (where === "outside") outside(url);
     if (where === "sign-in") void bridge.signIn();
     return where === "inside";
@@ -112,11 +111,9 @@ function Page({
           // Every address is asked about in `mayOpen`, so none is left to the library to open.
           originWhitelist={["*"]}
           onShouldStartLoadWithRequest={({ url }) => mayOpen(url)}
-          onOpenWindow={({ nativeEvent: { targetUrl } }) => {
-            if (mayOpen(targetUrl)) {
-              view.current?.injectJavaScript(`location.assign(${JSON.stringify(targetUrl)}); true;`);
-            }
-          }}
+          onOpenWindow={({ nativeEvent: { targetUrl } }) =>
+            void mayOpen(targetUrl, besideThis(targetUrl, site))
+          }
           onNavigationStateChange={({ url, canGoBack: more }) => {
             canGoBack.current = more;
             // Android goes on by itself if we are slow to answer, so look again.

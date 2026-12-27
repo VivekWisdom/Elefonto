@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import app from "../../../app.config.json";
 import { htmlLang, type Language } from "@/lib/languages";
 import { primary } from "@/lib/ui";
 import { Petals } from "../petals";
+import { useWords } from "../screens";
 import { Both } from "./both";
 import { EXAMPLES } from "./examples";
+import { usePage } from "./in-language";
 import { Held } from "./string-phone";
-import { STARTS } from "./words";
+import { SOUNDS } from "./words";
 
 const focus =
   "focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground";
@@ -18,10 +19,14 @@ const title = "text-3xl leading-tight font-semibold tracking-tight text-balance 
 
 type Scene = "sent" | "answered" | "joined" | "busy";
 
-/** A pretend call to press through. Its only sound is the example opening in Hindi, when they answer. */
+/** A pretend call to press through. Its only sound is the example opening, when they answer, in Hindi or English. */
 export function TryACall({ theirs }: { theirs: Language }) {
+  const { t } = usePage();
+  const { how } = t;
+  const { recap } = useWords();
   const [hers, yours] = [EXAMPLES[theirs], EXAMPLES.en];
-  const hasSound = theirs === "hi";
+  const sound = SOUNDS[theirs];
+  const starts = (sound ?? SOUNDS.hi!).starts; // in the other languages the lines come at half of these
   const audio = useRef<HTMLAudioElement>(null);
   const result = useRef<HTMLElement>(null);
   const drawing = useRef<HTMLDivElement>(null);
@@ -33,8 +38,8 @@ export function TryACall({ theirs }: { theirs: Language }) {
 
   // Next keeps this page alive after leaving it, so stop the sound then.
   useEffect(() => {
-    const sound = audio.current;
-    return () => sound?.pause();
+    const player = audio.current;
+    return () => player?.pause();
   }, []);
 
   // The button that was pressed is gone, so whoever uses a keyboard goes on from the new heading.
@@ -51,10 +56,10 @@ export function TryACall({ theirs }: { theirs: Language }) {
     setScene("answered");
     setSilent(false);
     setLine(0);
-    const sound = audio.current;
-    if (!sound || !hasSound) return;
-    sound.currentTime = 0;
-    sound.play().catch((error) => setSilent(error.name !== "AbortError"));
+    const player = audio.current;
+    if (!player || !sound) return;
+    player.currentTime = 0;
+    player.play().catch((error) => setSilent(error.name !== "AbortError"));
   }
 
   function choose(next: Scene) {
@@ -70,26 +75,24 @@ export function TryACall({ theirs }: { theirs: Language }) {
     >
       <audio
         ref={audio}
-        src="/example-opening.mp3"
+        src={sound?.file}
         preload="none"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
         onTimeUpdate={(event) => {
           const now = event.currentTarget.currentTime;
-          setLine(STARTS.findLastIndex((start) => now >= start));
+          setLine(starts.findLastIndex((start) => now >= start));
         }}
       />
       <header className="px-6 text-center">
-        <h3 className="text-3xl leading-tight font-semibold tracking-tight md:text-4xl">Try a pretend call</h3>
-        <p className="mt-2 text-lg opacity-85">
-          {hasSound ? "Made-up people, and a stock AI voice." : "Made-up people. The sound is only in Hindi."}
-        </p>
+        <h3 className="text-3xl leading-tight font-semibold tracking-tight md:text-4xl">{how.call}</h3>
+        <p className="mt-2 text-lg opacity-85">{how.madeUp}</p>
       </header>
       <div ref={drawing} className="relative mt-5 scroll-mt-4 px-6 md:px-10">
         <div className="mb-1 flex justify-between text-lg">
-          <span>You</span>
-          <span>Mammi</span>
+          <span>{t.you}</span>
+          <span>{t.mammi}</span>
         </div>
         <Held
           size="[--cup:3.5rem] [--hang:7rem] [--elephant:6rem] md:[--cup:4.5rem] md:[--hang:8.5rem] md:[--elephant:7rem]"
@@ -103,7 +106,7 @@ export function TryACall({ theirs }: { theirs: Language }) {
         {scene === "sent" && (
           <>
             <p ref={(p) => void (result.current = p)} tabIndex={-1} className="text-xl text-balance focus:outline-none">
-              You’re Rohan. You sent Mammi a link. She sees:
+              {how.sent}
             </p>
             <div className="on-paper flex w-full max-w-sm flex-col gap-4 rounded-3xl p-5">
               <p>
@@ -116,39 +119,41 @@ export function TryACall({ theirs }: { theirs: Language }) {
                 <span lang={htmlLang(theirs)} className="leading-tight">
                   {hers.talk}
                 </span>
-                <span lang="en" className="text-lg leading-tight font-normal">
-                  {yours.talk}
-                </span>
+                {theirs !== "en" && (
+                  <span lang="en" className="text-lg leading-tight font-normal">
+                    {yours.talk}
+                  </span>
+                )}
               </button>
             </div>
-            <p className="text-lg opacity-85">{hasSound ? "With sound. " : ""}Nobody is really called.</p>
+            <p className="text-lg opacity-85">{how.nobody}</p>
           </>
         )}
 
         {scene === "answered" && (
           <>
             <h4 ref={(h) => void (result.current = h)} tabIndex={-1} className="sr-only">
-              Mammi hears
+              {how.hears}
             </h4>
             <div className="flex flex-col gap-2 md:gap-3">
               {hers.opening.map((said, at) => (
                 <p
                   key={said}
-                  style={hasSound ? undefined : { animationDelay: `${STARTS[at] / 2}s` }}
-                  className={`transition-opacity ${hasSound ? "" : "pop"} ${playing && at !== line ? "opacity-60" : ""}`}
+                  style={sound ? undefined : { animationDelay: `${starts[at] / 2}s` }}
+                  className={`transition-opacity ${sound ? "" : "pop"} ${playing && at !== line ? "opacity-60" : ""}`}
                 >
                   <Both first={[theirs, said]} second={["en", yours.opening[at]]} />
                 </p>
               ))}
             </div>
-            {silent && <p role="alert">The sound didn’t play, but these are the words.</p>}
-            <p className="text-2xl font-semibold text-balance">Mammi is free. Are you?</p>
+            {silent && <p role="alert">{how.silent}</p>}
+            <p className="text-2xl font-semibold text-balance">{how.free}</p>
             <div className="flex flex-wrap justify-center gap-4">
               <button type="button" onClick={() => choose("joined")} className={main}>
-                Yes!
+                {how.yes}
               </button>
               <button type="button" onClick={() => choose("busy")} className={other}>
-                Not now
+                {how.notNow}
               </button>
             </div>
           </>
@@ -157,27 +162,27 @@ export function TryACall({ theirs }: { theirs: Language }) {
         {scene === "joined" && (
           <>
             <h4 ref={(h) => void (result.current = h)} tabIndex={-1} className={title}>
-              It’s just the two of you.
+              {how.alone}
             </h4>
             <p className="on-paper rounded-3xl px-5 py-3">
               <Both first={[theirs, hers.handover]} second={["en", yours.handover]} />
             </p>
-            <p className="text-xl text-balance">The AI says this, then leaves.</p>
+            <p className="text-xl text-balance">{how.leaves}</p>
           </>
         )}
 
         {scene === "busy" && (
           <>
             <h4 ref={(h) => void (result.current = h)} tabIndex={-1} className={title}>
-              {app.name} keeps Mammi company.
+              {how.company}
             </h4>
-            <p className="text-xl text-balance">It chats, as an AI and never as you. Then you get a recap:</p>
+            <p className="text-xl text-balance">{how.chats}</p>
             <dl className="drop-in on-paper w-full max-w-xl -rotate-1 rounded-3xl p-5 text-left md:p-7">
               {(
                 [
-                  ["A message for you", "message"],
-                  ["What they shared", "shared"],
-                  ["Next time", "next"],
+                  [recap.message, "message"],
+                  [recap.shared, "shared"],
+                  [recap.nextTime, "next"],
                 ] as const
               ).map(([name, key], at) => (
                 <div key={key} className={at ? "mt-3" : ""}>
@@ -194,10 +199,10 @@ export function TryACall({ theirs }: { theirs: Language }) {
         {(scene === "joined" || scene === "busy") && (
           <div className="flex flex-wrap justify-center gap-4">
             <button type="button" onClick={() => choose(scene === "joined" ? "busy" : "joined")} className={main}>
-              {scene === "joined" ? "And if you’re busy?" : "And if you’re free?"}
+              {scene === "joined" ? how.ifBusy : how.ifFree}
             </button>
             <button type="button" onClick={() => choose("sent")} className={other}>
-              Start again
+              {how.again}
             </button>
           </div>
         )}

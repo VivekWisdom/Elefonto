@@ -68,6 +68,17 @@ html:has([data-foot="tabs"]) {
   display: none;
 }
 
+/* Words are longer in these languages, so the largest letters of the landing page are smaller. */
+[data-screens="te"],
+[data-screens="kn"],
+[data-screens="or"] {
+  --fit: 0.8;
+}
+[data-screens="ta"],
+[data-screens="ml"] {
+  --fit: 0.68;
+}
+
 /* The opening of the logo starts from nothing. If its script never runs, it just appears. */
 @media (prefers-reduced-motion: no-preference) {
   .logo-wait {

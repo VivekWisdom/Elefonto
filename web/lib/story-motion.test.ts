@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DAYS, WEEK } from "../components/landing/words.ts";
+import { en } from "../components/landing/page-words/en.ts";
 import { apply, at, draw, HELLO, LIFT, LINK, SCENES, showing, string, TOGETHER } from "./story-motion.ts";
 
+const { days, week: { lines: WEEK } } = en;
 const steps = Array.from({ length: (SCENES - 1) * 50 + 1 }, (_, i) => i / 50);
 const numbers = (text: unknown) => String(text).match(/-?[\d.]+/g)!.map(Number);
 /** How far down the string is in its middle, where he holds it. */
@@ -10,7 +11,7 @@ const middle = (path: string) => numbers(path)[7];
 
 test("every scene has its words, six days and then three moments of the Sunday", () => {
   assert.equal(WEEK.length, SCENES);
-  assert.equal(DAYS.length, LINK + 1);
+  assert.equal(days.length, LINK + 1);
   assert.deepEqual([HELLO, TOGETHER], [LINK + 1, SCENES - 1]);
 });
 

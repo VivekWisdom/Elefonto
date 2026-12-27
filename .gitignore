@@ -17,8 +17,9 @@ private/
 *.webm
 *.aac
 *.pcm
-# the one exception: a stock AI voice saying made-up names, for the landing page
+# the only exceptions: a stock AI voice saying made-up names, for the landing page
 !/web/public/example-opening.mp3
+!/web/public/example-opening-en.mp3
 
 # databases and dumps
 *.db

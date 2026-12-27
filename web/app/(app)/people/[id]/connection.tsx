@@ -96,8 +96,8 @@ function Invite({ person, me }: { person: Person; me: Me }) {
   if (link) {
     return (
       <SendLink
-        message={messageToConnect(person.language, person.name)}
-        language={person.language}
+        message={messageToConnect(words.language, person.name)}
+        language={words.language}
         link={link}
         note={t.inviteHint}
       />

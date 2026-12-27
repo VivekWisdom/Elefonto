@@ -14,7 +14,7 @@ from elefonto.core.words import CALL_WORDS
 from elefonto.core.words.samples import ENGLISH, SAMPLES
 
 ROOT = Path(__file__).resolve().parents[2]
-EXAMPLE = "web/public/example-opening.mp3"
+EXAMPLES = ["web/public/example-opening-en.mp3", "web/public/example-opening.mp3"]
 AUDIO = ["wav", "mp3", "m4a", "ogg", "opus", "flac", "webm", "aac", "pcm"]
 
 
@@ -50,12 +50,15 @@ def test_the_example_recap_is_the_apps_own_sample(language):
         assert here == [SAMPLES[language][line] for line in english]
 
 
-def test_the_recording_is_the_hindi_opening_in_the_stock_voice():
-    """Only Hindi has sound, so only there may the page play it."""
+def test_only_the_recorded_openings_can_be_played():
+    """Hindi and English have a recording in a stock voice. The others must stay silent."""
     page = (ROOT / "web/components/landing/try-a-call.tsx").read_text(encoding="utf-8")
-    assert 'const hasSound = theirs === "hi";' in page
+    words = (ROOT / "web/components/landing/words.ts").read_text(encoding="utf-8")
+    sounds = dict(re.findall(r'^  (\w\w): \{ file: "(.+?)"', words, re.MULTILINE))
+    assert sounds == {"hi": "/example-opening.mp3", "en": "/example-opening-en.mp3"}
+    assert "const sound = SOUNDS[theirs];" in page
     assert tuple(MADE_UP_NAMES[Language.HINDI]) == tuple(VISITOR_NAMES)
-    assert "if (!sound || !hasSound) return;" in page
+    assert "if (!player || !sound) return;" in page
 
 
 def test_the_web_app_names_the_same_languages_and_made_up_people():
@@ -75,15 +78,17 @@ def test_no_other_audio_is_in_git():
         text=True,
         check=True,
     )
-    assert listed.stdout.split() == [EXAMPLE]
+    assert listed.stdout.split() == EXAMPLES
 
 
 def test_every_line_of_the_example_has_a_start():
     words = (ROOT / "web/components/landing/words.ts").read_text(encoding="utf-8")
-    starts = [float(n) for n in re.search(r"STARTS = \[(.*?)\]", words)[1].split(",")]
-    assert starts == sorted(starts) and starts[0] == 0
-    for language in Language:
-        assert len(starts) == len(shown(language, "opening"))
+    every = [[float(n) for n in one.split(",")] for one in re.findall(r"starts: \[(.*?)\]", words)]
+    assert len(every) == 2
+    for starts in every:
+        assert starts == sorted(starts) and starts[0] == 0
+        for language in Language:
+            assert len(starts) == len(shown(language, "opening"))
 
 
 @pytest.mark.parametrize("page", ["privacy/page.tsx", "terms/page.tsx"])

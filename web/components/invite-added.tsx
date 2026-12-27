@@ -81,6 +81,7 @@ function InviteOne({ one, adult }: { one: Added; adult: boolean }) {
         { adult, timezone: ownZone() },
         (path, json) => api(path, { method: "POST", json }),
         window.location.href,
+        words.language,
       );
       setMade({ chat, ...rest });
       if (!chat) return;
@@ -113,7 +114,7 @@ function InviteOne({ one, adult }: { one: Added; adult: boolean }) {
       <div ref={goOnHere} tabIndex={-1} className="flex flex-col gap-4 outline-none">
         <SendLink
           message={made.message}
-          language={person.language}
+          language={words.language}
           link={made.link}
           note={words.account.inviteHint}
         />

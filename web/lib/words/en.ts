@@ -1159,4 +1159,32 @@ export const en = {
     unknown: "Nobody has signed in with that email yet.",
     wrote: "What people wrote",
   },
+
+  /** The page at `/guide`. */
+
+  /** The page at `/guide`. */
+
+  /** The page at `/guide`. */
+  guide: {
+    title: "Guide",
+    about: "How to do the main things.",
+    add: "Add someone, and ask them first",
+    addText: "Tell them that an AI speaks first. You can call them from here once they’ve said yes.",
+    call: "Call them",
+    callText: "Send them the link. When they tap it, the AI says hello and asks if they’re free.",
+    busy: "When you can’t talk",
+    busyText: `${app.name} chats with them, always as an AI and never as you. Afterwards you get a recap. It doesn’t chat with anyone under 18.`,
+    remind: "Set a reminder",
+    remindText: "Type it, or say who to call and when. You check it before it’s saved. A reminder never calls anyone by itself.",
+    secret: "Private things",
+    secretText: "What they ask to keep private is left out of the recap. If they say “stop calling me”, the app’s calls to them stop.",
+    help: "If someone needs help",
+    helpText: "The AI tells them to call 112, and tries to alert you. Turn on notifications in Settings, so that an alert can reach you.",
+    voice: "Your own voice",
+    voiceText: "A copy of your voice can say hello for you. It’s made only from the text you read aloud here. You can delete it at any time.",
+    limits: "What doesn’t work yet",
+    limitLink: "Their phone rings by itself only with our Android app. It isn’t in any store yet. Otherwise you send them a link.",
+    limitWrong: "The AI can mishear, translate badly, or leave something out of a recap.",
+    limitPhone: "There’s no iPhone app. The site opens in its browser.",
+  },
 };

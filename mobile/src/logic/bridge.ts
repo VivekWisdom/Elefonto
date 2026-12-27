@@ -113,3 +113,12 @@ export function whereTo(url: string, site: string): Where {
   }
   return /^(https?|tel|mailto|sms|whatsapp):/i.test(url) ? "outside" : "nowhere";
 }
+
+/**
+ * The same for a page that is to open beside this one. The app shows one page at a time, so the
+ * other side of a practice call would take the place of the user's own: it goes to the browser.
+ */
+export function besideThis(url: string, site: string): Where {
+  const where = whereTo(url, site);
+  return where === "inside" && url !== "about:blank" ? "outside" : where;
+}

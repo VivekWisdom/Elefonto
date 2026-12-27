@@ -47,7 +47,9 @@ export function SetupScreen() {
   if (!me) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
 
   // Once finished, opening it again starts from the beginning.
-  const step = moved ?? (me.setup_step === "done" ? STEPS[0] : me.setup_step);
+  // Back from a practice call with the phone's own button: the call has marked that step as done.
+  const practised = moved === "practice" && me.setup_step === "ready";
+  const step = practised ? "ready" : (moved ?? (me.setup_step === "done" ? STEPS[0] : me.setup_step));
   const at = STEPS.indexOf(step);
   const last = at === STEPS.length - 1;
   const Screen = SCREENS[step];
@@ -56,7 +58,9 @@ export function SetupScreen() {
     setError(false);
     try {
       await api("/api/me/setup", { method: "PUT", json: { step: to, paused } });
-      if (to === "done" || paused) router.push("/");
+      // Finished, so the phone's back button doesn't lead here again.
+      if (to === "done") router.replace("/");
+      else if (paused) router.push("/");
       else setMoved(to);
     } catch {
       setError(true);
@@ -93,7 +97,7 @@ export function SetupScreen() {
         </p>
       )}
       <div className="flex justify-between">
-        {at > 0 ? (
+        {at > 0 && !last ? (
           <button type="button" onClick={() => void save(STEPS[at - 1])} className={quiet}>
             {t.back}
           </button>

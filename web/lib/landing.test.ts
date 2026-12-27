@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import ts from "typescript";
 import { EXAMPLES } from "../components/landing/examples.ts";
-import { LIMITS, PLACES, PROMISES } from "../components/landing/words.ts";
+import { en } from "../components/landing/page-words/en.ts";
 import { ALL_LANGUAGES, type Language } from "./languages.ts";
 import { CALL_PAGE } from "./to-them.ts";
 
@@ -60,26 +61,40 @@ test("the user's own lines don't show whether they are a man or a woman", () => 
 });
 
 test("the translation is labelled as an example, off until switched on, and for adults", () => {
-  assert.match(file("translated.tsx"), /An example\..*Off until you switch it on for someone\. For adults only\./);
+  assert.match(en.how.translates, /^An example\./);
+  assert.equal(en.how.off, "Off until you switch it on for someone. For adults only.");
+  assert.match(file("translated.tsx"), /\{how\.translates\}.*\{how\.off\}/);
   assert.match(file("both.tsx"), /lang=\{htmlLang\(first\[0\]\)\}.*lang=\{htmlLang\(second\[0\]\)\}/);
 });
 
+test("the language is chosen once, at the top, and how it works follows it", () => {
+  assert.match(file("landing.tsx"), /<header .*<OpeningWordmark .*<Menu inside=\{inside\} \/> <\/header>/);
+  for (const name of ["landing.tsx", "how.tsx"]) assert.doesNotMatch(file(name), /LanguageChoice|type="radio"|<select/, name);
+  const how = file("how.tsx");
+  // All in English with English. Only a translated call needs a second language.
+  assert.match(how, /<TryACall key=\{language\} theirs=\{language\} \/>/);
+  assert.match(how, /language === "en" \? "hi" : language/);
+  assert.match(file("both.tsx"), /second\[0\] !== first\[0\] &&/);
+  assert.match(file("menu.tsx"), /href="\/guide"/);
+});
+
 test("the phone line is told as it is, and nobody is invited to ring", () => {
+  const { title, what, limit } = en.line;
+  assert.match(title, /^Can’t pick up\? \w+ answers your phone\.$/);
+  assert.equal(what, "Decline a call, and it takes a message and sends you a summary. It says that it’s an AI and that the call is recorded.");
+  assert.equal(limit, "For now this works on the maker’s phone only. Sarvam keeps the recording for a day.");
   const text = file("answers.tsx");
-  for (const line of [
-    "Can’t pick up? {app.name} answers your phone.",
-    "Decline a call, and it takes a message and sends you a summary.",
-    "It says that it’s an AI and that the call is recorded.",
-    "For now this works on the maker’s phone only. Sarvam keeps the recording for a day.",
-  ]) assert.ok(text.includes(line), line);
-  assert.doesNotMatch(text, /tel:|\bring (it|us|me)\b|\bcall (it|us|me)\b|<button|<a /i);
+  for (const shown of ["{line.title}", "{line.what}", "{line.limit}"]) assert.ok(text.includes(shown), shown);
+  assert.doesNotMatch(text + Object.values(en.line).join(" "), /tel:|\bring (it|us|me)\b|\bcall (it|us|me)\b|<button|<a /i);
 });
 
 test("what happens when the user is busy, the copied voice and who Rohan is need no press", () => {
-  const hero = file("landing.tsx");
-  assert.match(hero, /An AI says hello, in a copy of your voice if you like, and leaves when you join\. Busy\? It chats with them and sends you a summary\./);
+  assert.match(file("landing.tsx"), /\{t\.top\.what\}/);
+  assert.match(en.top.what, /An AI says hello, in a copy of your voice if you like, and leaves when you join\. Busy\? It chats with them and sends you a summary\./);
   const first = file("try-a-call.tsx").split('{scene === "sent" && (')[1].split('{scene === "answered" && (')[0];
-  assert.match(first, /You’re Rohan\..*Nobody is really called\./);
+  assert.match(first, /\{how\.sent\}.*\{how\.nobody\}/);
+  assert.match(en.how.sent, /^You’re Rohan\./);
+  assert.match(en.how.nobody, /Nobody is really called\.$/);
 });
 
 test("without JavaScript the week is there as still pictures", () => {
@@ -88,17 +103,86 @@ test("without JavaScript the week is there as still pictures", () => {
 });
 
 test("no iPhone app is promised", () => {
-  const [, iPhone] = PLACES.find(([where]) => where === "iPhone")!;
-  assert.match(iPhone, /browser.*no iPhone app/);
-  for (const name of ["words.ts", "landing.tsx"]) assert.doesNotMatch(file(name), /soon/i, name);
+  assert.equal(en.places.iPhone[0], "iPhone");
+  assert.match(en.places.iPhone[1], /browser.*no iPhone app/);
+  for (const name of ["page-words/en.ts", "landing.tsx"]) assert.doesNotMatch(file(name), /soon/i, name);
 });
 
 test("three promises, three limits, and the way to all of them", () => {
-  assert.deepEqual([PROMISES.length, LIMITS.length], [3, 3]);
-  assert.match(LIMITS[2].rest, /not every newer text/);
+  const page = file("promises.tsx");
+  assert.ok(page.includes("[promises.who, promises.secret, promises.listening]"));
+  assert.ok(page.includes("[limits.help, limits.recap, limits.language]"));
+  assert.match(en.limits.language[2], /not every newer text/);
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
   const anchors = [...readme.matchAll(/^## (.+)$/gm)].map(([, name]) => name.toLowerCase().replace(/[^\w -]/g, "").replaceAll(" ", "-"));
   const links = [...file("promises.tsx").matchAll(/<All to="([^"]+)"/g)].map(([, to]) => to);
   assert.equal(links.length, 2);
   for (const link of links) assert.ok(anchors.includes(link), link);
+});
+
+test("the page follows the language of its reader, and only their space is asked for it", () => {
+  const wrapper = file("in-language.tsx");
+  assert.match(wrapper, /<Screens space=\{inside === true\} more=\{PAGE\}>/);
+  assert.match(wrapper, /document\.documentElement\.lang = htmlLang\(language\);/);
+  assert.match(wrapper, /document\.title = title;/);
+  assert.match(file("landing.tsx"), /<InLanguage inside=\{inside\}> <Page inside=\{inside\} \/> <\/InLanguage>/);
+  assert.match(file("menu.tsx"), /\{!inside && \( <Languages /);
+  // The choice comes before its words are fetched: the newest one wins, and "Try it" opens the app in it.
+  assert.match(wrapper, /remember\(language\); await Promise\.all\(\[loadPageWords\(language\), loadWords\(language\)\]\)\.catch\(\(\) => \{\}\); \}/);
+  assert.match(file("menu.tsx"), /value=\{chosen\} onChoose=\{switchTo\}/);
+});
+
+test("the page is never half in each language, and never empty for long", () => {
+  const screens = file("../screens.tsx");
+  // Until all words are here the page stays in the one before. What `useWords` gives follows the same rule.
+  assert.match(screens, /const here = \(language: Language\) => wordsIn\(language\) && more\.here\(language\); return \[remembered\(\), last\]\.find\(here\) \?\? "en";/);
+  assert.match(screens, /const \{ screens, more \} = useContext\(Inside\); const language = useShownLanguage\(more\);/);
+  assert.match(screens, /<Inside value=\{\{ screens: true, me, more[^}]*\}\}>/);
+  // English is hidden at first, also after a link in the app, but for 3 seconds at most.
+  assert.match(screens, /const SLOW_MS = 3000;/);
+  assert.match(screens, /s\.style\.visibility="hidden";setTimeout\(\(\)=>\{s\.dataset\.late="1";s\.style\.visibility=""\},\$\{SLOW_MS\}\)/);
+  assert.match(screens, /root\.current\.style\.visibility = "hidden"; const late = setTimeout\(show, SLOW_MS\);/);
+  assert.match(screens, /\.then\(tell, show\);/);
+});
+
+test("the lines that claim something are what was checked, and each is on the page", () => {
+  const { top, how, film, places, promises, limits, end } = en;
+  assert.equal(top.space, "A private space, kept with a cookie. Deleted after three days unless you sign in.");
+  assert.equal(how.madeUp, "Made-up people, and a stock AI voice.");
+  assert.equal(how.leaves, "The AI says this, then leaves.");
+  assert.equal(how.chats, "It chats, as an AI and never as you. Then you get a recap:");
+  assert.equal(film.what, "Practice calls, cut short. Made-up names, AI voices.");
+  assert.deepEqual(places.android, ["Android", "An early app, not in the Play Store yet."]);
+  assert.equal(promises.what, "Rules in our code, with tests.");
+  assert.deepEqual(promises.who.slice(1), ["I’m an AI.", "No AI can skip this line."]);
+  assert.deepEqual(promises.secret.slice(1), ["Then it won’t.", "In doubt, it’s left out."]);
+  assert.deepEqual(promises.listening.slice(1), ["No, it has left.", "It stays only to translate."]);
+  assert.deepEqual(limits.help.slice(1), ["Call 112 now.", "It tries to alert you, but can’t send help."]);
+  assert.deepEqual(limits.recap.slice(1), ["No.", "About one in seven has a mistake."]);
+  assert.deepEqual(limits.language.slice(1), ["Yes, and 10 more.", "Fluent speakers checked them, but not every newer text."]);
+  assert.equal(end.careful, "Please use made-up names, and nothing private.");
+  const page = file("landing.tsx");
+  for (const shown of ["{t.top.space}", "{t.film.what}", "places.android", "{t.end.careful}", "{t.end.isNew}"]) assert.ok(page.includes(shown), shown);
+  const call = file("try-a-call.tsx");
+  for (const shown of ["{how.madeUp}", "{how.leaves}", "{how.chats}"]) assert.ok(call.includes(shown), shown);
+  assert.match(file("promises.tsx"), /\{said\}.*\{words\}.*\{rest\}/);
+});
+
+test("no text of the page is left in a component", () => {
+  // Names, and what is said in English beside another language. Everything else is in page-words.
+  const STAYS = ["Powered by", "Sarvam AI", "Sarvam Year-End Hackathon", "See this page in", "Stay in English", "AI:", "English"];
+  const SAID = ["aria-label", "alt", "title", "label"];
+  for (const name of ["landing", "menu", "offer", "answers", "how", "joys", "promises", "story", "translated", "try-a-call", "watch", "hello"]) {
+    const code = readFileSync(new URL(`../components/landing/${name}.tsx`, import.meta.url), "utf8");
+    const look = (node: ts.Node) => {
+      const said = ts.isJsxText(node)
+        ? node.text
+        : ts.isJsxAttribute(node) && SAID.includes(node.name.getText()) && node.initializer && ts.isStringLiteral(node.initializer)
+          ? node.initializer.text
+          : "";
+      if (/[A-Za-z]/.test(said)) assert.ok(STAYS.includes(said.trim()), `${name}: ${said.trim()}`);
+      ts.forEachChild(node, look);
+    };
+    look(ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  }
 });
