@@ -85,6 +85,7 @@ from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
 from . import live as going_on
+from . import tell as telling
 
 logger = logging.getLogger("elefonto.api")
 
@@ -104,6 +105,7 @@ app.include_router(ring_out.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
+app.include_router(telling.router)
 
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION, State.SHARING}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
@@ -441,6 +443,7 @@ class Me(BaseModel):
     can_ring_phones: bool  # whether the phone app is ready, so that people can be invited to it
     sees_numbers: bool  # only the owner: how many calls ended in a real talk, and what broke
     can_send_messages: bool  # in their own cloned voice
+    can_tell: bool  # tell the elephant on Today what to do
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -1640,6 +1643,7 @@ async def me(user: MyUser) -> Me:
         can_ring_phones=bool(push.services()),
         sees_numbers=user.is_owner,
         can_send_messages=messages.is_on(),
+        can_tell=telling.is_on(),
         notify_key=notify.public_key(),
     )
 

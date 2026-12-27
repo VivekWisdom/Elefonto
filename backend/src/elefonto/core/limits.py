@@ -36,6 +36,7 @@ class Kind(StrEnum):
     LINE = "line"  # a call to the shared phone number
     RING_OUT = "ring_out"  # The AI ringing an ordinary phone
     FEEDBACK = "feedback"  # what the user thinks of the app, written to its maker
+    TELL = "tell"  # something said to the elephant on Today
     ASK = "ask"  # questions made from a recap, or put into another language
 
 
@@ -66,6 +67,7 @@ _A_DAY = {
     Kind.LINE: (10, 50),  # ₹3.70 or more for each
     Kind.RING_OUT: (2, 10),  # for the owner too: India's rules count these as automated calls
     Kind.FEEDBACK: (5, 100),
+    Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
 }
 
