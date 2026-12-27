@@ -47,7 +47,7 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 - Ring people only within their hours: with an account the ones they chose themselves, or any time if they chose none. Without an account, 9 AM to 8 PM in their time zone. The server decides. Only a call for help may ring the user's own phone outside them, and they can switch that off.
 - People can delete their data. Deleting a user also deletes the cloned voice at Sarvam.
 - Private items never appear in the recap, including through the mood reason.
-- Mood comes from words, not tone. Below the threshold it is `not_sure`. Adults only. Never a diagnosis.
+- Mood comes from words, not tone. Below the threshold it is `not_sure`. Adults only, also those with an account and callers whom the AI answers, never on the phone line. Never a diagnosis. They are told beforehand, not on the call: in the message that asks for their yes, on the invite page, or on the screen before they talk to the AI. Both who make and who accept an invite read it. For an invite made before `INVITES_TELL_OF_MOOD` nobody's mood is noted, on either side (`mood_told_at`, `knows_of_mood`). A refusal is always saved.
 
 Each rule needs an automated test.
 
@@ -68,6 +68,8 @@ Each rule needs an automated test.
 - Before the AI joins, `ctx.room` has no name. Use `ctx.job.room.name`.
 - Keep `discard_audio_if_uninterruptible=False` and `aec_warmup_duration=None`. The defaults mute the caller, so a stop request or an emergency would be lost.
 - The companion is company, not an assistant: no recipes, how-tos or suggestions. The user asked to keep it that way. It never asks again what they have already said, or about someone they don't know.
+- The AI says little: every fixed line is short (`test_the_fixed_lines_stay_short`), and the companion is asked for at most ten words and one question. The chat ends with one line, and it never asks what it may pass on.
+- "Don't tell him any of this" is found after the call (`all_private`, `keep_it_all`), and then the user gets no notes, no question and no mood. What they say over the last line, or as the user joins, is part of the chat for this (`Flow.chatted`): the AI's hearing is switched off at that moment, so nothing said between the two gets there.
 - Turn-taking: it talks through "हाँ" and "अच्छा", stops for real interruptions, and waits when they pause mid-sentence.
 - LiveKit drops a turn from memory when it gets no reply. `Companion.on_user_turn_completed` puts it back.
 - The database is Supabase, reached only from `store.py` with the secret key. No table has a browser policy. If it doesn't answer, no call starts.
@@ -92,7 +94,7 @@ Each rule needs an automated test.
 - Write screen texts by hand. Sarvam 105B's drafts had wrong meanings and mixed scripts. A user's gender is unknown on every screen, so avoid verbs that show it. Only a message in their own voice may show it: if they chose it themselves (`speaks_as`), or if their own words do. Never guess it from a name or a voice.
 - The user's screen language is on Settings, in setup and by the button that opens a space. Each person's call language is separate. Before setup is done, choosing a screen language also moves the practice call to it.
 - Everything the called person reads is in `web/lib/to-them.ts`, in the language of their calls, never the language of the user's screens. Only an invite between accounts is in the user's own, because the user writes it (`makeInvitation`).
-- `core/openings.py` holds every opening. The voice and wording go together: one recording per style. All of them disclose the AI right after the greeting and end with the same question.
+- `core/openings.py` holds every opening: greeting, AI disclosure, one question, the same in a cloned voice and in the AI's own. One recording per style. A changed question needs a Prism run in that language: after a shorter one a plain stop scored 0.32 in English, so `STOP_AT_FIRST` lowers the bar there.
 - A voice is saved only after consent (ticked box and the text read aloud). The text that is shown and its words come back sealed in a ticket, so nothing is stored for it. Delete it at Sarvam before its row, so that a failure never hides a voice that still exists.
 - The person's own decisions (consent, stop, `mood_refused_at`) can't be set through `PersonEdit`. Consent is refused after a stop.
 - `core/reminders.py` works out the calendar. A reminder never calls anyone, and someone who said stop is never in it. Its day and time are on the user's clock. A talk after it was made settles it. The API gives only the next day of a repeated one, and `isOn` in `web/lib/calendar.ts` works out the rest.
@@ -129,7 +131,7 @@ Each rule needs an automated test.
 - Nobody may learn the hours of a connected person (`hides_hours`): no screen or route says "outside hours", only "silent" after they press Call.
 - `core/hours.py` holds the hours each user chose. Null means not chosen, so any time (`allow`). Someone without an account has `usual`, 9 AM to 8 PM. The form starts with "Any time".
 - A direct call (`api/direct.py`) is two rows in `calls`, one in each space. The one who was rung gets the incoming one, and the AI's message hangs only on that. Use `/talk` for connected people, and `/ring` for everyone else and for "Send a link instead".
-- When nobody answers, `worker/message.py` runs the same companion and safety checks for the caller: the AI disclosure first, no cloned voice, no mood, nothing from earlier calls, and nothing the other one wrote about them.
+- When nobody answers, `worker/message.py` runs the same companion and safety checks for the caller: the AI disclosure first, no cloned voice, nothing from earlier calls, and nothing the other one wrote about them. A mood is noted, because the screen says so first.
 - Emergencies ring the user's own phones through `notify.tell` (`rings.for_help`), never for a number that isn't on their list. `api/help_ring.py` lets the user in only after the AI has said to call 112. The worker needs `FCM_SERVICE_ACCOUNT` for that.
 - `web/lib/phone-app.ts` is the bridge to our Android app. In a normal browser it does nothing. People picked from contacts, or from a contact file that only the browser reads (`lib/vcf.ts`), are only names to tick: nothing is saved before Add, and it is never consent. The app (from 0.4.1) hands the page the whole list of the phone, which never leaves it. Their numbers stay in the page, for the WhatsApp link of an invite that the user sends.
 - `tests/world.py` has two accounts on a made-up database (`tests/fake_db.py`). Test there what each may see. A new column needs a default in `fake_db.py`.
