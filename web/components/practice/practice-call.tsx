@@ -31,8 +31,6 @@ type Props = {
   others?: React.ReactNode;
   /** After a call: what to do now, with the one main button. */
   next: React.ReactNode;
-  /** They have seen how a call goes. */
-  onSeen?: () => void;
 };
 
 /** The pictures leave room for the words on a phone, and more of it on a short one. */
@@ -89,7 +87,7 @@ function recapOf(lines: Lines): Recap {
  * A made-up call from the first ring to its end, which anyone can go through alone. It says what the
  * real one does, but nobody is called, and nothing leaves the browser or is kept.
  */
-export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, full, others, next, onSeen }: Props) {
+export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, full, others, next }: Props) {
   const words = useWords();
   const { practice: p, ring: r } = words;
   const reads = useScreenLanguage();
@@ -124,10 +122,6 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, full,
     if (calling) window.scrollTo(0, document.documentElement.scrollHeight);
     else if (over) window.scrollTo(0, 0);
   }, [state, calling, over]);
-
-  useEffect(() => {
-    if (over) onSeen?.();
-  }, [over]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each call
 
   const { them, you } = CALL_LANGUAGE[reads];
   const lines = linesIn(language);

@@ -62,7 +62,6 @@ export const STEPS = [
   "hours",
   "voice",
   "people",
-  "practice",
   "ready",
 ] as const;
 export type Step = (typeof STEPS)[number];
@@ -70,7 +69,8 @@ export type Step = (typeof STEPS)[number];
 export type SpeaksAs = "man" | "woman" | null;
 
 export type Me = {
-  setup_step: Step | "done";
+  /** `practice` is in older spaces only: they were to try a call after all the rest. */
+  setup_step: Step | "practice" | "done";
   /** Their space ends by itself, unless they sign in. */
   is_visitor: boolean;
   signed_in: boolean;

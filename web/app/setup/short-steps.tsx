@@ -5,12 +5,10 @@ import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { KeepSpace } from "@/components/keep-space";
 import { OwnHours } from "@/components/own-hours";
-import { MoreWays } from "@/components/practice/more-ways";
-import { PracticeCall } from "@/components/practice/practice-call";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
 import { AgreeToTerms } from "@/components/agree-to-terms";
-import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
+import { heading, hint, primary, title } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
 
 /** Shown before anything is typed, so nobody finds out afterwards. */
@@ -52,7 +50,7 @@ export function Kept({ me, next }: StepProps) {
   );
 }
 
-/** A blocked microphone breaks the recording and the practice call, so find out here. */
+/** A blocked microphone breaks the recording and every live call, so find out here. */
 export function Sound({ next }: StepProps) {
   const words = useWords();
   const t = words.setupSound;
@@ -85,32 +83,6 @@ export function Hours({ next }: StepProps) {
         <p className="text-xl">{words.account.hoursAbout}</p>
       </Fold>
     </div>
-  );
-}
-
-/** The recorded one, so that nobody needs a microphone or a free line to see how a call goes. */
-export function Practice({ me, next }: StepProps) {
-  const words = useWords();
-  return (
-    <PracticeCall
-      offered={me.call_languages}
-      next={
-        <button type="button" onClick={next} className={primary}>
-          {words.next}
-        </button>
-      }
-      others={
-        <MoreWays
-          me={me}
-          live={(text) => <Link href="/ring?setup=1&way=live" className={secondary}>{text}</Link>}
-          both={(text) => (
-            <Link href="/ring?setup=1&way=both" className={`${quiet} flex items-center justify-center`}>
-              {text}
-            </Link>
-          )}
-        />
-      }
-    />
   );
 }
 

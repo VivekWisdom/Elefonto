@@ -12,11 +12,11 @@ const web = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, web), "utf8").replace(/\s+/g, " ");
 const { TryIt } = (await import("../../components/try-it.tsx")) as { TryIt: unknown };
 
-type Reply = () => Promise<Response>;
-async function opened(reply: Reply, path = "/") {
+type Reply = (path?: unknown, init?: RequestInit) => Promise<Response>;
+async function opened(reply: Reply, path = "/", props = { to: "/", main: false }) {
   const before = [globalThis.fetch, globalThis.window] as const;
-  Object.assign(globalThis, { fetch: reply, window: { location: { hash: "" } } });
-  const page = await screen(TryIt, { to: "/" }, en, path);
+  Object.assign(globalThis, { fetch: reply, window: { location: { hash: "", assign: () => null } } });
+  const page = await screen(TryIt, props, en, path);
   await page.press(en.welcome.open);
   await new Promise((done) => setTimeout(done, 10));
   Object.assign(globalThis, { fetch: before[0], window: before[1] });
@@ -62,6 +62,19 @@ test("the recorded call is the main button wherever a stranger can open a space,
     assert.ok(after && !after.includes("<TryMammi"), page);
   }
   assert.match(read("app/try/try-screen.tsx"), /<TryIt to="\/" main \/>/); // after the call
+});
+
+test("whoever opens a space after the call isn't shown it again", async () => {
+  for (const main of [true, false]) {
+    const sent: string[] = [];
+    const reply = async (path?: unknown, init?: RequestInit) => {
+      sent.push(`${init?.method} ${path} ${init?.body ?? ""}`.trim());
+      return new Response(null, { status: 204 });
+    };
+    await opened(reply, "/try", { to: "/", main });
+    const later = 'PUT /api/me/setup {"step":"kept"}';
+    assert.deepEqual(sent, main ? ["POST /api/visit", later] : ["POST /api/visit"]);
+  }
 });
 
 test("each refusal of a call is known, and an unknown one counts as busy", () => {

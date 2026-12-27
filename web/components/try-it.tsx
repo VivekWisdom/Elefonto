@@ -52,6 +52,8 @@ export function TryIt({
       await ownApi("/api/visit", { method: "POST" });
       const language = remembered();
       if (language !== "en") await ownApi("/api/me", { method: "PATCH", json: { language } });
+      // Setup begins with that call, so it goes on after it.
+      if (main) await ownApi("/api/me/setup", { method: "PUT", json: { step: "kept" } }).catch(() => null);
       enter(to);
     } catch (reason) {
       const why = whyFull(reason);

@@ -748,15 +748,10 @@ export const en = {
     go: "Go to Today",
   },
   how: {
-    part: (at: number, of: number) => `${at} of ${of}`,
     link: "You send them a call link",
     linkText:
       "Their phone doesn’t ring by itself. They tap your link, with nothing to install. An AI speaks first, in a copy of your voice if you record one, and always says it’s an AI.",
-    talk: "If you’re both free, you talk",
     talkText: "You get 25 seconds to join. Once you do, the AI leaves the call.",
-    ai: `If you’re busy, ${app.name} keeps them company`,
-    aiText:
-      "It’s an AI with its own voice. Afterwards you get a recap: how they seem, what they shared, and what to ask when you call.",
   },
 
   calendar: {

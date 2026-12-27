@@ -272,7 +272,7 @@ export function RingScreen({
   const practised = inSetup && ended && wasACall(status.outcome);
   useEffect(() => {
     if (!practised) return;
-    api("/api/me/setup", { method: "PUT", json: { step: "ready" } }).catch(() => null);
+    api("/api/me/setup", { method: "PUT", json: { step: "kept" } }).catch(() => null);
   }, [practised]);
 
   const ringing = Boolean(call?.rings) && !sent && !rangOut;
