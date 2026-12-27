@@ -7,6 +7,14 @@ export type { PageWords };
 const FILES: Partial<Record<Language, () => Promise<PageWords>>> = {
   hi: () => import("./hi.ts").then((file) => file.hi),
   bn: () => import("./bn.ts").then((file) => file.bn),
+  ta: () => import("./ta.ts").then((file) => file.ta),
+  te: () => import("./te.ts").then((file) => file.te),
+  kn: () => import("./kn.ts").then((file) => file.kn),
+  ml: () => import("./ml.ts").then((file) => file.ml),
+  mr: () => import("./mr.ts").then((file) => file.mr),
+  gu: () => import("./gu.ts").then((file) => file.gu),
+  pa: () => import("./pa.ts").then((file) => file.pa),
+  od: () => import("./od.ts").then((file) => file.od),
 };
 
 const loaded: Partial<Record<Language, PageWords>> = { en };

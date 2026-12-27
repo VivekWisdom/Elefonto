@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { htmlLang, isLanguage, type Language, LANGUAGES } from "@/lib/languages";
-import { fromBrowser, SUGGEST, WAIT_MS } from "@/lib/offer";
+import { fromBrowser, SETTLE_MS, SUGGEST, WAIT_MS } from "@/lib/offer";
 import { en } from "@/lib/words/en";
 import { hasChosen, remember, useHasChosen } from "../screens";
 import { switchTo } from "./in-language";
@@ -25,10 +25,15 @@ async function find(signal: AbortSignal): Promise<Language | undefined> {
 const button =
   "flex min-h-12 items-center justify-center gap-1.5 rounded-full px-4 text-lg font-semibold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
+function ignore(event: Event) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 /**
  * Asks someone new, once, whether they'd like the page in the language that probably suits them. It
- * never changes the page by itself. It comes only while the page is untouched at its top, so that it
- * moves nothing under a finger: whoever is already reading has the button above it.
+ * never changes the page by itself. It comes only while the page is untouched at its top: whoever
+ * is already reading has the button above it.
  */
 export function Offer() {
   const [offered, setOffered] = useState<Language | null>(null);
@@ -46,7 +51,11 @@ export function Offer() {
     }
     find(signal)
       .then((language) => {
-        if (language && !signal.aborted && !hasChosen()) setOffered(language);
+        if (!language || signal.aborted || hasChosen()) return;
+        setOffered(language);
+        // A finger may be on its way to what has just moved down, so its press must do nothing.
+        const press = { capture: true, signal: AbortSignal.timeout(SETTLE_MS) };
+        window.addEventListener("click", ignore, press);
       })
       .catch(() => {}) // no answer, no offer
       .finally(() => {

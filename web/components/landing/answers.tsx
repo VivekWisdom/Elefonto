@@ -34,7 +34,7 @@ function Phone() {
           </span>
         </span>
       </div>
-      <div className="slide-in on-paper absolute bottom-24 left-2 flex w-max items-center gap-3 rounded-3xl p-3 pr-6 text-left text-lg shadow-xl md:bottom-28 md:left-4 md:text-xl">
+      <div className="slide-in on-paper absolute bottom-24 left-2 flex w-max max-w-[calc(100%-1rem)] items-center gap-3 rounded-3xl p-3 pr-6 text-left text-lg shadow-xl md:bottom-28 md:left-4 md:text-xl">
         <svg viewBox="0 0 100 100" className="size-12 shrink-0 rounded-xl bg-accent">
           <Elephant at={still("calm")} receiver="#fdf8f1" ground="#1f6b4f" />
         </svg>
@@ -59,7 +59,7 @@ export function Answers() {
     <section className="on-green">
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 pt-10 pb-16 md:grid-cols-2 md:gap-6 md:px-12 md:pt-14 md:pb-24">
         <div>
-          <h2 className="text-4xl leading-[1.05] font-semibold tracking-tight text-balance md:text-6xl">
+          <h2 className="text-4xl leading-[1.05] [&:not(:lang(en))]:leading-[1.15] font-semibold tracking-tight text-balance md:text-6xl">
             {line.title}
           </h2>
           <p className="mt-5 text-xl md:text-2xl">{line.what}</p>

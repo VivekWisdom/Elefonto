@@ -8,6 +8,9 @@ import { ALL_LANGUAGES, htmlLang, type Language } from "./languages.ts";
 /** How long it may take to find out. After that nothing is offered. */
 export const WAIT_MS = 2000;
 
+/** For how long after it appears a press does nothing: it was meant for what stood there before. */
+export const SETTLE_MS = 500;
+
 /** The address that answers with a language for the state someone is in, or with nothing. */
 export const SUGGEST = "/suggest-language";
 

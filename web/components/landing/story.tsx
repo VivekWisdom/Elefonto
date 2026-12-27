@@ -14,7 +14,7 @@ const watchMotion = (changed: () => void) => {
 };
 
 const title = "text-xl font-semibold md:text-2xl";
-const words = "font-display text-[min(2.6rem,11.5vw,5.6svh)] leading-[1.05] font-semibold tracking-tight text-balance md:text-[min(4.5rem,9svh)]";
+const words = "font-display text-[calc(var(--fit,1)*min(2.6rem,11.5vw,5.6svh))] leading-[1.05] [&:not(:lang(en))]:leading-[1.15] font-semibold tracking-tight text-balance md:text-[calc(var(--fit,1)*min(4.5rem,9svh))]";
 const sizes =
   "[--floor:2.5rem] [--home:min(47vw,22rem,36svh)] [--out:calc(0.06*var(--home))] md:[--floor:3.5rem] md:[--out:0px]";
 /** How far to scroll for each scene, and to stay with the last one, in hundredths of the screen. */

@@ -27,7 +27,7 @@ export function Menu({ inside }: { inside?: boolean }) {
   return (
     <nav aria-label={t.menu.label} className="flex shrink-0 items-center gap-1.5 md:gap-3">
       <a
-        href="#how-it-works"
+        href="/guide"
         className={`${item} justify-center max-md:min-w-12 focus-visible:outline-4 focus-visible:outline-foreground`}
       >
         <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-none stroke-current stroke-2 md:hidden">

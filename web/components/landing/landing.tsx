@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
 import { OpeningWordmark } from "@/components/logo/opening-wordmark";
 import { GoogleSignIn } from "@/components/keep-space";
 import { useWords } from "@/components/screens";
@@ -41,6 +42,17 @@ function PoweredBy() {
       <Image src="/sarvam-wordmark.svg" alt="Sarvam AI" width={202} height={32} unoptimized className="h-4 w-auto" />
     </a>
   );
+}
+
+/** In some languages it is a question and an answer. A line then ends after the question, if at all. */
+function Tagline() {
+  const { t } = usePage();
+  return t.tagline.split(/(?<=\?) /).map((part, at) => (
+    <Fragment key={at}>
+      {at > 0 && " "}
+      <span className="inline-block">{part}</span>
+    </Fragment>
+  ));
 }
 
 function Way({ inside }: { inside?: boolean }) {
@@ -85,8 +97,8 @@ function Page({ inside }: { inside?: boolean }) {
               you="text-foreground"
               them={tan}
             >
-              <h1 tabIndex={-1} className="absolute inset-x-0 top-12 mx-auto max-w-[8ch] text-center text-[min(3.4rem,13vw)] leading-[0.98] font-semibold tracking-tight focus:outline-none md:top-20 md:max-w-[10ch] md:text-[4.25rem] lg:text-[7.25rem]">
-                {t.tagline}
+              <h1 tabIndex={-1} className="absolute inset-x-0 top-12 mx-auto max-w-[8ch] text-center text-[calc(var(--fit,1)*min(3.4rem,13vw))] leading-[0.98] [&:not(:lang(en))]:leading-[1.15] font-semibold tracking-tight focus:outline-none md:top-20 md:max-w-[10ch] md:text-[calc(var(--fit,1)*4.25rem)] lg:text-[calc(var(--fit,1)*7.25rem)] [&:not(:lang(en))]:max-w-[13.5rem] md:[&:not(:lang(en))]:max-w-[26rem] lg:[&:not(:lang(en))]:max-w-[44rem]">
+                <Tagline />
               </h1>
             </Hello>
           </div>
@@ -138,7 +150,7 @@ function Page({ inside }: { inside?: boolean }) {
       <Promises />
 
       <section className={`${wide} py-16 md:py-24`}>
-        <h2 className="text-4xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">
+        <h2 className="text-4xl leading-tight font-semibold tracking-tight text-balance md:text-5xl [&:is(:lang(ta),:lang(ml))]:max-md:text-3xl">
           {sarvam.title}
         </h2>
         <ul className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
@@ -147,12 +159,12 @@ function Page({ inside }: { inside?: boolean }) {
               <h3 lang="en" className="text-xl leading-tight font-semibold">
                 {name}
               </h3>
-              <p className="text-lg leading-snug opacity-80">{sarvam[job]}</p>
+              <p className="text-lg leading-snug opacity-80 [&:is(:lang(ta),:lang(ml))]:max-md:text-base">{sarvam[job]}</p>
             </li>
           ))}
           <li className={`${tile} bg-accent text-white`}>
             <h3 className="text-xl leading-tight font-semibold">{sarvam.ourCode[0]}</h3>
-            <p className="text-lg leading-snug opacity-80">{sarvam.ourCode[1]}</p>
+            <p className="text-lg leading-snug opacity-80 [&:is(:lang(ta),:lang(ml))]:max-md:text-base">{sarvam.ourCode[1]}</p>
           </li>
         </ul>
       </section>
@@ -164,8 +176,8 @@ function Page({ inside }: { inside?: boolean }) {
             you="text-foreground"
             them={tan}
           >
-            <h2 className="absolute inset-x-0 top-16 text-center text-[min(3.1rem,13vw)] leading-none font-semibold tracking-tight text-balance md:top-24 md:text-[5.5rem]">
-              {t.tagline}
+            <h2 className="absolute inset-x-0 top-16 text-center text-[calc(var(--fit,1)*min(3.1rem,13vw))] leading-none [&:not(:lang(en))]:leading-[1.15] font-semibold tracking-tight text-balance md:top-24 md:text-[calc(var(--fit,1)*5.5rem)]">
+              <Tagline />
             </h2>
           </Held>
         </div>

@@ -74,9 +74,7 @@ test("the language is chosen once, at the top, and how it works follows it", () 
   assert.match(how, /<TryACall key=\{language\} theirs=\{language\} \/>/);
   assert.match(how, /language === "en" \? "hi" : language/);
   assert.match(file("both.tsx"), /second\[0\] !== first\[0\] &&/);
-  const menu = file("menu.tsx");
-  const to = /href="#([\w-]+)"/.exec(menu)![1];
-  assert.ok(how.includes(`id="${to}"`));
+  assert.match(file("menu.tsx"), /href="\/guide"/);
 });
 
 test("the phone line is told as it is, and nobody is invited to ring", () => {

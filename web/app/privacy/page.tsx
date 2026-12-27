@@ -102,8 +102,8 @@ const KEPT: [string, string][] = [
     "Your words, the version of the app, your language and when you sent it. The maker reads it without your name or email address. It goes when you delete everything.",
   ],
   [
-    "One note in your browser, if you choose a language other than English",
-    "It says which language to show the screens in next time. It stays after your space closes, until you choose English, delete everything or clear your browser’s data for this site.",
+    "Two notes in your browser about your language",
+    "One says which language to show the screens in next time, if that isn’t English. It stays after your space closes, until you choose English, delete everything or clear your browser’s data for this site. The other says only that a language was chosen here, so that we don’t suggest one again. It stays until you clear that data.",
   ],
 ];
 
@@ -114,6 +114,7 @@ const NEVER: string[] = [
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
+  "Where you are. If you are new here and your browser asks for none of our Indian languages, the state that your internet address points to is used once, to suggest a language. It isn’t kept or logged.",
   "Memory cards. The picture is made in your browser, and only you can send it.",
   "Photos of letters. They go to Sarvam to be read, and the app saves only the text you approve. It refuses a page that looks medical, or like a bank or identity paper.",
 ];
