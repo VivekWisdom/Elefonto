@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import app from "../../../app.config.json";
 import { htmlLang } from "@/lib/languages";
 import { useChosenLanguage } from "../screens";
+import { usePage } from "./in-language";
 import { Held } from "./string-phone";
 import { HELLOS } from "./words";
 
@@ -16,6 +16,7 @@ export function Hello({ children, ...held }: React.ComponentProps<typeof Held>) 
   const [pressed, setPressed] = useState(0);
   const [lang, word] = HELLOS[said % HELLOS.length];
   const chosen = useChosenLanguage();
+  const { t } = usePage();
   const [heard, setHeard] = useState(chosen);
 
   if (chosen !== heard) {
@@ -38,13 +39,13 @@ export function Hello({ children, ...held }: React.ComponentProps<typeof Held>) 
           key={said}
           lang={lang}
           aria-hidden
-          className="pop on-paper absolute right-[57%] bottom-5 origin-bottom-right rounded-3xl rounded-br-none px-4 py-2 text-xl font-semibold whitespace-nowrap md:right-[55%] md:bottom-14 md:px-6 md:py-3 md:text-3xl"
+          className="pop on-paper absolute right-[57%] bottom-5 origin-bottom-right rounded-3xl rounded-br-none px-4 py-2 text-xl font-semibold whitespace-nowrap max-md:[&:lang(ml)]:px-3 max-md:[&:lang(ml)]:text-lg md:right-[55%] md:bottom-14 md:px-6 md:py-3 md:text-3xl"
         >
           {word}
         </span>
         <button
           type="button"
-          aria-label={`Say hello to ${app.name}`}
+          aria-label={t.top.hello}
           onClick={() => {
             setPressed(pressed + 1);
             setSaid(said + 1);
