@@ -14,6 +14,8 @@ export function NewPerson() {
   const t = useWords();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
+  /** People from the contacts are saved, and can be invited now. */
+  const [added, setAdded] = useState(false);
 
   async function add(values: Record<string, unknown>) {
     setBusy(true);
@@ -32,11 +34,12 @@ export function NewPerson() {
     <>
       <h1 className={title}>{t.addSomeone}</h1>
       <FromContacts
-        onAdded={(people) =>
+        onAdded={() => setAdded(true)}
+        onDone={(people) =>
           router.push(people.length === 1 ? `/people/${people[0].id}` : "/people")
         }
       />
-      <PersonForm busy={busy} submit={t.addThem} onSubmit={add} />
+      {!added && <PersonForm busy={busy} submit={t.addThem} onSubmit={add} />}
       {failed !== null && (
         <p role="alert" className="text-xl text-danger">
           {explain(failed, t.nameDidntSave, t)}

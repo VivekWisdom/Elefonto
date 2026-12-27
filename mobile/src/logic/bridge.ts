@@ -11,6 +11,7 @@ export type FromPage =
   | { type: "device"; token: string }
   | { type: "signed-out" }
   | { type: "pick-contacts" }
+  | { type: "version" }
   | { type: "share"; text: string }
   /** Not from the website: the answer to `pkceScript`. */
   | { type: "pkce"; verifier: string; challenge: string };
@@ -20,7 +21,9 @@ export type Person = { name: string; phone: string };
 export type ToPage =
   | { type: "push-token"; platform: "android" | "ios"; token: string }
   | { type: "signed-in"; code: string; verifier: string }
-  | { type: "contacts"; people: Person[] };
+  | { type: "contacts"; people: Person[] }
+  /** Only when asked. A website that doesn't know it never asks. */
+  | { type: "version"; version: string };
 
 const MOST = 8000; // no honest message is longer
 const TOKEN = /^[\x21-\x7e]{1,512}$/;
@@ -58,6 +61,7 @@ export function fromPage(data: string, url: string, site: string): FromPage | nu
       return typeof token === "string" && TOKEN.test(token) ? { type, token } : null;
     case "signed-out":
     case "pick-contacts":
+    case "version":
       return { type };
     case "share":
       return typeof text === "string" && text.trim() ? { type, text } : null;

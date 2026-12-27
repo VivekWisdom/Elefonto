@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { Marked } from "@/components/marked";
 import { useWords } from "@/components/screens";
+import { SpeaksOf } from "@/components/speaks-of";
 import { api, explain, loadSound } from "@/lib/api";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
@@ -15,6 +16,7 @@ export function Name({ me, reload, next }: StepProps) {
   const words = useWords();
   const t = words.setupName;
   const [name, setName] = useState(me.name);
+  const [speaksAs, setSpeaksAs] = useState(me.speaks_as);
   const [sound, setSound] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export function Name({ me, reload, next }: StepProps) {
     setBusy(true);
     setError(null);
     try {
-      await api("/api/me", { method: "PATCH", json: { name } });
+      await api("/api/me", { method: "PATCH", json: { name, speaks_as: speaksAs } });
     } catch {
       setBusy(false);
       return setError(words.yourNameDidntSave);
@@ -90,6 +92,7 @@ export function Name({ me, reload, next }: StepProps) {
         >
           {busy ? words.oneMoment : t.hear}
         </button>
+        {me.can_send_messages && <SpeaksOf value={speaksAs} onChange={setSpeaksAs} />}
         {error && (
           <p role="alert" className="text-xl text-danger">
             {error}

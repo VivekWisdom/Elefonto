@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { inPhoneApp, read, tellApp } from "./phone-app.ts";
+import { askVersion, inPhoneApp, read, tellApp } from "./phone-app.ts";
 
 const page = globalThis as { ReactNativeWebView?: { postMessage: (text: string) => void } };
 
@@ -47,4 +47,22 @@ test("contacts without a name are left out, and nothing else about them is kept"
       { name: "Ravi", phone: "" },
     ],
   });
+});
+
+test("the app says its version when asked, and an older one stays silent", () => {
+  const window = new EventTarget();
+  const sent: string[] = [];
+  const heard: string[] = [];
+  Object.assign(globalThis, { window });
+  askVersion((version) => heard.push(version)); // in a normal browser
+  page.ReactNativeWebView = { postMessage: (message) => sent.push(message) };
+  const stop = askVersion((version) => heard.push(version));
+  assert.deepEqual([sent, heard], [['{"type":"version"}'], []]);
+  const say = (version: unknown) =>
+    window.dispatchEvent(new CustomEvent("phone-app", { detail: { type: "version", version } }));
+  for (const wrong of [undefined, 4, "", "<b>", "1".repeat(21)]) say(wrong);
+  say("0.4.0");
+  stop();
+  say("0.5.0");
+  assert.deepEqual(heard, ["0.4.0"]);
 });

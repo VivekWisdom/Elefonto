@@ -7,11 +7,12 @@ import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { RecordStyle } from "@/components/record-style";
 import { remember, useWords } from "@/components/screens";
+import { SpeaksOf } from "@/components/speaks-of";
 import { api, explain, loadSound, useLoad } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
 import { leavePhoneApp } from "@/components/phone-app";
 import { stopHere } from "@/lib/notify";
-import { type Me, openingFor, type Person, type Style } from "@/lib/people";
+import { type Me, openingFor, type Person, type SpeaksAs, type Style } from "@/lib/people";
 import { field, heading, hint, label, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 
@@ -25,6 +26,8 @@ export function VoiceScreen() {
   const { data: people } = useLoad<Person[]>("/api/people");
   const [recording, setRecording] = useState<Style | null>(null);
   const [heard, setHeard] = useState<{ style: Style; url: string } | null>(null);
+  /** What they just chose, before our server has it. */
+  const [speaksAs, setSpeaksAs] = useState<SpeaksAs>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ reason: unknown; otherwise: Say } | null>(null);
 
@@ -53,6 +56,19 @@ export function VoiceScreen() {
       setHeard(null);
       reload();
     }, (t) => t.yourNameDidntSave);
+  }
+
+  function speakAs(speaks_as: SpeaksAs) {
+    setSpeaksAs(speaks_as);
+    void send(async () => {
+      try {
+        await api("/api/me", { method: "PATCH", json: { speaks_as } });
+      } catch (reason) {
+        setSpeaksAs(undefined); // it must not look saved
+        throw reason;
+      }
+      reload();
+    }, (t) => t.didntSave);
   }
 
   function hear(style: Style) {
@@ -95,6 +111,10 @@ export function VoiceScreen() {
           </button>
         </div>
       </form>
+
+      {me.can_send_messages && (
+        <SpeaksOf value={speaksAs === undefined ? me.speaks_as : speaksAs} onChange={speakAs} />
+      )}
 
       {error && (
         <p role="alert" className="text-xl text-danger">

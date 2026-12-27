@@ -16,6 +16,7 @@ function setUp() {
   const bridge = webApp({
     site: SITE,
     platform: "android",
+    version: "0.4.0",
     account: {
       read: async () => kept.account,
       write: async (next) => void (kept.account = next),
@@ -94,6 +95,14 @@ test("only a signed-in page is given the push token, and its device token is kep
   bridge.newPushToken("after");
   await settle();
   assert.equal(told().length, 2);
+});
+
+test("the page hears the app's version only when it asks", async () => {
+  const { page, told } = setUp();
+  await page(ready(false)); // all that an older website says
+  assert.deepEqual(told(), []);
+  await page({ type: "version" });
+  assert.deepEqual(told(), [{ type: "version", version: "0.4.0" }]);
 });
 
 test("contacts and sharing", async () => {

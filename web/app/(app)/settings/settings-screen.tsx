@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { About } from "@/components/about";
 import { Chevron } from "@/components/chevron";
 import { Fold } from "@/components/fold";
 import { KeepSpace } from "@/components/keep-space";
@@ -68,6 +69,8 @@ export function SettingsScreen() {
           </Link>
         </p>
       </Fold>
+
+      <About />
     </>
   );
 }
