@@ -3,7 +3,7 @@
   "phoneId": "missucall",
   "name": "Elefonto",
   "site": "https://www.elefonto.com",
-  "android": "",
+  "android": "https://expo.dev/artifacts/eas/sBcW62XHnnzQbVWvG_YeM8jy_MnkffNdazvrq2NM2sw.apk",
   "contact": "hello@elefonto.com",
   "tagline": "Call the ones you miss.",
   "hook": "Voices You Love",
