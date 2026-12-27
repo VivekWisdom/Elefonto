@@ -62,3 +62,19 @@ alter table public.feedback enable row level security;
 revoke all on public.line_calls, public.asks, public.feedback from anon, authenticated;
 grant select, insert, update, delete on public.line_calls, public.asks, public.feedback
   to service_role;
+
+-- The owner names an account by its email. As a function, because the email then goes in the body
+-- of the request and never in its address, which ends up in logs. False: nobody has signed in with it.
+create function public.set_phone_access(wanted text, allowed boolean)
+returns boolean
+language plpgsql
+set search_path = ''
+as $$
+begin
+  update public.users set phone_access = allowed
+  where lower(email) = lower(wanted) and auth_user_id is not null;
+  return found;
+end;
+$$;
+revoke execute on function public.set_phone_access(text, boolean) from public, anon, authenticated;
+grant execute on function public.set_phone_access(text, boolean) to service_role;
