@@ -28,7 +28,7 @@ const tan = "text-[#e0ab74]"; // the same cup on green, where the brown would si
 const tile = "flex flex-col gap-1 rounded-2xl p-4 md:p-5";
 
 /** Turn it off when a screen or a rule in the film changes, until it is made again. */
-const SHOW_FILM = true;
+const SHOW_FILM = false;
 
 /** In some languages it is a question and an answer. A line then ends after the question, if at all. */
 function Tagline() {
