@@ -71,7 +71,8 @@ export function Landing({ inside }: { inside?: boolean }) {
         </div>
         <section className="mx-auto flex max-w-3xl flex-col items-center px-6 pt-8 pb-16 text-center md:pt-10 md:pb-24">
           <p className="text-xl text-balance md:text-2xl">
-            Send a call link. An AI says hello for you, and leaves when you join.
+            Send a call link. An AI says hello, in a copy of your voice if you like, and leaves when
+            you join. Busy? It chats with them and sends you a summary.
           </p>
           <div className="mt-7 flex w-full max-w-md flex-col gap-4">
             <Way inside={inside} />

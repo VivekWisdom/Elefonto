@@ -23,8 +23,9 @@ export function TryACall({ theirs }: { theirs: Language }) {
   const [hers, yours] = [EXAMPLES[theirs], EXAMPLES.en];
   const hasSound = theirs === "hi";
   const audio = useRef<HTMLAudioElement>(null);
-  const result = useRef<HTMLHeadingElement>(null);
+  const result = useRef<HTMLElement>(null);
   const drawing = useRef<HTMLDivElement>(null);
+  const moved = useRef(false); // not before the first press, or the page would jump here by itself
   const [scene, setScene] = useState<Scene>("sent");
   const [playing, setPlaying] = useState(false);
   const [line, setLine] = useState(0);
@@ -38,7 +39,7 @@ export function TryACall({ theirs }: { theirs: Language }) {
 
   // The button that was pressed is gone, so whoever uses a keyboard goes on from the new heading.
   useEffect(() => {
-    if (scene === "sent") return;
+    if (!moved.current) return;
     result.current?.focus({ preventScroll: true });
     // The string is what changes, and on a phone the buttons are a long way below it.
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -46,6 +47,7 @@ export function TryACall({ theirs }: { theirs: Language }) {
   }, [scene]);
 
   function answer() {
+    moved.current = true;
     setScene("answered");
     setSilent(false);
     setLine(0);
@@ -97,10 +99,12 @@ export function TryACall({ theirs }: { theirs: Language }) {
       </div>
       {scene === "joined" && <Petals className="absolute inset-x-0 top-40 bottom-0" third="#fdf8f1" />}
 
-      <div className="flex min-h-96 flex-1 flex-col items-center justify-center gap-5 px-5 pt-6 text-center md:px-10">
+      <div className="flex min-h-96 flex-1 flex-col items-center justify-center gap-4 px-5 pt-4 text-center md:px-10">
         {scene === "sent" && (
           <>
-            <p className="text-xl">You sent her a link. She sees:</p>
+            <p ref={(p) => void (result.current = p)} tabIndex={-1} className="text-xl text-balance focus:outline-none">
+              You’re Rohan. You sent Mammi a link. She sees:
+            </p>
             <div className="on-paper flex w-full max-w-sm flex-col gap-4 rounded-3xl p-5">
               <p>
                 <Both first={[theirs, hers.ready]} second={["en", yours.ready]} />
@@ -117,15 +121,16 @@ export function TryACall({ theirs }: { theirs: Language }) {
                 </span>
               </button>
             </div>
+            <p className="text-lg opacity-85">{hasSound ? "With sound. " : ""}Nobody is really called.</p>
           </>
         )}
 
         {scene === "answered" && (
           <>
-            <h4 ref={result} tabIndex={-1} className="sr-only">
+            <h4 ref={(h) => void (result.current = h)} tabIndex={-1} className="sr-only">
               Mammi hears
             </h4>
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2 md:gap-3">
               {hers.opening.map((said, at) => (
                 <p
                   key={said}
@@ -137,7 +142,7 @@ export function TryACall({ theirs }: { theirs: Language }) {
               ))}
             </div>
             {silent && <p role="alert">The sound didn’t play, but these are the words.</p>}
-            <p className="mt-2 text-2xl font-semibold text-balance">Mammi is free. Are you?</p>
+            <p className="text-2xl font-semibold text-balance">Mammi is free. Are you?</p>
             <div className="flex flex-wrap justify-center gap-4">
               <button type="button" onClick={() => choose("joined")} className={main}>
                 Yes!
@@ -151,7 +156,7 @@ export function TryACall({ theirs }: { theirs: Language }) {
 
         {scene === "joined" && (
           <>
-            <h4 ref={result} tabIndex={-1} className={title}>
+            <h4 ref={(h) => void (result.current = h)} tabIndex={-1} className={title}>
               It’s just the two of you.
             </h4>
             <p className="on-paper rounded-3xl px-5 py-3">
@@ -163,7 +168,7 @@ export function TryACall({ theirs }: { theirs: Language }) {
 
         {scene === "busy" && (
           <>
-            <h4 ref={result} tabIndex={-1} className={title}>
+            <h4 ref={(h) => void (result.current = h)} tabIndex={-1} className={title}>
               {app.name} keeps Mammi company.
             </h4>
             <p className="text-xl text-balance">It chats, as an AI and never as you. Then you get a recap:</p>

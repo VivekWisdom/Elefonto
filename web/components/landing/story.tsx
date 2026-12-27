@@ -14,7 +14,7 @@ const watchMotion = (changed: () => void) => {
 };
 
 const title = "text-xl font-semibold md:text-2xl";
-const words = "font-display text-[min(2.6rem,11.5vw)] leading-[1.05] font-semibold tracking-tight text-balance md:text-7xl";
+const words = "font-display text-[min(2.6rem,11.5vw,5.6svh)] leading-[1.05] font-semibold tracking-tight text-balance md:text-[min(4.5rem,9svh)]";
 const sizes =
   "[--floor:2.5rem] [--home:min(47vw,22rem,36svh)] [--out:calc(0.06*var(--home))] md:[--floor:3.5rem] md:[--out:0px]";
 /** How far to scroll for each scene, and to stay with the last one, in hundredths of the screen. */
@@ -82,16 +82,16 @@ function Moving() {
   }, []);
 
   return (
-    <div ref={track} style={{ height: `${100 + (SCENES - 1) * EACH + LAST}svh` }}>
+    <div ref={track} className="story-track" style={{ height: `${100 + (SCENES - 1) * EACH + LAST}svh` }}>
       <div
         ref={stage}
         data-part="stage"
         style={draw(0).stage.style as React.CSSProperties}
-        className={`story ${sizes} sticky top-0 h-svh min-h-140 overflow-clip text-foreground`}
+        className={`story story-moving ${sizes} sticky top-0 h-svh overflow-clip text-foreground`}
       >
         <StoryPicture p={0} hello={HELLO_MAMMI} news={NEWS} />
         {scene === TOGETHER && <Petals className="absolute inset-0" third="#d9573f" />}
-        <div className="relative px-6 pt-5 text-center md:pt-8">
+        <div className="story-words relative px-6 pt-5 text-center md:pt-8">
           <h2 className={title}>A week you may know</h2>
           <Days today={dayOf(scene)} />
           <ol className="relative mx-auto mt-6 max-w-80 md:mt-10 md:max-w-xl">
@@ -114,7 +114,7 @@ function Moving() {
   );
 }
 
-/** For people who asked for less motion: the same week as pictures that stand still. */
+/** For less motion, and for a browser without JavaScript: the same week as pictures that stand still. */
 function Still() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-16 md:px-12">
@@ -140,5 +140,13 @@ function Still() {
 /** A family's week in which the call never happens, until it does. The largest part of the page. */
 export function Story() {
   const less = useSyncExternalStore(watchMotion, () => matchMedia(LESS).matches, () => false);
-  return <section>{less ? <Still /> : <Moving />}</section>;
+  return (
+    <section>
+      {less ? <Still /> : <Moving />}
+      <noscript>
+        <style>{".story-track{display:none}"}</style>
+        <Still />
+      </noscript>
+    </section>
+  );
 }

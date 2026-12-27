@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DAYS, WEEK } from "../components/landing/words.ts";
-import { apply, at, draw, HELLO, INK, LIFT, LINK, SCENES, showing, SKY, string, TOGETHER } from "./story-motion.ts";
+import { apply, at, draw, HELLO, LIFT, LINK, SCENES, showing, string, TOGETHER } from "./story-motion.ts";
 
 const steps = Array.from({ length: (SCENES - 1) * 50 + 1 }, (_, i) => i / 50);
 const numbers = (text: unknown) => String(text).match(/-?[\d.]+/g)!.map(Number);
@@ -41,7 +41,14 @@ test("two lines never show at once, and each shows fully in its own scene", () =
   WEEK.forEach((_, scene) => assert.equal(showing(scene, scene), 1));
 });
 
-test("every line can be read on its sky", () => {
+test("on the way from one line to the next, there is hardly a moment with neither", () => {
+  for (const p of steps) {
+    const clearest = Math.max(...WEEK.map((_, scene) => showing(scene, p)));
+    if (Math.abs((p % 1) - 0.5) > 0.05) assert.ok(clearest >= 0.5, `at ${p}`);
+  }
+});
+
+test("the writing can be read on the sky at every step, and best where a scene stands still", () => {
   const light = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((from) => {
       const c = parseInt(hex.slice(from, from + 2), 16) / 255;
@@ -49,10 +56,21 @@ test("every line can be read on its sky", () => {
     });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  SKY.forEach((sky, scene) => {
-    const [low, high] = [light(sky), light(INK[scene])].sort((a, b) => a - b);
-    assert.ok((high + 0.05) / (low + 0.05) >= 4.5, WEEK[scene][0]);
-  });
+  for (const p of steps) {
+    const { style } = draw(p).stage;
+    const [low, high] = [light(style["--sky"]), light(style["--foreground"])].sort((a, b) => a - b);
+    const still = Math.abs(p - Math.round(p)) <= 0.28;
+    // 3 is enough for large writing. Our two inks can't give more than 3.88 on a sky halfway between.
+    assert.ok((high + 0.05) / (low + 0.05) >= (still ? 4.5 : 3.8), `at ${p}`);
+  }
+});
+
+test("the moon never crosses the names of the days, which end a quarter of the way down", () => {
+  for (const p of steps) {
+    const { top, opacity } = draw(p).moon.style;
+    if (opacity > 0) assert.ok(parseFloat(top) >= 30, `at ${p}`);
+  }
+  assert.deepEqual([1, 2, 3].map((p) => draw(p).moon.style.opacity), [1, 1, 0]);
 });
 
 test("a picture has no broken numbers, and is put on the parts it names", () => {

@@ -48,7 +48,7 @@ export function HowItWorks({ inside }: { inside?: boolean }) {
           </div>
         </fieldset>
       </div>
-      <div className="mt-8 grid gap-4 md:mt-12 md:gap-6 lg:grid-cols-2">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-12 md:gap-6 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
         <TryACall key={theirs} theirs={theirs} />
         <Translated key={`${theirs} translated`} theirs={theirs} />
       </div>

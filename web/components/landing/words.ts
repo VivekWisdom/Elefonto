@@ -34,7 +34,7 @@ export const WEEK: [line: string, more?: string][] = [
   ["Groceries, dishes, one more email."],
   ["Where did this week go?"],
   ["You send Mammi a link."],
-  ["An AI says hello for you."],
+  ["An AI says hello for you.", "You’re Rohan."],
   ["“Beta! You called!”", "The AI has left. It’s just you two."],
 ];
 export const HELLO_MAMMI = "I’m Rohan’s AI assistant.";

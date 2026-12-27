@@ -36,6 +36,21 @@ function blend(a: string, b: string, k: number) {
   return `#${both.map((x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** How bright a colour is to the eye, from 0 to 1, as in WCAG. */
+function light(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((from) => {
+    const c = parseInt(hex.slice(from, from + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Dark or light writing, whichever is easier to read. Never a mix, which nobody could read. */
+function ink(sky: string) {
+  const [dark, cream] = ["#2b211b", "#fdf8f1"];
+  return (light(sky) + 0.05) ** 2 > (light(dark) + 0.05) * (light(cream) + 0.05) ? dark : cream;
+}
+
 function colour(values: readonly string[], p: number) {
   const [from, to, how] = between(p);
   return blend(values[from], values[to], how);
@@ -43,13 +58,12 @@ function colour(values: readonly string[], p: number) {
 
 /** One row for each thing that changes, and one value in it for each scene. */
 //                Mon        Tue        Wed        Thu        Fri        Sat        Sun: link  hello     together
-export const SKY = ["#ee9a4d", "#174b3a", "#0f2b23", "#4c625c", "#8f3a28", "#f2b134", "#f9dd9a", "#f9dd9a", "#fbe3a4"];
+const SKY = ["#ee9a4d", "#174b3a", "#0f2b23", "#4c625c", "#8f3a28", "#f2b134", "#f9dd9a", "#f9dd9a", "#fbe3a4"];
 const HORIZON = ["#f7cf86", "#2f7a5e", "#1b4a3b", "#8fa39b", "#ec9a50", "#fbe3a4", "#fdf8f1", "#fdf8f1", "#fdf8f1"];
-/** What is written on that sky. */
-export const INK = ["#2b211b", "#fdf8f1", "#fdf8f1", "#fdf8f1", "#fdf8f1", "#2b211b", "#2b211b", "#2b211b", "#2b211b"];
 const NIGHT = [0.15, 0.7, 1, 0.4, 0.45, 0, 0, 0, 0];
 const SUN = [44, 105, 105, 105, 62, 46, 40, 39, 38]; // how far down, in hundredths
-const MOON = [105, 40, 34, -20, -20, -20, -20, -20, -20];
+const MOON = [105, 40, 34, 34, 34, 34, 34, 34, 34];
+const MOONLIGHT = [1, 1, 1, 0, 0, 0, 0, 0, 0]; // the rain clouds cover it, so it never crosses the writing
 const RAIN = [0, 0, 0, 1, 0, 0, 0, 0, 0];
 const YOUR_LIGHT = [1, 1, 1, 1, 1, 1, 1, 1, 1];
 const HER_LIGHT = [1, 1, 0, 1, 1, 1, 1, 1, 1];
@@ -89,9 +103,12 @@ export function string(lift: number) {
   return `M${from}C${a} ${b} ${middle}C${c} ${d} ${to}`;
 }
 
+/** Words stay longer than the picture stands still, and change quickly halfway. */
+const READS = 0.42;
+
 /** How clearly a scene's words show: never two at once. */
 export function showing(scene: number, p: number) {
-  return round(1 - smooth((Math.abs(min(SCENES - 1, max(0, p)) - scene) - HOLDS) / (0.5 - HOLDS)));
+  return round(1 - smooth((Math.abs(min(SCENES - 1, max(0, p)) - scene) - READS) / (0.5 - READS)));
 }
 
 const mouth = (smile: number) => `M-5 ${round(-1.5 * smile)}Q0 ${round(5 * smile)} 5 ${round(-1.5 * smile)}`;
@@ -109,7 +126,7 @@ export function draw(p: number) {
       style: {
         "--sky": colour(SKY, p),
         "--horizon": colour(HORIZON, p),
-        "--foreground": colour(INK, p),
+        "--foreground": ink(colour(SKY, p)),
         // As on every green ground, the string swaps its colours in the dark, or it wouldn't show.
         "--thread": blend("#b8321f", "#f2b134", min(1, night * 1.6)),
         "--twist": blend("#f2b134", "#b8321f", min(1, night * 1.6)),
@@ -117,7 +134,7 @@ export function draw(p: number) {
       },
     },
     sun: { style: { top: `${round(at(SUN, p))}%` } },
-    moon: { style: { top: `${round(at(MOON, p))}%` } },
+    moon: { style: { top: `${round(at(MOON, p))}%`, opacity: round(at(MOONLIGHT, p)) } },
     stars: { style: { opacity: round(smooth((night - 0.45) / 0.5)) } },
     rain: { style: { opacity: round(at(RAIN, p)) } },
     dusk1: { set: { opacity: round(0.62 * night) } },
