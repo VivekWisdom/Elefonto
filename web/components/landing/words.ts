@@ -1,3 +1,4 @@
+import type { Language } from "../../lib/languages.ts";
 import { en } from "../../lib/words/en.ts";
 
 /** What the landing page says. Every promise here is held in code and has a test. */
@@ -20,8 +21,13 @@ export const HELLOS: [lang: string, word: string][] = [
   ["or", "ନମସ୍କାର!"],
 ];
 
-/** When each line of the Hindi opening in `examples.ts` starts in example-opening.mp3, in seconds. */
-export const STARTS = [0, 1.1, 3, 4.6];
+/**
+ * The openings in `examples.ts` that can be heard, and when each line starts in the file, in seconds.
+ */
+export const SOUNDS: Partial<Record<Language, { file: string; starts: number[] }>> = {
+  hi: { file: "/example-opening.mp3", starts: [0, 1.1, 3, 4.6] },
+  en: { file: "/example-opening-en.mp3", starts: [0, 1, 3.45, 5.63] },
+};
 
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 

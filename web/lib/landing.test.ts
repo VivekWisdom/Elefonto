@@ -64,6 +64,20 @@ test("the translation is labelled as an example, off until switched on, and for 
   assert.match(file("both.tsx"), /lang=\{htmlLang\(first\[0\]\)\}.*lang=\{htmlLang\(second\[0\]\)\}/);
 });
 
+test("the language is chosen once, at the top, and how it works follows it", () => {
+  assert.match(file("landing.tsx"), /<header .*<OpeningWordmark .*<Menu inside=\{inside\} \/> <\/header>/);
+  for (const name of ["landing.tsx", "how.tsx"]) assert.doesNotMatch(file(name), /LanguageChoice|type="radio"|<select/, name);
+  const how = file("how.tsx");
+  // All in English with English. Only a translated call needs a second language.
+  assert.match(how, /const chosen = useChosenLanguage\(\);/);
+  assert.match(how, /<TryACall key=\{chosen\} theirs=\{chosen\} \/>/);
+  assert.match(how, /chosen === "en" \? "hi" : chosen/);
+  assert.match(file("both.tsx"), /second\[0\] !== first\[0\] &&/);
+  const menu = file("menu.tsx");
+  const to = /href="#([\w-]+)"/.exec(menu)![1];
+  assert.ok(how.includes(`id="${to}"`));
+});
+
 test("the phone line is told as it is, and nobody is invited to ring", () => {
   const text = file("answers.tsx");
   for (const line of [

@@ -8,6 +8,9 @@
 
 **Built but not in use:** messages in your own voice, questions made from recaps, the alert and Join during a phone call, and the phone line for more accounts (M32) are switched off. The user tried the app on 26 and 27 December and was satisfied; which steps of the list in `mobile/README.md` were covered isn't written down.
 
+## 28 December
+- **A menu at the top of the landing page, not online yet:** the logo on the left, "Guide" and the language on the right. "How it works" has no language list of its own any more: it is all in English with English, and otherwise in the chosen language with the English below. The pretend call can now be heard in English too (stock voice). Seen in Chrome at 360×740 in 11 languages and at 1440×900. The rest of the page is still only in English (M34).
+
 ## 27 December
 - **The open milestones, finished as far as they can be without real phones. Online since that night.** Seen on the live site as a new visitor at 360×740: the landing page, setup, the main screens, and a practice call in which the AI joined after 5 seconds, spoke its opening and listened. That space was deleted afterwards.
   - **Phone line:** an alert when someone on the list is on the phone, a page that shows it, and Join. The shared number and the AI ringing ordinary phones are only for the owner and accounts that the owner names by email. Tested on made-up data; the lookup of accounts also on a real local database. Never tried: a real alert, Join and a transfer at Sarvam. If Sarvam's transcript includes the talk after a transfer, Join must stay off. What to do at Sarvam is in `voice-agents/join.md`, the tests on real phones in `docs/phone-line-tests.md`.

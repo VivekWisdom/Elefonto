@@ -8,7 +8,7 @@ import { Petals } from "../petals";
 import { Both } from "./both";
 import { EXAMPLES } from "./examples";
 import { Held } from "./string-phone";
-import { STARTS } from "./words";
+import { SOUNDS } from "./words";
 
 const focus =
   "focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground";
@@ -18,10 +18,11 @@ const title = "text-3xl leading-tight font-semibold tracking-tight text-balance 
 
 type Scene = "sent" | "answered" | "joined" | "busy";
 
-/** A pretend call to press through. Its only sound is the example opening in Hindi, when they answer. */
+/** A pretend call to press through. Its only sound is the example opening, when they answer, in Hindi or English. */
 export function TryACall({ theirs }: { theirs: Language }) {
   const [hers, yours] = [EXAMPLES[theirs], EXAMPLES.en];
-  const hasSound = theirs === "hi";
+  const sound = SOUNDS[theirs];
+  const starts = (sound ?? SOUNDS.hi!).starts; // in the other languages the lines come at half of these
   const audio = useRef<HTMLAudioElement>(null);
   const result = useRef<HTMLElement>(null);
   const drawing = useRef<HTMLDivElement>(null);
@@ -33,8 +34,8 @@ export function TryACall({ theirs }: { theirs: Language }) {
 
   // Next keeps this page alive after leaving it, so stop the sound then.
   useEffect(() => {
-    const sound = audio.current;
-    return () => sound?.pause();
+    const player = audio.current;
+    return () => player?.pause();
   }, []);
 
   // The button that was pressed is gone, so whoever uses a keyboard goes on from the new heading.
@@ -51,10 +52,10 @@ export function TryACall({ theirs }: { theirs: Language }) {
     setScene("answered");
     setSilent(false);
     setLine(0);
-    const sound = audio.current;
-    if (!sound || !hasSound) return;
-    sound.currentTime = 0;
-    sound.play().catch((error) => setSilent(error.name !== "AbortError"));
+    const player = audio.current;
+    if (!player || !sound) return;
+    player.currentTime = 0;
+    player.play().catch((error) => setSilent(error.name !== "AbortError"));
   }
 
   function choose(next: Scene) {
@@ -70,20 +71,20 @@ export function TryACall({ theirs }: { theirs: Language }) {
     >
       <audio
         ref={audio}
-        src="/example-opening.mp3"
+        src={sound?.file}
         preload="none"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
         onTimeUpdate={(event) => {
           const now = event.currentTarget.currentTime;
-          setLine(STARTS.findLastIndex((start) => now >= start));
+          setLine(starts.findLastIndex((start) => now >= start));
         }}
       />
       <header className="px-6 text-center">
         <h3 className="text-3xl leading-tight font-semibold tracking-tight md:text-4xl">Try a pretend call</h3>
         <p className="mt-2 text-lg opacity-85">
-          {hasSound ? "Made-up people, and a stock AI voice." : "Made-up people. The sound is only in Hindi."}
+          {sound ? "Made-up people, and a stock AI voice." : "Made-up people. The sound is only in Hindi and English."}
         </p>
       </header>
       <div ref={drawing} className="relative mt-5 scroll-mt-4 px-6 md:px-10">
@@ -116,12 +117,14 @@ export function TryACall({ theirs }: { theirs: Language }) {
                 <span lang={htmlLang(theirs)} className="leading-tight">
                   {hers.talk}
                 </span>
-                <span lang="en" className="text-lg leading-tight font-normal">
-                  {yours.talk}
-                </span>
+                {theirs !== "en" && (
+                  <span lang="en" className="text-lg leading-tight font-normal">
+                    {yours.talk}
+                  </span>
+                )}
               </button>
             </div>
-            <p className="text-lg opacity-85">{hasSound ? "With sound. " : ""}Nobody is really called.</p>
+            <p className="text-lg opacity-85">{sound ? "With sound. " : ""}Nobody is really called.</p>
           </>
         )}
 
@@ -134,8 +137,8 @@ export function TryACall({ theirs }: { theirs: Language }) {
               {hers.opening.map((said, at) => (
                 <p
                   key={said}
-                  style={hasSound ? undefined : { animationDelay: `${STARTS[at] / 2}s` }}
-                  className={`transition-opacity ${hasSound ? "" : "pop"} ${playing && at !== line ? "opacity-60" : ""}`}
+                  style={sound ? undefined : { animationDelay: `${starts[at] / 2}s` }}
+                  className={`transition-opacity ${sound ? "" : "pop"} ${playing && at !== line ? "opacity-60" : ""}`}
                 >
                   <Both first={[theirs, said]} second={["en", yours.opening[at]]} />
                 </p>

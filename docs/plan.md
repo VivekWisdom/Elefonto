@@ -769,7 +769,7 @@ Asked for on 27 December. Someone who doesn't read English should be able to dec
 
 **What the user sees**
 
-1. A language button at the top of the page, with each language in its own script. The same 11 as the app.
+1. A language button at the top of the page, with each language in its own script. The same 11 as the app. **Built on 28 December,** beside a "Guide" button that goes to "How it works" until M35's page is there. So far only "How it works" and the app follow the choice.
 2. The whole page changes at once: headings, the story, the promises, the limits and the buttons.
 3. The choice is remembered, and setup and the app open in it.
 4. A small banner offers the language that probably suits them. See below.

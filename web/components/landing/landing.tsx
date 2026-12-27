@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { OpeningWordmark } from "@/components/logo/opening-wordmark";
-import { LanguageChoice } from "@/components/screens";
 import { GoogleSignIn } from "@/components/keep-space";
 import { TryIt } from "@/components/try-it";
 import { hint, primary, quiet } from "@/lib/ui";
@@ -10,6 +9,7 @@ import { Answers } from "./answers";
 import { Hello } from "./hello";
 import { HowItWorks } from "./how";
 import { Joys } from "./joys";
+import { Menu } from "./menu";
 import { Promises } from "./promises";
 import { Story } from "./story";
 import { Held } from "./string-phone";
@@ -52,8 +52,9 @@ function Way({ inside }: { inside?: boolean }) {
 export function Landing({ inside }: { inside?: boolean }) {
   return (
     <main className="overflow-x-clip">
-      <header className="mx-auto max-w-7xl px-6 py-4 md:px-10 md:py-5">
-        <OpeningWordmark className="mx-auto h-15 md:h-21" />
+      <header className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 pt-3 pb-4 md:px-10 md:pt-4 md:pb-5">
+        <OpeningWordmark className="h-8 shrink-0 md:h-16" />
+        <Menu inside={inside} />
       </header>
       <div className="pull">
         <div className="on-green pt-6 md:pt-8">
@@ -76,11 +77,6 @@ export function Landing({ inside }: { inside?: boolean }) {
           </p>
           <div className="mt-7 flex w-full max-w-md flex-col gap-4">
             <Way inside={inside} />
-            {!inside && (
-              <div className="text-left">
-                <LanguageChoice withoutSpace />
-              </div>
-            )}
             {!inside && (
               <p className={hint}>A private space, kept with a cookie. Deleted after three days unless you sign in.</p>
             )}

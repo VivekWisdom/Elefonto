@@ -2,17 +2,27 @@
 
 import { useEffect, useState } from "react";
 import app from "../../../app.config.json";
+import { htmlLang } from "@/lib/languages";
+import { useChosenLanguage } from "../screens";
 import { Held } from "./string-phone";
 import { HELLOS } from "./words";
 
 /**
  * The top of the page. The elephant says hello once in every language, ends where it began, and says
- * another whenever it's pressed.
+ * another whenever it's pressed. A language chosen above it is the next one it says.
  */
 export function Hello({ children, ...held }: React.ComponentProps<typeof Held>) {
   const [said, setSaid] = useState(0);
   const [pressed, setPressed] = useState(0);
   const [lang, word] = HELLOS[said % HELLOS.length];
+  const chosen = useChosenLanguage();
+  const [heard, setHeard] = useState(chosen);
+
+  if (chosen !== heard) {
+    setHeard(chosen);
+    setSaid(HELLOS.findIndex(([language]) => language === htmlLang(chosen)));
+    setPressed(pressed + 1);
+  }
 
   useEffect(() => {
     if (pressed || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
