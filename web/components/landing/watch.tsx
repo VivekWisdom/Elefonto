@@ -4,9 +4,9 @@ import { useEffect, useRef } from "react";
 import { usePage } from "./in-language";
 
 /**
- * The film of a real setup and two real practice calls. `scripts/video` makes it. Nothing loads
- * until it is played, and its captions hold what the narrator says: the words of the calls are in
- * the picture.
+ * The film: drawn people, with real screens and real calls of the app. `scripts/video` makes it.
+ * Nothing loads until it is played, and its captions hold what the narrator says: the words of the
+ * calls are in the picture.
  */
 export function Watch() {
   const { film } = usePage().t;
