@@ -2,54 +2,56 @@
 
 import { type FormEvent, useRef, useState } from "react";
 import { Confirm } from "@/components/confirm";
-import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { useWords } from "@/components/screens";
 import { UsualTimes } from "@/components/times-editor";
 import { api, limitReached } from "@/lib/api";
 import type { Person } from "@/lib/people";
-import { INDIA, ownZone, zoneName } from "@/lib/times";
-import { card, chip, field, heading, hint, label, primary, quiet, secondary } from "@/lib/ui";
+import { ownZone } from "@/lib/times";
+import { chip, field, heading, hint, label, primary, quiet } from "@/lib/ui";
 import {
-  type Caller,
   type Circle,
   type Kind,
   kindName,
+  LONGEST_ABOUT,
   MOST_BUSY,
-  MOST_CALLERS,
-  MOST_FRIENDS,
   problemInCircle,
 } from "@/lib/week";
+import { Callers, Members } from "./who-is-in";
 
 const KINDS: Kind[] = ["family", "friends", "club"];
 
 type Props = {
   circle?: Circle;
+  /** Of one that is there: who is in it, or the rest. A new one asks for both. */
+  part?: "people" | "rest";
+  /** Everyone who can be in a group. */
   people: Person[];
   /** With the number of a new one. */
   onDone: (made?: number) => void;
   onCancel?: () => void;
 };
 
-export function CircleForm({ circle, people, onDone, onCancel }: Props) {
+export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
   const words = useWords();
   const t = words.family;
   const [kind, setKind] = useState<Kind>(circle?.kind ?? "family");
   const [name, setName] = useState(circle?.name ?? "");
-  const [free, setFree] = useState(circle?.free ?? []);
-  const [callers, setCallers] = useState<Caller[]>(circle?.callers ?? []);
-  const [chosen, setChosen] = useState(circle?.people ?? []);
+  const [about, setAbout] = useState(circle?.about ?? "");
+  // null until the user has ticked something: a new family starts with everyone.
+  const [picked, setPicked] = useState(circle && !circle.everyone ? circle.people : null);
+  const [allCallers, setCallers] = useState(circle?.callers ?? []);
   const [matches, setMatches] = useState(circle?.busy ?? []);
-  const mine = useRef<HTMLDetailsElement>(null);
   const theirs = useRef<HTMLDetailsElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function change(at: number, to?: Caller) {
-    const list = [...callers];
-    list.splice(at, 1, ...(to ? [to] : []));
-    setCallers(list);
-  }
+  const isIn = (id: number) => (picked ? picked.includes(id) : kind === "family");
+  const members = people.filter(({ id }) => isIn(id));
+  const callers = allCallers.filter(({ person_id: id }) => id === null || members.some((one) => one.id === id));
+  // Without anyone left in it, nothing about it can be saved before someone is chosen.
+  const [nobodyLeft] = useState(!members.length);
+  const asksWho = part !== "rest" || nobodyLeft;
 
   async function run(request: () => Promise<Circle | undefined | void>) {
     setBusy(true);
@@ -67,16 +69,24 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
   function save(event: FormEvent) {
     event.preventDefault();
     const club = kind === "club" ? matches : [];
-    const problem = problemInCircle({ busy: club, free, callers }, words);
+    const problem = problemInCircle({ busy: club, callers }, words);
     if (problem) {
       // It says what is wrong, and this shows where.
-      const fold = { busy: null, mine: mine.current, callers: theirs.current }[problem.where];
+      const fold = problem.where === "callers" ? theirs.current : null;
       fold?.setAttribute("open", "");
       fold?.scrollIntoView({ block: "nearest" });
       return setError(problem.text);
     }
-    const members = kind === "family" ? [] : chosen.filter((id) => people.some((one) => one.id === id));
-    const json = { name, timezone: ownZone(), free, callers, people: members, busy: club };
+    if (!members.length) return setError(words.circles.pickSome);
+    const json = {
+      name,
+      about,
+      timezone: ownZone(),
+      // An older family without a list stays everyone until the user changes who is in it.
+      people: circle?.everyone && !picked ? null : members.map(({ id }) => id),
+      callers: callers.map(({ key, person_id, free }) => (person_id === null ? { key } : { person_id, free })),
+      busy: club,
+    };
     void run(async () => {
       if (circle) await api(`/api/circles/${circle.id}`, { method: "PUT", json });
       else return api<Circle>("/api/circles", { method: "POST", json: { ...json, kind } });
@@ -97,7 +107,10 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
                     name="kind"
                     className="sr-only"
                     checked={kind === one}
-                    onChange={() => setKind(one)}
+                    onChange={() => {
+                      setKind(one);
+                      setPicked(null); // a family may have more people than the others
+                    }}
                   />
                   {kindName(one, words)}
                 </label>
@@ -105,45 +118,39 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
             </div>
           </fieldset>
         )}
-        <label className="flex flex-col gap-2">
-          <span className={label}>{t.circleName}</span>
-          <input
-            required
-            maxLength={40}
-            autoComplete="off"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className={field}
-          />
-        </label>
-
-        {kind !== "family" && (
-          <fieldset className="flex flex-col gap-3">
-            <legend className={`${label} mb-2`}>
-              {kind === "club" ? words.circles.who : t.whichFriends}
-            </legend>
-            {people.map((one) => (
-              <label key={one.id} className="flex min-h-12 items-center gap-4 text-xl">
-                <input
-                  type="checkbox"
-                  className="size-6 shrink-0 accent-accent"
-                  checked={chosen.includes(one.id)}
-                  disabled={!chosen.includes(one.id) && chosen.length >= MOST_FRIENDS}
-                  onChange={(event) =>
-                    setChosen(
-                      event.target.checked
-                        ? [...chosen, one.id]
-                        : chosen.filter((id) => id !== one.id),
-                    )
-                  }
-                />
-                {one.name}
-              </label>
-            ))}
-          </fieldset>
+        {part !== "people" && (
+          <>
+            <label className="flex flex-col gap-2">
+              <span className={label}>{t.circleName}</span>
+              <input
+                required
+                maxLength={40}
+                autoComplete="off"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className={field}
+              />
+            </label>
+            <label className="flex flex-col gap-2">
+              <span className={label}>{words.circles.about}</span>
+              <span className={hint}>{words.circles.aboutHint}</span>
+              <textarea
+                rows={2}
+                maxLength={LONGEST_ABOUT}
+                autoComplete="off"
+                value={about}
+                onChange={(event) => setAbout(event.target.value)}
+                className={`${field} py-3`}
+              />
+            </label>
+          </>
         )}
 
-        {kind === "club" && (
+        {asksWho && (
+          <Members kind={kind} people={people} chosen={members.map(({ id }) => id)} onChange={setPicked} />
+        )}
+
+        {kind === "club" && part !== "people" && (
           <section className="flex flex-col gap-3">
             <h2 className={heading}>{words.circles.busy}</h2>
             <p className={hint}>{words.circles.busyHint}</p>
@@ -157,51 +164,9 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
           </section>
         )}
 
-        <div>
-          <Fold ref={mine} title={t.mine}>
-            <UsualTimes anyHour value={free} onChange={setFree} />
-            <p className={hint}>{t.noTimes}</p>
-          </Fold>
-          <Fold ref={theirs} title={t.callers}>
-            <p className={hint}>{t.callersHint}</p>
-            {callers.map((one, at) => (
-              <div key={at} className={`${card} flex flex-col gap-4`}>
-                <label className="flex flex-col gap-2">
-                  <span className={label}>{t.caller}</span>
-                  <input
-                    required
-                    maxLength={40}
-                    autoComplete="off"
-                    value={one.name}
-                    onChange={(event) => change(at, { ...one, name: event.target.value })}
-                    className={field}
-                  />
-                </label>
-                <Zone value={one.timezone} onChange={(timezone) => change(at, { ...one, timezone })} />
-                <div className="flex flex-col gap-3">
-                  <p className={label}>{t.theirs}</p>
-                  <UsualTimes
-                    anyHour
-                    value={one.free}
-                    onChange={(times) => change(at, { ...one, free: times })}
-                  />
-                </div>
-                <button type="button" className={quiet} onClick={() => change(at)}>
-                  {t.removeCaller}
-                </button>
-              </div>
-            ))}
-            {callers.length < MOST_CALLERS && (
-              <button
-                type="button"
-                className={secondary}
-                onClick={() => setCallers([...callers, { name: "", timezone: ownZone(), free: [] }])}
-              >
-                {t.addCaller}
-              </button>
-            )}
-          </Fold>
-        </div>
+        {asksWho && (members.length > 0 || callers.length > 0) && (
+          <Callers ref={theirs} people={members} callers={callers} onChange={setCallers} />
+        )}
 
         <Foot aboveTabs>
           {error && (
@@ -219,7 +184,7 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
           </button>
         )}
       </form>
-      {circle && (
+      {circle && part !== "people" && (
         <Confirm
           ask={t.deleteCircle}
           warning={t.deleteWarning}
@@ -229,28 +194,5 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
         />
       )}
     </>
-  );
-}
-
-/** Where they live, so that "after 7" means their own evening. */
-function Zone({ value, onChange }: { value: string; onChange: (zone: string) => void }) {
-  const t = useWords().personForm;
-  const likely = [...new Set([value, INDIA, ownZone()])];
-  const all = [...new Set(Intl.supportedValuesOf("timeZone").map(zoneName))];
-  const option = (zone: string) => (
-    <option key={zone} value={zone}>
-      {zone.replaceAll("_", " ")}
-    </option>
-  );
-  return (
-    <label className="flex flex-col gap-2">
-      <span className={label}>{t.zone}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className={field}>
-        <optgroup label={t.likely}>{likely.map(option)}</optgroup>
-        <optgroup label={t.allZones}>
-          {all.filter((zone) => !likely.includes(zone)).map(option)}
-        </optgroup>
-      </select>
-    </label>
   );
 }
