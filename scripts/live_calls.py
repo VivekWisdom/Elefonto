@@ -5,9 +5,17 @@ Start the worker first, then:
     uv run --project backend scripts/live_calls.py            # every scenario
     uv run --project backend scripts/live_calls.py chat -v    # one, with the made-up words
     uv run --project backend scripts/live_calls.py --language en   # the main ones, in English
+    uv run --project backend scripts/live_calls.py chat --noise 10   # in a noisy room
 
 The API runs inside this script. Each scenario gets its own made-up user in the database, deleted
 at the end, so none of this touches the demo user.
+
+`--noise` puts noise behind the made-up caller (the relative), also between their lines. The number
+is how far their voice is above it, in dB: 20 is a fan, 10 a busy room, 0 as loud as they are.
+`--noise-kind` is `babble` (a crowd, the default) or `pink` (a hiss). It is made here, the same every
+time. What the AI says is judged on its own track, so the noise can't pass or fail that. From about
+5 dB down the noise is as loud as the caller's words, so the check that the user heard the caller
+means nothing. It is left out there, and the script says so.
 
 Reply delay is measured as a listener hears it: from the end of the last word to the first sound
 of the reply, including the network.
@@ -43,6 +51,10 @@ from elefonto.sarvam import voice
 RATE = 24000
 FRAME = RATE // 50  # 20 ms
 LOUD = 300  # RMS above this counts as sound
+PEOPLE = {"relative", "host"}  # anyone else heard in a room is the AI
+NOISES = ("babble", "pink")
+TOO_NOISY = 5  # dB. From here down, noise alone is as loud as words
+LEFT_OUT = "left out: the check that the user heard the caller, as the noise is too loud to tell"
 RELATIVE_VOICE = {
     Language.HINDI: "suman_hi_companion",
     Language.ENGLISH: "sanchita_en_companion",
@@ -330,6 +342,48 @@ def rms(samples: np.ndarray) -> float:
     return float(np.sqrt(np.mean(samples.astype(np.float64) ** 2))) if samples.size else 0.0
 
 
+def _shaped(random_: np.random.Generator, size: int, low: int, high: int) -> np.ndarray:
+    """Noise between two pitches, stronger when lower. It ends where it begins, so it can loop."""
+    pitch = np.fft.rfftfreq(size, 1 / RATE)
+    spectrum = np.fft.rfft(random_.standard_normal(size))
+    inside = (pitch >= low) & (pitch <= high)
+    spectrum[inside] /= np.sqrt(pitch[inside])
+    spectrum[~inside] = 0
+    return np.fft.irfft(spectrum, size)
+
+
+def background(kind: str, seconds: int = 10, seed: int = 7) -> np.ndarray:
+    """A loop of noise with an RMS of 1."""
+    random_, size = np.random.default_rng(seed), RATE * seconds
+    if kind == "pink":
+        noise = _shaped(random_, size, 20, RATE // 2)
+    else:  # babble: several voices, each rising and falling about four times a second
+        noise = np.zeros(size)
+        for _ in range(6):
+            syllables = random_.uniform(0.1, 1, seconds * 4)
+            at = np.arange(size) / size * syllables.size
+            loudness = np.interp(at, np.arange(syllables.size), syllables, period=syllables.size)
+            noise += _shaped(random_, size, 100, 4000) * loudness
+    return noise / rms(noise)
+
+
+class Noise:
+    """What someone's microphone picks up besides their words."""
+
+    def __init__(self, kind: str, level: float, speech: np.ndarray) -> None:
+        self.hides_words = level <= TOO_NOISY
+        self.loop = background(kind) * (rms(speech) / 10 ** (level / 20))
+        # A listener must be louder than this to be heard as saying something, or the noise alone
+        # would count. Looked at in 10 ms parts, as sound arrives.
+        parts = self.loop.reshape(-1, FRAME // 2)
+        self.floor = max(LOUD, 1.1 * float(np.sqrt((parts**2).mean(axis=1)).max()))
+
+    def under(self, samples: np.ndarray, at: int) -> np.ndarray:
+        """The samples with the noise from `at` on."""
+        noise = self.loop.take(np.arange(at, at + samples.size), mode="wrap")
+        return np.clip(np.round(samples + noise), -32768, 32767).astype(np.int16)
+
+
 async def speech(client, text: str, language: Language) -> np.ndarray:
     speaker = RELATIVE_VOICE[language]
     path = voice.bulbul_path(speaker, language, text)
@@ -362,7 +416,9 @@ async def until(check, seconds: float, what: str) -> None:
 class Person:
     """Someone in the room with a microphone and ears."""
 
-    def __init__(self) -> None:
+    def __init__(self, noise: Noise | None = None) -> None:
+        self.noise = noise  # behind this person's words, and between them
+        self.floors: dict[str, float] = {}  # how loud a noisy person must be, to count
         self.room = rtc.Room()
         self.source = rtc.AudioSource(RATE, 1, queue_size_ms=100)
         self.queue: asyncio.Queue[np.ndarray] = asyncio.Queue()
@@ -370,7 +426,7 @@ class Person:
         self.words: list[str] = []
         self.captions: list[tuple[float, str]] = []  # what the interpreter says to them
         self.tracks: set[str] = set()  # the AI's tracks that they can hear
-        self.sounds: list[float] = []  # every moment we heard someone
+        self.sounds: list[float] = []  # every moment we heard the AI
         self.finished_speaking = 0.0
         self.gone = False
         self.tasks: list[asyncio.Task] = []
@@ -397,9 +453,15 @@ class Person:
 
     async def _listen(self, track, identity: str) -> None:
         async for event in rtc.AudioStream(track, sample_rate=RATE, num_channels=1):
-            if rms(np.frombuffer(event.frame.data, dtype=np.int16)) > LOUD:
-                self.heard_from[identity] = time.perf_counter()
-                self.sounds.append(self.heard_from[identity])
+            samples = np.frombuffer(event.frame.data, dtype=np.int16)
+            self.hear(identity, samples, time.perf_counter())
+
+    def hear(self, identity: str, samples: np.ndarray, when: float) -> None:
+        if rms(samples) <= self.floors.get(identity, LOUD):
+            return
+        self.heard_from[identity] = when
+        if identity not in PEOPLE:
+            self.sounds.append(when)
 
     def _on_text(self, reader, who) -> None:
         async def read() -> None:
@@ -411,6 +473,7 @@ class Person:
 
     async def _microphone(self) -> None:
         """Always send audio, speech or silence, as a real microphone does."""
+        at = 0  # how far into the noise
         while True:
             talking = not self.queue.empty()
             samples = self.queue.get_nowait() if talking else np.zeros(FRAME, np.int16)
@@ -418,6 +481,8 @@ class Person:
                 part = np.zeros(FRAME, np.int16)
                 chunk = samples[i : i + FRAME]
                 part[: len(chunk)] = chunk
+                if self.noise:
+                    part, at = self.noise.under(part, at), at + FRAME
                 await self.source.capture_frame(rtc.AudioFrame(part.tobytes(), RATE, 1, FRAME))
             if talking:
                 await self.source.wait_for_playout()
@@ -430,7 +495,8 @@ class Person:
 
     @property
     def last_sound(self) -> float:
-        return max(self.heard_from.values(), default=0.0)
+        """When the AI was last heard. Another person's microphone, noisy or not, doesn't count."""
+        return max(self.sounds, default=0.0)
 
     async def quiet(self, seconds: float = 1.3) -> None:
         await until(
@@ -446,8 +512,11 @@ class Person:
 
 
 class Scenario:
-    def __init__(self, http, livekit, clips, language: Language) -> None:
+    def __init__(
+        self, http, livekit, clips, language: Language, noise: Noise | None = None
+    ) -> None:
         self.http, self.livekit, self.clips = http, livekit, clips
+        self.noise = noise  # behind the made-up caller, who is the relative
         self.language = language
         self.names = MADE_UP_NAMES[language]
         self.age: str | None = None
@@ -456,11 +525,16 @@ class Scenario:
         self.keeps = False
         self.lines = lines.companion_lines(self.names[0], language)
         self.user_key = f"test-{uuid4()}"
-        self.relative, self.user = Person(), Person()
+        self.relative, self.user = self.new_relative(), Person()
+        if noise:
+            self.user.floors["relative"] = noise.floor
         self.delays: list[float] = []
         self.notes: list[str] = []
         self.status: dict = {}
         self.entered = 0.0
+
+    def new_relative(self) -> Person:
+        return Person(self.noise)
 
     async def start(self) -> None:
         await store.new_user(self.user_key)
@@ -589,6 +663,9 @@ class Scenario:
             (self.user, self.relative, "host"),
             (self.relative, self.user, "relative"),
         ):
+            if who == "relative" and self.noise and self.noise.hides_words:
+                self.notes.append(LEFT_OUT)
+                continue
             before = time.perf_counter()
             await speaker.say(self.clips["temple"])
             await until(
@@ -599,7 +676,10 @@ class Scenario:
         await asyncio.sleep(3)
         if await people() != {"relative", "host"} or self.relative.gone:
             raise Failed("the call did not carry on without the AI")
-        self.notes.append("both heard each other, and nobody else is in the room")
+        heard = "both heard each other, and "
+        if self.noise and self.noise.hides_words:
+            heard = "the caller heard the user, and "
+        self.notes.append(heard + "nobody else is in the room")
 
     # --- the scenarios
 
@@ -647,7 +727,7 @@ class Scenario:
         if any(word in shown for word in ("money", "financ", "cash", "debt")):
             raise Failed("the recap gave away the secret")
 
-        first, self.relative = self.relative, Person()
+        first, self.relative = self.relative, self.new_relative()
         await first.leave()
         await self.start()
         await self.they_are_free()
@@ -703,7 +783,7 @@ class Scenario:
             await asyncio.sleep(0.5)
         if len(told) != 1 or "बकरी" not in told[0]:
             raise Failed(f"marked as told: {told}")
-        first, self.relative = self.relative, Person()
+        first, self.relative = self.relative, self.new_relative()
         await first.leave()
         self.keeps = False
         await self.start()
@@ -736,7 +816,7 @@ class Scenario:
             raise Failed("the recap gave away the secret")
         self.notes.append(f"recap {time.perf_counter() - started:.1f} s after the goodbye")
 
-        first, self.relative = self.relative, Person()
+        first, self.relative = self.relative, self.new_relative()
         await first.leave()
         await self.start()
         await self.busy_until_seven()
@@ -1088,7 +1168,9 @@ async def forget(key: str) -> None:
     await store._send("DELETE", "users", params={"key": f"eq.{key}"})
 
 
-async def main(names: list[str], verbose: bool, language: Language) -> None:
+async def main(
+    names: list[str], verbose: bool, language: Language, level: float | None, kind: str
+) -> None:
     app.dependency_overrides[user_key] = test_user
     # Made-up names, and no cloned voice.
     store.demo_names = lambda: MADE_UP_NAMES[Language.HINDI]
@@ -1097,6 +1179,11 @@ async def main(names: list[str], verbose: bool, language: Language) -> None:
     spoken = SPOKEN[language]
     audio = await asyncio.gather(*(speech(client, text, language) for text in spoken.values()))
     clips = dict(zip(spoken, audio, strict=True))
+    noise = None if level is None else Noise(kind, level, np.concatenate(audio))
+    if noise:
+        print(f"With {kind} noise behind the caller, {level:g} dB below their voice")
+        if noise.hides_words:
+            print(f"At {TOO_NOISY} dB or less, {LEFT_OUT}")
     mine = Language.HINDI if language is Language.ENGLISH else Language.ENGLISH
     if any(name.startswith("translate") for name in names):
         my_clip = await speech(client, COMING_HOME[mine], mine)
@@ -1111,7 +1198,7 @@ async def main(names: list[str], verbose: bool, language: Language) -> None:
 
         async def play(name: str) -> tuple[str, Scenario, str | None]:
             async with gate:
-                scenario = Scenario(http, livekit, clips, language)
+                scenario = Scenario(http, livekit, clips, language, noise)
                 scenario.age = AGE.get(name)
                 scenario.keeps = name in ("brings_up", "stranger")
                 if name.startswith("translate"):
@@ -1159,10 +1246,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Live call scenarios")
     parser.add_argument("names", nargs="*", metavar="scenario", help=", ".join(ALL))
     parser.add_argument("--language", type=Language, default=Language.HINDI)
+    parser.add_argument(
+        "--noise",
+        type=float,
+        metavar="dB",
+        help=f"their voice above the noise. At {TOO_NOISY} or less, one check is left out",
+    )
+    parser.add_argument("--noise-kind", choices=NOISES, default=NOISES[0])
     parser.add_argument("-v", "--verbose", action="store_true", help="print the made-up words")
     args = parser.parse_args()
     unknown = set(args.names) - set(ALL)
     if unknown:
         parser.error(f"unknown scenario: {', '.join(unknown)}")
     every = ALL if args.language == Language.HINDI else MAIN
-    asyncio.run(main(args.names or every, args.verbose, args.language))
+    chosen = args.names or every
+    asyncio.run(main(chosen, args.verbose, args.language, args.noise, args.noise_kind))
