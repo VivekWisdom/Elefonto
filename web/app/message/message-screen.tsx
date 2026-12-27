@@ -32,15 +32,18 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
   const [answer, setAnswer] = useState<Answer>("none");
   const [understood, setUnderstood] = useState<Understood | null>(null);
   const recording = useRef<Recording | null>(null);
+  const here = useRef(true);
 
   useEffect(() => {
     let active = true;
+    here.current = true;
     api<Waiting>("/api/messages/open", { method: "POST", json: { code: code() } }).then(
       (found) => active && setWaiting(found),
       (error) => active && setOver(whatHappened(error)),
     );
     return () => {
       active = false;
+      here.current = false;
       recording.current?.cancel();
     };
     // Once for each link: opening it again is a new page.
@@ -70,6 +73,8 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const current = await startRecording();
+      // They left while the browser was still asking for the microphone.
+      if (!here.current) return current.cancel();
       recording.current = current;
       setAnswer("speaking");
       timer = setTimeout(current.stop, LONGEST_MS);

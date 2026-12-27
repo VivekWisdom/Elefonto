@@ -74,8 +74,13 @@ test("the tour finds the button", () => {
 });
 
 test("a microphone allowed after they left the page is switched off at once", () => {
-  const record = read("components/record.tsx");
-  const started = record.indexOf("await startRecording()");
-  const left = record.indexOf("if (!here.current) return current.cancel();");
-  assert.ok(started > 0 && left > started && left < record.indexOf("setLeft(seconds)"));
+  for (const [path, next] of [
+    ["components/record.tsx", "setLeft(seconds)"],
+    ["app/message/message-screen.tsx", 'setAnswer("speaking")'],
+  ]) {
+    const code = read(path);
+    const started = code.indexOf("await startRecording()");
+    const left = code.indexOf("if (!here.current) return current.cancel();");
+    assert.ok(started > 0 && left > started && left < code.indexOf(next), path);
+  }
 });
