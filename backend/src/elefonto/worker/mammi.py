@@ -42,7 +42,6 @@ TICK = 0.1
 JOIN_TRIES = 2
 PAUSE_SECONDS = 0.7  # after the AI has spoken, before she answers
 PATIENCE_SECONDS = 8  # she goes on if the AI says nothing. It asks "are you there?" after 9
-MAX_FREE = 3  # how often the AI may ask whether she can talk
 
 LONGEST_WITH_THE_AI = 5 * 60  # whatever happens
 HANDOVER_SECONDS = 40  # for the AI to say goodbye to both and leave
@@ -119,7 +118,7 @@ class Mammi:
         words = self.words
         texts = {"free.0": words.free[0]} | {key: getattr(words, key) for key in FIRST}
         texts |= {f"chat.{n}": text for n, text in enumerate(self.chat)}
-        for key in ("going", "may_tell", "no_advice", "say_again", "cant_hear"):
+        for key in ("going", "no_advice", "say_again", "cant_hear"):
             texts[key] = getattr(words, key)
         texts |= {f"alone.{n}": text for n, text in enumerate(words.alone)}
         texts |= {"free.1": words.free[1], "better_time": words.better_time}
@@ -243,9 +242,8 @@ class Mammi:
     def _lines(self) -> dict[str, list[str]]:
         """What she says in each state of the call. In the others she only listens."""
         return {
-            "checking_them": ["free.0", "free.1", "free.0"][:MAX_FREE],
+            "checking_them": ["free.0", "free.1", "free.0"],
             "companion": [f"chat.{n}" for n in range(len(self.chat))] + ["going", "going"],
-            "sharing": ["may_tell", "may_tell"],
             "wrap_up": ["better_time", "better_time"],
         }
 

@@ -113,13 +113,9 @@ app.include_router(asks.router)
 app.include_router(written.router)
 app.include_router(telling.router)
 
-<<<<<<< HEAD
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
-=======
-CAN_JOIN = {State.CHECKING_ME, State.COMPANION, State.SHARING}
 ROOM_FOR = 3  # the relative, the user and the AI
 ROOM_WAITS = 60  # seconds, empty. The outcome stays readable for that long after a call
->>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
 REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
 OWNER = "demo"
@@ -457,12 +453,9 @@ class Me(BaseModel):
     can_ring_phones: bool  # whether the phone app is ready, so that people can be invited to it
     sees_numbers: bool  # only the owner: how many calls ended in a real talk, and what broke
     can_send_messages: bool  # in their own cloned voice
-<<<<<<< HEAD
     can_keep_words: bool  # whether the words of chats can be written down for them
     can_tell: bool  # tell the elephant on Today what to do
-=======
     mammi_can_answer: bool  # a made-up Mammi, played by an AI, answers a practice call
->>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -1710,12 +1703,9 @@ async def me(user: MyUser) -> Me:
         can_ring_phones=bool(push.services()),
         sees_numbers=user.is_owner,
         can_send_messages=messages.is_on(),
-<<<<<<< HEAD
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         can_tell=telling.is_on(),
-=======
         mammi_can_answer=mammi.is_on(),
->>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
         notify_key=notify.public_key(),
     )
 

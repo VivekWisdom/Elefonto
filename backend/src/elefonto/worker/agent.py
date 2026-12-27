@@ -26,11 +26,7 @@ from livekit.plugins import sarvam
 
 from .. import faults, notify, store
 from ..config import agent_name
-<<<<<<< HEAD
-from ..core import age, companion, details, interpreter, limits, lines
-=======
-from ..core import age, companion, interpreter, limits, lines, mammi
->>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
+from ..core import age, companion, details, interpreter, limits, lines, mammi
 from ..core.flow import Event, Flow, Line, Move, Outcome, State
 from ..core.language import Language, code, in_language, live_code
 from ..core.rules import Person, may_leave_message, why_not_call
@@ -525,12 +521,6 @@ class Call:
 
     def introduced(self) -> None:
         """The introduction has played in full."""
-<<<<<<< HEAD
-=======
-        if self.mood_wanted and not self.mood_told:
-            self.mood_told = True
-            self.keep_decision(lambda: store.told_about_mood(self.person.id))
->>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
         # Unless they are already talking, begin with something they told her before.
         waiting = self.owed or self.checks or self.session.user_state == "speaking"
         if self.memories and not waiting:
@@ -659,17 +649,12 @@ class Call:
         if self.checks:  # the last thing they said may be what must not be told
             await asyncio.wait(self.checks, timeout=2)
         outcome = self.flow.outcome or Outcome.FAILED
-<<<<<<< HEAD
         chatted = outcome in GET_A_RECAP and any(turn.by_person for turn in self.talk)
         # First, whatever this round was: they may have talked on the same link before.
         gone = await forget_words(self.record)
         if outcome is not Outcome.COMPANION or not gone:
             self.words = None  # the user came in, or it broke off: there is only the recap
-=======
         saved = self.saved_as(outcome)
-        worth_a_recap = outcome in (Outcome.COMPANION, Outcome.CONNECTED, Outcome.FAILED)
-        chatted = worth_a_recap and any(turn.by_person for turn in self.talk)
->>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
         values: dict = {"recap": "writing" if chatted else "none"}
         if self.note:
             values["better_time"] = self.note
@@ -824,8 +809,7 @@ class Call:
         self.keep_stop(reading)
         if refuses_mood:  # it counts for later calls too, whether or not this one notes a mood
             self.mood_wanted = False
-<<<<<<< HEAD
-            self.save(lambda: store.refuse_mood(self.person.id))
+            self.keep_decision(lambda: store.refuse_mood(self.person.id))
         if self.words:
             was_off = self.words.off
             if self.words.heard(reading, in_chat=in_chat):
@@ -833,9 +817,6 @@ class Call:
             chat_may_come = not in_chat and event not in (Event.STOP, Event.EMERGENCY)
             if self.words.off and not was_off and chat_may_come:
                 await self.write_nothing()
-=======
-            self.keep_decision(lambda: store.refuse_mood(self.person.id))
->>>>>>> 27c61b7 (Let a made-up Mammi, played by an AI, answer a practice call)
         if safety_only or self.flow.state is not state:
             # Not an answer, or the call moved on while Prism was reading. Only safety matters.
             if event in (Event.STOP, Event.EMERGENCY):
@@ -1040,6 +1021,7 @@ async def call(ctx: JobContext) -> None:
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.job.room.name))
         ctx.shutdown(reason="this call is not allowed")
         return
-    made.words = await for_call(made.record, made.person, made.memories)
+    if ctx.job.metadata != ACTOR:  # nothing a made-up Mammi says is written down
+        made.words = await for_call(made.record, made.person, made.memories)
     running[ctx.job.id] = made
     await running[ctx.job.id].run()
