@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 import httpx
 
 from .config import VISITOR_NAMES, demo_names
-from .core import limits, samples
+from .core import limits, mammi, samples
 from .core.companion import Memory
 from .core.month import LASTS, Choice
 from .core.openings import Style, Voice
@@ -558,8 +558,17 @@ async def withdraw_consent(person_id: int) -> None:
 # --- calls
 
 
-async def new_call(person_id: int) -> UUID:
-    return UUID((await _send("POST", "calls", json={"person_id": person_id}))[0]["id"])
+async def new_call(person_id: int, *, acted: bool = False) -> UUID:
+    """With a made-up Mammi, nobody can open its link, and it never counts as a call without an
+    answer, whatever happens to it."""
+    row = {"person_id": person_id}
+    if acted:
+        row |= {"answers": limits.ANSWERS, "outcome": mammi.NOT_OVER}
+    return UUID((await _send("POST", "calls", json=row))[0]["id"])
+
+
+async def forget_call(call_id: UUID) -> None:
+    await _send("DELETE", "calls", params={"id": f"eq.{call_id}"})
 
 
 async def _add_once(table: str, key: str = "id", **values) -> bool:

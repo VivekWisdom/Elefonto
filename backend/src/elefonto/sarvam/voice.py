@@ -42,6 +42,11 @@ COMPANION_VOICE = dict.fromkeys(Language, _HINDI_VOICE) | {
     Language.ENGLISH: "roopa_en_conversational",
     Language.BENGALI: "roopa_bn_conversational",
 }
+# The made-up Mammi of a practice call (core/mammi.py), with the voices of the recorded one. Another
+# woman than the AI, so that nobody takes one for the other.
+MAMMI_VOICE = dict.fromkeys(Language, "suman_hi_companion") | {
+    Language.ENGLISH: "sanchita_en_companion",
+}
 CLIPS = PRIVATE / "clips"
 
 
@@ -123,21 +128,25 @@ async def _alone(path: Path) -> AsyncIterator[None]:
 
 
 async def companion_clip(
-    sarvam: AsyncSarvamAI, text: str, language: Language, pace: float = USUAL_PACE
+    sarvam: AsyncSarvamAI,
+    text: str,
+    language: Language,
+    pace: float = USUAL_PACE,
+    speaker: str | None = None,
 ) -> Clip:
     """Spoken once, and then the same for every call. Calls that start together need the same lines,
     because new visitors have the same made-up names."""
-    path = bulbul_path(COMPANION_VOICE[language], language, text, pace)
+    speaker = speaker or COMPANION_VOICE[language]
+    path = bulbul_path(speaker, language, text, pace)
     if path.exists():
         return Clip(text, path)
     async with _alone(path):
-        return await _companion_clip(sarvam, text, language, pace, path)
+        return await _companion_clip(sarvam, text, language, pace, path, speaker)
 
 
 async def _companion_clip(
-    sarvam: AsyncSarvamAI, text: str, language: Language, pace: float, path: Path
+    sarvam: AsyncSarvamAI, text: str, language: Language, pace: float, path: Path, speaker: str
 ) -> Clip:
-    speaker = COMPANION_VOICE[language]
     if new := not path.exists():  # someone else may have made it meanwhile
         response = await sarvam.text_to_speech.convert(
             text=text,

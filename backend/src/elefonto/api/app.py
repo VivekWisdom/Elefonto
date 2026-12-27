@@ -1,6 +1,7 @@
 """HTTP API: start a call, let each side in, and show the user what is happening."""
 
 import asyncio
+import contextlib
 import hashlib
 import hmac
 import logging
@@ -44,6 +45,7 @@ from ..core import (
     kept_words,
     letter,
     limits,
+    mammi,
     month,
     openings,
     own_voice,
@@ -147,6 +149,7 @@ LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 class Ring(BaseModel):
     person_id: int | None = None  # nobody given means the practice person
     confirmed: bool = False  # the user knows it is outside the times that suit them
+    actor: bool = False  # a made-up Mammi answers. Only for the practice person
 
 
 class NewCall(BaseModel):
@@ -464,6 +467,7 @@ class Me(BaseModel):
     can_send_messages: bool  # in their own cloned voice
     can_keep_words: bool  # whether the words of chats can be written down for them
     can_tell: bool  # tell the elephant on Today what to do
+    mammi_can_answer: bool  # a made-up Mammi, played by an AI, answers a practice call
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -656,6 +660,8 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
         person = await my_person(ring.person_id, user)
     else:
         person = await store.practice_person(user)
+    if ring and ring.actor and not mammi.may_answer(person):
+        raise HTTPException(422, "Nobody real can be played by an AI")
     if hides_hours(person, reason := why_not_call(person, datetime.now(UTC))):
         reason = None  # a link rings nobody, and answering it is still refused then
     if reason:
@@ -666,6 +672,8 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     # Said now, because otherwise only the person who opens the link would find out.
     if user.is_visitor and (reason := await store.used_up(limits.Kind.CALL, user)):
         raise HTTPException(429, reason)
+    if ring and ring.actor:
+        return await call_mammi(user, person)
     call_id = await store.new_call(person.id)
     return NewCall(
         id=call_id,
@@ -674,6 +682,29 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
         language=person.language,
         # Someone with an account is rung there, by a call without the AI.
         rings=not person.linked_user_id and await phone.ring(call_id, user, person),
+    )
+
+
+async def call_mammi(user: store.User, person: Person) -> NewCall:
+    """A call that nobody has to answer: she joins it from the worker. Whoever is refused has lost
+    nothing, and there was no call."""
+    call_id = await store.new_call(person.id, acted=True)
+    opened = False
+    try:
+        opened = await places.open_room(call_id, actor=True)
+        await allow(limits.Kind.CALL, user)
+    except Exception:
+        if opened:
+            await places.close(call_id)
+        with contextlib.suppress(store.StoreError):
+            await store.forget_call(call_id)
+        raise
+    return NewCall(
+        id=call_id,
+        host_key=host_key(call_id),
+        person=person.name,
+        language=person.language,
+        rings=False,
     )
 
 
@@ -765,7 +796,7 @@ async def report_voice(call_id: UUID, tasks: BackgroundTasks) -> None:
 @app.get("/api/calls/{call_id}/recap")
 async def read_recap(call_id: Host) -> RecapView:
     row = await store.read_recap(call_id)
-    if row["recap"] == "none" and not row["outcome"]:
+    if row["recap"] == "none" and row["outcome"] in (None, mammi.NOT_OVER):
         return RecapView(state="writing")  # the worker hasn't saved how the call went yet
     if row["recap"] != "ready":
         return RecapView(state=row["recap"])
@@ -1673,6 +1704,7 @@ async def me(user: MyUser) -> Me:
         can_send_messages=messages.is_on(),
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         can_tell=telling.is_on(),
+        mammi_can_answer=mammi.is_on(),
         notify_key=notify.public_key(),
     )
 
