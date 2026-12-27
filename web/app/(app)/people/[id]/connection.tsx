@@ -150,6 +150,7 @@ function Invite({ person, me, first }: { person: Person; me: Me; first?: boolean
           {words.calendar.change}
         </Link>
       </p>
+      <p className={hint}>{t.ifToAi}</p>
       {!me.said_adult && <Adult on={adult} onChange={setAdult} />}
       {failed !== null && (
         <p role="alert" className="text-xl text-danger">

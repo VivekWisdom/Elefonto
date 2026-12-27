@@ -301,7 +301,15 @@ def test_consent_cannot_undo_stop_calling_me(client, database, writes):
 
 @pytest.mark.parametrize(
     "field",
-    ["consent_at", "stopped_at", "stop_heard_at", "mood_refused_at", "is_practice", "is_adult"],
+    [
+        "consent_at",
+        "stopped_at",
+        "stop_heard_at",
+        "mood_told_at",
+        "mood_refused_at",
+        "is_practice",
+        "is_adult",
+    ],
 )
 def test_the_user_cannot_set_what_only_the_person_decides(client, writes, field):
     assert client.patch("/api/people/1", json={field: None}).status_code == 422

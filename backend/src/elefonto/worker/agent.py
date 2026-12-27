@@ -56,6 +56,7 @@ MAX_SILENCE_PROMPTS = 2
 AFTER_LINE_SECONDS = 0.3  # gap before answering something said over a fixed line
 OVERLAPPED_ANSWER_SECONDS = 1.0  # a "हाँ" this close to the end of our question answers it
 LAST_WORDS_SECONDS = 8  # how long our goodbye waits for them to finish a sentence
+LAST_QUIET_SECONDS = 0.5  # the transcript follows the end of speech
 LAST_SENTENCE_SECONDS = 1.5  # for the end of what they said as they hung up
 SAVE_TRIES = 5
 PUBLISH_SECONDS = 1.5  # speech waits for this, so a slow answer is given up on
@@ -73,6 +74,8 @@ LISTEN_FOR = {
     ],
 }
 
+# After these a chat with the AI gets a recap.
+GET_A_RECAP = (Outcome.COMPANION, Outcome.CONNECTED, Outcome.FAILED)
 # States where we are waiting for the relative to speak.
 LISTENING = {State.CHECKING_THEM, State.COMPANION, State.WRAP_UP}
 # Questions they may answer early. Every other fixed line plays to the end.
@@ -403,6 +406,10 @@ class Call:
                     self.introduced()
             if move.state is State.ENDED:
                 await self.catch_last_words()
+            elif self.cut_short(move):
+                # The user joined, and the AI has heard nothing since. What was said to it until
+                # then still counts for the recap.
+                await self.end_turn()
         except (RuntimeError, TimeoutError, api.ServerError) as error:
             logger.warning("move to %s hit %s", move.state, type(error).__name__)
         self.touch()
@@ -499,21 +506,33 @@ class Call:
 
     async def catch_last_words(self) -> None:
         """Someone may say "don't call me again" over our goodbye, or say it and hang up."""
-        if RELATIVE in self.ctx.room.remote_participants:
-            deadline = time.monotonic() + LAST_WORDS_SECONDS
-            while self.session.user_state == "speaking" and time.monotonic() < deadline:
-                await asyncio.sleep(0.1)
-            await asyncio.sleep(0.5)  # the transcript follows the end of speech
+        quiet_since = time.monotonic()
+        deadline = quiet_since + LAST_WORDS_SECONDS
+        while RELATIVE in self.ctx.room.remote_participants:
+            if time.monotonic() - quiet_since >= LAST_QUIET_SECONDS:
+                break
+            await asyncio.sleep(0.05)
+            # Also when they begin only after our line.
+            if self.session.user_state == "speaking" and time.monotonic() < deadline:
+                quiet_since = time.monotonic()
         else:
-            # With no more audio coming, Saaras needs silence to end the turn. LiveKit adds it only
-            # once the input is off.
             self.session.input.set_audio_enabled(False)
-            said = await self.session.commit_user_turn(
-                transcript_timeout=2, stt_flush_duration=1.0, skip_reply=True
-            )
-            self.check(said)
+            await self.end_turn()
         if self.checks:
             await asyncio.wait(self.checks, timeout=2)
+
+    def cut_short(self, move: Move) -> bool:
+        """They were telling the AI something when the user came in."""
+        in_chat = self.flow.chatted and move.outcome is Outcome.CONNECTED
+        return in_chat and self.session.user_state == "speaking"
+
+    async def end_turn(self) -> None:
+        """With no more audio coming, Saaras needs silence to end the turn. LiveKit adds it only
+        once the input is off."""
+        said = await self.session.commit_user_turn(
+            transcript_timeout=2, stt_flush_duration=1.0, skip_reply=True
+        )
+        self.check(said)
 
     async def play(self, line: Line) -> None:
         clip = await self.clips.get(line)
@@ -600,9 +619,10 @@ class Call:
 
     async def finish(self) -> None:
         """After the AI has left the call: save how it went, then write the recap."""
+        if self.checks:  # the last thing they said may be what must not be told
+            await asyncio.wait(self.checks, timeout=2)
         outcome = self.flow.outcome or Outcome.FAILED
-        worth_a_recap = outcome in (Outcome.COMPANION, Outcome.CONNECTED, Outcome.FAILED)
-        chatted = worth_a_recap and any(turn.by_person for turn in self.talk)
+        chatted = outcome in GET_A_RECAP and any(turn.by_person for turn in self.talk)
         values: dict = {"recap": "writing" if chatted else "none"}
         if self.note:
             values["better_time"] = self.note
@@ -732,18 +752,20 @@ class Call:
         await self.disclosed.wait()  # nothing cuts the AI disclosure short
         state = self.flow.state
         started = time.perf_counter()
-        # "Don't tell him any of this" may well be the last thing they say, over our goodbye.
-        chat_over = state is State.ENDED and self.flow.outcome is Outcome.COMPANION
+        # "Don't tell him any of this" may well be the last thing they say, over our last line or
+        # just as the user joins. From then on the AI hears nothing, so this was said to it.
+        chat_over = self.flow.chatted and self.flow.outcome in GET_A_RECAP
         if state is State.COMPANION or chat_over:
             self.talk.append(recap.Turn(True, said.strip()))
+        asked_in = State.ENDED if chat_over else state
         reading, _ = await asyncio.gather(
-            prism.understand(self.sarvam, state, said, self.last_said, self.language),
+            prism.understand(self.sarvam, asked_in, said, self.last_said, self.language),
             self.take_back(said),
         )
         event, unfinished, refuses_mood, _ = reading
         logger.info("Prism %.2f s in %s: %s", time.perf_counter() - started, state, event)
         self.keep_stop(reading)
-        if refuses_mood and self.mood_wanted:
+        if refuses_mood:  # it counts for later calls too, whether or not this one notes a mood
             self.mood_wanted = False
             self.save(lambda: store.refuse_mood(self.person.id))
         if safety_only or self.flow.state is not state:

@@ -15,7 +15,7 @@ from pydantic import AfterValidator, BaseModel, Field
 from .. import notify, rings, store
 from ..core import limits
 from ..core.language import OFFERED, Language
-from ..core.rules import Person, Refusal
+from ..core.rules import INVITES_TELL_OF_MOOD, Person, Refusal
 from ..stores import accounts, my_hours
 from . import phone
 from .my_hours import _known as known_zone
@@ -166,15 +166,17 @@ async def accept(user: MyAccount, sent: Accepted) -> NewlyConnected:
     if mine and not mine.is_adult:
         raise HTTPException(409, "adults_only")
     mine = mine or await _chosen(user, sent)
-    if not await accounts.take_invite(code):
+    made_at = await accounts.take_invite(code)
+    if made_at is None:
         raise GONE
     mine = mine or await _add(user, found.user, sent)
     await _they_are_adult(user, sent)
     # The sender may have had another row for them, from before.
     theirs = await accounts.find_linked(found.user.id, user.id) or found.person
     # One alone lets nobody ring: `why_not_call` needs both.
-    await accounts.link(theirs.id, user.id)
-    await accounts.link(mine.id, found.user.id)
+    told = made_at >= INVITES_TELL_OF_MOOD  # before that, the sender didn't know of it either
+    await accounts.link(theirs.id, user.id, told_of_mood=told)
+    await accounts.link(mine.id, found.user.id, told_of_mood=told)
     # They read the name they gave this person themselves, and nothing else.
     note = notify.Note(notify.Kind.READY, theirs, replaces=f"ready:{theirs.id}")
     await asyncio.gather(rings.say_ready(found.user, theirs), notify.tell(found.user, note))
