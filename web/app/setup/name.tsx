@@ -92,7 +92,7 @@ export function Name({ me, reload, next }: StepProps) {
         >
           {busy ? words.oneMoment : t.hear}
         </button>
-        {me.can_send_messages && <SpeaksOf value={speaksAs} onChange={setSpeaksAs} />}
+        {me.can_send_messages && <SpeaksOf folded value={speaksAs} onChange={setSpeaksAs} />}
         {error && (
           <p role="alert" className="text-xl text-danger">
             {error}

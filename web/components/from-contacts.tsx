@@ -12,6 +12,8 @@ import {
   type Row,
   tidy,
 } from "@/lib/contacts";
+import { goOnHere } from "@/lib/focus";
+import { type Added, canInvite, mayBeInvited } from "@/lib/invitation";
 import {
   AGE_GROUPS,
   likelyCallLanguage,
@@ -32,8 +34,6 @@ import { useWords } from "./screens";
 const never = () => () => {};
 const UNKNOWN: Details = { relation: "", age_group: "", timezone: "" };
 const MANY = 20; // from here on there is a search box
-
-type Added = { person: Person; phone: string };
 
 type Props = {
   /** They are saved. Invitations can still follow, here. */
@@ -113,7 +113,7 @@ export function FromContacts({ onAdded, onDone }: Props) {
     if (!saved.length) return;
     setAdded(saved);
     onAdded?.();
-    if (me && saved.some(({ person }) => person.is_adult)) setInviting(true);
+    if (me && canInvite(me) && mayBeInvited(saved).length) setInviting(true);
     else finish(saved);
   }
 
@@ -137,7 +137,9 @@ export function FromContacts({ onAdded, onDone }: Props) {
   }
   return (
     <form onSubmit={add} className="flex flex-col gap-5">
-      <h2 className={heading}>{t.tick}</h2>
+      <h2 ref={goOnHere} tabIndex={-1} className={`${heading} outline-none`}>
+        {t.tick}
+      </h2>
       <p className={hint}>{t.tickAbout}</p>
       {rows.length > MANY && (
         <label className="flex flex-col gap-2">

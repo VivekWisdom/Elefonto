@@ -59,6 +59,8 @@ test("the old kind, with quoted letters, soft line ends and a character set", ()
 test("escaped signs, small letters and strange line ends", () => {
   assert.equal(read(["FN:Didi\\, the\\; elder\\nRao\\\\"])[0].name, "Didi, the; elder Rao\\");
   assert.equal(read(["N:Rao\\;Das;Didi;;;"])[0].name, "Didi Rao;Das");
+  assert.equal(read(["N:Rao\\\\;Didi;;;"])[0].name, "Didi Rao\\"); // the "\\" is escaped, not the ";"
+  assert.equal(read(["N:Rao;Didi\\"])[0].name, "Didi\\ Rao");
   const small = "begin:vcard\nversion:3.0\nfn:Didi\ntel:1\nend:vcard";
   assert.deepEqual(peopleIn(bytes(small)), [{ name: "Didi", phone: "1" }]);
   assert.equal(peopleIn(bytes(small.replaceAll("\n", "\r"))).length, 1);
@@ -92,11 +94,28 @@ test("very large files stop at a limit, and quickly", async () => {
   const many = card(["FN:Didi", "TEL:1"]).repeat(MOST_PEOPLE + 10);
   assert.equal(peopleIn(bytes(many)).length, MOST_PEOPLE);
   assert.deepEqual(await readContactFile(new Blob([new Uint8Array(LARGEST_FILE + 1)])), []);
-  const started = performance.now();
-  peopleIn(bytes("BEGIN:VCARD\r\n".repeat(LARGEST_FILE / 13)));
-  peopleIn(bytes(card(["FN:Didi", `PHOTO:${"A".repeat(4_000_000)}`])));
-  peopleIn(bytes(card([`TEL;${'";'.repeat(500_000)}`])));
-  peopleIn(bytes(card([`TEL${";a".repeat(500_000)}`])));
-  peopleIn(bytes(card(["FN;QUOTED-PRINTABLE:a=", ..."b=".repeat(200_000).match(/../g)!], "2.1")));
-  assert.ok(performance.now() - started < 5000);
+});
+
+test("no file of the largest size takes long, however it is made", () => {
+  const size = LARGEST_FILE - 200;
+  const times = (text: string) => text.repeat(size / text.length);
+  const soft = "FN;ENCODING=QUOTED-PRINTABLE:a=";
+  for (const [kind, file] of Object.entries({
+    beginnings: times("BEGIN:VCARD\r\n"),
+    picture: card(["FN:Didi", `PHOTO:${times("A")}`]),
+    quotes: card([`TEL;${times('";')}`]),
+    settings: card([`TEL${times(";a")}`]),
+    "soft line ends": card([soft, times("b=\r\n")], "2.1"),
+    "empty soft line ends": card([soft, times("=\n")], "2.1"),
+    "folded lines": card(["FN:a", times(" b\r\n")]),
+    parts: card([`N:${times(";")}`]),
+    escapes: card([`N:${times("\\")}`]),
+    spaces: card([`FN:a${times(" ")}b`]),
+    names: card([times("FN:a\r\n")]),
+  })) {
+    const started = performance.now();
+    peopleIn(bytes(file));
+    const took = performance.now() - started;
+    assert.ok(took < 2000, `${kind}: ${Math.round(took)} ms`);
+  }
 });

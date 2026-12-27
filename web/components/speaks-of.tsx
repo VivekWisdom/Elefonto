@@ -2,6 +2,7 @@
 
 import type { SpeaksAs } from "@/lib/people";
 import { chip, hint, label } from "@/lib/ui";
+import { Fold } from "./fold";
 import { useWords } from "./screens";
 
 /**
@@ -10,9 +11,12 @@ import { useWords } from "./screens";
  */
 export function SpeaksOf({
   value,
+  folded = false,
   onChange,
 }: {
   value: SpeaksAs;
+  /** One line that opens, where something else matters more. */
+  folded?: boolean;
   onChange: (value: SpeaksAs) => void;
 }) {
   const t = useWords().speaks;
@@ -21,9 +25,9 @@ export function SpeaksOf({
     ["man", t.man],
     ["woman", t.woman],
   ];
-  return (
+  const all = (
     <fieldset aria-describedby="speaks-hint" className="flex flex-col gap-2">
-      <legend className={`${label} mb-2`}>{t.title}</legend>
+      <legend className={folded ? "sr-only" : `${label} mb-2`}>{t.title}</legend>
       <div className="flex flex-wrap gap-3">
         {choices.map(([one, name]) => (
           <label key={name} className={`${chip} flex min-h-12 items-center`}>
@@ -43,4 +47,5 @@ export function SpeaksOf({
       </p>
     </fieldset>
   );
+  return folded ? <Fold title={t.title}>{all}</Fold> : all;
 }

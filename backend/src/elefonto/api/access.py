@@ -5,8 +5,8 @@ Apart from `trust.py`, whose page holds counts only. Nobody but the owner learns
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException
-from pydantic import BaseModel, StringConstraints
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
+from pydantic import BaseModel, StringConstraints, ValidationError
 
 from .. import store
 from ..stores import access
@@ -46,6 +46,17 @@ async def who_may(_owner: TheOwner) -> list[str]:
 
 
 @router.put("/access", status_code=204)
-async def change(_owner: TheOwner, sent: Access) -> None:
+async def change(_owner: TheOwner, request: Request) -> None:
+    """The body is read here and not by FastAPI, which would tell anyone that it is broken."""
+    try:
+        sent = Access.model_validate_json(await request.body())
+    except ValidationError:
+        raise HTTPException(422, "An email, and whether it is allowed") from None
     if not await access.change(sent.email, allowed=sent.allowed):
         raise HTTPException(404, "unknown")
+
+
+@router.api_route("/access", methods=["POST", "PATCH", "DELETE", "HEAD", "OPTIONS"])
+async def nothing_else() -> None:
+    """Or "method not allowed" would tell that there is something here."""
+    raise HTTPException(404, "Not Found")

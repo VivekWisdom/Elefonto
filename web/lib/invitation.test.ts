@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { type Added, canInvite, makeInvitation, mayBeInvited } from "./invitation.ts";
+import type { Me, Person } from "./people.ts";
+
+const MOBILE = `9${"0".repeat(9)}`; // made up
+const someone = (values: Partial<Person> = {}, phone = MOBILE): Added => ({
+  person: {
+    id: 7,
+    name: "Didi",
+    language: "hi",
+    timezone: "Asia/Kolkata",
+    is_adult: true,
+    is_practice: false,
+    ...values,
+  } as Person,
+  phone,
+});
+
+test("nobody under 18 is offered an invitation, nor the practice person", () => {
+  const people = [
+    someone(),
+    someone({ id: 8, is_adult: false }),
+    someone({ id: 9, is_practice: true }),
+  ];
+  assert.deepEqual(mayBeInvited(people).map(({ person }) => person.id), [7]);
+});
+
+test("the owner's own space is not asked to sign in", () => {
+  const me = (signed_in: boolean, is_visitor: boolean) => ({ signed_in, is_visitor }) as Me;
+  assert.equal(canInvite(me(true, false)), true);
+  assert.equal(canInvite(me(false, true)), true); // can sign in, and keeps this space
+  assert.equal(canInvite(me(false, false)), false);
+});
+
+test("our server never gets the number, and WhatsApp gets it with the invitation", async () => {
+  const sent: unknown[] = [];
+  const send = async (path: string, json: object) => {
+    sent.push([path, json]);
+    return { code: "secret" };
+  };
+  const sender = { adult: true, timezone: "Asia/Kolkata" };
+  const made = await makeInvitation(someone(), sender, send, "https://example.com/people/new");
+  assert.deepEqual(sent, [["/api/people/7/connect", sender]]);
+  assert.ok(!JSON.stringify(sent).includes(MOBILE));
+  assert.equal(made.link, "https://example.com/connect#secret");
+  const chat = new URL(made.chat!);
+  assert.equal(chat.pathname, `/91${MOBILE}`);
+  assert.equal(chat.searchParams.get("text"), `${made.message}\n${made.link}`);
+  // A number whose country isn't sure: the user shares the link in another way.
+  const abroad = await makeInvitation(someone({ timezone: "America/New_York" }), sender, send, "https://example.com");
+  assert.equal(abroad.chat, null);
+});
+
+test("the screen has no other way to a list of people or to our server", () => {
+  const screen = readFileSync("components/invite-added.tsx", "utf8");
+  assert.equal(screen.match(/\bapi[<(]/g)?.length, 1);
+  assert.match(screen, /mayBeInvited\(people\)\.map\(/);
+  assert.equal(screen.match(/people\b(?=[.)])/g)?.length, 1);
+});

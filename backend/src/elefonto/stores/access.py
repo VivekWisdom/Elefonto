@@ -14,6 +14,7 @@ async def emails() -> list[str]:
 
 
 async def change(email: str, *, allowed: bool) -> bool:
-    """Whether somebody has signed in with it. It is kept in small letters, as in `sign_in.py`."""
-    params = {"email": f"eq.{email}", "auth_user_id": "not.is.null", "select": "id"}
-    return bool(await store._send("PATCH", "users", params=params, json={"phone_access": allowed}))
+    """Whether somebody has signed in with it. A function of the database, because the filter of an
+    ordinary request is in its address, and addresses end up in logs."""
+    wanted = {"wanted": email, "allowed": allowed}
+    return await store._send("POST", "rpc/set_phone_access", json=wanted) is True

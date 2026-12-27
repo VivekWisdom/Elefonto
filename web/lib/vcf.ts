@@ -71,18 +71,32 @@ function* fieldsIn(card: string[]): Generator<Field> {
     const found = WANTED.exec(lines[at]);
     if (!found) continue;
     const [, name, settings] = found;
-    let value = found[3];
+    const pieces = [found[3]];
     const quoted = /QUOTED-PRINTABLE/i.test(settings);
     // Here a long line ends with "=".
-    while (quoted && value.endsWith("=") && at + 1 < lines.length) {
-      value = value.slice(0, -1) + lines[(at += 1)];
+    while (quoted && pieces.at(-1)?.endsWith("=") && at + 1 < lines.length) {
+      pieces.push(pieces.pop()!.slice(0, -1), lines[(at += 1)]);
     }
     const charset = /CHARSET="?([\w.:-]+)/i.exec(settings)?.[1];
-    const parts = value
-      .split(/(?<!\\);/)
-      .map((part) => unescaped(lettersOf(quoted ? unquoted(part) : part, charset)));
+    const parts = partsOf(pieces.join("")).map((part) =>
+      unescaped(lettersOf(quoted ? unquoted(part) : part, charset)),
+    );
     yield { name: name.toUpperCase(), parts, settings };
   }
+}
+
+/** Between the ";" signs. What follows a "\\" belongs to the text, also another "\\". */
+function partsOf(value: string) {
+  const parts = [];
+  let from = 0;
+  for (let at = 0; at < value.length; at += 1) {
+    if (value[at] === "\\") at += 1;
+    else if (value[at] === ";") {
+      parts.push(value.slice(from, at));
+      from = at + 1;
+    }
+  }
+  return [...parts, value.slice(from)];
 }
 
 const unquoted = (text: string) =>

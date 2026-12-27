@@ -10,11 +10,16 @@ import { remember, useWords } from "@/components/screens";
 import { SpeaksOf } from "@/components/speaks-of";
 import { api, explain, loadSound, useLoad } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
+import { lastWins } from "@/lib/last-wins";
 import { leavePhoneApp } from "@/components/phone-app";
 import { stopHere } from "@/lib/notify";
 import { type Me, openingFor, type Person, type SpeaksAs, type Style } from "@/lib/people";
 import { field, heading, hint, label, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
+
+const saveSpeaksAs = lastWins<SpeaksAs>((speaks_as) =>
+  api("/api/me", { method: "PATCH", json: { speaks_as } }),
+);
 
 /** Worked out while showing it, so that it follows a change of language. */
 type Say = (t: Words) => string;
@@ -62,12 +67,13 @@ export function VoiceScreen() {
     setSpeaksAs(speaks_as);
     void send(async () => {
       try {
-        await api("/api/me", { method: "PATCH", json: { speaks_as } });
+        await saveSpeaksAs(speaks_as);
       } catch (reason) {
         setSpeaksAs(undefined); // it must not look saved
         throw reason;
+      } finally {
+        reload(); // an earlier choice may be saved, even if the last one isn't
       }
-      reload();
     }, (t) => t.didntSave);
   }
 

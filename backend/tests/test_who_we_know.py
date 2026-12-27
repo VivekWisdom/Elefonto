@@ -157,6 +157,8 @@ def test_the_owner_gives_access_by_email_and_takes_it_back(world):  # noqa: F811
 
 def test_an_email_that_nobody_signed_in_with_is_said_to_be_unknown(world):  # noqa: F811
     owner = owner_of(world)
+    for wrong in ({}, {"email": EMAIL}, {"email": EMAIL, "allowed": True, "more": 1}, None):
+        assert owner.put("/api/access", json=wrong).status_code == 422
     for email in ("nobody@example.test", "*@example.test", "%" * 3):
         answer = owner.put("/api/access", json={"email": email, "allowed": True})
         assert (answer.status_code, answer.json()["detail"]) == (404, "unknown")
@@ -168,6 +170,12 @@ def test_an_email_that_nobody_signed_in_with_is_said_to_be_unknown(world):  # no
         ("GET", "/api/access", None),
         ("PUT", "/api/access", {"email": EMAIL, "allowed": True}),
         ("PUT", "/api/access", {}),
+        ("PUT", "/api/access", "{broken"),
+        ("PUT", "/api/access", None),
+        ("POST", "/api/access", {}),
+        ("PATCH", "/api/access", {}),
+        ("DELETE", "/api/access", None),
+        ("OPTIONS", "/api/access", None),
         ("GET", "/api/feedback", None),
     ],
 )
@@ -176,6 +184,32 @@ def test_anyone_else_gets_the_answer_of_a_missing_page(world, method, path, sent
     visitor.post("/api/visit")
     for client in (tara, visitor, world.browser()):
         missing = client.get("/api/no-such-page")
-        answer = client.request(method, path, json=sent)
+        body = {"json": sent}
+        if isinstance(sent, str):
+            body = {"content": sent, "headers": {"Content-Type": "application/json"}}
+        answer = client.request(method, path, **body)
         assert (answer.status_code, answer.json()) == (missing.status_code, missing.json())
     assert not any(row["phone_access"] for row in world.db.rows("users"))
+
+
+def test_no_email_or_feedback_is_in_the_address_of_a_request_to_the_database(world, monkeypatch):  # noqa: F811
+    """Addresses end up in logs, also at Supabase."""
+
+    async def forget_account(_account):
+        pass
+
+    monkeypatch.setattr(sign_in, "forget_account", forget_account)
+    monkeypatch.setattr(module.voice, "client", lambda: None)
+    owner, tara = owner_of(world), world.account("Tara", email=EMAIL)
+    for email in (EMAIL, "nobody@example.test"):
+        for allowed in (True, False):
+            owner.put("/api/access", json={"email": email, "allowed": allowed})
+    owner.get("/api/access")
+    tara.patch("/api/me", json={"speaks_as": "woman", "name": "Tara"})
+    assert tara.get("/api/me").json()["email"] == EMAIL
+    tara.post("/api/feedback", json={"wrote": f"Write to {EMAIL}"})
+    owner.get("/api/feedback")
+    world.sign_in(tara, next(iter(world.known)))
+    tara.delete("/api/me")
+    assert len(world.db.asked) > 20
+    assert "example.test" not in str(world.db.asked)
