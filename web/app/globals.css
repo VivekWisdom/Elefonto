@@ -45,9 +45,9 @@ html:has([data-foot="tabs"]) {
   scroll-padding-bottom: 10.5rem;
 }
 
-/* On a phone nothing but the call fits, as on a real one. */
-body:has([data-calling]) footer,
-main:has([data-calling]) > header {
+/* While the practice call goes on there is nothing beside it, as on a real one. */
+:has(> [data-calling]) > :not([data-calling]),
+body:has([data-calling]) footer {
   display: none;
 }
 @custom-variant short (@media (max-height: 40rem));

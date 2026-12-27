@@ -5,6 +5,7 @@ import { Wordmark } from "./logo/wordmark";
 import { LanguageChoice, useWords } from "./screens";
 import { GoogleSignIn } from "./keep-space";
 import { TryIt } from "./try-it";
+import { TryLink } from "./try-link";
 
 /** A short way in, for someone who opens a page inside the app without a space. */
 export function Welcome() {
@@ -16,6 +17,7 @@ export function Welcome() {
         <h1 className={title}>{t.title}</h1>
       </div>
       <div className="flex flex-col gap-3">
+        <TryLink />
         <TryIt />
         <GoogleSignIn />
         <Link href="/welcome" className={`${quiet} flex items-center justify-center`}>

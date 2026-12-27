@@ -1,6 +1,7 @@
 import { ApiError } from "@/lib/api";
-import { secondary } from "@/lib/ui";
+import { quiet, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
+import { TryLink } from "./try-link";
 import { Welcome } from "./welcome";
 
 type Props = { error: ApiError | true; onRetry: () => void };
@@ -15,6 +16,7 @@ export function LoadFailed({ error, onRetry }: Props) {
       <button type="button" onClick={onRetry} className={secondary}>
         {t.tryAgain}
       </button>
+      <TryLink className={`${quiet} flex items-center justify-center`} />
     </div>
   );
 }

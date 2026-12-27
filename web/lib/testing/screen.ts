@@ -20,7 +20,8 @@ const instead: Record<string, string> = {
     export const createContext = () => null;
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
     export { missing as useContext, missing as useSyncExternalStore, missing as useMemo };`),
-  "next/navigation": fake("export const useRouter = () => globalThis.testHooks.router;"),
+  "next/navigation": fake(`export const useRouter = () => globalThis.testHooks.router;
+    export const usePathname = () => "/";`),
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;

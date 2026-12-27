@@ -70,9 +70,8 @@ export const en = {
     asked: (time: string) => `They were busy last time. A better time, they said: “${time}”`,
     chatted: "They’ve talked to the AI since, but not to you.",
     never: "You haven’t noted a talk with them yet.",
-    neverPractice:
-      "This is a practice person. You play both sides, so nobody is really called.",
-    practice: "This is a practice person. You play both sides.",
+    neverPractice: "A made-up person, to try calls with. Nobody is really called.",
+    practice: "A made-up person, to try calls with.",
     finishSetup: "Finish setting up",
     caughtUp: "You’re all caught up",
     nextUp: (name: string, days: number) =>
@@ -121,7 +120,7 @@ export const en = {
     talkedUnknown: "No last talk noted",
     stopped: "Asked the app to stop calling",
     mayHaveStopped: "May have asked us to stop calling",
-    youPlayThem: "You play this person yourself",
+    toTry: "Made up, to try calls with",
     notAsked: "Hasn’t said yes to calls yet",
   },
 
@@ -181,6 +180,8 @@ export const en = {
     listenIn: "Here you can listen in. On a real call, you hear nothing until you join.",
     answer: "What do you say?",
     said: "What was said",
+    twoLanguages: (call: string, reads: string) =>
+      `The call is in ${call}. Below each line is the ${reads}.`,
     toRecap: "Go to the recap",
     noRecap:
       "The AI was gone by then. What two people tell each other stays theirs, so there’s no recap of it.",
@@ -277,7 +278,7 @@ export const en = {
   },
 
   person: {
-    practice: (talked: string) => `Practice person, played by you. ${talked}.`,
+    practice: (talked: string) => `Made up, to try calls with. ${talked}.`,
     yours: (relation: string, talked: string) => `Your ${relation}. ${talked}.`,
     askFirst: "Ask them first",
     talkedToday: "We talked today",
@@ -727,15 +728,11 @@ export const en = {
     addElse: "Add someone else",
   },
   setupPractice: {
-    title: "Try a call",
-    text: (name: string) =>
-      `${name} is a practice person, and you play both sides. Nobody is really called.`,
     ringThem: "Ring them, then open their side.",
     joinOrNot:
       `Back on your side, press Join to talk, or Not now to let ${app.name} chat with them.`,
     headphones:
       "Use headphones, or open their side on your phone, so the two sides don’t echo. Choose Not now to see a recap.",
-    start: "Start the practice call",
   },
   setupReady: {
     title: "You’re ready",

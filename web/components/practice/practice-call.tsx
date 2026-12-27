@@ -21,6 +21,8 @@ type Props = {
   offered?: Language[];
   /** The one it starts with. Otherwise it is that of the screens, or Hindi for English ones. */
   first?: Language;
+  /** They chose another language for the call. */
+  onLanguage?: (language: Language) => void;
   /** Below the button, before the call: other ways to try. */
   others?: React.ReactNode;
   /** After a call: what to do now, with the one main button. */
@@ -31,9 +33,9 @@ type Props = {
 
 /** The pictures leave room for the words on a phone, and more of it on a short one. */
 const SMALL = {
-  before: "max-lg:max-h-[24svh]",
-  calling: "max-lg:max-h-[15svh] max-lg:short:max-h-[11svh]",
-  over: "max-lg:max-h-20",
+  before: "@max-3xl:max-h-[24svh]",
+  calling: "@max-3xl:max-h-[15svh] @max-3xl:short:max-h-[11svh]",
+  over: "@max-3xl:max-h-20",
 };
 
 function logoFor({ scene, ...state }: State): LogoState {
@@ -83,7 +85,7 @@ function recapOf(lines: Lines): Recap {
  * A made-up call from the first ring to its end, which anyone can go through alone. It says what the
  * real one does, but nobody is called, and nothing leaves the browser or is kept.
  */
-export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onSeen }: Props) {
+export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, others, next, onSeen }: Props) {
   const words = useWords();
   const { practice: p, ring: r } = words;
   const reads = useScreenLanguage();
@@ -145,7 +147,7 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
         {lines?.[line]}
       </span>
       {reads !== language && mine && (
-        <span lang={htmlLang(reads)} className="mt-0.5 block text-lg leading-snug font-normal opacity-80">
+        <span lang={htmlLang(reads)} className="mt-0.5 block text-lg leading-snug font-normal">
           {mine[line]}
         </span>
       )}
@@ -154,13 +156,11 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
   const names = { ai: "AI", companion: "AI", mammi: them, you, recap: "" };
 
   return (
-    <div
-      data-calling={calling || undefined}
-      className="flex flex-1 flex-col gap-4 short:gap-3 lg:grid lg:grid-cols-2 lg:content-start lg:items-start lg:pt-[8svh] lg:gap-x-12"
-    >
-      <div className="flex flex-col gap-3 max-lg:contents lg:sticky lg:top-8">
+    <div data-calling={calling || undefined} className="@container relative flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-4 short:gap-3 @3xl:grid @3xl:grid-cols-2 @3xl:content-start @3xl:items-start @3xl:gap-x-12 @3xl:pt-[8svh]">
+      <div className="flex flex-col gap-3 @max-3xl:contents @3xl:sticky @3xl:top-8">
         {/* In view the whole time, whatever is scrolled. */}
-        <div className="sticky top-0 z-20 -mx-5 -my-2 flex items-center justify-between gap-3 bg-background px-5 py-2 lg:mx-0 lg:px-0">
+        <div className="sticky top-2 z-20 flex items-center justify-between gap-3">
           <p className="rounded-2xl bg-[#f2b134] px-4 py-1.5 text-lg leading-snug font-semibold text-[#2b211b] short:text-base">
             {p.label(them)}
           </p>
@@ -170,7 +170,7 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
               aria-pressed={!sound.muted}
               aria-label={p.sound}
               onClick={() => sound.mute(!sound.muted)}
-              className="flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-foreground/20 focus-visible:outline-4 focus-visible:outline-foreground"
+              className="flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-foreground/20 bg-background focus-visible:outline-4 focus-visible:outline-foreground"
             >
               <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M4 9h4l5-4v14l-5-4H4Z" />
@@ -200,6 +200,11 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
           </h1>
           {note && !choice && <p className="text-xl leading-snug text-muted short:text-lg">{note}</p>}
         </div>
+        {reads !== language && mine && ["ringing", "opening"].includes(scene) && (
+          <p className="border-l-4 border-accent pl-3 text-lg leading-snug font-semibold">
+            {p.twoLanguages(words.callLanguages[language], words.callLanguages[reads])}
+          </p>
+        )}
         {scene === "asking" && (
           <p className="text-6xl font-semibold text-accent tabular-nums" aria-hidden>
             {secondsLeft.toLocaleString(words.locale)}
@@ -212,7 +217,7 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
             role="log"
             aria-label={p.said}
             tabIndex={-1}
-            className="flex flex-1 flex-col justify-end gap-2 focus:outline-none lg:min-h-80 lg:flex-none"
+            className="flex flex-1 flex-col justify-end gap-2 focus:outline-none @3xl:min-h-80 @3xl:flex-none"
           >
             {state.said.slice(-2).map((line, at, shown) => {
               const byYou = CAST[line] === "you";
@@ -220,7 +225,7 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
               return (
                 <div
                   key={line}
-                  className={`max-w-[92%] rounded-3xl px-4 py-2.5 ${byYou ? "self-end rounded-br-md bg-accent text-white" : `self-start rounded-bl-md ${CAST[line] === "mammi" ? "bg-white shadow-sm shadow-foreground/10" : "bg-[#dbe8df]"}`} ${old ? `opacity-70 max-lg:text-lg ${choice ? "max-lg:hidden" : ""}` : "said"} text-xl short:text-lg leading-snug font-semibold`}
+                  className={`max-w-[92%] rounded-3xl px-4 py-2.5 ${byYou ? "self-end rounded-br-md bg-accent text-white" : `self-start rounded-bl-md ${CAST[line] === "mammi" ? "bg-white shadow-sm shadow-foreground/10" : "bg-[#dbe8df]"}`} ${old ? `opacity-70 @max-3xl:text-lg ${choice ? "@max-3xl:hidden" : ""}` : "said"} text-xl short:text-lg leading-snug font-semibold`}
                 >
                   <span className="block text-base font-normal opacity-80">{names[CAST[line]]}</span>
                   {both(line)}
@@ -235,7 +240,10 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
             title={words.callLanguage.tryWhich}
             value={wanted}
             offered={offered}
-            onChange={setPicked}
+            onChange={(language) => {
+              setPicked(language);
+              onLanguage?.(language);
+            }}
           />
         )}
 
@@ -247,7 +255,6 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
             <p className="rounded-3xl border-2 border-dashed border-foreground/30 px-5 py-3 text-xl">{p.private(them)}</p>
           </>
         )}
-        {scene === "talked" && <Petals className="fixed inset-0 z-20" third="#e0ab74" />}
 
         {!sound.here && ["ringing", "opening"].includes(scene) && <p className={hint}>{p.noSound}</p>}
         {sound.refused && !over && (
@@ -328,6 +335,8 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, others, next, onS
           </>
         )}
       </div>
+      </div>
+      {scene === "talked" && <Petals className="absolute inset-x-0 top-0 h-svh" third="#e0ab74" />}
     </div>
   );
 }

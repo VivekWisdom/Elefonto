@@ -17,7 +17,7 @@ function standing(person: Person, words: Words) {
   if (person.connection === "ended") return words.account.apart(person.name);
   if (person.stopped) return t.stopped;
   if (person.may_have_stopped) return t.mayHaveStopped;
-  if (person.is_practice) return t.youPlayThem;
+  if (person.is_practice) return t.toTry;
   if (person.consent_at) return null;
   return person.invited ? words.account.invited : t.notAsked;
 }

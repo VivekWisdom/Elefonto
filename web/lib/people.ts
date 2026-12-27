@@ -101,6 +101,8 @@ export type Me = {
   can_send_messages: boolean;
   /** The words of chats can be written down for them, once they switch it on. */
   can_keep_words: boolean;
+  /** An AI actor can play the practice person in a live call. The recorded one is always there. */
+  mammi_can_answer: boolean;
   /** The elephant on Today can be told what to do. */
   can_tell: boolean;
   /** For this browser's notifications. Null: there are none. */

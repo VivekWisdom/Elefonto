@@ -44,6 +44,7 @@ export function madeUpMe({ language }: Words): Me {
     sees_numbers: false,
     can_send_messages: false,
     can_keep_words: false,
+    mammi_can_answer: false,
     notify_key: null,
     ...ON,
   };

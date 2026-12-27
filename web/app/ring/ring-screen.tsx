@@ -16,7 +16,10 @@ import { Marked } from "@/components/marked";
 import { KeepMoment } from "@/components/keep-moment";
 import { AskThem, TheirAnswer, useOwnQuestion } from "@/components/one-question";
 import { OurTime } from "@/components/our-time";
+import { MoreWays } from "@/components/practice/more-ways";
+import { PracticeCall } from "@/components/practice/practice-call";
 import { useWords } from "@/components/screens";
+import { TryLink } from "@/components/try-link";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
@@ -26,12 +29,23 @@ import { type Me, openingFor, type Person, type Refusal, type Style } from "@/li
 import { type Asked, moved, questionNow } from "@/lib/questions";
 import { messageWithLink } from "@/lib/to-them";
 import { clockIn, dateIn, dayIn, ownZone, sameClock, slotIn } from "@/lib/times";
-import { chip, danger, hint, primary, secondary } from "@/lib/ui";
+import { chip, danger, hint, primary, quiet, secondary } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { RecapView } from "./recap";
 import { SendLink } from "./send-link";
 
-type Call = { id: string; host_key: string; person: string; language: CallLanguage; rings: boolean };
+type Call = {
+  id: string;
+  host_key: string;
+  person: string;
+  language: CallLanguage;
+  rings: boolean;
+  /** An AI actor plays the practice person. */
+  actor?: boolean;
+};
+
+/** How the practice person is rung: recorded, live with an AI actor, or with the user on both sides. */
+export type Way = "recorded" | "live" | "both";
 
 const POLL_MS = 1000;
 // As long as the phone app rings: RING_LASTS in api/phone.py.
@@ -43,6 +57,11 @@ const WAITING: CallStatus = { state: "waiting" };
 const OUTSIDE_THEIR_TIMES = "outside_their_times";
 
 const JOIN_SECONDS = 25;
+
+async function allowMicrophone() {
+  const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+  microphone.getTracks().forEach((track) => track.stop());
+}
 
 /** The elephant is the AI, so it leaves the logo only once the AI has left the call. */
 /** Something was said on both sides, whatever came of it. */
@@ -137,11 +156,14 @@ export function RingScreen({
   personId,
   inSetup,
   byLink,
+  way: firstWay,
 }: {
   personId: string | null;
   inSetup: boolean;
   /** They chose the link for someone who has an account too. */
   byLink: boolean;
+  /** Only for the practice person. */
+  way: Way;
 }) {
   const router = useRouter();
   const words = useWords();
@@ -151,6 +173,8 @@ export function RingScreen({
   const person = people?.find((one) =>
     personId ? String(one.id) === personId : one.is_practice,
   );
+  const [chosenWay, setWay] = useState(firstWay);
+  const way = !person?.is_practice || (chosenWay === "live" && !me?.mammi_can_answer) ? "both" : chosenWay;
   const [picked, setPicked] = useState<Style | null>(null);
   const reloadAll = useCallback(() => {
     reload();
@@ -256,15 +280,22 @@ export function RingScreen({
     recorded.find((one) => one.style === (picked ?? person?.opening_style)) ?? recorded[0];
   const introducing = !me ? t.introducing : style ? t.introducingInYours : t.introducingInAi;
 
+  function goTo(next: Way) {
+    setWay(next);
+    setCall(null);
+    setError(null);
+    setRefused(null);
+  }
+
   async function ring(confirmed = false) {
     if (!person) return;
     if (person.suits_now === false && !confirmed) return setConfirming(true);
     setBusy(true);
     setError(null);
     try {
-      // Ask for the microphone now, so the permission prompt doesn't eat the 25 seconds.
-      const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
-      microphone.getTracks().forEach((track) => track.stop());
+      // Ask for the microphone now, so the permission prompt doesn't eat the 25 seconds. The AI actor
+      // can be listened to without one, so there it is asked for with Join.
+      if (way !== "live") await allowMicrophone();
       if (picked && picked !== person.opening_style) {
         await api(`/api/people/${person.id}`, {
           method: "PATCH",
@@ -273,7 +304,7 @@ export function RingScreen({
       }
       const made = await api<Call>("/api/calls", {
         method: "POST",
-        json: { person_id: person.id, confirmed },
+        json: { person_id: person.id, confirmed, ...(way === "live" && { actor: true }) },
       });
       setConfirming(false);
       if (status.outcome === "connected") setAsked(null); // it was for the last call
@@ -284,7 +315,7 @@ export function RingScreen({
       setSent(false);
       setRangOut(false);
       setAsked((now) => now && moved(now, ready)); // it stays for the whole call
-      setCall(made);
+      setCall({ ...made, actor: way === "live" });
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 409) {
         setCall(null);
@@ -318,6 +349,16 @@ export function RingScreen({
     if (!call) return;
     setBusy(true);
     setError(null);
+    if (join && call.actor) {
+      const allowed = await allowMicrophone().then(
+        () => true,
+        () => false,
+      );
+      if (!allowed) {
+        setBusy(false);
+        return setError(words.practice.liveNoMic);
+      }
+    }
     try {
       // After the AI has told them to call 112, only while they are still on the line.
       const path =
@@ -376,6 +417,53 @@ export function RingScreen({
   }
 
   const cannot = refused ?? person.cannot_ring;
+  const wayBack = inSetup ? (
+    <Back to="/setup" center>
+      {t.backToSetup}
+    </Back>
+  ) : (
+    <Back to="/" center>
+      {t.backToToday}
+    </Back>
+  );
+  if (person.is_practice && way === "recorded") {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-4 lg:max-w-5xl lg:px-10">
+        <PracticeCall
+          first={practice.language}
+          onLanguage={practice.pick}
+          offered={me?.call_languages}
+          next={
+            <Link href={inSetup ? "/setup" : "/people/new"} className={primary}>
+              {inSetup ? words.today.finishSetup : words.today.addReal}
+            </Link>
+          }
+          others={
+            cannot ? (
+              <p className={hint}>{words.whyNot[cannot]}</p>
+            ) : (
+              me && (
+                <MoreWays
+                  me={me}
+                  live={(text) => (
+                    <button type="button" onClick={() => goTo("live")} className={secondary}>
+                      {text}
+                    </button>
+                  )}
+                  both={(text) => (
+                    <button type="button" onClick={() => goTo("both")} className={quiet}>
+                      {text}
+                    </button>
+                  )}
+                />
+              )
+            )
+          }
+        />
+        {wayBack}
+      </main>
+    );
+  }
   // Not while the user is needed here. A practice call waits for nobody but them.
   const mayLeave =
     !call ||
@@ -390,7 +478,9 @@ export function RingScreen({
         ? [
             cannot ? t.cannotCall(name) : t.call(name),
             cannot ? words.whyNot[cannot] : person.is_practice
-                ? t.practice
+                ? way === "live"
+                  ? words.practice.liveText(name)
+                  : t.practice
                 : me?.can_ring_phones
                   ? t.appOrLink
                   : t.byLink,
@@ -415,7 +505,7 @@ export function RingScreen({
         : aiHere
           ? t.aiLeaving
           : t.aiLeft;
-  const link = call ? new URL(`/call?in=${call.language}#${call.id}`, window.location.href).href : "";
+  const link = call ? new URL(`/call?in=${call.language}${person.is_practice ? "&practice=1" : ""}#${call.id}`, window.location.href).href : "";
 
   const ringThem = (
     <button
@@ -438,6 +528,11 @@ export function RingScreen({
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 px-6 py-8">
+      {way === "live" && (
+        <p className="self-start rounded-2xl bg-[#f2b134] px-4 py-1.5 text-lg leading-snug font-semibold text-[#2b211b]">
+          {words.practice.label(name)}
+        </p>
+      )}
       <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
         {call && !confirming && !cannot && !urgent && (
           <LogoMark
@@ -470,6 +565,7 @@ export function RingScreen({
           </p>
         )}
         {error && <p className="text-xl text-danger">{error}</p>}
+        {error && !call && !person.is_practice && <TryLink />}
       </div>
       {call && ended && status.outcome === "companion" && (
         <RecapView key={call.id} callId={call.id} hostKey={call.host_key} person={call.person} />
@@ -495,8 +591,7 @@ export function RingScreen({
       {!call && !cannot && !person.is_practice && person.suits_now === null && (
         <p className="text-xl">{t.timesUnknown}</p>
       )}
-      {/* In setup it was chosen on the page before. */}
-      {(call ? ended : !inSetup) && person.is_practice && !person.stopped && me && (
+      {(!call || ended) && person.is_practice && !person.stopped && me && (
         <PracticeLanguage practice={practice} offered={me.call_languages} disabled={busy} />
       )}
 
@@ -565,6 +660,18 @@ export function RingScreen({
         </div>
       )}
 
+      {!call && !cannot && way === "both" && person.is_practice && (
+        <Fold title={words.declutter.help}>
+          <ol className="flex list-decimal in-[[lang=bn]]:[list-style-type:bengali] flex-col gap-2 pl-6 text-xl">
+            <li>{words.setupPractice.ringThem}</li>
+            <li>
+              <AnswerHint person={person.name} language={practice.language} />
+            </li>
+            <li>{words.setupPractice.joinOrNot}</li>
+          </ol>
+          <p className={hint}>{words.setupPractice.headphones}</p>
+        </Fold>
+      )}
       {!call && !cannot && !confirming && <Foot>{ringThem}</Foot>}
       <div className="flex flex-col gap-3">
         {call && ended && !cannot && !confirming && ringThem}
@@ -586,7 +693,7 @@ export function RingScreen({
             onSent={() => setSent(true)}
           />
         )}
-        {call && status.state === "waiting" && person.is_practice && (
+        {call && status.state === "waiting" && person.is_practice && !call.actor && (
           <>
             <p className="text-lg text-muted">
               <AnswerHint person={name} language={call.language} /> {t.headphones}
@@ -645,21 +752,19 @@ export function RingScreen({
             {t.leave}
           </button>
         )}
+        {/* It needs no microphone and no free line, so there is always this one. */}
+        {mayLeave && person.is_practice && (
+          <button type="button" onClick={() => goTo("recorded")} className={error || cannot ? primary : quiet}>
+            {words.practice.tryIt}
+          </button>
+        )}
         {mayLeave &&
-          (inSetup ? (
-            practised ? (
-              <Link href="/setup" className={secondary}>
-                {words.today.finishSetup}
-              </Link>
-            ) : (
-              <Back to="/setup" center>
-                {t.backToSetup}
-              </Back>
-            )
+          (practised ? (
+            <Link href="/setup" className={secondary}>
+              {words.today.finishSetup}
+            </Link>
           ) : (
-            <Back to="/" center>
-              {t.backToToday}
-            </Back>
+            wayBack
           ))}
       </div>
     </main>
