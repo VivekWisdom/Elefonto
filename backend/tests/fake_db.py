@@ -33,6 +33,8 @@ PARENTS = {
     ("week_plans", "circles"): ("circle_id", "id"),
     ("line_calls", "users"): ("user_id", "id"),
     ("line_calls", "people"): ("person_id", "id"),
+    ("help_alerts", "users"): ("user_id", "id"),
+    ("help_alerts", "people"): ("person_id", "id"),
     ("asks", "people"): ("person_id", "id"),
     ("asks", "calls"): ("call_id", "id"),
     ("feedback", "users"): ("user_id", "id"),

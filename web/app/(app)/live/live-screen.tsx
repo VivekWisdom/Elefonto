@@ -14,9 +14,13 @@ type Live = {
   name: string;
   person_id: number;
   can_join: boolean;
+  /** They may need help: the alert, which has everything to do now. */
+  help: string | null;
 };
 
 const POLL_MS = 3000;
+/** After a call it is checked once more for an emergency, so the page looks a while longer. */
+const STILL_LOOKS_MS = 3 * 60_000;
 
 const watchHash = (changed: () => void) => {
   window.addEventListener("hashchange", changed);
@@ -41,10 +45,16 @@ function Call({ id }: { id: string }) {
   const path = `/api/live/${encodeURIComponent(id)}`;
   // Not this user's, or taken away after a day. Without a space there is nothing to ask for.
   const refused = failed instanceof ApiError && failed.status < 500;
-  const done = refused || live?.state === "over";
+  const over = live?.state === "over";
+  const helpId = live?.help;
 
   useEffect(() => {
-    if (done) return;
+    // A plain load, because the other page reads its ID from the address.
+    if (helpId) window.location.replace(`/help#${helpId}`);
+  }, [helpId]);
+
+  useEffect(() => {
+    if (refused || helpId) return;
     let active = true;
     const look = () =>
       api<Live>(path).then(
@@ -57,11 +67,13 @@ function Call({ id }: { id: string }) {
       );
     void look();
     const timer = setInterval(look, POLL_MS);
+    const enough = over ? setTimeout(() => clearInterval(timer), STILL_LOOKS_MS) : undefined;
     return () => {
       active = false;
       clearInterval(timer);
+      clearTimeout(enough);
     };
-  }, [path, turn, done]);
+  }, [path, turn, refused, over, helpId]);
 
   async function join() {
     setBusy(true);
@@ -78,6 +90,8 @@ function Call({ id }: { id: string }) {
     }
   }
 
+  if (helpId) return <Loading />;
+
   const gone = refused && failed.status !== 401;
   if (!live && !gone) {
     if (!failed) return <Loading />;
@@ -87,7 +101,8 @@ function Call({ id }: { id: string }) {
   if (!live || gone || live.state === "over") {
     return (
       <div className="flex flex-1 flex-col justify-center gap-8" aria-live="polite">
-        <h1 className={title}>{t.over}</h1>
+        {/* Without a call of theirs there is no summary to promise. */}
+        <h1 className={title}>{live && !gone ? t.over : words.ring.ended}</h1>
         {live && (
           <Link href={`/people/${live.person_id}`} className={secondary}>
             {live.name}

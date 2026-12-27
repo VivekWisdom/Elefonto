@@ -3,6 +3,7 @@
 All people and numbers are made up."""
 
 import asyncio
+import json
 import logging
 import tomllib
 from datetime import UTC, datetime, timedelta
@@ -24,6 +25,7 @@ from .test_phone_line import HASHING, HOOK, NUMBER, SIGNING, ask, deliver, finis
 from .test_ring_out import SETTINGS
 from .test_rules import person
 
+TAKE = phone_line.take  # `house` puts another in its place
 KEY = incoming.phone_key(NUMBER, HASHING)
 OTHER = "+915550009999"
 
@@ -182,7 +184,7 @@ def test_the_notification_says_only_who_and_what():
 def test_only_the_user_whose_call_it_is_may_look_or_press(house):
     live_id = on_the_phone(house)
     found = {"state": "on", "name": "Kamla", "person_id": house.kamla["id"], "can_join": True}
-    assert look(house.owner, live_id) == found
+    assert look(house.owner, live_id) == found | {"help": None}
     house.user(house.other)["phone_access"] = True
     for client in (house.other, house.browser()):
         assert client.get(f"/api/live/{live_id}").status_code in (401, 404)
@@ -233,9 +235,19 @@ def test_the_agent_hears_yes_once_and_only_after_the_press(house):
     assert [says(house), says(house)] == ["yes", "no"]
 
 
-def test_two_questions_at_once_get_one_yes(house):
+def test_two_questions_at_once_get_one_yes(house, monkeypatch):
+    """Both have seen the press before either is counted, so the database has to decide."""
     press(house.owner, on_the_phone(house))
-    line = phone_line.settings()
+    line, seen = phone_line.settings(), []
+    needs_help = live.needs_help
+
+    async def waits_for_the_other(*args):
+        seen.append(args)
+        while len(seen) < 2:
+            await asyncio.sleep(0)
+        return await needs_help(*args)
+
+    monkeypatch.setattr(live, "needs_help", waits_for_the_other)
 
     async def both():
         return await asyncio.gather(*(api.wants_them(NUMBER, line) for _ in range(2)))
@@ -247,10 +259,37 @@ def test_a_press_counts_for_one_call_only(house):
     """Also when a declined transfer comes back to the AI as a new call."""
     first = on_the_phone(house)
     press(house.owner, first)
+    rows(house)[0]["started_at"] = ago(minutes=2)
+    hang_up(house, start_datetime=ago(minutes=2))
     second = on_the_phone(house)
     assert says(house) == "no"
     assert look(house.owner, first)["state"] == "over"
-    assert look(house.owner, second)["state"] == "on"
+    assert look(house.owner, second)["can_join"] is True
+
+
+@pytest.mark.parametrize("pressed", [0, 1])
+def test_two_calls_from_one_number_get_a_no_for_both(house, pressed):
+    """One of them may have faked it, and we can't tell which agent asks."""
+    calls = [on_the_phone(house), None]
+    if pressed == 0:
+        assert press(house.owner, calls[0]) == 204
+    calls[1] = on_the_phone(house)
+    for each, row in zip(calls, rows(house), strict=True):
+        found = look(house.owner, each)
+        assert (found["state"], found["can_join"]) == ("on", False)
+        assert press(house.owner, each) == 409
+        assert row["ended_at"] is None
+    assert [says(house), says(house)] == ["no", "no"]
+
+
+def test_calls_that_began_together_stay_a_no_when_one_ends(house):
+    """The end of one can't be told from the end of the other."""
+    first = on_the_phone(house)
+    press(house.owner, first)
+    on_the_phone(house)
+    rows(house)[1]["ended_at"] = ago(seconds=0)
+    assert says(house) == "no"
+    assert look(house.owner, first)["can_join"] is False
 
 
 def test_only_the_agent_can_ask(house):
@@ -287,7 +326,7 @@ def test_a_question_we_cannot_read_gets_a_no(house, caplog, body):
     assert "secret" not in caplog.text
 
 
-@pytest.mark.parametrize("name", ["pressed_since", "needs_help", "tell_agent"])
+@pytest.mark.parametrize("name", ["recent", "needs_help", "tell_agent"])
 def test_when_the_database_fails_nobody_is_put_through(house, monkeypatch, name):
     press(house.owner, on_the_phone(house))
 
@@ -296,6 +335,11 @@ def test_when_the_database_fails_nobody_is_put_through(house, monkeypatch, name)
 
     monkeypatch.setattr(live, name, fails)
     assert says(house) == "no"
+
+
+def test_we_answer_before_the_agent_gives_up():
+    """It waits 2 seconds (voice-agents/join.md), because someone could be asking for help."""
+    assert api.ANSWERS_WITHIN < 2
 
 
 def test_an_answer_that_takes_too_long_is_a_no(house, monkeypatch):
@@ -320,19 +364,38 @@ def test_an_emergency_alerts_as_before_and_then_nobody_is_put_through(house, pre
     assert need_help(house.sarvam).json() == {"ok": True}
     assert house.told[-1][1]["kind"] == "emergency"
     assert says(house) == "no"
-    assert look(house.owner, live_id) | {"name": "", "person_id": 0} == {
-        "state": "on",
-        "name": "",
-        "person_id": 0,
-        "can_join": False,
-    }
+    found = look(house.owner, live_id)
+    assert found["help"] == str(incoming.id_for("call-1")) and found["can_join"] is False
     assert press(house.owner, live_id) == 409
+
+
+@pytest.mark.parametrize("state", ["on", "joining", "told", "over"])
+@pytest.mark.parametrize("joins", ["1", ""])
+def test_in_every_state_the_page_goes_to_the_emergency(house, monkeypatch, state, joins):
+    monkeypatch.setenv("LINE_JOINS", joins)
+    live_id = on_the_phone(house)
+    (row,) = rows(house)
+    row["join_pressed_at"] = None if state == "on" else ago(seconds=3)
+    row["told_agent_at"] = ago(seconds=2) if state == "told" else None
+    row["ended_at"] = ago(seconds=1) if state == "over" else None
+    assert look(house.owner, live_id)["help"] is None
+    need_help(house.sarvam)
+    help_id = look(house.owner, live_id)["help"]
+    assert house.told[-1][1]["open"] == f"/help#{help_id}"
+    assert house.owner.get(f"/api/help/{help_id}").json()["state"] == "phone"
+
+
+def test_also_on_the_shared_number(shared):
+    live_id = on_the_phone(shared)
+    need_help(shared.sarvam)
+    assert shared.told[-1][1]["open"] == f"/help#{look(shared.owner, live_id)['help']}"
 
 
 def test_an_earlier_emergency_does_not_stop_a_later_join(house):
     on_the_phone(house)
     need_help(house.sarvam)
     house.db.rows("help_alerts")[0]["created_at"] = ago(minutes=1)
+    rows(house)[0] |= {"started_at": ago(minutes=2), "ended_at": ago(minutes=1)}
     press(house.owner, on_the_phone(house))
     assert says(house) == "yes"
 
@@ -348,6 +411,8 @@ def test_an_earlier_emergency_does_not_stop_a_later_join(house):
         "never say that {{user_name}} will pick up",
         "After an emergency, never call either of them again in this call",
         "Never transfer this call, even if connect is yes.",
+        "answer that first, and do not call tool:can_connect",
+        "| Max wait | 2 seconds",
     ],
 )
 def test_the_instructions_for_join_have_the_safety_rules(rule):
@@ -380,6 +445,87 @@ def test_the_end_of_an_earlier_call_does_not_end_the_next(house):
     live_id = on_the_phone(house)
     hang_up(house, start_datetime=ago(minutes=2))
     assert look(house.owner, live_id)["state"] == "on"
+
+
+def test_a_late_end_does_not_close_the_call_after_a_redial(house):
+    """They hung up after 10 seconds and rang again, and Sarvam reports the first call only now."""
+    first, second = on_the_phone(house), on_the_phone(house)
+    rows(house)[0]["started_at"] = ago(seconds=24)
+    rows(house)[1]["started_at"] = ago(seconds=3)
+    for _ in range(2):  # it can be delivered twice
+        hang_up(house, start_datetime=ago(seconds=25))
+        assert look(house.owner, first)["state"] == "over"
+        assert look(house.owner, second) | {"name": ""} == {
+            "state": "on",
+            "name": "",
+            "person_id": house.kamla["id"],
+            "can_join": True,
+            "help": None,
+        }
+
+
+def test_an_end_without_a_time_closes_only_a_call_that_is_alone(house):
+    live_id = on_the_phone(house)
+    on_the_phone(house)
+    hang_up(house, start_datetime=None)
+    assert look(house.owner, live_id)["state"] == "on"
+    rows(house).pop()
+    hang_up(house, start_datetime=None)
+    assert look(house.owner, live_id)["state"] == "over"
+
+
+def test_the_check_for_an_emergency_never_waits_for_our_own_note(house, monkeypatch):
+    order = []
+
+    async def slow(*_):
+        for _ in range(200):
+            if order:
+                break
+            await asyncio.sleep(0.005)
+        order.append("noted")
+        raise RuntimeError("no")
+
+    async def take(*_args):
+        order.append("checked")
+
+    monkeypatch.setattr(live, "end", slow)
+    monkeypatch.setattr(phone_line, "take", take)
+    on_the_phone(house)
+    hang_up(house)
+    assert order == ["checked", "noted"]
+
+
+# --- what stays on a locked screen
+
+
+def test_once_the_call_is_over_the_next_notification_takes_its_place(house, monkeypatch):
+    async def write(*_):
+        return False
+
+    monkeypatch.setattr(phone_line, "take", TAKE)
+    monkeypatch.setattr(phone_line, "_write", write)
+    on_the_phone(house)
+    hang_up(house)
+    now, later = (each[1] for each in house.told)
+    assert (now["kind"], later["kind"]) == ("on_line", "rang")
+    assert now["tag"] == later["tag"]
+
+
+def test_also_when_they_said_nothing(house):
+    on_the_phone(house)
+    for _ in range(2):
+        hang_up(house, interaction_transcript=[])
+    now, later = (each[1] for each in house.told)  # and only once
+    assert later["kind"] == "rang" and now["tag"] == later["tag"]
+
+
+def test_neither_takes_the_place_of_an_emergency(house):
+    on_the_phone(house)
+    need_help(house.sarvam)
+    hang_up(house, interaction_transcript=[])
+    tags = {each[1]["kind"]: each[1]["tag"] for each in house.told}
+    assert set(tags) == {"on_line", "emergency", "rang"}
+    assert tags["emergency"] not in (tags["on_line"], tags["rang"])
 
 
 def test_the_end_on_the_shared_number(shared):
@@ -471,6 +617,46 @@ def test_the_other_steps_run_when_the_expired_spaces_cannot_be_read(house, timer
     rows(house)[0]["started_at"] = ago(hours=25)
     assert timer().json() == {"deleted": 0}
     assert not rows(house) and house.faults
+
+
+def expired_spaces(monkeypatch, *names):
+    async def expired_users(_at_most):
+        return [store.User(at, name) for at, name in enumerate(names)]
+
+    monkeypatch.setattr(store, "expired_users", expired_users)
+
+
+def test_a_space_that_takes_too_long_does_not_hold_up_the_others(house, timer, monkeypatch):
+    expired_spaces(monkeypatch, "slow", "quick")
+    monkeypatch.setattr(module, "ONE_SPACE_TAKES", 0.01)
+
+    async def forget(user):
+        if user.name == "slow":
+            await asyncio.sleep(5)
+
+    monkeypatch.setattr(module, "forget_everything", forget)
+    assert timer().json() == {"deleted": 1}
+
+
+def test_deleting_spaces_leaves_time_for_the_rest(house, timer, monkeypatch):
+    """The next night goes on where this one stopped."""
+    expired_spaces(monkeypatch, "a", "b", "c")
+    monkeypatch.setattr(module, "SPACES_TAKE", 0.01)
+
+    async def forget(_user):
+        await asyncio.sleep(0.02)
+
+    monkeypatch.setattr(module, "forget_everything", forget)
+    on_the_phone(house)
+    rows(house)[0]["started_at"] = ago(hours=25)
+    assert timer().json() == {"deleted": 1}
+    assert not rows(house)
+
+
+def test_the_clean_up_fits_into_the_time_the_server_has():
+    vercel = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+    most = vercel["services"]["api"]["functions"]["index.py"]["maxDuration"]
+    assert module.SPACES_TAKE + module.ONE_SPACE_TAKES <= most * 2 / 3
 
 
 # --- only accounts that the owner named

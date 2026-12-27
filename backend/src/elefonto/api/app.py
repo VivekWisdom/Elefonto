@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
+from functools import partial
 from typing import Annotated, Literal
 from urllib.parse import urlencode
 from uuid import UUID
@@ -109,6 +110,10 @@ SIGNED_IN_FOR = timedelta(days=90)
 SIGN_IN_TAKES = timedelta(minutes=10)
 COME_BACK_TO = {"connect": "/connect"}  # after signing in. Never an address from a link
 OUTSIDE_THEIR_TIMES = "outside_their_times"  # not a refusal: the user can confirm and go ahead
+SPACES_TAKE = (
+    60  # seconds, at most, for deleting expired spaces. The clean-up has 120 for everything
+)
+ONE_SPACE_TAKES = 20
 LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 
 
@@ -1418,17 +1423,30 @@ async def call_is_over(
         sent = FinishedCall.model_validate_json(body)
     except ValidationError:
         raise HTTPException(422, "Not a finished call") from None  # its text would repeat the call
-    at = sent.start_datetime or now
-    at = at if at.tzinfo else at.replace(tzinfo=UTC)
+    at = sent.start_datetime
+    at = at.replace(tzinfo=UTC) if at and not at.tzinfo else at
+    rest = await what_is_left(sent, at or now, line)
     if line.alerts:
-        tasks.add_task(phone_line.hung_up, sent.user_phone_number, at, line)
+        ended = partial(phone_line.hung_up, sent.user_phone_number, at, line, tell=rest is None)
+        if rest:
+            tasks.add_task(phone_line.at_once, ended, rest)
+        else:
+            tasks.add_task(ended)
+    elif rest:
+        tasks.add_task(rest)
+
+
+async def what_is_left(
+    sent: FinishedCall, at: datetime, line: phone_line.Settings
+) -> Callable[[], Awaitable[None]] | None:
+    """What there is to check and write down. The call is saved by then."""
     turns = [
         (each.role == "user", text)
         for each in sent.interaction_transcript or []
         if (text := (each.indic_text or each.en_text or "").strip())
     ]
     if not any(by_caller for by_caller, _ in turns):
-        return  # they hung up without a word
+        return None  # they hung up without a word
     call = incoming.Finished(
         id=incoming.id_for(sent.interaction_id),
         phone=sent.user_phone_number,
@@ -1437,19 +1455,16 @@ async def call_is_over(
     )
     told = sent.final_agent_variables or {}
     if line.shared:
-        if rest := await phone_line.take_shared(call, line, told):
-            tasks.add_task(rest)
-        return
+        return await phone_line.take_shared(call, line, told)
     if line.closes and told.get("mode") == incoming.Mode.CLOSED:
-        return  # they heard that no message is taken
+        return None  # they heard that no message is taken
     user, person = await asyncio.gather(owner_of(line), phone_line.who_rang(call.phone, line))
     if person:
         is_new = await store.they_rang(call.id, person.id, call.at)
     else:
         ending = incoming.ending(call.phone)
         is_new = await store.someone_rang(call.id, user.id, call.at, ending)
-    if is_new:
-        tasks.add_task(phone_line.take, call, user, person)
+    return partial(phone_line.take, call, user, person) if is_new else None
 
 
 # --- notifications in the user's own browsers
@@ -1863,13 +1878,18 @@ async def sign_out(response: Response, space: Annotated[str | None, Cookie()] = 
 
 
 async def forget_expired(at_most: int) -> int:
-    """Deletes spaces whose time is up, with their cloned voices. One failure waits its turn."""
-    gone = 0
+    """Deletes spaces whose time is up, with their cloned voices. One failure waits its turn, and what
+    there is no time for waits for the next night."""
+    gone, stops_at = 0, time.monotonic() + SPACES_TAKE
+    failures = (ApiError, httpx.HTTPError, store.StoreError, sign_in.SignInFailed, TimeoutError)
     for user in await store.expired_users(at_most):
+        if time.monotonic() >= stops_at:
+            break
         try:
-            await forget_everything(user)
+            async with asyncio.timeout(ONE_SPACE_TAKES):
+                await forget_everything(user)
             gone += 1
-        except (ApiError, httpx.HTTPError, store.StoreError, sign_in.SignInFailed) as error:
+        except failures as error:
             logger.warning("an expired space is still here (%s)", type(error).__name__)
     return gone
 

@@ -2,7 +2,8 @@
 
 Join never rings anyone from here. It only answers the agent's question whether the user wants to be
 put through. The number that the agent then transfers to is set at Sarvam, so this works only on the
-owner's own line. After an emergency nobody is put through: they were told to hang up and call 112.
+owner's own line. Once an emergency is noted nobody is put through: they were told to hang up and
+call 112. The page then opens the alert, whoever's line it is.
 """
 
 import asyncio
@@ -24,7 +25,7 @@ logger = logging.getLogger("elefonto.live")
 router = APIRouter()
 
 GOES_THROUGH_WITHIN = timedelta(seconds=45)  # after the agent was told
-ANSWERS_WITHIN = 4  # seconds. The agent waits 5, and a "yes" that it misses is used up
+ANSWERS_WITHIN = 1.5  # seconds. The agent waits 2, and a "yes" that it misses is used up
 
 
 class LiveView(BaseModel):
@@ -33,6 +34,7 @@ class LiveView(BaseModel):
     name: str
     person_id: int
     can_join: bool = False
+    help: UUID | None = None  # they may need help: the alert to open instead of this page
 
 
 def may_join(user: store.User) -> bool:
@@ -60,13 +62,21 @@ async def my_live(live_id: UUID, user: store.User) -> Live:
 @router.get("/api/live/{live_id}")
 async def read_live(live_id: UUID, user: MyUser) -> LiveView:
     call = await my_live(live_id, user)
+    help_id = await live.needs_help(user.id, call.person_id, call.started_at)
     state, can_join = state_of(call, datetime.now(UTC)), False
-    if may_join(user) and state in ("on", "joining") and not call.told_agent_at:
-        if await live.needs_help(user.id, call.person_id, call.started_at):
-            state = "on"  # also if they had pressed: nobody is put through now
-        else:
+    if state in ("on", "joining") and not call.told_agent_at:
+        if not help_id and may_join(user) and await is_only_one(call, user):
             can_join = state == "on"
-    return LiveView(state=state, name=call.name, person_id=call.person_id, can_join=can_join)
+        else:
+            state = "on"  # also if they had pressed: nobody is put through now
+    return LiveView(
+        state=state, name=call.name, person_id=call.person_id, can_join=can_join, help=help_id
+    )
+
+
+async def is_only_one(call: Live, user: store.User) -> bool:
+    one = live.only_one(await live.recent(user.id, call.person_id))
+    return one is not None and one.id == call.id
 
 
 @router.post("/api/live/{live_id}/join", status_code=204)
@@ -75,8 +85,8 @@ async def put_them_through(live_id: UUID, user: MyUser) -> None:
     if not may_join(user):
         raise HTTPException(404, "Nobody can be put through here")
     call = await my_live(live_id, user)
-    if state_of(call, datetime.now(UTC)) == "over" or await live.needs_help(
-        user.id, call.person_id, call.started_at
+    if await live.needs_help(user.id, call.person_id, call.started_at) or not await is_only_one(
+        call, user
     ):
         raise HTTPException(409, "They can't be put through now")
     await live.press_join(user.id, live_id)
@@ -117,7 +127,9 @@ async def shall_i_connect(
 
 async def wants_them(phone: str, line: phone_line.Settings) -> bool:
     person = await phone_line.who_rang(phone, line)
-    since = await live.pressed_since(line.user_id, person.id) if person else None
-    if since is None or await live.needs_help(line.user_id, person.id, since):
+    call = live.only_one(await live.recent(line.user_id, person.id)) if person else None
+    if call is None or call.join_pressed_at is None or call.told_agent_at:
         return False
-    return await live.tell_agent(line.user_id, person.id)
+    if await live.needs_help(line.user_id, person.id, call.started_at):
+        return False
+    return await live.tell_agent(call.id)

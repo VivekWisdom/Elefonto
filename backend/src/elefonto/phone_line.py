@@ -140,27 +140,52 @@ async def turned_away(user: store.User) -> None:
 # --- while they are on the phone
 
 
+def _on_screen(person: Person) -> str:
+    """One notification for each person who rings: that they are on the phone, and then that they
+    rang. We hear of a call's own ID only when it is over."""
+    return f"line:{person.id}"
+
+
 async def on_the_phone(reached: Reached) -> None:
     """Tell the user at once. The agent has its answer by now. Never raises."""
     user, person = reached.user, reached.person
     try:
         live_id = await live.begin(user.id, person.id)
-        await notify.tell(user, notify.Note(notify.Kind.ON_LINE, person, str(live_id)))
+        tag = _on_screen(person)
+        await notify.tell(user, notify.Note(notify.Kind.ON_LINE, person, str(live_id), tag))
     except Exception as error:  # noqa: BLE001  the call matters more
         logger.warning("nobody was told of a call (%s)", type(error).__name__)
 
 
-async def hung_up(phone: str, at: datetime, line: Settings) -> None:
-    """The call that started then is over, whatever became of it. Never raises."""
+async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool) -> None:
+    """The call that started then is over. `tell` if nothing else takes "They're on the phone now"
+    off the user's screen, as when they said nothing. Never raises."""
     try:
         if line.shared:
-            people = [each.person for each in await on_lists(phone, line)]
+            found = await on_lists(phone, line)
         else:
-            people = [person] if (person := await who_rang(phone, line)) else []
-        if people:
-            await live.end([person.id for person in people], at)
+            who, user = await asyncio.gather(
+                who_rang(phone, line), store.find_user_by_id(line.user_id)
+            )
+            found = [Reached(user, who)] if who and user else []
+        if not found:
+            return
+        ended = await live.end([each.person.id for each in found], at)
+        for user, person in ((each.user, each.person) for each in found):
+            if tell and person.id == ended:
+                note = notify.Note(notify.Kind.RANG, person, replaces=_on_screen(person))
+                await notify.tell(user, note)
     except Exception as error:  # noqa: BLE001  its recap matters more
         logger.warning("the end of a call wasn't noted (%s)", type(error).__name__)
+
+
+async def at_once(ending: Callable[[], Awaitable[None]], rest: Callable[[], Awaitable[None]]):
+    """`rest` has the check for an emergency, so it never waits for `ending`, nor fails with it."""
+    noting = asyncio.create_task(ending())
+    try:
+        await rest()
+    finally:
+        await asyncio.gather(noting, return_exceptions=True)
 
 
 # --- after the call
@@ -296,7 +321,8 @@ async def take(
             logger.error("and it couldn't be marked either")
         await faults.note(faults.Fault.RECAP)
     if kind:
-        await notify.tell(user, notify.Note(kind, person, str(call.id)))
+        tag = _on_screen(person) if person and not call.by_us else ""
+        await notify.tell(user, notify.Note(kind, person, str(call.id), tag))
 
 
 async def _write(
