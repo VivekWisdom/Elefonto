@@ -959,13 +959,15 @@ Saying yes for someone else, lifting a "stop calling me", deleting a person, a v
 
 Sources, read on 27 December: Sarvam on [Dictate](https://docs.sarvam.ai/api/api-guides-tutorials/dictate/overview.md), [tools and JSON](https://docs.sarvam.ai/api/token-factory/chat-completions.md) and [Voice Agents](https://docs.sarvam.ai/voice-agents/overview.md). The price and the day of storage for Voice Agents are from M13 and [phone-line.md](phone-line.md).
 
-## M37: keep the words of a chat, for signed-in users (planned)
+## M37: keep the words of a chat, for signed-in users (built on 28 December)
 
-Asked for on 27 December. Until then the words are dropped once the recap is written, and nothing here is built.
+Asked for on 27 December, built on 28 December. It is off until the migration has run and `KEEP_WORDS` and `WORDS_KEY` are set. The lines were scored with the real models in every language.
 
 **Why:** questions and later chats could use more than the recap's few notes.
 
 **What has to be settled first**
+
+**Settled:** told on the page and by the AI, a no that lasts, each line checked like a recap, a key for each user held by the service, 30 days, a year or until deleted, and no AI reads the saved words.
 - **The person who was called.** They hear today that a summary goes to the user. Keeping every word is more, so they need to be told in the opening, in 11 languages, and must be able to say no.
 - **Private things.** "Don't tell him" has to work on the words too. Today they are never saved, not even marked as private. The safest start keeps only what passed the recap's checks.
 - **Under 18, live translation, direct calls and the phone line:** nothing is kept.
