@@ -5,6 +5,8 @@ export type { PageWords };
 
 /** The languages the page is finished in, besides English. Each is fetched only when it is wanted. */
 const FILES: Partial<Record<Language, () => Promise<PageWords>>> = {
+  hi: () => import("./hi.ts").then((file) => file.hi),
+  bn: () => import("./bn.ts").then((file) => file.bn),
 };
 
 const loaded: Partial<Record<Language, PageWords>> = { en };

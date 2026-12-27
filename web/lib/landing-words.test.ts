@@ -63,15 +63,19 @@ for (const language of HERE.filter((one) => one !== "en")) {
   });
 
   test(`${language} says the same numbers`, () => {
+    // Bengali screens have Bengali digits, but 112 is what someone has to press.
+    const digits = (text: string) =>
+      text.replace(/[০-৯]/g, (digit) => String("০১২৩৪৫৬৭৮৯".indexOf(digit))).match(/\d+/g);
+    assert.match(words.get("limits.help.1")!, /112/);
     for (const key of ["film.label", "limits.help.1", "limits.language.1"]) {
-      assert.deepEqual(words.get(key)!.match(/\d+/g), english.get(key)!.match(/\d+/g), key);
+      assert.deepEqual(digits(words.get(key)!), digits(english.get(key)!), key);
     }
   });
 
   test(`${language} doesn't show whether the user is a man or a woman`, () => {
     // Endings that change with the speaker, in the languages where verbs do.
     const SHOWS: Partial<Record<Language, RegExp>> = {
-      hi: /(ऊँगा|ऊँगी|ूँगा|ूँगी|ोगे|ोगी|(ता|ती|ते) (हूँ|हो)|(रहा|रही|रहे|गया|गई|गए) (हूँ|हो)|आप[^।?]*(ते|ती|रहे|रही|गए|गई|एँगे|एँगी|ेंगे|ेंगी) ?(हैं|हों)?[।?])/,
+      hi: /(ऊँगा|ऊँगी|ूँगा|ूँगी|ोगे|ोगी|(ता|ती|ते|रहा|रही|रहे|गया|गई|गए) (हूँ|हो)(?![ऀ-ॿ])|आप[^।?]*(ते|ती|रहे|रही|गए|गई|एँगे|एँगी|ेंगे|ेंगी) ?(हैं|हों)?[।?])/,
       mr: /(तो आहे|ते आहे|णारा|णारी|तोस|तेस|शील का रे)/,
       gu: /(રહ્યો|રહી|વાનો|વાની) (છું|છો)/,
       pa: /(ਾਂਗਾ|ਾਂਗੀ|ਦਾ ਹਾਂ|ਦੀ ਹਾਂ|(ਰਿਹਾ|ਰਹੀ|ਰਹੇ) (ਹਾਂ|ਹੋ))/,
