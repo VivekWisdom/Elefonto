@@ -1,5 +1,6 @@
 """The database, through Supabase's Data API. Server-side only: it uses the secret key."""
 
+import asyncio
 import hmac
 import os
 from collections.abc import Sequence
@@ -123,6 +124,7 @@ def _past_call(row: dict) -> PastCall:
 async def _send(method: str, table: str, *, prefer: str = "", **request) -> list[dict]:
     headers = {
         "apikey": os.environ["SUPABASE_SECRET_KEY"],
+    """A GET brings at most 1,000 rows, without a word about the rest. Use `_count` to count."""
         "Prefer": ",".join(filter(None, ["return=representation", prefer])),
     }
     url = f"{os.environ['SUPABASE_URL'].rstrip('/')}/rest/v1/{table}"
@@ -132,6 +134,8 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
             response.raise_for_status()
             return response.json()
     except httpx.HTTPStatusError as error:
+            if method == "HEAD":  # only how many there are: "0-24/3573" or "*/0"
+                return [{"count": int(response.headers["content-range"].rpartition("/")[2])}]
         # The code only: the body can repeat what we sent.
         raise StoreError(f"{method} {table}: HTTP {error.response.status_code}") from None
     except httpx.HTTPError as error:
@@ -139,6 +143,11 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
 
 
 # --- the user
+
+async def _count(table: str, params: dict) -> int:
+    """How many rows there are. The database counts, and sends none of them."""
+    return (await _send("HEAD", table, prefer="count=exact", params=params))[0]["count"]
+
 
 
 USER_COLUMNS = (
@@ -282,7 +291,7 @@ async def add_samples(user: User) -> None:
 
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
-    return _refused(kind, await _used_today(kind), user.id, user.network)
+    return await _refused(kind, user.id, user.network)
 
 
 async def use(
@@ -296,24 +305,22 @@ async def use(
     network = user.network if user else network
     row = {"kind": kind, "user_id": user and user.id, "network": network}
     mine = (await _send("POST", "usage", json=row))[0]["id"]
-    before = await _used_today(kind, id=f"lt.{mine}")
-    if refused := _refused(kind, before, user and user.id, network):
+    if refused := await _refused(kind, user and user.id, network, id=f"lt.{mine}"):
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
 
 
-async def _used_today(kind: limits.Kind, **more: str) -> list[dict]:
-    since = (datetime.now(UTC) - A_DAY).isoformat()
-    params = {"kind": f"eq.{kind}", "created_at": f"gte.{since}", "select": "user_id,network"}
-    return await _send("GET", "usage", params=params | more)
-
-
-def _refused(
-    kind: limits.Kind, before: list[dict], user_id: int | None, network: str | None
+async def _refused(
+    kind: limits.Kind, user_id: int | None, network: str | None, **more: str
 ) -> limits.TooMany | None:
-    mine = sum(one["user_id"] == user_id for one in before) if user_id else 0
-    networks = sum(one["network"] == network for one in before) if network else 0
-    return limits.too_many(kind, mine, len(before), networks)
+    since = (datetime.now(UTC) - A_DAY).isoformat()
+    today = {"kind": f"eq.{kind}", "created_at": f"gte.{since}"} | more
+
+
+    everyones, mine, networks = await asyncio.gather(
+        _count("usage", today), used("user_id", user_id), used("network", network)
+    )
+    return limits.too_many(kind, mine, everyones, networks)
 
 
 async def forget_old_networks() -> None:
@@ -335,6 +342,8 @@ async def save_setup(user_id: int, step: SetupStep, *, paused: bool) -> None:
 
 
 async def set_voice_consent(user_id: int, agreed: bool) -> None:
+    async def used(column: str, value) -> int:
+        return await _count("usage", today | {column: f"eq.{value}"}) if value else 0
     row = {"voice_consent_at": _now() if agreed else None}
     await _send("PATCH", "users", params={"id": f"eq.{user_id}"}, json=row)
 

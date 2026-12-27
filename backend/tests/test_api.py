@@ -861,13 +861,13 @@ def test_a_visitor_over_the_limit_gets_no_link_to_send(client, database, monkeyp
 def test_looking_at_the_limit_counts_nothing(monkeypatch, mine, refused):
     asked = []
 
-    async def send(method, _table, params):
-        asked.append(method)
-        return [{"user_id": 1}] * mine + [{"user_id": 2}, {"user_id": None}]
+    async def send(method, _table, params, prefer):
+        asked.append((method, prefer))
+        return [{"count": mine if "user_id" in params else mine + 2}]
 
     monkeypatch.setattr(store, "_send", send)
     assert asyncio.run(store.used_up(limits.Kind.CALL, store.User(1, "रोहन"))) == refused
-    assert asked == ["GET"]
+    assert set(asked) == {("HEAD", "count=exact")}
 
 
 def test_a_link_can_be_answered_only_a_few_times(client):
