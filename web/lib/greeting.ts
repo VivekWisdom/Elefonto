@@ -1,3 +1,5 @@
+import { onTour } from "./made-up.ts";
+
 /** When the elephant waves on Today: once each time the app is opened, and with petals after a sign-in. */
 
 const KEY = "greeted";
@@ -12,13 +14,14 @@ export function signingIn() {
 
 /** How to greet them now. */
 export function greeting(signedIn: boolean): Greeting {
+  if (onTour()) return "still"; // he is busy showing them around
   const kept = get();
   if (kept === "yes") return "still";
   return kept && signedIn ? "signed-in" : "opened";
 }
 
 export function greeted() {
-  put("yes");
+  if (!onTour()) put("yes");
 }
 
 /** After signing out, so that whoever comes next is greeted too. */

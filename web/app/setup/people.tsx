@@ -4,23 +4,33 @@ import { useState } from "react";
 import { AskFirst } from "@/components/ask-first";
 import { Foot } from "@/components/foot";
 import { FromContacts } from "@/components/from-contacts";
+import { InviteAdded } from "@/components/invite-added";
 import { useWords } from "@/components/screens";
 import { api, explain, useLoad } from "@/lib/api";
+import { canInvite } from "@/lib/invitation";
 import { type Person, relationName } from "@/lib/people";
 import { hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PersonForm } from "../(app)/people/person-form";
 import type { StepProps } from "./setup-screen";
 
-export function People({ next }: StepProps) {
+export function People({ me, reload: reloadMe, next }: StepProps) {
   const words = useWords();
   const t = words.setupPeople;
   const { data: people, reload } = useLoad<Person[]>("/api/people");
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<number | null>(null);
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const real = people?.filter((one) => !one.is_practice) ?? [];
   const ask = real.find((one) => one.id === asking);
+  /** Adults say yes themselves, by accepting. The rest have to be asked by the user. */
+  const invites = (one: Person) => one.is_adult && canInvite(me);
+
+  function standing(one: Person) {
+    const asked = one.consent_at ? t.saidYes : one.invited ? words.account.invited : t.notAsked;
+    return one.relation ? t.standing(relationName(one.relation, words), asked) : asked;
+  }
 
   async function add(values: Record<string, unknown>) {
     setBusy(true);
@@ -37,6 +47,19 @@ export function People({ next }: StepProps) {
     }
   }
 
+  if (ask && invites(ask)) {
+    return (
+      <InviteAdded
+        me={me}
+        people={[{ person: ask, phone: "" }]}
+        onDone={() => {
+          setAsking(null);
+          reload();
+          reloadMe(); // they aren't asked twice whether they are 18
+        }}
+      />
+    );
+  }
   if (ask) {
     return (
       <div className="flex flex-1 flex-col gap-5">
@@ -70,45 +93,51 @@ export function People({ next }: StepProps) {
       </div>
     );
   }
+  // One thing at a time: while the user picks or invites, the rest is out of the way.
   return (
     <>
       <div className="flex flex-1 flex-col gap-6">
-        {/* In Telugu one word of it is wider than a small phone. */}
-        <h1 className={`${title} wrap-anywhere`}>{t.title}</h1>
-        {real.length ? (
-          <ul className="flex flex-col divide-y divide-foreground/10">
-            {real.map((one) => (
-              <li key={one.id} className="flex items-center justify-between gap-4 py-4">
-                <div>
-                  <p className="text-2xl font-semibold">{one.name}</p>
-                  <p className={hint}>
-                    {t.standing(
-                      relationName(one.relation, words),
-                      one.consent_at ? t.saidYes : t.notAsked,
+        {!picking && (
+          <>
+            {/* In Telugu one word of it is wider than a small phone. */}
+            <h1 className={`${title} wrap-anywhere`}>{t.title}</h1>
+            {real.length ? (
+              <ul className="flex flex-col divide-y divide-foreground/10">
+                {real.map((one) => (
+                  <li key={one.id} className="flex items-center justify-between gap-4 py-4">
+                    <div>
+                      <p className="text-2xl font-semibold">{one.name}</p>
+                      <p className={hint}>
+                        {standing(one)}
+                      </p>
+                    </div>
+                    {!one.consent_at && (
+                      <button type="button" onClick={() => setAsking(one.id)} className={quiet}>
+                        {!invites(one)
+                          ? words.today.noteTheirYes
+                          : one.invited
+                            ? words.account.again
+                            : words.account.inviteShort}
+                      </button>
                     )}
-                  </p>
-                </div>
-                {!one.consent_at && (
-                  <button type="button" onClick={() => setAsking(one.id)} className={quiet}>
-                    {words.today.noteTheirYes}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xl">{t.start}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xl">{t.start}</p>
+            )}
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className={real.length ? secondary : primary}
+            >
+              {real.length ? t.addElse : words.addSomeone}
+            </button>
+          </>
         )}
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className={real.length ? secondary : primary}
-        >
-          {real.length ? t.addElse : words.addSomeone}
-        </button>
-        <FromContacts onAdded={reload} />
+        <FromContacts onAdded={reload} onOpen={setPicking} />
       </div>
-      {real.length > 0 && (
+      {real.length > 0 && !picking && (
         <Foot>
           <button type="button" onClick={next} className={primary}>
             {words.next}

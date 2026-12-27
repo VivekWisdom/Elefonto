@@ -1,5 +1,5 @@
 import type { Language } from "../../web/lib/languages.ts";
-import { CALL_PAGE } from "../../web/lib/to-them.ts";
+import { CALL_PAGE, WRITTEN_DOWN } from "../../web/lib/to-them.ts";
 
 /**
  * What the app says, in the language of the person's calls. The call screen's own lines come from
@@ -551,8 +551,23 @@ const OWN: Record<Language, Own> = {
 };
 
 /** The website's lines for the call screen, with the app's own in place of those about a link. */
-export type Words = Omit<(typeof CALL_PAGE)[Language], keyof Own> & Own & { callFailed: string };
+export type Words = Omit<(typeof CALL_PAGE)[Language], keyof Own> &
+  Own & {
+    callFailed: string;
+    /** That the chat is written down, before they talk. As on the page of a link. */
+    writes: (user: string) => string;
+    dontWrite: string;
+    notWritten: string;
+  };
 
 export function wordsFor(language: Language): Words {
-  return { ...CALL_PAGE[language], callFailed: CALL_PAGE[language].failed, ...OWN[language] };
+  const { writes, dont: dontWrite, off: notWritten } = WRITTEN_DOWN[language];
+  return {
+    ...CALL_PAGE[language],
+    callFailed: CALL_PAGE[language].failed,
+    writes,
+    dontWrite,
+    notWritten,
+    ...OWN[language],
+  };
 }

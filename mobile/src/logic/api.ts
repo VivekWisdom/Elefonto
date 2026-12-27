@@ -65,6 +65,12 @@ export function serverAt(site: string, fetcher: typeof fetch = fetch) {
     stop: (token: string) => ask<null>("POST", "/api/app/stop", { token }),
     answer: (callId: string) =>
       ask<Access>("POST", `/api/calls/${encodeURIComponent(callId)}/answer`),
+    /** Whether the chat would be written down, and for whom. 404 where that is switched off. */
+    words: (callId: string) =>
+      ask<{ writes_for: string | null }>("GET", `/api/calls/${encodeURIComponent(callId)}/words`),
+    /** For this call and later ones. */
+    dontWrite: (callId: string) =>
+      ask<object>("POST", `/api/calls/${encodeURIComponent(callId)}/words/refuse`),
     // A ring from another account, or for help. The token is this phone's own, not a paired one.
     answerDirect: (callId: string, token: string) =>
       ask<Access>("POST", `/api/direct/${encodeURIComponent(callId)}/answer`, { token }),

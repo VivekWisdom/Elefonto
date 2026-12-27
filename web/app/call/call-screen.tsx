@@ -8,6 +8,7 @@ import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { CALL_PAGE } from "@/lib/to-them";
+import { WrittenDown } from "@/components/written-down";
 import { ReportVoice } from "./report-voice";
 import { secondary } from "@/lib/ui";
 
@@ -160,7 +161,12 @@ export function CallScreen({ language }: { language: CallLanguage }) {
         )
       )}
       {!inCall && !emergency && (
-        <ReportVoice words={words} />
+        <div className="flex w-full flex-col gap-4">
+          {!stopped && (
+            <WrittenDown key={phase === "ended" ? "after" : "before"} after={phase === "ended"} language={language} />
+          )}
+          <ReportVoice words={words} />
+        </div>
       )}
     </main>
   );

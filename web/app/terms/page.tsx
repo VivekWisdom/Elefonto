@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { quiet } from "@/lib/ui";
+import { Back } from "@/components/back";
+import { Footer } from "@/components/footer";
+import { en } from "@/lib/words/en";
 import app from "../../../app.config.json";
 
 export const metadata: Metadata = {
@@ -16,6 +18,7 @@ const YOU: string[] = [
   "Ask each person before you add them. Tell them that an AI speaks first, and note a yes only if they gave it. For someone under 18, a parent or guardian has to say yes too.",
   "Respect a no. If someone says “stop calling me”, the app won’t call them again. Don’t get around that by adding them a second time.",
   "Copy only your own voice. Never play or imitate someone else’s.",
+  "If you keep the words of your chats, they are for you. Share what someone said only if they agree.",
   "Photograph only letters that you may share, and nothing medical or from a bank.",
   "Use it for your own family and friends. Not for selling, campaigns, collecting money, checking on someone in secret, scaring anyone or pretending to be someone else.",
   "Don’t try to get around the daily limits, or to break or overload the app.",
@@ -51,11 +54,10 @@ function List({ lines }: { lines: string[] }) {
 
 export default function TermsPage() {
   return (
+    <>
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-16 px-6 py-10 text-xl md:py-16">
       <header className="flex flex-col gap-6">
-        <Link href="/" className={`${quiet} flex items-center self-start`}>
-          {app.name}
-        </Link>
+        <Back to="/">{app.name}</Back>
         <h1 className="text-5xl leading-none font-semibold tracking-tight md:text-7xl">
           Terms of use
         </h1>
@@ -112,8 +114,8 @@ export default function TermsPage() {
       <Section title="When it ends">
         <p>
           You can stop at any time and delete everything in{" "}
-          <Link href="/voice" className={link}>
-            My voice
+          <Link href="/settings" className={link}>
+            Settings
           </Link>
           . Without signing in, your space is deleted after three days anyway. We may close a space
           that is used to harm or deceive someone. After three calls in which the voice was reported,
@@ -138,5 +140,7 @@ export default function TermsPage() {
         </p>
       </Section>
     </main>
+    <Footer words={en} />
+    </>
   );
 }

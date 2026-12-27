@@ -108,6 +108,7 @@ export const mock: Services = {
   site: "https://example.com",
   scheme: "app",
   pickContacts: () => soon([]),
+  listContacts: () => soon({ allowed: true, people: [] }),
   account: { read: async () => account, write: async (next) => void (account = next) },
   verifier: { read: async () => verifier, write: async (next) => void (verifier = next) },
   server: {
@@ -128,6 +129,8 @@ export const mock: Services = {
     unpair: async () => soon(null),
     stop: async () => soon(null),
     answer: answered,
+    words: async () => ({ writes_for: paired?.user_name ?? CALL_LANGUAGE.hi.you }),
+    dontWrite: async () => soon({}),
     withoutAi: async () => {
       line?.onStatus({ state: "connected", outcome: "connected" });
       later(1500, () => line?.onAi(false));

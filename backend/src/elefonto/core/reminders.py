@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
+from . import details
 from .availability import is_away, nearest_usual
 from .rules import Person, in_calling_hours
 from .today import PastCall, Reason, days_until, talked_at, why_call
@@ -191,18 +192,18 @@ class Draft:
     note: str | None = None
 
 
-def form_rules(people: Sequence[Person], now: datetime) -> str:
-    """What Dictate should pick out. `now` is the user's local time."""
-    listed = "; ".join(f"{n} = {p.name} ({p.relation})" for n, p in enumerate(people, 1))
+def form_keys(people: Sequence[Person], now: datetime, which: str) -> str:
+    """The lines about the person, the time and the note. `which` says who the person is in it."""
+    listed = "; ".join(
+        f"{n} = {p.name} ({details.relation_told(p)})" for n, p in enumerate(people, 1)
+    )
     days = []
     for ahead in range(8):
         day = now.date() + timedelta(days=ahead)
         name = {0: " (today)", 1: " (tomorrow)"}.get(ahead, "")
         days.append(f"{day:%A} = {day}{name}")
-    return f"""Return only one JSON object with exactly these keys, and no other text. \
-Use null for a value that was not said. Never guess.
-{{
-  "person": number | null,  // which of these people to call: {listed}. null if it is someone \
+    return f"""\
+  "person": number | null,  // {which}: {listed}. null if it is someone \
 else or unclear
   "date": string | null,    // YYYY-MM-DD, from this list: {"; ".join(days)}. For another date, \
 work it out from today
@@ -210,8 +211,17 @@ work it out from today
   "part_of_day": "morning" | "afternoon" | "evening" | "night" | null, // only if it was said
   "repeat": "daily" | "weekly" | null,  // only if they said every day or every week
   "note": string | null     // only what to ask or talk about, in the speaker's language and \
-script. null if they only said to call or to remind them
-}}"""
+script. null if they only said to call or to remind them"""
+
+
+FORM_STARTS = """Return only one JSON object with exactly these keys, and no other text. \
+Use null for a value that was not said. Never guess."""
+
+
+def form_rules(people: Sequence[Person], now: datetime) -> str:
+    """What Dictate should pick out. `now` is the user's local time."""
+    keys = form_keys(people, now, "which of these people to call")
+    return f"{FORM_STARTS}\n{{\n{keys}\n}}"
 
 
 def _clock(said: object, part: object) -> time | None:

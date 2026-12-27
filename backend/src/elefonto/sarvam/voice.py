@@ -126,7 +126,7 @@ async def cloned_opening(
     pace: float = USUAL_PACE,
 ) -> Clip:
     """The only thing the cloned voice says on a call, in whichever language that is."""
-    text = lines.opening(user, person, language, chosen.style, cloned=True)
+    text = lines.opening(user, person, language, chosen.style)
     # On a host the API can't reach the worker's disk to delete a clip with its voice. So each
     # call there gets its own copy, and `drop` deletes it straight after.
     own = f"-{uuid4()}" if config.HOSTED else ""
@@ -207,13 +207,13 @@ async def opening_clip(
     language: Language,
     pace: float = USUAL_PACE,
 ) -> Clip:
-    """The opening in the user's cloned voice, or in Bulbul with wording that fits."""
+    """The opening in the user's cloned voice, or in Bulbul."""
     if chosen := pick_voice(voices, style):
         try:
             return await cloned_opening(sarvam, user, person, chosen, language, pace)
         except (ApiError, httpx.HTTPError) as error:
             logger.warning("cloned opening failed (%s), using Bulbul", type(error).__name__)
-    text = lines.opening(user, person, language, style, cloned=False)
+    text = lines.opening(user, person, language, style)
     return await companion_clip(sarvam, text, language, pace)
 
 

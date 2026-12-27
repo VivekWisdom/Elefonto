@@ -86,6 +86,14 @@ class Clips:
         self._background += workers
         return asyncio.gather(*workers)
 
+    def change(self, key: Hashable, maker: Callable[[], Awaitable[Clip]]) -> None:
+        """Something else has to be said there now. Made at once, because it may be needed soon."""
+        self.ready.pop(key, None)
+        if task := self._making.pop(key, None):
+            task.cancel()
+        self._makers = {**self._makers, key: maker}
+        self._start(key)
+
     async def get(self, key: Hashable) -> Clip:
         """This line, made now if it isn't ready. Raises NoClip."""
         if key in self.ready:
@@ -93,8 +101,15 @@ class Clips:
         if key not in self._makers:
             raise NoClip(key)
         try:
-            # Whoever waits may be interrupted, and the line can still be needed later.
-            return await asyncio.wait_for(asyncio.shield(self._start(key)), WAIT_SECONDS)
+            async with asyncio.timeout(WAIT_SECONDS):
+                while True:
+                    task = self._start(key)
+                    # Whoever waits may be interrupted, and the line can still be needed later.
+                    # `wait` leaves the task alone then.
+                    await asyncio.wait([task])
+                    if self._making.get(key) is task:
+                        return task.result()
+                    # `change` put another line there meanwhile, so that is the one to wait for.
         except TimeoutError:
             raise NoClip(key) from None
 

@@ -23,22 +23,18 @@ class Opening:
 
     # The disclosure is the same in every style, and comes before anything else but the greeting.
     disclosure: str
-    in_their_voice: str  # carries on the disclosure's sentence
-    full_stop: str
     question: str
     greeting: str
     greetings: Mapping[Style, str]  # where a style has its own
-    feeling: Mapping[Style, str]
 
 
 @dataclass(frozen=True)
 class Intro:
-    """Says what the user will be told, before they say anything."""
+    """How she takes over when the user can't join."""
 
-    start: str
-    tells: str
-    tells_mood: str
-    private: str
+    start: str  # says that she is an AI
+    tells: str  # that she passes on a message
+    writes: str  # instead of that, when the user keeps the words of chats
     question: str
 
 
@@ -50,6 +46,7 @@ class Chat:
     style: str
     address: str
     herself: str
+    go_on: str  # a whole reply, while they are telling something
     not_an_assistant: str  # her answer to someone hungry and making Maggi
     keeps_a_secret: str  # her answer about money trouble, when a sister is visiting
 

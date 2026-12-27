@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Back } from "@/components/back";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { OurTime } from "@/components/our-time";
 import { useWords } from "@/components/screens";
+import { WrittenDown } from "@/components/written-down";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
 import { goIn, leave, stateOf, WATCH_MS } from "@/lib/direct";
 import type { Person } from "@/lib/people";
 import { CALL_PAGE } from "@/lib/to-them";
-import { danger, primary, quiet, secondary } from "@/lib/ui";
+import { danger, primary, secondary } from "@/lib/ui";
 import { Now, useLine } from "./line";
 
 type Phase =
@@ -144,9 +146,9 @@ function Ring({ person }: { person: Person }) {
     </p>
   );
   const back = (
-    <Link href="/" className={`${quiet} flex items-center justify-center`}>
+    <Back to="/" center>
       {ring.backToToday}
-    </Link>
+    </Back>
   );
 
   // The AI heard an emergency in what the user themselves said.
@@ -225,6 +227,7 @@ function Ring({ person }: { person: Person }) {
             what={phase === "silent" ? t.silent(name) : t.noAnswer(name)}
             more={t.offer}
           />
+          {call && <WrittenDown language={words.language} direct={call} />}
           <div className="flex flex-col gap-4">
             {problem}
             <button type="button" disabled={busy} className={primary} onClick={toAi}>
@@ -255,6 +258,9 @@ function Ring({ person }: { person: Person }) {
             what={status?.outcome === "stopped" ? t.apart(name) : ring.ended}
             more={status?.outcome === "companion" ? t.aiTells(name) : undefined}
           />
+          {call && status?.outcome === "companion" && (
+            <WrittenDown after language={words.language} direct={call} />
+          )}
           {back}
         </>
       );

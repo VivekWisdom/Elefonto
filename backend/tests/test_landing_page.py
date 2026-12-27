@@ -30,9 +30,7 @@ def shown(language: Language, name: str) -> list[str]:
 @pytest.mark.parametrize("language", Language)
 def test_the_examples_say_what_a_call_says(language):
     user, person = MADE_UP_NAMES[language]
-    assert " ".join(shown(language, "opening")) == lines.opening(
-        user, person, language, cloned=False
-    )
+    assert " ".join(shown(language, "opening")) == lines.opening(user, person, language)
     words = CALL_WORDS[language]
     values = {"user": user, "name": words.companion}
     assert shown(language, "handover") == [words.lines[Line.HANDOVER].format(**values)]

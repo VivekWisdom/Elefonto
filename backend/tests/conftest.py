@@ -21,5 +21,13 @@ def nothing_real(monkeypatch):
     for key in ("LINE_ALERTS", "LINE_JOINS"):
         monkeypatch.delenv(key, raising=False)
     off = ("LINE_CLOSES", "LINE_SHARED", "LINE_NUMBER", "RING_OUT")
-    for key in (*off, "OWN_QUESTIONS", "OWN_VOICE_MESSAGES", "PLAN_AGENT_ID"):
+    for key in (
+        *off,
+        "OWN_QUESTIONS",
+        "OWN_VOICE_MESSAGES",
+        "PLAN_AGENT_ID",
+        "TELL",
+        "KEEP_WORDS",
+        "WORDS_KEY",
+    ):
         monkeypatch.delenv(key, raising=False)

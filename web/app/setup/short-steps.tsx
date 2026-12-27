@@ -36,7 +36,7 @@ export function Kept({ me, next }: StepProps) {
         <section className="flex flex-col gap-2">
           <h2 className={heading}>{t.notKept}</h2>
           <ul className="flex list-disc flex-col gap-2 pl-6 text-xl">
-            <li>{t.recordings}</li>
+            <li>{me.can_keep_words ? words.kept.recordings : t.recordings}</li>
             <li>{t.secrets}</li>
           </ul>
         </section>
@@ -78,7 +78,7 @@ export function Sound({ next }: StepProps) {
   );
 }
 
-/** Skipping it leaves 9 AM to 8 PM. */
+/** Skipping it leaves any time. */
 export function Hours({ next }: StepProps) {
   const words = useWords();
   return (

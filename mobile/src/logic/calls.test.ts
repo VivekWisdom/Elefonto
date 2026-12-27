@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Access, Refused } from "./api.ts";
-import { ASK_EVERY_MS, type LineEvents, makeCalls, type PhoneEvents } from "./calls.ts";
+import { ASK_EVERY_MS, type LineEvents, makeCalls, type PhoneEvents, RETRY_MS } from "./calls.ts";
 
 const access: Access = { url: "wss://example.com", token: "t" };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -17,6 +17,8 @@ function setUp({
   token = "mine" as string | null,
   state = "ringing" as "ringing" | "talking" | "ended",
   answer = async () => access,
+  writesFor = null as string | null,
+  refuse = async (): Promise<object> => ({}),
 } = {}) {
   const did: string[] = [];
   let events!: PhoneEvents;
@@ -30,6 +32,8 @@ function setUp({
       declineDirect: async (id, token) => (await note("decline", id, token), null),
       directState: async () => ({ state }),
       answer: (id) => (note("answer", id), answer()),
+      words: async () => ({ writes_for: writesFor }),
+      dontWrite: async (id) => (await note("don't write", id), refuse()),
       withoutAi: async (id) => (await note("without ai", id), null),
     },
     join: async (_, listener) => {
@@ -55,7 +59,7 @@ test("a ring, an answer, a talk and a goodbye", async () => {
   phone.onRing("p1", push, now);
   await settle();
   assert.equal(calls.now()?.phase, "ringing");
-  assert.deepEqual(did, []); // nothing is asked of the server before they pick up
+  assert.deepEqual(did, []); // the server only says if the chat is written down
   phone.onAnswered("p1", push, "r1");
   await settle();
   assert.deepEqual(did, ["answer call-1", "connected p1 r1"]);
@@ -238,4 +242,93 @@ test("while it still rings it goes on, and nothing is asked once answered", asyn
   t.mock.timers.tick(ASK_EVERY_MS);
   await settle();
   assert.equal(calls.now()?.phase, "ringing");
+});
+
+test("while it rings, they read that the chat is written down, and can say no", async () => {
+  const { calls, did, phone } = setUp({ writesFor: "Rohan" });
+  phone.onRing("p1", push, now);
+  await settle();
+  assert.deepEqual(calls.now()?.written, { name: "Rohan", answer: "none" });
+  const asked = calls.dontWrite();
+  assert.equal(calls.now()?.written?.answer, "asking");
+  await calls.dontWrite(); // pressed twice
+  await asked;
+  assert.equal(calls.now()?.written?.answer, "no");
+  assert.deepEqual(did, ["don't write call-1"]);
+});
+
+test("a no that didn't get through says so, and can be pressed again", async () => {
+  let works = false;
+  const refuse = async () => {
+    if (!works) throw new Refused(503, null);
+    return {};
+  };
+  const { calls, phone } = setUp({ writesFor: "Rohan", refuse });
+  phone.onRing("p1", push, now);
+  await settle();
+  await calls.dontWrite();
+  assert.equal(calls.now()?.written?.answer, "failed");
+  works = true;
+  await calls.dontWrite();
+  assert.equal(calls.now()?.written?.answer, "no");
+});
+
+test("nothing is said of writing when it isn't so, and never on another account's ring", async () => {
+  const off = setUp();
+  off.phone.onRing("p1", push, now);
+  await settle();
+  assert.equal(off.calls.now()?.written, null);
+  await off.calls.dontWrite();
+  assert.deepEqual(off.did, []);
+  const direct = setUp({ writesFor: "Rohan" });
+  const metadata = { ...push.metadata, kind: "direct" };
+  direct.phone.onRing("p1", { ...push, metadata }, now);
+  await settle();
+  assert.equal(direct.calls.now()?.phase, "ringing");
+  assert.equal(direct.calls.now()?.written, null);
+  direct.phone.onOver("p1"); // or it goes on asking if it still rings
+});
+
+for (const works of [true, false]) {
+  test(`a no that fails as they answer is tried again, and ${works ? "counts" : "says so"}`, async (at) => {
+    at.mock.timers.enable({ apis: ["setTimeout"] });
+    let fail = () => {};
+    let tries = 0;
+    const refuse = () =>
+      ++tries === 1
+        ? new Promise<object>((_, reject) => (fail = () => reject(new Refused(503, null))))
+        : works
+          ? Promise.resolve({})
+          : Promise.reject(new Refused(503, null));
+    const { calls, phone } = setUp({ writesFor: "Rohan", refuse });
+    phone.onRing("p1", push, now);
+    await settle();
+    void calls.dontWrite();
+    phone.onAnswered("p1", push, "r1");
+    await settle();
+    fail();
+    await settle();
+    assert.equal(calls.now()?.written?.answer, "asking");
+    at.mock.timers.tick(RETRY_MS);
+    await settle();
+    assert.equal(tries, 2);
+    assert.equal(calls.now()?.written?.answer, works ? "no" : "failed");
+  });
+}
+
+test("a no that failed while it rang is sent again when they answer", async () => {
+  let tries = 0;
+  const refuse = async () => {
+    if (++tries === 1) throw new Refused(503, null);
+    return {};
+  };
+  const { calls, phone } = setUp({ writesFor: "Rohan", refuse });
+  phone.onRing("p1", push, now);
+  await settle();
+  await calls.dontWrite();
+  assert.equal(calls.now()?.written?.answer, "failed");
+  phone.onAnswered("p1", push, "r1");
+  await settle();
+  assert.equal(tries, 2);
+  assert.equal(calls.now()?.written?.answer, "no");
 });

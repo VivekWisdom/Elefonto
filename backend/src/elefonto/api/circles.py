@@ -15,11 +15,13 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from .. import store
 from ..core import limits, names, reminders, week
+from ..core.hours import RingHours
 from ..core.lines import clean_name
 from ..core.rules import Person
 from ..core.week import Busy, Caller, Change, Free, Kind, Line, Part, Plan, Week
 from ..sarvam import planner
 from ..stores import circles as kept
+from ..stores import my_hours
 from ..stores.circles import Circle, SavedPlan
 from .who import MyUser
 
@@ -27,6 +29,7 @@ logger = logging.getLogger("elefonto.circles")
 router = APIRouter(prefix="/api/circles")
 
 CIRCLES = 5  # in one space
+ABOUT_LENGTH = 120
 
 
 def _known_timezone(value: str) -> str:
@@ -36,6 +39,9 @@ def _known_timezone(value: str) -> str:
 
 
 Name = Annotated[str, AfterValidator(clean_name)]
+About = Annotated[
+    str, Field(max_length=ABOUT_LENGTH), AfterValidator(lambda text: " ".join(text.split()))
+]
 TimeZone = Annotated[str, AfterValidator(_known_timezone)]
 FreeTimes = Annotated[list[Free], Field(max_length=14)]
 CallerKey = Annotated[str, Field(max_length=10)]
@@ -43,18 +49,28 @@ Changes = Annotated[list["ChangeEdit"], Field(max_length=20)]
 
 
 class CallerEdit(BaseModel, extra="forbid"):
-    key: Annotated[str, Field(pattern=r"^c[0-9]{1,3}$")] | None = None  # None: a new one
-    name: Name
-    timezone: TimeZone
+    """Someone in the group, from the user's own list. No name is ever typed here: `key` alone is one
+    that was typed before, who can only stay or go."""
+
+    person_id: int | None = None
+    key: Annotated[str, Field(pattern=r"^c[0-9]{1,3}$")] | None = None
     free: FreeTimes = []
+
+    @model_validator(mode="after")
+    def _one_of_them(self) -> Self:
+        if (self.person_id is None) == (self.key is None):
+            raise ValueError("either a person or someone who was there before")
+        return self
 
 
 class CircleEdit(BaseModel, extra="forbid"):
     name: Name
+    about: About = ""
     timezone: TimeZone  # the user's
-    free: FreeTimes = []  # when the user is free
+    free: object = None  # not used: the user's free times are the hours in their Settings
     callers: Annotated[list[CallerEdit], Field(max_length=week.MOST_CALLERS)] = []
-    people: Annotated[list[int], Field(max_length=week.MOST_FRIENDS)] = []  # not for a family
+    # None is everyone on the user's list, only for a family. An empty list is a mistake, not everyone
+    people: Annotated[list[int], Field(min_length=1, max_length=500)] | None = None
     # Training and match times on the user's clock. Only for a club
     busy: Annotated[list[Busy], Field(max_length=week.MOST_BUSY)] = []
 
@@ -65,8 +81,8 @@ class NewCircle(CircleEdit):
 
 class CallerView(BaseModel):
     key: str
+    person_id: int | None  # None: typed before callers came from the user's list
     name: str
-    timezone: str
     free: list[Free]
 
 
@@ -74,8 +90,9 @@ class CircleView(BaseModel):
     id: int
     kind: Kind
     name: str
-    free: list[Free]
+    about: str
     callers: list[CallerView]  # without the user
+    everyone: bool  # a family without a list of its own. `people` is empty then
     people: list[int]
     busy: list[Busy]
 
@@ -225,26 +242,57 @@ async def my_circle(circle_id: int, user: MyUser) -> Circle:
 MyCircle = Annotated[Circle, Depends(my_circle)]
 
 
-def callers_from(user: store.User, edit: CircleEdit, before: Circle | None) -> tuple[Caller, ...]:
-    """The user first. Someone who was there before keeps their key, which the plans refer to."""
-    known = {one.key for one in before.callers} if before else set()
-    used = {one.key for one in edit.callers if one.key in known}
-    fresh = (key for n in range(1, 1000) if (key := f"c{n}") not in known)
-    found = [Caller(week.YOU, user.name, edit.timezone, tuple(edit.free))]
-    for one in edit.callers:
-        key = one.key if one.key in used else next(fresh)
-        used.discard(key)  # sent twice: the second one is someone new
-        found.append(Caller(key, one.name, one.timezone, tuple(one.free)))
-    return tuple(found)
+async def may_be_in_one(user: store.User) -> dict[int, Person]:
+    """The user's own people who are 18 or over and haven't said stop. A yes to calls is only needed
+    to be called: `week.may_plan` asks for it."""
+    return {
+        person.id: person
+        for person, _ in await store.people_of(user.id)
+        if person.is_adult and not person.is_practice and not person.stopped_at
+    }
 
 
-async def people_from(user: store.User, kind: Kind, edit: CircleEdit) -> tuple[int, ...]:
-    if kind is Kind.FAMILY:
+def people_from(kind: Kind, edit: CircleEdit, known: dict[int, Person]) -> tuple[int, ...]:
+    if edit.people is None:
+        if kind is not Kind.FAMILY:
+            raise HTTPException(422, "Who is in it?")
         return ()
-    mine = {person.id for person, _ in await store.people_of(user.id)}
-    if not set(edit.people) <= mine:
+    people = tuple(dict.fromkeys(edit.people))
+    if kind is not Kind.FAMILY and len(people) > week.MOST_FRIENDS:
+        raise HTTPException(422, "Too many people")
+    if not set(people) <= set(known):
         raise HTTPException(404, "No such person")
-    return tuple(dict.fromkeys(edit.people))
+    return people
+
+
+def callers_from(
+    user: store.User,
+    edit: CircleEdit,
+    members: dict[int, Person],
+    before: Circle | None = None,
+    taken: frozenset[str] = frozenset(),
+) -> tuple[Caller, ...]:
+    """The user first. Someone who was there before keeps their key, which the plans refer to. A key
+    that is `taken` by a plan never goes to someone else, or their calls would seem to be theirs."""
+    there = [one for one in before.callers if one.key != week.YOU] if before else []
+    typed = {one.key: one for one in there if one.person_id is None}
+    keys = {one.person_id: one.key for one in there if one.person_id is not None}
+    taken = taken | {one.key for one in there}
+    fresh = (key for n in range(1, 1000) if (key := f"c{n}") not in taken)
+    found = {week.YOU: Caller(week.YOU, user.name, edit.timezone)}
+    for one in edit.callers:
+        if one.person_id is None:
+            if one.key not in typed:
+                raise HTTPException(422, "Choose them from your people")
+            found[one.key] = typed[one.key]
+            continue
+        person = members.get(one.person_id)
+        if person is None:
+            raise HTTPException(404, "Nobody in this group")
+        key = keys.get(person.id) or next(fresh)
+        keys[person.id] = key  # sent twice: still one caller
+        found[key] = Caller(key, person.name, person.timezone, tuple(one.free), person.id)
+    return tuple(found.values())
 
 
 def busy_from(kind: Kind, edit: CircleEdit) -> tuple[Busy, ...]:
@@ -252,19 +300,41 @@ def busy_from(kind: Kind, edit: CircleEdit) -> tuple[Busy, ...]:
 
 
 def circle_view(circle: Circle) -> CircleView:
-    you = next((one for one in circle.callers if one.key == week.YOU), None)
     return CircleView(
         id=circle.id,
         kind=circle.kind,
         name=circle.name,
-        free=list(you.free) if you else [],
+        about=circle.about,
         callers=[
-            CallerView(key=one.key, name=one.name, timezone=one.timezone, free=list(one.free))
+            CallerView(key=one.key, person_id=one.person_id, name=one.name, free=list(one.free))
             for one in circle.callers
             if one.key != week.YOU
         ],
+        everyone=circle.everyone,
         people=list(circle.people),
         busy=list(circle.busy),
+    )
+
+
+async def circle_from(
+    user: store.User,
+    kind: Kind,
+    edit: CircleEdit,
+    before: Circle | None = None,
+    taken: frozenset[str] = frozenset(),
+) -> Circle:
+    known = await may_be_in_one(user)
+    people = people_from(kind, edit, known)
+    members = {who: known[who] for who in people} if people else known
+    return Circle(
+        id=before.id if before else 0,
+        kind=kind,
+        name=edit.name,
+        callers=callers_from(user, edit, members, before, taken),
+        people=people,
+        busy=busy_from(kind, edit),
+        everyone=edit.people is None,
+        about=edit.about,
     )
 
 
@@ -277,23 +347,38 @@ async def read_circles(user: MyUser) -> list[CircleView]:
 async def add_circle(user: MyUser, new: NewCircle) -> CircleView:
     if len(await kept.circles_of(user.id)) >= CIRCLES:
         raise HTTPException(429, limits.TooMany.YOURS)
-    callers = callers_from(user, new, None)
-    people = await people_from(user, new.kind, new)
-    busy = busy_from(new.kind, new)
-    made = await kept.add_circle(user.id, new.kind, new.name, callers, people, busy)
-    return circle_view(Circle(made, new.kind, new.name, callers, people, busy))
+    circle = await circle_from(user, new.kind, new)
+    return circle_view(replace(circle, id=await kept.add_circle(user.id, circle)))
 
 
 @router.put("/{circle_id}", status_code=204)
 async def edit_circle(user: MyUser, circle: MyCircle, edit: CircleEdit) -> None:
-    people = await people_from(user, circle.kind, edit)
-    callers, busy = callers_from(user, edit, circle), busy_from(circle.kind, edit)
-    await kept.change_circle(circle.id, edit.name, callers, people, busy)
-    # A plan that wasn't chosen yet could have a call during the new times. One in use stays as it is
-    # until the user makes a new one, just as when the callers' times change.
+    plans = [one for one in await kept.plans_of(user.id) if one.circle_id == circle.id]
+    taken = {line.caller for one in plans for line in (*one.earlier, *one.lines)}
+    taken |= {key for one in plans for change in one.changes for key in (change.caller, change.to)}
+    new = await circle_from(user, circle.kind, edit, circle, frozenset(taken - {None}))
+    await kept.change_circle(new)
+    # A plan that wasn't chosen yet could have a call during the new times, or with someone who isn't
+    # there any more. One in use stays as it is until the user makes a new one, just as when the
+    # callers' times change.
     clock = next((one.timezone for one in circle.callers if one.key == week.YOU), None)
-    if busy != circle.busy or (busy and edit.timezone != clock):
+    other_times = new.busy != circle.busy or (new.busy and edit.timezone != clock)
+    if other_times or _who(new) != _who(circle):
         await drop_draft(user.id, circle.id)
+
+
+def _who(circle: Circle) -> tuple:
+    return circle.everyone, set(circle.people), {one.key for one in circle.callers}
+
+
+async def person_is_gone(user_id: int, person_id: int) -> None:
+    """The user is deleting someone. A plan in use only stops showing them."""
+    circles = await kept.circles_of(user_id)
+    await kept.forget_caller(user_id, person_id)
+    for one in circles:
+        callers = {caller.person_id for caller in one.callers}
+        if one.everyone or person_id in callers | set(one.people):
+            await drop_draft(user_id, one.id)
 
 
 @router.delete("/{circle_id}", status_code=204)
@@ -349,7 +434,9 @@ def plan_view(plan: SavedPlan | None, circle: Circle, people: dict[int, Person])
         return None
     shown = []
     for line, person, caller in _still(plan.lines, circle, people):
-        day, at, there = _clocks(line, person, ZoneInfo(caller.timezone))
+        # The user may be somewhere else than when they made the group.
+        clock = plan.timezone if caller.key == week.YOU else caller.timezone
+        day, at, there = _clocks(line, person, ZoneInfo(clock))
         shown.append(
             LineView(
                 person_id=person.id,
@@ -394,19 +481,22 @@ async def read_plans(user: MyUser, circle: MyCircle) -> Plans:
     )
 
 
+def in_it(circle: Circle, people: Iterable[Person]) -> list[Person]:
+    return [one for one in people if circle.everyone or one.id in circle.people]
+
+
 def the_week(
     circle: Circle,
     people: list[Person],
     plans: list[SavedPlan],
     timezone: str,
-    changes: tuple[Change, ...],
+    mine: my_hours.MyHours,
 ) -> Week:
     now = datetime.now(UTC)
-    if circle.kind is not Kind.FAMILY:
-        people = [one for one in people if one.id in circle.people]
-    callers = tuple(
-        replace(one, timezone=timezone) if one.key == week.YOU else one for one in circle.callers
-    )
+    people = in_it(circle, people)
+    chosen = RingHours.model_validate(mine.ring_hours) if mine.ring_hours else None
+    you = {"timezone": timezone, "free": week.own_times(chosen, mine.timezone or timezone)}
+    callers = tuple(replace(one, **you) if one.key == week.YOU else one for one in circle.callers)
     # Someone in two circles is counted once.
     others = [one for one in plans if one.in_use and one.circle_id != circle.id]
     before = [one for one in plans if one.in_use and one.circle_id == circle.id]
@@ -416,7 +506,6 @@ def the_week(
         now=now,
         people=tuple(people),
         callers=callers,
-        changes=changes,
         taken=frozenset((line.person_id, line.day) for one in others for line in one.lines),
         last_pairs=frozenset((line.person_id, line.caller) for one in before for line in one.lines),
         busy=circle.busy,
@@ -461,7 +550,7 @@ async def _desk(user: store.User, circle: Circle, timezone: str) -> _Desk:
     plans = await kept.plans_of(user.id)
     return _Desk(
         circle,
-        the_week(circle, people, plans, timezone, ()),
+        the_week(circle, people, plans, timezone, await my_hours.read(user.id)),
         {person.id: person for person in people},
         _current(plans, circle, in_use=True),
         next((one for one in plans if one.circle_id == circle.id and not one.in_use), None),
@@ -506,10 +595,8 @@ async def hear_change(user: MyUser, circle: MyCircle, request: Request) -> Heard
     if not planner.agent_id():
         raise HTTPException(404, "Off")
     clip = await spoken(request)
-    people = {person.id: person for person, _ in await store.people_of(user.id)}
-    if circle.kind is not Kind.FAMILY:
-        people = {who: one for who, one in people.items() if who in circle.people}
-    everyone = [one.name for one in (*people.values(), *circle.callers)]
+    people = in_it(circle, [person for person, _ in await store.people_of(user.id)])
+    everyone = list(dict.fromkeys(one.name for one in (*people, *circle.callers)))
     return Heard(said=(await written_down(user, clip, everyone)).text)
 
 
@@ -534,9 +621,11 @@ async def say_a_change(user: MyUser, circle: MyCircle, said: Said) -> Answer:
         if (person := about.person(who))
     ]
     known += [
-        names.Known(label, caller.name)
+        # One person can be both P1 and C2. Then a sentence about them asks which is meant.
+        names.Known(label, caller.name, person.relation if person else "")
         for label, key in labels.callers.items()
         if (caller := about.caller(key))
+        for person in (desk.people.get(caller.person_id),)
     ]
     meant = {names.said_as(word): label_of.get(key, "") for word, key in said.meant.items()}
     hidden = names.hide(said.said, known, meant)

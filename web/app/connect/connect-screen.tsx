@@ -2,22 +2,26 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Adult } from "@/app/(app)/people/[id]/connection";
 import { AgreeToTerms } from "@/components/agree-to-terms";
 import { Choice } from "@/components/choice";
+import { Fold } from "@/components/fold";
 import { GoogleSignIn } from "@/components/keep-space";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { Wordmark } from "@/components/logo/wordmark";
+import { OwnHours } from "@/components/own-hours";
 import { LanguageChoice, useWords } from "@/components/screens";
-import { ApiError, api, explain } from "@/lib/api";
+import { ApiError, api, explain, useLoad } from "@/lib/api";
+import { appLink, getsApp } from "@/lib/invitation";
 import { type Me, type Person, RELATIONS, relationName } from "@/lib/people";
+import { inPhoneApp } from "@/lib/phone-app";
 import { ownZone } from "@/lib/times";
-import { primary, secondary, title } from "@/lib/ui";
+import { hint, primary, secondary, title } from "@/lib/ui";
 
 const KEPT = "connect"; // the code, while they are at Google
-type Found = { name: string; state: "open" | "own" | "already"; knows: boolean };
+type Found = { name: string; state: "open" | "own" | "already"; knows: boolean; writes: boolean };
 type Loaded = { code: string; found: Found | null; me: Me | null; people: Person[] };
 
 /** The code is after the # in the link. It stays in this tab, and goes once it has been used. */
@@ -51,6 +55,7 @@ export function ConnectScreen() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [turn, setTurn] = useState(0);
+  const [agreed, setAgreed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -72,6 +77,7 @@ export function ConnectScreen() {
     return <LoadFailed error onRetry={again} />;
   }
   const { found, me } = loaded;
+  if (agreed) return <TheirHours />;
   return (
     <>
       <Wordmark className="h-14 self-center" />
@@ -81,14 +87,12 @@ export function ConnectScreen() {
           <header className="flex flex-col gap-3">
             <h1 className={title}>{t.wants(found.name)}</h1>
             <p className="text-xl">{t.means}</p>
+            {found.writes && <p className="text-xl">{words.kept.invite(found.name)}</p>}
           </header>
           {me?.signed_in ? (
-            <Accept {...loaded} found={found} />
+            <Accept {...loaded} found={found} onAgreed={() => setAgreed(true)} />
           ) : (
-            <section className="flex flex-col gap-4">
-              <p className="text-xl">{t.signIn}</p>
-              <GoogleSignIn to="connect" className={primary} />
-            </section>
+            <ComeIn code={loaded.code} />
           )}
         </>
       ) : (
@@ -105,11 +109,66 @@ export function ConnectScreen() {
   );
 }
 
+const never = () => () => {};
+
+/** On Android the app comes first, because only that can ring. Then an account, in either. */
+function ComeIn({ code }: { code: string }) {
+  const t = useWords().account;
+  const app = useSyncExternalStore(never, () => getsApp(navigator.userAgent, inPhoneApp()), () => null);
+  const signIn = (
+    <>
+      <p className="text-xl">{t.signIn}</p>
+      <GoogleSignIn to="connect" className={app ? secondary : primary} />
+    </>
+  );
+  if (!app) return <section className="flex flex-col gap-4">{signIn}</section>;
+  return (
+    <section className="flex flex-col gap-4">
+      <a href={app} className={primary}>
+        {t.getApp}
+      </a>
+      <p className={hint}>{t.getAppHint}</p>
+      <a href={appLink(code)} className={secondary}>
+        {t.openApp}
+      </a>
+      <Fold title={t.withoutApp}>{signIn}</Fold>
+    </section>
+  );
+}
+
+/**
+ * The one thing left to choose. Then they are done: nobody who only came to talk has to go through
+ * the whole setup. Someone who chose their hours before doesn't see this.
+ */
+function TheirHours() {
+  const router = useRouter();
+  const words = useWords();
+  const { data: mine } = useLoad<{ hours: object | null }>("/api/me/hours");
+  const chosen = Boolean(mine?.hours);
+
+  useEffect(() => {
+    if (chosen) router.replace("/");
+  }, [chosen, router]);
+
+  if (!mine || chosen) return <Loading />;
+  return (
+    <div className="flex flex-1 flex-col gap-5">
+      <h1 className={title}>{words.account.hours}</h1>
+      <OwnHours save={words.save} onSaved={() => router.replace("/")} />
+    </div>
+  );
+}
+
 const NEW = "new";
 
 /** They choose who this is to them. What the sender wrote about them is never shown. */
-function Accept({ code, found, people }: Loaded & { found: Found }) {
-  const router = useRouter();
+function Accept({
+  code,
+  found,
+  me,
+  people,
+  onAgreed,
+}: Loaded & { found: Found; onAgreed: () => void }) {
   const words = useWords();
   const t = words.account;
   // Only people whom an account could belong to.
@@ -123,7 +182,7 @@ function Accept({ code, found, people }: Loaded & { found: Found }) {
   );
   const [who, setWho] = useState(listed.length ? "" : NEW);
   const [relation, setRelation] = useState("");
-  const [adult, setAdult] = useState(false);
+  const [adult, setAdult] = useState(me?.said_adult ?? false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
 
@@ -133,12 +192,16 @@ function Accept({ code, found, people }: Loaded & { found: Found }) {
     setFailed(null);
     const them = found.knows ? {} : who === NEW ? { relation } : { person_id: Number(who) };
     try {
-      const made = await api<{ person_id: number }>("/api/connect/accept", {
+      await api("/api/connect/accept", {
         method: "POST",
         json: { code, agreed: true, adult, timezone: ownZone(), ...them },
       });
       sessionStorage.removeItem(KEPT);
-      router.replace(`/people/${made.person_id}`);
+      // They have begun nothing else, so nothing is left to set up. If this fails, setup opens.
+      if (me?.setup_step === "how") {
+        await api("/api/me/setup", { method: "PUT", json: { step: "done" } }).catch(() => null);
+      }
+      onAgreed();
     } catch (reason) {
       setFailed(reason);
       setBusy(false);
@@ -167,7 +230,7 @@ function Accept({ code, found, people }: Loaded & { found: Found }) {
           ))}
         </Choice>
       )}
-      <Adult on={adult} onChange={setAdult} />
+      {!me?.said_adult && <Adult on={adult} onChange={setAdult} />}
       {failed !== null && (
         <p role="alert" className="text-xl text-danger">
           {gone ? t.gone : explain(failed, words.didntSave, words)}

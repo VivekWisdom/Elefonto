@@ -1,5 +1,6 @@
 "use client";
 
+import { Back } from "@/components/back";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
@@ -20,12 +21,14 @@ type Period = {
 
 /** Whether the app gets people talking, and what broke. Only the owner's API answers. */
 export function NumbersScreen() {
-  const t = useWords().numbers;
+  const words = useWords();
+  const t = words.numbers;
   const { data, failed, reload } = useLoad<Period[]>("/api/numbers");
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   return (
     <>
       <header className="flex flex-col gap-3">
+        <Back to="/settings">{words.nav.settings}</Back>
         <h1 className={title}>{t.title}</h1>
         <p className={hint}>{t.about}</p>
       </header>

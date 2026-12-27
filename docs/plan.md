@@ -38,7 +38,7 @@ Most of the delay is Saaras deciding that someone has finished. It waits 1000 ms
 ## Memory and recap (M3)
 
 1. During the companion chat, what is said stays in the worker's memory only.
-2. Before a normal goodbye, it asks what may be passed on. It also says at the start that it passes things on, so hanging up suddenly still gives a fair recap. "Nothing" means no notes and no mood.
+2. The chat ends with one short goodbye. What they asked to keep private, also over the goodbye, is left out of the recap. If they asked it of everything, there are no notes and no mood.
 3. After it has left the room, 105B writes short notes and names what was asked to be kept private.
 4. Prism checks each note: is it private, did they really say it, what feeling does it show. If someone asked for privacy and we can't tell about what, nothing is shared.
 5. The mood reason is made of shared notes, never written by a model. The suggested question is written from shared notes only, and Prism checks that it doesn't invent anything.
@@ -693,7 +693,7 @@ The AI opening the call in the user's cloned voice stays, for relatives who have
 **In this order, each useful alone**
 
 1. **Sign up and sign in on Android, with all the screens.** The Android app shows our website inside it, and keeps its own code for what a website can't do: ringing, contacts, notifications. So both are always the same, in all 11 languages, and nothing is written twice. Needs one new package, `react-native-webview`. Google refuses its sign-in page inside such a view, so sign-in opens in the phone's browser and comes back with a code that works once.
-2. **Their own hours instead of 9 to 8.** At setup everyone chooses when their phone may ring, any hours, for each day. 9 AM to 8 PM is only what the form suggests. Outside them the phone stays silent and the AI takes the message. People without an account can't tell us, so 9 to 8 stays for ringing them.
+2. **Their own hours instead of 9 to 8.** At setup everyone chooses when their phone may ring, any hours, for each day. The form starts with "Any time". Outside them the phone stays silent and the AI takes the message. People without an account can't tell us, so 9 to 8 stays for ringing them.
 3. **Connect two accounts.** An invite, opened and accepted, connects both ways. Accepting is the consent, and either can end it at any time, for good. This is the largest change: people are now rows inside one user's space, and consent, stops, times, recaps and moods all hang on that.
 4. **Ring each other directly,** as above.
 5. **Invite from contacts.** The user ticks people in the phone's own picker, and the app receives only those. The invite goes out from their own WhatsApp or SMS: we send nothing. Android 17 has such a picker. Google asks new apps to use it for inviting people, and not to read all contacts. Older phones: one person at a time, or the picker in Chrome (M6).
@@ -830,7 +830,7 @@ Asked for on 27 December. On the first visit, a slim banner under the header ask
 
 **Done when** all 11 are complete, each was looked at on a phone and a wide screen, and a fluent speaker has read the promises and limits.
 
-## M35: a guide (built), and a tour with the elephant (planned)
+## M35: a guide and a tour with the elephant (both built)
 
 Asked for on 27 December: a guide page, and an interactive guide in which the elephant goes around and shows how the app works.
 
@@ -853,7 +853,9 @@ It works without a space and without a microphone. It is in the languages of the
 
 **As built:** one line for each question, which opens with a tap. "What doesn't work yet" is always open. The pictures are drawn with the app's own words and styles instead of screenshots, so they are in all 11 languages and change with the app. Without a space there are no buttons to screens, only "Try it".
 
-### Part 2: the tour
+### Part 2: the tour. **Built on 28 December**
+
+It shows made-up people instead of the user's own, at `/tour`, so it needs no account. Not tried on a real phone or with a screen reader, and nobody has been watched using it.
 
 1. After setup the elephant asks once: "Shall I show you around?" **Yes** or **Not now**. It can be started again from Settings and the guide.
 2. It walks from place to place on the real screens. The thing it means is lit up, the rest is dimmed, and a bubble says one or two short sentences.
@@ -878,7 +880,7 @@ It works without a space and without a microphone. It is in the languages of the
 
 **Done when** someone who has never seen the app adds a person and makes a practice call after the tour, without help. Watch at least three people.
 
-## M36: tell the elephant what to do (planned, explored on 27 December)
+## M36: tell the elephant what to do (first version built on 28 December, off without `TELL=1`)
 
 Asked for on 27 December: a voice helper on the home screen that does things in the app. "Call Mammi" calls her, "put it in my calendar" does that.
 
@@ -957,13 +959,15 @@ Saying yes for someone else, lifting a "stop calling me", deleting a person, a v
 
 Sources, read on 27 December: Sarvam on [Dictate](https://docs.sarvam.ai/api/api-guides-tutorials/dictate/overview.md), [tools and JSON](https://docs.sarvam.ai/api/token-factory/chat-completions.md) and [Voice Agents](https://docs.sarvam.ai/voice-agents/overview.md). The price and the day of storage for Voice Agents are from M13 and [phone-line.md](phone-line.md).
 
-## M37: keep the words of a chat, for signed-in users (planned)
+## M37: keep the words of a chat, for signed-in users (built on 28 December)
 
-Asked for on 27 December. Until then the words are dropped once the recap is written, and nothing here is built.
+Asked for on 27 December, built on 28 December. It is off until the migration has run and `KEEP_WORDS` and `WORDS_KEY` are set. The lines were scored with the real models in every language.
 
 **Why:** questions and later chats could use more than the recap's few notes.
 
 **What has to be settled first**
+
+**Settled:** told on the page and by the AI, a no that lasts, each line checked like a recap, a key for each user held by the service, 30 days, a year or until deleted, and no AI reads the saved words.
 - **The person who was called.** They hear today that a summary goes to the user. Keeping every word is more, so they need to be told in the opening, in 11 languages, and must be able to say no.
 - **Private things.** "Don't tell him" has to work on the words too. Today they are never saved, not even marked as private. The safest start keeps only what passed the recap's checks.
 - **Under 18, live translation, direct calls and the phone line:** nothing is kept.

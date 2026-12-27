@@ -7,7 +7,7 @@ query it can't read must fail a test, not pass it.
 import json
 import re
 from dataclasses import fields
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import count
 from uuid import uuid4
 
@@ -39,6 +39,10 @@ PARENTS = {
     ("asks", "people"): ("person_id", "id"),
     ("asks", "calls"): ("call_id", "id"),
     ("feedback", "users"): ("user_id", "id"),
+    ("word_keys", "users"): ("user_id", "id"),
+    ("saved_words", "users"): ("user_id", "id"),
+    ("saved_words", "people"): ("person_id", "id"),
+    ("saved_words", "calls"): ("call_id", "id"),
 }
 
 DEFAULTS = {
@@ -63,10 +67,12 @@ DEFAULTS = {
         "line_on": False,
         "only_my_people": False,
         "adult_said_at": None,
+        "keep_words": None,
+        "keep_words_since": None,
     },
     "people": lambda: {
         **dict.fromkeys(field.name for field in fields(Person) if not field.metadata),
-        "relation": "",
+        "relation": "relative",
         "timezone": "Asia/Kolkata",
         "language": "hi",
         "is_adult": True,
@@ -79,6 +85,8 @@ DEFAULTS = {
         "availability": {"usual": [], "once": [], "away": []},
         "translate_calls": False,
         "phone_key": None,
+        "words_refused_at": None,
+        "words_deleted_at": None,
         "created_at": now(),
     },
     "calls": lambda: {
@@ -112,7 +120,7 @@ DEFAULTS = {
         "created_at": now(),
     },
     "moments": lambda: {"created_at": now(), "for_jumbo": None, "told_at": None},
-    "circles": lambda: {"callers": [], "busy": [], "created_at": now()},
+    "circles": lambda: {"about": "", "callers": [], "busy": [], "created_at": now()},
     "line_calls": lambda: {
         "id": str(uuid4()),
         "started_at": now(),
@@ -122,6 +130,8 @@ DEFAULTS = {
     },
     "help_alerts": lambda: {"created_at": now(), "sent_at": None},
     "asks": lambda: {"texts": {}, "created_at": now(), "used_at": None},
+    "word_keys": dict,
+    "saved_words": dict,
     "feedback": lambda: {"version": "", "created_at": now()},
 }
 
@@ -209,6 +219,10 @@ class FakeDb:
         params = dict(params or {})
         if table == "rpc/set_phone_access":
             return self._set_phone_access(**json)
+        if table == "rpc/choose_words":
+            return self._choose_words(**json)
+        if table == "rpc/forget_old_rounds":
+            return self._forget_old_rounds()
         if method == "POST":
             new = json if isinstance(json, list) else [json]
             return [
@@ -239,6 +253,29 @@ class FakeDb:
         for row in found:
             row["phone_access"] = allowed
         return bool(found)
+
+    def _forget_old_rounds(self) -> int:
+        """As the function in the migration."""
+        answers = {row["id"]: row["answers"] for row in self.rows("calls")}
+        old = [row for row in self.rows("saved_words") if row["answers"] != answers[row["call_id"]]]
+        self._remove("saved_words", old)
+        return len(old)
+
+    def _choose_words(self, owner: int, choice: str | None) -> bool:
+        """As the function in the migration."""
+        user = next(row for row in self.rows("users") if row["id"] == owner)
+        if choice is None:
+            user["keep_words_since"] = None
+        elif user["keep_words"] is None:
+            user["keep_words_since"] = now()
+        user["keep_words"] = choice
+        if days := {"30_days": 30, "year": 365}.get(choice):
+            for row in self.rows("saved_words"):
+                if row["user_id"] == owner:
+                    ends = datetime.fromisoformat(row["made_at"]) + timedelta(days=days)
+                    had = row["delete_at"] and datetime.fromisoformat(row["delete_at"])
+                    row["delete_at"] = min(filter(None, (had, ends))).isoformat()
+        return True
 
     def _add(self, table, given, prefer, params) -> dict | None:
         row = DEFAULTS.get(table, lambda: {"created_at": now()})() | given

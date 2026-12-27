@@ -4,15 +4,14 @@ import {
   createContext,
   useContext,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { api } from "@/lib/api";
-import { field, hint, label } from "@/lib/ui";
-import { ALL_LANGUAGES, htmlLang, isLanguage, type Language, LANGUAGES } from "@/lib/languages";
+import { apiHere, ownApi } from "@/lib/api";
+import { field, label } from "@/lib/ui";
+import { ALL_LANGUAGES, htmlLang, isLanguage, type Language, nameInList } from "@/lib/languages";
 import type { Me } from "@/lib/people";
 import { loadWords, type Words, wordsIn } from "@/lib/words";
 import { en } from "@/lib/words/en";
@@ -88,10 +87,10 @@ const HIDE_ENGLISH = `try{if(localStorage.getItem("${KEY}")){const s=document.cu
 let saving = 0;
 let saves = 0;
 
-async function save(language: Language) {
+async function save(language: Language, send: ReturnType<typeof apiHere>) {
   saving += 1;
   try {
-    await api("/api/me", { method: "PATCH", json: { language } });
+    await send("/api/me", { method: "PATCH", json: { language } });
   } finally {
     saving -= 1;
     saves += 1;
@@ -119,6 +118,11 @@ export function useMe() {
 /** Whether the server has said, or failed to say, whose space it is. Until then `useMe` means nothing. */
 export function useAsked() {
   return useContext(Inside).asked;
+}
+
+/** On the tour: the screens inside belong to someone made up, or to nobody. */
+export function BelongsTo({ me, children }: { me: Me | null; children: React.ReactNode }) {
+  return <Inside value={{ ...useContext(Inside), me }}>{children}</Inside>;
 }
 
 /** Reads the browser itself, so that parts of a page React wakes later still start in English. */
@@ -189,7 +193,7 @@ export function Screens({
     if (!space) return;
     let active = true;
     const before = saves;
-    api<Me>("/api/me").then(
+    ownApi<Me>("/api/me").then(
       (found) => {
         if (!active) return;
         if (!saving && saves === before) remember(found.language);
@@ -245,17 +249,17 @@ export function LanguageChoice({ withoutSpace = false }: { withoutSpace?: boolea
   const hasSpace = useMe() !== null;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const note = useId();
   if (!hasSpace && !withoutSpace) return null;
 
   async function choose(language: Language) {
     const before = remembered();
+    const send = apiHere(); // now: they may go on to the tour while the words load
     setFailed(false);
     setBusy(true);
     try {
       await loadWords(language);
       remember(language);
-      if (!withoutSpace) await save(language);
+      if (!withoutSpace) await save(language, send);
     } catch {
       remember(before);
       setFailed(true);
@@ -275,22 +279,16 @@ export function LanguageChoice({ withoutSpace = false }: { withoutSpace?: boolea
         <select
           value={chosen}
           disabled={busy}
-          aria-describedby={t.choice.isNew ? note : undefined}
           onChange={(event) => void choose(event.target.value as Language)}
           className={field}
         >
           {ALL_LANGUAGES.map((language) => (
             <option key={language} value={language} lang={htmlLang(language)}>
-              {LANGUAGES[language].own}
+              {nameInList(language)}
             </option>
           ))}
         </select>
       </label>
-      {t.choice.isNew && (
-        <p id={note} className={hint}>
-          {t.choice.isNew}
-        </p>
-      )}
       {failed && (
         <p role="alert" className="text-xl text-danger">
           {t.didntSave}

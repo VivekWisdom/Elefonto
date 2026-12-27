@@ -42,7 +42,6 @@ def on_the_line(caller: store.User, theirs: Person, known_as: Person) -> Person:
         language=chosen,
         age_group=None,
         translate_calls=False,
-        mood_enabled=False,  # they were never told of a mood note
     )
 
 
@@ -52,6 +51,8 @@ class MessageCall(Call):
     def __init__(self, ctx: JobContext, record: store.Call, person: Person) -> None:
         super().__init__(ctx, record, [], [], person)  # nothing from earlier calls
         self.flow = Flow(may_chat=person.may_chat, for_message=True)
+        # The screen told them just before they chose this, whenever they accepted the invite.
+        self.mood_wanted = self.person.mood_allowed
 
     def instructions(self) -> str:
         return super().instructions() + THEY_RANG.format(
@@ -59,7 +60,7 @@ class MessageCall(Call):
         )
 
     def lines_to_speak(self) -> Clips:
-        texts = lines.message_lines(self.user_name, self.language)
+        texts = lines.message_lines(self.user_name, self.language, written=self.words is not None)
         return Clips(
             {
                 line: partial(
@@ -69,5 +70,10 @@ class MessageCall(Call):
             }
         )
 
+    async def write_nothing(self) -> None:
+        # Nothing introduces the chat here: the opening said it all, before they spoke.
+        await self.companion.update_instructions(self.instructions())
+
     def shown(self, found: Recap) -> Recap:
-        return incoming.may_see(found, self.record.person)
+        # The mood is left out there for the phone line, where a number can be faked.
+        return replace(incoming.may_see(found, self.record.person), mood=found.mood)

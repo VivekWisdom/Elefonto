@@ -39,7 +39,7 @@ export function Hello({ children, ...held }: React.ComponentProps<typeof Held>) 
           key={said}
           lang={lang}
           aria-hidden
-          className="pop on-paper absolute right-[57%] bottom-5 origin-bottom-right rounded-3xl rounded-br-none px-4 py-2 text-xl font-semibold whitespace-nowrap max-md:[&:lang(ml)]:px-3 max-md:[&:lang(ml)]:text-lg md:right-[55%] md:bottom-14 md:px-6 md:py-3 md:text-3xl"
+          className="pop on-paper absolute opacity-[calc(var(--drop)-0.01)] right-[57%] bottom-5 origin-bottom-right rounded-3xl rounded-br-none px-4 py-2 text-xl font-semibold whitespace-nowrap max-md:[&:lang(ml)]:px-3 max-md:[&:lang(ml)]:text-lg md:right-[55%] md:bottom-[calc(0.3*var(--elephant))] md:px-6 md:text-[clamp(1.25rem,calc(0.16*var(--elephant)),2rem)]"
         >
           {word}
         </span>

@@ -5,17 +5,19 @@ of the two can end it. Nobody learns anything the other keeps: an answer here ho
 the sender gave themselves.
 """
 
+import asyncio
 import secrets
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Cookie, HTTPException
 from pydantic import AfterValidator, BaseModel, Field
 
-from .. import store
+from .. import notify, rings, store
 from ..core import limits
 from ..core.language import OFFERED, Language
-from ..core.rules import Person, Refusal
+from ..core.rules import INVITES_TELL_OF_MOOD, Person, Refusal
 from ..stores import accounts, my_hours
+from ..stores import words as kept_chats
 from . import phone
 from .my_hours import _known as known_zone
 from .who import MyAccount, MyPerson, me
@@ -44,6 +46,7 @@ class Found(BaseModel):
     name: str  # what the sender calls themselves
     state: Literal["open", "own", "already"]
     knows: bool  # the one looking has a row for them from before
+    writes: bool = False  # chats with the AI are written down for the sender
 
 
 class Accepted(Sender):
@@ -110,14 +113,18 @@ async def look(sent: Looking, space: Annotated[str | None, Cookie()] = None) -> 
     try:
         user = await me(space)
     except HTTPException:
-        return Found(name=found.user.name, state="open", knows=False)  # they sign in next
+        writes = await kept_chats.does(found.user)
+        return Found(
+            name=found.user.name, state="open", knows=False, writes=writes
+        )  # they sign in next
     if found.user.id == user.id:
         return Found(name=found.user.name, state="own", knows=False)
     if not _still_open(found, user):
         raise GONE
     mine = await accounts.find_linked(user.id, found.user.id)
     state = "already" if mine and connected(mine) else "open"
-    return Found(name=found.user.name, state=state, knows=mine is not None)
+    writes = await kept_chats.does(found.user)
+    return Found(name=found.user.name, state=state, knows=mine is not None, writes=writes)
 
 
 async def _chosen(user: store.User, sent: Accepted) -> Person | None:
@@ -125,7 +132,7 @@ async def _chosen(user: store.User, sent: Accepted) -> Person | None:
     if sent.person_id is None:
         if not sent.relation or not sent.relation.strip():
             raise HTTPException(422, "Who are they to you?")
-        if user.is_visitor and len(await store.people_of(user.id)) >= limits.PEOPLE:
+        if user.is_visitor and len(await store.people_of(user.id)) >= limits.PEOPLE_OF_AN_ACCOUNT:
             raise HTTPException(429, limits.TooMany.YOURS)
         return None
     person = await store.find_person(user.id, sent.person_id)
@@ -165,15 +172,20 @@ async def accept(user: MyAccount, sent: Accepted) -> NewlyConnected:
     if mine and not mine.is_adult:
         raise HTTPException(409, "adults_only")
     mine = mine or await _chosen(user, sent)
-    if not await accounts.take_invite(code):
+    made_at = await accounts.take_invite(code)
+    if made_at is None:
         raise GONE
     mine = mine or await _add(user, found.user, sent)
     await _they_are_adult(user, sent)
     # The sender may have had another row for them, from before.
     theirs = await accounts.find_linked(found.user.id, user.id) or found.person
     # One alone lets nobody ring: `why_not_call` needs both.
-    await accounts.link(theirs.id, user.id)
-    await accounts.link(mine.id, found.user.id)
+    told = made_at >= INVITES_TELL_OF_MOOD  # before that, the sender didn't know of it either
+    await accounts.link(theirs.id, user.id, told_of_mood=told)
+    await accounts.link(mine.id, found.user.id, told_of_mood=told)
+    # They read the name they gave this person themselves, and nothing else.
+    note = notify.Note(notify.Kind.READY, theirs, replaces=f"ready:{theirs.id}")
+    await asyncio.gather(rings.say_ready(found.user, theirs), notify.tell(found.user, note))
     return NewlyConnected(person_id=mine.id)
 
 

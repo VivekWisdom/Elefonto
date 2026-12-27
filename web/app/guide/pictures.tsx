@@ -1,6 +1,6 @@
 "use client";
 
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { chip, hint } from "@/lib/ui";
 
 const button = "rounded-full px-5 py-2 text-center text-lg font-semibold";
@@ -25,6 +25,7 @@ export function Picture({ of, them }: { of: Of; them: string }) {
 
 function Inside({ of, them }: { of: Of; them: string }) {
   const t = useWords();
+  const canKeep = useMe()?.can_keep_words;
   switch (of) {
     case "add":
       return (
@@ -76,7 +77,7 @@ function Inside({ of, them }: { of: Of; them: string }) {
         <>
           <p className="text-xl font-semibold">{t.setupKept.notKept}</p>
           <ul className="flex list-disc flex-col gap-1 pl-5 text-lg">
-            <li>{t.setupKept.recordings}</li>
+            <li>{canKeep ? t.kept.recordings : t.setupKept.recordings}</li>
             <li>{t.setupKept.secrets}</li>
           </ul>
         </>

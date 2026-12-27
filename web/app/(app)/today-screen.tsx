@@ -9,14 +9,17 @@ import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
 import { NotificationOffer } from "@/components/notifications";
 import { OtherCalls } from "@/components/other-calls";
+import { type Ready, ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
 import { useWords } from "@/components/screens";
+import { TourOffer } from "@/components/tour-offer";
 import { api, useLoad } from "@/lib/api";
 import { type Entry, whenText } from "@/lib/calendar";
 import { langOf } from "@/lib/languages";
 import type { Person } from "@/lib/people";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
+import { TellScreen } from "./tell-screen";
 
 type Suggestion = {
   person: Person;
@@ -29,6 +32,8 @@ type Today = {
   next_up: { name: string; in_days: number } | null;
   /** The user's own, for today. */
   reminders: Entry[];
+  /** They accepted an invitation, and haven't talked with the user since. */
+  ready: Ready[];
   setup: "open" | "paused" | "done";
 };
 
@@ -60,6 +65,7 @@ export function TodayScreen() {
   const [calling, setCalling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [telling, setTelling] = useState<"no" | "now" | "done" | "noted">("no");
   const router = useRouter();
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
@@ -81,6 +87,29 @@ export function TodayScreen() {
   if (settingUp) return <Loading />;
 
   const { suggestion, next_up } = data;
+  // Someone who may need help comes first, also while the user is telling the elephant something.
+  if (telling === "now" && suggestion?.reason !== "emergency") {
+    return (
+      <TellScreen
+        suggestion={suggestion && { person: suggestion.person, why: because(suggestion, words) }}
+        onClose={(noted) => {
+          setTelling(noted ? "noted" : "done");
+          setCalling(false);
+          reload();
+        }}
+      />
+    );
+  }
+  const hello = (
+    <>
+      <Hello onTell={() => setTelling("now")} again={telling !== "no"} />
+      {telling === "noted" && (
+        <p role="status" className="text-xl">
+          {words.tell.noted}
+        </p>
+      )}
+    </>
+  );
   const unfinished = data.setup === "paused" && (
     <Link
       href="/setup"
@@ -105,8 +134,10 @@ export function TodayScreen() {
   if (!suggestion) {
     return (
       <div className="flex flex-1 flex-col justify-center gap-4">
-        <Hello />
+        {hello}
+        {data.setup === "done" && <TourOffer />}
         <OtherCalls>
+          <ReadyToTalk people={data.ready} />
           <Answers />
           <h1 className={title}>{t.caughtUp}</h1>
           {next_up && (
@@ -130,6 +161,7 @@ export function TodayScreen() {
   async function send(action: "talked" | "not-today") {
     setBusy(true);
     setError(false);
+    setTelling("no");
     try {
       await api(`/api/people/${person.id}/${action}`, { method: "POST" });
       setCalling(false);
@@ -143,7 +175,11 @@ export function TodayScreen() {
 
   const who = (
     <>
-      <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
+      <div
+        data-tour="who"
+        className="flex flex-1 flex-col justify-center gap-4"
+        aria-live="polite"
+      >
         <h1 className={`${title} ${urgent ? "text-danger" : ""}`}>
           {calling
             ? t.didYouTalk(person.name)
@@ -167,7 +203,7 @@ export function TodayScreen() {
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div data-tour="call" className="flex flex-col gap-3">
           {/* Nobody can be rung on a phone in a practice. */}
           {!is_practice && (
             <button
@@ -185,7 +221,11 @@ export function TodayScreen() {
                 {(person.cannot_ring === "no_consent" ||
                   person.cannot_ring === "may_have_stopped") && (
                   <Link href={`/people/${person.id}`} className="underline underline-offset-4">
-                    {t.noteTheirYes}
+                    {!person.is_adult || person.may_have_stopped
+                      ? t.noteTheirYes
+                      : person.invited
+                        ? words.account.invited
+                        : words.account.inviteShort}
                   </Link>
                 )}
               </p>
@@ -234,12 +274,15 @@ export function TodayScreen() {
 
   return (
     <>
-      {!urgent && <Hello />}
+      {!urgent && hello}
+      {!urgent && !calling && data.setup === "done" && <TourOffer />}
       <OtherCalls urgentChild={urgent}>
         {/* Someone who may need help comes before what others answered. */}
+        {!urgent && <ReadyToTalk people={data.ready} />}
         {!urgent && <Answers />}
         {who}
         {urgent && <Answers />}
+        {urgent && <ReadyToTalk people={data.ready} />}
       </OtherCalls>
       {!urgent && planned}
       {!urgent && data.setup === "done" && <NotificationOffer />}

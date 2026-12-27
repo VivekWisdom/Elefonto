@@ -227,7 +227,7 @@ def test_a_recap_is_tried_once_more_and_no_more(monkeypatch, caplog, trouble, fa
         tries.append(1)
         if len(tries) <= failures:
             raise trouble
-        return Recap(question="Ask how the temple was.")
+        return Recap(question="Ask how the temple was."), None
 
     monkeypatch.setattr(writer, "_write_once", once)
     monkeypatch.setattr(writer, "AGAIN_AFTER", 0)
@@ -330,6 +330,8 @@ def kept(monkeypatch, line, database):  # noqa: F811
             row = {"user_id": 1, "phone_key": key} | seen["row"]
             stopped = row.get("stopped_at") or row.get("stop_heard_at")
             return [row] if stopped and method == "GET" else []
+        if table == "circles":  # they are in none
+            return []
         assert table == "stopped_phones"
         if method == "POST":
             for row in json:

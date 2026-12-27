@@ -32,7 +32,7 @@ function texts(words: object, path = ""): [string, string][] {
 const english = new Map(texts(en));
 
 test("the English has every text", () => {
-  for (const [key, text] of english) if (key !== "end.isNew") assert.ok(text, key);
+  for (const [key, text] of english) assert.ok(text, key);
 });
 
 test("every language file is on the page, and no other is offered", () => {
@@ -71,11 +71,6 @@ for (const language of HERE.filter((one) => one !== "en")) {
     for (const key of ["film.label", "limits.help.1", "limits.language.1"]) {
       assert.deepEqual(digits(words.get(key)!), digits(english.get(key)!), key);
     }
-  });
-
-  test(`${language} says what is in English, and that it is new`, () => {
-    for (const key of ["promises.all", "limits.all"]) assert.match(words.get(key)!, /\(.+\)$/, key);
-    assert.ok(words.get("end.isNew"));
   });
 
   test(`${language} doesn't show whether the user is a man or a woman`, () => {

@@ -1,6 +1,7 @@
 """Makes a phone ring, through Apple (APNs) or Google (FCM). Off unless their keys are set.
 
-The only kind of push there is: `Ring`. Nothing here logs a token, a name or what was sent.
+A `Ring` rings. A `Notice` is an ordinary notification, for Android only: every push that reaches an
+iPhone by this way has to show a call. Nothing here logs a token, a name or what was sent.
 """
 
 import asyncio
@@ -8,6 +9,7 @@ import json
 import logging
 import os
 import time
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -26,6 +28,7 @@ quiet_http()
 # A ring that can't be delivered at once is dropped. Apple advises this, because an iPhone must
 # show a call for every such push, even one that comes too late.
 WAITS_SECONDS = 10
+NOTICE_WAITS_SECONDS = 24 * 60 * 60  # after a day it is on Today anyway
 ANSWERS_WITHIN = 4  # seconds, for Apple or Google
 APPLE = "https://api.push.apple.com"
 APPLE_SANDBOX = "https://api.sandbox.push.apple.com"  # for an app installed from Xcode
@@ -64,6 +67,14 @@ class Ring:
             "expires_at": self.expires_at.astimezone(UTC).isoformat(timespec="seconds"),
         }
         return found if self.kind == "call" else found | {"kind": self.kind}
+
+
+@dataclass(frozen=True)
+class Notice:
+    """Android shows it by itself while the app is in the background, so it needs its words here."""
+
+    title: str
+    body: str
 
 
 class Service(Protocol):
@@ -116,14 +127,24 @@ class Google:
 
     async def send(self, http: httpx.AsyncClient, push_token: str, ring: Ring) -> Sent:
         message = {
-            "token": push_token,
             "data": ring.payload(),
             "android": {"priority": "HIGH", "ttl": f"{WAITS_SECONDS}s"},
         }
+        return await self._post(http, push_token, message)
+
+    async def show(self, http: httpx.AsyncClient, push_token: str, notice: Notice) -> Sent:
+        """Without data, so that nothing in it could be taken for a ring."""
+        message = {
+            "notification": {"title": notice.title, "body": notice.body},
+            "android": {"ttl": f"{NOTICE_WAITS_SECONDS}s"},
+        }
+        return await self._post(http, push_token, message)
+
+    async def _post(self, http: httpx.AsyncClient, push_token: str, message: dict) -> Sent:
         response = await http.post(
             f"{GOOGLE}/v1/projects/{self.project}/messages:send",
             headers={"authorization": f"Bearer {await self._access(http)}"},
-            json={"message": message},
+            json={"message": {"token": push_token} | message},
         )
         if response.status_code == 200:
             return Sent.YES
@@ -214,13 +235,29 @@ async def send(phones: list[tuple[Platform, str]], ring: Ring) -> list[Sent]:
     async def one(http: httpx.AsyncClient, platform: Platform, push_token: str) -> Sent:
         if platform not in ready:
             return Sent.NO
-        try:
-            async with asyncio.timeout(ANSWERS_WITHIN):
-                return await ready[platform].send(http, push_token, ring)
-        except Exception as error:  # noqa: BLE001  a ring must never break the call
-            # The kind only: its text can hold the address, and the token is in that.
-            logger.warning("a ring for %s failed (%s)", platform, type(error).__name__)
-            return Sent.NO
+        return await _tried(ready[platform].send(http, push_token, ring), platform)
 
     async with client() as http:
         return list(await asyncio.gather(*(one(http, *phone) for phone in phones)))
+
+
+async def show(android_tokens: list[str], notice: Notice) -> list[Sent]:
+    """The same for a notice, and only for Android phones."""
+    google = _google()
+    if google is None:
+        return [Sent.NO] * len(android_tokens)
+    async with client() as http:
+        sending = (
+            _tried(google.show(http, token, notice), Platform.ANDROID) for token in android_tokens
+        )
+        return list(await asyncio.gather(*sending))
+
+
+async def _tried(sending: Awaitable[Sent], platform: Platform) -> Sent:
+    try:
+        async with asyncio.timeout(ANSWERS_WITHIN):
+            return await sending
+    except Exception as error:  # noqa: BLE001  a push must never break what it is about
+        # The kind only: its text can hold the address, and the token is in that.
+        logger.warning("a push for %s failed (%s)", platform, type(error).__name__)
+        return Sent.NO

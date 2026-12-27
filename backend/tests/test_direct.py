@@ -1,6 +1,7 @@
 """Ringing another account: who may, what each may see, and the AI when nobody answers."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
@@ -11,8 +12,10 @@ from livekit import api as livekit
 from elefonto import store
 from elefonto.core import limits
 from elefonto.core.flow import Event, Flow, Line, Outcome, State
-from elefonto.core.recap import Kind, Note, Recap
+from elefonto.core.recap import Kind, Mood, MoodNote, Note, Recap
+from elefonto.sarvam import prism
 from elefonto.stores import direct
+from elefonto.worker import agent
 
 from .test_accounts import see
 from .world import NEVER
@@ -271,7 +274,7 @@ def test_the_ai_starts_at_once_and_still_hears_a_stop_and_an_emergency():
     flow = Flow(for_message=True)
     move = flow.handle(Event.OPENING_DONE)
     assert (move.state, move.line) == (State.COMPANION, None)
-    assert flow.handle(Event.WANTS_TO_GO).line is Line.ASK_SHARE
+    assert flow.handle(Event.WANTS_TO_GO).line is Line.CHAT_OVER
     for event, outcome in (
         (Event.STOP, Outcome.STOPPED),
         (Event.EMERGENCY, Outcome.EMERGENCY),
@@ -314,7 +317,7 @@ def test_the_ai_gives_the_caller_nothing_away(message):
     assert "Tara" in said
     for secret in ("My secret nickname", "nosy cousin"):
         assert secret not in said
-    assert (message.memories, message.kept, message.mood_wanted) == ([], [], False)
+    assert (message.memories, message.kept) == ([], [])
 
 
 def test_the_ai_speaks_the_callers_language_and_never_the_cloned_voice(message, monkeypatch):
@@ -341,6 +344,57 @@ def test_the_ai_speaks_the_callers_language_and_never_the_cloned_voice(message, 
     assert any("AI" in text for text, _ in asked)
 
 
+@pytest.mark.parametrize(
+    ("changes", "noted"),
+    [
+        ({}, True),
+        # The screen told them just now, so it doesn't matter when they accepted.
+        ({"consent_at": "2026-12-01T10:00:00+00:00"}, True),
+        ({"mood_enabled": False}, False),
+        ({"mood_refused_at": "2026-12-02T10:00:00+00:00"}, False),
+        ({"is_adult": False}, False),
+    ],
+)
+def test_a_mood_is_noted_for_a_caller_too(message, changes, noted):
+    from elefonto.worker.message import MessageCall
+
+    them = replace(message.person, **changes)
+
+    async def make():
+        return MessageCall(SimpleNamespace(), message.record, them)
+
+    assert asyncio.run(make()).mood_wanted is noted
+
+
+def test_the_one_who_was_rung_sees_the_mood_of_the_caller(message):
+    mood = MoodNote(Mood.BRIGHT, "Got the job.", 0.9)
+    assert message.shown(Recap(mood=mood)).mood is mood
+
+
+def test_a_caller_can_keep_their_mood_to_themselves(message, monkeypatch):
+    refused = []
+
+    async def understand(*_args):
+        return prism.Reading(None, refuses_mood=True)
+
+    async def refuse_mood(person_id):
+        refused.append(person_id)
+
+    monkeypatch.setattr(agent.prism, "understand", understand)
+    monkeypatch.setattr(store, "refuse_mood", refuse_mood)
+    message.session = SimpleNamespace(user_state="listening", agent_state="listening")
+    message.flow.handle(Event.OPENING_DONE)
+
+    async def scenario():
+        message.disclosed.set()
+        await message.heard("don't tell her how I am")
+        await asyncio.wait(message.saves)
+
+    asyncio.run(scenario())
+    assert not message.mood_wanted
+    assert refused == [message.record.person.id]  # in the space of the one who was rung
+
+
 def test_the_one_who_was_rung_reads_about_them_by_their_own_name(message, monkeypatch, world):
     from elefonto.sarvam import recap
 
@@ -361,7 +415,7 @@ def test_the_one_who_was_rung_reads_about_them_by_their_own_name(message, monkey
 
     world.told.clear()
     asyncio.run(scenario())
-    assert (seen[0].person, seen[0].rang, seen[0].mood) == ("My secret nickname", True, False)
+    assert (seen[0].person, seen[0].rang, seen[0].mood) == ("My secret nickname", True, True)
     [(who, note, _)] = world.told
     assert (who, note["kind"], note["name"]) == ("Tara", "rang", "My secret nickname")
     assert message.talk == []

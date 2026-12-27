@@ -26,8 +26,8 @@ const plan = {
     { ...line, date: "2026-12-31", time: null, time_there: null, ask: "film" },
   ],
 } as unknown as Plan;
-const club = { id: 5, kind: "club", name: "Team", free: [], callers: [], people: [1], busy: [] } as Circle;
-const people = [{ id: 1, name: "Nani" }] as Person[];
+const club: Circle = { id: 5, kind: "club", name: "Team", about: "", callers: [], everyone: false, people: [1], busy: [] };
+const people = [{ id: 1, name: "Nani", is_adult: true, consent_at: "2026-12-01" }] as Person[];
 
 type Asked = { path: string; method: string; json: unknown };
 const real = globalThis.fetch;
@@ -120,27 +120,27 @@ test("without a plan, a group can be planned or changed", async () => {
 
 const bad = [{ days: [0], from: "20:00", to: "18:00" }];
 const yes = { id: 1, name: "Nani", is_adult: true, consent_at: "2026-12-01" } as Person;
-const home = { ...club, id: 7, kind: "family", name: "Home", people: [] } as Circle;
+const home = { ...club, id: 7, kind: "family", name: "Home", everyone: true, people: [] } as Circle;
 
 test("a time to put right is named beside Save, with the place where it is", async () => {
   const { CircleForm } = await import("../app/(app)/calendar/week/circle-form.tsx");
-  const page = await screen(CircleForm, { circle: { ...club, free: bad }, people, onDone: () => null }, en);
+  const callers = [{ key: "c1", person_id: 1, name: "Nani", free: bad }];
+  const page = await screen(CircleForm, { circle: { ...club, callers }, part: "people", people, onDone: () => null }, en);
   await page.submit();
   const foot = page.all("div").find(({ props }) => "data-foot" in props);
   assert.equal(foot?.text, en.times.wrongOrder + en.save);
 
   const where = (circle: Partial<Circle>) => problemInCircle({ ...club, ...circle }, en)?.where;
-  assert.equal(where({ busy: [{ ...bad[0], to: "20:00" }], free: bad }), "busy");
-  assert.equal(where({ free: bad }), "mine");
-  assert.equal(where({ callers: [{ name: "Rohan", timezone: "Asia/Kolkata", free: bad }] }), "callers");
+  assert.equal(where({ busy: [{ ...bad[0], to: "20:00" }], callers }), "busy");
+  assert.equal(where({ callers }), "callers");
   assert.equal(where({}), undefined);
 });
 
-test("someone without a yes, or under 18, is skipped, but not whoever said stop", () => {
+test("someone without a yes is skipped. Under 18 or after a stop, nobody is in a group at all", () => {
   const skipped = (other: Partial<Person>, circle = home) => someoneIsSkipped(circle, [yes, { ...yes, id: 2, ...other }]);
   assert.equal(skipped({}), false);
   assert.equal(skipped({ consent_at: null }), true);
-  assert.equal(skipped({ is_adult: false }), true);
+  assert.equal(skipped({ is_adult: false }), false);
   assert.equal(skipped({ consent_at: null, stopped: true }), false);
   assert.equal(skipped({ consent_at: null, is_practice: true }), false);
   assert.equal(skipped({ consent_at: null }, club), false); // not in this one
@@ -179,4 +179,45 @@ test("a group whose week can't be fetched says so", async () => {
     path.endsWith("/plan") ? new Response("", { status: 503 }) : Response.json([home])) as typeof fetch;
   const page = await screen(Groups, {}, en);
   assert.ok(page.text().includes(en.loadFailed));
+});
+
+test("a group is filled with ticks from the user's own people, and no name is typed", async () => {
+  const { WeekScreen } = await import("../app/(app)/calendar/week/week-screen.tsx");
+  const others = [yes, { ...yes, id: 2, name: "Didi", consent_at: null }, { ...yes, id: 3, name: "Asha", is_adult: false }, { ...yes, id: 4, name: "Ravi", stopped: true }];
+  const sent: { people: number[] }[] = [];
+  globalThis.fetch = (async (path: string, { method = "GET", body }: RequestInit = {}) => {
+    if (method === "POST") {
+      sent.push(JSON.parse(String(body)));
+      return Response.json({ ...home, id: 8 }, { status: 201 });
+    }
+    return Response.json(path === "/api/people" ? others : []);
+  }) as typeof fetch;
+  const page = await screen(WeekScreen, { open: "new" }, en);
+  // Someone who hasn't said yes is there and says so. Under 18, or after a stop, nobody is.
+  assert.match(page.text(), /Nani/);
+  assert.ok(page.text().includes(en.people.notAsked));
+  assert.doesNotMatch(page.text(), /Asha|Ravi/);
+  await page.submit();
+  assert.deepEqual(sent.map((one) => one.people.toSorted()), [[1, 2]]); // a new family starts with everyone
+});
+
+test("the page of a group shows who is in it, and planning is no main button", async () => {
+  const { WeekScreen } = await import("../app/(app)/calendar/week/week-screen.tsx");
+  const { primary } = await import("./ui.ts");
+  const group = { ...home, about: "Sunday people", everyone: false, people: [1] };
+  globalThis.fetch = (async (path: string) =>
+    Response.json(
+      path === "/api/people"
+        ? [yes, { ...yes, id: 2, name: "Didi" }]
+        : path.endsWith("/plan")
+          ? { in_use: null, draft: null, can_say: false }
+          : [group],
+    )) as typeof fetch;
+  const page = await screen(WeekScreen, { open: 7 }, en);
+  assert.match(page.text(), /Sunday people/);
+  assert.match(page.text(), /Nani/);
+  assert.doesNotMatch(page.text(), /Didi/);
+  assert.ok(!page.all("button").some(({ props }) => props.className === primary));
+  await page.press(en.circles.editPeople);
+  assert.match(page.text(), /Didi/); // now with a tick to add
 });

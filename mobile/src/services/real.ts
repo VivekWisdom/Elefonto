@@ -7,7 +7,7 @@ import * as SecureStore from "expo-secure-store";
 import { LogLevel, setLogLevel } from "livekit-client";
 import { PermissionsAndroid, Platform } from "react-native";
 import { serverAt } from "../logic/api";
-import { chosen } from "../logic/contacts";
+import { chosen, everyone } from "../logic/contacts";
 import { joinRoom } from "./room";
 import type { Services } from "./types";
 import { systemPhone } from "./system-phone";
@@ -80,6 +80,14 @@ async function pickContacts() {
   return chosen(await Contacts.presentContactPickerAsync());
 }
 
+async function listContacts() {
+  const { granted } = await Contacts.requestPermissionsAsync();
+  if (!granted) return { allowed: false, people: [] };
+  const { PhoneNumbers, Name } = Contacts.Fields;
+  const { data } = await Contacts.getContactsAsync({ fields: [Name, PhoneNumbers] });
+  return { allowed: true, people: everyone(data) };
+}
+
 const site: string = Constants.expoConfig?.extra?.site;
 
 export const real: Services = {
@@ -88,6 +96,7 @@ export const real: Services = {
   scheme: [Constants.expoConfig?.scheme ?? ""].flat()[0],
   server: serverAt(site),
   pickContacts,
+  listContacts,
   account: kept("account"),
   verifier: kept("verifier"),
   phone: systemPhone,

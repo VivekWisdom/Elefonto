@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Back } from "@/components/back";
 import { AskFirst } from "@/components/ask-first";
 import { CallsWith } from "@/components/calls-with";
 import { Confirm } from "@/components/confirm";
@@ -12,6 +13,7 @@ import { type Mood, type Recap, RecapBody } from "@/components/recap-body";
 import { Loading } from "@/components/loading";
 import { Moments } from "@/components/moments";
 import { useWords } from "@/components/screens";
+import { SearchWords } from "@/components/search-words";
 import { Thread } from "@/components/thread";
 import { VoiceMessage } from "@/components/voice-message";
 import { ApiError, api, useLoad } from "@/lib/api";
@@ -21,7 +23,7 @@ import { dayAndMonth } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PersonForm } from "../person-form";
 import { AppInvite } from "./app-invite";
-import { Connection } from "./connection";
+import { Connection, InviteFirst, invitesFirst } from "./connection";
 import { RingTheirPhone } from "./ring-their-phone";
 import { TheirNumber } from "./their-number";
 import { type BetterTime, TheirTimes } from "./their-times";
@@ -91,11 +93,14 @@ export function PersonScreen({ id }: { id: string }) {
   return (
     <>
       <header className="flex flex-col gap-1">
+        <Back to="/people">{words.backToPeople}</Back>
         <h1 className={title}>{person.name}</h1>
         <p className="text-xl text-muted">
           {person.is_practice
             ? t.practice(talked)
-            : t.yours(relationInside(person.relation, words), talked)}
+            : person.relation
+              ? t.yours(relationInside(person.relation, words), talked)
+              : talked}
         </p>
       </header>
       {error && (
@@ -119,12 +124,25 @@ export function PersonScreen({ id }: { id: string }) {
           />
         </section>
       )}
-      {!person.is_practice && !person.stopped && !person.may_have_stopped && !person.consent_at && (
-        <section className="flex flex-col gap-4">
-          <h2 className={heading}>{t.askFirst}</h2>
-          <AskFirst person={person} onDone={reload} />
-        </section>
-      )}
+      {!person.is_practice &&
+        !person.stopped &&
+        !person.may_have_stopped &&
+        !person.consent_at &&
+        me &&
+        (invitesFirst(person, me) ? (
+          <div data-tour="yes" className="flex flex-col gap-4">
+            <InviteFirst person={person} me={me} />
+            {/* A call by link is for someone without an account, and still needs a yes. */}
+            <Fold title={t.withoutAccount}>
+              <AskFirst person={person} onDone={reload} />
+            </Fold>
+          </div>
+        ) : (
+          <section data-tour="yes" className="flex flex-col gap-4">
+            <h2 className={heading}>{t.askFirst}</h2>
+            <AskFirst person={person} onDone={reload} />
+          </section>
+        ))}
 
       <div className="flex flex-col gap-3">
         {person.cannot_ring ? (
@@ -155,12 +173,12 @@ export function PersonScreen({ id }: { id: string }) {
       </div>
 
       {newest && (
-        <section className="flex flex-col gap-3">
+        <section data-tour="recap" className="flex flex-col gap-3">
           <h2 className={heading}>
             {day(newest.created_at)}
             {marks(newest)}
           </h2>
-          <RecapBody recap={newest} person={person.name} past />
+          <RecapBody recap={newest} person={person.name} past callId={newest.id} />
         </section>
       )}
 
@@ -176,20 +194,22 @@ export function PersonScreen({ id }: { id: string }) {
         />
 
         {!person.is_practice && !person.stopped && (
-          <TheirTimes
-            person={person}
-            better={person.better_time}
-            busy={busy}
-            onSave={(availability, then) =>
-              send(
-                () => api(path, { method: "PATCH", json: { availability } }),
-                () => {
-                  then?.();
-                  reload();
-                },
-              )
-            }
-          />
+          <div data-tour="times">
+            <TheirTimes
+              person={person}
+              better={person.better_time}
+              busy={busy}
+              onSave={(availability, then) =>
+                send(
+                  () => api(path, { method: "PATCH", json: { availability } }),
+                  () => {
+                    then?.();
+                    reload();
+                  },
+                )
+              }
+            />
+          </div>
         )}
 
         <Connection person={person} onDone={reload} />
@@ -198,6 +218,8 @@ export function PersonScreen({ id }: { id: string }) {
         <Fold title={words.moment.title}>
           <Moments person={person} onChange={() => setChanges((now) => now + 1)} />
         </Fold>
+
+        {person.recaps.some((recap) => recap.has_words) && <SearchWords person={person} />}
 
         {(older.length > 0 || stories.length > 0 || person.trend.length > 0) && (
           <Fold title={t.chats}>
@@ -237,7 +259,7 @@ export function PersonScreen({ id }: { id: string }) {
                       {marks(recap)}
                     </summary>
                     <div className="pt-3 pb-2">
-                      <RecapBody recap={recap} person={person.name} past />
+                      <RecapBody recap={recap} person={person.name} past callId={recap.id} />
                     </div>
                   </details>
                 ))}

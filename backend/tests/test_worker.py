@@ -1,6 +1,7 @@
 """Session settings that privacy and safety depend on, and how the worker treats speech."""
 
 import asyncio
+import time
 from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -8,8 +9,10 @@ from uuid import uuid4
 
 import aiohttp
 import pytest
-from livekit import api
-from livekit.agents import AgentSession, StopResponse, llm
+from livekit import api, rtc
+from livekit.agents import AgentSession, StopResponse, llm, stt
+from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
+from livekit.agents.voice import io
 
 from elefonto import store
 from elefonto.core import age
@@ -27,7 +30,6 @@ def saved(monkeypatch):
     writes = []
     for name in (
         "stop_calls",
-        "told_about_mood",
         "refuse_mood",
         "they_talked",
         "finish_call",
@@ -61,13 +63,19 @@ def call(saved):
     made.memories, made.kept, made.talk = [], [], []
     made.took_back, made.companion = False, None
     made.saves, made.checks = set(), set()
-    made.mood_wanted, made.mood_told = True, True
+    made.mood_wanted = True
 
     async def perform(_move):
         pass
 
     made.perform = perform
     return made
+
+
+def in_a_chat(call):
+    for event in (Event.OPENING_DONE, Event.THEY_ARE_FREE, Event.I_DECLINED):
+        call.flow.handle(event)
+    assert call.flow.state is State.COMPANION
 
 
 def prism_says(monkeypatch, event):
@@ -286,13 +294,270 @@ def test_after_a_chat_the_recap_is_saved_and_the_words_are_dropped(call, saved, 
     assert call.talk == []
 
 
-def test_when_all_of_it_is_private_no_model_reads_it_and_nothing_is_saved(
-    call, saved, recap_writer
+@pytest.mark.parametrize(
+    ("event", "outcome", "counts"),
+    [
+        (Event.WANTS_TO_GO, Outcome.COMPANION, True),
+        (Event.SERVICE_ERROR, Outcome.FAILED, True),  # over "something went wrong"
+        (Event.I_JOINED, Outcome.CONNECTED, True),  # still being written down as the user came
+        (Event.STOP, Outcome.STOPPED, False),
+    ],
+)
+def test_what_they_say_as_the_chat_ends_still_counts_for_the_recap(
+    call, monkeypatch, event, outcome, counts
 ):
-    call.flow.keep_all = True
-    finish(call, Outcome.COMPANION)
-    assert recap_writer == []
-    assert saved[-1][1][1] == agent.recap.Recap()  # no notes, no mood, no question
+    """ "Don't tell him any of this" is easily the last thing someone says."""
+    asked = []
+
+    async def understand(_sarvam, state, *_args):
+        asked.append(state)
+        return prism.Reading(None, refuses_mood=True)
+
+    monkeypatch.setattr(agent.prism, "understand", understand)
+    call.session = SimpleNamespace(user_state="listening", agent_state="speaking")
+    in_a_chat(call)
+    call.flow.handle(event)
+    assert call.flow.outcome is outcome
+
+    async def scenario():
+        call.disclosed.set()
+        await call.heard("रोहन को इनमें से कुछ मत बताना")
+        await asyncio.wait(call.saves)
+
+    asyncio.run(scenario())
+    assert [turn.text for turn in call.talk] == (["रोहन को इनमें से कुछ मत बताना"] if counts else [])
+    assert asked == [State.ENDED]  # there Prism is still asked whether they refuse the mood note
+    assert not call.mood_wanted
+
+
+@pytest.mark.parametrize("event", [Event.SERVICE_ERROR, Event.WRONG_PERSON])
+def test_without_a_chat_nothing_said_at_the_end_is_kept(call, monkeypatch, event):
+    prism_says(monkeypatch, None)
+    call.session = SimpleNamespace(user_state="listening", agent_state="speaking")
+    call.flow.handle(Event.OPENING_DONE)
+    call.flow.handle(event)
+
+    async def scenario():
+        call.disclosed.set()
+        await call.heard("अच्छा, कोई बात नहीं")
+
+    asyncio.run(scenario())
+    assert call.talk == []
+
+
+def test_the_recap_waits_for_the_last_words_to_be_read(call, saved, recap_writer, monkeypatch):
+    async def understand(*_args):
+        await asyncio.sleep(0.05)
+        return prism.Reading(None, refuses_mood=True)
+
+    monkeypatch.setattr(agent.prism, "understand", understand)
+    call.session = SimpleNamespace(user_state="listening", agent_state="speaking")
+    in_a_chat(call)
+    call.flow.handle(Event.I_JOINED)
+
+    async def scenario():
+        call.disclosed.set()
+        call.check("उसे मत बताना कि मैं कैसी हूँ")
+        await asyncio.sleep(0)
+        await call.finish()
+
+    asyncio.run(scenario())
+    assert [talk.mood for talk in recap_writer] == [False]
+
+
+class Sound:
+    """The sound of a call: who is there, and when they speak, in seconds from now."""
+
+    def __init__(self, call, speaks: list[tuple[float, float]], *, hangs_up: float = 99) -> None:
+        self.call, self.speaks, self.hangs_up = call, speaks, hangs_up
+        self.began = time.monotonic()
+        self.input = SimpleNamespace(set_audio_enabled=lambda _on: None)
+        self.agent_state = "listening"
+        call.session = self
+        call.ctx = SimpleNamespace(room=self)
+
+    @property
+    def now(self) -> float:
+        return time.monotonic() - self.began
+
+    @property
+    def remote_participants(self) -> dict:
+        return {agent.RELATIVE: object()} if self.now < self.hangs_up else {}
+
+    @property
+    def user_state(self) -> str:
+        spoken = any(start <= self.now < end for start, end in self.speaks)
+        return "speaking" if spoken else "listening"
+
+    async def commit_user_turn(self, **_values) -> str:
+        return "रोहन को मत बताना"
+
+
+@pytest.mark.parametrize(
+    ("speaks", "at_least"),
+    [
+        ([], 0.5),  # nothing more, so it goes
+        ([(0.2, 0.9)], 0.9),  # begun just after our line
+        ([(0, 0.1), (0.4, 0.9)], 0.9),  # and again after a breath
+        ([(0, 9)], 1.2),  # but not for ever
+    ],
+)
+def test_the_goodbye_waits_for_a_request_that_comes_just_after_it(
+    call, monkeypatch, speaks, at_least
+):
+    monkeypatch.setattr(agent, "LAST_WORDS_SECONDS", 1.2)
+
+    async def scenario():
+        line = Sound(call, speaks)
+        await call.catch_last_words()
+        return line.now
+
+    assert at_least <= asyncio.run(scenario()) < 5
+
+
+def test_what_they_say_and_hang_up_on_after_the_goodbye_is_read(call, monkeypatch):
+    prism_says(monkeypatch, None)
+    in_a_chat(call)
+    call.flow.handle(Event.WANTS_TO_GO)
+
+    async def scenario():
+        call.disclosed.set()
+        Sound(call, [(0.05, 9)], hangs_up=0.2)
+        await call.catch_last_words()
+
+    asyncio.run(scenario())
+    assert [turn.text for turn in call.talk] == ["रोहन को मत बताना"]
+
+
+@pytest.mark.parametrize(
+    ("speaks", "at_least", "at_most"),
+    [
+        ([(0.2, 3)], 0.5, 1.5),  # begun after the line
+        ([(0, 0.7)], 1.1, 2.5),  # a sentence already begun over it may end, as before
+        ([(0, 0.2), (0.5, 3)], 0.6, 1.7),
+    ],
+)
+def test_after_the_112_line_nobody_waits_for_what_they_begin_to_say(
+    call, speaks, at_least, at_most
+):
+    """The user can come in only after that."""
+    call.flow.state, call.flow.outcome = State.ENDED, Outcome.EMERGENCY
+
+    async def scenario():
+        line = Sound(call, speaks)
+        await call.catch_last_words()
+        return line.now
+
+    assert at_least <= asyncio.run(scenario()) < at_most
+
+
+class EarStream(stt.RecognizeStream):
+    """Like Saaras: words come only once it has heard half a second of silence."""
+
+    async def _run(self):
+        speaking, quiet = False, 0.0
+        async for frame in self._input_ch:
+            if not isinstance(frame, rtc.AudioFrame):
+                continue
+            if any(bytes(frame.data)):
+                quiet = 0.0
+                if not speaking:
+                    self._event_ch.send_nowait(stt.SpeechEvent(stt.SpeechEventType.START_OF_SPEECH))
+                speaking = True
+            elif speaking:
+                quiet += frame.duration
+                if quiet >= 0.5:
+                    speaking = False
+                    words = [stt.SpeechData(language="hi", text="रोहन को मत बताना")]
+                    final = stt.SpeechEventType.FINAL_TRANSCRIPT
+                    self._event_ch.send_nowait(stt.SpeechEvent(final, alternatives=words))
+                    self._event_ch.send_nowait(stt.SpeechEvent(stt.SpeechEventType.END_OF_SPEECH))
+
+
+class Ear(stt.STT):
+    def __init__(self):
+        super().__init__(capabilities=stt.STTCapabilities(streaming=True, interim_results=False))
+
+    async def _recognize_impl(self, *_args, **_values):
+        raise NotImplementedError
+
+    def stream(self, *, language=None, conn_options=DEFAULT_API_CONNECT_OPTIONS):
+        return EarStream(stt=self, conn_options=conn_options)
+
+
+class Mic(io.AudioInput):
+    """Someone who speaks without a pause, or says nothing."""
+
+    def __init__(self, speaks: bool) -> None:
+        super().__init__(label="mic")
+        self.sound = (b"\x10\x10" if speaks else b"\0\0") * 320
+
+    async def __anext__(self):
+        await asyncio.sleep(0.02)
+        return rtc.AudioFrame(self.sound, 16000, 1, 320)
+
+
+@pytest.mark.parametrize("translates", [False, True])
+@pytest.mark.parametrize("speaks", [True, False])
+def test_half_a_sentence_counts_when_the_user_comes_in(call, monkeypatch, translates, speaks):
+    """With LiveKit's own session: the AI stops hearing at that moment, so no silence ever ends
+    their turn. LiveKit adds some while the session closes, and that must stay so."""
+    prism_says(monkeypatch, None)
+    monkeypatch.setattr(agent, "Interpreter", FakeInterpreter)
+    call.flow = Flow(translate=translates)
+    call.perform = agent.Call.perform.__get__(call)
+    call.interpreter, call.interpreter_lines, call.turns = None, [], []
+    call.interpreter_clips = {Line.SAY_AGAIN: {}, Line.TRANSLATING: {}}
+    call.pace, call.watcher = 1.0, None
+    in_a_chat(call)
+
+    async def nothing(*_args, **_values):
+        pass
+
+    monkeypatch.setattr(call, "publish", nothing, raising=False)
+    monkeypatch.setattr(call, "play", nothing, raising=False)
+    people = SimpleNamespace(remote_participants={agent.RELATIVE: object()})
+    call.ctx = SimpleNamespace(room=people, shutdown=lambda reason: None)
+
+    async def scenario():
+        call.disclosed.set()
+        call.session = AgentSession(
+            stt=Ear(),
+            vad=None,
+            turn_handling={"turn_detection": "stt", "interruption": {"mode": "vad"}},
+            aec_warmup_duration=None,
+            user_away_timeout=None,
+        )
+        call.session.on("conversation_item_added", call.on_item)
+        call.session.input.audio = Mic(speaks)
+        await call.session.start(agent=agent.Companion(call, "x"), record=False)
+        await asyncio.sleep(0.3)
+        assert call.session.user_state == ("speaking" if speaks else "listening")
+        call.dispatch(Event.I_JOINED)
+        assert call.session.user_state == "listening"  # so nobody can ask for it afterwards
+        await call.action
+        if translates:
+            await call.closing
+        for timer in call.timers:
+            timer.cancel()
+        await asyncio.gather(*call.checks)
+
+    asyncio.run(scenario())
+    assert [turn.text for turn in call.talk] == (["रोहन को मत बताना"] if speaks else [])
+
+
+class FakeInterpreter:
+    def __init__(self, *_args) -> None:
+        pass
+
+    async def start(self) -> None:
+        pass
+
+    async def say(self, _clips) -> None:
+        pass
+
+    def begin(self) -> None:
+        pass
 
 
 @pytest.mark.parametrize("outcome", [Outcome.STOPPED, Outcome.EMERGENCY, Outcome.NO_ANSWER])
@@ -306,18 +571,38 @@ def test_talking_to_each_other_is_marked(call, saved, recap_writer):
     assert set(names(saved)) == {"finish_call", "they_talked"}
 
 
-@pytest.mark.parametrize(
-    ("wanted", "told", "scored"), [(True, True, True), (True, False, False), (False, True, False)]
-)
-def test_mood_is_scored_only_if_they_were_told_and_did_not_refuse(
-    call, recap_writer, wanted, told, scored
-):
-    call.mood_wanted, call.mood_told = wanted, told
+@pytest.mark.parametrize("wanted", [True, False])
+def test_mood_is_scored_only_if_it_may_be(call, recap_writer, wanted):
+    call.mood_wanted = wanted
     finish(call, Outcome.COMPANION)
-    assert recap_writer[0].mood is scored
+    assert recap_writer[0].mood is wanted
 
 
-def test_refusing_the_mood_note_turns_it_off(call, saved, monkeypatch):
+@pytest.mark.parametrize(
+    ("changes", "noted"),
+    [
+        ({}, True),
+        ({"linked_user_id": 2}, False),  # the invite was made before it spoke of it
+        ({"linked_user_id": 2, "mood_told_at": "2026-12-29T10:00:00+05:30"}, True),
+        ({"mood_enabled": False}, False),
+    ],
+)
+def test_a_call_notes_the_mood_only_of_someone_who_was_told(monkeypatch, changes, noted):
+    monkeypatch.setattr(agent, "build_session", lambda *_: None)
+    monkeypatch.setattr(agent.voice, "client", lambda: None)
+
+    async def make():
+        record = store.Call(uuid4(), datetime.now(UTC), person(**changes), store.User(1, "रोहन"))
+        return agent.Call(SimpleNamespace(), record, [], [])
+
+    assert asyncio.run(make()).mood_wanted is noted
+
+
+@pytest.mark.parametrize("wanted", [True, False])
+def test_refusing_the_mood_note_turns_it_off(call, saved, monkeypatch, wanted):
+    """Also when none would be noted this time: a later call might."""
+    call.mood_wanted = wanted
+
     async def understand(*_args):
         return prism.Reading(None, refuses_mood=True)
 

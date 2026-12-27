@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, limitReached } from "@/lib/api";
+import { limitReached, ownApi } from "@/lib/api";
 import { primary } from "@/lib/ui";
 import { remembered, useWords } from "./screens";
 
@@ -24,7 +24,7 @@ export function TryIt({ to, className = "" }: { to?: string; className?: string 
     if (!window.location.hash.startsWith(OWNER)) return;
     const code = decodeURIComponent(window.location.hash.slice(OWNER.length));
     window.history.replaceState(null, "", window.location.pathname);
-    api("/api/visit", { method: "POST", json: { code } }).then(
+    ownApi("/api/visit", { method: "POST", json: { code } }).then(
       () => enter(to),
       () => setError(t.welcome.badLink),
     );
@@ -34,9 +34,9 @@ export function TryIt({ to, className = "" }: { to?: string; className?: string 
     setBusy(true);
     setError(null);
     try {
-      await api("/api/visit", { method: "POST" });
+      await ownApi("/api/visit", { method: "POST" });
       const language = remembered();
-      if (language !== "en") await api("/api/me", { method: "PATCH", json: { language } });
+      if (language !== "en") await ownApi("/api/me", { method: "PATCH", json: { language } });
       enter(to);
     } catch (reason) {
       setError(limitReached(reason, t) ?? t.welcome.failed);

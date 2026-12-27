@@ -1,14 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
+import { Footer } from "@/components/footer";
+import { SarvamMark } from "@/components/sarvam-mark";
 import { OpeningWordmark } from "@/components/logo/opening-wordmark";
 import { GoogleSignIn } from "@/components/keep-space";
 import { useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
-import { hint, primary, quiet } from "@/lib/ui";
-import app from "../../../app.config.json";
+import { primary, secondary } from "@/lib/ui";
 import { Answers } from "./answers";
 import { Hello } from "./hello";
 import { HowItWorks } from "./how";
@@ -28,21 +28,7 @@ const tan = "text-[#e0ab74]"; // the same cup on green, where the brown would si
 const tile = "flex flex-col gap-1 rounded-2xl p-4 md:p-5";
 
 /** Turn it off when a screen or a rule in the film changes, until it is made again. */
-const SHOW_FILM = true;
-
-/** In English everywhere, as part of their mark. Sarvam's own file, unchanged, as sarvam.ai/brand-guidelines asks: black on light, linked. */
-function PoweredBy() {
-  return (
-    <a
-      href="https://www.sarvam.ai"
-      lang="en"
-      className="mt-10 flex min-h-12 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-lg text-muted"
-    >
-      Powered by
-      <Image src="/sarvam-wordmark.svg" alt="Sarvam AI" width={202} height={32} unoptimized className="h-4 w-auto" />
-    </a>
-  );
-}
+const SHOW_FILM = false;
 
 /** In some languages it is a question and an answer. A line then ends after the question, if at all. */
 function Tagline() {
@@ -55,16 +41,28 @@ function Tagline() {
   ));
 }
 
-function Way({ inside }: { inside?: boolean }) {
+/** The white card that the elephant goes down behind, at the top of the page and at its end. */
+function Start({ inside, line, note }: { inside?: boolean; line?: string; note: string }) {
   const { ring } = useWords();
-  return inside ? (
-    <Link href="/" className={`${primary} tug`}>
-      {ring.backToToday}
-    </Link>
-  ) : (
-    <div className="flex flex-col gap-4">
-      <TryIt to="/" />
-      <GoogleSignIn />
+  return (
+    <div
+      className={`on-paper relative mx-auto flex w-full flex-col gap-3 rounded-3xl p-4 text-center md:p-5 ${inside ? "max-w-md" : "max-w-3xl [&:is(:lang(ta),:lang(ml))]:max-w-4xl"}`}
+    >
+      {line && <p className="text-lg leading-snug font-semibold text-balance md:text-xl">{line}</p>}
+      {inside ? (
+        <Link href="/" className={`${primary} tug`}>
+          {ring.backToToday}
+        </Link>
+      ) : (
+        <>
+          {/* Above the buttons, so that it is seen before they can be pressed. */}
+          <p className="text-base leading-snug text-muted text-balance">{note}</p>
+          <div className="grid items-end gap-3 lg:grid-cols-[1fr_auto]">
+            <TryIt to="/" />
+            <GoogleSignIn className={`${secondary} lg:min-h-16 lg:px-6 lg:text-lg lg:whitespace-nowrap`} />
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -80,37 +78,31 @@ export function Landing({ inside }: { inside?: boolean }) {
 
 function Page({ inside }: { inside?: boolean }) {
   const { t } = usePage();
-  const { voice } = useWords();
+  const words = useWords();
   const { sarvam, places } = t;
   return (
+    <>
     <main className="overflow-x-clip">
-      <header className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 pt-3 pb-4 md:px-10 md:pt-4 md:pb-5">
-        <OpeningWordmark className="h-8 shrink-0 md:h-16" />
-        <Menu inside={inside} />
-      </header>
-      {!inside && <Offer />}
-      <div className="pull">
-        <div className="on-green pt-6 md:pt-8">
-          <div className="mx-auto max-w-7xl px-3 md:px-10">
-            <Hello
-              size="[--cup:3.25rem] [--hang:17rem] [--elephant:8.5rem] md:[--cup:7rem] md:[--hang:22.5rem] md:[--elephant:12rem]"
-              you="text-foreground"
-              them={tan}
-            >
-              <h1 tabIndex={-1} className="absolute inset-x-0 top-12 mx-auto max-w-[8ch] text-center text-[calc(var(--fit,1)*min(3.4rem,13vw))] leading-[0.98] [&:not(:lang(en))]:leading-[1.15] font-semibold tracking-tight focus:outline-none md:top-20 md:max-w-[10ch] md:text-[calc(var(--fit,1)*4.25rem)] lg:text-[calc(var(--fit,1)*7.25rem)] [&:not(:lang(en))]:max-w-[13.5rem] md:[&:not(:lang(en))]:max-w-[26rem] lg:[&:not(:lang(en))]:max-w-[44rem]">
-                <Tagline />
+      {/* Fills the window. The drawing takes the height that the rest leaves, so the buttons stay in view. */}
+      <div className="first pull">
+        <header className="mx-auto flex w-full max-w-[95rem] items-center justify-between gap-2 px-4 py-3 md:px-10">
+          <OpeningWordmark className="h-8 shrink-0 md:h-[clamp(2.75rem,8svh,4rem)]" />
+          <Menu inside={inside} />
+        </header>
+        {!inside && <Offer />}
+        <div className="on-green flex flex-1 flex-col px-3 pt-4 pb-4 md:px-10 md:pt-6 md:pb-6">
+          <div className="first-drawing mx-auto w-full max-w-[90rem]">
+            <Hello size="first-held" you="text-foreground" them={tan}>
+              <h1 tabIndex={-1} className="first-title font-semibold tracking-tight focus:outline-none">
+                <span>
+                  <Tagline />
+                </span>
               </h1>
             </Hello>
           </div>
+          <Start inside={inside} line={t.top.line} note={words.welcome.kept} />
         </div>
-        <section className="mx-auto flex max-w-3xl flex-col items-center px-6 pt-8 pb-16 text-center md:pt-10 md:pb-24">
-          <p className="text-xl text-balance md:text-2xl">{t.top.what}</p>
-          <div className="mt-7 flex w-full max-w-md flex-col gap-4">
-            <Way inside={inside} />
-            {!inside && <p className={hint}>{t.top.space}</p>}
-          </div>
-          <PoweredBy />
-        </section>
+        <SarvamMark className="justify-center">Powered by</SarvamMark>
       </div>
 
       <Story />
@@ -169,7 +161,7 @@ function Page({ inside }: { inside?: boolean }) {
         </ul>
       </section>
 
-      <section className="on-green pt-14 md:pt-20">
+      <section className="pull on-green pt-14 md:pt-20">
         <div className="tighten mx-auto max-w-7xl px-3 md:px-10">
           <Held
             size="[--cup:3.25rem] [--hang:11rem] [--elephant:7rem] md:[--cup:7rem] md:[--hang:13rem] md:[--elephant:8.5rem]"
@@ -181,29 +173,13 @@ function Page({ inside }: { inside?: boolean }) {
             </h2>
           </Held>
         </div>
+        {/* As the string tightens, he goes down behind it. */}
+        <div className="relative -mt-14 px-3 pb-14 md:-mt-24 md:pb-20">
+          <Start inside={inside} note={t.end.careful} />
+        </div>
       </section>
-      <section className="mx-auto flex w-full max-w-md flex-col gap-4 px-6 py-12 text-center md:py-16">
-        <Way inside={inside} />
-        {!inside && <p className={hint}>{t.end.careful}</p>}
-      </section>
-
-      <footer className={`${wide} flex flex-wrap items-center justify-between gap-x-8 border-t border-foreground/15 py-6`}>
-        <p lang="en" className={hint}>
-          Sarvam Year-End Hackathon
-        </p>
-        <span className="flex flex-wrap gap-x-8">
-          <a href={`mailto:${app.contact}`} className={`${quiet} flex items-center`}>
-            {app.contact}
-          </a>
-          <Link href="/terms" className={`${quiet} flex items-center`}>
-            {voice.terms}
-          </Link>
-          <Link href="/privacy" className={`${quiet} flex items-center`}>
-            {voice.privacy}
-          </Link>
-        </span>
-        {t.end.isNew && <p className={`${hint} w-full`}>{t.end.isNew}</p>}
-      </footer>
     </main>
+    <Footer words={words} />
+    </>
   );
 }

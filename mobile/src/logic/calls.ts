@@ -43,7 +43,16 @@ export type Join = (access: Access, events: LineEvents) => Promise<Line>;
 type Needs = {
   phone: Phone;
   join: Join;
-  server: Pick<Server, "answer" | "withoutAi" | "answerDirect" | "declineDirect" | "directState">;
+  server: Pick<
+    Server,
+    | "answer"
+    | "withoutAi"
+    | "answerDirect"
+    | "declineDirect"
+    | "directState"
+    | "words"
+    | "dontWrite"
+  >;
   /**
    * The phone rings only for someone who agreed: a paired person for the AI's call, a signed-in
    * account for the rest. Not known at once: it is read from storage.
@@ -55,6 +64,9 @@ type Needs = {
 
 /** How often to ask whether another account's ring is still ringing. */
 export const ASK_EVERY_MS = 3000;
+
+/** Before a no to writing the chat down is sent once more. */
+export const RETRY_MS = 2000;
 
 /** One call at a time: from the ring, through the phone's own screen, to the room and back. */
 export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs) {
@@ -81,6 +93,31 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
       tell({ type: "over", phase: "ended" });
       void phone.over(rang, "remoteEnded").catch(() => null);
     }, ASK_EVERY_MS);
+  }
+
+  /** Without an answer the screen says nothing. The AI says it on the call too. */
+  async function askIfWritten(rang: string, ring: Ring) {
+    const found = await server.words(ring.callId).catch(() => null);
+    if (found?.writes_for && id === rang) tell({ type: "written", name: found.writes_for });
+  }
+
+  /** "Don't write it down". Once they have answered, a no that failed is tried again by itself. */
+  async function sayNo() {
+    const { ring, written } = call ?? {};
+    if (!ring || !written || written.answer === "asking" || written.answer === "no") return;
+    const theirs = () => call?.ring.callId === ring.callId;
+    const send = () =>
+      server.dontWrite(ring.callId).then(
+        () => true,
+        () => false,
+      );
+    tell({ type: "dontWrite", answer: "asking" });
+    let sent = await send();
+    if (!sent && theirs() && inCall(call)) {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+      sent = await send();
+    }
+    if (theirs()) tell({ type: "dontWrite", answer: sent ? "no" : "failed" });
   }
 
   function decline(ring: Ring) {
@@ -123,6 +160,7 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
     id = mine;
     stopAsking();
     tell({ type: "answered" });
+    if (call?.written?.answer === "failed") void sayNo();
     try {
       const access = await answer(ring);
       if (id !== mine) return; // hung up meanwhile
@@ -157,7 +195,8 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
       if (id && id !== rang) return; // the phone allows only one call at a time
       id = rang;
       tell({ type: "ring", ring });
-      if (ring.kind !== "call" && call?.phase === "ringing") askWhileRinging(rang, ring);
+      if (ring.kind === "call") void askIfWritten(rang, ring);
+      else if (call?.phase === "ringing") askWhileRinging(rang, ring);
     },
     onAnswered: (answered, details, requestId) => {
       // The app may have started just now, with no ring seen.
@@ -210,6 +249,7 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
       if (id) void phone.setMuted(id, on).catch(() => null);
     },
     setSpeaker: (on: boolean) => phone.setSpeaker(on),
+    dontWrite: sayNo,
     withoutAi: () => {
       if (call) void server.withoutAi(call.ring.callId).catch(() => null);
     },

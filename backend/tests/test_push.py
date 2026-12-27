@@ -85,6 +85,31 @@ def ring(*phones):
     return asyncio.run(push.send(list(phones), RING))
 
 
+def test_a_plain_line_has_nothing_that_could_ring(services, with_google):
+    notice = push.Notice("Didi", "Ready to talk.")
+    assert asyncio.run(push.show([ANDROID], notice)) == [Sent.YES]
+    [request] = services["sent"]
+    assert json.loads(request.content) == {
+        "message": {
+            "token": ANDROID,
+            "notification": {"title": "Didi", "body": "Ready to talk."},
+            "android": {"ttl": "86400s"},
+        }
+    }
+
+
+def test_a_plain_line_that_fails_breaks_nothing(services, with_google, caplog):
+    notice = push.Notice("Didi", "Ready to talk.")
+    services["answer"] = httpx.ConnectError(f"no way to {ANDROID}")
+    assert asyncio.run(push.show([ANDROID], notice)) == [Sent.NO]
+    assert "Didi" not in caplog.text and ANDROID not in caplog.text
+
+
+def test_without_google_no_plain_line_is_sent(services, with_apple):
+    assert asyncio.run(push.show([ANDROID], push.Notice("Didi", "Ready"))) == [Sent.NO]
+    assert services["sent"] == []
+
+
 def test_nothing_is_set_up_without_its_keys(monkeypatch, with_apple):
     assert set(push.services()) == {Platform.IOS}
     for name in ("APNS_KEY", "APNS_KEY_ID", "APPLE_TEAM_ID", "APPLE_BUNDLE_ID"):

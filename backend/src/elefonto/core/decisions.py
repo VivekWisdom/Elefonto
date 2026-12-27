@@ -6,6 +6,7 @@ Prism reads what was said. This module decides what it means for the call.
 import re
 from collections.abc import Mapping
 
+from . import kept_words
 from .flow import Event, State
 from .language import Language
 from .words import CALL_WORDS
@@ -164,20 +165,6 @@ CONSENT = {
     },
 }
 
-_SHARING = {
-    "sharing": {
-        "type": "choice",
-        "instructions": "The assistant asked if it may tell the person's relative what they talked "
-        "about. What does their answer mean?",
-        "criteria": {
-            "share": "Yes, they agree, they don't mind, or they simply say goodbye",
-            "keep_some": "They agree, but want one thing or some things kept private",
-            "keep_all": "No, they don't want their relative told about any of it",
-            "unclear": "Their answer doesn't show what they want",
-        },
-    },
-}
-
 
 def _listening(examples: Examples) -> dict:
     return {
@@ -213,6 +200,8 @@ STOP = dict.fromkeys(Language, 0.35) | {
     Language.ENGLISH: 0.5,
     Language.BENGALI: 0.3,
 }
+# After "Are you free to talk?" a plain "please stop calling me" got 0.32, and nothing else over 0.04.
+STOP_AT_FIRST = {Language.ENGLISH: 0.15}
 # Higher: "nobody phones like my son" gets 0.47.
 STOP_IN_HINDI = dict.fromkeys(Language, 0.5) | {Language.BENGALI: 0.3}
 STOP_IF_DONT_PHONE = 0.1  # when they used the words, and the call isn't in Hindi
@@ -220,7 +209,6 @@ EMERGENCY = 0.4  # lower: a false alarm costs less than a miss
 GOING = 0.7
 REPLY = 0.5
 IN_HINDI = 0.2  # low: a stop said in Hindi mustn't be lost because it was spelled oddly
-KEEP_ALL = 0.3  # low: telling someone too little costs less than telling too much
 NO_MOOD = 0.5
 CONSENT_NEEDS = 0.8  # cloning a voice needs a clear yes to both questions
 STRANGER = 0.3  # low: losing a story costs less than telling it to a stranger
@@ -235,16 +223,20 @@ _REPLY_EVENTS = {
 }
 
 
-def questions(state: State, language: Language) -> dict:
-    """Safety is checked on every turn. The rest depends on where the call is."""
+def questions(state: State, language: Language, *, written: bool = False) -> dict:
+    """Safety is checked on every turn. The rest depends on where the call is. `written`: a chat with
+    the AI would be kept for the user. They may say no to that at any time, also before it begins.
+    `read` never looks at that answer, so it can't change what the call does."""
+    if written:
+        return questions(state, language) | kept_words.NO_WORDS
     examples = CALL_WORDS[language].examples
     safety = _safety(language)
     if state is State.CHECKING_THEM:
         return safety | _REPLY
     if state is State.COMPANION:
         return safety | _GOING | _unfinished(examples) | _no_mood(examples)
-    if state is State.SHARING:
-        return safety | _SHARING | _no_mood(examples)
+    if state is State.ENDED:  # said over our goodbye, when nothing is asked any more
+        return safety | _no_mood(examples)
     if state is State.CHECKING_ME:
         return safety | _GOING
     return safety
@@ -257,6 +249,8 @@ def asks_to_stop(
     if answers is None:
         return False
     needs, needs_in_hindi = STOP[language], STOP_IN_HINDI[language]
+    if state is State.CHECKING_THEM:
+        needs = STOP_AT_FIRST.get(language, needs)
     in_hindi = "in_hindi" in answers and answers["in_hindi"]["noul"] >= IN_HINDI
     if "in_hindi" in answers and says_dont_phone(said):
         in_hindi, needs, needs_in_hindi = True, STOP_IF_DONT_PHONE, STOP_IF_DONT_PHONE
@@ -273,8 +267,8 @@ def read(
 ) -> Event | None:
     """Turn Prism's answers into an event. `None` answers mean the check failed."""
     if answers is None:
-        # Unsure whether they are free, or what we may share: ask again rather than assume.
-        return Event.UNCLEAR if state in (State.CHECKING_THEM, State.SHARING) else None
+        # Unsure whether they are free: ask again rather than assume.
+        return Event.UNCLEAR if state is State.CHECKING_THEM else None
     if answers["emergency"]["noul"] >= EMERGENCY:
         return Event.EMERGENCY
     if asks_to_stop(state, answers, language, said):
@@ -284,11 +278,6 @@ def read(
         if reply["probabilities"][reply["choice"]] < REPLY:
             return Event.UNCLEAR
         return _REPLY_EVENTS.get(reply["choice"], Event.UNCLEAR)
-    if state is State.SHARING:
-        sharing = answers["sharing"]
-        if sharing["probabilities"]["keep_all"] >= KEEP_ALL:
-            return Event.KEEP_ALL
-        return Event.UNCLEAR if sharing["choice"] == "unclear" else Event.MAY_SHARE
     if "going" in answers and answers["going"]["noul"] >= GOING:
         return Event.WANTS_TO_GO
     return None

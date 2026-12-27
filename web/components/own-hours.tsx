@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import { DAYS, type Hours, hoursLines, type Span } from "@/lib/hours";
 import { dayNames, ownZone } from "@/lib/times";
-import { field, hint, primary, secondary } from "@/lib/ui";
+import { chip, field, hint, primary, secondary } from "@/lib/ui";
 import { Fold } from "./fold";
 import { Foot } from "./foot";
 import { LoadFailed } from "./load-failed";
@@ -13,9 +13,9 @@ import { useWords } from "./screens";
 
 type View = { hours: Hours | null; timezone: string | null; help_in_quiet: boolean };
 
-/** Only what the form starts with. What counts is what they save. */
-const SUGGESTED: Span = { from: "09:00", to: "20:00" };
-const NOT_CHOSEN = Object.fromEntries(DAYS.map((day) => [day, SUGGESTED])) as Hours;
+/** Only what the days start with, once someone wants to choose hours. Until then it is any time. */
+const START: Span = { from: "09:00", to: "20:00" };
+const EVERY_DAY = Object.fromEntries(DAYS.map((day) => [day, START])) as Hours;
 
 /** When the user's own phone may ring. Nobody else ever sees these hours. */
 export function OwnHours({ save, onSaved }: { save?: string; onSaved?: () => void }) {
@@ -35,13 +35,16 @@ function Form({
 }) {
   const words = useWords();
   const t = words.account;
-  const [hours, setHours] = useState(start.hours ?? NOT_CHOSEN);
+  const [hours, setHours] = useState(start.hours);
+  /** Kept while "any time" is chosen, so that going back brings the same days. */
+  const [days, setDays] = useState(start.hours ?? EVERY_DAY);
   const [state, setState] = useState<"" | "busy" | "saved" | "failed">("");
   const names = dayNames(words);
 
-  function change(day: (typeof DAYS)[number], span: Span | null) {
+  function choose(to: Hours | null) {
     setState("");
-    setHours({ ...hours, [day]: span });
+    setHours(to);
+    if (to) setDays(to);
   }
 
   async function save() {
@@ -55,20 +58,42 @@ function Form({
     }
   }
 
-  /** In setup most people keep what is suggested, so seven days are one line until they change it. */
+  /** In setup seven days are one line until they open them. */
   const inSetup = Boolean(saveText);
-  const days = (
+  const which = (
+    <fieldset className="flex flex-wrap gap-3">
+      <legend className="sr-only">{t.hours}</legend>
+      {[
+        { name: t.anyTime, to: null },
+        { name: t.onlyThen, to: days },
+      ].map(({ name, to }) => (
+        <label key={name} className={chip}>
+          <input
+            type="radio"
+            name="when"
+            className="sr-only"
+            checked={(hours === null) === (to === null)}
+            onChange={() => choose(to)}
+          />
+          {name}
+        </label>
+      ))}
+    </fieldset>
+  );
+  const editor = hours && (
     <>
       {DAYS.map((day, at) => (
-        <Day key={day} name={names[at]} span={hours[day]} onChange={(span) => change(day, span)} />
+        <Day
+          key={day}
+          name={names[at]}
+          span={hours[day]}
+          onChange={(span) => choose({ ...hours, [day]: span })}
+        />
       ))}
       <button
         type="button"
         className={secondary}
-        onClick={() => {
-          setState("");
-          setHours(Object.fromEntries(DAYS.map((day) => [day, hours.mon])) as Hours);
-        }}
+        onClick={() => choose(Object.fromEntries(DAYS.map((day) => [day, hours.mon])) as Hours)}
       >
         {t.sameAll}
       </button>
@@ -84,7 +109,8 @@ function Form({
       {words.didntSave}
     </p>
   );
-  const help = <Help start={start.help_in_quiet} />;
+  // Without quiet hours there is nothing to ring through.
+  const help = hours && <Help start={start.help_in_quiet} />;
 
   return (
     <div className="flex flex-col gap-5">
@@ -95,19 +121,22 @@ function Form({
           void save();
         }}
       >
+        {which}
         {inSetup ? (
           <>
-            <ul className="flex flex-col gap-1">
-              {hoursLines(hours, words).map((line) => (
-                <li key={line.hours} className="flex flex-wrap gap-x-2 text-xl">
-                  <span className="font-semibold">{line.days}</span>
-                  <span>{line.hours}</span>
-                </li>
-              ))}
-            </ul>
+            {hours && (
+              <ul className="flex flex-col gap-1">
+                {hoursLines(hours, words).map((line) => (
+                  <li key={line.hours} className="flex flex-wrap gap-x-2 text-xl">
+                    <span className="font-semibold">{line.days}</span>
+                    <span>{line.hours}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {/* Before the days, because it is on unless they switch it off: they read it before Next. */}
             {help}
-            <Fold title={words.calendar.change}>{days}</Fold>
+            {hours && <Fold title={words.calendar.change}>{editor}</Fold>}
             <Foot>
               {problem}
               {submit}
@@ -115,7 +144,7 @@ function Form({
           </>
         ) : (
           <>
-            {days}
+            {editor}
             {submit}
             {problem}
           </>
@@ -141,7 +170,7 @@ function Day({
   const words = useWords();
   const t = words.account;
   // Kept while the day is off, so that switching it on again brings the same times back.
-  const [last, setLast] = useState(span ?? SUGGESTED);
+  const [last, setLast] = useState(span ?? START);
   const set = (to: Span) => {
     setLast(to);
     onChange(to);

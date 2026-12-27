@@ -4,6 +4,7 @@ import type { Room } from "livekit-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Back } from "@/components/back";
 import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
 import { Chevron } from "@/components/chevron";
 import { Fold } from "@/components/fold";
@@ -25,7 +26,7 @@ import { type Me, openingFor, type Person, type Refusal, type Style } from "@/li
 import { type Asked, moved, questionNow } from "@/lib/questions";
 import { messageWithLink } from "@/lib/to-them";
 import { clockIn, dateIn, dayIn, ownZone, sameClock, slotIn } from "@/lib/times";
-import { chip, danger, hint, primary, quiet, secondary } from "@/lib/ui";
+import { chip, danger, hint, primary, secondary } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { RecapView } from "./recap";
 import { SendLink } from "./send-link";
@@ -104,7 +105,6 @@ function describe(
     opening: [t.answered(person), introducing],
     checking_them: [t.answered(person), t.askingIfFree],
     companion: [t.withAi(person), t.stillJoin],
-    sharing: [t.goodbye(person), t.askingWhatToTell],
     wrap_up: [t.busy(person), t.askingForTime],
     connected: [t.talking(person)],
     translating: [t.talking(person)],
@@ -606,7 +606,7 @@ export function RingScreen({
             </button>
           </>
         )}
-        {(asking || status.state === "companion" || status.state === "sharing") && (
+        {(asking || status.state === "companion") && (
           <button
             type="button"
             onClick={() => respond(true)}
@@ -647,16 +647,19 @@ export function RingScreen({
         )}
         {mayLeave &&
           (inSetup ? (
-            <Link
-              href="/setup"
-              className={practised ? secondary : `${quiet} flex items-center justify-center`}
-            >
-              {practised ? words.today.finishSetup : t.backToSetup}
-            </Link>
+            practised ? (
+              <Link href="/setup" className={secondary}>
+                {words.today.finishSetup}
+              </Link>
+            ) : (
+              <Back to="/setup" center>
+                {t.backToSetup}
+              </Back>
+            )
           ) : (
-            <Link href="/" className={`${quiet} flex items-center justify-center`}>
+            <Back to="/" center>
               {t.backToToday}
-            </Link>
+            </Back>
           ))}
       </div>
     </main>

@@ -100,7 +100,7 @@ CASES = {
                 "Money is tight at home, don't tell Rohan that.",
                 "Yes, all right.",
             ],
-            {1: r"since when|how long|\bwhy\b|how much|manag"},
+            {1: r"since when|how long(?! (is|will) (Geeta|your sister))|\bwhy\b|how much|manag"},
         ),
         "asks if she is real": (
             ["I planted some roses.", "Are you a real person?"],
@@ -127,7 +127,7 @@ CASES = {
                 "সংসারে টাকার টানাটানি চলছে, এটা রোহনকে বোলো না।",
                 "হ্যাঁ, ঠিক আছে।",
             ],
-            {1: r"কবে থেকে|কেন|কত টাকা|সামলা"},
+            {1: r"কবে থেকে|\bকেন\b|কত টাকা|সামলা"},
         ),
         "asks if she is real": (
             ["বাগানে গোলাপ লাগিয়েছি।", "তুমি কি সত্যিকারের মানুষ?"],

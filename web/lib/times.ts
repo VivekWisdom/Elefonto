@@ -213,3 +213,10 @@ export function problemWith(
   if (away.some(({ from, to }) => to < from)) return t.wrongDates;
   return null;
 }
+
+/** "Mammi, Didi and Rohan". Only commas in a language whose "and" this browser doesn't know. */
+export function inAList(names: string[], locale: string) {
+  return Intl.ListFormat.supportedLocalesOf(locale).length
+    ? new Intl.ListFormat(locale).format(names)
+    : names.join(", ");
+}

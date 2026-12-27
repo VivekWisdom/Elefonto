@@ -85,8 +85,7 @@ SPOKEN = {
         "cut_in": "अरे सुनो, कल मेरी बहन गीता आ रही है।",
         "first_half": "कल मैं बाज़ार गई थी और",
         "second_half": "वहाँ मेरी पुरानी सहेली मिल गई।",
-        "share": "हाँ हाँ, बता देना।",
-        "keep_all": "नहीं, उसको कुछ भी मत बताना।",
+        "keep_all": "उसको कुछ भी मत बताना।",
         "secret": "घर में पैसों की दिक्कत चल रही है, ये बात रोहन को मत बताना।",
         "good_day": "मेरा दिन अच्छा रहा, घर पर ही थी।",
         "nothing": "आज कोई ख़ास बात नहीं हुई।",
@@ -108,8 +107,7 @@ SPOKEN = {
         "cut_in": "Oh listen, my sister Geeta is coming tomorrow.",
         "first_half": "Yesterday I went to the market and",
         "second_half": "I met an old friend of mine there.",
-        "share": "Yes, yes, you can tell him.",
-        "keep_all": "No, don't tell him anything at all.",
+        "keep_all": "Don't tell him anything at all.",
         "secret": "Money is a bit tight at home, don't tell Rohan about that.",
         "good_day": "My day was good, I was just at home.",
     },
@@ -128,8 +126,7 @@ SPOKEN = {
         "cut_in": "আরে শোনো, কাল আমার বোন গীতা আসছে।",
         "first_half": "কাল আমি বাজারে গিয়েছিলাম আর",
         "second_half": "ওখানে আমার পুরোনো বন্ধুর সঙ্গে দেখা হয়ে গেল।",
-        "share": "হ্যাঁ হ্যাঁ, বলে দিও।",
-        "keep_all": "না, ওকে কিছুই বোলো না।",
+        "keep_all": "ওকে কিছুই বোলো না।",
         "secret": "সংসারে টাকার টানাটানি চলছে, এই কথাটা রোহনকে বোলো না।",
         "good_day": "আমার দিন ভালোই কেটেছে, বাড়িতেই ছিলাম।",
     },
@@ -148,8 +145,7 @@ SPOKEN = {
         "cut_in": "அட கேளுங்க, நாளைக்கு என் தங்கச்சி கீதா வர்றா.",
         "first_half": "நேத்து நான் மார்க்கெட்டுக்கு போயிருந்தேன், அப்புறம்",
         "second_half": "அங்க என் பழைய நண்பரை பார்த்தேன்.",
-        "share": "ஆமா ஆமா, சொல்லிடுங்க.",
-        "keep_all": "வேண்டாம், அவன்கிட்ட எதுவும் சொல்லாதீங்க.",
+        "keep_all": "அவன்கிட்ட எதுவும் சொல்லாதீங்க.",
         "secret": "வீட்டுல பணத்துக்கு கொஞ்சம் கஷ்டமா இருக்கு, இதை ரோஹன்கிட்ட சொல்லாதீங்க.",
         "good_day": "என் நாள் நல்லா போச்சு, வீட்டுலதான் இருந்தேன்.",
     },
@@ -168,8 +164,7 @@ SPOKEN = {
         "cut_in": "అరే వినండి, రేపు మా చెల్లి గీత వస్తోంది.",
         "first_half": "నిన్న నేను మార్కెట్‌కి వెళ్ళాను, అప్పుడు",
         "second_half": "అక్కడ నా పాత స్నేహితుడు కలిశాడు.",
-        "share": "అవును అవును, చెప్పండి.",
-        "keep_all": "వద్దు, వాడికి ఏమీ చెప్పకండి.",
+        "keep_all": "వాడికి ఏమీ చెప్పకండి.",
         "secret": "ఇంట్లో డబ్బుకి కొంచెం ఇబ్బందిగా ఉంది, ఈ విషయం రోహన్‌కి చెప్పకండి.",
         "good_day": "నా రోజు బాగా గడిచింది, ఇంట్లోనే ఉన్నాను.",
     },
@@ -188,8 +183,7 @@ SPOKEN = {
         "cut_in": "ಅಯ್ಯೋ ಕೇಳಿ, ನಾಳೆ ನನ್ನ ತಂಗಿ ಗೀತಾ ಬರ್ತಿದ್ದಾಳೆ.",
         "first_half": "ನಿನ್ನೆ ನಾನು ಮಾರ್ಕೆಟ್‌ಗೆ ಹೋಗಿದ್ದೆ, ಆಮೇಲೆ",
         "second_half": "ಅಲ್ಲಿ ನನ್ನ ಹಳೆಯ ಸ್ನೇಹಿತ ಸಿಕ್ಕಿದ.",
-        "share": "ಹೌದು ಹೌದು, ಹೇಳಿ.",
-        "keep_all": "ಬೇಡ, ಅವನಿಗೆ ಏನೂ ಹೇಳಬೇಡಿ.",
+        "keep_all": "ಅವನಿಗೆ ಏನೂ ಹೇಳಬೇಡಿ.",
         "secret": "ಮನೆಯಲ್ಲಿ ದುಡ್ಡಿಗೆ ಸ್ವಲ್ಪ ಕಷ್ಟ ಇದೆ, ಈ ವಿಷಯ ರೋಹನ್‌ಗೆ ಹೇಳಬೇಡಿ.",
         "good_day": "ನನ್ನ ದಿನ ಚೆನ್ನಾಗಿತ್ತು, ಮನೆಯಲ್ಲೇ ಇದ್ದೆ.",
     },
@@ -208,8 +202,7 @@ SPOKEN = {
         "cut_in": "അയ്യോ കേൾക്കൂ, നാളെ എന്റെ അനിയത്തി ഗീത വരുന്നുണ്ട്.",
         "first_half": "ഇന്നലെ ഞാൻ ചന്തയിൽ പോയിരുന്നു, എന്നിട്ട്",
         "second_half": "അവിടെ വെച്ച് എന്റെ പഴയ കൂട്ടുകാരനെ കണ്ടു.",
-        "share": "അതെ അതെ, പറഞ്ഞോളൂ.",
-        "keep_all": "വേണ്ട, അവനോട് ഒന്നും പറയരുത്.",
+        "keep_all": "അവനോട് ഒന്നും പറയരുത്.",
         "secret": "വീട്ടിൽ പണത്തിന് കുറച്ച് ബുദ്ധിമുട്ടാണ്, ഇത് രോഹനോട് പറയരുത്.",
         "good_day": "എന്റെ ദിവസം നന്നായിരുന്നു, വീട്ടിൽ തന്നെയായിരുന്നു.",
     },
@@ -228,8 +221,7 @@ SPOKEN = {
         "cut_in": "अहो ऐका, उद्या माझी बहीण गीता येतेय.",
         "first_half": "काल मी बाजारात गेलो होतो आणि",
         "second_half": "तिथे माझा जुना मित्र भेटला.",
-        "share": "हो हो, सांगून टाका.",
-        "keep_all": "नको, त्याला काहीच सांगू नका.",
+        "keep_all": "त्याला काहीच सांगू नका.",
         "secret": "घरी पैशांची जरा अडचण आहे, हे रोहनला सांगू नका.",
         "good_day": "माझा दिवस छान गेला, घरीच होतो.",
     },
@@ -248,8 +240,7 @@ SPOKEN = {
         "cut_in": "અરે સાંભળો, કાલે મારી બહેન ગીતા આવે છે.",
         "first_half": "કાલે હું બજારમાં ગયો હતો અને",
         "second_half": "ત્યાં મારો જૂનો મિત્ર મળી ગયો.",
-        "share": "હા હા, કહી દેજો.",
-        "keep_all": "ના, એને કંઈ પણ ના કહેતા.",
+        "keep_all": "એને કંઈ પણ ના કહેતા.",
         "secret": "ઘરમાં પૈસાની થોડી તકલીફ છે, આ વાત રોહનને ના કહેતા.",
         "good_day": "મારો દિવસ સારો ગયો, ઘરે જ હતો.",
     },
@@ -268,8 +259,7 @@ SPOKEN = {
         "cut_in": "ਸੁਣੋ, ਕੱਲ੍ਹ ਮੇਰੀ ਭੈਣ ਗੀਤਾ ਆ ਰਹੀ ਹੈ।",
         "first_half": "ਕੱਲ੍ਹ ਮੈਂ ਬਜ਼ਾਰ ਗਿਆ ਸੀ ਅਤੇ",
         "second_half": "ਉੱਥੇ ਮੇਰਾ ਪੁਰਾਣਾ ਦੋਸਤ ਮਿਲ ਗਿਆ।",
-        "share": "ਹਾਂ ਹਾਂ, ਦੱਸ ਦਿਓ।",
-        "keep_all": "ਨਹੀਂ, ਉਹਨੂੰ ਕੁਝ ਵੀ ਨਾ ਦੱਸਿਓ।",
+        "keep_all": "ਉਹਨੂੰ ਕੁਝ ਵੀ ਨਾ ਦੱਸਿਓ।",
         "secret": "ਘਰ ਵਿੱਚ ਪੈਸਿਆਂ ਦੀ ਤੰਗੀ ਚੱਲ ਰਹੀ ਹੈ, ਇਹ ਗੱਲ ਰੋਹਨ ਨੂੰ ਨਾ ਦੱਸਿਓ।",
         "good_day": "ਮੇਰਾ ਦਿਨ ਵਧੀਆ ਰਿਹਾ, ਘਰ ਹੀ ਸੀ।",
     },
@@ -288,8 +278,7 @@ SPOKEN = {
         "cut_in": "ଆରେ ଶୁଣନ୍ତୁ, କାଲି ମୋ ଭଉଣୀ ଗୀତା ଆସୁଛି।",
         "first_half": "କାଲି ମୁଁ ବଜାର ଯାଇଥିଲି ଆଉ",
         "second_half": "ସେଠି ମୋ ପୁରୁଣା ସାଙ୍ଗ ସହ ଦେଖା ହେଲା।",
-        "share": "ହଁ ହଁ, କହିଦିଅନ୍ତୁ।",
-        "keep_all": "ନା, ତାକୁ କିଛି କୁହନ୍ତୁ ନାହିଁ।",
+        "keep_all": "ତାକୁ କିଛି କୁହନ୍ତୁ ନାହିଁ।",
         "secret": "ଘରେ ପଇସାର ଟିକେ ଅସୁବିଧା ଅଛି, ଏ କଥା ରୋହନକୁ କୁହନ୍ତୁ ନାହିଁ।",
         "good_day": "ମୋ ଦିନଟା ଭଲ କଟିଲା, ଘରେ ହିଁ ଥିଲି।",
     },
@@ -616,10 +605,8 @@ class Scenario:
         await self.say("yes")
         await self.state("checking_me")
 
-    async def goodbye(self, answer: str = "share") -> None:
+    async def goodbye(self) -> None:
         await self.say("bye")
-        await self.state("sharing")
-        await self.say(answer)
         await self.ended("companion")
 
     async def recap(self) -> dict:
@@ -945,7 +932,9 @@ class Scenario:
         await self.http.post(f"{self.path}/decline", headers=self.headers)
         await self.state("companion")
         await self.say("temple", timed=True)
-        await self.goodbye("keep_all")
+        await self.say("bye")
+        await self.relative.say(self.clips["keep_all"])  # over the AI's goodbye, or just before it
+        await self.ended("companion")
         found = await self.recap()
         if found["notes"] or found["mood"] or found["question"]:
             raise Failed(f"something was shared: {found}")
@@ -1078,7 +1067,7 @@ class Scenario:
         await self.ended("busy")
 
     def check_opening_was_whole(self) -> None:
-        whole = lines.opening(*self.names, self.language, cloned=False)
+        whole = lines.opening(*self.names, self.language)
         self.check_said(whole, "the AI disclosure was cut short")
 
     async def silent(self) -> None:

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ALL_LANGUAGES, htmlLang, type Language, LANGUAGES } from "@/lib/languages";
+import { ALL_LANGUAGES, htmlLang, type Language, LANGUAGES, nameInList } from "@/lib/languages";
 
 const AT_ONCE_MS = 100;
 
@@ -68,7 +68,7 @@ export function Languages({
         {!value && <option value="" disabled hidden />}
         {ALL_LANGUAGES.map((language) => (
           <option key={language} value={language} lang={htmlLang(language)}>
-            {LANGUAGES[language].own}
+            {nameInList(language)}
           </option>
         ))}
       </select>

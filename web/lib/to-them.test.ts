@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import app from "../../app.config.json" with { type: "json" };
 import { ALL_LANGUAGES } from "./languages.ts";
-import { APP_PAGE, MESSAGE_PAGE, messageAsking, messageToConnect, messageWithApp } from "./to-them.ts";
+import {
+  APP_PAGE,
+  MESSAGE_PAGE,
+  messageAsking,
+  messageToConnect,
+  messageWithApp,
+  WRITTEN_DOWN,
+} from "./to-them.ts";
 
 test("every invitation to the app names the right people, and is worded in every language", () => {
   const seen = new Set<string>();
@@ -23,7 +30,7 @@ test("someone under 18 is asked to look at it with their parents", () => {
 });
 
 test("the invitation to connect names them and says how long it works, in every language", () => {
-  const seen = ALL_LANGUAGES.map((language) => messageToConnect(language, "Mammi"));
+  const seen = ALL_LANGUAGES.map((language) => messageToConnect(language, "Mammi", null));
   for (const message of seen) {
     assert.match(message, /Mammi/);
     assert.match(message, /7|৭/);
@@ -54,4 +61,29 @@ test("asking for their yes names the AI and calls it one, and only an adult may 
     assert.equal(adult.includes(`an AI called ${app.name}`), language === "en", language);
     assert.ok(!minor.includes(app.name), language);
   }
+});
+
+test("that a chat is written down is said in every language, and only when it is so", () => {
+  const seen = new Set<string>();
+  for (const language of ALL_LANGUAGES) {
+    const t = WRITTEN_DOWN[language];
+    assert.match(t.writes("Rohan"), /AI.*Rohan|Rohan.*AI/, language);
+    seen.add(t.writes("Rohan"));
+    const asks = (adult: boolean, written: boolean) =>
+      messageAsking(language, "Mammi", adult, app.name, written);
+    assert.ok(asks(true, true).includes(` ${t.asking} `), language);
+    assert.ok(!asks(true, false).includes(t.asking), language);
+    assert.equal(asks(false, true), asks(false, false), language); // nobody under 18 chats
+    for (const text of [t.dont, t.again, t.remove, t.removeYes]) {
+      assert.ok(text.length <= 32, `${language}: ${text}`); // a button
+    }
+  }
+  assert.equal(seen.size, ALL_LANGUAGES.length);
+});
+
+test("once there is an app, the invitation says where to get it before the link", () => {
+  const app = "https://example.com/app.apk";
+  const seen = ALL_LANGUAGES.map((language) => messageToConnect(language, "Mammi", app));
+  for (const message of seen) assert.match(message, /Mammi[^]*Android[^]*https:\/\/example\.com\/app\.apk\n[^]*(7|৭)/);
+  assert.equal(new Set(seen).size, ALL_LANGUAGES.length);
 });

@@ -31,7 +31,7 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 | Sarvam 105B | The AI's side of the chat, the notes for the recap, and translation. It can also write the question before a call, from recaps (switched off for now). |
 | Sarvam Translate | What the person said themselves in a recap, and live translation when 105B fails. |
 | Bulbul v4 Flash | The AI's voice. |
-| Sarvam Dictate | Writes down a reminder or a moment you say aloud, and fills in the form. Nothing is saved until you check it. |
+| Sarvam Dictate | Writes down a reminder, a moment or what you tell the elephant to do, and fills in the form. Nothing is saved until you check it. |
 | Document AI | Reads a photographed letter or recipe from home. You correct the text, and the photo isn't saved. |
 | Cowork (Managed Agents), an agent on Sarvam 105B | Turns a change to the week plan, such as "Kavya is travelling till Thursday", into changes from a fixed list. It sees labels instead of the group's names. Our code checks each change and makes the plan. |
 | DeepSeek V4.1 Flash, an open model on Sarvam's Token Factory | Picks the moments for "This month" and gives them a title. |
@@ -53,7 +53,7 @@ The call is a plain Python state machine (`backend/src/elefonto/core/flow.py`). 
 Each of these has automated tests.
 
 - Every call opens with a fixed line that says it's an AI. No model writes or skips it.
-- Nobody real is called without recorded consent, or outside 9 AM to 8 PM where they live. People with their own account choose their own hours.
+- Nobody real is called without recorded consent, or outside 9 AM to 8 PM where they live. People with their own account can be rung at any time, or only in the hours they choose.
 - A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.
 - A reminder never calls anyone. Someone who said "stop calling me" drops out of the calendar.
 - Calling outside the times that suit them needs the user to confirm first.
@@ -61,9 +61,10 @@ Each of these has automated tests.
 - Private things are dropped before anything is saved. Mood reasons and suggested questions are built only from what is left.
 - Under 18, the AI companion never chats and no mood is noted. The app only connects the two people.
 - A message in your own voice (switched off for now) never guesses if a man or a woman is speaking. If the language needs it, the app asks.
-- Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". The person is told, and can refuse.
+- Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". They are told beforehand, and can refuse.
 - You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.
 - Whoever got a call can report a copied voice. The copy is deleted at once.
+- The words of a chat with the AI are kept only for someone who signed in and switched that on. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.
 
 ## Run it
 
@@ -90,6 +91,7 @@ cd backend && uv run pytest                               # rules, no network
 uv run --project backend scripts/live_calls.py            # 20 real calls with synthetic people
 uv run --project backend scripts/eval_prism.py            # Prism on labelled replies
 uv run --project backend scripts/eval_recap.py            # recaps: privacy, mood, notes
+uv run --project backend scripts/eval_tell.py             # what the elephant understands (--pretend calls nothing)
 ```
 
 All with made-up conversations and synthetic voices:
@@ -120,6 +122,7 @@ The wording and thresholds were tuned on most of these same sets, so expect lowe
 - An emergency reaches you while the app is open, or as a notification where you switched those on. If neither works, nobody is told. It is not a safety service.
 - About one recap in seven has a mistake, usually a missed note. When someone keeps one worry private, a harmless one may be held back too.
 - What someone asks to keep private is forgotten by the AI too.
+- The kept words of a chat are locked with a key for each user, but the service holds that key, so this is not end-to-end encryption. AI models decide which lines are private, and they can miss one.
 - It can't check anyone's age, or that a parent said yes. It trusts the user.
 
 See [PROGRESS.md](PROGRESS.md) for the full list.

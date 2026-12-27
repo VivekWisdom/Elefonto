@@ -13,6 +13,7 @@ from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 
 from ..core import recap
+from ..core.kept_words import Private
 from ..core.language import Language
 from ..core.recap import Kind, Note, Recap
 from ..core.words import CALL_WORDS
@@ -134,8 +135,8 @@ for {talk.user}, who is close to {talk.person} and wasn't on the call. \
 Now it is {talk.now:%A %d %B %Y, %H:%M}.
 
 private_subjects: what they asked to keep to themselves, or not to tell {talk.user} or anyone, \
-in a few English words each, such as "the trouble at work". Look at the whole chat, and at their \
-answer when {companion} asks what may be shared. Empty if they asked for nothing like that.
+in a few English words each, such as "the trouble at work". Look at the whole chat, up to \
+the very last thing they said. Empty if they asked for nothing like that.
 
 avoid: people they said they don't know, and subjects they said they don't want to talk about, \
 each as a short sentence such as "Doesn't know anyone called Verma." Empty if there are none. Don't \
@@ -151,7 +152,7 @@ morning." Write other names in Latin letters.
 children."
 - Keep "tomorrow" and "next week" as they said them, never a date.{speech.days}
 - Skip greetings, "today was fine", the weather, talk about {companion} or this call, when to \
-call, and their answer about what may be shared.
+call, and what they said about passing things on.
 - Skip anything already known, unless it has changed:
 {known}
 
@@ -278,7 +279,11 @@ illness. Don't use he, she or they. Don't give advice."""
 
 
 async def write(sarvam: AsyncSarvamAI, talk: Talk) -> Recap:
-    """Tries once more if it breaks off, whatever the reason: what was said is gone afterwards."""
+    return (await write_both(sarvam, talk))[0]
+
+
+async def write_both(sarvam: AsyncSarvamAI, talk: Talk) -> tuple[Recap, Private]:
+    """The recap, and what it found out about private things, only for `sarvam/words.py`. Tries once more if it breaks off, whatever the reason: what was said is gone afterwards."""
     for wait in (AGAIN_AFTER, 0):
         try:
             return await _write_once(sarvam, talk)
@@ -288,13 +293,15 @@ async def write(sarvam: AsyncSarvamAI, talk: Talk) -> Recap:
     raise RecapError
 
 
-async def _write_once(sarvam: AsyncSarvamAI, talk: Talk) -> Recap:
+async def _write_once(sarvam: AsyncSarvamAI, talk: Talk) -> tuple[Recap, Private]:
     started = time.perf_counter()
     chat = {"conversation": talk.written()}
     found, answers = await asyncio.gather(
         _notes(sarvam, talk),
         prism.ask_safely(CHECK_SECONDS, sarvam, recap.CHAT_QUESTIONS, chat),
     )
+    if recap.keep_it_all(answers):
+        return Recap(), Private()
     raw = found["notes"]
     careful = not recap.asked_for_nothing_private(answers)
     if not careful:
@@ -325,7 +332,9 @@ async def _write_once(sarvam: AsyncSarvamAI, talk: Talk) -> Recap:
         suggested_at=suggested_at,
     )
     logger.info("recap written in %.1f s", time.perf_counter() - started)
-    return result
+    avoid = [note["text"] for note in found["notes"] if note["kind"] == Kind.AVOID]
+    avoid += [note.text for note in shared if note.kind is Kind.AVOID and note.text not in avoid]
+    return result, Private(unclear, careful, tuple(subjects), tuple(avoid))
 
 
 async def when_to_call(

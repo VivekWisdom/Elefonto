@@ -39,19 +39,15 @@ export const en = {
 
   choice: {
     label: "Language of the app",
-    /** Empty in English, which needs no warning. */
-    isNew: "",
   },
   nav: { today: "Today", calendar: "Calendar", people: "Circles", settings: "Settings" },
   loadFailed: "This page couldn’t load. Try again in a moment.",
 
   welcome: {
     title: "You need a space to see this",
-    text: (app: string) =>
-      `${app} keeps each visitor’s people and recaps in a private space. Opening one takes a moment, and you don’t need to sign in.`,
     whatIs: (app: string) => `What is ${app}?`,
-    kept: "Your space is kept in this browser with a cookie, and deleted after three days unless you sign in. Please don’t use real names or private matters.",
-    open: "Try it",
+    kept: "Your space uses a cookie. Deleted after three days unless you sign in.",
+    open: "Start calling family",
     opening: "Opening…",
     badLink: "That link doesn’t work any more.",
     failed: "That didn’t work. Try again in a moment.",
@@ -91,6 +87,8 @@ export const en = {
     callMyself: "I’ll call them myself",
     noteTheirYes: "Note their yes",
     addReal: "Add someone real",
+    readyOne: (name: string) => `${name} is ready to talk`,
+    readyAll: (names: string) => `${names} are ready to talk`,
     notToday: "Not today",
   },
 
@@ -169,9 +167,6 @@ export const en = {
     od: "Odia",
   },
   callLanguage: {
-    newName: (language: string) => `${language} (new)`,
-    isNew: (language: string) =>
-      `${language} is new. No fluent speaker has checked it yet.`,
     tryWhich: "Which language would you like to try?",
     answerAs: (person: string, language: string, yes: string) =>
       `Answer as ${person}, in ${language}. If it asks whether you’re free, say “[${yes}]”.`,
@@ -248,7 +243,7 @@ export const en = {
     translateHint:
       "The AI stays on the call and says what each of you said in the other’s language. It hears you both while it does, and keeps nothing. Either of you can send it away.",
     noteMood: `Note their mood after a chat with ${app.name}`,
-    noteMoodHint: "It tells them first, and they can say no.",
+    noteMoodHint: "They hear of it when they’re asked for their yes, and can say no.",
   },
 
   person: {
@@ -274,6 +269,7 @@ export const en = {
     noLongerAgreesWarning: (name: string) =>
       `You can’t call ${name} from this app until they say yes again.`,
     takeBackYes: "Take back their yes",
+    withoutAccount: "If they have no account",
     startOver: "Start over",
     startOverWarning: "This deletes every practice call, recap and memory. It can’t be undone.",
     remove: (name: string) => `Delete ${name}`,
@@ -330,12 +326,14 @@ export const en = {
     forgetMe: "Delete everything about me",
     forgetMeWarning:
       "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
+    forgetMeSure: "Are you sure? Nothing can be brought back.",
     forgetMeConfirm: "Delete everything",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
-    /** Both of these pages are in English. */
     howItWorks: "How it works",
+    /** These three pages are in English, so the other languages say so. */
     privacy: "Privacy",
     terms: "Terms of use",
+    openSource: "Open source",
   },
 
   ring: {
@@ -402,8 +400,6 @@ export const en = {
     freeTab: (name: string) => `${name} is free. Join?`,
     withAi: (name: string) => `${app.name} is keeping ${name} company`,
     stillJoin: "You can still join.",
-    goodbye: (name: string) => `${name} is saying goodbye`,
-    askingWhatToTell: `${app.name} is asking what it may tell you.`,
     busy: (name: string) => `${name} is busy`,
     askingForTime: "The AI is asking for a better time.",
     talking: (name: string) => `You're talking to ${name}`,
@@ -488,6 +484,7 @@ export const en = {
     rang: "They rang you, and the AI answered.",
     chatted: `They chatted with ${app.name}. See how it went.`,
     asked: "They were busy, and named a better time.",
+    ready: "Ready to talk. You can call each other now.",
     onLine: "They’re on the phone with the AI now.",
     works: "Notifications work. This is how they look.",
   },
@@ -651,8 +648,8 @@ export const en = {
     notKept: "Not kept by this app",
     recordings: "Recordings or transcripts of calls",
     secrets: "Anything they ask to keep private",
-    visitor: "All of it is deleted after three days, unless you sign in. You can delete it sooner in My voice.",
-    owner: "You can delete all of it at any time in My voice.",
+    visitor: "All of it is deleted after three days, unless you sign in. You can delete it sooner in Settings.",
+    owner: "You can delete all of it at any time in Settings.",
     who: "You should be 18 or over to use this. Sarvam’s AI models listen, talk and write the notes. LiveKit carries the sound.",
     privacy: "More about privacy",
     terms: "If you go on, you agree to the [terms of use].",
@@ -714,7 +711,6 @@ export const en = {
     title: "You’re ready",
     text: "Each day, Today suggests one person to call, and what to ask them.",
     people: "[Circles] has their details, their yes, and past chats.",
-    voice: "[My voice] has your name and recordings. You can also delete everything there.",
     see: (name: string) => `See ${name}’s chats and recaps`,
     go: "Go to Today",
   },
@@ -921,7 +917,9 @@ export const en = {
   account: {
     hours: "When your phone may ring",
     hoursAbout:
-      "Only people you are connected with can ring you here. At other times your phone stays silent, and the AI takes a message. 9 AM to 8 PM is only a suggestion.",
+      "Only people you are connected with can ring you here. If you choose hours, your phone stays silent at other times, and the AI takes a message.",
+    anyTime: "Any time",
+    onlyThen: "Only at these times",
     nextDay: "Goes on into the next day",
     noCalls: "No calls",
     sameAll: "Use the first day’s hours for every day",
@@ -934,6 +932,8 @@ export const en = {
     invite: "Make an invitation",
     inviteHint: "Send it only to them. It works once, within 7 days. A new one replaces the last.",
     theySee: (name: string) => `They will see your name as ${name}.`,
+    ifToAi:
+      "If you talk to the AI instead of someone, what you say and how you seem is passed on only to that person.",
     adult: "I am 18 or older",
     connected: (name: string) => `You and ${name} can call each other.`,
     apart: (name: string) =>
@@ -945,24 +945,35 @@ export const en = {
     linkInstead: "Send a link instead",
     wants: (name: string) => `${name} wants to connect with you`,
     means:
-      "You can then call each other, with no AI in the call. Either of you can end this at any time.",
+      "You can then call each other, with no AI in the call. If you talk to the AI, what you say and how you seem is passed on only to them. Either of you can end this at any time.",
     gone: "This invitation doesn’t work any more. Ask for a new one.",
     own: "This is your own invitation. Send it to the person you want to connect with.",
     already: "The two of you are already connected.",
     signIn: "Sign in first. Your account is how they reach you.",
     listed: "Are they on your list already?",
     addNew: "No, add them",
+    everyoneAdult: "Everyone I chose is 18 or over",
+    younger: "Someone younger? Add them with the form.",
+    addInvite: "Add and invite",
+    invited: "Invited",
+    sendTitle: "Send the invitations",
+    inviteShort: "Invite",
+    again: "Send again",
+    noAccess: "The app can’t see your contacts. Allow it in your phone’s settings, then try again.",
+    getApp: "Get the app",
+    getAppHint: "Once it’s installed, come back here.",
+    openApp: "Open the app",
+    withoutApp: "Go on without the app",
     agree: "I agree",
     contacts: "Choose from your contacts",
     tick: "Who do you want to add?",
-    tickAbout:
-      "Nobody is saved until you tick them and press Add. Only the name is kept, not the number. Adding someone isn’t their yes to calls: ask them first.",
+    tickAbout: "Only their names are saved, never their numbers.",
     calling: (name: string) => `Calling ${name}…`,
     noAi: "No AI is in this call, and nothing is recorded.",
     noAnswer: (name: string) => `${name} isn’t answering`,
     silent: (name: string) => `${name}’s phone is silent at this hour`,
     offer:
-      `${app.name}, the AI in this app, can take a message or chat with you. What you say is passed on only to them.`,
+      `${app.name}, the AI in this app, can take a message or chat with you. What you say, and how you seem, is passed on only to them.`,
     toAi: `Talk to ${app.name}`,
     aiHere: `You are talking to ${app.name}, an AI`,
     aiTells: (name: string) => `${app.name} will tell ${name} what you wanted passed on.`,
@@ -1005,21 +1016,15 @@ export const en = {
     /** In a notification, under their name. */
     answered: "They answered your message.",
     weekTitle: "Who calls whom this week",
-    weekAbout: "Share the calls out in your family or among friends, so that someone talks every day.",
     family: "Family",
     friends: "Friends",
     which: "Who is it for?",
     circleName: "Name of this group",
-    onlyYou: "Only you see this name.",
-    mine: "When are you usually free?",
     theirs: "When are they usually free?",
     noTimes: "Without a time, the plan only gives a day.",
     callers: "Who else makes calls?",
-    callersHint: "Only first names of people aged 18 or over, 5 at most. We never contact them.",
-    addCaller: "Add someone",
-    caller: "First name",
+    callersHint: "Tick those who make calls too, 5 at most. We never contact them.",
     removeCaller: "Remove them from the group",
-    whichFriends: "Which friends? 8 at most.",
     whoCounts: "A plan only has people who are 18 or over and said yes to calls.",
     editCircle: "Change this group",
     deleteCircle: "Delete this group",
@@ -1035,14 +1040,12 @@ export const en = {
     usePlan: "Use this plan",
     keepOld: "Keep the old one",
     newPlan: "A new plan",
-    yourPlan: "Your plan",
     change: "Change something",
     whoIsAway: "Who is away or busy?",
     untilWhen: "Until which day?",
     awayUntil: (name: string, date: string) => `${name}: no time until ${date}`,
     you: "You",
     sharePlan: "Send the plan",
-    shareHint: "You send it yourself. We send nothing to anyone.",
     tell: "Say what should change",
     tellExample: "For example: “Kavya is travelling till Thursday.”",
     tellNames: "Use the names in this group. Leave out anything private.",
@@ -1149,6 +1152,16 @@ export const en = {
     who: "Who is in it? 8 at most.",
     busy: "Training and match times",
     busyHint: "The plan keeps these times free of calls.",
+    about: "A short description",
+    aboutHint: "If you like. Only you see it.",
+    whoFamily: "Who is in it?",
+    nobody: "There’s nobody here yet. Add your people first, then put them in a group.",
+    pickSome: "Choose at least one person.",
+    missing: "Someone missing? Add them to your people first.",
+    editPeople: "Edit people",
+    times: "Your free times come from [Settings].",
+    callsTo: (name: string) => `Calls to ${name}`,
+    callsFrom: (name: string) => `Calls from ${name}`,
   },
   access: {
     title: "Who may use the phone line",
@@ -1159,10 +1172,6 @@ export const en = {
     unknown: "Nobody has signed in with that email yet.",
     wrote: "What people wrote",
   },
-
-  /** The page at `/guide`. */
-
-  /** The page at `/guide`. */
 
   /** The page at `/guide`. */
   guide: {
@@ -1186,5 +1195,88 @@ export const en = {
     limitLink: "Their phone rings by itself only with our Android app. It isn’t in any store yet. Otherwise you send them a link.",
     limitWrong: "The AI can mishear, translate badly, or leave something out of a recap.",
     limitPhone: "There’s no iPhone app. The site opens in its browser.",
+  },
+
+  /** The tour at `/tour`, and the line on Today that offers it. */
+  tour: {
+    title: "A tour of the app",
+    ask: "Shall I show you around?",
+    yes: "Yes",
+    madeUp: "The people here are made up.",
+    other: "Asha",
+    skip: "Skip",
+    step: (nth: number, of: number) => `${nth} of ${of}`,
+    today: "This is who to call today, and why.",
+    call: "Call from your own phone, or send a link.",
+    tell: "Or press here and just tell me what to do.",
+    recap: "If you can’t talk, the AI does. Then you get a recap like this.",
+    calendar: "Say it or type it: who to call, and when.",
+    person: "Calls start after their yes. When it suits them goes here too.",
+    settings: "Choose your language here, and when your phone may ring.",
+    goOn: "Go on from where you stopped?",
+    goOnYes: "Go on",
+    again: "From the start",
+    done: "Now you try.",
+    /** From the sample chats, word for word. */
+    flowers: "The marigolds on the balcony have finally bloomed.",
+    askFlowers: "Ask for a picture of the marigolds.",
+    umbrella: "As a girl, shared one umbrella with sister Kamla all monsoon, walking to school.",
+  },
+  share: {
+    title: "Share the app",
+    get: "Get the Android app",
+    allow: "Android asks you to allow installs from the browser. It isn’t in the Play Store.",
+  },
+  /** Telling the elephant on Today what to do. `say…` are things one can say. */
+  tell: {
+    open: "Tell me what to do",
+    title: "What shall I do?",
+    you: "You can say",
+    sayCall: "Call Mammi",
+    sayRemind: "Remind me to call Nani on Sunday evening",
+    sayLast: "What did Papa say last time?",
+    saySuggest: "Who should I call today?",
+    sayTalked: "I talked to Papa today",
+    sayNotToday: "Not today",
+    sayOpen: "Open the calendar",
+    call: (name: string) => `Call ${name}?`,
+    yesCall: "Yes, call",
+    notToday: (name: string) => `Not ${name} today?`,
+    missed: "I didn’t get that",
+    one: "One thing at a time, please",
+    unknown: (word: string) => `“${word}” isn’t in your circles`,
+    here: "You can do that here",
+    notHere: "I can’t do that here",
+    noRecap: "No recap yet",
+    danger: "It sounds like someone is in danger",
+    inDanger: "If someone is in danger, call 112",
+    noted: "Noted.",
+    tour: "Show me around",
+    again: "Say something else",
+  },
+
+  /** The words of chats with the AI, once the user keeps them. */
+  kept: {
+    title: "Keep the words of chats",
+    about: "What people tell the AI, as text. They’re told first, and can say no.",
+    off: "Off",
+    month: "30 days",
+    year: "A year",
+    always: "Until I delete them",
+    earlier: "This also counts for what is already saved.",
+    onlyNew: "For new chats.",
+    download: "Download everything",
+    remove: "Delete it all",
+    removeWarning: "Everything that was said is deleted now. Your recaps stay.",
+    removeYes: "Yes, delete it all",
+    said: "What was said",
+    search: "Search in what was said",
+    find: "Search",
+    nothing: "Nothing found.",
+    mine: "What was written down when I talked to the AI",
+    mineWarning: "It’s deleted for everyone who has it. Nobody is told.",
+    /** In `setupKept`, for someone who can switch it on. */
+    recordings: "Recordings of calls, or their words unless you switch that on",
+    invite: (name: string) => `The AI writes chats down for ${name}. You can say no.`,
   },
 };

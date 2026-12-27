@@ -51,6 +51,7 @@ class User:
     phone_access: bool = False  # the owner of the app lets this account use the phone line
     # Of the Google account. Only for the user's own screens, and never in a log.
     email: str | None = field(default=None, repr=False)
+    adult_said_at: str | None = None  # when they said that they are 18 or over
 
     @property
     def is_visitor(self) -> bool:
@@ -101,6 +102,7 @@ def _user(row: dict) -> User:
         row["speaks_as"],
         row["phone_access"],
         row["email"],
+        row["adult_said_at"],
     )
 
 
@@ -141,7 +143,7 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
 
 USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
-    "voice_reports,voice_reported_at,network,speaks_as,phone_access,email,voices(*)"
+    "voice_reports,voice_reported_at,network,speaks_as,phone_access,adult_said_at,email,voices(*)"
 )
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
 
@@ -473,10 +475,6 @@ async def may_have_stopped(person_id: int, said_at: datetime) -> None:
     at = said_at.isoformat()
     older_yes = f'(consent_at.is.null,consent_at.lt."{at}")'
     await _set_person(person_id, {"or": older_yes}, stop_heard_at=at)
-
-
-async def told_about_mood(person_id: int) -> None:
-    await _set_person(person_id, {"mood_told_at": "is.null"}, mood_told_at=_now())
 
 
 async def refuse_mood(person_id: int) -> None:

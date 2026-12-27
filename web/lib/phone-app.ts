@@ -11,6 +11,8 @@ type ToApp =
   | { type: "device"; token: string }
   | { type: "signed-out" }
   | { type: "pick-contacts" }
+  /** All of them, for the page to tick from. Only apps from 0.4.1 know it. */
+  | { type: "list-contacts" }
   | { type: "version" }
   | { type: "share"; text: string };
 
@@ -18,6 +20,7 @@ type FromApp =
   | { type: "push-token"; platform: "android" | "ios"; token: string }
   | { type: "signed-in"; code: string; verifier: string }
   | { type: "contacts"; people: Picked[] }
+  | { type: "contact-list"; allowed: boolean; people: Picked[] }
   | { type: "version"; version: string };
 
 type Bridge = { postMessage: (message: string) => void };
@@ -42,7 +45,7 @@ const text = (value: unknown): value is string => typeof value === "string" && v
 export function read(detail: unknown): FromApp | null {
   if (typeof detail !== "object" || detail === null) return null;
   const found = detail as Record<string, unknown>;
-  const { type, platform, token, code, verifier, people, version } = found;
+  const { type, platform, token, code, verifier, people, version, allowed } = found;
   if (type === "push-token" && (platform === "android" || platform === "ios") && text(token)) {
     return { type, platform, token };
   }
@@ -50,14 +53,20 @@ export function read(detail: unknown): FromApp | null {
   if (type === "version" && text(version) && /^[\d.]{1,20}$/.test(version)) {
     return { type, version };
   }
-  if (type === "contacts" && Array.isArray(people)) {
-    const known = people.filter((one) => typeof one === "object" && one !== null && text(one.name));
-    return {
-      type,
-      people: known.map(({ name, phone }) => ({ name, phone: text(phone) ? phone : "" })),
-    };
+  if (type === "contacts" && Array.isArray(people)) return { type, people: named(people) };
+  if (type === "contact-list" && Array.isArray(people) && typeof allowed === "boolean") {
+    return { type, allowed, people: named(people) };
   }
   return null;
+}
+
+/** Only names and numbers, and nobody without a name. */
+function named(people: unknown[]): Picked[] {
+  return (people as (Partial<Picked> | null)[]).flatMap((one) =>
+    typeof one === "object" && one !== null && text(one.name)
+      ? [{ name: one.name, phone: text(one.phone) ? one.phone : "" }]
+      : [],
+  );
 }
 
 /** Listens until the function it returns is called. */
