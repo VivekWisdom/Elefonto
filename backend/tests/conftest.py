@@ -1,5 +1,7 @@
 import pytest
+from livekit import api as livekit
 
+from .fake_livekit import Rooms, livekit_api
 from .world import two, world  # noqa: F401  accounts on a made-up database
 
 
@@ -11,6 +13,9 @@ def nothing_real(monkeypatch):
     for key in ("SUPABASE_SECRET_KEY", "SARVAM_API_KEY", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"):
         monkeypatch.setenv(key, "test")
     monkeypatch.setenv("LIVEKIT_URL", "ws://127.0.0.1:9")
+    monkeypatch.setattr(livekit, "LiveKitAPI", livekit_api(Rooms()))
+    for key in ("VISITORS_A_DAY", "VISITOR_CALLS_A_DAY", "AI_CALLS_AT_ONCE"):
+        monkeypatch.delenv(key, raising=False)
     for key in ("APNS_KEY", "APNS_KEY_ID", "APPLE_TEAM_ID", "APPLE_BUNDLE_ID", "APNS_SANDBOX"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.delenv("FCM_SERVICE_ACCOUNT", raising=False)

@@ -61,8 +61,10 @@ The clone copies the mood of its recording, and cloning has no emotion setting w
 
 - **A space per browser.** "Try it" sets an httpOnly cookie holding a random key. The database stores only its hash. Without the cookie the API shows nothing, so someone who opens a call link sees no recaps.
 - **The owner** is whoever runs it locally (`LOCAL_OWNER=1`, set by `scripts/dev.sh`), or whoever opens the public site with `OWNER_CODE`.
-- **Spaces last three days.** They are cleared when a new visitor arrives and by a daily timer, with cloned voices deleted at Sarvam first.
-- **Limits** are in `core/limits.py`: 10 calls a day each and 100 for everyone, 5-minute chats, 4 calls at once. A call counts when it is answered, because that is when the AI starts. The owner has no daily limit.
+- **Spaces last three days.** They are cleared when a new visitor arrives and by a daily timer, 300 at a time. Those with something at Sarvam, such as a cloned voice, go one by one, with that deleted first.
+- **Limits** are in `core/limits.py`: 10 calls a day each and 100 for everyone, 5-minute chats, 4 calls with the AI at once. A call counts when it is answered, because that is when the AI starts. The owner has no daily limit.
+- **New spaces** are limited only so that the database can't fill up: 25,000 a day, and 1,000 from one address (for IPv6, one /48). Signing in with Google always works. `VISITORS_A_DAY` changes it.
+- **Places for the AI** (`api/places.py`): the server opens the room, looks which rooms came first, and sends for the AI only if it has a place. Two people talking without the AI take none. `AI_CALLS_AT_ONCE` changes how many there are.
 - **Sample chats** are made up and labelled. The AI can use them, so even a first call shows its memory.
 
 ## Hosting

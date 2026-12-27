@@ -14,7 +14,8 @@ PEOPLE_OF_AN_ACCOUNT = 100  # they can add many at once, to invite them
 REMINDERS = 50  # in one space
 MOMENTS = 100  # about one person
 ANSWERS = 3  # to one link, in case the microphone was blocked or the line dropped
-ACTIVE_CALLS = 4  # LiveKit's free plan runs five at once
+ACTIVE_CALLS = 4  # with the AI in them. LiveKit's free plan runs five at once, so one is to spare
+OFFICE = 250  # people behind one address, such as an office or a college, who should all get in
 
 
 class Kind(StrEnum):
@@ -49,7 +50,8 @@ class TooMany(StrEnum):
 
 # A day's worth: for one visitor, and for all of them together.
 _A_DAY = {
-    Kind.VISIT: (1, 200),
+    # A space is about ten rows and 3.4 KB, and stays up to four days: 340 MB of the free 500 at most.
+    Kind.VISIT: (1, 25_000),
     Kind.CALL: (10, 100),  # enough to try a few languages
     Kind.CLONE: (5, 20),
     Kind.LISTEN: (20, 200),
@@ -76,26 +78,43 @@ def people(signed_in: bool) -> int:
     return PEOPLE_OF_AN_ACCOUNT if signed_in else PEOPLE
 
 
+# These two can be changed without a code change: they decide the cost, and how full the database gets.
+_SETTINGS = {Kind.CALL: "VISITOR_CALLS_A_DAY", Kind.VISIT: "VISITORS_A_DAY"}
+
+
 def a_day(kind: Kind) -> tuple[int, int]:
-    """The shared call limit can be changed without a code change, as it decides the cost."""
     each, everyone = _A_DAY[kind]
-    if kind is Kind.CALL:
-        everyone = int(os.environ.get("VISITOR_CALLS_A_DAY") or everyone)
+    if setting := _SETTINGS.get(kind):
+        everyone = int(os.environ.get(setting) or everyone)
     return each, everyone
+
+
+def ai_places() -> int:
+    """How many calls may have the AI in them at once. More need a larger plan at LiveKit."""
+    return int(os.environ.get("AI_CALLS_AT_ONCE") or ACTIVE_CALLS)
 
 
 def for_a_network(kind: Kind) -> int:
     """A quarter of what all share, so that nobody uses up everyone's day by opening one space after
-    another. Never less than one visitor may use."""
+    another. Never less than one visitor may use.
+
+    Opening spaces is free, so there it is far less than a quarter: with the usual limit it takes 25
+    separate connections to use up the day. But a whole office still gets in."""
     each, everyone = a_day(kind)
+    if kind is Kind.VISIT:
+        return max(each, min(everyone // 4, max(OFFICE, everyone // 25)))
     return max(each, everyone // 4)
 
 
-def network_of(address: str, secret: str) -> str | None:
+ONE_LINE = 64  # the part of an IPv6 address that one home or phone has
+ONE_CUSTOMER = 48  # what anyone can get for free, with 65,536 such lines in it
+
+
+def network_of(address: str, secret: str, bits: int = ONE_LINE) -> str | None:
     """A fingerprint of an internet connection. Without the secret nobody can find the address.
 
     None for one that isn't on the internet, such as this computer. An IPv6 connection has a whole
-    range of addresses, which count as one.
+    range of addresses, which count as one. `bits` says how large a range.
     """
     try:
         found = ip_address(address)
@@ -105,7 +124,7 @@ def network_of(address: str, secret: str) -> str | None:
     if not found.is_global:
         return None
     if found.version == 6:
-        found = ip_network((found, 64), strict=False).network_address
+        found = ip_network((found, bits), strict=False).network_address
     return hmac.new(secret.encode(), f"network:{found}".encode(), hashlib.sha256).hexdigest()
 
 

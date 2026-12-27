@@ -1,7 +1,6 @@
 """Two or more accounts on a made-up database, for tests of what each may see and do."""
 
 import json
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -12,6 +11,7 @@ from elefonto import notify, push, sign_in, store
 from elefonto.api import app as module
 
 from .fake_db import FakeDb
+from .fake_livekit import Rooms, livekit_api
 
 SITE = "https://example.test"
 ANDROID = "made-up:android-token"
@@ -22,6 +22,7 @@ class World:
 
     def __init__(self) -> None:
         self.db = FakeDb()
+        self.livekit = Rooms()  # with nobody on a call
         self.codes: dict[str, tuple] = {}
         self.pushed: list[tuple[str, dict]] = []
         self.told: list = []  # notifications in browsers
@@ -101,26 +102,11 @@ def world(monkeypatch):
         made.pushed += [(push_token, ring.payload()) for _, push_token in phones]
         return [push.Sent.YES] * len(phones)
 
-    class NoRooms:
-        """LiveKit, with nobody on a call."""
-
-        room = SimpleNamespace(list_rooms=None)
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_):
-            pass
-
-    async def list_rooms(_request):
-        return SimpleNamespace(rooms=[])
-
     async def tell(user, note, *, only=None):
         made.told.append((user.name, json.loads(note.payload(user.language)), note.waits))
         return True
 
-    NoRooms.room.list_rooms = list_rooms
-    monkeypatch.setattr(livekit, "LiveKitAPI", NoRooms)
+    monkeypatch.setattr(livekit, "LiveKitAPI", livekit_api(made.livekit))
     monkeypatch.setattr(notify, "tell", tell)
     monkeypatch.setattr(sign_in, "who_signed_in", who_signed_in)
     monkeypatch.setattr(sign_in, "who_they_are", who_they_are)

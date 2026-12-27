@@ -21,6 +21,7 @@ import { PracticeCall } from "@/components/practice/practice-call";
 import { useWords } from "@/components/screens";
 import { TryLink } from "@/components/try-link";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
+import { askAgainAfter } from "@/lib/asking";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang, langOf } from "@/lib/languages";
@@ -47,7 +48,6 @@ type Call = {
 /** How the practice person is rung: recorded, live with an AI actor, or with the user on both sides. */
 export type Way = "recorded" | "live" | "both";
 
-const POLL_MS = 1000;
 // As long as the phone app rings: RING_LASTS in api/phone.py.
 const RING_MS = 60_000;
 // Something said during the AI's goodbye can still change the outcome. In an emergency the line opens
@@ -220,13 +220,23 @@ export function RingScreen({
   useEffect(() => {
     if (!call || done) return;
     let active = true;
+    let pause = askAgainAfter("waiting");
+    let timer: ReturnType<typeof setTimeout>;
+    // One question at a time: an old answer that arrives late would look like the end of the call.
     const poll = async () => {
+      await ask();
+      if (active) timer = setTimeout(poll, pause);
+    };
+    const ask = async () => {
       try {
         const response = await fetch(`/api/calls/${call.id}`, {
           headers: { "X-Host-Key": call.host_key },
+          signal: AbortSignal.timeout(5000),
         });
         if (!response.ok || !active) return;
         const next: CallStatus = await response.json();
+        if (!active) return;
+        pause = askAgainAfter(next.state);
         setStatus((previous) => {
           if (next.state !== "waiting" || previous.state === "waiting") return next;
           // The room is gone, but we had seen the call: it's over.
@@ -236,10 +246,10 @@ export function RingScreen({
         // A missed poll is harmless. The next one catches up.
       }
     };
-    const timer = setInterval(poll, POLL_MS);
+    timer = setTimeout(poll, pause);
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [call, done]);
 

@@ -134,6 +134,11 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
     if reason := await store.use(limits.Kind.RING_OUT, user):
         await rings.give_back(ring_id)
         raise HTTPException(429, reason)
+    # Read again: all of this took a while, and they may have asked us to stop meanwhile.
+    person = await store.find_person(user.id, person.id)
+    if not person or (reason := why_not_ring(person, datetime.now(UTC))):
+        await rings.give_back(ring_id)
+        raise HTTPException(409, reason) if person else HTTPException(404, "No such person")
     language = Language(person.language)
     name = incoming.first_name(in_language(user.name, language))
     says, ticket = opening(user.name, language), ticket_for(ring_id, line)

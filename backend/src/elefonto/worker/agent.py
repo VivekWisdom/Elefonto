@@ -44,6 +44,7 @@ from ..sarvam import prism, recap, voice
 from ..store import StoreError
 from ..stores import direct
 from ..stores import words as saved_words
+from . import warm
 from .clips import Clips, NoClip
 from .interpreter import Interpreter, Side
 from .words import Words, for_call
@@ -51,6 +52,7 @@ from .words import forget as forget_words
 
 logger = logging.getLogger("elefonto.worker")
 
+THEY_COME_WITHIN = 30  # seconds after the AI is there. It comes first, and its place is wanted
 JOIN_SECONDS = 25
 STILL_HOLDING_AFTER = 13
 CHAT_LIMIT_SECONDS = 10 * 60
@@ -112,6 +114,7 @@ SPOKEN_NEXT = (
 )
 
 server = AgentServer()
+server.on("worker_started", lambda: warm.start(lambda: bool(server.active_jobs)))
 
 
 def build_session(
@@ -221,6 +224,7 @@ class Call:
         self.timers: list[asyncio.Task] = []
         self.watcher: asyncio.Task | None = None
         self.left = False
+        self.never_began = False  # nobody came, so there is nothing to save
         self.turns: list[str] = []  # turns that came through the agent's own hook
         self.owed: asyncio.Task | None = None  # a reply waiting for them to finish
         self.listening_sound = ("", 0.0)  # the last one, and when
@@ -242,7 +246,12 @@ class Call:
         room.on("data_received", self.on_data)
         # Subscribe to nothing by default, so the AI never receives the user's microphone.
         await self.ctx.connect(auto_subscribe=AutoSubscribe.SUBSCRIBE_NONE)
-        relative = await self.ctx.wait_for_participant(identity=RELATIVE)
+        try:
+            async with asyncio.timeout(THEY_COME_WITHIN):
+                relative = await self.ctx.wait_for_participant(identity=RELATIVE)
+        except TimeoutError:
+            await self.nobody_came()
+            return
         for publication in relative.track_publications.values():
             self.on_track(publication, relative)
 
@@ -353,6 +362,18 @@ class Call:
         await self.clips.prepare(SPOKEN_FIRST)
         log("first")
         self.clips.prepare_rest().add_done_callback(lambda rest: rest.cancelled() or log("all"))
+
+    async def nobody_came(self) -> None:
+        """Their microphone was blocked, or they changed their mind. Without a room, answering the
+        same link again starts afresh. It was no call, so nothing about it is saved."""
+        logger.info("nobody came")
+        self.left = self.never_began = True
+        try:
+            await close_room(self.ctx)
+        except (TimeoutError, aiohttp.ClientError, api.ServerError) as error:
+            # LiveKit closes it a minute after it was opened.
+            logger.warning("closing the room hit %s", type(error).__name__)
+        self.ctx.shutdown(reason="nobody came")
 
     async def give_up(self) -> None:
         """The call can't start. Say so on both screens, instead of leaving them waiting."""
@@ -953,6 +974,10 @@ class Call:
 running: dict[str, Call] = {}  # by job ID
 
 
+async def close_room(ctx: JobContext) -> None:
+    await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.job.room.name))
+
+
 async def after_call(ctx: JobContext) -> None:
     """LiveKit allows five minutes here, long after the people have gone."""
     call = running.pop(ctx.job.id, None)
@@ -961,7 +986,8 @@ async def after_call(ctx: JobContext) -> None:
         call.clips.stop()
         if opening := call.clips.ready.get(Line.OPENING):
             voice.drop(opening)
-        await call.finish()
+        if not call.never_began:
+            await call.finish()
 
 
 async def message_call(ctx: JobContext, record: store.Call) -> Call | None:
@@ -1000,7 +1026,7 @@ async def call(ctx: JobContext) -> None:
         made = None
     # The API refuses these too, but a stop can arrive after the link was opened.
     if made is None:
-        await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.job.room.name))
+        await close_room(ctx)
         ctx.shutdown(reason="this call is not allowed")
         return
     made.words = await for_call(made.record, made.person, made.memories)
