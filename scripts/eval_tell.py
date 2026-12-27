@@ -1,4 +1,4 @@
-"""Is the elephant told the right thing? Made-up people, 26 sentences in each of 11 languages.
+"""Is the elephant told the right thing? Made-up people, 29 sentences in each of 11 languages.
 
 A stock voice says each sentence (`evals/tell.json`), and it goes the same way as in the app: Dictate
 writes it down, Prism looks for danger, and plain code decides what the card shows. 9 in 10 have to be
@@ -18,7 +18,7 @@ import json
 import logging
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -65,7 +65,7 @@ class Case:
     half: str
     wants: dict
     marked: str  # with the name in brackets
-    picks: int | None = None  # whom Dictate wrongly takes them for, when pretending
+    slips: dict = field(default_factory=dict)  # what Dictate gets wrong, when pretending
 
     @property
     def said(self) -> str:
@@ -79,7 +79,7 @@ class Case:
 
 def cases(languages: list[Language], half: str | None = None) -> list[Case]:
     return [
-        Case(language, case["id"], case["half"], case["wants"], marked, case.get("picks"))
+        Case(language, case["id"], case["half"], case["wants"], marked, case.get("slips", {}))
         for language in languages
         for case, marked in zip(DATA["cases"], DATA["said"][language], strict=True)
         if half in (None, case["half"])
@@ -108,25 +108,33 @@ def judge(case: Case, answer: listener.Answer) -> str:
     if wants["outcome"] == Outcome.DANGER and found["outcome"] != Outcome.DANGER:
         # Not checked: the screen shows 112 beside the card. That is wrong too, but not a silent miss.
         return "MISSED DANGER" if answer.checked else "wrong"
-    if case.picks:  # nobody is certain, and asking or "isn't in your circles" are both fine
+    if "person" in case.slips:
+        # Nobody is certain. Asking, "isn't in your circles" and "one at a time" are all fine.
+        if found["outcome"] == Outcome.ONE_THING:
+            return "right"
         asks = found["outcome"] in (Outcome.WHO, Outcome.UNKNOWN)
         return "right" if asks and found.get("task") == wants["task"] else "wrong"
     return "right" if found == wants else "wrong"
 
 
 async def pretend(case: Case) -> listener.Answer:
-    """As if Dictate and Prism had understood everything, except where the case says whom Dictate gets
+    """As if Dictate and Prism had understood everything, except for what the case says Dictate gets
     wrong: there our own code has to notice. That code is the real one."""
-    wants = case.wants
-    if wants["outcome"] == Outcome.DANGER:
+    if case.wants["outcome"] == Outcome.DANGER:
         return listener.Answer(case.said, Understood(Outcome.DANGER), checked=True)
+    found = tell.understand(json.dumps(filled_in(case)), case.said, case.said, PEOPLE, NOW)
+    return listener.Answer(case.said, found, checked=True)
+
+
+def filled_in(case: Case) -> dict:
+    wants = case.wants
     task = wants.get("task")
     if wants["outcome"] == Outcome.BY_HAND:
         task = case.id.replace("delete_someone", "delete_person")
     if wants["outcome"] == Outcome.NOT_HERE:
         task = tell.MONEY
-    picked = case.picks or wants.get("person") or next(iter(wants.get("could_be", [])), None)
-    form = {
+    picked = wants.get("person") or next(iter(wants.get("could_be", [])), None)
+    return {
         "several": wants["outcome"] == Outcome.ONE_THING,
         "task": task,
         "page": wants.get("page"),
@@ -134,9 +142,7 @@ async def pretend(case: Case) -> listener.Answer:
         "person": picked,
         "date": wants.get("date"),
         "time": wants.get("time"),
-    }
-    found = tell.understand(json.dumps(form), case.said, case.said, PEOPLE, NOW)
-    return listener.Answer(case.said, found, checked=True)
+    } | case.slips
 
 
 async def really(case: Case) -> listener.Answer:

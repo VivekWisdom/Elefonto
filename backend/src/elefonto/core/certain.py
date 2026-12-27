@@ -130,7 +130,7 @@ _ENDINGS = {
     "GUJARATI": ("ને થી એ", "નો ની નું ના"),
     "ORIYA": ("ଙ୍କୁ କୁ", "ଙ୍କର ଙ୍କ ର"),
     "TAMIL": (
-        "க்கு வுக்கு ுக்கு யை வை ை கிட்ட விடம் யிடம் ிடம்",
+        "க்கு வுக்கு ுக்கு யை வை ை யைப் வைப் ைப் கிட்ட விடம் யிடம் ிடம்",
         "ோட வோட யோட வின் யின் ின் உடைய வுடைய யுடைய ுடைய",
     ),
     "TELUGU": ("కి కు ని ను తో గారికి గారితో", "గారి"),
@@ -272,7 +272,19 @@ _BESIDE = (
         ਹੁਣ ਜ਼ਰਾ ਯਾਦ ਕਿਰਪਾ ਹਰ ਰੋਜ਼
 
         ଫୋନ୍ ଫୋନ କଲ୍ କଲ କର କରନ୍ତୁ କରିବା କରିବାକୁ ସହ ସହିତ ସଙ୍ଗେ ଖୋଲ ଖୋଲନ୍ତୁ ଦେଖାଅ ହଟାଇଦିଅ ଲଗାଅ କ କହିଲେ
-        କହିଥିଲେ କହିଛନ୍ତି କେମିତି ଥିଲେ ହଁ ଥର ଏବେ ଟିକେ ଦୟାକରି ପ୍ରତି ସନ୍ଧ୍ୟା ସକାଳ
+        କହିଥିଲେ କହିଛନ୍ତି କେମିତି ଥିଲେ ହଁ ଥର ଏବେ ଟିକେ ଦୟାକରି ପ୍ରତି ସନ୍ଧ୍ୟା ସକାଳ ଗତ ଗତଥର
+
+        reminder calendar yesterday
+        करवाना कराना देना दीजिए दीजिएगा
+        করার করিয়ে দেবে দেবেন দিয়ে
+        நினைவுபடுத்து நினைவூட்டு ஞாபகப்படுத்துங்க
+        గుర్తు గుర్తుచెయ్ గుర్తుచేయి చేయడం
+        ಮಾಡಲು ಮಾಡೋದು ನೆನಪಿಸು ನೆನಪಿಸಿ ನೆನಪು
+        ഓർമ്മിപ്പിക്കൂ ഓർമ്മിപ്പിക്ക് ഓർമ്മിപ്പിക്കണം
+        करायला आठवणीने द्या
+        કરવા કરાવજે કરાવજો કરાવ યાદી
+        ਕਰਨ ਕਰਾ ਕਰਵਾ ਦੇਣਾ ਦਿਓ
+        କରିବାର ପକାଇଦିଅ ପକାଇ ଦିଅ ପକାଇଦେବ ପକାଇଦିଅନ୍ତୁ
         """.split()
     )
 ) - _NOT_BESIDE
@@ -282,7 +294,7 @@ _BESIDE = {unicodedata.normalize("NFC", one) for one in _BESIDE}
 _AFTER = _PLAIN_ALONE | set("about and that if aur और আর এবং மற்றும் மேலும் అండ్ మరియు ಮತ್ತು".split())
 _AFTER |= set("പിന്നെ ആണി आणि અને ਤੇ ਅਤੇ ଆଉ".split())
 _NEVER_BEFORE = _AFTER - set("ji".split())
-_HOUR = re.compile(r"\d+|.{1,6}(?:টায়|টার|ଟାରେ)$")
+_HOUR = re.compile(r"\d.*|.{1,6}(?:টায়|টার|ଟାରେ)$")  # Dictate writes "6টায়" for "ছটায়"
 
 # "O'clock", "remember" and "app" sound a little like Mammi and Papa. They are only taken for a name
 # if someone's name is just that: "மணிக்கு" is also "to Mani".
@@ -294,19 +306,57 @@ _OTHER_WORDS = {
 _WHERE = set("in on at from by with near to".split())
 _ARTICLES = set("the a an my".split())
 
+
+def composed(text: str) -> set[str]:
+    """Its words, with letters written the way `tokens` gives them."""
+    return set(unicodedata.normalize("NFC", text).split())
+
+
+# In a question about last time. They may stand in the sentence, but not beside a name.
+_IN_A_QUESTION = composed(
+    """
+    s tell told mention mentioned mean meant whats hows we us spoke went going news summary update
+    conversation page earlier yesterday happened know give read
+
+    tha thi the ne hua hui haal bataya batayi sunao aakhri dafa page
+    बताया बताई हाल हालचाल बातचीत हुआ सुनाओ सुना जब आख़िरी आखिरी दफ़ा दफा लास्ट पेज चैट किया
+
+    খবর গত শেষের হয়েছিল হয়েছে বলছিল বলছিলেন জানাও শোনাও লাস্ট টাইম পেজ আগের
+    போனதடவை கடைசி முறை சொன்னது சொன்னாரு இருந்தார் இருந்தாரு சொல்லு பக்கம் பேஜ் லாஸ்ட் டைம்
+    గత పోయిన సారి చివరిసారి చివరి ఏమన్నారు ఏమంది ఉన్నారో చెప్పిందో చెప్పారో చెప్పు పేజీ
+    ಕಳೆದ ಹಿಂದಿನ ಹೋದ ಕೊನೆಯ ಏನಂದ್ರು ಏನಂದರು ಹೇಳಿದ್ರು ಹೇಳಿದ ಹೇಳಿದಳು ಹೇಗಿದ್ದರು ಹೇಗಿದ್ರು ಪುಟ ಹೇಳು
+    കഴിഞ്ഞ അവസാനം അവസാന ഉണ്ടായിരുന്നു ഉണ്ടായിരുന്നത് എങ്ങനെയുണ്ടായിരുന്നു പറഞ്ഞിരുന്നത് പേജ്
+    मागील मागे शेवटच्या शेवटी गेल्या वेळेस बोलली बोलला सांग सांगितलं सांगितले पान
+    ગઈ ગયા છેલ્લી છેલ્લે વખત વાર કહ્યુ કહેલું બોલ્યા બોલ્યાં બોલી હાલ પેજ
+    ਪਿਛਲੀ ਪਿਛਲੇ ਆਖ਼ਰੀ ਆਖਰੀ ਦੱਸਿਆ ਦੱਸੋ ਬੋਲਿਆ ਬੋਲੇ ਬੋਲੀ ਹਾਲ ਸੁਣਾਓ ਪੇਜ ਦਫ਼ਾ
+    ଆଗ ଣ କହୁଥିଲେ ବୋଲିଥିଲେ କହିଥିଲା କହିଲା ଖବର ପେଜ୍
+    """
+)
+# Everyday words that are names too: evening is also Shyam or Sandhya.
+_ALSO_NAMES = composed(
+    "mark may will march april june august shaam sham शाम ਸ਼ਾਮ संध्या সন্ধ্যা ସନ୍ଧ୍ୟା மாலை"
+)
+# After a name: the talk is to be about them. "About" stands before it in English.
+_ABOUT = tuple(
+    composed("about baare bare बारे बद्दल विषयी ব্যাপারে বিষয়ে பத்தி பற்றி గురించి ಬಗ್ಗೆ കുറിച്ച് વિશે ਬਾਰੇ ବିଷୟ")
+)
+
 # --- the sentence
 
-_TOKEN = re.compile(r"\d+|[^\W\d_](?:[^\W\d_]|[\u0300-\u036f\u0900-\u0d7f\u200c\u200d])*|[.!?।…]")
+# "6টায়" and "6-ന്" are one word: an hour with its ending.
+_TOKEN = re.compile(
+    r"(?:\d+-(?=[^\W\d_])|\w)(?:[^\W_]|[\u0300-\u036f\u0900-\u0963\u0966-\u0d7f\u200c\u200d])*|[.!?।…]"
+)
 
 
-def _tokens(text: str) -> list[str]:
+def tokens(text: str) -> list[str]:
     """Without full stops: in "Dr. Ravi" there is no new sentence."""
     return [one for one in _TOKEN.findall(unicodedata.normalize("NFC", text)) if one != "."]
 
 
 def _names_alone(person: Person) -> list[str]:
     """Each word of their name that names them by itself."""
-    return [one for one in _tokens(person.name) if len(one) > 1 and said_as(one) not in _TITLES]
+    return [one for one in tokens(person.name) if len(one) > 1 and said_as(one) not in _TITLES]
 
 
 @dataclass(frozen=True)
@@ -318,7 +368,7 @@ class _Found:
 
 def _named(words: Sequence[str], person: Person) -> list[_Found]:
     """Where they are named, by the very sound of their name, or as "Papa"."""
-    whole = [_read(one) for one in _tokens(person.name) if one[0].isalpha()]
+    whole = [_read(one) for one in tokens(person.name) if one[0].isalpha()]
     alone = [_read(one) for one in _names_alone(person)]
     known_as = {person.relation, _relation(person.name)} - {None, ""}
     found, at = [], 0
@@ -343,7 +393,7 @@ def _named(words: Sequence[str], person: Person) -> list[_Found]:
 def leave_out(text: str, people: Sequence[Person]) -> str:
     """Without the everyday words that would be taken for a name, unless someone has that name."""
     text = unicodedata.normalize("NFC", text)
-    for word in _OTHER_WORDS & {one.casefold() for one in _tokens(text)}:
+    for word in _OTHER_WORDS & {one.casefold() for one in tokens(text)}:
         if not any(_named([word], person) for person in people):
             text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", "…", text, flags=re.IGNORECASE)
     return text
@@ -379,6 +429,57 @@ def _is_clean(words: Sequence[str], found: _Found) -> bool:
 
 def is_clearly(person: Person, text: str) -> bool:
     """The text names them, and each time beyond doubt."""
-    words = _tokens(text)
+    words = tokens(text)
     found = _named(words, person)
     return bool(found) and all(_is_clean(words, one) for one in found)
+
+
+def others(text: str, people: Sequence[Person]) -> list[str]:
+    """Every word of the text that names none of these people."""
+    words = tokens(text)
+    theirs = {
+        at
+        for person in people
+        for one in _named(words, person)
+        for at in range(one.first, one.last + 1)
+    }
+    return [word.casefold() for at, word in enumerate(words) if at not in theirs]
+
+
+def is_known(word: str) -> bool:
+    return _is_everyday(word) or word in _AFTER | _WHOSE_ALONE | _WITH | _OTHER_WORDS
+
+
+def _without_the_subject(text: str, note: str) -> str:
+    """ "What did Papa say about Rohan's exam?" is about a chat with Papa. Only what stands beside
+    "about" is left out: Dictate may put anything in the note."""
+    words, subject = tokens(text), tokens(note)
+    size = len(subject)
+    for at in range(1, len(words) - size + 1) if size else ():
+        after = (words[at + size].casefold() if at + size < len(words) else "").startswith(_ABOUT)
+        if words[at : at + size] == subject and (after or words[at - 1].casefold() == "about"):
+            return " ".join(words[:at] + words[at + size :])
+    return text
+
+
+def is_only_about(person: Person, text: str, note: str = "") -> bool:
+    """ "What did Rohan tell Papa?" names Papa beyond doubt, and still isn't about him. So this wants
+    no word at all that could be someone else."""
+    return all(
+        (is_known(word) or word in _IN_A_QUESTION | {*_ABOUT}) and word not in _ALSO_NAMES
+        for word in others(_without_the_subject(text, note), [person])
+    )
+
+
+def is_a_subject(person: Person, text: str) -> bool:
+    """They are what to talk about, not whom to call: "ask about Ravi's exam", not "and Ravi"."""
+    words = tokens(text)
+    found = _named(words, person)
+    for one in found:
+        before = words[one.first - 1].casefold() if one.first else ""
+        after = [word.casefold() for word in words[one.last + 1 : one.last + 3]] + ["", ""]
+        whose = one.ending == "whose" and after[0] not in _WITH
+        whose |= after[0] in _WHOSE_ALONE | {"s"} and after[1] not in _WITH
+        if not (whose or before == "about" or after[0].startswith(_ABOUT)):
+            return False
+    return bool(found)
