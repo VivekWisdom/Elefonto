@@ -109,7 +109,7 @@ def world(monkeypatch, client, database):  # noqa: F811
     async def stop_calls(person_id):
         seen["steps"].append(("stopped", person_id))
 
-    async def translated(_sarvam, source, target, said):
+    async def translated(_sarvam, source, target, said, who=None):
         return seen.get("translation", {}).get(target)
 
     monkeypatch.setattr(voice, "client", lambda: None)
