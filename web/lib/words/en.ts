@@ -168,6 +168,10 @@ export const en = {
   // The recorded practice call. Its lines are in lib/practice.
   practice: {
     tryIt: "Try a made-up call first",
+    allBusy: (name: string) =>
+      `Every line is busy with someone else’s call right now. But here ${name} always has time for you.`,
+    doneToday: (name: string) =>
+      `That’s all the live calls for today. There are new ones tomorrow. But here ${name} always has time for you.`,
     title: (name: string) => `Try a call with ${name}`,
     text: (you: string) =>
       `You’re ${you}, and you ring your mother. It’s all made up: nobody is called, and it needs no microphone and no account. It takes about two minutes.`,

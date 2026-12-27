@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { CallLanguagePicker } from "@/components/call-language";
 import { Foot } from "@/components/foot";
+import { GoogleSignIn } from "@/components/keep-space";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { Petals } from "@/components/petals";
 import { type Recap, RecapBody } from "@/components/recap-body";
 import { useScreenLanguage, useWords } from "@/components/screens";
+import type { Full } from "@/lib/practice/instead";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { ALL_LANGUAGES, htmlLang, type Language } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
@@ -21,6 +23,8 @@ type Props = {
   offered?: Language[];
   /** The one it starts with. Otherwise it is that of the screens, or Hindi for English ones. */
   first?: Language;
+  /** There is no live call right now, which brought them here. Said kindly, never as an error. */
+  full?: Full | null;
   /** They chose another language for the call. */
   onLanguage?: (language: Language) => void;
   /** Below the button, before the call: other ways to try. */
@@ -85,7 +89,7 @@ function recapOf(lines: Lines): Recap {
  * A made-up call from the first ring to its end, which anyone can go through alone. It says what the
  * real one does, but nobody is called, and nothing leaves the browser or is kept.
  */
-export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, others, next, onSeen }: Props) {
+export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, full, others, next, onSeen }: Props) {
   const words = useWords();
   const { practice: p, ring: r } = words;
   const reads = useScreenLanguage();
@@ -194,6 +198,11 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, other
       </div>
 
       <div className="flex flex-1 flex-col gap-4">
+        {full && scene === "before" && (
+          <p role="status" className="border-l-4 border-accent pl-3 text-xl leading-snug font-semibold short:text-lg">
+            {full === "busy" ? p.allBusy(them) : p.doneToday(them)}
+          </p>
+        )}
         <div aria-live={over ? undefined : "polite"} className="flex flex-col gap-1">
           <h1 ref={heading} tabIndex={-1} className={`${title} max-md:text-3xl max-md:short:text-2xl focus:outline-none`}>
             {headline}
@@ -270,6 +279,12 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, other
                 {r.call(them)}
               </button>
             </Foot>
+            {full === "network_limit" && (
+              <>
+                <p className={hint}>{words.limits.network_limit}</p>
+                <GoogleSignIn />
+              </>
+            )}
             {others}
           </>
         )}

@@ -93,7 +93,7 @@ function Page({ inside }: { inside?: boolean }) {
           <Menu inside={inside} />
         </header>
         {!inside && <Offer />}
-        <div className="on-green flex flex-1 flex-col px-3 pt-4 pb-4 md:px-10 md:pt-6 md:pb-6">
+        <div className="on-green flex flex-1 flex-col px-3 pt-2 pb-2 md:px-10 md:pt-6 md:pb-6">
           <div className="first-drawing mx-auto w-full max-w-[90rem]">
             <Hello size="first-held" you="text-foreground" them={tan}>
               <h1 tabIndex={-1} className="first-title font-semibold tracking-tight focus:outline-none">

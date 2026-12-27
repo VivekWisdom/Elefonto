@@ -20,7 +20,8 @@ import { MoreWays } from "@/components/practice/more-ways";
 import { PracticeCall } from "@/components/practice/practice-call";
 import { useWords } from "@/components/screens";
 import { TryLink } from "@/components/try-link";
-import { ApiError, api, limitReached, useLoad } from "@/lib/api";
+import { api, ApiError, useLoad, whyFull } from "@/lib/api";
+import type { Full } from "@/lib/practice/instead";
 import { askAgainAfter } from "@/lib/asking";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
@@ -174,6 +175,7 @@ export function RingScreen({
     personId ? String(one.id) === personId : one.is_practice,
   );
   const [chosenWay, setWay] = useState(firstWay);
+  const [full, setFull] = useState<Full | null>(null); // there is no live call right now
   const way = !person?.is_practice || (chosenWay === "live" && !me?.mammi_can_answer) ? "both" : chosenWay;
   const [picked, setPicked] = useState<Style | null>(null);
   const reloadAll = useCallback(() => {
@@ -290,11 +292,13 @@ export function RingScreen({
     recorded.find((one) => one.style === (picked ?? person?.opening_style)) ?? recorded[0];
   const introducing = !me ? t.introducing : style ? t.introducingInYours : t.introducingInAi;
 
-  function goTo(next: Way) {
+  function goTo(next: Way, why: Full | null = null) {
     setWay(next);
+    setFull(why);
     setCall(null);
     setError(null);
     setRefused(null);
+    window.scrollTo(0, 0);
   }
 
   async function ring(confirmed = false) {
@@ -302,6 +306,7 @@ export function RingScreen({
     if (person.suits_now === false && !confirmed) return setConfirming(true);
     setBusy(true);
     setError(null);
+    setFull(null);
     try {
       // Ask for the microphone now, so the permission prompt doesn't eat the 25 seconds. The AI actor
       // can be listened to without one, so there it is asked for with Join.
@@ -336,11 +341,10 @@ export function RingScreen({
         setRefused(reason.detail as Refusal);
         return;
       }
-      setError(
-        isMicrophoneDenied(reason)
-          ? t.allowMicrophone
-          : (limitReached(reason, words) ?? t.didntStart),
-      );
+      const why = whyFull(reason);
+      if (why && person.is_practice) return goTo("recorded", why);
+      if (why) return setFull(why);
+      setError(isMicrophoneDenied(reason) ? t.allowMicrophone : t.didntStart);
     } finally {
       setBusy(false);
     }
@@ -440,6 +444,7 @@ export function RingScreen({
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-4 lg:max-w-5xl lg:px-10">
         <PracticeCall
+          full={full}
           first={practice.language}
           onLanguage={practice.pick}
           offered={me?.call_languages}
@@ -452,7 +457,8 @@ export function RingScreen({
             cannot ? (
               <p className={hint}>{words.whyNot[cannot]}</p>
             ) : (
-              me && (
+              me &&
+              !full && (
                 <MoreWays
                   me={me}
                   live={(text) => (
@@ -575,7 +581,8 @@ export function RingScreen({
           </p>
         )}
         {error && <p className="text-xl text-danger">{error}</p>}
-        {error && !call && !person.is_practice && <TryLink />}
+        {full && <p className="text-xl">{words.limits[full]}</p>}
+        {(error || full) && !call && !person.is_practice && <TryLink full={full} />}
       </div>
       {call && ended && status.outcome === "companion" && (
         <RecapView key={call.id} callId={call.id} hostKey={call.host_key} person={call.person} />

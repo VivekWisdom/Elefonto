@@ -1,8 +1,10 @@
 "use client";
 
 import type { Room } from "livekit-client";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/logo/logo-mark";
+import { asFull, insteadOfLive } from "@/lib/practice/instead";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
@@ -42,6 +44,7 @@ function logoFor(phase: Phase, status: CallStatus | null, aiHere: boolean): Logo
  */
 export function CallScreen({ language, practice }: { language: CallLanguage; practice: boolean }) {
   const words = CALL_PAGE[language];
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("ready");
   const [status, setStatus] = useState<CallStatus | null>(null);
   const [aiHere, setAiHere] = useState(true);
@@ -65,6 +68,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
       if (response.status === 429) {
         // Only a full line is worth trying again soon. The others are limits for the day.
         const { detail } = await response.json().catch(() => ({}));
+        if (practice) return router.replace(insteadOfLive(asFull(detail) ?? "busy", language));
         return setPhase(detail === "busy" ? "busy" : "usedUp");
       }
       if (!response.ok) throw new Error("the call could not be answered");
@@ -165,7 +169,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
           </button>
         )
       )}
-      {practice && ["blocked", "failed", "busy", "usedUp"].includes(phase) && (
+      {practice && ["blocked", "failed"].includes(phase) && (
         <Screens space={false}>
           <TryLink />
         </Screens>

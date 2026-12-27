@@ -8,10 +8,12 @@ import { Wordmark } from "@/components/logo/wordmark";
 import { PracticeCall } from "@/components/practice/practice-call";
 import { remember, useChosenLanguage, useMe, useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
-import { htmlLang, LANGUAGES } from "@/lib/languages";
+import type { Full } from "@/lib/practice/instead";
+import { htmlLang, type Language, LANGUAGES } from "@/lib/languages";
 import { hint, primary } from "@/lib/ui";
 
-export function TryScreen() {
+/** `full` says why there was no live call for them, and `first` which language to start with. */
+export function TryScreen({ full, first }: { full?: Full; first?: Language }) {
   const words = useWords();
   const me = useMe();
   const chosen = useChosenLanguage();
@@ -37,6 +39,8 @@ export function TryScreen() {
           )}
         </header>
         <PracticeCall
+          full={full}
+          first={first}
           next={
             me ? (
               <Link href={me.setup_step === "done" ? "/people/new" : "/setup"} className={primary}>
