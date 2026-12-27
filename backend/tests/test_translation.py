@@ -7,11 +7,12 @@ from dataclasses import replace
 from types import SimpleNamespace
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from elefonto import store
 from elefonto.api import app as module
-from elefonto.core import limits, recap, samples, today, translation
+from elefonto.core import interpreter, limits, recap, samples, today, translation
 from elefonto.core.language import Language
 from elefonto.core.today import PastCall, Reason
 from elefonto.core.words.samples import ENGLISH, SAMPLES
@@ -193,6 +194,107 @@ def test_their_own_words_go_to_the_translation_model():
         "hi-IN",
         "ta-IN",
     )
+
+
+def test_recaps_answers_and_live_translation_ask_for_nothing_new():
+    """Whole requests: only a message in the user's own voice says who is speaking."""
+    asked = []
+    line = "I will come tomorrow"
+    coming = "मैं कल आऊँगी"
+
+    async def completions(**request):
+        asked.append(("chat", request))
+        content = (
+            coming if "interpreter" in request["messages"][0]["content"] else '{"line_1": "x"}'
+        )
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+    async def translated(**request):
+        asked.append(("translate", request))
+        return SimpleNamespace(translated_text=coming)
+
+    async def create(**request):
+        asked.append(("prism", request))
+        yes = SimpleNamespace(model_dump=lambda: {"noul": 0.97})
+        return SimpleNamespace(answers=dict.fromkeys(request["questions"], yes))
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=completions),
+        decisions=SimpleNamespace(create=create),
+        text=SimpleNamespace(translate=translated),
+    )
+    hindi, english = Language.HINDI, Language.ENGLISH
+    to_translate = {
+        "input": line,
+        "source_language_code": "en-IN",
+        "target_language_code": "hi-IN",
+        "model": "sarvam-translate:v1",
+    }
+
+    def check(text):
+        return {
+            "model": "sarvam-prism",
+            "state": {"original_1": line, "translated_1": text},
+            "questions": translation.same_questions(1),
+        }
+
+    # an answer to a message
+    assert asyncio.run(translate.message(client, english, hindi, line)) == coming
+    assert asked == [("translate", to_translate), ("prism", check(coming))]
+
+    # a recap: what they said themselves, then a note
+    asked.clear()
+    mammi = person(language="en")
+    assert asyncio.run(translate.into(client, hindi, mammi, [], [line])) == {line: coming}
+    assert asked == [("translate", to_translate), ("prism", check(coming))]
+    asked.clear()
+    asyncio.run(translate.into(client, hindi, mammi, [line]))
+    told = {
+        "model": "sarvam-105b",
+        "reasoning_effort": None,
+        "max_tokens": 2000,
+        "messages": [
+            {"role": "system", "content": translate._prompt(hindi, mammi.name, mammi.relation)},
+            {"role": "user", "content": json.dumps({"line_1": line})},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "lines",
+                "strict": True,
+                "schema": translate.fields_of(line_1={"type": "string"}),
+            },
+        },
+    }
+    assert asked == [
+        ("chat", told | {"temperature": 0.2}),
+        ("prism", check("x")),
+        ("chat", told | {"temperature": 0.7}),
+        ("prism", check("x")),
+    ]
+
+    # live, first with 105B and then, when that fails its check, with the translation model
+    asked.clear()
+    live = translate.live(client, english, hindi, line, "mother", user_speaks=True)
+    assert asyncio.run(live) == coming
+    prompt = interpreter.prompt(english, hindi, "mother", user_speaks=True)
+    chat = {
+        "model": "sarvam-105b",
+        "reasoning_effort": None,
+        "temperature": 0.1,
+        "max_tokens": 400,
+        "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": line}],
+    }
+    assert asked == [("chat", chat), ("prism", check(coming))]
+    asked.clear()
+
+    async def fails(**_request):
+        raise httpx.ConnectError("down")
+
+    client.chat.completions = fails
+    live = translate.live(client, english, hindi, line, "mother", user_speaks=True)
+    assert asyncio.run(live) == coming
+    assert asked == [("translate", to_translate), ("prism", check(coming))]
 
 
 def test_the_logs_hold_no_words_from_the_call(caplog):

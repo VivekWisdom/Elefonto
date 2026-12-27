@@ -55,26 +55,32 @@ FORMS: dict[Language, Forms] = {
 
 # Only forms that nobody else's verb can have, so that Prism isn't the only one to look. Most forms
 # aren't here: "थी" can be about anyone, "मी आणले होते" is about what was brought, and Prism reads
-# those. "मैं गुजराती हूँ" shows nothing.
-_END = r"(?![^\s।.,!?;:…\"'”’)-])"
+# those. Before "हूँ" only verbs count: "मैं आरती हूँ" is a name.
+_START, _END = r"(?<![^\s।.,!?;:…\"'“‘(-])", r"(?![^\s।.,!?;:…\"'”’)-])"
+_HINDI_VERBS = "(?:कर|जा|आ|रह|सोच|चाह|सक|दे|ले|बोल|खा|पी|समझ|मान|जान|मिल|लग|सो|बैठ|पढ़|देख|सुन)"
+_PUNJABI_VERBS = "(?:ਕਰ|ਜਾਂ|ਆਉਂ|ਰਹਿੰ|ਸੋਚ|ਚਾਹੁੰ|ਸਕ|ਦਿੰ|ਲੈਂ|ਬੋਲ|ਖਾਂ|ਪੀਂ|ਸਮਝ|ਮੰਨ|ਜਾਣ|ਮਿਲ|ਸੌਂ|ਬੈਠ|ਪੜ੍ਹ|ਵੇਖ|ਸੁਣ)"
+# Only as the last word: in "मी पत्ते पाठवतो" the first one is what is sent.
+_MARATHI = r"मी\s+(?:[^\s।.,!?]+\s+)?{form}(?=\s*(?:[।.,!?;:…]|$))"
 _ONLY_I: dict[Language, dict[str, re.Pattern[str]]] = {
-    language: {who: re.compile(pattern + _END) for who, pattern in ((MAN, man), (WOMAN, woman))}
+    language: {
+        who: re.compile(_START + pattern + _END) for who, pattern in ((MAN, man), (WOMAN, woman))
+    }
     for language, man, woman in (
         (
             Language.HINDI,
-            r"(?:[ूऊ][ँं]गा|(?:ता|रहा|गया|चुका)\s+हू[ँं])",
-            r"(?:[ूऊ][ँं]गी|(?:(?<!गुजरा)ती|रही|गई|गयी|चुकी)\s+हू[ँं])",
+            rf"(?:\S*[ूऊ][ँं]गा|(?:{_HINDI_VERBS}ता|रहा|गया|चुका)\s+हू[ँं])",
+            rf"(?:\S*[ूऊ][ँं]गी|(?:{_HINDI_VERBS}ती|रही|गई|गयी|चुकी)\s+हू[ँं])",
         ),
         (
             Language.MARATHI,
-            r"(?<!\S)मी\s+(?:[^\s।.,!?]+\s+)?(?!होतो)[^\s।.,!?]+तोय?",
-            r"(?<!\S)मी\s+(?:[^\s।.,!?]+\s+)?(?!होते)[^\s।.,!?]+तेय?",
+            _MARATHI.format(form=r"[^\s।.,!?]+तोय?"),
+            _MARATHI.format(form=r"(?!(?:हो|नव्ह|अस)ते)[^\s।.,!?]+तेय?"),
         ),
         (Language.GUJARATI, r"(?:રહ્યો|ગયો|આવ્યો)\s+છું", r"(?:રહી|ગઈ|આવી)\s+છું"),
         (
             Language.PUNJABI,
-            r"(?:ਾਂਗਾ|(?:ਦਾ|ਰਿਹਾ|ਗਿਆ)\s+ਹਾਂ)",
-            r"(?:ਾਂਗੀ|(?:ਦੀ|ਰਹੀ|ਗਈ)\s+ਹਾਂ)",
+            rf"(?:\S*ਾਂਗਾ|(?:{_PUNJABI_VERBS}ਦਾ|ਰਿਹਾ|ਗਿਆ)\s+ਹਾਂ)",
+            rf"(?:\S*ਾਂਗੀ|(?:{_PUNJABI_VERBS}ਦੀ|ਰਹੀ|ਗਈ)\s+ਹਾਂ)",
         ),
     )
 }
@@ -137,8 +143,8 @@ def fits(
 
 
 def gives_two_forms(original: str, text: str) -> bool:
-    """ "आऊँगा/आऊँगी" and "आऊँगा(गी)" can't be spoken."""
-    return any(sign in text and sign not in original for sign in "/(")
+    """ "आऊँगा/आऊँगी" and "आऊँगा[गी]" can't be spoken. For the text as the model gave it."""
+    return any(sign in text and sign not in original for sign in "/([{<")
 
 
 def prompt(source: Language, target: Language, who: str | None) -> str:

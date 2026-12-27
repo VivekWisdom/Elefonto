@@ -184,7 +184,7 @@ async def draft(user: MyUser, person: MyPerson, typed: Typed) -> Draft:
     if written is theirs:
         return as_it_is
     own = await translate.in_their_words(sarvam, written, theirs, typed.text, user.speaks_as)
-    says = own and message.clean(own.text)
+    says = own and own.text  # already clean: these are the words that were checked
     back = says and await translate.message(sarvam, theirs, written, says, own.who)
     if not says or not back:
         # Without it in their own language, the user couldn't know what they approve.

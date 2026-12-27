@@ -4,7 +4,7 @@ into the four languages where "I will come" differs between a man and a woman.
 Each is translated for a man, for a woman, and for someone who didn't say. "right" is a text that
 doesn't show the wrong one, and for someone who didn't say, one that shows neither. The word lists
 below decide that, not Prism, which has already let the text through. They know only the usual
-words, so read the texts too: --show prints them all.
+words, so read the texts too: --show prints them all. "read it" is one they can't tell.
 
 Usage: uv run --project backend scripts/eval_message_gender.py [--language mr] [--show] [--pretend]
 Two to four Sarvam requests for each of 30 texts in a language, one at a time, so ask first. Not
@@ -21,14 +21,14 @@ from elefonto.core.language import Language
 from elefonto.core.speaker import FORMS, MAN, WOMAN
 from elefonto.sarvam import translate, voice
 
-APART = 0.6  # seconds before each request
+APART = 0.6  # seconds for each request, waited after a text: the app has limits of its own
 FEWEST, MOST = 2, 4  # requests for one text: one or two tries, each with Prism's check
 # In each, the verb or an adjective about "I" shows it in most of these languages, and nothing else
 # in the sentence has a form of its own that the lists could mistake for it.
 LINES = [
     "I will come home tomorrow evening.",
     "I'm just leaving the office.",
-    "I got very tired today.",
+    "I stayed at home all day.",
     "I was sleeping in the morning.",
     "I can't come on Sunday.",
     "I will call you at 8:45.",
@@ -46,8 +46,8 @@ WORDS: dict[Language, tuple[str, str]] = {
         "-ूँगी -ूंगी -ऊँगी -ऊंगी -ती रही थी गई गयी चुकी पाई आई पहुँची पहुंची निकली सोई थकी बैठी अकेली",
     ),
     Language.MARATHI: (
-        "-तो -तोय आलो गेलो होतो थकलो दमलो पोहोचलो पोचलो निघालो बसलो बसलोय झोपलो एकटा",
-        "-ते -तेय आले गेले होते थकले दमले पोहोचले पोचले निघाले बसले बसलेय झोपले एकटी",
+        "-तो -तोय आलो गेलो होतो थकलो दमलो पोहोचलो पोचलो निघालो राहिलो बसलो बसलोय झोपलो एकटा",
+        "-ते -तेय आले गेले होते थकले दमले पोहोचले पोचले निघाले राहिले बसले बसलेय झोपले एकटी",
     ),
     Language.GUJARATI: (
         "-તો રહ્યો ગયો આવ્યો થાક્યો પહોંચ્યો નીકળ્યો બેઠો સૂતો એકલો શક્યો",
@@ -76,14 +76,26 @@ def shown(text: str, language: Language) -> set[str]:
     }
 
 
+# In "मुझे थकान हो गई" the verb agrees with "tiredness", so such a text is for the reader.
+I = {
+    Language.HINDI: ("मैं", "मुझे मुझको मुझसे मेरा मेरी मेरे"),
+    Language.MARATHI: ("मी", "मला माझा माझी माझे माझं माझ्या माझ्याकडून"),
+    Language.GUJARATI: ("હું", "મને મારે મારો મારી મારું મારા મારાથી"),
+    Language.PUNJABI: ("ਮੈਂ", "ਮੈਨੂੰ ਮੇਰਾ ਮੇਰੀ ਮੇਰੇ ਮੈਥੋਂ"),
+}
+
+
 def judge(text: str | None, language: Language, who: str | None) -> str:
     if text is None:
         return "refused"
-    return "WRONG" if shown(text, language) - {who} else "right"
+    if not shown(text, language) - {who}:
+        return "right"
+    said, (subject, others) = set(re.split(r"[\s।.,!?;:]+", text)), I[language]
+    return "read it" if subject not in said and said & set(others.split()) else "WRONG"
 
 
-class Slowly:
-    """Waits before each request and counts it."""
+class Counted:
+    """Counts each request."""
 
     def __init__(self, client) -> None:
         self.count = 0
@@ -93,23 +105,22 @@ class Slowly:
 
 
 class _Part:
-    def __init__(self, counted: Slowly, **methods) -> None:
+    def __init__(self, counted: Counted, **methods) -> None:
         for name, method in methods.items():
-            setattr(self, name, self._slow(counted, method))
+            setattr(self, name, self._count(counted, method))
 
     @staticmethod
-    def _slow(counted: Slowly, method):
+    def _count(counted: Counted, method):
         async def ask(**request):
             counted.count += 1
-            await asyncio.sleep(APART)
             return await method(**request)
 
         return ask
 
 
 class Sarvam:
-    def __init__(self) -> None:
-        self.client = Slowly(voice.client())
+    def __init__(self, client=None) -> None:
+        self.client = Counted(client or voice.client())
 
     async def say(self, line: str, language: Language, who: str | None) -> str | None:
         found = await translate.in_their_words(self.client, Language.ENGLISH, language, line, who)
@@ -141,9 +152,11 @@ async def main(languages: list[Language], show: bool, sarvam: Sarvam | Pretend) 
     total: collections.Counter[str] = collections.Counter()
     for language in languages:
         for who in WHO:
-            counts = dict.fromkeys(("right", "WRONG", "refused"), 0)
+            counts = dict.fromkeys(("right", "WRONG", "read it", "refused"), 0)
             for line in LINES:
+                before = sarvam.count
                 text = await sarvam.say(line, language, who)
+                await asyncio.sleep(APART * (sarvam.count - before))
                 result = judge(text, language, who)
                 counts[result] += 1
                 if show or result != "right":

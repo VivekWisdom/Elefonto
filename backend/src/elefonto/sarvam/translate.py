@@ -18,6 +18,7 @@ from sarvamai.core.api_error import ApiError
 
 from ..core import interpreter, numbers, speaker, translation
 from ..core.language import Language
+from ..core.message import clean
 from ..core.rules import Person
 from . import prism
 from .recap import MODEL, fields_of
@@ -28,6 +29,7 @@ TRANSLATOR = "sarvam-translate:v1"
 SECONDS = 6  # the user is waiting for the page
 CHECK_SECONDS = 3
 OWN_SECONDS = 12  # a message in the user's own voice: up to two tries, each with its check
+MODEL_SECONDS = 5  # for each model in it, so that one that hangs leaves time for the other
 LIVE_SECONDS = 1.5  # for each of the two models, while two people wait
 LIVE_CHECK_SECONDS = 0.6  # Prism usually needs a tenth of that
 TEMPERATURES = (0.2, 0.7)  # the second try has to come up with something else
@@ -220,7 +222,10 @@ async def in_their_words(
     or a woman speaks, None rather than a guess. A check that didn't answer counts as failed."""
     if not speaker.shows_in(target):
         text = await message(sarvam, source, target, said)
-        return Spoken(text, speaks_as) if text else None
+        # What was checked must be what is spoken, so signs that a voice never gets are refused.
+        if not text or clean(text) != " ".join(text.split()):
+            return None
+        return Spoken(clean(text), speaks_as)
     try:
         return await asyncio.wait_for(
             _as_said(sarvam, source, target, said, speaks_as), OWN_SECONDS
@@ -262,18 +267,18 @@ async def _as_said(
     )
     for ask in tries:
         try:
-            text = " ".join((await ask()).split())
-        except (ApiError, httpx.HTTPError) as error:
+            given = await asyncio.wait_for(ask(), MODEL_SECONDS)
+        except (ApiError, httpx.HTTPError, TimeoutError) as error:
             logger.warning("translation failed (%s)", type(error).__name__)
             continue
-        text = numbers.without_added_part(said, text, source, target)
+        text = clean(numbers.without_added_part(said, clean(given), source, target))
         questions = translation.same_questions(1) | speaker.question("translated_1", target)
         state = {"original_1": said, "translated_1": text}
         answers = await prism.ask_safely(CHECK_SECONDS, sarvam, questions, state) or {}
         if (
             translation.is_good(said, text, target, answers.get("line_1"), own_words=True)
             and numbers.survive(said, text, source, target)
-            and not speaker.gives_two_forms(said, text)
+            and not speaker.gives_two_forms(said, given)
             and speaker.fits(text, target, who, answers)
         ):
             return Spoken(text, who)

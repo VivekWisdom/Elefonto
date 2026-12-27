@@ -211,6 +211,28 @@ def test_a_model_that_fails_leaves_the_other_try():
     assert say(models, MAN).text == AS_MAN
 
 
+def test_a_translator_that_hangs_leaves_time_for_105b(monkeypatch):
+    async def hangs(**_request):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(translate, "MODEL_SECONDS", 0.01, raising=False)
+    monkeypatch.setattr(translate, "OWN_SECONDS", 1)
+    models = Models([], [AS_MAN])
+    models.text = SimpleNamespace(translate=hangs)
+    assert say(models, MAN) == (AS_MAN, MAN)
+
+
+@pytest.mark.parametrize("signs", ["[गी]", "<गी>", "{गी}"])
+def test_what_is_checked_is_what_is_spoken(signs):
+    """A voice never gets these signs, and without them the two forms run into one word."""
+    assert say(Models([AS_MAN + signs], [AS_MAN + signs]), MAN) is None
+    models = Models([], ["<b>मुझे</b> कल  आना है"] * 2)
+    checked = [say(models), *(state for step, state in models.asked if step == "prism")]
+    assert checked[0] is None or checked[0].text == checked[-1]["translated_1"]
+    assert say(Models(["நாளைக்கு [வரேன்]"]), target=TAMIL) is None
+    assert say(Models(["நாளைக்கு  வரேன்\n"]), target=TAMIL).text == "நாளைக்கு வரேன்"
+
+
 def test_it_gives_up_in_time(monkeypatch):
     async def forever(*_given):
         await asyncio.sleep(60)
@@ -259,6 +281,9 @@ def test_someone_elses_words_are_translated_without_a_word_about_who_speaks():
         (HINDI, "रोज़ याद करता हूँ", "रोज़ याद करती हूँ"),
         (MARATHI, "मी उद्या येतो", "मी उद्या येते."),
         (MARATHI, "मी जेवतोय", "मी जेवतेय"),
+        # What is sent, and "only for today", end like a woman's form.
+        (MARATHI, "मी पत्ते पाठवतो", "मी पत्ते पाठवते"),
+        (MARATHI, "मी आजपुरते थांबतो", "मी आजपुरते थांबते"),
         (GUJARATI, "હું આવી રહ્યો છું", "હું આવી રહી છું"),
         (PUNJABI, "ਮੈਂ ਕੱਲ੍ਹ ਆਵਾਂਗਾ।", "ਮੈਂ ਕੱਲ੍ਹ ਆਵਾਂਗੀ।"),
         (PUNJABI, "ਮੈਂ ਆ ਰਿਹਾ ਹਾਂ", "ਮੈਂ ਆ ਰਹੀ ਹਾਂ"),
@@ -274,11 +299,16 @@ def test_plain_code_knows_the_unmistakable_forms(language, man, woman):
     [
         (HINDI, "मैंने मिठाई बनाई थी"),
         (HINDI, "मैं गुजराती हूँ"),
+        (HINDI, "मम्मी, मैं आरती हूँ"),
+        (HINDI, "मैं विजेता हूँ"),
+        (PUNJABI, "ਮੈਂ ਨੰਦਾ ਹਾਂ"),
         (HINDI, "मैं भी ठीक ही हूँ"),
         (HINDI, "दीदी आ रही है"),
         (HINDI, "क्या आप आएँगी?"),
         (MARATHI, "मी उद्या येईन"),
         (MARATHI, "मी आणले होते"),
+        (MARATHI, "मी सांगितले नव्हते"),
+        (MARATHI, "मी केले असते"),
         (MARATHI, "मी ते करेन"),
         (GUJARATI, "હું ગુજરાતી છું"),
         (GUJARATI, "હું કાલે આવીશ"),
@@ -400,7 +430,25 @@ def test_the_score_tells_right_from_wrong_and_calls_nothing_when_pretending(caps
             assert judge(man, language, None) == judge(woman, language, None) == "WRONG"
         for neither in forms.neither.split(", "):
             assert [judge(neither, language, who) for who in script["WHO"]] == ["right"] * 3
+    # Here the verb agrees with "tiredness", so only a reader can tell.
+    assert judge("मुझे बहुत थकान हो गई", HINDI, None) == "read it"
+    assert judge("ਮੈਨੂੰ ਥਕਾਵਟ ਹੋ ਗਈ", PUNJABI, MAN) == "read it"
+    assert judge("मैं थक गई", HINDI, None) == judge("कल आऊँगी", HINDI, MAN) == "WRONG"
+    assert not any("tired" in line for line in script["LINES"])
     asyncio.run(script["main"]([HINDI], show=False, sarvam=script["Pretend"]()))
     told = capsys.readouterr().out
     assert "30 texts: 60 to 120 Sarvam requests" in told
-    assert "all: {'right': 26, 'WRONG': 1, 'refused': 3}, 0 requests made" in told
+    assert "all: {'right': 26, 'WRONG': 1, 'read it': 0, 'refused': 3}, 0 requests made" in told
+
+
+def test_the_scores_own_waits_are_not_counted_as_the_models_time(monkeypatch):
+    script = runpy.run_path(str(ROOT / "scripts/eval_message_gender.py"))
+
+    async def no_wait(_seconds):
+        raise AssertionError("it waits while the clock of a request runs")
+
+    models = Models([AS_WOMAN], [AS_MAN])
+    sarvam = script["Sarvam"](models)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
+    assert asyncio.run(sarvam.say(COMING, HINDI, MAN)) == AS_MAN
+    assert sarvam.count == 4
