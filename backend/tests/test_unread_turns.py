@@ -150,17 +150,84 @@ def test_words_alone_only_pause_our_calls(line):
     assert "stop_calls" not in did(line)
 
 
-def test_both_readers_together_are_sure(line):
+def test_nor_do_both_other_readers_together(line):
+    """A harmless line that fools 105B can fool the words too."""
     line.sarvam = Sarvam(MEANS, outage("429", ALWAYS))
     run(talk(line, STOP))
-    assert "stop_calls" in did(line)
+    assert "may_have_stopped" in did(line)
+    assert "stop_calls" not in did(line)
+
+
+@pytest.mark.parametrize("back_after", [10, 100])
+def test_prism_makes_it_final_when_it_is_back(line, back_after):
+    line.sarvam = Sarvam(MEANS, outage("429", back_after))
+    run(talk(line, STOP))
+    assert did(line).index("may_have_stopped") < did(line).index("stop_calls")
+
+
+@pytest.mark.parametrize("who", ["Prism", "105B"])
+def test_an_emergency_is_found_long_after_the_call(line, who):
+    """In words that no list knows, with nobody answering for the call and two minutes after it."""
+    back, never = outage("429", 125), outage("429", ALWAYS)
+    line.sarvam = Sarvam(
+        {ODD: {"emergency"}}, *((back, never) if who == "Prism" else (never, back))
+    )
+    told_after = []
+
+    async def scenario():
+        await line.check(ODD)
+        line.dispatch(Event.HUNG_UP)
+        line.left = True
+        work = asyncio.create_task(line.finish())
+        while not line.alerts and not work.done():
+            await asyncio.sleep(1)
+        told_after.append(asyncio.get_running_loop().time())
+        await work
+
+    began = []
+
+    async def timed():
+        began.append(asyncio.get_running_loop().time())
+        await scenario()
+
+    run(timed())
+    assert [kind for _, kind, _ in line.alerts] == ["emergency"]
+    assert told_after[0] - began[0] < 140  # at once, not when the work is over
+    assert "recap" not in did(line)
+
+
+@pytest.mark.parametrize("second", [None, outage("429", ALWAYS)])
+def test_the_work_after_a_call_stays_within_livekits_five_minutes(line, second):
+    line.sarvam = Sarvam({}, outage("hangs", ALWAYS), second)
+
+    async def scenario():
+        await line.check(HARMLESS)
+        line.dispatch(Event.HUNG_UP)
+        line.left = True
+        began = asyncio.get_running_loop().time()
+        await line.finish()
+        return asyncio.get_running_loop().time() - began
+
+    seconds = run(scenario())
+    assert seconds < (200 if second is None else 280)  # a recap needs more room than none
+
+
+def test_105b_is_not_pressed_while_it_refuses(line):
+    line.sarvam = Sarvam({}, outage("429", ALWAYS), outage("429", ALWAYS))
+    run(talk(line, *[HARMLESS] * 10, pause=1))
+    after = [at for at in line.sarvam.asked_second if at > 20]
+    assert len([at for at in after if at < 80]) <= 12
 
 
 def test_one_that_nobody_could_read_pauses_our_calls(line):
+    """And the user hears that they talked, without a recap, so they ask them how it was."""
     line.sarvam = Sarvam({}, outage("429", ALWAYS), outage("429", ALWAYS))
     run(talk(line, HARMLESS))
     assert "may_have_stopped" in did(line)
     assert "fault" in did(line)
+    assert [kind for _, kind, _ in line.alerts] == ["chatted"]
+    recaps = [values["recap"] for name, _, values in line.saved if name == "finish_call"]
+    assert recaps[-1] == "failed"
 
 
 @pytest.mark.parametrize("what", ["a yes", "the practice person"])

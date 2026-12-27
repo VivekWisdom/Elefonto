@@ -406,8 +406,7 @@ def test_without_prism_a_stop_or_an_emergency_in_an_answer_still_counts(world, m
     )
     world["prism"], world["heard"] = None, STOP
     assert reply(world, link(world)).json()["stopped"] is True
-    # Words alone aren't sure, so our calls only pause.
-    assert world["steps"][0] == ("paused" if second == "down" else "stopped", 1)
+    assert world["steps"][0] == ("paused", 1)  # only Prism can make it final
     world["steps"].clear()
     world["heard"] = EMERGENCY
     assert reply(world, link(world)).json()["emergency"] is True

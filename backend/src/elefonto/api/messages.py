@@ -304,13 +304,13 @@ async def answer(request: Request, x_code: Annotated[str, Header()]) -> Understo
     if not written.text:
         raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
     language = incoming.language_of(written.text, found.message.language)  # they may switch
-    checked = await _safety(written.text, language, found.message.says)
+    checked, by_prism = await _safety(written.text, language, found.message.says)
     emergency, stopped = checked.emergency, checked.stop
     if emergency:
         # Before anything is saved, so that nothing can hold it up.
         about = notify.Note(notify.Kind.EMERGENCY, found.person, str(found.id), joinable=False)
         await notify.tell(found.user, about)
-    if stopped and checked.sure:
+    if stopped and by_prism:
         await store.stop_calls(found.person.id)
     elif stopped:  # so our calls pause until the user has asked them
         await store.may_have_stopped(found.person.id, datetime.now(UTC))
@@ -328,9 +328,10 @@ async def answer(request: Request, x_code: Annotated[str, Header()]) -> Understo
     return Understood(text=written.text, emergency=emergency, stopped=stopped)
 
 
-async def _safety(text: str, language: Language, asked: str) -> safety.Found:
-    """Whether they may need help, and whether they asked us to stop. Both can be true. If nobody
-    could read it and no word is alarming, nothing is passed on and they are asked to say it again."""
+async def _safety(text: str, language: Language, asked: str) -> tuple[safety.Found, bool]:
+    """Whether they may need help, and whether they asked us to stop. Both can be true. And whether
+    Prism read it, because only then is a stop final. If nobody could read it and no word is
+    alarming, nothing is passed on and they are asked to say it again."""
     answers = await prism.ask_safely(
         CHECK_SECONDS,
         voice.client(),
@@ -341,7 +342,7 @@ async def _safety(text: str, language: Language, asked: str) -> safety.Found:
         found = await safety.without_prism(voice.client(), text, asked, language)
         if not (found.read or found.stop or found.emergency):
             raise HTTPException(502, "It couldn't be checked")
-        return found
+        return found, False
     event = decisions.read(State.OPENING, answers, language, text)
     stops = decisions.asks_to_stop(State.OPENING, answers, language, text)
-    return safety.Found(stops, event is Event.EMERGENCY, sure=stops)
+    return safety.Found(stops, event is Event.EMERGENCY), True

@@ -38,9 +38,11 @@ _ANSWER = {
 
 
 class Found(NamedTuple):
+    """A stop in here only pauses our calls. Only Prism's reading makes one final: harmless lines that
+    fool 105B can fool the words too."""
+
     stop: bool
     emergency: bool
-    sure: bool = False  # of the stop: only then is it final. Otherwise it pauses our calls
     read: bool = True  # False when no model answered, and these are only words
 
 
@@ -84,11 +86,9 @@ async def second_reader(
 async def without_prism(
     sarvam: AsyncSarvamAI, said: str, asked: str, language: Language, seconds: float = SECONDS
 ) -> Found:
-    words = last_net.may_be_a_stop(said)
     if (found := await second_reader(sarvam, said, asked, language, seconds)) is not None:
-        stop, emergency = found
-        return Found(stop, emergency, sure=stop and words)
-    return Found(words, last_net.may_be_an_emergency(said), read=False)
+        return Found(*found)
+    return Found(last_net.may_be_a_stop(said), last_net.may_be_an_emergency(said), read=False)
 
 
 def leaves_doubt(found: Found, said: str) -> bool:
