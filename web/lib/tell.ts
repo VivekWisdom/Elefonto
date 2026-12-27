@@ -76,6 +76,11 @@ export function chosen(card: Card, person: Someone): Card {
   return { ...card, outcome: "card", person, draft, could_be: undefined, word: undefined };
 }
 
+/** Where "we talked" and "not today" are saved: the routes of the ordinary buttons. */
+export const SAVED_AT = { talked: "talked", not_today: "not-today" } as const;
+export const saveAt = (task: keyof typeof SAVED_AT, { id }: Someone) =>
+  `/api/people/${id}/${SAVED_AT[task]}`;
+
 /** Today's suggestion, as the cards know people. */
 export function asSomeone({ id, name, connection, cannot_ring }: Person): Someone {
   return { id, name, connected: connection === "on", cannot_ring: cannot_ring ?? undefined };

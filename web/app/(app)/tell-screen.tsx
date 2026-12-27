@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Chevron } from "@/components/chevron";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -13,7 +13,7 @@ import { ApiError, api, useLoad } from "@/lib/api";
 import { EMPTY } from "@/lib/calendar";
 import { goOnHere } from "@/lib/focus";
 import { type Person, relationName } from "@/lib/people";
-import { asSomeone, type Card, callPath, chosen, pathOf, type Someone } from "@/lib/tell";
+import { asSomeone, type Card, callPath, chosen, pathOf, saveAt, type Someone } from "@/lib/tell";
 import { dayAndMonth, ownZone } from "@/lib/times";
 import { back, danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { ReminderForm } from "./calendar/reminder-form";
@@ -30,6 +30,7 @@ type Props = {
 /**
  * The user says what to do, and sees what was understood. Looking and opening a page go straight
  * through. Whatever calls, saves or changes something waits for a press, and goes the ordinary way.
+ * Asked who is meant, the press on a name is that press.
  */
 export function TellScreen({ suggestion, onClose }: Props) {
   const words = useWords();
@@ -223,29 +224,10 @@ function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
   }
 
   if (card.outcome === "who") {
-    const { word, could_be = [] } = card;
-    return page(
-      <Heading>{word ? words.family.tellWho(word) : words.family.tellWhoElse}</Heading>,
-      <>
-        {could_be.map((one) => (
-          <button key={one.id} type="button" onClick={() => onWho(one)} className={secondary}>
-            <span>
-              {one.name}
-              {(one.is_practice || one.relation) && (
-                <span className="font-normal text-muted">
-                  {" · "}
-                  {one.is_practice ? words.people.practice : relationName(one.relation ?? "", words)}
-                </span>
-              )}
-            </span>
-          </button>
-        ))}
-        {!could_be.length && (
-          <Link href="/people" className={secondary}>
-            {words.nav.people}
-          </Link>
-        )}
-      </>,
+    return (
+      <Who card={card} onShow={onWho} onSaved={() => onClose(true)}>
+        {again}
+      </Who>
     );
   }
 
@@ -294,7 +276,7 @@ function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
         person &&
         page(
           <Heading>{words.today.didYouTalk(person.name)}</Heading>,
-          <Note path={`/api/people/${person.id}/talked`} onDone={() => onClose(true)}>
+          <Note path={saveAt("talked", person)} onDone={() => onClose(true)}>
             {words.today.weTalked}
           </Note>,
         )
@@ -304,7 +286,7 @@ function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
       if (!who) return null;
       return page(
         <Heading>{t.notToday(who.name)}</Heading>,
-        <Note path={`/api/people/${who.id}/not-today`} onDone={() => onClose(true)}>
+        <Note path={saveAt("not_today", who)} onDone={() => onClose(true)}>
           {words.today.notToday}
         </Note>,
       );
@@ -352,13 +334,12 @@ function CallThem({ person }: { person: Someone }) {
   );
 }
 
-/** One press that saves something, by the route of the ordinary button. */
-function Note({ path, onDone, children }: { path: string; onDone: () => void; children: string }) {
-  const words = useWords();
+/** Saves by the route of an ordinary button. */
+function useSave(onDone: () => void) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  async function save() {
+  async function save(path: string) {
     setBusy(true);
     setFailed(false);
     try {
@@ -369,18 +350,167 @@ function Note({ path, onDone, children }: { path: string; onDone: () => void; ch
       setBusy(false);
     }
   }
+  return { busy, failed, save };
+}
 
+function DidntSave() {
+  const words = useWords();
+  return (
+    <p role="alert" className="text-xl text-danger">
+      {words.didntSave}
+    </p>
+  );
+}
+
+/** One press that saves something. */
+function Note({ path, onDone, children }: { path: string; onDone: () => void; children: string }) {
+  const { busy, failed, save } = useSave(onDone);
   return (
     <>
-      {failed && (
-        <p role="alert" className="text-xl text-danger">
-          {words.didntSave}
-        </p>
-      )}
-      <button type="button" disabled={busy} onClick={save} className={primary}>
+      {failed && <DidntSave />}
+      <button type="button" disabled={busy} onClick={() => save(path)} className={primary}>
         {children}
       </button>
     </>
+  );
+}
+
+type WhoProps = {
+  card: Card;
+  onShow: (person: Someone) => void;
+  onSaved: () => void;
+  children: React.ReactNode;
+};
+
+/**
+ * Asks who is meant. The press is the user's own word, so it does the thing at once, without a second
+ * card. One person is asked about with the task in the question, and never looks certain.
+ */
+function Who({ card, onShow, onSaved, children }: WhoProps) {
+  const words = useWords();
+  const t = words.tell;
+  const router = useRouter();
+  const { busy, failed, save } = useSave(onSaved);
+  const [everyone, setEveryone] = useState(false);
+  const { task, word, could_be = [] } = card;
+
+  function pick(person: Someone) {
+    if (task === "call" && !person.cannot_ring) return router.push(callPath(person));
+    if (task === "open") return router.push(pathOf("person", person));
+    if (task === "talked" || task === "not_today") return void save(saveAt(task, person));
+    onShow(person); // the filled form, the last recap, or why there can be no call
+  }
+
+  const what = {
+    call: words.calendar.call,
+    remind: words.calendar.remind,
+    last_time: words.person.chats,
+    open: words.person.chats,
+    talked: words.calendar.talked,
+    not_today: words.today.notToday,
+    suggest: null,
+    help: null,
+  }[task ?? "help"];
+  const list = (people: Someone[]) =>
+    people.map((one) => (
+      <button
+        key={one.id}
+        type="button"
+        disabled={busy}
+        onClick={() => pick(one)}
+        className={secondary}
+      >
+        <span>
+          {one.name}
+          {(one.is_practice || one.relation) && (
+            <span className="font-normal text-muted">
+              {" · "}
+              {one.is_practice ? words.people.practice : relationName(one.relation ?? "", words)}
+            </span>
+          )}
+        </span>
+      </button>
+    ));
+  const which = word ? words.family.tellWho(word) : words.family.tellWhoElse;
+
+  function page(key: string, heading: string, buttons: React.ReactNode, about = what) {
+    return (
+      <Fragment key={key}>
+        <div className="flex flex-1 flex-col justify-center gap-4">
+          {about && <p className="text-xl font-semibold text-muted">{about}</p>}
+          <Heading>{heading}</Heading>
+        </div>
+        <div className="flex flex-col gap-3">
+          {failed && <DidntSave />}
+          {buttons}
+          {children}
+        </div>
+      </Fragment>
+    );
+  }
+
+  if (everyone) {
+    return page("everyone", words.family.tellWhoElse, <Everyone but={could_be} task={task}>{list}</Everyone>);
+  }
+  if (could_be.length !== 1) {
+    return page(
+      "some",
+      which,
+      could_be.length ? (
+        list(could_be)
+      ) : (
+        <Link href="/people" className={secondary}>
+          {words.nav.people}
+        </Link>
+      ),
+    );
+  }
+  const [one] = could_be;
+  const see = words.setupReady.see(one.name);
+  const [question, yes] = {
+    call: [t.call(one.name), t.yesCall],
+    talked: [words.today.didYouTalk(one.name), words.today.weTalked],
+    not_today: [t.notToday(one.name), words.today.notToday],
+    last_time: [which, see],
+    open: [which, see],
+    remind: [which, one.name],
+    suggest: [which, one.name],
+    help: [which, one.name],
+  }[task ?? "help"];
+  return page(
+    "one",
+    question,
+    <>
+      <button type="button" disabled={busy} onClick={() => pick(one)} className={primary}>
+        {yes}
+      </button>
+      <button type="button" disabled={busy} onClick={() => setEveryone(true)} className={secondary}>
+        {words.personForm.someoneElse}
+      </button>
+    </>,
+    task === "remind" ? what : null,
+  );
+}
+
+type EveryoneProps = {
+  but: Someone[];
+  task: Card["task"];
+  children: (people: Someone[]) => React.ReactNode;
+};
+
+/** The user's other people, to choose from. */
+function Everyone({ but, task, children }: EveryoneProps) {
+  const { data, failed, reload } = useLoad<Person[]>("/api/people");
+  if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
+  const others = data.filter(
+    (one) => !but.some(({ id }) => id === one.id) && !(task === "remind" && one.stopped),
+  );
+  return children(
+    others.map((one) => ({
+      ...asSomeone(one),
+      relation: one.relation ?? undefined,
+      is_practice: one.is_practice,
+    })),
   );
 }
 

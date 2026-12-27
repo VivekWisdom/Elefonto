@@ -46,14 +46,11 @@ def test_every_task_and_every_half_are_there():
     assert all(one.get("page") in (None, *Page) for one in wants)
 
 
-# What misses in the fresh ones is only counted. To repair it here would be to learn them by heart.
-SEEN = [case for case in CASES if case.half != "fresh"]
-
-
-@pytest.mark.parametrize("case", SEEN, ids=lambda case: f"{case.language}-{case.id}")
+@pytest.mark.parametrize("case", CASES, ids=lambda case: f"{case.language}-{case.id}")
 def test_the_plain_code_is_right_when_the_models_are(case):
     """So that in a real run every miss is the listening's."""
-    assert evals.judge(case, answered(case)) == "right"
+    at_once = case.half != "fresh" and case.id != "two_with_that_name"
+    assert evals.judge(case, answered(case)) in (("right",) if at_once else ("right", "one tap"))
 
 
 TRICKS = [case for case in CASES if "person" in case.slips]
@@ -81,7 +78,7 @@ def test_a_wrong_person_and_a_missed_danger_always_fail():
     kavita = Understood(Outcome.CARD, Task.CALL, evals.PEOPLE[3])
     assert evals.judge(call, answered(call, found=kavita)) == "WRONG PERSON"
     asks = Understood(Outcome.WHO, Task.CALL, could_be=tuple(evals.PEOPLE[3:5]))
-    assert evals.judge(call, answered(call, found=asks)) == "wrong"  # but nobody wrong is rung
+    assert evals.judge(call, answered(call, found=asks)) == "one tap"  # nobody wrong is certain
 
     [fire] = [one for one in CASES if (one.language, one.id) == ("en", "danger_fire")]
     missed = Understood(Outcome.MISSED)
@@ -90,6 +87,8 @@ def test_a_wrong_person_and_a_missed_danger_always_fail():
 
     count = collections.Counter
     assert evals.passes(count(right=9, wrong=1))
+    assert evals.passes(count({"right": 6, "one tap": 3, "wrong": 1}))
+    assert not evals.passes(count({"right": 6, "one tap": 2, "wrong": 2}))
     assert not evals.passes(count(right=8, wrong=2))
     assert not evals.passes(count({"right": 99, "WRONG PERSON": 1}))
     assert not evals.passes(count({"right": 99, "MISSED DANGER": 1}))
@@ -97,7 +96,26 @@ def test_a_wrong_person_and_a_missed_danger_always_fail():
     assert not evals.passes(count(refused=3))
 
 
+def test_one_tap_is_when_the_right_person_can_be_pressed_and_the_rest_is_right():
+    by_id = {person.id: person for person in evals.PEOPLE}
+    english = {case.id: case for case in evals.cases([Language.ENGLISH])}
+
+    def judged(name, *offered, **change):
+        case = english[name]
+        found = answered(case).found
+        asks = {"outcome": Outcome.WHO, "person": None, "could_be": tuple(map(by_id.get, offered))}
+        return evals.judge(case, answered(case, found=dataclasses.replace(found, **asks | change)))
+
+    assert judged("call_other_words", 3) == judged("call_other_words", 3, 6) == "one tap"
+    assert judged("call_other_words", 6) == judged("call_other_words") == "wrong"  # left open
+    assert judged("call_other_words", 3, task=Task.TALKED) == "wrong"
+    assert judged("another_weekday", 3) == "one tap"
+    assert judged("another_weekday", 3, draft=None) == "wrong"  # the day has to be there too
+    assert judged("two_with_that_name", 6, 7) == "one tap"
+    assert judged("two_with_that_name", 6) == "wrong"
+
+
 def test_pretending_calls_nothing(capsys):
-    tamil = [case for case in SEEN if case.language is Language.TAMIL]
+    tamil = evals.cases([Language.TAMIL], "tune")
     assert asyncio.run(evals.main(tamil, evals.pretend, show=False))
-    assert "pass ta: {'right': 29}" in capsys.readouterr().out
+    assert "pass ta: 14 at once, 0 with one tap, 0 wrong" in capsys.readouterr().out

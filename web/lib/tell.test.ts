@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { type Card, callPath, chosen, OUTCOMES, PAGES, pathOf, TASKS } from "./tell.ts";
+import { type Card, callPath, chosen, OUTCOMES, PAGES, pathOf, saveAt, TASKS } from "./tell.ts";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const core = read("../backend/src/elefonto/core/tell.py");
@@ -47,13 +47,24 @@ test("whom the user chooses goes on the card and in the form", () => {
 
 test("only a press saves, and only by the ordinary routes", () => {
   const posts = [...screen.matchAll(/api(?:<\w+>)?\((\w+), \{ method: "(\w+)"/g)];
-  assert.equal(posts.length, 2); // the recording, and `Note`
-  assert.match(screen, /onClick=\{save\}/);
-  const saved = [...screen.matchAll(/<Note path=\{`([^`]*)`\}/g)].map((found) => found[1]);
-  assert.deepEqual(saved, [
-    "/api/people/${person.id}/talked",
-    "/api/people/${who.id}/not-today",
-  ]);
+  assert.equal(posts.length, 2); // the recording, and `useSave`
+  const saves = [...screen.matchAll(/save\((?!path: )/g)];
+  assert.equal(saves.length, 2); // `Note`, and a name when it asks who
+  assert.match(screen, /onClick=\{\(\) => save\(path\)\}/);
+  const picks = [...screen.matchAll(/(\S+ \S+ \S+) pick\(one\)/g)];
+  assert.equal(picks.length, 2);
+  assert.equal([...screen.matchAll(/onClick=\{\(\) => pick\(one\)\}/g)].length, 2);
+  assert.equal(saveAt("talked", { id: 3, name: "Nani" }), "/api/people/3/talked");
+  assert.equal(saveAt("not_today", { id: 3, name: "Nani" }), "/api/people/3/not-today");
+});
+
+test("asked who, a press does it at once, and one person is still a question", () => {
+  const who = screen.slice(screen.indexOf("function Who("), screen.indexOf("function Everyone("));
+  assert.match(who, /task === "call" && !person\.cannot_ring\) return router\.push\(callPath\(person\)\)/);
+  assert.match(who, /return void save\(saveAt\(task, person\)\)/);
+  assert.match(who, /call: \[t\.call\(one\.name\), t\.yesCall\]/);
+  assert.match(who, /words\.personForm\.someoneElse/);
+  assert.ok(!who.includes("useEffect")); // nothing without a press
 });
 
 test("danger is looked at before any card, and 112 stays when nobody could check", () => {
