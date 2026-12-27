@@ -13,12 +13,12 @@ import { CircleForm } from "./circle-form";
 import { CirclePlan } from "./circle-plan";
 
 /** Who shares the calls out, and their week. The app contacts nobody in it. */
-export function WeekScreen() {
+export function WeekScreen({ open }: { open: number | "new" | null }) {
   const words = useWords();
   const t = words.family;
   const { data: circles, failed, reload } = useLoad<Circle[]>("/api/circles");
   const { data: people, failed: noPeople, reload: again } = useLoad<Person[]>("/api/people");
-  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const [editing, setEditing] = useState<number | "new" | null>(open === "new" ? open : null);
 
   if (!circles || !people) {
     const error = failed ?? noPeople;
@@ -38,6 +38,9 @@ export function WeekScreen() {
     (one) => one.is_adult && !one.is_practice && !one.stopped && !one.may_have_stopped && one.consent_at,
   );
   const edited = circles.find((one) => one.id === editing);
+  const editor = edited || editing === "new" || !circles.length;
+  const only = circles.filter((one) => one.id === open);
+  const shown = only.length ? only : circles;
 
   function done() {
     setEditing(null);
@@ -47,14 +50,13 @@ export function WeekScreen() {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <Link href="/calendar" className={`${quiet} flex items-center self-start`}>
-          {words.nav.calendar}
+        <Link href="/people" className={`${quiet} flex items-center self-start`}>
+          {words.backToPeople}
         </Link>
-        <h1 className={title}>{t.weekTitle}</h1>
-        <p className="text-xl text-muted">{t.weekAbout}</p>
-        <p className={hint}>{t.whoCounts}</p>
+        <h1 className={title}>{editor && !edited ? t.newCircle : t.weekTitle}</h1>
+        {editor && <p className={hint}>{t.whoCounts}</p>}
       </header>
-      {edited || editing === "new" || !circles.length ? (
+      {editor ? (
         <CircleForm
           key={editing}
           circle={edited}
@@ -64,7 +66,7 @@ export function WeekScreen() {
         />
       ) : (
         <>
-          {circles.map((circle) => (
+          {shown.map((circle) => (
             <CirclePlan
               key={circle.id}
               circle={circle}
@@ -72,9 +74,11 @@ export function WeekScreen() {
               onEdit={() => setEditing(circle.id)}
             />
           ))}
-          <button type="button" className={secondary} onClick={() => setEditing("new")}>
-            {t.newCircle}
-          </button>
+          {!only.length && (
+            <button type="button" className={secondary} onClick={() => setEditing("new")}>
+              {t.newCircle}
+            </button>
+          )}
         </>
       )}
     </>

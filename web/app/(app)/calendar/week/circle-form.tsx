@@ -2,6 +2,8 @@
 
 import { type FormEvent, useState } from "react";
 import { Confirm } from "@/components/confirm";
+import { Fold } from "@/components/fold";
+import { Foot } from "@/components/foot";
 import { useWords } from "@/components/screens";
 import { UsualTimes } from "@/components/times-editor";
 import { api, limitReached } from "@/lib/api";
@@ -107,7 +109,6 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
             onChange={(event) => setName(event.target.value)}
             className={field}
           />
-          <span className={hint}>{t.onlyYou}</span>
         </label>
 
         {kind !== "family" && (
@@ -150,61 +151,62 @@ export function CircleForm({ circle, people, onDone, onCancel }: Props) {
           </section>
         )}
 
-        <section className="flex flex-col gap-3">
-          <h2 className={heading}>{t.mine}</h2>
-          <UsualTimes anyHour value={free} onChange={setFree} />
-          <p className={hint}>{t.noTimes}</p>
-        </section>
-
-        <section className="flex flex-col gap-4">
-          <h2 className={heading}>{t.callers}</h2>
-          <p className={hint}>{t.callersHint}</p>
-          {callers.map((one, at) => (
-            <div key={at} className={`${card} flex flex-col gap-4`}>
-              <label className="flex flex-col gap-2">
-                <span className={label}>{t.caller}</span>
-                <input
-                  required
-                  maxLength={40}
-                  autoComplete="off"
-                  value={one.name}
-                  onChange={(event) => change(at, { ...one, name: event.target.value })}
-                  className={field}
-                />
-              </label>
-              <Zone value={one.timezone} onChange={(timezone) => change(at, { ...one, timezone })} />
-              <div className="flex flex-col gap-3">
-                <p className={label}>{t.theirs}</p>
-                <UsualTimes
-                  anyHour
-                  value={one.free}
-                  onChange={(times) => change(at, { ...one, free: times })}
-                />
+        <div>
+          <Fold title={t.mine}>
+            <UsualTimes anyHour value={free} onChange={setFree} />
+            <p className={hint}>{t.noTimes}</p>
+          </Fold>
+          <Fold title={t.callers}>
+            <p className={hint}>{t.callersHint}</p>
+            {callers.map((one, at) => (
+              <div key={at} className={`${card} flex flex-col gap-4`}>
+                <label className="flex flex-col gap-2">
+                  <span className={label}>{t.caller}</span>
+                  <input
+                    required
+                    maxLength={40}
+                    autoComplete="off"
+                    value={one.name}
+                    onChange={(event) => change(at, { ...one, name: event.target.value })}
+                    className={field}
+                  />
+                </label>
+                <Zone value={one.timezone} onChange={(timezone) => change(at, { ...one, timezone })} />
+                <div className="flex flex-col gap-3">
+                  <p className={label}>{t.theirs}</p>
+                  <UsualTimes
+                    anyHour
+                    value={one.free}
+                    onChange={(times) => change(at, { ...one, free: times })}
+                  />
+                </div>
+                <button type="button" className={quiet} onClick={() => change(at)}>
+                  {t.removeCaller}
+                </button>
               </div>
-              <button type="button" className={quiet} onClick={() => change(at)}>
-                {t.removeCaller}
+            ))}
+            {callers.length < MOST_CALLERS && (
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => setCallers([...callers, { name: "", timezone: ownZone(), free: [] }])}
+              >
+                {t.addCaller}
               </button>
-            </div>
-          ))}
-          {callers.length < MOST_CALLERS && (
-            <button
-              type="button"
-              className={secondary}
-              onClick={() => setCallers([...callers, { name: "", timezone: ownZone(), free: [] }])}
-            >
-              {t.addCaller}
-            </button>
-          )}
-        </section>
+            )}
+          </Fold>
+        </div>
 
         {error && (
           <p role="alert" className="text-xl text-danger">
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy} className={primary}>
-          {words.save}
-        </button>
+        <Foot aboveTabs>
+          <button type="submit" disabled={busy} className={primary}>
+            {words.save}
+          </button>
+        </Foot>
         {onCancel && (
           <button type="button" disabled={busy} className={quiet} onClick={onCancel}>
             {words.cancel}

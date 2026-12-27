@@ -94,3 +94,19 @@ test("a club can't get an eleventh time", async () => {
     assert.equal(/\[&>button\]:hidden/.test(String(box?.props.className)), buttons === 0);
   }
 });
+
+test("a plan shows the one button that matters, and the rest after a press", async () => {
+  answering({ in_use: plan, draft: null, can_say: false });
+  const page = await week();
+  const buttons = () => page.all("button").map(({ text }) => text);
+  assert.deepEqual(buttons(), [en.askFirst.copyMessage, en.family.change]);
+  await page.press(en.family.change);
+  for (const one of [en.family.makePlan, en.family.editCircle]) assert.ok(buttons().includes(one));
+});
+
+test("without a plan, a group can be planned or changed", async () => {
+  answering({ in_use: null, draft: null, can_say: false });
+  const page = await week();
+  const buttons = page.all("button").map(({ text }) => text);
+  assert.deepEqual(buttons, [en.family.makePlan, en.family.editCircle]);
+});

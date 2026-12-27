@@ -37,6 +37,14 @@ body {
   font-family: var(--font-mukta), var(--font-scripts), sans-serif;
 }
 
+/* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */
+html:has([data-foot]) {
+  scroll-padding-bottom: 6.5rem;
+}
+html:has([data-foot="tabs"]) {
+  scroll-padding-bottom: 10.5rem;
+}
+
 @layer base {
   h1,
   h2,
