@@ -39,7 +39,7 @@ Pick the strongest and drop the rest. One good moment is better than an elephant
 
 ## Rules that still hold
 
-- Every claim must match the code, as `CLAUDE.md` says. Don't add claims, numbers or quotes. Keep the facts in `words.ts`, including "What doesn't work yet".
+- Every claim must match the code, as `CLAUDE.md` says. Don't add claims, numbers or quotes. Keep the facts in `words.ts`. The full list of what does not work yet is in the README.
 - Never show the elephant on a call after the AI has left it, and never let it pass for a person.
 - The product name comes from `app.config.json`. A test checks this.
 - Everything must work with less motion, with a keyboard, on a 390 pixel phone and on a wide screen.

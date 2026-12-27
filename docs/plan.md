@@ -1,6 +1,6 @@
 # Plan
 
-Status: M0 to M5, M7 to M12, M16 to M19 and M21 to M23 are online at https://www.elefonto.com, 26 December 2026. M6, M13 to M15, M20 and M24 to M27 are planned for after the hackathon. The order is under "Order". Docs checked the same day.
+Status, 27 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. What was built on 27 December (the rest of M27, M31 and M32) is not online yet. M34 to M38 are planned. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
 
 ## Transport
 
@@ -172,8 +172,8 @@ The brief ruled out login. The user has since asked for it, so that people can c
 - **If that device already has a different trial space,** the saved one opens and the trial one expires as usual. Telling them first isn't built.
 - **The database stays closed to browsers.** The API checks the sign-in, then sets the same httpOnly cookie as today.
 - **Daily limits stay.** The code now treats any space without an end date as the owner's, with no limits. "Owner" must become its own field before any space is kept.
-- **Only the sign-in ID goes in our tables,** not the email address. Supabase Auth holds that. Since 26 December the first name goes there too, if they still have the made-up one. The user asked for it.
-- **Deleting everything** also deletes the sign-in account and the voice at Sarvam. Deleting a kept space that nobody has used for 90 days was proposed, and isn't built.
+- **Name and email are kept in our tables too,** until they delete everything (built on 27 December, not online yet). The owner uses the email to name accounts for the phone line. The first name replaces the made-up one, never a name they typed.
+- **Deleting everything** also deletes the sign-in account and the voice at Sarvam. A kept space stays until its user deletes it, decided on 27 December. Visitors' spaces end after three days.
 
 **Scoped again on 25 December.** Google only, through Supabase Auth. Vercel hosts it, and its own "Sign in with Vercel" is only for people with Vercel accounts. Email codes wait, because they need a mail provider.
 
@@ -202,7 +202,7 @@ Asked for: English, two more Indian languages and Spanish, on top of Hindi.
 
 - **Two settings:** the user's language for the screens, and each person's language for the call. They can differ.
 - **Bengali is the regional language,** chosen by the user, who understands some of it. The AI keeps the same voice speaker in Hindi, English and Bengali. Kannada was dropped because nobody could check it.
-- **Every fixed line needs a check by a fluent speaker.** Bengali has none yet, so an independent back-translation stands in, and the app says Bengali is new: the AI disclosure, consent, stop, the 112 line and the goodbye. A model never translates these during a call.
+- **Every fixed line needs a check by a fluent speaker.** Done, says the user on 27 December, except for texts added since. It covers the AI disclosure, consent, stop, the 112 line and the goodbye. A model never translates these during a call.
 - **Prism is tested in each language** before that language is switched on. A missed "stop calling me" or emergency blocks it.
 - English comes first. Judges who don't speak Hindi can then try a call.
 
@@ -224,7 +224,7 @@ Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Odia, for call
 
 - **The AI's voice changes.** The speaker used now exists only in Hindi, English and Bengali. The user should listen to the others.
 - **Odia** is `od-IN` in most Sarvam APIs and `or-IN` in live listening.
-- **Marked as new** until a fluent speaker has checked them. Done, says the user on 27 December. The mark is still shown.
+- **Marked as new** until a fluent speaker has checked them. Done, says the user on 27 December, except for texts added since.
 - **Stay in English:** the landing and privacy pages.
 - **Not included:** Spanish, and the 12 languages Bulbul can't speak.
 
@@ -478,17 +478,17 @@ After a real talk, one press makes it weekly, at a time that suits them, with a 
 
 A simple page the other person can keep. One large button opens WhatsApp with a short message in their language and the app's link. They choose who gets it and press send. No login, nothing stored, and no names in the web address.
 
-## M26: a memory card (built with M27, not online)
+## M26: a memory card (built with M27, online)
 
 One line the user picks becomes an image for the phone's share menu, with a preview first. It reminds the user to share only what the other person would be happy with.
 
-## M27: family together: messages in your voice, circles, the week plan (first version online, second not yet)
+## M27: family together: messages in your voice, circles, the week plan (week plan online, the rest built)
 
-**Built on 26 December. The first version of the week plan is online, the second is not yet.**
+**Both versions of the week plan are online.** Built on 27 December and not online yet: the club, the question "a man or a woman?" for messages in the user's own voice, and questions made from recaps. Messages and those questions are switched off.
 - **Messages** work as below, off until `OWN_VOICE_MESSAGES=1`. They arrive by a link, not yet in the phone app, and go to one person, not to a circle. No sound is kept: it is made again each time, at most 5 times for each message.
 - **Family and Friends** with the plan in plain code, under Calendar. The People tab keeps its name.
 - **The whole plan in the calendar** (second version). "Use this plan" makes reminders of the user's own calls, as before, and shows the others' calls on their day in a lighter style.
-- **The agent has a new job** (second version). It was first made to improve our plan. It works, but a search on our own computer found no better plan than ours for 3 of 4 families, and in the fourth the agent only matched it. Now it does what code can't: it understands a change in the user's own words, such as "Kavya is travelling till Thursday". Code still makes every plan. It stays off (`PLAN_AGENT_ID` isn't set) until the new version is at Sarvam and has been tried.
+- **The agent has a new job** (second version). It was first made to improve our plan. It works, but a search on our own computer found no better plan than ours for 3 of 4 families, and in the fourth the agent only matched it. Now it does what code can't: it understands a change in the user's own words, such as "Kavya is travelling till Thursday". Code still makes every plan. It is on since 27 December, tried once with a made-up family.
   - Known from the first version: a turn takes about 6 s and costs about ₹0.20. Sarvam answers a tool result with a stream, and adds about 9,000 tokens of its own to every step.
   - Sarvam attaches Web Search and four file skills to a new agent, whatever its settings say. `scripts/plan_agent.py make` takes them away and deploys nothing while one is left. The settings also refuse every tool but ours.
   - The first test of the new job (27 December, 34 sentences) gave no change at all: 31 questions and 3 times no answer. Nothing unsafe came back. Since then every field of its answer has a value, "none" in place of null, it says first what it understood, and the instructions have examples. Then `scripts/plan_agent.py compare` tried the same 34 sentences three ways: with a little thinking first 34 were right (7.5 s in the middle, 14.4 s at most), without thinking 19, and without `try_changes` or thinking 27, with days and people it had guessed. So it thinks first. These sentences were used to fix it, so only the other 31 say how good it is: 29 were right (8.1 s in the middle), all 27 everyday ones among them. In one with three wishes it mixed up who takes over from whom, and one got no answer within 25 s, which changes nothing. Code now refuses calls that would go to someone who has no time then.
@@ -614,7 +614,7 @@ Asked for on 26 December. Step 2 is built in M32, switched off.
 
 Sources: Sarvam on [pricing](https://docs.sarvam.ai/voice-agents/pricing.md), [incoming calls](https://docs.sarvam.ai/voice-agents/deploy/inbounds.md) and [start-of-call lookups](https://docs.sarvam.ai/voice-agents/build/on-start-on-end-hooks.md), [Jio on forwarding](https://www.jio.com/help/faq/mobile/services/hd-voice/what-is-call-forwarding-service), [Plivo on calls](https://www.plivo.com/docs/voice/api/calls.md), [Android on screening calls](https://developer.android.com/develop/connectivity/telecom/dialer-app/screen-calls).
 
-## M29: the important thing first (merged into M31; built, not online)
+## M29: the important thing first (merged into M31; online)
 
 Asked for on 26 December. Built for all six screens. The film shows them since 27 December.
 
@@ -646,9 +646,9 @@ Asked for on 26 December. Built for all six screens. The film shows them since 2
 
 **When:** with step 1 of M31, because the Android app will show the same screens.
 
-## M30: someone needs help, first (steps 1 and 2 built, not online)
+## M30: someone needs help, first (steps 1 and 2 online)
 
-Asked for on 26 December, to come before other work. Steps 1 and 2 are built and not online. Step 3 comes with M31.
+Asked for on 26 December, to come before other work. Steps 1 and 2 are online. Step 3 came with M31.
 
 **As built.** During a phone call the agent says "call 112" and then calls `POST /api/line/help`, which alerts once for each call. The check after the call sends the alert only if none reached the user. The agent at Sarvam still has to be given this tool: `voice-agents/README.md` has the steps. The notification opens `/help`. On a link call the AI says the 112 line to its end and leaves, and the line stays open for 5 minutes. Only then does the button appear. If they have gone, or rang from an ordinary phone, the screen says to ring them, that a busy line may mean they are talking to 112, and when to call 112 oneself. It never rings anyone by itself, not even their app: that would get in the way of their own call to 112.
 
@@ -674,9 +674,9 @@ Asked for on 26 December, to come before other work. Steps 1 and 2 are built and
 
 **To test:** whether the agent calls the address every time, in several languages, and how long it takes. A few text chats at Sarvam. **Watch out:** handing the call over to the user's phone is possible at Sarvam, but their phone forwards calls to the AI when busy, so the call could come straight back.
 
-## M31: one app, both ways (planned; the Android app's part is built, not online)
+## M31: one app, both ways (online; the Android app 0.3.0 can be installed, the iPhone app isn't built)
 
-Asked for on 26 December. In `mobile/`: the website's screens inside the app, sign-in through the phone's browser, rings from another account and for help, and the contact picker. None of it has run on a phone, and it needs the server's part. It replaces today's split, where one person rings from the website and the other is only rung.
+Asked for on 26 December. In `mobile/`: the website's screens inside the app, sign-in through the phone's browser, rings from another account and for help, and the contact picker. The user tried it on an Android phone on 26 and 27 December. It replaces the split in which one person rings from the website and the other is only rung.
 
 **The idea.** Everyone has the same app and their own account. Anyone can ring anyone they are connected with. The website and the Android app show the same screens. The link is a way back for someone who doesn't want an account or to share a number.
 
@@ -688,7 +688,7 @@ Asked for on 26 December. In `mobile/`: the website's screens inside the app, si
 
 The AI opening the call in the user's cloned voice stays, for relatives who have no account.
 
-**Built, not online (26 December), on the server and the website:** steps 1 to 5: sign-in for the app, own hours, connecting two accounts, ringing each other, the AI's message when nobody answers, and the user's own phones ringing for a call or for help. Accounts are for people of 18 or over. The iPhone app isn't built.
+**Online since 26 December, on the server and the website:** steps 1 to 5: sign-in for the app, own hours, connecting two accounts, ringing each other, the AI's message when nobody answers, and the user's own phones ringing for a call or for help. Accounts are for people of 18 or over. The iPhone app isn't built.
 
 **In this order, each useful alone**
 
@@ -701,13 +701,13 @@ The AI opening the call in the user's cloned voice stays, for relatives who have
 
 **Rules that stay:** consent before any ring, "stop calling me" for good, the spoken AI disclosure whenever the AI speaks, no mood or chat for anyone under 18, a cloned voice only of oneself. **New tests:** nobody sees the other's notes, an ended connection ends both ways, quiet hours hold on the server, an invite works once.
 
-**Changes a rule in `CLAUDE.md`** (9 AM to 8 PM). It stays as it is until step 2 is built, and the landing and privacy pages then need the same change.
+**Changes a rule in `CLAUDE.md`** (9 AM to 8 PM). Done with step 2.
 
 **To decide:** from what age someone may have their own account. Suggested: 18 for now. Younger people are still reached as today.
 
-## M32: a phone number for everyone (built, switched off, not online)
+## M32: a phone number for everyone (built, switched off)
 
-**Built on 26 December, on our server and the screens.** The agent at Sarvam doesn't have it, and no call was made. All of it is off without its own settings. Setup: [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
+**Built on 26 December, on our server and the screens.** The agent at Sarvam doesn't have it, and no call was made. All of it is off without its own settings. **Added on 27 December, not online yet:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
 
 - One shared number, "Only my people" (M28, step 2) and the AI ringing an ordinary phone on a press (M14, route B).
 - Not built: a number for each user, M28's steps 3 and 4, and forwarding a call to the user.
@@ -732,9 +732,9 @@ Calls cost ₹3.50 for each started minute and ₹0.20 for each 30 seconds on Sa
 
 **Needs:** a yes to the cost, and Sarvam's answer. It doesn't depend on M31.
 
-## M33: trust and quality (built, not online)
+## M33: trust and quality (online)
 
-New on 26 December. It gathers what no other milestone covers. Built on 26 December: steps 1, 2 and 4, the second try and the test sets of step 3, and the script of step 7. **Not done:** no recap was scored, so "95% clean" is not shown, and the prompts are unchanged. Steps 5 and 6 need people: `docs/checks-with-people.md` is the list to follow.
+New on 26 December. It gathers what no other milestone covers. Built on 26 December: steps 1, 2 and 4, the second try and the test sets of step 3, and the script of step 7. **Scored on 27 December** in the eight newest languages: 69 of 72 clean (88 to 99%), nothing private let through. So 95% is possible but not shown, and the prompts are unchanged. Spoken numbers were right in 55 of 55. With made-up noise 19 of 19 calls passed. Steps 5 and 6 need people: `docs/checks-with-people.md` is the list to follow.
 
 **What the numbers say.** Counted on 26 December, without samples and without reading anything said. The live data is small and mostly our own tests, so it shows a direction, not a result. The ranges are 95% intervals.
 
@@ -761,6 +761,217 @@ So understanding a reply is good, and the recap is the weakest part we measure. 
 
 **Costs Sarvam credits:** steps 3, 6 and 7. Ask before each.
 
+## M34: the landing page in the user's language (planned)
+
+Asked for on 27 December. Someone who doesn't read English should be able to decide whether to try the app.
+
+**What is there.** The language list already stands under "Try it" on the landing page, but it changes only the screens that come after. The page itself is always English: its texts are in `components/landing/words.ts` and in the sections beside it, outside `Screens`.
+
+**What the user sees**
+
+1. A language button at the top of the page, with each language in its own script. The same 11 as the app.
+2. The whole page changes at once: headings, the story, the promises, the limits and the buttons.
+3. The choice is remembered, and setup and the app open in it.
+4. A small banner offers the language that probably suits them. See below.
+
+### The language banner
+
+Asked for on 27 December. On the first visit, a slim banner under the header asks in the suggested language, with English below it: "தமிழில் பார்க்கவா? See this page in Tamil?" Two buttons: **Switch** and **Stay in English**.
+
+**How it picks one language to offer**
+
+1. A language chosen here before: no banner.
+2. The browser's own language, if it is one of the 11 and not English. The user set that themselves, so it is the better sign.
+3. Otherwise the state that the IP address points to:
+
+| State | Offers |
+|---|---|
+| Tamil Nadu, Puducherry | Tamil |
+| Karnataka | Kannada |
+| Kerala | Malayalam |
+| Andhra Pradesh, Telangana | Telugu |
+| Maharashtra | Marathi |
+| Gujarat | Gujarati |
+| Punjab | Punjabi |
+| Odisha | Odia |
+| West Bengal, Tripura | Bengali |
+| Uttar Pradesh, Bihar, Madhya Pradesh, Rajasthan, Haryana, Delhi, Uttarakhand, Himachal Pradesh, Jharkhand, Chhattisgarh | Hindi |
+| Anywhere else, or unknown | No banner. The language button is still at the top |
+
+**Location is only a guess.** Many people in Bengaluru don't read Kannada, and a phone network or a VPN can point to another state. So the banner also has "Other languages", which opens the full list.
+
+**How it is built.** Vercel adds the country and the region to each request (`x-vercel-ip-country`, `x-vercel-ip-country-region`). **Test** which codes it sends for Indian states, and how often they are right on Jio and Airtel. The page stays static: a tiny endpoint answers only with a language code, never a place, and the banner appears after the page. If the answer is slow or missing, there is no banner.
+
+**Work, in this order**
+
+1. Move every text on the page into one place, with the same shape for each language. A test fails when one is missing.
+2. Hindi and Bengali first, then the other eight. Written by hand, whole sentences, no words that show the user's gender.
+3. Titles in each script at 360 px and on a wide screen. "Call the ones you miss." is set very large, and Tamil and Malayalam words are long.
+4. The title and description in the page's head, and `lang` on the page.
+5. The banner, once at least two languages are ready. It offers only a language that is finished.
+
+**Rules, each with a test**
+
+- A promise or a limit says the same in every language. "What doesn't work yet" is never left out.
+- The page stays static and fast. Only the chosen language is loaded.
+- The page never switches by itself. After either button the banner doesn't come back in that browser.
+- The banner covers nothing, moves nothing under a finger, and can be closed with a keyboard.
+- Neither the IP address nor the place is saved or logged for this. `/privacy` says that the state is used once, to suggest a language.
+- It works with a keyboard, a screen reader and less motion.
+- A new language is marked as new until a fluent speaker has read it.
+
+**Stays in English at first:** the terms, the privacy page and the names of Sarvam's products. The page says so beside those links.
+
+**To change with it:** `CLAUDE.md` says that everything outside `Screens` is English, "as on the landing page". M8 and M10 say the same.
+
+**To decide:** one address for all languages (simpler, recommended first), or one each, such as `/hi`, so that a shared link opens in the right language.
+
+**Done when** all 11 are complete, each was looked at on a phone and a wide screen, and a fluent speaker has read the promises and limits.
+
+## M35: a guide, and a tour with the elephant (planned)
+
+Asked for on 27 December: a guide page, and an interactive guide in which the elephant goes around and shows how the app works.
+
+**What is there.** `/how-it-works` shows the landing page again. It sells the app, but doesn't explain how to do anything. The elephant already has its poses (`lib/logo-motion.ts`, `components/logo/logo-mark.tsx`), waves on Today and speaks in a bubble on the landing page. The sample chats and the practice call give a tour something safe to show.
+
+### Part 1: the guide page
+
+At `/guide`, linked from the landing page and Settings. One short section for each question, with a picture of the real screen and a button that opens it:
+
+1. Add someone, and ask if they agree to calls
+2. Call them, and what they hear
+3. When you can't talk: the chat and the recap
+4. Reminders, by voice too
+5. Private things, "stop calling me", and what is kept
+6. If someone needs help
+7. Your voice, and deleting it
+8. What doesn't work yet
+
+It works without a space and without a microphone. It is in the languages of the app.
+
+### Part 2: the tour
+
+1. After setup the elephant asks once: "Shall I show you around?" **Yes** or **Not now**. It can be started again from Settings and the guide.
+2. It walks from place to place on the real screens. The thing it means is lit up, the rest is dimmed, and a bubble says one or two short sentences.
+3. Six stops: who to call today, the Call button, a sample recap, the calendar and its microphone, a person's page with their consent and good times, and Settings.
+4. It ends with a practice call: "Now you try." In that call the user plays both sides, so nobody is rung.
+5. **Next**, **Back** and **Skip** are always there. It remembers where it was.
+
+**Rules, each with a test**
+
+- The tour changes nothing. It calls nobody, saves nothing about people and never presses a button for the user.
+- It never starts by itself during a call, a ring or an emergency, and it goes away at once if one begins.
+- The elephant is the AI. It never stands in for a person.
+- With less motion it appears at each stop and doesn't walk. Everything works with a keyboard and a screen reader, and the focus returns to where it was.
+- If a stop isn't on the screen, it is left out. The tour never points at nothing.
+- No new dependency.
+
+**Work, in this order:** the guide page; the tour with the elephant standing still at each stop; then the walking. The first two are useful alone.
+
+**Later:** the elephant reads the bubbles aloud, short tips on the first visit to a page, and a tour for the person who is called.
+
+**To decide:** the texts, how lively the elephant is, and whether the tour is offered to visitors with the sample space too (recommended: judges see it).
+
+**Done when** someone who has never seen the app adds a person and makes a practice call after the tour, without help. Watch at least three people.
+
+## M36: tell the elephant what to do (planned, explored on 27 December)
+
+Asked for on 27 December: a voice helper on the home screen that does things in the app. "Call Mammi" calls her, "put it in my calendar" does that.
+
+**This is not the companion.** `CLAUDE.md` keeps the AI on calls as company, "not an assistant", and that stays. This helper is only for the user, only on their own screens, and knows only a fixed list of tasks.
+
+### What is possible
+
+**Yes, for a fixed list of tasks, with what the app already has.** The calendar does the hard part today: `POST /api/reminders/hear` turns speech into a form, plain code checks it and the user presses Save.
+
+| Way | For | Against |
+|---|---|---|
+| **A. Sarvam Dictate with a fixed form** (first) | In the app already. Clips up to 30 s, 23 languages, ₹0.50 a minute. Our server keeps no recording | One sentence at a time. It can't ask back by itself |
+| **B. Dictate, then Sarvam 105B with tools** | Understands freer sentences and two tasks at once. 105B supports tools and strict JSON | Slower, another model that can be wrong, and it reads names |
+| **C. Sarvam Voice Agents in the browser** | A real conversation, spoken both ways. Has a web SDK | Calls are recorded and kept for at least a day, ₹3.50 a minute. Its page doesn't say whether a tool can act inside the browser |
+
+**Recommended:** A now. B only for sentences that A can't place. C only once recording can be switched off.
+
+### How it works
+
+1. The user holds the elephant on Today and speaks: "Call Mammi."
+2. Dictate gives the text and fills in one form: the task, the person, the day, the time, the note.
+3. **Plain code decides.** It takes only a task on the list and a person the user has. If two people fit, it asks which.
+4. A card shows what it understood: "Call Mammi?" One press does it, through the same API as the ordinary button. So consent, calling hours, stops and limits hold by themselves.
+5. If it isn't sure, it says so and shows three things one can say.
+
+### First version: easy, because the app can already do it
+
+| The user says | What happens | A press first? |
+|---|---|---|
+| "Call Mammi" | Opens her card, then starts the usual call. Someone with an account is rung directly | Yes |
+| "Remind me to call Nani on Sunday evening" | Fills in the reminder, as in the calendar today | Yes |
+| "Who should I call today?" | Shows today's suggestion and why | No |
+| "What did Papa say last time?" | Opens his last recap on the screen. Never read aloud, because others may be near | No |
+| "I talked to Papa today" | Marks it, as the button does | Yes |
+| "Not today" | Puts today's suggestion aside | Yes |
+| "Open the calendar", "Show my people" | Goes there | No |
+| "What can you do?" | Shows this list, and offers the tour (M35) | No |
+
+Build in this order: reminder and opening pages, then calls, then the rest.
+
+### Later, each with its own go-ahead
+
+| The user says | Why it waits |
+|---|---|
+| "Move Sunday's call to Monday", "Delete that reminder" | It must find the right entry among several. First in line |
+| "Call Mammi at seven, and remind me to ask about her knee" | Two tasks in one sentence. Needs way B |
+| "Papa is travelling till Thursday, change our week" | The week-plan agent (M27) has to be good enough first |
+| "Tell Mammi I'll be late" | Messages in the user's voice (M27) are switched off |
+| "Add my friend Asha" | The number has to be typed or picked, and she has to agree herself |
+| A spoken answer, and a talk back and forth | Way C, once recording can be switched off |
+| "Hey Elefonto", without a press | Would have to listen all the time. The website can't, and it isn't wanted now |
+| Asking for the same things by phone | A caller's number can be faked, so it needs another proof that it is the user |
+
+### Never by voice
+
+Saying yes for someone else, lifting a "stop calling me", deleting a person, a voice or the space, changing who is alerted, and spending money. The helper opens the right page, and the user does it there.
+
+**Rules, each with a test**
+
+- Nothing is called, saved or changed without a press. Only looking and opening pages go straight through.
+- A model never picks a person's ID or an API. It fills in a form, and code maps it to the fixed list.
+- An unknown name is never guessed. A stopped person can't be called this way either.
+- If the user says that they or someone else is in danger, the screen shows 112 at once, before anything else.
+- The recording isn't kept, and the words aren't logged. `/privacy` says that they go to Sarvam.
+- A daily limit through `allow()`. Every task also has its ordinary button, so nobody needs the voice.
+
+**Check before it goes online:** about 20 made-up sentences in each of the 11 languages: every task, similar names, half sentences, two tasks at once, and things that aren't on the list. Tune on one half and report the other. At least 9 of 10 are right or lead to a fair question, and the wrong person is never offered as if it were certain. This costs credits, so ask first.
+
+**To decide**
+
+- Does "Call Mammi" need the press? Recommended: yes. A wrong name would ring a real person. A setting could drop it later for people the user calls often.
+- Hold to talk (recommended, as in the calendar) or press once?
+- Where it lives: only on Today, or on every page.
+
+**Depends on:** nothing for the first version. The tour (M35) should show it once it is there.
+
+Sources, read on 27 December: Sarvam on [Dictate](https://docs.sarvam.ai/api/api-guides-tutorials/dictate/overview.md), [tools and JSON](https://docs.sarvam.ai/api/token-factory/chat-completions.md) and [Voice Agents](https://docs.sarvam.ai/voice-agents/overview.md). The price and the day of storage for Voice Agents are from M13 and [phone-line.md](phone-line.md).
+
+## M37: keep the words of a chat, for signed-in users (planned)
+
+Asked for on 27 December. Until then the words are dropped once the recap is written, and nothing here is built.
+
+**Why:** questions and later chats could use more than the recap's few notes.
+
+**What has to be settled first**
+- **The person who was called.** They hear today that a summary goes to the user. Keeping every word is more, so they need to be told in the opening, in 11 languages, and must be able to say no.
+- **Private things.** "Don't tell him" has to work on the words too. Today they are never saved, not even marked as private. The safest start keeps only what passed the recap's checks.
+- **Under 18, live translation, direct calls and the phone line:** nothing is kept.
+- **Where and how long.** Encrypted, for a fixed time, deleted with the call, the person or the account. Never in logs, never sent to an open model.
+- **Rules that change:** "Transcripts stay in memory" in `CLAUDE.md`, the privacy page, the terms and the landing page.
+
+**Done when** the called person was told and could refuse, a test shows that nothing private is stored in any language, and deleting really removes it.
+
+## M38: an admin app (planned)
+
+Asked for on 27 December. The plan is in [admin-app.md](admin-app.md). The first small step is built: the owner names accounts for the phone line on `/numbers`.
+
 ## Order
 
 **Before the deadline (29 December):**
@@ -769,7 +980,7 @@ So understanding a reply is good, and the recap is the weakest part we measure. 
 2. M11, real times. It corrects a wrong assumption. **Built.**
 3. M8, landing page. **Built.**
 4. M10, English. **Built.**
-5. M10, Bengali. **Built,** and marked as new until a fluent speaker has checked it.
+5. M10, Bengali. **Built.**
 6. 28 December: demo video, final checks and submission text. No new features after this.
 
 **Asked for on 25 December, in this order, one at a time with a go-ahead between them:**
@@ -802,6 +1013,16 @@ Whatever isn't finished and checked by the end of 27 December stays off for the 
 | 5 | **M32** The phone line for everyone | The rest of M15, M28, M13, M14 |
 
 M33 can run beside the others. The iPhone app comes last in M31, and ringing ordinary phones last in M32.
+
+**Added on 27 December, planned and not started.** Not ranked with the parts below. Suggested order:
+
+| Order | Milestone | Why there | Effort, 1 to 5 |
+|---|---|---|---|
+| 1 | **M34** The landing page in 11 languages | The first thing anyone sees. The texts are the work, not the code | 2 |
+| 2 | **M35** The guide and the tour | The guide page first. The tour can follow alone | 3 |
+| 3 | **M36** Tell the elephant what to do | Its first version reuses what the calendar has. It needs a check in 11 languages | 3 |
+| 4 | **M38** An admin app | Before the phone line opens to people the maker doesn't know | 4 |
+| 5 | **M37** Keep the words of a chat | Changes what called people are promised, so it needs the most care | 4 |
 
 **How the parts were ranked.** Each got 1 to 5 for new things people can do, for quality and safety, and for how many users it helps. The scores are a judgment, not a measurement. Impact is the mean of the first two, times the third. To see how much the scores matter, the ranking was repeated 20,000 times, each score moved by up to 1 and the weights between 30 and 70%.
 

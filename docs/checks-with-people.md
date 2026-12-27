@@ -1,6 +1,6 @@
 # Checks that need real people
 
-Part of M33. Code and made-up voices can't answer these. The user says that fluent speakers have checked all the languages (27 December), and that emergency alerts were tried on real phones, not thoroughly. Which of the boxes below that covers isn't written down. Real voices are still open.
+Part of M33. Code and made-up voices can't answer these. The user says that fluent speakers have checked all the languages (27 December), and that emergency alerts were tried on real phones, not thoroughly. Which of the boxes below that covers isn't written down. Real voices are still open. With made-up noise behind made-up voices, 19 of 19 calls passed on 27 December.
 
 **Before you start, each time**
 
