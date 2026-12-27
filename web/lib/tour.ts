@@ -17,6 +17,7 @@ export type Stop = {
 export const STOPS = [
   { id: "today", screen: "today", lit: ["who"] },
   { id: "call", screen: "today", lit: ["call"] },
+  { id: "tell", screen: "today", lit: ["tell"] }, // only where he can be told what to do
   { id: "recap", screen: "recap", lit: ["recap"] },
   { id: "calendar", screen: "calendar", lit: ["add"], opens: true },
   { id: "person", screen: "person", lit: ["yes", "times"] },
@@ -36,6 +37,16 @@ export function stopAfter(at: StopId, by: 1 | -1, gone: readonly StopId[] = []):
 /** Where to go from a stop that has nothing to point at: on in the same direction, or else back. */
 export function insteadOf(at: StopId, by: 1 | -1, gone: readonly StopId[]): StopId | null {
   return stopAfter(at, by, gone) ?? (by === -1 ? stopAfter(at, 1, gone) : null);
+}
+
+/**
+ * The stops of a screen that have nothing on it, once any of the others has: then it has loaded.
+ * Null until then.
+ */
+export function notThere(screen: Screen, seen: (thing: string) => boolean): StopId[] | null {
+  const all = STOPS.filter((stop) => stop.screen === screen);
+  const missing = all.filter(({ lit }) => !lit.some(seen));
+  return missing.length < all.length ? missing.map(({ id }) => id) : null;
 }
 
 /* Where things are. All in pixels from the top left of the window. */

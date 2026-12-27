@@ -17,8 +17,8 @@ import {
   answered,
   type Box,
   dark,
-  goesBack,
   insteadOf,
+  notThere,
   place,
   rememberStop,
   ROUND,
@@ -32,6 +32,7 @@ import {
   thatFit,
 } from "@/lib/tour";
 import { primary, quiet, secondary } from "@/lib/ui";
+import { useLeave } from "./leave";
 import { useRealLife } from "./real-life";
 
 const WAIT_MS = 2000; // for the screen of a stop. After that it is left out
@@ -96,11 +97,7 @@ function Tour() {
     rememberStop(to); // after the last one there is nothing to go on from
   }, []);
 
-  const home = me ? "/" : "/welcome";
-  const leave = useCallback(() => {
-    if (goesBack()) router.back();
-    else router.push(home);
-  }, [router, home]);
+  const leave = useLeave(me ? "/" : "/welcome");
   useRealLife(me, useCallback(() => router.replace("/"), [router]));
 
   useEffect(answered, []); // whoever is here needs no offer on Today any more
@@ -122,12 +119,12 @@ function Tour() {
 
   /** Lights what the stop means and puts the group beside it. */
   useEffect(() => {
-    const things = stop?.lit ?? [];
+    const things: readonly string[] = stop?.lit ?? [];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const began = performance.now();
 
-    function find() {
-      return things.flatMap((name) => {
+    function find(names = things) {
+      return names.flatMap((name) => {
         const found = page.current?.querySelector<HTMLElement>(`[data-tour="${name}"]`);
         return found?.offsetHeight ? [found] : [];
       });
@@ -135,13 +132,17 @@ function Tour() {
     function look() {
       const found = find();
       const late = performance.now() - began > WAIT_MS;
-      if (found.length < things.length && !late) {
+      const id = stop?.id as StopId | undefined;
+      // Never point at nothing. What isn't on this screen is left out before the count shows.
+      const absent = notThere(screen, (name) => find([name]).length > 0);
+      const missing = STOPS.map((one) => one.id).filter(
+        (one) => gone.includes(one) || absent?.includes(one) || (one === id && late && !found.length),
+      );
+      if (!late && (!absent || (found.length < things.length && !missing.includes(id!)))) {
         timer = setTimeout(look, LOOK_MS);
-      } else if (things.length && !found.length) {
-        // Never point at nothing.
-        const missing = [...gone, stop!.id as StopId];
+      } else if (missing.length > gone.length || (id && missing.includes(id))) {
         setGone(missing);
-        go(insteadOf(stop!.id as StopId, by, missing), by);
+        if (id && missing.includes(id)) go(insteadOf(id, by, missing), by);
       } else {
         if (stop?.opens) found.forEach((one) => one instanceof HTMLDetailsElement && (one.open = true));
         window.scrollTo(0, 0);
@@ -178,7 +179,7 @@ function Tour() {
       watch.disconnect();
       window.removeEventListener("resize", settle);
     };
-  }, [stop, by, gone, go]);
+  }, [stop, screen, by, gone, go]);
 
   useEffect(() => {
     const start = setTimeout(() => setSpeaks(true));
@@ -193,8 +194,7 @@ function Tour() {
     <>
       {/* The real screens. Nothing in them can be pressed, reached or read out. */}
       <div ref={page} inert className="flex min-h-dvh flex-col pt-10 select-none">
-        {/* Without a name on Today: he greets nobody there while he shows them around. */}
-        <BelongsTo me={screen === "settings" ? madeUpMe(words) : null}>
+        <BelongsTo me={madeUpMe(words)}>
           {/* On long pages there is room below, so that what is meant can go to the top. */}
           <main
             className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 pt-6 ${ABOUT[screen] ? "pb-[70dvh]" : "pb-10"}`}

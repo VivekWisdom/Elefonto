@@ -249,7 +249,7 @@ export function TodayScreen() {
   return (
     <>
       {!urgent && <Hello />}
-      {!urgent && data.setup === "done" && <TourOffer />}
+      {!urgent && !calling && data.setup === "done" && <TourOffer />}
       <OtherCalls urgentChild={urgent}>
         {/* Someone who may need help comes before what others answered. */}
         {!urgent && <ReadyToTalk people={data.ready} />}

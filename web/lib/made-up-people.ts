@@ -21,6 +21,9 @@ export const NOT_YET = 2;
 /** Which person a screen of the tour is about. */
 export const ABOUT: Partial<Record<Screen, number>> = { recap: AGREED, person: NOT_YET };
 
+/** The switches that are on for them, by name, so that one may be here before `Me` has it. */
+const ON = { can_tell: true };
+
 export function madeUpMe({ language }: Words): Me {
   return {
     setup_step: "done",
@@ -41,6 +44,7 @@ export function madeUpMe({ language }: Words): Me {
     sees_numbers: false,
     can_send_messages: false,
     notify_key: null,
+    ...ON,
   };
 }
 

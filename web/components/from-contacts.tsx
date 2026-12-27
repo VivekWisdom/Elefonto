@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { api, explain, useLoad } from "@/lib/api";
+import { apiHere, explain, useLoad } from "@/lib/api";
 import {
   addTicked,
   canPickContacts,
@@ -95,6 +95,7 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
 
   async function add(event: React.FormEvent) {
     event.preventDefault();
+    const send = apiHere(); // many take a while
     setBusy(true);
     setFailed(null);
     const saved = [...added];
@@ -103,7 +104,7 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
       await addTicked(
         rows,
         { language: likelyCallLanguage(me ?? undefined), timezone: ownZone() },
-        (json) => api<Person>("/api/people", { method: "POST", json }),
+        (json) => send<Person>("/api/people", { method: "POST", json }),
         (row, person) => {
           saved.push({ person, phone: row.phone });
           left = left.filter((one) => one !== row);

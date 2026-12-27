@@ -23,7 +23,16 @@ type Ask = { method?: string; json?: unknown; body?: Blob };
 
 /** Call our API. Sends JSON, or a recording as it is. On the tour it never reaches the server. */
 export async function api<T = void>(path: string, ask: Ask = {}): Promise<T> {
-  if (!onTour()) return ownApi(path, ask);
+  return apiHere()<T>(path, ask);
+}
+
+/**
+ * `api` for the page the user is on now. Take it at the press if something else is waited for before
+ * the request: by then they may be on the tour, which would refuse it, or back from it.
+ */
+export const apiHere = () => (onTour() ? tourApi : ownApi);
+
+async function tourApi<T = void>(path: string, ask: Ask = {}): Promise<T> {
   const found = madeUp(path, ask.method ?? "GET");
   if (found === undefined) throw notOnTour();
   return found as T;

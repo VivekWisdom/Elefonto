@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { api } from "@/lib/api";
+import { apiHere } from "@/lib/api";
 import { forgetGreeting, signingIn } from "@/lib/greeting";
 import { stopHere } from "@/lib/notify";
 import { inPhoneApp, tellApp } from "@/lib/phone-app";
@@ -68,11 +68,12 @@ export function KeepSpace({ me }: { me: Me }) {
   const [failed, setFailed] = useState(false);
 
   async function signOut() {
+    const send = apiHere();
     setBusy(true);
     setFailed(false);
     try {
       await stopHere(); // whoever uses this browser next must not see who rang
-      await api("/api/sign-out", { method: "POST" });
+      await send("/api/sign-out", { method: "POST" });
       leavePhoneApp();
       forgetGreeting();
       enter("/");

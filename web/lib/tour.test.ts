@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
-import { api, ApiError, askForSound, loadSound, ownApi } from "./api.ts";
+import { api, apiHere, ApiError, askForSound, loadSound, ownApi } from "./api.ts";
 import { CALL_LANGUAGE } from "./call-languages.ts";
 import { ALL_LANGUAGES, type Language } from "./languages.ts";
 import { madeUp, onTour, showMadeUp } from "./made-up.ts";
@@ -14,6 +14,7 @@ import {
   GAP,
   goesBack,
   insteadOf,
+  notThere,
   offered,
   offersTour,
   place,
@@ -113,6 +114,24 @@ test("only what stands around the screens may still ask the server from there", 
   assert.doesNotMatch(read("app/tour/real-life.ts"), /method|POST|PUT|PATCH|DELETE/);
 });
 
+test("what waits before it asks the server decides at the press which one it asks", () => {
+  const first: Record<string, [string, string]> = {
+    "components/screens.tsx": ["async function choose(", "await loadWords("],
+    "components/keep-space.tsx": ["async function signOut(", "await stopHere("],
+    "components/from-contacts.tsx": ["async function add(", "await addTicked("],
+    "lib/notify.ts": ["export async function startHere(", "await Notification"],
+  };
+  for (const [path, [from, wait]] of Object.entries(first)) {
+    const body = read(path).split(from)[1];
+    const took = body.indexOf("const send = apiHere();");
+    assert.ok(took > 0 && took < body.indexOf(wait), path);
+  }
+  at("/guide");
+  assert.equal(apiHere(), ownApi);
+  at("/tour");
+  assert.notEqual(apiHere(), ownApi);
+});
+
 /** Every file of ours that a file brings in, and what those bring in. */
 function broughtIn(path: string, seen = new Set<string>()) {
   if (seen.has(path)) return seen;
@@ -146,13 +165,15 @@ test("the screens under the dark layer can't be pressed or reached, and nothing 
 });
 
 test("each stop has a text, and its things are marked on the real screens", () => {
-  const files = globSync("app/(app)/**/*.tsx", { cwd: web }).map(read).join(" ");
+  const files = globSync("{app/(app),components}/**/*.tsx", { cwd: web }).map(read).join(" ");
+  // The button to tell the elephant what to do comes with `can_tell`, and must be marked then.
+  const later = read("lib/people.ts").includes("can_tell") ? "" : "tell";
   const ids = STOPS.map(({ id }) => id);
   assert.equal(new Set(ids).size, ids.length);
   const texts: Record<string, unknown> = en.tour;
   for (const { id, lit } of STOPS) {
     assert.ok(texts[id], id);
-    for (const thing of lit) assert.ok(files.includes(`data-tour="${thing}"`), thing);
+    for (const thing of lit) assert.ok(thing === later || files.includes(`data-tour="${thing}"`), thing);
   }
 });
 
@@ -213,11 +234,19 @@ test("Next and Back go in order, and leave out what wasn't on the screen", () =>
   assert.equal(stopAfter("today", 1), "call");
   assert.equal(stopAfter("today", -1), null);
   assert.equal(stopAfter(STOPS.at(-1)!.id, 1), null);
-  assert.equal(stopAfter("call", 1, ["recap", "calendar"]), "person");
-  assert.equal(stopAfter("person", -1, ["recap", "calendar"]), "call");
+  assert.equal(stopAfter("call", 1, ["tell", "recap", "calendar"]), "person");
+  assert.equal(stopAfter("person", -1, ["tell", "recap", "calendar"]), "call");
   // Going back to a first stop that isn't there goes on instead of out.
   assert.equal(insteadOf("today", -1, ["today"]), "call");
   assert.equal(insteadOf("settings", 1, ["settings"]), null);
+});
+
+test("a stop without its button is left out as soon as its screen is there", () => {
+  const today = ["who", "call", "tell"];
+  assert.deepEqual(notThere("today", (thing) => today.includes(thing)), []);
+  assert.deepEqual(notThere("today", (thing) => today.slice(0, 2).includes(thing)), ["tell"]);
+  assert.equal(notThere("today", () => false), null); // still loading
+  assert.deepEqual(notThere("person", (thing) => thing === "yes"), []); // one of two is enough
 });
 
 const VIEW = { top: 48, bottom: 676 }; // a phone of 360 by 740, between the line above and the tabs
@@ -309,10 +338,10 @@ test("a browser that keeps nothing is never asked", () => {
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: undefined });
 });
 
-test("it is offered only after setup, and never beside someone who may need help or a ring", () => {
+test("it is offered only after setup, and never beside a call, a ring or someone who may need help", () => {
   const today = read("app/(app)/today-screen.tsx");
   const offers = [...today.matchAll(/(\{[^{}]*)<TourOffer \/>/g)].map(([, before]) => before);
-  assert.deepEqual(offers, ['{data.setup === "done" && ', '{!urgent && data.setup === "done" && ']);
+  assert.deepEqual(offers, ['{data.setup === "done" && ', '{!urgent && !calling && data.setup === "done" && ']);
   const css = read("app/globals.css");
   assert.match(
     css,

@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { api, ownApi } from "@/lib/api";
+import { apiHere, ownApi } from "@/lib/api";
 import { field, label } from "@/lib/ui";
 import { ALL_LANGUAGES, htmlLang, isLanguage, type Language, nameInList } from "@/lib/languages";
 import type { Me } from "@/lib/people";
@@ -87,10 +87,10 @@ const HIDE_ENGLISH = `try{if(localStorage.getItem("${KEY}")){const s=document.cu
 let saving = 0;
 let saves = 0;
 
-async function save(language: Language) {
+async function save(language: Language, send: ReturnType<typeof apiHere>) {
   saving += 1;
   try {
-    await api("/api/me", { method: "PATCH", json: { language } });
+    await send("/api/me", { method: "PATCH", json: { language } });
   } finally {
     saving -= 1;
     saves += 1;
@@ -253,12 +253,13 @@ export function LanguageChoice({ withoutSpace = false }: { withoutSpace?: boolea
 
   async function choose(language: Language) {
     const before = remembered();
+    const send = apiHere(); // now: they may go on to the tour while the words load
     setFailed(false);
     setBusy(true);
     try {
       await loadWords(language);
       remember(language);
-      if (!withoutSpace) await save(language);
+      if (!withoutSpace) await save(language, send);
     } catch {
       remember(before);
       setFailed(true);
