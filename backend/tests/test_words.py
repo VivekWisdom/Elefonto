@@ -430,6 +430,18 @@ def test_a_no_before_the_chat_counts_and_the_ai_says_the_usual(home, finish, sta
     assert kept(home) == []
 
 
+@pytest.mark.parametrize("event", [Event.STOP, Event.EMERGENCY])
+@pytest.mark.parametrize("state", [State.CHECKING_THEM, State.CHECKING_ME])
+def test_a_no_beside_a_stop_or_an_emergency_never_holds_it_up(home, finish, state, event):
+    async def during(made):
+        await say(made, state, prism.Reading(event, no_words=True))
+        assert made.dispatched == [event]
+        assert not made.changed and not made.told_ai  # no chat comes, so nothing is prepared
+
+    finish(during=during)
+    assert home.person["words_refused_at"]
+
+
 def test_a_turn_before_the_chat_that_nobody_could_check_means_nothing_is_kept(home, finish):
     async def during(made):
         await say(made, State.CHECKING_THEM, prism.Reading(Event.UNCLEAR, failed=True))

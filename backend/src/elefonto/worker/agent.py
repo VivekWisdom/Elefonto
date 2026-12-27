@@ -804,7 +804,8 @@ class Call:
             was_off = self.words.off
             if self.words.heard(reading, in_chat=in_chat):
                 self.save(lambda: saved_words.refuse(self.person.id))
-            if self.words.off and not was_off and not in_chat:
+            chat_may_come = not in_chat and event not in (Event.STOP, Event.EMERGENCY)
+            if self.words.off and not was_off and chat_may_come:
                 await self.write_nothing()
         if safety_only or self.flow.state is not state:
             # Not an answer, or the call moved on while Prism was reading. Only safety matters.
