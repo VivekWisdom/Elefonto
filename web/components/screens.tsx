@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { api } from "@/lib/api";
+import { api, ownApi } from "@/lib/api";
 import { field, label } from "@/lib/ui";
 import { ALL_LANGUAGES, htmlLang, isLanguage, type Language, nameInList } from "@/lib/languages";
 import type { Me } from "@/lib/people";
@@ -120,6 +120,11 @@ export function useAsked() {
   return useContext(Inside).asked;
 }
 
+/** On the tour: the screens inside belong to someone made up, or to nobody. */
+export function BelongsTo({ me, children }: { me: Me | null; children: React.ReactNode }) {
+  return <Inside value={{ ...useContext(Inside), me }}>{children}</Inside>;
+}
+
 /** Reads the browser itself, so that parts of a page React wakes later still start in English. */
 function useLanguage(which: () => Language) {
   return useSyncExternalStore<Language>(watch, which, () => "en");
@@ -188,7 +193,7 @@ export function Screens({
     if (!space) return;
     let active = true;
     const before = saves;
-    api<Me>("/api/me").then(
+    ownApi<Me>("/api/me").then(
       (found) => {
         if (!active) return;
         if (!saving && saves === before) remember(found.language);

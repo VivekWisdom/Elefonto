@@ -12,6 +12,7 @@ import { OtherCalls } from "@/components/other-calls";
 import { type Ready, ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
 import { useWords } from "@/components/screens";
+import { TourOffer } from "@/components/tour-offer";
 import { api, useLoad } from "@/lib/api";
 import { type Entry, whenText } from "@/lib/calendar";
 import { langOf } from "@/lib/languages";
@@ -109,6 +110,7 @@ export function TodayScreen() {
     return (
       <div className="flex flex-1 flex-col justify-center gap-4">
         <Hello />
+        {data.setup === "done" && <TourOffer />}
         <OtherCalls>
           <ReadyToTalk people={data.ready} />
           <Answers />
@@ -147,7 +149,11 @@ export function TodayScreen() {
 
   const who = (
     <>
-      <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
+      <div
+        data-tour="who"
+        className="flex flex-1 flex-col justify-center gap-4"
+        aria-live="polite"
+      >
         <h1 className={`${title} ${urgent ? "text-danger" : ""}`}>
           {calling
             ? t.didYouTalk(person.name)
@@ -171,7 +177,7 @@ export function TodayScreen() {
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div data-tour="call" className="flex flex-col gap-3">
           {/* Nobody can be rung on a phone in a practice. */}
           {!is_practice && (
             <button
@@ -243,6 +249,7 @@ export function TodayScreen() {
   return (
     <>
       {!urgent && <Hello />}
+      {!urgent && data.setup === "done" && <TourOffer />}
       <OtherCalls urgentChild={urgent}>
         {/* Someone who may need help comes before what others answered. */}
         {!urgent && <ReadyToTalk people={data.ready} />}

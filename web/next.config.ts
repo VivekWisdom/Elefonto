@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
+import app from "../app.config.json" with { type: "json" };
+import { GET, whereGetLeads } from "./lib/get-app.ts";
 import { builtFrom } from "./lib/version.ts";
 
 const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
@@ -34,9 +36,11 @@ const nextConfig: NextConfig = {
     };
   },
   async redirects() {
-    // If Supabase doesn't have our exact return address on its list, it sends people to the front
-    // page with the code instead.
     return [
+      // The link people share. Never a permanent one: browsers would keep it past the next build.
+      { source: GET, destination: whereGetLeads(app.android), permanent: false },
+      // If Supabase doesn't have our exact return address on its list, it sends people to the front
+      // page with the code instead.
       {
         source: "/",
         has: [{ type: "query" as const, key: "code" }],

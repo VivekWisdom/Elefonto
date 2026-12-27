@@ -12,6 +12,8 @@ import { NotificationSettings } from "@/components/notifications";
 import { OwnHoursSettings } from "@/components/own-hours";
 import { PhoneLine } from "@/components/phone-line";
 import { LanguageChoice, useWords } from "@/components/screens";
+import { ShareApp } from "@/components/share-app";
+import { TourLink } from "@/components/tour-offer";
 import { useLoad } from "@/lib/api";
 import type { Me } from "@/lib/people";
 import { heading, hint, quiet, secondary, title } from "@/lib/ui";
@@ -31,14 +33,16 @@ export function SettingsScreen() {
   return (
     <>
       <h1 className={title}>{words.nav.settings}</h1>
-      <section className="flex flex-col gap-3">
+      <section data-tour="language" className="flex flex-col gap-3">
         <LanguageChoice />
         <p className={hint}>{t.appHint}</p>
       </section>
 
       {me.notify_key && <NotificationSettings publicKey={me.notify_key} />}
 
-      <OwnHoursSettings />
+      <div data-tour="hours">
+        <OwnHoursSettings />
+      </div>
 
       <PhoneLine />
 
@@ -54,7 +58,10 @@ export function SettingsScreen() {
         <Page href="/numbers" name={words.numbers.title} about={words.numbers.open} />
       )}
 
+      <ShareApp />
+
       <Fold title={words.declutter.help}>
+        <TourLink from="settings">{words.tour.title}</TourLink>
         <Link href="/guide" className={secondary}>
           {words.guide.title}
         </Link>

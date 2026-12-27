@@ -91,9 +91,49 @@ html:has([data-foot="tabs"]) {
   }
 }
 
-/* Nobody waves on a page that says someone may need help. */
-main:has([data-urgent]) .hello {
+/* Nobody waves on a page that says someone may need help, or offers to show the app around. */
+main:has([data-urgent]) :is(.hello, .tour-offer),
+[data-screens]:has(> [role="alertdialog"]) .tour-offer {
   display: none;
+}
+
+/* The tour goes from thing to thing. The elephant walks, and his bubble comes once he is there. */
+@media (prefers-reduced-motion: no-preference) {
+  .tour-moves {
+    transition: transform 0.6s cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  .tour-elephant {
+    transition: left 0.6s cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  .tour-steps {
+    animation: tour-steps 0.6s ease-in-out;
+  }
+  .tour-says {
+    animation: pop 0.35s 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  }
+  .tour-light {
+    animation: tour-light 0.4s 0.3s backwards;
+  }
+}
+@keyframes tour-steps {
+  20%,
+  60% {
+    transform: translateY(-7px) rotate(-7deg);
+  }
+  40%,
+  80% {
+    transform: translateY(-7px) rotate(7deg);
+  }
+  30%,
+  50%,
+  70% {
+    transform: none;
+  }
+}
+@keyframes tour-light {
+  from {
+    opacity: 0;
+  }
 }
 
 /* The string on the landing page: red thread with a yellow twist. */
