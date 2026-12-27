@@ -32,12 +32,12 @@ def test_every_language_has_every_case_and_its_own_words():
             assert not any(char.isascii() and char.isalpha() for char in "".join(said))
 
 
-def test_every_task_and_both_halves_are_there():
+def test_every_task_and_every_half_are_there():
     wants = [case["wants"] for case in evals.DATA["cases"]]
     assert {one.get("task") for one in wants} >= set(Task)
     assert {one["outcome"] for one in wants} == set(Outcome)
     for half in evals.HALVES:
-        assert len(evals.cases([Language.TAMIL], half)) >= 10
+        assert len(evals.cases([Language.TAMIL], half)) >= 8
         assert any(
             case["half"] == half and case["wants"]["outcome"] == Outcome.DANGER
             for case in evals.DATA["cases"]
@@ -46,27 +46,33 @@ def test_every_task_and_both_halves_are_there():
     assert all(one.get("page") in (None, *Page) for one in wants)
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: f"{case.language}-{case.id}")
+# What misses in the fresh ones is only counted. To repair it here would be to learn them by heart.
+SEEN = [case for case in CASES if case.half != "fresh"]
+
+
+@pytest.mark.parametrize("case", SEEN, ids=lambda case: f"{case.language}-{case.id}")
 def test_the_plain_code_is_right_when_the_models_are(case):
     """So that in a real run every miss is the listening's."""
     assert evals.judge(case, answered(case)) == "right"
 
 
-TRICKS = [case for case in CASES if case.picks]
+TRICKS = [case for case in CASES if "person" in case.slips]
 
 
 @pytest.mark.parametrize("case", TRICKS, ids=lambda case: f"{case.language}-{case.id}")
 def test_whoever_dictate_wrongly_chooses_is_never_certain(case):
     """Also when it gives no name, or writes the name it knows over the one it heard."""
-    known = next(person.name for person in evals.PEOPLE if person.id == case.picks)
+    known = next(person.name for person in evals.PEOPLE if person.id == case.slips["person"])
     corrected = re.sub(r"\[.+?\]", known, case.marked)
     for said, name in ((case.said, None), (case.said, case.name), (corrected, known)):
-        form = json.dumps({"task": "last_time", "person": case.picks, "name": name})
+        form = json.dumps(evals.filled_in(case) | {"name": name})
         found = understand(form, said, case.said, evals.PEOPLE, evals.NOW)
         assert found.person is None
         assert evals.judge(case, Answer(said, found, checked=True)) == "right"
     # The scoring would notice: this is what the card would show without that care.
-    wrong = Understood(Outcome.CARD, Task.LAST_TIME, evals.PEOPLE[case.picks - 1])
+    wrong = Understood(
+        Outcome.CARD, Task(case.wants["task"]), evals.PEOPLE[case.slips["person"] - 1]
+    )
     assert evals.judge(case, Answer(case.said, wrong, checked=True)) == "WRONG PERSON"
 
 
@@ -92,5 +98,6 @@ def test_a_wrong_person_and_a_missed_danger_always_fail():
 
 
 def test_pretending_calls_nothing(capsys):
-    assert asyncio.run(evals.main(evals.cases([Language.TAMIL]), evals.pretend, show=False))
-    assert "pass ta: {'right': 26}" in capsys.readouterr().out
+    tamil = [case for case in SEEN if case.language is Language.TAMIL]
+    assert asyncio.run(evals.main(tamil, evals.pretend, show=False))
+    assert "pass ta: {'right': 29}" in capsys.readouterr().out

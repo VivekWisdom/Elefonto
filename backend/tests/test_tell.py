@@ -11,7 +11,7 @@ import pytest
 
 from elefonto import store
 from elefonto.api import tell as module
-from elefonto.core import decisions, limits, reminders, tell
+from elefonto.core import decisions, limits, numbers, reminders, tell, which_day
 from elefonto.core.flow import State
 from elefonto.core.language import Language
 from elefonto.core.tell import Outcome, Page, Task
@@ -227,6 +227,68 @@ def test_an_unknown_name_is_said_and_never_guessed():
     assert (found.outcome, found.word) == (Outcome.WHO, None)
 
 
+AS_WRITTEN_DOWN = [
+    ("আমি এখন {রবির} সঙ্গে কথা বলতে চাই।", 3), ("কাল সকাল 10 টায় {রবিকে} ফোন করবো।", 3),
+    ("আজ {নানির} সঙ্গে কথা হয়ে গেছে।", 2), ("চারটেয় {রবিকে} ফোন করো", 3),
+    ("நான் இப்போ {ரவி} கிட்ட பேசணும்.", 3), ("{ரவி} கூட ஒரு தடவை பேசணும்", 3),
+    ("કાલે સવારે 10 વાગે {રવિને} ફોન કરવો છે.", 3), ("{Ravi} ને કોલ કર", 3), ("હવે {રવિ} જોડે વાત કરાવો", 3),
+    ("ଆଜି {ନାନୀଙ୍କ} ସହ କଥା ହୋଇଗଲା", 2), ("ସକାଳ 10 ଟାରେ {ରବିକୁ} ଫୋନ୍ କର", 3),
+    ("मैंने आज {नानी} से बातें कीं", 2), ("तुरंत {रवि} को फोन लगाइए", 3), ("लगेच {रवी} ला फोन लावा", 3),
+    ("ఇవాళ {నాని} తో మాట్లాడాను", 2), ("వెంటనే {రవి} కి కాల్ చెయ్యండి", 3),
+    ("ಇವಾಗ {ರವಿ} ಜೊತೆಗೆ ಮಾತಾಡಬೇಕು", 3), ("ഉടനെ {രവി} യെ വിളിക്കാം", 3), ("ਛੇਤੀ {ਰਵੀ} ਨੂੰ ਫੋਨ ਲਾ", 3),
+    ("This afternoon {Ravi} please", 3),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("said", "who"), AS_WRITTEN_DOWN)
+def test_a_plain_sentence_as_speech_is_written_down_is_certain(said, who):
+    """Endings as words of their own, other spellings, and the name with its ending. Geeta and Gita
+    are there because "கிட்ட" (to) sounds like them."""
+    name = said[said.index("{") + 1 : said.index("}")]
+    said = said.replace("{", "").replace("}", "")
+    people = [*PEOPLE, person(id=15, name="Geeta"), person(id=16, name="Gita")]
+    found = told(said, people, said, task="call", person=who, name=name)
+    assert found.person is people[who - 1]
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["রিটার রবিকে ফোন করো", "রোহনের সঙ্গে রবি কথা বলবে", "রিটার রবির সঙ্গে কথা", "ரோகன் கூட ரவி பேசணும்"]
+    + ["ରୀତାର ରବିକୁ ଫୋନ୍ କର", "ਰੋਹਨ ਨਾਲ ਰਵੀ ਨੂੰ ਫ਼ੋਨ ਕਰੋ", "ਕਰਨ ਰਵੀ ਨੂੰ ਫ਼ੋਨ ਕਰੋ", "রবির বোনের সঙ্গে কথা"]
+    + ["ரவி கிட்ட ரோகன் கூட ரவி", "રોહન જોડે રવિ વાત કરશે", "ರೋಹನ್ ಮತ್ತೆ ರವಿಗೆ ಫೋನ್ ಮಾಡು"]
+    + [
+        "রোহন টার রবিকে ফোন করো",
+        "দেব রবিকে ফোন করো",
+        "Call Amar Ravi",
+        "மணி ரவிக்கு கால் பண்ணு",
+        "മണി രവിയെ വിളിക്കൂ",
+    ],
+)
+def test_more_everyday_words_never_let_a_stranger_through(said):
+    assert told(said, heard=said, task="call", person=3, name="Ravi").person is None
+
+
+def test_the_name_dictate_gives_has_to_be_only_the_name():
+    said = "রবির সঙ্গে কথা বলব"
+    assert told(said, heard=said, task="call", person=3, name="রবির").person is RAVI
+    said = "রবির বোনের সঙ্গে কথা বলব"
+    assert told(said, heard=said, task="call", person=3, name="রবির বোনের").person is None
+
+
+def test_people_called_alike_are_both_offered():
+    geeta, gita = person(id=21, name="Geeta"), person(id=22, name="Gita")
+    for said in ("Call Geeta", "Call Gita", "গীতাকে ফোন করো"):
+        for picked in (3, 4):
+            found = told(said, [MAMMI, RAVI, geeta, gita], said, task="call", person=picked)
+            assert (found.outcome, found.could_be) == (Outcome.WHO, (geeta, gita))
+
+
+def test_an_everyday_word_is_still_someone_with_that_name():
+    dev = person(id=21, name="Dev")
+    said = "দেব আর রবিকে ফোন করো"
+    assert told(said, [RAVI, dev], said, task="call", person=1).person is None
+
+
 def test_two_people_that_fit_are_asked_about():
     kavi, kavita = person(id=21, name="Kavi"), person(id=22, name="Kavita")
     twins = [person(id=23, name="Geeta"), person(id=24, name="Gita")]
@@ -242,6 +304,172 @@ def test_someone_who_is_only_in_the_note_isnt_the_one_to_call():
     said = "Call Nani tomorrow and ask about Ravi's exam"
     found = told(said, task="remind", person=2, note="Ravi's exam", date="2026-12-27")
     assert (found.outcome, found.person) == (Outcome.CARD, NANI)
+
+
+@pytest.mark.parametrize(
+    ("said", "note"),
+    [
+        ("Call Nani and Ravi", "Ravi"), ("Call Nani, Ravi", "Ravi"),
+        ("Call Nani and Mammi", "and Mammi"), ("नानी और रवि को कॉल करो", "रवि"),
+        ("நானிக்கும் ரவிக்கும் கால் பண்ணு", "ரவி"), ("নানি আর রবিকে কল করো", "রবি"),
+        ("નાનીને અને રવિને કૉલ કર", "રવિને"), ("ਨਾਨੀ ਤੇ ਰਵੀ ਨੂੰ ਕਾਲ ਕਰੋ", "ਰਵੀ"),
+        ("నానికి, రవికి కాల్ చెయ్", "రవికి"), ("ନାନୀଙ୍କୁ ଆଉ ରବିକୁ କଲ୍ କର", "ରବିକୁ"),
+    ],
+)  # fmt: skip
+def test_a_name_that_dictate_puts_in_the_note_still_counts(said, note):
+    found = told(said, heard=said, task="call", person=2, note=note)
+    assert (found.outcome, found.person) == (Outcome.WHO, None)
+
+
+@pytest.mark.parametrize(
+    ("said", "note"),
+    [
+        ("Call Nani and ask about Ravi", "Ravi"), ("Call Nani, ask about Ravi's exam", "Ravi's exam"),
+        ("नानी को कॉल करो और रवि की परीक्षा पूछो", "रवि की परीक्षा"),
+        ("नानी को कॉल करो और रवि के बारे में पूछो", "रवि के बारे में"),
+        ("நானிக்கு கால் பண்ணி ரவியைப் பத்தி கேளு", "ரவியைப் பத்தி"),
+    ],
+)  # fmt: skip
+def test_whom_to_talk_about_isnt_whom_to_call(said, note):
+    assert told(said, heard=said, task="call", person=2, note=note).person is NANI
+
+
+TOLD_BY_SOMEONE = [
+    "What did Rohan tell Papa last time?", "Rohan spoke to Papa", "What did Mark tell Papa?",
+    "What did Papa and Rohan say?", "What did Amar tell Papa last time?", "Amar papa ko kya bola?",
+    "What did Abhi tell Papa?", "What did Zara say to Papa?", "अभी ने पापा को क्या कहा?",
+    "ज़रा ने पापा को क्या कहा?", "আমার গতবার পাপাকে কী বলেছিল?", "আমার পাপাকে কী বলেছিল?",
+    "দেব পাপাকে কী বলেছিল?", "மணி பாப்பாகிட்ட என்ன சொன்னார்?", "பாப்பா மணிக்கு என்ன சொன்னாங்க?",
+    "മണി പാപ്പയോട് എന്താണ് പറഞ്ഞത്?", "ਕਰਨ ਨੇ ਪਾਪਾ ਨੂੰ ਕੀ ਕਿਹਾ ਸੀ?", "ଆମର ପାପାଙ୍କୁ କଣ କହିଥିଲେ?", "रोहन ने कल पापा को फ़ोन किया", "शाम ने पापा को क्या कहा?",
+    "পাপাকে গতবার রোহন কী বলেছিল?", "রোহন গতবার পাপাকে কী বলেছিল?",
+    "போன தடவை ரோகன் நேத்து பாப்பாகிட்ட என்ன சொன்னான்?", "రోహన్ గతసారి పాపాకి ఏం చెప్పాడు?",
+    "ರೋಹನ್ ಕಳೆದ ಬಾರಿ ಪಾಪಾಗೆ ಏನು ಹೇಳಿದ?", "രോഹൻ കഴിഞ്ഞ തവണ പാപ്പയോട് എന്താണ് പറഞ്ഞത്?",
+    "रोहन मागच्या वेळी पापाला काय म्हणाला?", "રોહને ગઈ વખતે પાપાને શું કહ્યું હતું?",
+    "ਰੋਹਨ ਨੇ ਪਿਛਲੀ ਵਾਰ ਪਾਪਾ ਨੂੰ ਕੀ ਕਿਹਾ ਸੀ?", "ରୋହନ ଗତ ଥର ପାପାଙ୍କୁ କ’ଣ କହିଥିଲା?",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("said", TOLD_BY_SOMEONE)
+@pytest.mark.parametrize(
+    "asked", [{"task": "last_time"}, {"task": "open", "page": "person"}], ids=["last", "page"]
+)
+def test_what_opens_at_once_wants_every_word_to_be_plain(said, asked):
+    """A recap opens without a press, so "Rohan" may stand nowhere, also only in what was heard."""
+    papa = person(id=14, name="Papa", relation="father")
+    plain = "How was Papa last time?"
+    for spelled, heard, note in ((said, said, None), (plain, said, None), (said, said, "Rohan")):
+        found = told(spelled, [papa, NANI], heard, person=1, note=note, **asked)
+        assert (found.outcome, found.person) == (Outcome.WHO, None)
+
+
+@pytest.mark.parametrize(
+    ("said", "note"),
+    [
+        ("What did Papa say last time?", None),
+        ("আমার পাপা গতবার কী বলেছিল?", None), ("ଆମର ପାପା ଗତଥର କଣ କହିଥିଲେ?", None),
+        ("6 மணிக்கு பாப்பா என்ன சொன்னாங்க?", None), ("6 മണിക്ക് പാപ്പ എന്താണ് പറഞ്ഞത്?", None), ("How was Papa yesterday?", None),
+        ("What did Papa tell me about Rohan's exam?", "Rohan's exam"),
+        ("What did Papa say about his knee last time?", "his knee"),
+        ("What did my papa say in the last call?", None), ("पापा कल कैसे थे?", None),
+        ("पिछली बार पापा ने क्या बताया?", None), ("मागच्या वेळी पापा काय म्हणाले?", None),
+        ("पिछली बार पापा ने घुटने के बारे में क्या कहा?", "घुटने के"),
+    ],
+)  # fmt: skip
+def test_an_ordinary_question_about_last_time_still_opens(said, note):
+    papa = person(id=14, name="Papa", relation="father")
+    assert told(said, [papa, NANI], said, task="last_time", person=1, note=note).person is papa
+
+
+REMINDERS = [
+    "রবিবার সন্ধ্যা 6টায় {নানি}কে ফোন করার কথা মনে করিয়ে দিও।", "6:30টায় {নানি}কে ফোন করিয়ে দিও",
+    "ରବିବାର ସନ୍ଧ୍ୟା 6ଟାରେ {ନାନୀ}ଙ୍କୁ ଫୋନ୍ କରିବାକୁ ମନେ ପକାଇଦିଅ।", "{ନାନୀ}ଙ୍କୁ 6ଟାରେ ଫୋନ୍ କରିବାକୁ ମନେ ପକାଇ ଦିଅ",
+    "रविवार शाम 6 बजे {नानी} को फ़ोन करना याद दिलाना।", "Remind me on Sunday at 6pm: {Nani}",
+    "ஞாயிற்றுக்கிழமை சாயங்காலம் 6 மணிக்கு {நானி}க்கு ஃபோன் பண்ண ஞாபகப்படுத்து.",
+    "ఆదివారం సాయంత్రం 6 గంటలకు {నాని}కి ఫోన్ చేయమని గుర్తు చేయి.",
+    "ಭಾನುವಾರ ಸಂಜೆ 6 ಗಂಟೆಗೆ {ನಾನಿ}ಗೆ ಫೋನ್ ಮಾಡಲು ನೆನಪಿಸು.",
+    "ഞായറാഴ്ച വൈകുന്നേരം 6-ന് {നാനി}യെ വിളിക്കാൻ ഓർമ്മിപ്പിക്കൂ.",
+    "रविवारी संध्याकाळी 6 वाजता {नानी}ला फोन करायची आठवण कर।",
+    "રવિવારે સાંજે 6 વાગ્યે {નાની}ને ફોન કરવાનું યાદ કરાવજે.",
+    "ਐਤਵਾਰ ਸ਼ਾਮ 6 ਵਜੇ {ਨਾਨੀ} ਨੂੰ ਫੋਨ ਕਰਨਾ ਯਾਦ ਕਰਾ ਦੇਣਾ।",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("said", REMINDERS)
+def test_a_reminder_with_the_hour_in_digits_knows_who(said):
+    """Dictate writes digits with the ending of the word: "6টায়"."""
+    said = said.replace("{", "").replace("}", "")
+    asked = {"task": "remind", "person": 2, "date": "2026-12-27", "time": "18:00"}
+    found = told(said, heard=said, **asked)
+    assert (found.outcome, found.person) == (Outcome.CARD, NANI)
+
+
+# --- the day that was said
+
+SUNDAYS = [said for said in REMINDERS if "6:30" not in said and "}ଙ୍କୁ 6" not in said]
+
+
+@pytest.mark.parametrize("said", SUNDAYS)
+def test_the_weekday_that_was_said_wins_over_a_wrong_date(said):
+    """Live, "રવિવારે" came with Monday's date."""
+    said = said.replace("{", "").replace("}", "")
+    asked = {"task": "remind", "person": 2, "time": "18:00"}
+    for wrong in ("2026-12-28", "2026-12-26", "2027-01-02", None):
+        found = told(said, heard=said, date=wrong, **asked)
+        assert f"{found.draft.on_date} {found.draft.at_time}" == "2026-12-27 18:00:00"
+    for right in ("2026-12-27", "2027-01-03"):  # "the Sunday after" is Dictate's to work out
+        assert f"{told(said, heard=said, date=right, **asked).draft.on_date}" == right
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_every_weekday_in_every_language(language):
+    days = numbers._DAYS[language].split()
+    for day, spelled in enumerate(days):
+        for name in spelled.split("|"):
+            assert which_day.weekdays_in(name) == {day}
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Remind me to call Nani next Sunday", "Remind me to call Nani, not on Sunday",
+        "Remind me to call Nani the Sunday after Christmas", "Remind me to call Nani before Sunday",
+        "Remind me to call Nani on Sunday the 3rd", "Remind me to call Nani on Sunday 3/1",
+        "Remind me to call Nani in 2 Sundays", "Remind me to call Nani in two Sundays",
+        "Remind me to call Nani in 2 more Sundays", "दो रविवार, नानी को फ़ोन करना याद दिलाना",
+        "2 રવિવારે નાનીને ફોન કરવાનું યાદ કરાવજે", "రెండు ఆదివారం నానికి ఫోన్ చేయమని గుర్తు చెయ్",
+        "Remind me to call Nani tomorrow or on Sunday", "Remind me to call Nani on Saturday",
+        "अगले रविवार नानी को फ़ोन करना याद दिलाना", "रविवार तक नानी को फ़ोन करना याद दिलाना",
+        "रविवार नहीं, नानी को फ़ोन करना याद दिलाना", "রবিবার নয়, নানিকে ফোন করার কথা মনে করিয়ে দিও",
+        "அடுத்த ஞாயிற்றுக்கிழமை நானிக்கு போன் பண்ண ஞாபகப்படுத்து",
+        "వచ్చే ఆదివారం నానికి ఫోన్ చేయమని గుర్తు చెయ్", "ಮುಂದಿನ ಭಾನುವಾರ ನಾನಿಗೆ ಫೋನ್ ಮಾಡಲು ನೆನಪಿಸು",
+        "അടുത്ത ഞായറാഴ്ച നാനിയെ വിളിക്കാൻ ഓർമ്മിപ്പിക്കൂ", "पुढच्या रविवारी नानीला फोन करायची आठवण कर",
+        "આવતા રવિવારે નાનીને ફોન કરવાનું યાદ કરાવજે", "ਅਗਲੇ ਐਤਵਾਰ ਨਾਨੀ ਨੂੰ ਫ਼ੋਨ ਕਰਨਾ ਯਾਦ ਕਰਾ ਦੇਣਾ",
+        "ଆସନ୍ତା ରବିବାର ନାନୀଙ୍କୁ ଫୋନ୍ କରିବାକୁ ମନେ ପକାଇଦିଅ",
+    ],
+)  # fmt: skip
+def test_a_day_that_isnt_plain_is_left_open(said):
+    """Said on a Saturday, so "Saturday" may be today or in a week."""
+    found = told(said, heard=said, task="remind", person=2, date="2026-12-29", time="18:00")
+    assert (found.task, found.draft.on_date) == (Task.REMIND, None)
+    assert f"{found.draft.at_time}" == "18:00:00"
+
+
+def test_the_day_is_only_touched_when_one_weekday_was_said():
+    asked = {"task": "remind", "person": 2, "date": "2026-12-29"}
+    for said in ("Remind me to call Nani on the 29th", "Call Nani on Sunday or on Monday"):
+        assert f"{told(said, **asked).draft.on_date}" == "2026-12-29"
+    # Every week too, and a day that only what was heard has makes it unclear.
+    said = "Remind me to call Nani every Sunday"
+    assert f"{told(said, repeat='weekly', **asked).draft.on_date}" == "2026-12-27"
+    assert told(said, heard="Remind me to call Nani every Monday", **asked).draft.on_date is None
+
+
+def test_a_weekday_with_a_wrong_date_is_never_a_call_now():
+    for said, day in (("Call Nani on Sunday", "2026-12-27"), ("Call Nani next Sunday", "None")):
+        found = told(said, task="call", person=2, date="2026-12-26")
+        assert (found.task, f"{found.draft.on_date}") == (Task.REMIND, day)
+    said = "Call Nani and ask about Sunday"
+    assert told(said, task="call", person=2, note="Sunday", date="2026-12-26").task is Task.CALL
 
 
 def test_without_a_name_nobody_is_offered():

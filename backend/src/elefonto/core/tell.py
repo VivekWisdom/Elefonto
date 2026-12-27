@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 
-from . import certain, names, reminders
+from . import certain, names, reminders, which_day
 from .decisions import EMERGENCY, questions
 from .flow import State
 from .language import Language
@@ -197,6 +197,18 @@ def people_said(text: str, people: Sequence[Person]) -> Said:
     return Said(frozenset(sure), frozenset(unsure))
 
 
+def _names_heard(text: str, people: Sequence[Person]) -> Said:
+    """The same, without everyday words that only sound like someone."""
+    text = certain.without_endings(text, people)
+    found = people_said(text, people)
+    if len(found.everyone) < 2:
+        return found
+    for word in certain.words_that_are_nobody(text, people):
+        if people_said(word, people).everyone:
+            text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", "…", text)
+    return people_said(text, people)
+
+
 @dataclass(frozen=True)
 class _Meant:
     person: Person | None = None
@@ -210,29 +222,37 @@ def _who(row: dict, picked: int | None, said: str, heard: str, people: Sequence[
     way: without it, a stranger's name that was "corrected" to one on the list would look certain."""
     word = _name_said(row.get("name"), said)
     said, heard = certain.leave_out(said, people), certain.leave_out(heard, people)
-    in_text, in_note = people_said(said, people), people_said(_text(row.get("note")), people)
-    in_heard, in_word = people_said(heard, people), people_said(word or "", people)
-    # "Call Nani and ask about Papa's knee" is about Nani.
-    left = (in_text.everyone - in_note.everyone) or (in_text.everyone & {picked})
+    in_text, in_note = _names_heard(said, people), _names_heard(_text(row.get("note")), people)
+    in_heard, in_word = _names_heard(heard, people), _names_heard(word or "", people)
     by_id = {person.id: person for person in people}
+    # "Call Nani and ask about Papa's knee" is for Nani. "Call Nani and Papa" isn't, even if Dictate
+    # puts Papa in the note.
+    subjects = {one for one in in_note.everyone if certain.is_a_subject(by_id[one], said)}
+    left = (in_text.everyone - subjects) or (in_text.everyone & {picked})
     if len(left) == 1:
         [one] = left
         # Dictate hears nothing of someone who said stop, so it can't choose them.
         chosen = picked == one or (picked is None and by_id[one].stopped_at)
-        texts = [text for text in (said, heard, word) if text]
+        texts = [text for text in (said, heard) if text]
         clearly = all(certain.is_clearly(by_id[one], text) for text in texts)
+        clearly = clearly and (not word or certain.is_the_name(by_id[one], word))
+        plain = [certain.without_endings(text, people) for text in texts]
         others = {
             person.id
             for person in people
-            if any(certain.is_clearly(person, text) for text in texts)
+            if any(certain.is_clearly(person, text) for text in plain)
         }
-        if chosen and one in in_text.sure and clearly and not others - in_note.everyone - {one}:
+        if chosen and one in in_text.sure and clearly and not others - subjects - {one}:
             return _Meant(by_id[one])
     if word and picked is None and not in_word.everyone:
         return _Meant(word=word)
     doubt = left | ({picked} - {None})
     if doubt and heard:
-        doubt |= in_heard.sure - in_note.everyone
+        doubt |= in_heard.sure - subjects
+    # "Call Gita" was heard as "Call Geeta". Both are there to choose from.
+    doubt |= {
+        one.id for one in people if any(certain.is_called_like(one, by_id[like]) for like in doubt)
+    }
     return _Meant(could_be=tuple(one for one in people if one.id in doubt), word=word)
 
 
@@ -269,9 +289,20 @@ def understand(
         return Understood(Outcome.BY_HAND, person=person, page=page)
 
     task = _one_of(Task, row.get("task"))
+    note, name = _text(row.get("note")), _text(row.get("name"))
+    first, draft = draft, which_day.as_said(draft, said, heard, note, name, people, now)
     later = (draft.on_date and draft.on_date > now.date()) or draft.at_time or draft.repeat
+    # "Sunday" with a wrong date is still not now, unless it is only what to talk about.
+    later = later or (draft.on_date != first.on_date and not which_day.weekdays_in(note))
     if task is Task.CALL and later:
         task = Task.REMIND  # "Call Mammi at seven"
+
+    # These open at once, without a press, so the whole sentence has to be plain.
+    is_page = task is Task.OPEN and row.get("page") == Page.PERSON
+    if meant.person and (task is Task.LAST_TIME or is_page):
+        texts = [text for text in (said, heard) if text]
+        if not all(certain.is_only_about(meant.person, text, note) for text in texts):
+            meant = _Meant(could_be=(meant.person,))
 
     card = Understood(Outcome.CARD, task, meant.person)
     match task:
