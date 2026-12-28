@@ -89,23 +89,31 @@ _THINGS = (
     r"packets|rotis|chapatis|steps|pages|more|others?"
 )
 _NUMBER = "|".join([*_SMALL, *_TENS, *_ORDINAL])
-_MORE = rf"(?! ?(?:{_THINGS})\b)(?![ -](?:{_NUMBER})\b)(?! and a )"
+_MORE = rf"(?![ -]?(?:{_THINGS})\b)(?![ -](?:{_NUMBER})\b)(?! and a )"
 _SIGN = r"\b(?:at|by|till|until|before|after|since|exactly|nearly|almost) "
 _SIGNED = re.compile(rf"{_SIGN}$", re.IGNORECASE)
+_GOES_ON = re.compile(rf"\b(?:{_NUMBER}|{'|'.join(_BIG)})[ -]$", re.IGNORECASE)
+_PARTS_SAID = dict.fromkeys(("at", "part", "said", "bare", "way", "how", "by", "hour", "after"))
+_FROM = re.compile(r"\b(?:from|between) $", re.IGNORECASE)
 _QUARTERS = re.compile(
-    rf"\b(?:an? )?(?P<part>quarter|half) (?P<way>past|to|after|before|till) {_HOUR}", re.IGNORECASE
+    rf"\b(?:an? )?(?P<part>quarter|half)[ -](?P<way>past|to|after|before|till) {_HOUR}"
+    rf"|(?P<at>{_SIGN})(?:a )?(?P<said>quarter) (?P<how>of) {_HOUR.replace('hour', 'after')}{_MORE}",
+    re.IGNORECASE,
 )
 # "Five to ten people" is not a time, so the minutes need a sign that it is one. Nor is "from ten to
 # five". "Twenty to four" can be nothing else, because nobody counts down.
 _MINUTES_TO = re.compile(
     rf"(?:(?P<at>{_SIGN}|\b(?:it's|it’s|its|it is|it was) )(?P<part>{_MINUTES}) (?P<way>past|to|after)"
-    rf"|\b(?P<said>{_MINUTES}) (?:minutes|minute|mins) (?P<how>past|to|after|before|till)"
-    rf"|(?<!from )(?<!between )\b(?P<bare>{_MINUTES}) (?P<by>past|to)) {_HOUR}{_MORE}",
+    rf"|\b(?P<said>{_MINUTES}) (?:minutes|minute|mins)"
+    rf" (?P<how>past|to|after|before|till|of|short of)"
+    rf"|\b(?P<bare>{_MINUTES}) (?P<by>past|to)) {_HOUR}{_MORE}",
     re.IGNORECASE,
 )
 _ZERO = rf"(?:(?:oh|o|zero) (?:{_ONES})|0[1-9])"
 _HOUR_MINUTES = re.compile(
-    rf"(?<![\d:.,-])\b{_HOUR} (?P<part>{_TWO_DIGITS}|{_ZERO})\b{_MORE}", re.IGNORECASE
+    rf"(?<![\d:.,-])\b{_HOUR}[ -](?P<part>{_TWO_DIGITS}|{_ZERO.replace('oh|o|zero) ', 'oh|o|zero)[ -]')})\b"
+    rf"{_MORE}",
+    re.IGNORECASE,
 )
 _HUNDREDS = re.compile(  # "three fifty rupees"
     rf"(?<![\d:.,-])\b{_HOUR} (?P<part>{_TWO_DIGITS}) (?=(?:rupees|bucks)\b)", re.IGNORECASE
@@ -114,7 +122,8 @@ _HUNDREDS = re.compile(  # "three fifty rupees"
 _ABOUT = {(5, 10), (10, 12), (10, 15), (10, 20), (12, 15), (5, 15), (12, 13), (8, 10), (4, 10)}
 _IN_DIGITS = re.compile(
     rf"(?P<at>{_SIGN})(?P<hour>1[0-2]|[1-9]) (?P<part>[0-5]\d)\b{_MORE}"
-    rf"|\b(?P<alone>1[0-2]|[1-9]) (?P<minutes>[0-5]\d)(?= ?[ap]\.?m\b| o'?clock)",
+    rf"|(?<![\d:.,])\b(?P<alone>1[0-2]|[1-9])[ .]?(?P<minutes>[0-5]\d)(?= ?[ap]\.?m\b| o'?clock)"
+    rf"|(?P<by>{_SIGN})(?P<dotted>1[0-2]|[1-9])\.(?P<then>[0-5]\d)\b{_MORE}",
     re.IGNORECASE,
 )
 # "At fifteen forty five". Nineteen and twenty would be years.
@@ -140,6 +149,9 @@ _TRAVELS = re.compile(
     r"time|clock|alarm|wake|woke|arrives?|appointment|class|shift|show|movie|match|call|lands?)\b",
     re.IGNORECASE,
 )
+_AMOUNT = re.compile(r"\b(?:rupees?|rs|bucks)\b|₹", re.IGNORECASE)
+_MANY = re.compile(r" (?!is\b|was\b|this\b|onwards\b)[a-z]+s\b", re.IGNORECASE)
+_RUNS = re.compile(r" (?:train|bus|flight|show|sharp|o'?clock)\b", re.IGNORECASE)
 _PRICE = re.compile(
     r"\b(?:cost|costs|price|pay|paid|spent|worth|rent|bill|charged?|owes?|gave|sent?d?|rupees|₹)\b",
     re.IGNORECASE,
@@ -209,11 +221,13 @@ _DAYS: dict[Language, str] = {
     Language.GUJARATI: "સોમવાર મંગળવાર બુધવાર ગુરુવાર|ગુરૂવાર શુક્રવાર શનિવાર રવિવાર",
     Language.PUNJABI: "ਸੋਮਵਾਰ ਮੰਗਲਵਾਰ ਬੁੱਧਵਾਰ ਵੀਰਵਾਰ ਸ਼ੁੱਕਰਵਾਰ ਸ਼ਨੀਵਾਰ|ਸ਼ਨਿੱਚਰਵਾਰ|ਸ਼ਨੀਚਰਵਾਰ ਐਤਵਾਰ",
     Language.ODIA: "ସୋମବାର ମଙ୍ଗଳବାର ବୁଧବାର ଗୁରୁବାର ଶୁକ୍ରବାର ଶନିବାର ରବିବାର",
-    Language.TAMIL: "திங்கள்|திங்கட் செவ்வாய் புதன் வியாழ வெள்ளிக்|வெள்ளி^வர|வெள்ளி^முத|வெள்ளி^அன் சனிக்|சனி^வர|சனி^முத|சனி^அன் ஞாயிற்று|ஞாயிறு|ஞாயித்து",
+    Language.TAMIL: "திங்கள்|திங்கட் செவ்வாய் புதன் வியாழ வெள்ளிக் சனிக் ஞாயிற்று|ஞாயிறு|ஞாயித்து",
     Language.TELUGU: "సోమవార మంగళవార బుధవార గురువార శుక్రవార శనివార ఆదివార",
     Language.KANNADA: "ಸೋಮವಾರ ಮಂಗಳವಾರ ಬುಧವಾರ ಗುರುವಾರ ಶುಕ್ರವಾರ ಶನಿವಾರ ಭಾನುವಾರ",
     Language.MALAYALAM: "തിങ്കളാ ചൊവ്വാ ബുധനാ വ്യാഴാ വെള്ളിയാ ശനിയാ ഞായറാ",
 }
+# "Until Friday": alone the word is silver, or Saturn.
+_DAYS_BESIDE = {Language.TAMIL: {4: "வெள்ளி (?:வர|முத|அன்)", 5: "சனி (?:வர|முத|அன்)"}}
 # Shorter names, and the English ones as people say them. Some mean something else too: "silver" is
 # Friday in Tamil. So they never say which day it is, only that the day wasn't lost.
 _DAYS_TOO: dict[Language, str] = {
@@ -255,30 +269,40 @@ def _minute(said: str) -> int:
 
 def _english_times(text: str) -> str:
     def past(match: re.Match) -> str:
-        said = match.groupdict()
-        part = (said.get("part") or said.get("said") or said["bare"]).lower()
+        said, ahead = _PARTS_SAID | match.groupdict(), match.string[: match.start()]
+        part = (said["part"] or said["said"] or said["bare"]).lower()
         minutes = {"quarter": 15, "half": 30}.get(part) or _minute(part)
-        way = (said.get("way") or said.get("how") or said.get("by")).lower()
-        before = way in ("to", "before", "till")
-        hour = _SMALL.get(said["hour"].lower()) or int(said["hour"])
-        counts_up = said.get("bare") and way == "to" and minutes <= hour
-        if not minutes or (part == "half" and before) or counts_up:
+        way = (said["way"] or said["how"] or said["by"]).lower()
+        before = way not in ("past", "after")
+        hour = (said["hour"] or said["after"]).lower()
+        # "From twenty to ten" is two numbers, and so is "six to eight".
+        ranges = said["bare"] and way == "to"
+        ranges = ranges and (minutes <= _minute(hour) or _FROM.search(ahead))
+        # "Ten minutes of two songs."
+        songs = way == "of" and _MANY.match(match.string, match.end())
+        # "Six past one" in "twenty six past one", or in a sentence that breaks off.
+        if (
+            not minutes
+            or ranges
+            or songs
+            or (part == "half" and before)
+            or (not said["at"] and _GOES_ON.search(ahead))
+        ):
             return match.group()
         at = said.get("at") or ""
-        if (
-            way in ("before", "after")
-            and not at
-            and not _SIGNED.search(match.string[: match.start()])
-        ):
+        if way in ("before", "after", "short of") and not at and not _SIGNED.search(ahead):
             at = "at "  # "Come ten minutes before four"
-        return at + _clock(said["hour"], minutes, before=before)
+        return at + _clock(hour, minutes, before=before)
 
     def together(match: re.Match) -> str:
         minutes, ahead = _minute(match["part"]), match.string[: match.start()]
         hour = _SMALL.get(match["hour"].lower()) or int(match["hour"])
-        if re.search(rf"(?:{_NUMBER}|{'|'.join(_BIG)})[ -]$", ahead, re.IGNORECASE):
+        if _GOES_ON.search(ahead):
             return match.group()  # "twenty one fifteen"
-        strong, price = _SIGNED.search(ahead), _PRICE.search(match.string)
+        strong = _SIGNED.search(ahead)
+        # "I paid three fifty", but not in "send 500 rupees around three fifty".
+        price = _PRICE.search(match.string) and not _AMOUNT.search(match.string)
+        strong = strong or _RUNS.match(match.string, match.end())
         if minutes >= 60 or _NAMED.search(ahead) or (price and not strong):
             return f"{hour}{minutes:02}"
         after = _ON_CLOCK.match(match.string, match.end())
@@ -293,6 +317,8 @@ def _english_times(text: str) -> str:
     def digits(match: re.Match) -> str:
         if match["alone"]:
             return f"{match['alone']}:{match['minutes']}"
+        if match["dotted"]:
+            return f"{match['by']}{match['dotted']}:{match['then']}"
         return f"{match['at']}{match['hour']}:{match['part']}"
 
     def later(match: re.Match) -> str:
@@ -385,6 +411,26 @@ def _english_parts(text: str) -> str:
     return _BROKEN.sub(whole, text)
 
 
+_UNITS = "|".join(_BIG)
+_WITH_UNITS = re.compile(  # "1 lakh 50 thousand"
+    rf"(?<![\d:.,])\b\d{{1,3}} (?:{_UNITS})s?\b(?:(?: and)? \d{{1,3}} (?:{_UNITS})s?\b)*",
+    re.IGNORECASE,
+)
+_AND_A_HALF = re.compile(rf"\b(?:an?|one) ({_UNITS}) and a half\b", re.IGNORECASE)
+_PLURAL = re.compile(rf"(?<=[a-z\d] )({_UNITS})s(?= (?!of\b))", re.IGNORECASE)
+
+
+def _english_units(text: str) -> str:
+    """ "1 lakh 50 thousand", "a lakh and a half", "two lakhs"."""
+
+    def total(match: re.Match) -> str:
+        pairs = re.findall(rf"(\d+) ({_UNITS})", match.group(), re.IGNORECASE)
+        return str(sum(int(count) * _BIG[unit.lower()] for count, unit in pairs))
+
+    text = _AND_A_HALF.sub(lambda match: str(_BIG[match[1].lower()] * 3 // 2), text)
+    return _PLURAL.sub(r"\1", _WITH_UNITS.sub(total, text))
+
+
 def _english_amounts(text: str) -> str:
     found = list(_WORD.finditer(text))
     known = _SMALL.keys() | _TENS.keys() | _BIG.keys() | _ORDINAL.keys()
@@ -427,19 +473,25 @@ def _english_amounts(text: str) -> str:
 
 
 def _english_rows(text: str) -> str:
-    """Phone numbers, said one digit at a time."""
-    digit = "|".join(["zero", "oh", *list(_SMALL)[:9]])
+    """Phone numbers, said one digit at a time, also with "double two"."""
+    digit = "|".join(["zero", "oh", "o(?!['’])", *list(_SMALL)[:9]])
+    one = rf"(?:(?:double|triple) )?(?:{digit})"
 
     def join(match: re.Match) -> str:
-        return "".join(str(_SMALL.get(word.lower(), 0)) for word in match.group().split())
+        found, times = [], 1
+        for word in match.group().lower().split():
+            if word in ("double", "triple"):
+                times = 2 if word == "double" else 3
+                continue
+            found.append(str(_SMALL.get(word, 0)) * times)
+            times = 1
+        return "".join(found) if len("".join(found)) >= _ROW else match.group()
 
-    return re.sub(
-        rf"\b(?:{digit})(?: (?:{digit})\b){{{_ROW - 1},}}", join, text, flags=re.IGNORECASE
-    )
+    return re.sub(rf"\b{one}\b(?: {one}\b)+", join, text, flags=re.IGNORECASE)
 
 
 def _english(text: str) -> str:
-    return _english_amounts(_english_parts(_english_times(_english_rows(text))))
+    return _english_amounts(_english_units(_english_parts(_english_times(_english_rows(text)))))
 
 
 def _indian_times(text: str, language: Language) -> str:
@@ -502,8 +554,8 @@ def days_in(text: str, language: Language) -> set[int]:
     return {
         day
         for day, names in enumerate(_DAYS[language].split())
-        if any(_same_letters(name).replace("^", " ") in text for name in names.split("|"))
-    }
+        if any(_same_letters(name) in text for name in names.split("|"))
+    } | {day for day, beside in _DAYS_BESIDE.get(language, {}).items() if re.search(beside, text)}
 
 
 def _as_read(text: str, language: Language) -> said_numbers.Reading:

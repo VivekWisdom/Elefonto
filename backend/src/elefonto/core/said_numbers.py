@@ -11,7 +11,7 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from functools import cache
-from itertools import pairwise
+from itertools import combinations, pairwise
 
 from .language import Language
 from .number_words import AM, EVENING, MORNING, NIGHT, NOON, PM, SPOKEN, Spoken
@@ -33,6 +33,7 @@ _MARKS = {
         "fill",
         "on",
         "near",
+        "day",
     ),
 }
 _INDIAN_NORTH = {
@@ -54,6 +55,7 @@ class Fact:
     firm: bool = False  # must be on the other side too
     pieces: tuple[float, float] | None = None  # the two numbers of a time that has no colon
     until: int = 0  # where the number ends and "o'clock" begins
+    next: bool = False  # another number follows at once
     doubtful: bool = False  # a word that also means something else
     how: str = ""  # what `in_digits` has to know to write it as "3:26"
 
@@ -185,7 +187,11 @@ def _lexicon(language: Language) -> Lexicon:
         return word[:-1] if len(word) > 1 and word[-1] in spoken.drops else word
 
     def ends(words: str) -> dict[str, Items]:
-        of = {_key(word, language): (("ending", None),) for word in _split(words)}
+        # The last sign of the word itself is no case: അഞ്ചു is five, as അഞ്ച് is.
+        of = {
+            _key(word, language): () if word in _ONLY_SOUND else (("ending", None),)
+            for word in _split(words)
+        }
         for mark, names in (("hour", spoken.hour), ("at", spoken.at)):
             of |= {_key(word, language): ((mark, None),) for word in _split(names)}
         return of
@@ -216,6 +222,9 @@ def _lexicon(language: Language) -> Lexicon:
         for ending, step in spoken.after.items():
             halves |= {word + ending: value + step, bare(word) + ending: value + step}
         halves |= {before + word: value + step for before, step in spoken.before.items()}
+    for unit in [word for word, size in spoken.units.items() if size == 100]:
+        for word, value in halves.items():
+            add(word + unit, ("number", round(value * 100)))
     for word, value in halves.items():
         add(word, ("number", value), ("half", None))
         for one in (word, bare(word)):
@@ -261,11 +270,17 @@ def _parts(language: Language) -> tuple[tuple[str, str], ...]:
 
 _TOKEN = re.compile(
     r"(?P<half>(?<![^\W\d])(?P<which>[ap])(?:\.m\.|\.?m\b))"
+    r"|(?P<prefix>\+91[ -]?(?=\d))"
     r"|(?P<digits>\d+(?:,\d{2,3}(?!\d))*(?:[:.]\d+)*)(?P<th>(?:st|nd|rd|th)\b)?"
     r"|(?P<word>o['’]clock|(?:[^\W\d_]|[\u0900-\u0963\u0971-\u0dff])[A-Za-z'’\u00c0-\u024f\u0900-\u0963\u0971-\u0dff\u200c\u200d]*)"
     r"|(?P<money>₹)|(?P<sign>[^\s\w])",
     re.IGNORECASE,
 )
+
+
+_ONLY_SOUND = set("ுുುు்്్ൂೂూேേ")  # signs that only end a word
+_LONGEST = 300  # digits of one number, which is far more than anyone says
+_ONE_NUMBER = re.compile(r"\d+(?:\.\d+)?|(?:[01]?\d|2[0-4]):[0-5]\d")
 
 
 def _tokens(text: str, language: Language) -> list[Token]:
@@ -276,13 +291,22 @@ def _tokens(text: str, language: Language) -> list[Token]:
     tokens: list[Token] = []
     for match in _TOKEN.finditer(text):
         start, end = match.span()
+        if match["prefix"]:  # of a phone number
+            continue
         if match["half"]:
             # "I am" is no time, "8 am" and "eight am" are.
             before = {kind for kind, _ in tokens[-1].items} if tokens else set()
             on_clock = bool(before & {"digits", "number", "ten", "at"})
             items = (("part", AM if match["which"] in "aA" else PM),) if on_clock else ()
         elif match["digits"]:
-            items = (("digits", match["digits"].replace(",", "")),)
+            digits = match["digits"].replace(",", "")[:_LONGEST]
+            if not _ONE_NUMBER.fullmatch(digits):  # "14.5.2026"
+                tokens += [
+                    Token(start + one.start(), start + one.end(), (("digits", one.group()),))
+                    for one in re.finditer(r"\d+", match["digits"])
+                ]
+                continue
+            items = (("digits", digits),)
             if match["th"]:
                 items += (("date", None),)
         elif match["word"]:
@@ -293,6 +317,8 @@ def _tokens(text: str, language: Language) -> list[Token]:
             if items is None:
                 part = next((part for begins, part in parts if key.startswith(begins)), None)
                 items = (("part", part),) if part else ()
+                if key in ("noon", "midday", "midnight"):  # they are times by themselves
+                    items += (("midnight" if key == "midnight" else "noon", None),)
         elif match["money"]:
             items = (("rupees", None),)  # in front of its amount, never behind it
         elif match["sign"] in "-–'’\"()" and not re.match(r"\s*\d", text[end:]):
@@ -301,6 +327,42 @@ def _tokens(text: str, language: Language) -> list[Token]:
             items = (("break", None),)
         tokens.append(Token(start, end, items or (("other", None),)))
     return tokens
+
+
+_PHONE = 10  # digits of a number in India
+
+
+def _with_phones(tokens: list[Token], text: str) -> list[Token]:
+    """ "98 22 04 17 36" and "98220-41736" as one number, whatever groups it is written in."""
+    joined: list[Token] = []
+    run: list[Token] = []
+
+    def close() -> None:
+        # A time beside it may be written without a colon: "3 26 98220 41736".
+        for at, end in combinations(range(len(run) + 1), 2):
+            digits = "".join(str(dict(one.items)["digits"]) for one in run[at:end])
+            if len(digits) == _PHONE and end > at + 1:
+                items = (("digits", digits), *run[end - 1].items[1:])
+                phone = Token(run[at].start, run[end - 1].end, items)
+                joined.extend([*run[:at], phone, *run[end:]])
+                break
+        else:
+            joined.extend(run)
+        run.clear()
+
+    for token in tokens:
+        items = dict(token.items)
+        if "digits" not in items and run and text[run[-1].end : token.end].strip() == "-":
+            continue
+        apart = run and text[run[-1].end : token.start].strip(" -")
+        if "digits" not in items or apart or not str(items["digits"]).isdecimal():
+            close()
+        if "digits" in items and str(items["digits"]).isdecimal():
+            run.append(token)
+        else:
+            joined.append(token)
+    close()
+    return joined
 
 
 @dataclass(frozen=True)
@@ -347,7 +409,7 @@ def _is_o_clock(tokens: list[Token], at: int) -> bool:
 
 def _amount(tokens: list[Token], at: int) -> tuple[Piece, int] | None:
     """The number that begins here: "two lakh fifty thousand", "ढाई सौ", "இருபத்தி ஆறு"."""
-    begin, total, part, size = at, 0.0, 0.0, 0.0
+    begin, total, part, size = at, 0, 0, 0
     digits, bare, open_, marks = "", True, True, set()
     while at < len(tokens) and open_:
         items = dict(tokens[at].items)
@@ -361,7 +423,8 @@ def _amount(tokens: list[Token], at: int) -> tuple[Piece, int] | None:
                 value, items = 1.0, {}
             if value is None:
                 break
-            value += step
+            # साडेतीनशे is 350: the half is of a hundred there.
+            value += step * 100 if value >= 100 and not value % 100 else step
         elif "digits" in items:
             if at > begin and "unit" not in after and not size:
                 break
@@ -376,6 +439,8 @@ def _amount(tokens: list[Token], at: int) -> tuple[Piece, int] | None:
         elif "number" in items:
             value = items["number"]
         elif "unit" in items:
+            if "ending" in marks:  # "at 9:44, a thousand": நாப்பத்தி நாலுக்கு ஆயிரத்து
+                break
             if items["unit"] == 100:
                 part, size = (part or 1) * 100, 100
             else:
@@ -389,9 +454,12 @@ def _amount(tokens: list[Token], at: int) -> tuple[Piece, int] | None:
             fits = size and value < size and not part % size if part else size and value < size
             if not fits or (value <= 12 and _is_o_clock(tokens, at + used)) or "at" in items:
                 break
-        bare, part, at = False, part + value, at + used
-        written = "digits" in items or value % 100 or not value
-        size = 0 if written else 1000 if not value % 1000 else 100
+        bare, at = False, at + used
+        if value >= 1000 and "digits" not in items and not value % 1000:
+            total, part, size = total + part + value, 0, 1000
+        else:
+            part += value
+            size = 100 if value >= 100 and "digits" not in items and not value % 100 else 0
         marks |= set(items) - {"digits", "number", "ten", "before"}
         open_ = not {"at", "date"} & marks
     if at == begin:
@@ -404,9 +472,9 @@ def _as_number(items: dict) -> float:
     if "digits" not in items:
         return items["number"]
     whole, *rest = re.split(r"[:.]", items["digits"])
-    return (
-        float(f"{whole}.{rest[0]}") if len(rest) == 1 and "." in items["digits"] else float(whole)
-    )
+    if rest and "." in items["digits"]:
+        return float(items["digits"])
+    return int(whole)
 
 
 # --- the facts
@@ -612,6 +680,7 @@ class _Row:
             role="money" if money else "date" if dated and piece.value <= 31 else None,
             in_digits=bool(piece.digits),
             doubtful="doubtful" in piece.marks,
+            next=bool((after := self.get(at + 1)) and after.value is not None),
             firm=money
             or (dated and not counted)
             or large
@@ -627,7 +696,7 @@ def _rows_of_digits(facts: list[Fact], text: str) -> list[Fact]:
     def close() -> None:
         digits = "".join(f"{int(fact.value)}" for fact in run)
         if len(run) >= 4 and len(digits) >= 4:
-            joined.append(Fact(run[0].start, run[-1].end, float(digits), in_digits=True, firm=True))
+            joined.append(Fact(run[0].start, run[-1].end, int(digits), in_digits=True, firm=True))
         else:
             joined.extend(run)
         run.clear()
@@ -644,6 +713,12 @@ def _rows_of_digits(facts: list[Fact], text: str) -> list[Fact]:
     return joined
 
 
+def _is_twelve(row: _Row, at: int) -> bool:
+    """ "12 noon" is one time, and so is "midnight, at 12"."""
+    near = (row.get(one) for one in range(at - 3, at + 4))
+    return any(piece is not None and piece.value == 12 for piece in near)
+
+
 def _facts(pieces: list[Piece]) -> list[Fact]:
     row, facts, at = _Row(pieces), [], 0
     while at < len(pieces):
@@ -654,6 +729,9 @@ def _facts(pieces: list[Piece]) -> list[Fact]:
             found = next((one for way in ways if (one := way(at))), None) or row.number(at)
         elif "quarter" in piece.marks:
             found = row.to(at)
+        elif piece.part and piece.marks & {"noon", "midnight"} and not _is_twelve(row, at):
+            half = "pm" if "noon" in piece.marks else "am"
+            found = at + 1, Fact(piece.start, piece.end, 12, 0, half)
         elif piece.first and (row.has(at + 1, "date") or row.has(at + 2, "date")):
             fact = Fact(piece.start, piece.end, piece.first, role="date")
             found = at + 1, fact
@@ -680,7 +758,7 @@ def _half_of(part: str, hour: float) -> str | None:
         return "pm" if 2 <= hour <= 11 else None
     if 6 <= hour <= 11:
         return "pm"
-    return "am" if hour == 12 or hour <= 3 else None
+    return "am"  # nobody calls four in the afternoon night
 
 
 _NEAR = {
@@ -693,17 +771,19 @@ _NEAR = {
 }
 
 
-def _with_parts(facts: list[Fact], parts: list[str]) -> list[Fact]:
-    """Each time with its part of the day. That is only sure if there are as many of one as of the
-    other: then they come in the same order, whichever stands first."""
-    clocks = [fact for fact in facts if fact.minute is not None]
+def _with_parts(facts: list[Fact], parts: list[str], beside: list[tuple]) -> list[Fact]:
+    """Each time with its part of the day: the one that stands next to it. Else it is only sure if
+    there are as many of one as of the other, because then they come in the same order."""
     if not parts:
         return facts
-    if clocks and len(clocks) == len(parts):
-        beside = dict(zip(map(id, clocks), parts, strict=True))
+    clocks = [fact.start for fact in facts if fact.minute is not None]
+    told = {fact: part for _, _, part, fact in beside if fact in clocks}
+    if len(told) < len(clocks) == len(parts):
+        told = dict(zip(clocks, parts, strict=True))
+    if told:
         return [
-            replace(fact, half=fact.half or _half_of(beside[id(fact)], fact.value))
-            if id(fact) in beside
+            replace(fact, half=fact.half or _half_of(told[fact.start], fact.value))
+            if fact.start in told
             else fact
             for fact in facts
         ]
@@ -727,12 +807,23 @@ def _name(fact: Fact) -> tuple:
     return fact.value, fact.minute or 0
 
 
-@cache
-def _read(text: str, language: Language) -> Reading:
+def read(text: str, language: Language) -> Reading:
+    """The facts of a sentence. Never cached: nothing that is said may stay in memory."""
+    text = plain(text)
     tokens = _tokens(text, language)
-    pieces = _pieces(tokens, language)
+    pieces = _pieces(_with_phones(tokens, text), language)
+    facts = _rows_of_digits(_facts(pieces), text)
+    clocks = {fact.start for fact in facts if fact.minute is not None}
+    row = _Row(pieces)
+    pieces = [
+        replace(piece, part=NOON)
+        if "day" in piece.marks and (time := row.get(row.skip(at + 1))) and time.start in clocks
+        else piece
+        for at, piece in enumerate(pieces)
+    ]
     parts = [piece for piece in pieces if piece.part]
-    facts = _with_parts(_rows_of_digits(_facts(pieces), text), [piece.part for piece in parts])
+    beside = list(_beside(pieces, facts))
+    facts = _with_parts(facts, [piece.part for piece in parts], beside)
     turns = [token for token in tokens if any(kind == "from_" for kind, _ in token.items)]
     ranges = {
         (_name(one), _name(two))
@@ -740,28 +831,35 @@ def _read(text: str, language: Language) -> Reading:
         if any(one.start <= turn.start < two.start for turn in turns)
         and len(text[one.end : two.start].split()) <= 2
     }
-    beside = tuple(_beside(pieces, facts))
-    return Reading(tuple(facts), tuple(piece.part for piece in parts), frozenset(ranges), beside)
+    return Reading(
+        tuple(facts),
+        tuple(piece.part for piece in parts),
+        frozenset(ranges),
+        tuple((start, end) for start, end, _, _ in beside),
+    )
 
 
-def _beside(pieces: list[Piece], facts: list[Fact]) -> Iterable[tuple[int, int]]:
-    """सुबह and रात को in front of a time, शाम को and PM behind it. Not रात का in front of dinner."""
+def _beside(pieces: list[Piece], facts: list[Fact]) -> Iterable[tuple[int, int, str, int]]:
+    """सुबह and रात को in front of a time, शाम को and PM behind it. Not रात का in front of dinner.
+
+    Where it starts and ends, which part it is, and where its time starts.
+    """
     row, starts = _Row(pieces), {fact.start for fact in facts}
-    ends = {fact.end for fact in facts}
+    ends = {fact.end: fact.start for fact in facts}
     for at, piece in enumerate(pieces):
         if not piece.part:
             continue
-        then = row.skip(at + 1)
-        if then < len(pieces) and pieces[then].start in starts:
-            yield piece.start, pieces[then].start
-        elif at and pieces[at - 1].end in ends and (then == len(pieces) or row.has(then, "break")):
-            yield pieces[at - 1].end, pieces[then - 1].end
-        elif at and pieces[at - 1].end in ends and piece.part in (AM, PM):
-            yield pieces[at - 1].end, piece.end
-
-
-def read(text: str, language: Language) -> Reading:
-    return _read(plain(text), language)
+        then, before = row.skip(at + 1), at - 1
+        while row.has(before, "fill"):  # "in the" evening
+            before -= 1
+        time = ends.get(pieces[before].end) if before >= 0 else None
+        ahead = pieces[then].start if then < len(pieces) else None
+        if time is not None and piece.part in (AM, PM):
+            yield pieces[before].end, piece.end, piece.part, time
+        elif ahead in starts:
+            yield piece.start, ahead, piece.part, ahead
+        elif time is not None and (ahead is None or row.has(then, "break")):
+            yield pieces[before].end, pieces[then - 1].end, piece.part, time
 
 
 def _same(one: Fact, two: Fact) -> bool:
@@ -779,8 +877,8 @@ def _same(one: Fact, two: Fact) -> bool:
     if two.value == one.value + one.minute / 60:  # "three", or "three and a half"
         return True
     # "326" and "3.26", and 15 for three in the afternoon
-    digits = {one.value * 100 + one.minute, one.value + one.minute / 100}
-    if one.minute >= 10 and two.value in digits:
+    digits = {one.value * 100 + one.minute, round(one.value + one.minute / 100, 2)}
+    if one.minute and two.value in digits:
         return True
     later = {one.value % 12 + 12} | ({24} if one.value == 12 else set())
     return one.minute == 0 and two.value in later and one.half != "am"
@@ -845,8 +943,22 @@ def differ(original: Reading, text: Reading, *, strict: bool = True) -> bool:
         return True
     if any(fact.firm for fact in added) and any(fact.firm for fact in original.facts):
         return True
+    if _half_lost(original.facts, missing) or _half_lost(text.facts, added):
+        return True
     # "Two sisters" and "three sisters". One of them alone may be "a couple", or no number at all.
     return any(_counts(fact) for fact in missing) and any(_counts(fact) for fact in added)
+
+
+def _half_lost(facts: tuple[Fact, ...], lost: list[Fact]) -> bool:
+    """Only one of two numbers side by side is there, as in "five ten" for a time."""
+    return any(
+        one.next
+        and (one in lost) is not (two in lost)
+        and not (one.role or two.role)
+        and one.value in range(1, 13)
+        and two.value in range(10, 60)
+        for one, two in pairwise(facts)
+    )
 
 
 def _counts(fact: Fact) -> bool:
@@ -862,5 +974,5 @@ def other_part_of_day(original: Reading, text: Reading) -> bool:
     facts = [*original.facts, *text.facts]
     hours = {fact.value for fact in facts if fact.minute is not None}
     both = {*ones, *twos}
-    late = hours & {12, 1, 2, 3, 4} and both <= {MORNING, NIGHT, AM, NOON}
+    late = hours & {12, 1, 2, 3, 4, 5} and both <= {MORNING, NIGHT, AM}
     return not (late or (hours & {10, 11} and both <= {MORNING, NOON, AM}))

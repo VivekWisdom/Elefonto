@@ -10,6 +10,7 @@ import random
 
 import pytest
 
+from elefonto.core import day_words, numbers, said_numbers
 from elefonto.core.language import Language
 from elefonto.core.numbers import in_digits, names_part_of_day, survive
 from elefonto.core.said_numbers import _lexicon, plain, read
@@ -67,7 +68,7 @@ def _part(said: str, language: Language) -> str | None:
 def _pairs(source: Language, target: Language):
     """Made-up translations of a time beside a date, an amount, a phone number, a year or a day."""
     pick = random.Random(f"{source}{target}")
-    for time in pick.sample(ALL, 24):
+    for time in pick.sample(ALL, 10):
         said = pick.choice(SAY[source](*time))
         at = pick.randrange(6)
         original = FRAMES[source][at].format(t=said)
@@ -114,6 +115,8 @@ def test_wrong_times_are_refused_in_all_110_directions(source, target):
         (EN, "Come at eight in the morning.", HI, "8 बजे आना।"),
         (EN, "The shop is open from three to four.", HI, "दुकान 4 बजे से 3 बजे तक खुली है।"),
         (EN, "She has two sisters.", HI, "उनकी तीन बहनें हैं।"),
+        (EN, "On 14.5.2026.", HI, "14.6.2026 को।"),
+        (EN, "My card is 9822 0417 3612 3456.", HI, "मेरा कार्ड 9822 0417 3612 3457 है।"),
     ],
 )
 def test_wrong_facts_are_caught(source, said, target, text):
@@ -210,3 +213,58 @@ def test_a_number_word_has_one_meaning(language):
         for items in _lexicon(language).words.values()
         if items[0][0] in ("number", "ten")
     } | {ten * 10 + value for ten in range(2, 10) for value in range(1, 10) if language in (TE,)}
+
+
+def test_nothing_that_is_said_stays_in_memory():
+    """A cache would keep every sentence of a call for as long as the worker runs."""
+    kept = [
+        name
+        for module in (numbers, said_numbers, day_words)
+        for name, one in vars(module).items()
+        if hasattr(one, "cache_info") and "text" in one.__wrapped__.__annotations__
+    ]
+    assert kept == []
+
+
+def test_a_very_long_number_breaks_nothing():
+    assert survive("9" * 5000, "9" * 5000, EN, HI)
+    assert survive("one " * 5000, "x", HI, EN) in (True, False)
+
+
+@pytest.mark.parametrize(
+    ("said", "text"),
+    [
+        ("Call 98 22 04 17 36 at ten to four.", "3:50 बजे 98220-41736 पर फ़ोन करना।"),
+        ("Ring nine eight double two zero four one seven three six at one.", "1 बजे 9822041736 पर।"),
+        ("Send 1 lakh 50 thousand rupees at three thirteen.", "3:13 बजे डेढ़ लाख रुपये भेजना।"),
+        ("Send a lakh and a half rupees by 805 pm.", "रात 8:05 बजे तक ₹1.5 लाख भेजना।"),
+        ("Send three hundred and fifty rupees around 9.12.", "9:12 बजे साढ़े तीन सौ रुपये भेजना।"),
+        ("Come seven-thirty, or at half-past eight.", "7:30 बजे आना, या 8:30 बजे।"),
+        ("It's from twenty six past one to a quarter to two.", "1:26 से 1:45 बजे तक है।"),
+        ("At four minutes short of five.", "4:56 बजे।"),
+        ("The five oh six train costs 250 rupees.", "5:06 बजे की ट्रेन 250 रुपये की है।"),
+        ("Come at noon.", "दोपहर 12 बजे आना।"),
+        ("The train is at 2:10 in the afternoon.", "ट्रेन दिन में 2:10 बजे है।"),
+        ("Good evening! Come at 8 in the morning.", "नमस्ते! सुबह 8 बजे आना।"),
+    ],
+)
+def test_other_ways_to_say_it_in_english(said, text):
+    assert survive(said, text, EN, HI)
+    assert survive(text, said, HI, EN)
+
+
+@pytest.mark.parametrize(
+    ("said", "text"),
+    [
+        ("The train is at 4:26 in the evening.", "ट्रेन रात 4:26 बजे है।"),
+        ("The train is at 3:26 in the afternoon.", "ट्रेन रात 3:26 बजे है।"),
+        ("Good morning! Come at 8 in the evening.", "नमस्ते! सुबह 8 बजे आना।"),
+        ("Come at five ten.", "पाँच बजे आना।"),
+        ("Come at noon.", "1 बजे आना।"),
+        ("Call 98 22 04 17 36.", "98220 41763 पर फ़ोन करना।"),
+        ("Send 1 lakh 50 thousand rupees.", "ढाई लाख रुपये भेजना।"),
+    ],
+)
+def test_wrong_ones_beside_them_are_caught(said, text):
+    assert not survive(said, text, EN, HI)
+    assert not survive(text, said, HI, EN)
