@@ -66,7 +66,9 @@ LAST_WORDS_SECONDS = 8  # how long our goodbye waits for them to finish a senten
 LAST_QUIET_SECONDS = 0.5  # the transcript follows the end of speech
 LAST_SENTENCE_SECONDS = 1.5  # for the end of what they said as they hung up
 CHECKS_SECONDS = 6  # for turns still being read as the AI leaves. Longer than Prism and 105B take
-UNREAD_SECONDS = 45  # after the call, for turns that Prism didn't read during it
+# After the call, for turns that Prism didn't read during it. LiveKit allows five minutes in all.
+UNREAD_SECONDS = 150  # which leaves room for the recap
+NOBODY_READ_SECONDS = 250  # while no model has read one: then there is no recap to write anyway
 SAVE_TRIES = 5
 PUBLISH_SECONDS = 1.5  # speech waits for this, so a slow answer is given up on
 PUBLISH_TRIES = 2
@@ -191,6 +193,7 @@ class Call:
     words: Words | None = None  # set when this chat may be written down for the user
     alerted = False  # the user knows that they may need help
     said_stop = False  # or may have
+    nobody_read = False  # so there is no recap, and the user has to ask them how it was
 
     def __init__(
         self,
@@ -715,7 +718,7 @@ class Call:
         if self.saves:
             await asyncio.wait(self.saves)
         # Last, so that what they open is already there.
-        if outcome is Outcome.COMPANION and chatted:
+        if outcome is Outcome.COMPANION and (chatted or self.nobody_read):
             await self.tell(self.ended_well)
         elif outcome is Outcome.BUSY and self.note:
             await self.tell(notify.Kind.ASKED)
@@ -729,7 +732,7 @@ class Call:
             self.note = None  # what sounded like a good time may be what they said
             if self.words:
                 self.words.never = True
-        values: dict = {"recap": "writing" if chatted else "none"}
+        values: dict = {"recap": "writing" if chatted else "failed" if self.nobody_read else "none"}
         if self.note and not self.unread.turns:
             values["better_time"] = self.note
         await self.save(lambda: store.finish_call(self.record.id, self.saved_as(outcome), **values))
@@ -738,7 +741,9 @@ class Call:
     async def read_the_rest(self) -> None:
         """What Prism didn't read during the call gets much more time now. Where no model answers at
         all, we can't know if they asked us to stop, so our calls pause until the user asks them."""
-        await self.unread.read_the_rest(UNREAD_SECONDS)
+        # The practice person gets a recap all the same, so theirs needs the room.
+        longest = UNREAD_SECONDS if self.person.is_practice else NOBODY_READ_SECONDS
+        await self.unread.read_the_rest(UNREAD_SECONDS, longest)
         left = self.unread.turns
         if not left:
             return
@@ -755,6 +760,7 @@ class Call:
         # The user plays the practice person, so there only alarming words pause anything.
         if doubtful and not self.said_stop and not self.person.is_practice:
             self.keep_stop(doubtful[0].at)
+            self.nobody_read = True
         if doubtful:
             self.count(faults.Fault.CALL)
 
@@ -956,13 +962,12 @@ class Call:
 
     def looked(self, turn: Turn, found: safety.Found) -> None:
         """105B or the word lists have looked at a turn that Prism didn't read."""
-        unsure_since = None if found.sure else turn.at
         if found.stop and found.emergency:
-            self.keep_stop(unsure_since)
+            self.keep_stop(turn.at)
         if found.emergency:
             self.dispatch(Event.EMERGENCY)
         elif found.stop:
-            self.dispatch(Event.STOP, unsure_since=unsure_since)
+            self.dispatch(Event.STOP, unsure_since=turn.at)
 
     def owe_reply(self, quiet_for: float) -> None:
         """Answer once nobody has spoken for a moment, unless another turn arrives first."""

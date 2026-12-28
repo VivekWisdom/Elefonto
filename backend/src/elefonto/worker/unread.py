@@ -18,8 +18,7 @@ from ..sarvam import prism, safety
 
 ASK_SECONDS = 6  # nobody waits for the answer, so Prism may be slow
 WAITS = (1, 2, 4, 8)  # seconds between tries: asking faster would keep a refusal going
-AT_ONCE = 3  # once Prism answers again
-LOOKS_AT_ONCE = 3  # after the call
+AT_ONCE = 3  # once it answers again
 LOOK_SECONDS = 15  # after the call
 
 
@@ -31,7 +30,8 @@ class Turn:
     in_chat: bool = False
     written: bool = False  # the chat may be written down, so they may say no to that
     at: datetime = field(default_factory=lambda: datetime.now(UTC))
-    tries: int = 0
+    tries: int = 0  # by Prism in the background
+    looks: int = 0  # by 105B
     found: safety.Found | None = None  # by 105B, or by the words alone
     looking: asyncio.Task | None = None
 
@@ -43,6 +43,10 @@ class Turn:
     @property
     def leaves_doubt(self) -> bool:
         return self.found is None or safety.leaves_doubt(self.found, self.said)
+
+
+def _wait(refused: int) -> float:
+    return WAITS[min(refused, len(WAITS)) - 1] * random.uniform(0.8, 1.2)
 
 
 class Unread:
@@ -76,6 +80,7 @@ class Unread:
         self._answers.set()
 
     async def _look(self, turn: Turn, seconds: float) -> None:
+        turn.looks += 1
         found = await safety.without_prism(
             self._sarvam, turn.said, turn.asked, self._language, seconds
         )
@@ -88,9 +93,8 @@ class Unread:
         refused = 1
         while self.turns:
             if refused:
-                wait = WAITS[min(refused, len(WAITS)) - 1] * random.uniform(0.8, 1.2)
                 try:
-                    await asyncio.wait_for(self._answers.wait(), wait)
+                    await asyncio.wait_for(self._answers.wait(), _wait(refused))
                 except TimeoutError:
                     pass
                 self._answers.clear()
@@ -116,23 +120,33 @@ class Unread:
         self._read(turn, reading)
         return True
 
-    async def read_the_rest(self, seconds: float) -> None:
-        """After the call. What is still in `turns` then, Prism never read."""
-        gate = asyncio.Semaphore(LOOKS_AT_ONCE)
-
-        async def look_until_read(turn: Turn) -> None:
-            await asyncio.wait({turn.looking})
-            for wait in WAITS:
-                if turn.is_known or turn not in self.turns:
-                    return
-                await asyncio.sleep(wait)
-                async with gate:
-                    await self._look(turn, LOOK_SECONDS)
-
-        looks = [asyncio.create_task(look_until_read(turn)) for turn in self.turns]
-        waiting = {*looks, *([self._asking] if self._asking else [])}
-        if waiting:
-            _, late = await asyncio.wait(waiting, timeout=seconds)
-            for task in late:
+    async def read_the_rest(self, seconds: float, longest: float) -> None:
+        """After the call. Prism gets so many seconds, and longer only while no model at all has read
+        some turn, because it may be an emergency. What is still in `turns` then, Prism never read."""
+        reading = [
+            asyncio.create_task(self._look_again()),
+            *([self._asking] if self._asking else []),
+        ]
+        try:
+            await asyncio.wait(reading, timeout=seconds)
+            if any(turn.leaves_doubt for turn in self.turns):
+                # 105B may answer first, which ends the doubt, or Prism.
+                await asyncio.wait(
+                    reading, timeout=longest - seconds, return_when=asyncio.FIRST_COMPLETED
+                )
+        finally:
+            for task in reading:
                 task.cancel()
-            await asyncio.gather(*late, return_exceptions=True)
+            await asyncio.gather(*reading, return_exceptions=True)
+
+    async def _look_again(self) -> None:
+        """Until 105B has read what Prism hasn't. Like Prism, it gets one at a time while it refuses."""
+        refused = 1
+        await asyncio.gather(*(turn.looking for turn in self.turns if turn.looking))
+        while unknown := [turn for turn in self.turns if not turn.is_known]:
+            if refused:
+                await asyncio.sleep(_wait(refused))
+            batch = sorted(unknown, key=lambda turn: turn.looks)[: 1 if refused else AT_ONCE]
+            await asyncio.gather(*(self._look(turn, LOOK_SECONDS) for turn in batch))
+            silent = any(not turn.is_known for turn in batch if turn in self.turns)
+            refused = refused + 1 if silent else 0

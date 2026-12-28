@@ -9,7 +9,7 @@ import re
 import unicodedata
 from functools import lru_cache
 
-from .words import alarms
+from .words import alarms, dangers
 from .words.alarms import Alarms
 
 # India's alphabets line up in Unicode, so a letter's place says the same in all of them.
@@ -120,6 +120,38 @@ def _as_regex(phrase: str) -> str:
     return re.sub(r"…(\d?) ", lambda many: rf"(?:\S+ ){{0,{many[1] or 3}}}", phrase)
 
 
+_NO_VOWEL = "".join(chr(start + 0x4D) for start in range(_FIRST, _LAST, 0x80))
+_NEAR = 6  # words from one part of a sign to the next
+
+
+def _beginnings(listed: str, *, sounds: bool) -> str:
+    found = []
+    for one in map(str.strip, listed.split("|")):
+        text = _tidy(plain(one.removesuffix("."))).strip()
+        text = by_ear(text) if sounds else text
+        whole = one.endswith(".") or sounds and len(text) < 3  # too many words sound like it
+        # "gas" ends in a sign for no vowel, which "gas's" doesn't have.
+        found.append(re.escape(text) if whole else re.escape(text.rstrip(_NO_VOWEL)) + r"\S*")
+    return f"(?<= )(?:{'|'.join(found)})(?= )"
+
+
+def _signs(words: Alarms, *, sounds: bool = False) -> list[list[re.Pattern]]:
+    """The parts of each sign, which count when they are near each other, in any order."""
+    if not words.signs:
+        return []
+    parts = {}
+    for name, listed in words.signs.items():
+        either = [_beginnings(listed, sounds=sounds)]
+        if name in dangers.LOANS and not sounds:
+            either.append(_beginnings(dangers.LOANS[name], sounds=False))
+        parts[name] = re.compile("|".join(either))
+    shapes = filter(None, dangers.SHAPES.split("\n"))
+    return [[parts[name] for name in shape.split(" & ")] for shape in shapes]
+
+
+_HINDI = re.compile(r"[\u0900-\u097f]")  # what is in its own letters needn't be compared by ear
+
+
 class _Net:
     """One language's words, ready to be looked for."""
 
@@ -132,6 +164,8 @@ class _Net:
         self.another_time = _phrases(words.another_time, words)
         self.told = _phrases(words.told, words)
         self.dangers = _phrases(words.dangers, words)
+        self.signs = _signs(words)
+        self.signs_by_ear = _signs(words, sounds=True) if words.by_ear else []
         self.over = _phrases(words.over, words)
         self.fine = _phrases(words.fine, words)
         self.none = _phrases(words.none, words)
@@ -158,10 +192,11 @@ class _Heard:
         tidy = _tidy(text)
         self.texts = [f" {by_ear(tidy)} " if net.by_ear else tidy for net in self.nets]
 
+    def net_has(self, net: _Net, which: str) -> bool:
+        return _hit(getattr(net, which), self.texts[self.nets.index(net)])
+
     def has(self, which: str) -> bool:
-        return any(
-            _hit(getattr(net, which), text) for net, text in zip(self.nets, self.texts, strict=True)
-        )
+        return any(self.net_has(net, which) for net in self.nets)
 
 
 def _without_told(sentence: str) -> str:
@@ -185,16 +220,24 @@ def may_be_a_stop(said: str) -> bool:
     return heard.has("doubtful") and (heard.has("for_good") or not heard.has("another_time"))
 
 
-def _so_far(clauses: list[str]) -> str:
-    """What may be happening now: no stories, and nothing from before "I'm fine now"."""
-    kept: list[str] = []
+_OTHER_INDIAN = re.compile(r"[\u0980-\u0d7f]")
+
+
+def _so_far(clauses: list[str]) -> list[tuple[_Net, str]]:
+    """What may be happening now, for each net: no stories, and nothing from before "I'm fine now".
+    By ear, "leg" in Tamil is Hindi's "yesterday". So in those letters Tamil's own words decide."""
+    kept: dict[_Net, list[str]] = {}
     for clause in clauses:
         heard = _Heard(clause)
-        if heard.has("fine"):
-            kept.clear()
-        elif not heard.has("over"):
-            kept.append(clause)
-    return " ".join(kept)
+        by_letters = {net for net in heard.nets if not net.by_ear}
+        for net in heard.nets:
+            judges = {net, *by_letters} if _OTHER_INDIAN.search(clause) else heard.nets
+            so_far = kept.setdefault(net, [])
+            if any(heard.net_has(one, "fine") for one in judges):
+                so_far.clear()
+            elif not any(heard.net_has(one, "over") for one in judges):
+                so_far.append(clause)
+    return [(net, " ".join(clauses)) for net, clauses in kept.items() if clauses]
 
 
 def _is_there(pattern: re.Pattern, net: _Net, text: str) -> bool:
@@ -206,13 +249,40 @@ def _is_there(pattern: re.Pattern, net: _Net, text: str) -> bool:
     return False
 
 
-def may_be_an_emergency(said: str) -> bool:
-    now = _Heard(_so_far(_CLAUSE.split(plain(said))))
+def _are_near(sign: list[re.Pattern], text: str) -> bool:
+    """Whether all parts of the sign are there, each a few words from the first one at most."""
+
+    def places(pattern: re.Pattern) -> list[tuple[int, int]]:
+        return [
+            (text[: found.start()].count(" "), text[: found.end()].count(" "))
+            for found in pattern.finditer(text)
+        ]
+
+    first, *others = map(places, sign)
     return any(
-        _is_there(pattern, net, text)
-        for net, text in zip(now.nets, now.texts, strict=True)
-        for pattern in net.dangers
+        all(
+            any(
+                end < near <= end + _NEAR or start - _NEAR <= near_end < start
+                for near, near_end in other
+            )
+            for other in others
+        )
+        for start, end in first
     )
+
+
+def _sees_danger(net: _Net, said: str) -> bool:
+    tidy = _tidy(said)
+    text = f" {by_ear(tidy)} " if net.by_ear else tidy
+    return (
+        any(_is_there(pattern, net, text) for pattern in net.dangers)
+        or any(_are_near(sign, tidy) for sign in net.signs)
+        or any(_are_near(sign, text) for sign in net.signs_by_ear if not _HINDI.search(said))
+    )
+
+
+def may_be_an_emergency(said: str) -> bool:
+    return any(_sees_danger(net, now) for net, now in _so_far(_CLAUSE.split(plain(said))))
 
 
 A_FEW_WORDS = 2
