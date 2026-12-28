@@ -4,10 +4,12 @@ import app from "../../app.config.json" with { type: "json" };
 import { ALL_LANGUAGES } from "./languages.ts";
 import {
   APP_PAGE,
+  MESSAGE_LINK,
   MESSAGE_PAGE,
   messageAsking,
   messageToConnect,
   messageWithApp,
+  TEXT_PAGE,
   WRITTEN_DOWN,
 } from "./to-them.ts";
 
@@ -48,6 +50,31 @@ test("a message in the user's voice says before and after the press that an AI s
     assert.match(page.sent("Rohan"), /Rohan/, language);
     assert.match(page.invite("Mammi"), /Mammi.*AI.*AI.*7/, language);
   }
+});
+
+test("a text says who gets the answer and that an AI checks it, and its link never speaks of a voice", () => {
+  const seen = new Set<string>();
+  for (const language of ALL_LANGUAGES) {
+    const page = TEXT_PAGE[language];
+    assert.match(page.about("Rohan"), /AI.*Rohan/, language);
+    assert.ok(page.about("Rohan").length <= 100, language);
+    assert.match(page.invite("Mammi"), /Mammi[^]*7/, language);
+    assert.doesNotMatch(page.invite("Mammi"), /AI|undefined/, language); // nothing speaks it
+    assert.ok(page.send.length <= 16 && page.write.length <= 24, language);
+    seen.add(page.invite("Mammi"));
+  }
+  assert.equal(seen.size, ALL_LANGUAGES.length);
+});
+
+test("the button that ends messages and calls is short, and asks once more, in every language", () => {
+  const seen = new Set<string>();
+  for (const language of ALL_LANGUAGES) {
+    const page = MESSAGE_LINK[language];
+    assert.ok(page.stop.length <= 34 && page.stopYes.length <= 24, language);
+    assert.ok(page.stopAsk.endsWith("?") && page.stopAsk.length <= 90, language);
+    for (const text of Object.values(page)) seen.add(text);
+  }
+  assert.equal(seen.size, 5 * ALL_LANGUAGES.length);
 });
 
 test("asking for their yes names the AI and calls it one, and only an adult may chat with it", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useSyncExternalStore } from "react";
 import { Footer } from "@/components/footer";
 import { SarvamMark } from "@/components/sarvam-mark";
 import { OpeningWordmark } from "@/components/logo/opening-wordmark";
@@ -9,6 +9,7 @@ import { GoogleSignIn } from "@/components/keep-space";
 import { useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
 import { TryMammi } from "@/components/try-link";
+import { goodbye } from "@/lib/farewell";
 import { primary, secondary } from "@/lib/ui";
 import { Answers } from "./answers";
 import { Hello } from "./hello";
@@ -70,6 +71,19 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
   );
 }
 
+const never = () => () => {};
+
+/** Once, to someone who just deleted everything. */
+function Farewell() {
+  const sentence = useSyncExternalStore(never, goodbye, () => null);
+  if (!sentence) return null;
+  return (
+    <p role="status" className="bg-foreground px-4 py-3 text-center text-lg font-semibold text-background">
+      {sentence}
+    </p>
+  );
+}
+
 /** For someone with no space yet. `inside` is for someone who has one. */
 export function Landing({ inside }: { inside?: boolean }) {
   return (
@@ -88,6 +102,7 @@ function Page({ inside }: { inside?: boolean }) {
     <main className="overflow-x-clip">
       {/* Fills the window. The drawing takes the height that the rest leaves, so the buttons stay in view. */}
       <div className="first pull">
+        {!inside && <Farewell />}
         <header className="mx-auto flex w-full max-w-[95rem] flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-10">
           <OpeningWordmark className="h-8 shrink-0 max-[340px]:h-6 md:h-[clamp(2.75rem,8svh,4rem)]" />
           <Menu inside={inside} />

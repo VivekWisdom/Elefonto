@@ -34,6 +34,7 @@ def nothing_real(monkeypatch):
         "PRACTICE_ACTOR",
         "TELL",
         "KEEP_WORDS",
+        "CHAT",
         "WORDS_KEY",
     ):
         monkeypatch.delenv(key, raising=False)

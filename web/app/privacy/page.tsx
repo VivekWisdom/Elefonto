@@ -57,6 +57,10 @@ const KEPT: [string, string][] = [
     "Off for now. If it’s switched on: how messages in your voice speak of you, as a man or as a woman, only if you choose it, because we never guess it. Then what you wrote, what the voice says, their answer in words, and when each was sent, heard and answered. Not the sound. It’s made again each time they listen. The code in the link is held only in a scrambled form. After 7 days the link stops working, and after 30 days the message and its answer are deleted. Deleting your voice deletes them at once.",
   ],
   [
+    "If you write to someone in the app, where it lets you",
+    "Your text, their answer, and when each was sent, opened and answered. No AI reads, writes or translates your text. The page they open shows that one text, never a recap or anything else the AI wrote. AI models check their answer first, for a call for help or a wish for no more calls, and write it down if they say it aloud. Not the sound. The code in the link is held only in a scrambled form. After 7 days the link stops working, and after 30 days your text and the answer are deleted. You can delete them sooner.",
+  ],
+  [
     "If you share calls out in a week plan",
     "The group’s name and what you write about it, who of your people is in it, which of them make calls too and when they’re usually free. Your own free times are the hours in your Settings. Then a club’s training and match times, the changes you make, such as who is away until when, and the plan. When you use a plan, your own calls become reminders and the others’ calls show in your calendar. We contact none of them. A plan goes in the daily clean-up once it’s old, and the group stays until you delete it.",
   ],
@@ -129,7 +133,7 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call to a phone number that the AI answers: Sarvam records it and keeps it for a day, and says so at the start. The app never fetches that recording.",
   "The words of a call, unless you switched that on for your chats with the AI. Otherwise they stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are always dropped in the same way.",
-  "What you say to each other. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. If a made-up Mammi answers your practice call, an AI plays her, so it hears you too, and nothing of your talk with her is kept. Only a caller put through from the phone number would be different, as described above. That is off for now.",
+  "What you say to each other on a call. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. If a made-up Mammi answers your practice call, an AI plays her, so it hears you too, and nothing of your talk with her is kept. Only a caller put through from the phone number would be different, as described above. That is off for now.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
@@ -141,7 +145,7 @@ const NEVER: string[] = [
 const HANDLERS: [string, string, string][] = [
   [
     "Sarvam",
-    "Its AI models hear the call, speak, chat, write the notes, look for what is private in the words you keep, translate, write down what you dictate and read the letters you photograph, so it receives the sound, the words, the photos, the names and earlier notes. When you tell the elephant what to do, it gets the recording, the names of your people and what they are to you, and it checks the words for danger. We keep neither the recording nor the words. If it becomes a reminder that you save, we keep its day, time and note. It may keep them with no end date, and the app can’t delete them there. An open model that it runs, DeepSeek, picks the lines for This month. It gets only lines you can already see. It also makes and holds the copy of your voice, and speaks a message in it if you approve one. The week plan is made without it. If it has a box where you say a change in your own words, an agent at Sarvam reads what you send there. We put labels such as P1 in place of the names in the group, and take out phone numbers and links first. A name we don’t know stays in, so leave out anything private. The agent also gets the days, who calls whom, and the changes so far, all with labels. We don’t keep the sentence, and we ask Sarvam to delete that conversation when you use or drop the plan, or in the daily clean-up once it’s a day old. If people can ring a phone number that the AI answers, Sarvam carries and holds those calls, so it knows the caller’s number too.",
+    "Its AI models hear the call, speak, chat, write the notes, look for what is private in the words you keep, translate, write down what you dictate and read the letters you photograph, so it receives the sound, the words, the photos, the names and earlier notes. If someone answers a text you sent, it gets the answer, but not your text. When you tell the elephant what to do, it gets the recording, the names of your people and what they are to you, and it checks the words for danger. We keep neither the recording nor the words. If it becomes a reminder that you save, we keep its day, time and note. It may keep them with no end date, and the app can’t delete them there. An open model that it runs, DeepSeek, picks the lines for This month. It gets only lines you can already see. It also makes and holds the copy of your voice, and speaks a message in it if you approve one. The week plan is made without it. If it has a box where you say a change in your own words, an agent at Sarvam reads what you send there. We put labels such as P1 in place of the names in the group, and take out phone numbers and links first. A name we don’t know stays in, so leave out anything private. The agent also gets the days, who calls whom, and the changes so far, all with labels. We don’t keep the sentence, and we ask Sarvam to delete that conversation when you use or drop the plan, or in the daily clean-up once it’s a day old. If people can ring a phone number that the AI answers, Sarvam carries and holds those calls, so it knows the caller’s number too.",
     "https://www.sarvam.ai/privacy-policy",
   ],
   [
@@ -242,6 +246,11 @@ export default function PrivacyPage() {
             down” is on the screen that rings, from version 0.4.1. This button isn’t there yet.
           </li>
           <li>
+            If they write to you, the link opens that one text. An AI checks your answer, for a call
+            for help or if you want no more calls. Then that person gets it, and it’s kept for up to
+            30 days. “Stop messages and calls” is on that page too, and ends both.
+          </li>
+          <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to
             be passed on. If you say “stop calling me”, the app doesn’t call you again. If you say it
             to the AI on a phone number, or if our checks were down and we aren’t sure, our calls to
@@ -329,7 +338,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b className="font-semibold">One person:</b> open them in People and delete them. Their
-            calls, moods, notes, the words of your chats, reminders, what you kept about them and their paired phone go too.
+            calls, moods, notes, messages, the words of your chats, reminders, what you kept about them and their paired phone go too.
           </li>
         </ul>
         <p>

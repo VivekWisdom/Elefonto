@@ -750,7 +750,7 @@ Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/depl
 
 **In this order. Each step is useful alone, and a step that fails stays off.**
 
-1. **Alert.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. It comes in browsers with notifications on, and as a line in our Android app (no new build). A press there opens Today, not `/live`, until the next build of the app. Test 12 in [phone-line-tests.md](phone-line-tests.md).
+1. **Alert.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. It comes in browsers with notifications on, and as a line in our Android app (no new build). From version 0.4.2 a press there opens `/live`, with Join on it once that is on. Older versions open Today. Test 12 in [phone-line-tests.md](phone-line-tests.md).
 2. **"Only my people".** Try the newer agent in Sarvam's text chat, then one real call in each mode. Then `LINE_CLOSES=1`.
 3. **Join.** The trial in [join.md](../voice-agents/join.md), on a copy, with two phones. It stays off if the transcript holds your own talk after the transfer, or if "call 112" comes late.
 4. **Two lines in our code.** Today the server knows one line. It has to know two, by the secret that the agent sends, each with its own switches. Tests: nothing from one line reaches the other.
@@ -1036,7 +1036,9 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **To decide:** whether step 3 is wanted at all, and which of the "Later" tasks matters most.
 
-## M40: one chat for each person (planned)
+## M40: one chat for each person (steps 1 and 2 built, switched off)
+
+**State on 28 December:** the chat view and typed texts through the link are built, reviewed twice by someone who didn't write them, and tested only with made-up people. Before `CHAT=1`: run the migration on the live database, score Prism on typed answers (also in Latin letters), and have the new words read by fluent speakers. Open: locking texts in the database, a time the user chooses (now fixed at 30 days), reporting a text, `/terms` and the guide.
 
 Asked for on 28 December: messages should look like a chat that goes both ways, with text too, and the AI puts its recaps in it. Today a person's page has messages, recaps, kept things and the thread in separate places.
 

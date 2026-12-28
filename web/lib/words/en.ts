@@ -315,6 +315,24 @@ export const en = {
     deleteEverything: "Delete everything",
   },
 
+  /** One chat for each person. Only with `can_chat`. */
+  chat: {
+    title: "Chat",
+    recap: "The AI’s recap",
+    onlyYou: "Only you see this",
+    talked: "You two talked",
+    older: "Show earlier ones",
+    empty: "Nothing here yet.",
+    write: "Write a message",
+    send: "Send",
+    sendLink: "Now send them the link.",
+    another: "Write another",
+    opened: "Opened",
+    unopened: "Not opened yet",
+    olderFailed: "Those couldn’t load. Try again.",
+    removeHelp: "The answer to it may be a call for help. That goes too.",
+  },
+
   askFirst: {
     /** What to tell them. A mood is noted only for adults. */
     adult:
@@ -365,6 +383,7 @@ export const en = {
       "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
     forgetMeSure: "Are you sure? Nothing can be brought back.",
     forgetMeConfirm: "Delete everything",
+    forgotten: "Everything was deleted.",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
     howItWorks: "How it works",
     /** These three pages are in English, so the other languages say so. */

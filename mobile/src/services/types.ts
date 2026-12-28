@@ -21,6 +21,8 @@ export type Services = {
   /** The address for pushes. Null if the phone gives none. */
   pushToken: () => Promise<string | null>;
   onPushToken: (watcher: (token: string) => void) => () => void;
+  /** A line on the phone was pressed, also if that started the app. Hears the page behind it. */
+  onPressedLine: (watcher: (page: string) => void) => () => void;
   saved: { read: () => Promise<Paired | null>; write: (paired: Paired | null) => Promise<void> };
   /** Using the app with the website's screens. Null if that was never chosen. */
   account: { read: () => Promise<Account | null>; write: (account: Account | null) => Promise<void> };

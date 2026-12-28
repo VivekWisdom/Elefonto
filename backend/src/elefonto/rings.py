@@ -84,18 +84,22 @@ async def _forget_gone(phones: list[store.Phone], answers: list[push.Sent]) -> N
 
 async def say_ready(user: store.User, person: Person) -> bool:
     """Someone accepted the user's invitation."""
-    return await _show(user, push.Notice(person.name, READY[Language(user.language)]))
+    text = READY[Language(user.language)]
+    return await _show(user, push.Notice(person.name, text, opens=f"/people/{person.id}"))
 
 
-async def say_on_line(user: store.User, person: Person, about: str, waits: int) -> bool:
+async def say_on_line(
+    user: store.User, person: Person, live_id: UUID, about: str, waits: int
+) -> bool:
     """Someone on their list is on the phone line. After `waits` seconds it is no news any more."""
-    text = ON_LINE[Language(user.language)]
-    return await _show(user, push.Notice(person.name, text, about, waits, urgent=True))
+    text, page = ON_LINE[Language(user.language)], f"/live#{live_id}"
+    return await _show(user, push.Notice(person.name, text, about, waits, urgent=True, opens=page))
 
 
 async def say_rang(user: store.User, person: Person, about: str) -> bool:
     """That call is over: takes the place of `say_on_line` on the screen."""
-    return await _show(user, push.Notice(person.name, RANG[Language(user.language)], about))
+    text, page = RANG[Language(user.language)], f"/people/{person.id}"
+    return await _show(user, push.Notice(person.name, text, about, opens=page))
 
 
 async def _show(user: store.User, notice: push.Notice) -> bool:

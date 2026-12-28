@@ -105,6 +105,8 @@ export type Me = {
   mammi_can_answer: boolean;
   /** The elephant on Today can be told what to do. */
   can_tell: boolean;
+  /** One chat for each person, on their page. */
+  can_chat: boolean;
   /** For this browser's notifications. Null: there are none. */
   notify_key: string | null;
 };

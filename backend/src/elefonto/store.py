@@ -755,15 +755,19 @@ async def save_translations(call_id: str, translations: dict) -> None:
     await _send("PATCH", "calls", params=params, json={"translations": translations})
 
 
-async def past_recaps(person_id: int) -> list[dict]:
+async def past_recaps(
+    person_id: int, *, before: datetime | None = None, at_most: int = RECENT_CALLS
+) -> list[dict]:
     """Newest first, the same rows as read_recap."""
     params = {
         "person_id": f"eq.{person_id}",
         "recap": "eq.ready",
         "select": RECAP_COLUMNS,
         "order": "created_at.desc",
-        "limit": RECENT_CALLS,
+        "limit": at_most,
     } | VISIBLE_NOTES
+    if before:
+        params["created_at"] = f"lt.{before.isoformat()}"
     return await _send("GET", "calls", params=params)
 
 
