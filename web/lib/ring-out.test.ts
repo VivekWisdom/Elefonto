@@ -190,3 +190,10 @@ test("a try that was today is shown before anything is asked, and a ready person
   assert.equal((await fold({}, { rings_phones: false })).text(), ""); // and nothing is asked either
   assert.deepEqual(read, []);
 });
+
+test("it says why someone can't be rung this way, instead of hiding it", async () => {
+  const account = await fold({ cannot: "has_account" });
+  assert.ok(account.text().includes(en.aiLine.has_account) && !account.text().includes(en.aiLine.ringNow));
+  const noYes = await fold({ cannot: "no_consent" });
+  assert.ok(noYes.text().includes(en.whyNot.no_consent) && !noYes.text().includes(en.aiLine.ringNow));
+});
