@@ -209,6 +209,31 @@ def test_help_right_after_a_link_reaches_both_when_the_caller_cant_be_looked_up(
     assert alerts(quick) == [("Tara", None), ("Meera", None)]
 
 
+@pytest.mark.parametrize("times", [1, 99])
+@pytest.mark.parametrize("table", ["admin_log", "users"])
+def test_help_right_after_a_link_reaches_both_when_the_earlier_account_cant_be_read(
+    quick, monkeypatch, table, times
+):
+    """Once more, and then the account on the server is alerted. The agent has its "ok" by then."""
+    link(quick)
+    quick.told.clear()
+    real, left = quick.db.send, {table: times}
+    ours = quick.user(quick.owner)["id"]
+
+    async def send(method, wanted, **request):
+        about = str(request.get("params", {}).get("id", ours))
+        if wanted == table and str(ours) in about and left[table]:
+            left[table] -= 1
+            raise store.StoreError("no")
+        return await real(method, wanted, **request)
+
+    monkeypatch.setattr(store, "_send", send)
+    assert need_help(quick.sarvam).json() == {"ok": True}
+    assert left[table] == (0 if times == 1 else 97)
+    told = [sent["name"] for _, sent, _ in quick.told if sent["kind"] == "emergency"]
+    assert told == [None, "Kamla"]
+
+
 def test_a_finished_call_asks_once_more_who_had_the_line(quick, monkeypatch):
     link(quick)
     long_ago(quick)

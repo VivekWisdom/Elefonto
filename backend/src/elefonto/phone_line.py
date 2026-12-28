@@ -209,7 +209,9 @@ async def meant_for_others(
 
     When the line was linked decides. A call that began later is for this account, unless the caller
     heard the name of an earlier one: the agent says its own when we don't answer, or a server knew
-    an older link. Any other name loses nothing: a neutral one, or theirs before they changed it."""
+    an older link. Any other name loses nothing: a neutral one, or theirs before they changed it. A
+    call that seems to have begun before is for this account only if the caller heard its name, and
+    no earlier one has the same."""
     linked = switches.linked_at(line.via)
     if linked is None:
         return None  # never linked on the page, so it had no other account
@@ -223,24 +225,32 @@ async def meant_for_others(
     ids = [each for each in dict.fromkeys([*had_it, line.on_server]) if each != user.id]
     others = await _still_there(ids)
     fitting = [each for each in others if incoming.same_name(each.name, name)]
-    if later:
+    if later or is_theirs:
         return fitting or None
     # With a name that is nobody's, a stop or an emergency counts for each of them.
-    return fitting if fitting or is_theirs else others
+    return fitting or others
 
 
 async def just_had_it(line: Settings, user: store.User) -> list[store.User]:
     """During a call. Whose line it was until a moment ago: the call may have begun before. Nearly
-    always nobody, without asking."""
+    always nobody, without asking.
+
+    Nobody waits for this, and it may be about a call for help. So it asks twice, and if that fails
+    too, it is taken to be the account on the server. An alert needs no more than its ID."""
     linked, since = switches.linked_at(line.via), datetime.now(UTC) - live.LASTS
     if line.shared or linked is None or linked < since:
         return []
     try:
-        ids = await admin.had_line(line.via, since, datetime.now(UTC))
-        return await _still_there([each for each in ids if each != user.id])
+        ids = await store.twice(partial(admin.had_line, line.via, since, datetime.now(UTC)))
+    except store.StoreError as error:
+        logger.warning("who had a line before wasn't found (%s)", type(error).__name__)
+        ids = [line.on_server]
+    try:
+        return await store.twice(partial(_still_there, [each for each in ids if each != user.id]))
     except store.StoreError as error:
         logger.warning("an earlier account of a line wasn't found (%s)", type(error).__name__)
-        return []
+        ids = dict.fromkeys([*ids, line.on_server])
+        return [store.User(each, "") for each in ids if each != user.id]
 
 
 async def for_each(users: Sequence[store.User], phone: str, line: Settings) -> list[Reached]:

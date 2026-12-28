@@ -192,7 +192,7 @@ def test_later_a_call_for_help_alerts_only_the_one_with_the_line(under_way):
 def test_a_log_that_cant_be_read_holds_up_no_call_for_help(under_way, monkeypatch):
     breaks(under_way, monkeypatch, "admin_log")
     assert need_help(under_way.sarvam).json() == {"ok": True}
-    assert alerts(under_way) == [("Tara", "Aai")]
+    assert alerts(under_way) == [("Tara", "Aai"), ("Meera", "Kamla")]
     # A finished call waits until it is sure.
     assert ends(under_way) == 503 and nothing_saved(under_way)
 
@@ -276,6 +276,23 @@ def test_without_a_start_a_call_is_taken_for_the_longest_there_is(under_way, min
     assert ends(under_way, start_datetime=None, final_agent_variables=told) == 204
     assert bool(under_way.taken) is saved and nothing_saved(under_way) is not saved
     assert counted(under_way) == ([] if saved else [faults.Fault.LINE])
+
+
+@pytest.mark.parametrize("start", ["before", None])
+@pytest.mark.parametrize("name", ["Tara", "तारा"])
+def test_a_call_greeted_with_the_new_name_is_for_the_new_account(under_way, start, name):
+    """Also right after the link, when its start says otherwise or is missing."""
+    sent = {"start_datetime": start and under_way.began}
+    sent["final_agent_variables"] = {"user_name": name}
+    assert ends(under_way, **sent) == 204
+    # As any other of its calls: `take` looks for a stop and an emergency.
+    assert under_way.taken == [("Tara", "Aai")] and not counted(under_way)
+    # Not if an earlier account has the same name: then nobody can tell.
+    under_way.user(under_way.owner)["name"] = "Tara"
+    under_way.heard = {Event.EMERGENCY}
+    assert ends(under_way, interaction_id="call-2", **sent) == 204
+    assert len(under_way.taken) == 1 and counted(under_way) == [faults.Fault.LINE]
+    assert alerts(under_way) == [("Tara", "Kamla")]
 
 
 def test_an_emergency_counts_for_the_earlier_account_also_with_a_neutral_name(under_way):
