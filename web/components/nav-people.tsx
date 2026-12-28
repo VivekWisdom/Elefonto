@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useLoad } from "@/lib/api";
 import { inOrder } from "@/lib/order";
@@ -10,10 +9,9 @@ import { Avatar } from "./avatar";
 import { useWords } from "./screens";
 import { useWide } from "./wide";
 
-/** The user's people in the menu of a wide screen, one press away from every page. */
-export function NavPeople() {
+/** The user's people in the menu of a wide screen, one press away from every page. `at` is the page it shows for. */
+export function NavPeople({ at: here }: { at: string }) {
   const wide = useWide();
-  const here = usePathname();
   const words = useWords();
   const { data, reload } = useLoad<Person[]>(wide ? "/api/people" : null);
 

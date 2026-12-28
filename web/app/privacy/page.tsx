@@ -42,7 +42,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "Questions made from your recaps",
-    "Off for now. If they’re switched on: questions for you to ask someone, in the languages you read them in, and when you used one. Sarvam’s model writes them from up to eight notes in your recaps, from what you let the AI bring up, and from what the person is to you. Your names are taken out first. Nobody sees the questions but you.",
+    "Where the app makes them: questions for you to ask someone, in the languages you read them in, and when you used one. Sarvam’s model writes them from up to eight notes in your recaps, from what you let the AI bring up, and from what the person is to you. Your names are taken out first. Nobody sees the questions but you.",
   ],
   [
     "What you plan and what you keep",

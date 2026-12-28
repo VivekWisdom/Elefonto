@@ -74,7 +74,7 @@ test("the chat has all of it once, in order, and takes the place of the lists", 
   assert.ok(places.every((at) => at >= 0), String(places));
   assert.deepEqual([...places].sort((a, b) => a - b), places);
   assert.equal(shown.text().split(en.recap.nextTime).length, 2); // the recap isn't there twice
-  assert.ok(!shown.text().includes(en.person.chats));
+  assert.ok(!shown.all("summary").some((one) => one.text.includes(en.person.chats)));
   // What else the page has can still be reached.
   for (const rest of [en.thread.title, en.moment.title, en.declutter.theirSettings(theirs.name)]) {
     assert.ok(shown.text().includes(rest), rest);

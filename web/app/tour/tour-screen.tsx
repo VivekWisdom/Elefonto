@@ -12,12 +12,13 @@ import { Nav } from "@/components/nav";
 import { BelongsTo, useAsked, useMe, useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
 import { TryMammi } from "@/components/try-link";
+import { useWide, WidePages } from "@/components/wide";
 import { showMadeUp } from "@/lib/made-up";
 import { ABOUT, madeUpMe, madeUpSpace } from "@/lib/made-up-people";
 import {
   answered,
-  type Box,
   dark,
+  GROUP,
   insteadOf,
   notThere,
   place,
@@ -40,11 +41,12 @@ const WAIT_MS = 2000; // for the screen of a stop. After that it is left out
 const LOOK_MS = 40;
 const SPEAKS_MS = 2500;
 
-const TAB: Record<Screen, string> = {
+/** The address each has in the app, for the menu. */
+const PAGE: Record<Screen, string> = {
   today: "/",
-  recap: "/people",
+  recap: `/people/${ABOUT.recap}`,
   calendar: "/calendar",
-  person: "/people",
+  person: `/people/${ABOUT.person}`,
   settings: "/settings",
 };
 
@@ -58,17 +60,22 @@ export function TourScreen() {
   const here = useSyncExternalStore(never, () => true, () => false);
   const words = useWords();
   // The made-up people speak the language of the screens, so another language starts it afresh.
-  return here ? <Tour key={words.language} /> : null;
+  return here ? (
+    <WidePages>
+      <Tour key={words.language} />
+    </WidePages>
+  ) : null;
 }
 
 /** `ask`: go on from where they stopped, or begin again? */
 type At = StopId | "ask" | "end";
-type Where = { top: number; lit: Box[]; width: number; height: number };
+type Where = ReturnType<typeof place> & { width: number; height: number };
 
 function Tour() {
   const words = useWords();
   const t = words.tour;
   const me = useMe();
+  const wide = useWide(); // the menu is at the side, as in the app
   const router = useRouter();
   const [before] = useState(stoppedAt);
   const [at, setAt] = useState<At>(before ? "ask" : STOPS[0].id);
@@ -89,7 +96,8 @@ function Tour() {
   const nth = stops.findIndex(({ id }) => id === at);
   const screen = stop?.screen ?? (at === "end" ? "settings" : "today");
   const said = stop ? t[stop.id as StopId] : at === "ask" ? t.goOn : t.done;
-  const onRight = nth % 2 === 1;
+  // Next to what he means, or else on one side and then on the other.
+  const onRight = where?.side ? where.side === "left" : nth % 2 === 1;
 
   const go = useCallback((to: StopId | null, way: 1 | -1) => {
     setBy(way);
@@ -159,13 +167,22 @@ function Tour() {
     function settle() {
       if (!group.current || !page.current) return;
       const [width, height] = [document.documentElement.clientWidth, window.innerHeight];
-      const tabs = page.current.querySelector("nav")?.offsetHeight ?? 0;
-      const view = { top: (line.current?.offsetHeight ?? 0) + ROUND, bottom: height - tabs };
+      const menu = page.current.querySelector("nav");
+      // The group stands above the tabs, but he may point at something in them.
+      const inTabs = find().some((one) => menu?.contains(one));
+      const below = wide ? ROUND : inTabs ? 0 : (menu?.offsetHeight ?? 0);
+      const view = {
+        top: (line.current?.offsetHeight ?? 0) + ROUND,
+        bottom: height - below,
+        width: wide ? width : undefined,
+      };
       const tall = group.current.offsetHeight;
       const boxes = () => find().map((one) => one.getBoundingClientRect());
       const first = thatFit(boxes(), view, tall);
       if (!first.length) {
-        return setWhere({ top: Math.max(view.top, (height - tall) / 2), lit: [], width, height });
+        const left = wide ? (width - GROUP) / 2 : 0;
+        const top = Math.max(view.top, (height - tall) / 2);
+        return setWhere({ top, left, side: null, lit: [], width, height });
       }
       window.scrollBy(0, scrollBy(first, view, tall));
       setWhere({ ...place(boxes().slice(0, first.length), view, tall), width, height });
@@ -180,7 +197,7 @@ function Tour() {
       watch.disconnect();
       window.removeEventListener("resize", settle);
     };
-  }, [stop, screen, by, gone, go]);
+  }, [stop, screen, by, gone, go, wide]);
 
   useEffect(() => {
     const start = setTimeout(() => setSpeaks(true));
@@ -194,15 +211,20 @@ function Tour() {
   return (
     <>
       {/* The real screens. Nothing in them can be pressed, reached or read out. */}
-      <div ref={page} inert className="flex min-h-dvh flex-col pt-10 select-none">
+      <div
+        ref={page}
+        inert
+        data-wide
+        className="tour-page flex min-h-dvh flex-col pt-10 select-none wide:flex-row"
+      >
         <BelongsTo me={madeUpMe(words)}>
           {/* On long pages there is room below, so that what is meant can go to the top. */}
           <main
-            className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 pt-6 ${ABOUT[screen] ? "pb-[70dvh]" : "pb-10"}`}
+            className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 pt-6 wide:max-w-xl wide:pt-8 ${ABOUT[screen] ? "pb-[70dvh]" : "pb-10"}`}
           >
             <Shown key={screen} screen={screen} />
           </main>
-          <Nav at={TAB[screen]} />
+          <Nav at={PAGE[screen]} />
         </BelongsTo>
       </div>
 
@@ -248,8 +270,11 @@ function Tour() {
 
         <div
           ref={group}
-          className={`fixed inset-x-0 top-0 z-30 ${where ? "tour-moves" : "opacity-0"}`}
-          style={{ transform: `translateY(${where?.top ?? 0}px)` }}
+          className={`fixed top-0 left-0 z-30 ${wide ? "" : "w-full"} ${where ? "tour-moves" : "opacity-0"}`}
+          style={{
+            width: wide ? GROUP : undefined,
+            transform: `translate(${where?.left ?? 0}px, ${where?.top ?? 0}px)`,
+          }}
         >
           <div className="mx-auto flex max-w-md flex-col gap-3 px-4">
             <div className="relative flex min-h-18 items-center">

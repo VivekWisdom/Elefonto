@@ -38,3 +38,11 @@ test("a language can be chosen, but not before we know whose page it is", () => 
   assert.match(screen, /\{asked && <LanguageChoice withoutSpace=\{!me\} \/>\}/);
   assert.match(screen, /asked && \(\s*<div[^>]*>\s*<TryMammi \/>\s*<p className=\{hint\}>\{words\.welcome\.kept\}<\/p>\s*<TryIt to="\/" \/>/);
 });
+
+test("the picture of adding someone shows the invitation, as their page does, and the elephant is in the guide where he is in the menu", () => {
+  const pictures = read("app/guide/pictures.tsx");
+  const add = pictures.slice(pictures.indexOf('case "add"'), pictures.indexOf('case "call"'));
+  assert.match(add, /contactFile\.invite\(them\).*account\.inviteShort/);
+  assert.match(screen, /\{me\?\.tell_stays && \( <Fold title=\{words\.tell\.open\}>/);
+  assert.match(screen, /\{me\?\.can_send_messages && <p[^>]*>\{words\.family\.voiceAbout\}/);
+});

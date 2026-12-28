@@ -875,6 +875,13 @@ async def remembered(person_id: int) -> list[Memory]:
     ]
 
 
+async def unwanted(person_id: int) -> list[str]:
+    """All that they'd rather not talk about, however long ago they said so. Only for keeping things
+    back: the API never returns it."""
+    params = {"person_id": f"eq.{person_id}", "kind": f"eq.{Kind.AVOID}", "select": "text"}
+    return [row["text"] for row in await _send("GET", "memories", params=params)]
+
+
 # --- reminders
 
 

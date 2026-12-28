@@ -12,6 +12,7 @@ import {
   cameBackTo,
   dark,
   GAP,
+  GROUP,
   goesBack,
   insteadOf,
   notThere,
@@ -166,14 +167,15 @@ test("the screens under the dark layer can't be pressed or reached, and nothing 
 
 test("each stop has a text, and its things are marked on the real screens", () => {
   const files = globSync("{app/(app),components}/**/*.tsx", { cwd: web }).map(read).join(" ");
-  // The button to tell the elephant what to do comes with `can_tell`, and must be marked then.
-  const later = read("lib/people.ts").includes("can_tell") ? "" : "tell";
   const ids = STOPS.map(({ id }) => id);
   assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.length <= 8, "short is better than complete");
   const texts: Record<string, unknown> = en.tour;
   for (const { id, lit } of STOPS) {
     assert.ok(texts[id], id);
-    for (const thing of lit) assert.ok(thing === later || files.includes(`data-tour="${thing}"`), thing);
+    for (const thing of lit) {
+      assert.match(files, new RegExp(`data-tour=("${thing}"|\\{open \\? "${thing}")`), thing);
+    }
   }
 });
 
@@ -234,18 +236,19 @@ test("Next and Back go in order, and leave out what wasn't on the screen", () =>
   assert.equal(stopAfter("today", 1), "call");
   assert.equal(stopAfter("today", -1), null);
   assert.equal(stopAfter(STOPS.at(-1)!.id, 1), null);
-  assert.equal(stopAfter("call", 1, ["tell", "recap", "calendar"]), "person");
-  assert.equal(stopAfter("person", -1, ["tell", "recap", "calendar"]), "call");
+  assert.equal(stopAfter("call", 1, ["tell", "recap", "write", "calendar"]), "person");
+  assert.equal(stopAfter("person", -1, ["tell", "recap", "write", "calendar"]), "call");
   // Going back to a first stop that isn't there goes on instead of out.
   assert.equal(insteadOf("today", -1, ["today"]), "call");
   assert.equal(insteadOf("settings", 1, ["settings"]), null);
 });
 
 test("a stop without its button is left out as soon as its screen is there", () => {
-  const today = ["who", "call", "tell"];
+  const today = ["who", "call", "elephant"];
   assert.deepEqual(notThere("today", (thing) => today.includes(thing)), []);
   assert.deepEqual(notThere("today", (thing) => today.slice(0, 2).includes(thing)), ["tell"]);
   assert.equal(notThere("today", () => false), null); // still loading
+  assert.equal(notThere("today", (thing) => thing === "elephant"), null); // the menu is there first
   assert.deepEqual(notThere("person", (thing) => thing === "yes"), []); // one of two is enough
 });
 
@@ -274,7 +277,68 @@ test("it stands under a thing, or above it at the bottom of the screen", () => {
   assert.equal(place([box(100, 200)], VIEW, 170).top, 200 + ROUND + GAP);
   assert.equal(place([box(400, 660)], VIEW, 170).top, 400 - ROUND - GAP - 170);
   assert.equal(scrollBy([box(100, 200)], VIEW, 170), 0);
-  assert.equal(scrollBy([box(600, 900)], VIEW, 170), 600 - ROUND - VIEW.top);
+  // Up to where both fit, or to its beginning if it is too tall for that.
+  assert.equal(scrollBy([box(600, 900)], VIEW, 170), 900 + ROUND + GAP + 170 - VIEW.bottom);
+  assert.equal(scrollBy([box(600, 1200)], VIEW, 170), 600 - ROUND - VIEW.top);
+});
+
+const WIDE = { top: 48, bottom: 768, width: 1366 }; // a computer, where the menu is at the side
+const area = (left: number, right: number, top: number, bottom: number): Box => ({ left, right, top, bottom });
+
+test("in the wide layout it stands beside a thing, on the side that has room", () => {
+  const elephant = place([area(12, 244, 116, 168)], WIDE, 150); // in the menu
+  assert.deepEqual([elephant.side, elephant.left, elephant.top], ["right", 244 + ROUND, 116 - ROUND]);
+  const add = place([area(980, 1320, 500, 740)], WIDE, 150); // in the right column
+  assert.deepEqual([add.side, add.left, add.top], ["left", 980 - ROUND - GROUP, 492]);
+  // Low on the page, it goes up until all of it is in the window.
+  assert.equal(place([area(292, 922, 700, 750)], WIDE, 150).top, 768 - 150);
+  // Two things over both columns leave no room beside them.
+  const both = place([area(292, 922, 100, 300), area(980, 1320, 200, 260)], WIDE, 150);
+  assert.deepEqual([both.side, both.top], [null, 300 + ROUND + GAP]);
+});
+
+test("in the wide layout nothing is covered either, and all of the group is in the window", () => {
+  for (const width of [1024, 1100, 1280, 1366, 1920]) {
+    const view = { ...WIDE, width };
+    for (const [left, right] of [[12, 244], [292, width - 32], [292, width * 0.62], [width * 0.7, width - 32]]) {
+      for (let top = 48; top < 740; top += 20) {
+        for (const height of [48, 200, 500, 900]) {
+          for (const group of [130, 260]) {
+            const thing = area(left, right, top, top + height);
+            const by = scrollBy([thing], view, group);
+            const here = place([{ ...thing, top: top - by, bottom: top + height - by }], view, group);
+            const said = `${width} ${left} ${top} ${height} ${group}`;
+            assert.ok(here.left >= 0 && here.left + GROUP <= width, said);
+            assert.ok(here.top >= view.top && here.top + group <= view.bottom, said);
+            assert.equal(here.lit.length, 1, said);
+            const [lit] = here.lit;
+            const beside = lit.right <= here.left || lit.left >= here.left + GROUP;
+            assert.ok(beside || lit.bottom <= here.top || lit.top >= here.top + group, said);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("on a phone it can stand above something in the tabs", () => {
+  const { top, side, lit } = place([box(684, 732)], { top: 48, bottom: 740 }, 170);
+  assert.deepEqual([top, side, lit.length], [684 - ROUND - GAP - 170, null, 1]);
+  assert.match(screen, /wide \? ROUND : inTabs \? 0 :/);
+});
+
+test("everything the tour's screens read at once has an answer, so nothing on them has failed", () => {
+  const space = madeUpSpace(en);
+  const asks = ["/api/people", "/api/words", "/api/words/about-me", "/api/me/line", "/api/today", "/api/calendar"];
+  for (const id of [AGREED, NOT_YET]) {
+    for (const path of ["", "/chat", "/chat/help", "/thread", "/moments"]) asks.push(`/api/people/${id}${path}`);
+  }
+  for (const path of asks) assert.notEqual(space(`${path}?timezone=Asia%2FKolkata`), undefined, path);
+  const { entries } = space(`/api/people/${AGREED}/chat`) as { entries: { kind: string }[] };
+  assert.deepEqual(entries.map(({ kind }) => kind), ["recap", "talked"]);
+  // He stands in the menu, and nothing is spoken.
+  const me = space("/api/me") as { tell_stays: boolean; tell_speaks: boolean };
+  assert.deepEqual([me.tell_stays, me.tell_speaks], [true, false]);
 });
 
 test("of two things, the second is lit only if both fit", () => {

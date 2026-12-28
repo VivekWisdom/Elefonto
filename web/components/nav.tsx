@@ -65,7 +65,7 @@ export function Nav({ at }: { at?: string }) {
           return name === "people" ? [<ElephantButton key="elephant" />, page] : page;
         })}
       </ul>
-      <NavPeople />
+      <NavPeople at={at ?? here} />
     </nav>
   );
 }

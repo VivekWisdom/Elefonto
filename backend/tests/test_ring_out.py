@@ -69,7 +69,7 @@ def out(monkeypatch, line, database):  # noqa: F811
 
     async def end(ring_id, state):
         line["ended"].append((ring_id, state))
-        return True
+        return len(line["ended"]) == 1  # new only the first time
 
     async def latest(_person_id):
         return line.get("latest")
@@ -366,3 +366,158 @@ def test_the_agents_page_starts_with_the_ai_and_the_recording():
         first = text.split(greeting)[1].strip().splitlines()[0]
         assert "AI" in first.split(says)[0] and first.endswith(says)
         assert "record" in first or "रिकॉर्ड" in first
+
+
+# --- as Sarvam's page describes it: docs.sarvam.ai/voice-agents/api/instant-outbound, read 28 December
+
+
+def test_the_request_is_what_sarvams_page_asks_for(monkeypatch):
+    asked = []
+
+    def accept(request):
+        asked.append(request)
+        return httpx.Response(200, json={"attempt_id": "attempt-1"})
+
+    real = httpx.AsyncClient
+    fake = httpx.MockTransport(accept)
+    monkeypatch.setattr(ring_out.httpx, "AsyncClient", lambda **kw: real(transport=fake, **kw))
+    for name, value in SETTINGS.items():
+        monkeypatch.setenv(name, value)
+    args = (NUMBER, Language.ENGLISH, "Hello", "Rohan", "ticket", "https://example.test/rang")
+    assert asyncio.run(ring_out.place(ring_out.settings(), *args)) == "attempt-1"
+    (request,) = asked
+    assert request.method == "POST" and request.headers["X-API-Key"] == "k"
+    assert str(request.url) == (
+        "https://apps.sarvam.ai/api/outbounds/v1/orgs/org/workspaces/space/outbounds"
+    )
+    assert json.loads(request.content) == {
+        "app_config": {
+            "app_id": "agent",
+            "app_version": 1,
+            "connection_config": {
+                "connection_id": "connection",
+                "agent_phone_number": "+915550000001",
+            },
+            "agent_variables": {"user_name": "Rohan", "ring": "ticket"},
+            "app_overrides": {"initial_bot_message": "Hello", "initial_language_name": "English"},
+        },
+        "user_config": {"user_phone_number": NUMBER},
+        "webhook_config": {"url": "https://example.test/rang", "metadata": {"ring": "ticket"}},
+    }
+
+
+def documented(out, status, **more):
+    """Every field that the page lists, with null where it says null."""
+    ticket = api.ticket_for(out["ring"], phone_line.settings())
+    nothing = ("duration", "interaction_id", "failure_reason", "final_agent_variables")
+    return (
+        {
+            "attempt_id": "attempt-1",
+            "status": status,
+            "channel_info": {"channel_type": "v2v", "channel_provider": "x"},
+            "app_id": "agent",
+            "app_version": 1,
+            "webhook_config": {"url": "x", "metadata": {"ring": ticket}},
+            "interaction_transcript": None,
+        }
+        | dict.fromkeys(nothing)
+        | more
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "more"),
+    [
+        ("no_answer", {}),
+        ("busy", {}),
+        ("failed", {"failure_reason": "x: Phone number is registered under TRAI NDNC"}),
+    ],
+)
+def test_each_documented_outcome_is_understood(taken, client, status, more):  # noqa: F811
+    press(client)
+    body = json.dumps(documented(taken, status, **more))
+    assert client.post("/api/line/rang", content=body).status_code == 204
+    assert taken["ended"] == [(taken["ring"], status)] and not taken["taken"]
+
+
+def test_an_answered_call_without_its_words_is_counted_as_a_fault(taken, client, monkeypatch):  # noqa: F811
+    """They may have asked us to stop, and nobody can check."""
+    seen = []
+
+    async def note(kind, times=1):
+        seen.append(kind)
+
+    monkeypatch.setattr(api.faults, "note", note)
+    press(client)
+    body = json.dumps(documented(taken, "connected", duration=12.5, interaction_id="20261228/1"))
+    for _ in range(2):  # Sarvam may deliver it more than once
+        assert client.post("/api/line/rang", content=body).status_code == 204
+    assert seen.count(api.faults.Fault.RECAP) == 1
+
+
+# --- attempts to get round the rules
+
+
+@pytest.mark.parametrize("ring_hours", [None, {}])
+def test_the_ordinary_phone_of_someone_with_an_account_never_rings(
+    out,
+    client,  # noqa: F811
+    database,  # noqa: F811
+    ring_hours,
+):
+    """They agreed to calls in the app, and may have chosen any hour or none. Nothing here says which."""
+    side = rules.TheirSide(agreed=True, ring_hours=ring_hours, timezone="Asia/Kolkata")
+    who = person(phone_ending="1234", linked_user_id=2, their_side=side)
+    database["person"] = who
+    assert press(client).json()["detail"] == NoRing.HAS_ACCOUNT
+    assert not out["placed"]
+    at_night = datetime(2026, 12, 26, 21, 0, tzinfo=UTC)
+    assert why_not_ring(who, NOW) == why_not_ring(who, at_night) == NoRing.HAS_ACCOUNT
+
+
+@pytest.mark.parametrize("zone", ["Pacific/Auckland", "America/New_York", "Asia/Kolkata"])
+def test_another_time_zone_gives_no_second_try(out, client, database, zone):  # noqa: F811
+    """The date is another one there, so the database alone would allow it."""
+    now = datetime.now(UTC)
+    out["latest"] = rings.Ring(uuid4(), now - timedelta(minutes=30), "no_answer", "attempt-1")
+    database["person"] = person(phone_ending="1234", timezone=zone)
+    assert press(client).json()["detail"] == "rang_today"
+    assert client.get(PATH).json()["state"] == "no_answer"
+    assert not out["placed"]
+
+
+def test_the_next_morning_is_a_new_day():
+    who = person()
+    evening = datetime(2026, 12, 26, 14, 29, tzinfo=UTC)  # 7:59 PM in India
+    morning = datetime(2026, 12, 27, 3, 30, tzinfo=UTC)  # 9 AM
+    assert not api.used_today(who, evening, morning)
+    assert api.used_today(who, evening, evening + timedelta(hours=11))
+
+
+def test_a_call_that_was_placed_counts_after_the_switch_is_off(taken, client, monkeypatch):  # noqa: F811
+    """What they said may be a stop or a call for help."""
+    press(client)
+    monkeypatch.delenv("RING_OUT")
+    assert rang(client, taken) == 204
+    assert len(taken["taken"]) == 1
+
+
+def test_an_emergency_and_a_stop_on_our_own_call_both_count(after, monkeypatch):  # noqa: F811
+    after["events"] = {Event.STOP, Event.EMERGENCY}
+    alerted = []
+
+    async def alert_after(call, user, who, _alert):
+        alerted.append((call.id, user.id, who.id))
+
+    monkeypatch.setattr(phone_line, "_alert_after", alert_after)
+    call = incoming.Finished(uuid4(), "1234", NOW, [(True, "...")], by_us=True)
+    asyncio.run(phone_line.take(call, store.User(1, "रोहन"), person()))
+    assert alerted == [(call.id, 1, 1)] and after["saved"]["stop_calls"][0] == (1,)
+
+
+def test_nothing_about_a_call_is_logged(taken, client, caplog):  # noqa: F811
+    with caplog.at_level(logging.DEBUG):
+        press(client)
+        rang(client, taken, said="मेरा राज़")
+    for secret in (NUMBER, NUMBER[-10:], "राज़", str(taken["ring"]), SETTINGS["RING_OUT_NUMBER"]):
+        assert secret not in caplog.text
