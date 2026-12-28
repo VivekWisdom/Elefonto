@@ -13,10 +13,11 @@ from zoneinfo import ZoneInfo, available_timezones
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from .. import store, switches
+from .. import store, switches, usage
 from ..core import limits, names, reminders, week
 from ..core.hours import RingHours
 from ..core.lines import clean_name
+from ..core.prices import Feature as For
 from ..core.rules import Person
 from ..core.week import Busy, Caller, Change, Free, Kind, Line, Part, Plan, Week
 from ..sarvam import planner
@@ -602,7 +603,8 @@ async def hear_change(user: MyUser, circle: MyCircle, request: Request) -> Heard
     clip = await spoken(request)
     people = in_it(circle, [person for person, _ in await store.people_of(user.id)])
     everyone = list(dict.fromkeys(one.name for one in (*people, *circle.callers)))
-    return Heard(said=(await written_down(user, clip, everyone)).text)
+    written = await written_down(user, clip, everyone, doing=For.WEEK_PLAN)
+    return Heard(said=written.text)
 
 
 @router.post("/{circle_id}/plan/say")
@@ -647,6 +649,7 @@ async def say_a_change(user: MyUser, circle: MyCircle, said: Said) -> Answer:
     await allow(limits.Kind.CHANGE, user)
     fresh = bool(desk.draft and desk.draft.fresh)
     shown = desk.draft or desk.in_use
+    usage.doing(For.WEEK_PLAN)
     found = await planner.understand(
         about,
         Plan(shown.lines) if shown else desk.make(changes, fresh=fresh),

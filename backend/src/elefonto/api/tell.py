@@ -13,9 +13,10 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import store
+from .. import store, usage
 from ..core import limits, reminders, tell
 from ..core.language import Language
+from ..core.prices import Feature as For
 from ..core.rules import Person, Refusal, why_not_call
 from ..core.tell import Outcome, Page, Task
 from ..sarvam import tell as listener
@@ -117,6 +118,7 @@ async def tell_the_elephant(request: Request, user: MyUser, timezone: TimeZone) 
     people = tell.who_may_be_meant([person for person, _ in await store.people_of(user.id)])
     await allow(limits.Kind.TELL, user)
     now, usual = datetime.now(ZoneInfo(timezone)), Language(user.language)
+    usage.doing(For.ELEPHANT)
     answer = await listener.listen(voice.client(), clip, people, now, usual, alone=speaks())
     if not answer.said:
         raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")

@@ -13,9 +13,10 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 
-from .. import store, switches
+from .. import store, switches, usage
 from ..core import asks, limits
 from ..core.language import Language
+from ..core.prices import Feature as For
 from ..core.rules import Person
 from ..sarvam import asks as writer
 from ..sarvam import voice
@@ -94,6 +95,7 @@ async def translate(
     try:
         if not await over_the_limit(user):
             lines = [one.english for one in mine]
+            usage.doing(For.QUESTIONS)
             found = await writer.into(voice.client(), language, person.relation, lines)
     finally:
         for one in mine:  # what nobody could translate now may be tried again
@@ -134,6 +136,7 @@ async def write(
     asked: Sequence[str],
 ) -> bool:
     """False if this call may be tried again."""
+    usage.doing(For.QUESTIONS)
     who, sarvam = asks.known(user.name, person.name), voice.client()
     tried = await writer.write(sarvam, person.relation, about, who, asked)
     if tried is None:

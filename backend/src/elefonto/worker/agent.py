@@ -24,11 +24,12 @@ from livekit.agents import (
 from livekit.agents.utils.audio import audio_frames_from_file
 from livekit.plugins import sarvam
 
-from .. import faults, notify, store
+from .. import faults, notify, store, usage
 from ..config import agent_name
 from ..core import age, companion, details, interpreter, limits, lines
 from ..core.flow import Event, Flow, Line, Move, Outcome, State
 from ..core.language import Language, code, in_language, live_code
+from ..core.prices import Feature, Service, Unit
 from ..core.rules import Person, may_leave_message, why_not_call
 from ..logs import protect_logs
 from ..rooms import (
@@ -45,6 +46,7 @@ from ..store import StoreError
 from ..stores import direct
 from ..stores import words as saved_words
 from .clips import Clips, NoClip
+from .costs import count
 from .interpreter import Interpreter, Side
 from .words import Words, for_call
 from .words import forget as forget_words
@@ -117,7 +119,7 @@ server = AgentServer()
 def build_session(
     language: Language, waits: age.Waits = age.USUAL_WAITS, pace: float = age.USUAL_PACE
 ) -> AgentSession:
-    return AgentSession(
+    session = AgentSession(
         stt=sarvam.STTRealtime(
             model="saaras:v4",
             language=live_code(language),
@@ -146,6 +148,8 @@ def build_session(
         aec_warmup_duration=None,  # this also mutes the caller, at the start of the call
         user_away_timeout=None,  # Call.watch_silence does this
     )
+    count(usage.current(), session.stt, session.llm, session.tts)
+    return session
 
 
 class Companion(Agent):
@@ -181,6 +185,7 @@ class Companion(Agent):
 class Call:
     ended_well = notify.Kind.CHATTED  # what the user is told after a chat
     words: Words | None = None  # set when this chat may be written down for the user
+    joined: float | None = None  # when the AI came into the room
 
     def __init__(
         self,
@@ -203,6 +208,8 @@ class Call:
         self.mood_wanted = self.person.mood_allowed and self.person.knows_of_mood
         self.talk: list[recap.Turn] = []  # the companion chat, kept only until the recap is written
         self.saves: set[asyncio.Task] = set()
+        self.meter = usage.begin(Feature.CALL)  # before anything that asks Sarvam
+        self.meter.count_for(self.payer)
         self.sarvam = voice.client()
         self.translates = interpreter.wanted(self.person, self.user.language)
         self.flow = Flow(may_chat=self.person.may_chat, translate=self.translates)
@@ -242,6 +249,7 @@ class Call:
         room.on("data_received", self.on_data)
         # Subscribe to nothing by default, so the AI never receives the user's microphone.
         await self.ctx.connect(auto_subscribe=AutoSubscribe.SUBSCRIBE_NONE)
+        self.joined = time.monotonic()
         relative = await self.ctx.wait_for_participant(identity=RELATIVE)
         for publication in relative.track_publications.values():
             self.on_track(publication, relative)
@@ -485,6 +493,8 @@ class Call:
             self.interpreter_clips.setdefault(line, {})[who] = await self.clips.get((who, line))
         them = Side(RELATIVE, self.language, False, self.pace, self.waits.end_of_turn_ms)
         me = Side(HOST, Language(self.user.language), True)
+        for side in (them, me):
+            count(self.meter, side.stt, side.tts)
         self.interpreter = Interpreter(
             self.ctx.room,
             self.sarvam,
@@ -633,8 +643,24 @@ class Call:
         task.add_done_callback(self.saves.discard)
         return task
 
+    @property
+    def payer(self) -> store.User:
+        """Whose call it is. What they talk to the AI costs is counted for them alone."""
+        return self.record.user
+
     async def finish(self) -> None:
-        """After the AI has left the call: save how it went, then write the recap."""
+        """After the AI has left the call. What it cost comes last, so that nothing waits for it."""
+        if self.joined is not None:
+            minutes = (time.monotonic() - self.joined) / 60
+            self.meter.add(Service.LIVEKIT, {Unit.MINUTES: minutes})
+        self.meter.feature = Feature.RECAP
+        try:
+            await self.write_down()
+        finally:
+            await usage.save(self.meter)
+
+    async def write_down(self) -> None:
+        """Save how it went, then write the recap."""
         if self.checks:  # the last thing they said may be what must not be told
             await asyncio.wait(self.checks, timeout=2)
         outcome = self.flow.outcome or Outcome.FAILED
@@ -976,7 +1002,7 @@ async def message_call(ctx: JobContext, record: store.Call) -> Call | None:
     if rang is None or not may_leave_message(record.person, datetime.now().astimezone()):
         return None
     person = on_the_line(rang.caller.user, rang.caller.person, record.person)
-    return MessageCall(ctx, record, person)
+    return MessageCall(ctx, record, person, rang.caller.user)
 
 
 @server.rtc_session(agent_name=agent_name(), on_session_end=after_call)

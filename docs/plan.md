@@ -999,9 +999,9 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 **Done when** the called person was told and could refuse, a test shows that nothing private is stored in any language, and deleting really removes it.
 
-## M38: an admin app (first part online)
+## M38: an admin app (first part online, second part built)
 
-Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet.
+Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet. The second part (costs, one account, health, answers to feedback) is built and not online. It needs the migration `20261228140000_costs.sql` first.
 
 ## M39: the elephant answers aloud, and we see how he understands (first part built, switched off)
 

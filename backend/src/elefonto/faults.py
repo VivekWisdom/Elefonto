@@ -27,6 +27,7 @@ class Fault(StrEnum):
     # Someone rang a number whose account no longer exists, or a message was saved for nobody because
     # the number was linked to another account.
     LINE = "line"
+    COSTS = "costs"  # what something used at Sarvam wasn't saved
 
 
 async def note(kind: Fault, times: int = 1) -> None:

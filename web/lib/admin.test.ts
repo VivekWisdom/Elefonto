@@ -32,22 +32,64 @@ const overview = {
     { feature: "plan_agent", state: "not_set_up" },
   ],
 };
-const account = { name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
+const account = { id: 2, last_used_on: "2026-12-20", rupees: 12.5, name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
 const tara = { id: 2, name: "Tara", email: TARA, reaches: true, join: true };
+
+const days = Array.from({ length: 28 }, (_, n) => ({ day: `2026-12-${String(n + 1).padStart(2, "0")}`, rupees: n }));
+const spent = {
+  since: "2026-12-05", today: 27, month: 1234.5, lately: 378, days,
+  services: [
+    { name: "chat", rupees: 300, requests: 12, used: [{ unit: "tokens_in", amount: 1_200_000 }] },
+    { name: "prism", rupees: 0.004, requests: 1, used: [{ unit: "tokens_in", amount: 1000 }] },
+    { name: "latest_speech", rupees: null, requests: 2, used: [{ unit: "characters", amount: 40 }] },
+    { name: "livekit", rupees: null, requests: 3, used: [{ unit: "minutes", amount: 9.5 }] },
+  ],
+  features: [{ name: "recap", rupees: 378, requests: 18, used: [] }],
+};
+const numbers = {
+  accounts: 5000, new_week: 12, active_today: 80, active_7: 310, active_28: 900, calls_today: 44,
+  rupees_today: 27, rupees_month: 1234.5, open_feedback: 3, faults_today: 0,
+};
+const health = {
+  database_ms: 42, faults: { call: 2 }, cleaned_at: "2026-12-28T03:00:00Z", clean_up_late: false,
+  settings: [{ group: "more", settings: [{ name: "CHAT", there: true }, { name: "TELL", there: false }] }],
+};
+const thought = {
+  id: 7, wrote: "Bigger letters", version: "a1b2c3d", language: "ta", created_at: "2026-12-28T08:00:00Z",
+  name: "Tara", email: TARA, done: false, reply: null, replied_at: null, was_read: false,
+};
+const old = { ...thought, id: 3, wrote: "Older", name: null, email: null, done: true, reply: "Thanks", was_read: true };
+const thoughts = [thought, old];
+const replies = [
+  { id: 9, wrote: "Two", language: "en", reply: "Yes, soon", replied_at: "2026-12-28T09:00:00Z", was_read: false },
+  { id: 8, wrote: "One", language: "hi", reply: "Done", replied_at: "2026-12-20T09:00:00Z", was_read: true },
+];
+const costs = {
+  ...spent, ready: true, prices_of: "2026-12-28", nobodys: 12,
+  most: [{ id: 2, name: "Tara", email: TARA, rupees: 300 }],
+};
 
 beforeEach(() => {
   sent = [];
   refused = {};
   answers = {
     "GET /api/admin": overview,
-    "GET /api/admin/accounts": [account, { ...account, name: "Meera", email: MEERA, is_admin: true }],
-    "POST /api/admin/accounts": [account],
+    "GET /api/admin/accounts?sort=newest&page=0": {
+      total: 2,
+      accounts: [account, { ...account, id: 1, name: "Meera", email: MEERA, is_admin: true }],
+    },
+    "POST /api/admin/accounts": { total: 1, accounts: [account] },
+    "GET /api/admin/accounts/2": { ...account, calls_month: 7, limits_reached: ["letter"], costs: spent },
     "POST /api/admin/line/look": tara,
     "GET /api/admin/log": [
       { at: "2026-12-27T12:00:00Z", by: MEERA, what: "line:first", about: null, old: null, new: TARA },
     ],
     "GET /api/numbers": [],
-    "GET /api/feedback": [],
+    "GET /api/admin/costs": costs,
+    "GET /api/admin/overview": { numbers },
+    "GET /api/admin/health": health,
+    "GET /api/feedback": { ready: true, written: thoughts },
+    "GET /api/feedback/replies": replies,
   };
   Object.assign(globalThis, {
     window: { location: { pathname: "/admin", search: "", origin: "https://example.test" } },
@@ -67,6 +109,12 @@ const page = async (words: unknown = en) => {
 };
 type Page = Awaited<ReturnType<typeof page>>;
 const changes = () => sent.filter(({ method }) => method === "PUT");
+/** As a press on the line of a fold. */
+async function open(shown: Page, title: string) {
+  const fold = shown.all("details").find((one) => one.text.startsWith(title))!;
+  (fold.props.onToggle as (event: object) => void)({ currentTarget: { open: true } });
+  await shown.settle();
+}
 /** The two buttons of the question that is open now. */
 const asked = (shown: Page) => shown.all("div").find((one) => one.props.role === "group");
 
@@ -180,11 +228,11 @@ test("an email is never in an address", async () => {
   const { t } = await texts();
   const shown = await page();
   await type(shown, "text", TARA);
-  assert.deepEqual(sent.find(({ method }) => method === "POST")!.json, { email: TARA });
+  assert.deepEqual(sent.find(({ method }) => method === "POST")!.json, { email: TARA, page: 0 });
   await shown.press(t.link);
   await type(shown, "email", TARA);
   await shown.press(t.linkYes("Tara"));
-  assert.ok(!sent.some(({ path }) => /@|%40|\?/.test(path)));
+  assert.ok(!sent.some(({ path }) => /@|%40|\?(?!sort=newest&page=0$)/.test(path)));
   assert.ok(!shown.all("a").some((one) => String(one.props.href).includes("@")));
 });
 
@@ -200,9 +248,10 @@ test("before the database is ready nothing can be pressed, and the page says why
 test("the numbers come first, the rest is folded, and the log is last", async () => {
   const { t } = await texts();
   const shown = await page();
-  const folds = shown.all("summary").map((one) => one.text);
-  assert.deepEqual(folds, [t.featuresOff(1), t.accounts, t.going, t.wrote, t.changes]);
-  assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.accounts));
+  // Without the accounts, which are folds in a fold.
+  const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
+  assert.deepEqual(folds, [t.costs, t.featuresOff(1), t.accounts, t.going, t.health, t.wrote, t.changes]);
+  assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.search));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });
 
@@ -346,15 +395,15 @@ test("“Only my people” is no switch", async () => {
 
 test("whoever has the number never reads that they may not use the phone line", async () => {
   const { t } = await texts();
-  answers["GET /api/admin/accounts"] = [{ ...account, has_line: true }];
+  answers["GET /api/admin/accounts?sort=newest&page=0"] = { total: 1, accounts: [{ ...account, has_line: true }] };
   const shown = await page();
   assert.ok(shown.text().includes(t.onlyFirst) && !shown.text().includes(t.mayNot));
 });
 
 test("two accounts with one email are both shown, and can't be given access", async () => {
   const { t } = await texts();
-  const two = { ...account, name: "Tara two", since: "2026-12-20T08:00:00Z" };
-  answers["GET /api/admin/accounts"] = [account, two];
+  const two = { ...account, id: 3, name: "Tara two", since: "2026-12-20T08:00:00Z" };
+  answers["GET /api/admin/accounts?sort=newest&page=0"] = { total: 2, accounts: [account, two] };
   refused["PUT /api/access"] = [409, "two"];
   const shown = await page();
   assert.ok(shown.text().includes("Tara two"));
@@ -366,9 +415,9 @@ test("two accounts with one email are both shown, and can't be given access", as
 test("it says so when the list stops at 50", async () => {
   const { t } = await texts();
   const many = (count: number) =>
-    Array.from({ length: count }, (_, n) => ({ ...account, email: `p${n}@example.test` }));
+    Array.from({ length: count }, (_, n) => ({ ...account, id: n, email: `p${n}@example.test` }));
   for (const [count, says] of [[49, false], [50, true]] as const) {
-    answers["GET /api/admin/accounts"] = many(count);
+    answers["GET /api/admin/accounts?sort=newest&page=0"] = { total: null, accounts: many(count) };
     assert.equal((await page()).text().includes(t.first50), says);
   }
   const api = readFileSync(new URL("../../backend/src/elefonto/stores/admin.py", import.meta.url), "utf8");
@@ -391,9 +440,254 @@ test("/privacy says what the maker sees of every account, and what the log keeps
   const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   assert.match(page, /sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line/);
   assert.doesNotMatch(page, /sees only theirs/);
+  assert.match(page, /the last day it was used, never a time, how many calls it started this month, and which daily limits it reached/);
+  assert.match(page, /The maker reads it with your name and email address, and can answer it/);
+  assert.match(page, /What you wrote before the page told you so is shown to them without/);
+  assert.match(page, /The maker of this app sees these amounts for each account, with its name and email address, and what they cost/);
+  assert.match(page, /They’re deleted after 13 months.*stay in the sums without saying whose they were/);
   assert.match(page, /for the maker of this app, or for one other account that the maker has linked it to/);
   assert.match(page, /the internal numbers of the accounts it was about, never a name or an email address\. That line is deleted after a year/);
   const folder = new URL("../../supabase/migrations/", import.meta.url);
   const file = readdirSync(folder).find((one) => one.endsWith("_admin.sql"))!;
   assert.match(readFileSync(new URL(file, folder), "utf8"), /at < now\(\) - interval '1 year'/);
+});
+
+// --- costs
+
+test("costs are read once somebody opens them, and are called an estimate", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/costs"));
+  await open(shown, t.costs);
+  const text = shown.text();
+  assert.ok(text.includes(t.estimate("28 December 2026")) && text.includes(t.measured("5 December 2026")));
+  assert.match(t.estimate(""), /estimate in rupees, before GST.*Sarvam’s bill is what counts/);
+  for (const amount of ["₹27.00", "₹1,234.50", "₹378.00", t.lessThan]) assert.ok(text.includes(amount), amount);
+  assert.ok(text.indexOf(t.byService) < text.indexOf(t.byFeature));
+  assert.ok(text.indexOf(t.byFeature) < text.indexOf(t.mostCostly));
+  assert.ok(text.includes(t.nobodys) && text.includes("1.2M tokens in · 12 requests"));
+});
+
+test("what has no price says so, with its amount, and LiveKit has only minutes", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  await open(shown, t.costs);
+  const row = (name: string) => shown.all("li").find((one) => one.text.startsWith(name))!.text;
+  assert.equal(row(t.services.latest_speech), `${t.services.latest_speech}${t.noPrice}40 characters · 2 requests`);
+  assert.ok(row(t.services.livekit).includes(t.onlyMinutes) && row(t.services.livekit).includes("9.5 minutes"));
+  assert.equal(t.services.latest_speech, "Sarvam’s latest TTS model");
+});
+
+test("each day can be read without pointing, and the one pointed at is named", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  await open(shown, t.costs);
+  const rows = shown.all("details").find((one) => one.text.startsWith(t.inNumbers))!;
+  assert.equal(rows.text.split("₹").length - 1, 28);
+  const chart = shown.all("div").find((one) => one.props.role === "img")!;
+  assert.equal(chart.props["aria-label"], t.chart("₹27.00"));
+  const point = (clientX: number) =>
+    (chart.props.onPointerMove as (event: object) => void)({
+      clientX,
+      currentTarget: { getBoundingClientRect: () => ({ left: 10, width: 280 }) },
+    });
+  const named = () => shown.all("p").find((one) => /^\d+ December 2026: ₹/.test(one.text))!.text;
+  assert.equal(named(), "28 December 2026: ₹27.00");
+  for (const [x, says] of [[35, "3 December 2026: ₹2.00"], [0, "1 December 2026: ₹0.00"], [999, "28 December 2026: ₹27.00"]] as const) {
+    point(x);
+    await shown.settle();
+    assert.equal(named(), says);
+  }
+});
+
+test("before the migration costs say what is missing, and nothing used is no empty chart", async () => {
+  const { t } = await texts();
+  answers["GET /api/admin/costs"] = { ...costs, ready: false, since: null };
+  const before = await page();
+  await open(before, t.costs);
+  assert.ok(before.text().includes(t.notMeasured) && !before.text().includes(t.byService));
+  answers["GET /api/admin/costs"] = { ...costs, since: null, services: [], features: [], most: [] };
+  const empty = await page();
+  await open(empty, t.costs);
+  assert.ok(empty.text().includes(t.nothingUsed));
+  assert.ok(!empty.all("div").some((one) => one.props.role === "img"));
+});
+
+test("everything that the API can name has a text", async () => {
+  const { t } = await texts();
+  const source = readFileSync(new URL("../../backend/src/elefonto/core/prices.py", import.meta.url), "utf8");
+  const named = (kind: string) =>
+    [...source.split(`class ${kind}(StrEnum):`)[1].split("\n\n\n")[0].matchAll(/^    [A-Z_]+ = "(\w+)"/gm)].map(([, name]) => name);
+  assert.deepEqual(Object.keys(t.services).sort(), named("Service").sort());
+  assert.deepEqual(Object.keys(t.uses).sort(), named("Feature").sort());
+  assert.deepEqual([...Object.keys(t.units), "seconds"].sort(), named("Unit").sort());
+});
+
+// --- accounts
+
+test("accounts can be sorted and turned over, and a search is turned over too", async () => {
+  const { t } = await texts();
+  const all = { total: 5000, accounts: [account] };
+  Object.assign(answers, {
+    "GET /api/admin/accounts?sort=newest&page=0": all,
+    "GET /api/admin/accounts?sort=newest&page=1": { ...all, accounts: [{ ...account, id: 9, name: "Kiran" }] },
+    "GET /api/admin/accounts?sort=cost&page=0": all,
+    "POST /api/admin/accounts": { total: 51, accounts: [account] },
+  });
+  const shown = await page();
+  assert.ok(shown.text().includes(t.page(1, 100)));
+  const button = (text: string) => shown.all("button").find((one) => one.text === text)!;
+  assert.equal(button(t.before).props.disabled, true);
+  await shown.press(t.next);
+  assert.ok(shown.text().includes("Kiran") && shown.text().includes(t.page(2, 100)));
+  const chosen = () => shown.all("input").filter((one) => one.props.type === "radio");
+  (chosen()[2].props.onChange as () => void)();
+  await shown.settle();
+  assert.equal(sent.at(-1)!.path, "/api/admin/accounts?sort=cost&page=0"); // from the start again
+  await type(shown, "text", "tara");
+  assert.equal(chosen().length, 0);
+  await shown.press(t.next);
+  assert.deepEqual(sent.at(-1)!.json, { email: "tara", page: 1 });
+});
+
+test("an account is read once it is opened, and shows its last day, calls, limits and costs", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/accounts/2"));
+  await open(shown, "Tara");
+  const fold = shown.all("details").find((one) => one.text.startsWith("Tara"))!.text;
+  for (const part of [
+    t.lastActive("20 December 2026"), t.costs28("₹12.50"), `${t.callsMonth}7`,
+    t.reached([t.limits.letter]), t.byService, "₹300.00",
+  ]) assert.ok(fold.includes(part), part);
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/accounts/1"));
+});
+
+test("before costs are measured the accounts are as they were", async () => {
+  const { t } = await texts();
+  const old = { ...account, last_used_on: null, rupees: null };
+  answers["GET /api/admin/accounts?sort=newest&page=0"] = {
+    total: null,
+    accounts: Array.from({ length: 50 }, (_, id) => ({ ...old, id })),
+  };
+  refused["GET /api/admin/accounts/0"] = [409, "not_ready"];
+  const shown = await page();
+  assert.ok(shown.text().includes(t.first50));
+  assert.ok(!shown.all("input").some((one) => one.props.type === "radio"));
+  await open(shown, "Tara");
+  const fold = shown.all("details").find((one) => one.text.startsWith("Tara"))!.text;
+  assert.ok(fold.includes(t.notMeasured) && !fold.includes("₹"));
+});
+
+test("every daily limit has a name", async () => {
+  const { t } = await texts();
+  const source = readFileSync(new URL("../../backend/src/elefonto/core/limits.py", import.meta.url), "utf8");
+  const kinds = source.split("class Kind(StrEnum):")[1].split("\n\n\n")[0];
+  const names = [...kinds.matchAll(/^    [A-Z_]+ = "(\w+)"/gm)].map(([, name]) => name);
+  assert.deepEqual(Object.keys(t.limits).sort(), names.sort());
+});
+
+test("the first numbers stand above everything that can be pressed", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  const figures = shown.all("dl")[0].text;
+  for (const [name, value] of [
+    [t.inAll, "5,000"], [t.newWeek, "12"], [t.active28, "900"], [t.costMonth, "₹1,234.50"], [t.faultsToday, "0"],
+  ]) assert.ok(figures.includes(name + value), name);
+  assert.ok(shown.text().indexOf(t.newWeek) < shown.text().indexOf(t.numbers));
+  answers["GET /api/admin/overview"] = { numbers: null };
+  const before = await page();
+  assert.ok(before.text().includes(t.notMeasured) && !before.text().includes(t.newWeek));
+});
+
+test("health says how the database is, when the clean-up ran, and which settings are there", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/health"));
+  await open(shown, t.health);
+  const fold = () => shown.all("details").find((one) => one.text.startsWith(t.health))!.text;
+  assert.ok(fold().includes(t.fast(42)) && fold().includes("28 December 2026"));
+  assert.ok(fold().includes(en.numbers.faults.call) && !fold().includes(t.late));
+  assert.ok(fold().includes(t.onServer(1, 2)) && fold().includes("CHATYes") && fold().includes("TELLNo"));
+  answers["GET /api/admin/health"] = { ...health, database_ms: null, faults: null, clean_up_late: true };
+  const other = await page();
+  await open(other, t.health);
+  assert.ok(other.text().includes(t.late) && other.text().includes(t.noAnswer));
+});
+
+// --- feedback
+
+const answered = () => sent.filter(({ path, method }) => method === "PUT" && path.startsWith("/api/admin/feedback"));
+
+test("feedback shows who wrote it only if they were told, and can be closed and answered", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  const rows = shown.all("li").filter((one) => /^(Bigger|Older)/.test(one.text));
+  assert.ok(rows[0].text.includes(`Tara (${TARA})`));
+  assert.ok(!rows[1].text.includes("Tara") && !rows[1].text.includes("null"));
+  assert.ok(rows[1].text.includes(t.answerRead + "Thanks") && rows[1].text.includes(t.done));
+  await shown.press(t.markDone);
+  assert.deepEqual(answered(), [{ path: "/api/admin/feedback/7", method: "PUT", json: { done: true } }]);
+  await shown.press(t.answer);
+  assert.ok(shown.text().includes(t.whereTheyRead));
+  const field = shown.all("textarea")[0];
+  (field.props.onChange as (event: object) => void)({ target: { value: "They are bigger now" } });
+  await shown.settle();
+  const form = shown.all("form").find((one) => one.text.includes(t.yourAnswer))!;
+  const before = sent.filter(({ path }) => path === "/api/admin/overview").length;
+  (form.props.onSubmit as (event: object) => void)({ preventDefault: () => null });
+  await shown.settle();
+  assert.deepEqual(answered().at(-1)!.json, { done: true, reply: "They are bigger now" });
+  assert.equal(shown.all("textarea").length, 0);
+  // The numbers above count the open ones.
+  assert.ok(sent.filter(({ path }) => path === "/api/admin/overview").length > before);
+});
+
+test("before the database can hold an answer there is no button for one", async () => {
+  const { t } = await texts();
+  const { id, wrote, version, language, created_at } = thought;
+  answers["GET /api/feedback"] = { ready: false, written: [{ id, wrote, version, language, created_at }] };
+  const shown = await page();
+  assert.ok(shown.text().includes("Bigger letters"));
+  for (const each of [t.answer, t.markDone]) {
+    assert.ok(!shown.all("button").some((one) => one.text === each), each);
+  }
+});
+
+const about = async (words: unknown = en) => {
+  const { About } = await import("../components/about.tsx");
+  return screen(About, {}, words);
+};
+
+test("an answer is marked in Settings until it is opened, and only what was shown counts as read", async () => {
+  const shown = await about();
+  const title = () => shown.all("summary")[0].text;
+  assert.equal(title(), en.about.title + en.about.newAnswer);
+  assert.ok(!sent.some(({ method }) => method === "POST"));
+  await open(shown, en.about.title);
+  assert.deepEqual(sent.filter(({ method }) => method === "POST"), [
+    { path: "/api/feedback/replies/read", method: "POST", json: { up_to: "2026-12-28T09:00:00Z" } },
+  ]);
+  assert.equal(title(), en.about.title);
+  assert.ok(shown.text().includes("Yes, soon") && shown.text().includes("Two"));
+  await open(shown, en.about.title);
+  assert.equal(sent.filter(({ method }) => method === "POST").length, 1);
+});
+
+test("without an answer Settings is as it was, and says who reads it before anything is sent", async () => {
+  answers["GET /api/feedback/replies"] = [];
+  for (const words of [en, bn]) {
+    const shown = await about(words);
+    assert.equal(shown.all("summary")[0].text, words.about.title);
+    assert.ok(shown.text().includes(words.about.hint) && !shown.text().includes(words.about.answer));
+  }
+  assert.match(en.about.hint, /with your name and email address/);
+  assert.match(bn.about.hint, /নাম আর ইমেল সহ/);
+  for (const [file, says] of Object.entries({
+    gu: "નામ અને ઇમેઇલ સાથે", hi: "नाम और ईमेल के साथ", kn: "ಹೆಸರು ಮತ್ತು ಇಮೇಲ್", ml: "പേരും ഇമെയിലും",
+    mr: "नाव आणि ईमेलसह", od: "ନାଁ ଓ ଇମେଲ ସହ", pa: "ਨਾਂ ਅਤੇ ਈਮੇਲ ਨਾਲ", ta: "பெயர், ஈமெயிலோட", te: "పేరు, ఈమెయిల్‌తో",
+  })) {
+    const words = JSON.parse(readFileSync(new URL(`./words/more/${file}.json`, import.meta.url), "utf8"));
+    assert.ok(words["about.hint"].includes(says), file);
+  }
 });

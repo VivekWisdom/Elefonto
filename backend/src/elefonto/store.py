@@ -2,6 +2,7 @@
 
 import hmac
 import os
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta
@@ -134,6 +135,16 @@ async def twice[T](read: Callable[[], Awaitable[T]]) -> T:
         return await read()
 
 
+# These functions of the database give nothing back, so their answer has no body. An empty answer to
+# anything else is a failure: taken as "nothing found", a call for help would reach nobody.
+GIVE_NOTHING = {
+    "rpc/add_costs",
+    "rpc/used_today",
+    "rpc/write_feedback",
+    "rpc/read_replies",
+}
+
+
 async def _send(method: str, table: str, *, prefer: str = "", **request) -> list[dict]:
     headers = {
         "apikey": os.environ["SUPABASE_SECRET_KEY"],
@@ -144,6 +155,8 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
         async with httpx.AsyncClient(headers=headers, timeout=5) as http:
             response = await http.request(method, url, **request)
             response.raise_for_status()
+            if table in GIVE_NOTHING and not response.content:
+                return []
             return response.json()
     except httpx.HTTPStatusError as error:
         # The code only: the body can repeat what we sent.
@@ -151,6 +164,8 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
         raise (Missing if code == 404 else StoreError)(f"{method} {table}: HTTP {code}") from None
     except httpx.HTTPError as error:
         raise StoreError(f"{method} {table}: {type(error).__name__}") from None
+    except ValueError:  # empty, or no JSON. Whatever came is never repeated
+        raise StoreError(f"{method} {table}: no answer that can be read") from None
 
 
 # --- the user
@@ -160,6 +175,7 @@ USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
     "voice_reports,voice_reported_at,network,speaks_as,phone_access,adult_said_at,email,voices(*)"
 )
+COUNTED_CALL = "counted_call"  # in `usage`, but it limits nothing
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
 
 
@@ -317,6 +333,14 @@ async def use(
     return refused
 
 
+async def limits_reached(user_id: int) -> list[limits.Kind]:
+    """Those of today that this account has used up."""
+    since = (datetime.now(UTC) - A_DAY).isoformat()
+    params = {"user_id": f"eq.{user_id}", "created_at": f"gte.{since}", "select": "kind"}
+    used = Counter(row["kind"] for row in await _send("GET", "usage", params=params))
+    return [kind for kind in limits.Kind if used[kind] >= limits.a_day(kind)[0]]
+
+
 async def _used_today(kind: limits.Kind, **more: str) -> list[dict]:
     since = (datetime.now(UTC) - A_DAY).isoformat()
     params = {"kind": f"eq.{kind}", "created_at": f"gte.{since}", "select": "user_id,network"}
@@ -332,8 +356,10 @@ def _refused(
 
 
 async def forget_old_networks() -> None:
-    """The counts stay, but not which connection they came from."""
+    """The counts stay, but not which connection they came from. What stands there for a counted phone
+    call is about no connection, and goes by itself (`stores/line.py`)."""
     params = {
+        "kind": f"neq.{COUNTED_CALL}",
         "network": "not.is.null",
         "created_at": f"lt.{(datetime.now(UTC) - A_DAY).isoformat()}",
     }

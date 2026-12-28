@@ -5,6 +5,7 @@ halfway. Its own instructions handle a stop and an emergency on the call, and th
 """
 
 import asyncio
+import hashlib
 import logging
 import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -14,10 +15,11 @@ from functools import partial
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from . import faults, notify, rings, store, switches
+from . import faults, notify, rings, store, switches, usage
 from .core import decisions, incoming, limits
 from .core.flow import Event, Outcome, State
 from .core.incoming import Finished, Via
+from .core.prices import Feature as For
 from .core.rules import Person
 from .sarvam import prism, recap, voice
 from .stores import admin, live
@@ -379,13 +381,29 @@ async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool
         logger.warning("the end of a call wasn't noted (%s)", type(error).__name__)
 
 
-async def at_once(ending: Callable[[], Awaitable[None]], rest: Callable[[], Awaitable[None]]):
-    """`rest` has the check for an emergency, so it never waits for `ending`, nor fails with it."""
-    noting = asyncio.create_task(ending())
+async def at_once(
+    rest: Callable[[], Awaitable[None]] | None, *beside: Callable[[], Awaitable[None]]
+) -> None:
+    """`rest` has the check for an emergency, so it never waits for what is `beside` it, nor fails
+    with it."""
+    noting = [asyncio.create_task(each()) for each in beside]
     try:
-        await rest()
+        if rest:
+            await rest()
     finally:
-        await asyncio.gather(noting, return_exceptions=True)
+        await asyncio.gather(*noting, return_exceptions=True)
+
+
+async def count_length(call_id: UUID, seconds: object) -> None:
+    """Sarvam may deliver a call again, also one without a word or for nobody, which is saved nowhere.
+    If nobody can tell whether it was counted, it isn't, and that is a fault. Never raises."""
+    usage.doing(For.PHONE_LINE)
+    try:
+        if await lines.first_time(hashlib.sha256(call_id.bytes).hexdigest()):
+            usage.on_the_phone(seconds)
+    except Exception as error:  # noqa: BLE001
+        logger.warning("the length of a call wasn't counted (%s)", type(error).__name__)
+        usage.missed()
 
 
 # --- after the call
@@ -505,6 +523,7 @@ async def only_safety(
 ) -> None:
     """Nobody can be sure whom the call was for, so nobody gets a message. A stop and an emergency
     still count, for everyone it may have been for."""
+    usage.doing(For.PHONE_LINE)
     said = " ".join(text for by_caller, text in call.turns if by_caller)
     turns = [recap.Turn(*turn) for turn in call.turns]
     talk = recap.Talk("", A_CALLER, turns, call.at, incoming.language_of(said))
@@ -528,6 +547,7 @@ async def after_a_link(
     whoever has it now gets nothing of it, not even that someone rang. Its message is lost, so it is
     counted as a fault, with nothing about the call."""
     found = await for_each(others, call.phone, line)
+    usage.belongs_to(None)
 
     async def rest() -> None:
         await only_safety(call, found, line, before=True)
@@ -540,6 +560,8 @@ async def take(
     call: Finished, user: store.User, person: Person | None, alert: UUID | None = None
 ) -> None:
     """Everything after the call. It is already saved by now, marked as being written."""
+    usage.count_for(user)
+    usage.doing(For.RING_OUT if call.by_us else For.PHONE_LINE)
     # Also when it can't be written.
     kind: notify.Kind | None = notify.Kind.CHATTED if call.by_us else notify.Kind.RANG
     try:

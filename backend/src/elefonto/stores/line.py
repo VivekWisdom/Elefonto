@@ -8,6 +8,7 @@ from ..core.rules import Person
 
 TURNED_AWAY = "turned_away"  # counted like usage, but it limits nothing
 MOST_FOUND = 10
+COUNTED_KEPT = timedelta(days=7)  # far longer than Sarvam tries to deliver a call
 
 
 @dataclass(frozen=True)
@@ -63,3 +64,27 @@ async def turned_away_today(user_id: int) -> int:
         "select": "id",
     }
     return len(await store._send("GET", "usage", params=params))
+
+
+async def first_time(mark: str) -> bool:
+    """Whether the length of this call wasn't counted yet. `mark` is made from the call's ID and can't
+    be turned back, and the row says nothing else: no number, no account, no length. Like a limit, it
+    is written first and then looked for, so of two deliveries at once only one is the first."""
+    row = {"kind": store.COUNTED_CALL, "network": mark}
+    mine = (await store._send("POST", "usage", json=row))[0]["id"]
+    since = (datetime.now(UTC) - COUNTED_KEPT).isoformat()
+    params = {
+        "kind": f"eq.{store.COUNTED_CALL}",
+        "network": f"eq.{mark}",
+        "created_at": f"gte.{since}",
+        "id": f"lt.{mine}",
+        "select": "id",
+        "limit": 1,
+    }
+    return not await store._send("GET", "usage", params=params)
+
+
+async def forget_counted() -> None:
+    before = (datetime.now(UTC) - COUNTED_KEPT).isoformat()
+    params = {"kind": f"eq.{store.COUNTED_CALL}", "created_at": f"lt.{before}"}
+    await store._send("DELETE", "usage", params=params)
