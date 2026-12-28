@@ -241,6 +241,7 @@ def test_the_oldest_browser_goes_when_there_are_too_many(monkeypatch):
 # --- after a call to the phone number
 
 
+@pytest.mark.usefixtures("no_database")
 @pytest.mark.parametrize("known", [True, False])
 @pytest.mark.parametrize(
     ("events", "database", "told"),

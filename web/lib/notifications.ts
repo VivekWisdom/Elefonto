@@ -6,6 +6,7 @@ export function saysOf({ notify, numbers, account, family }: Words) {
   return {
     ...{ emergency, rang, on_line: onLine, chatted, asked, ready, test: works },
     ...{ direct: account.callsYou, broken: numbers.broken, answered: family.answered },
+    ...{ nearly_spent: numbers.nearlySpent, spent: numbers.allSpent },
   };
 }
 

@@ -42,11 +42,28 @@ class Kind(StrEnum):
     ASK = "ask"  # questions made from a recap, or put into another language
 
 
+# What goes on when the day's money is used up (`budget.py`). Everything else is new and costs
+# something, so it waits until midnight in India.
+GOES_ON = frozenset(
+    {
+        Kind.VISIT,  # and signing in. It costs nothing
+        Kind.INVITE,  # nor does this
+        Kind.DIRECT,  # nor this: two people, and no AI
+        Kind.TEXT,  # nor this
+        Kind.FEEDBACK,  # nor this
+        Kind.PLAN,  # made by plain code
+        # What was sent is there already, and an answer may be a stop or a call for help.
+        Kind.HEARD,
+    }
+)
+
+
 class TooMany(StrEnum):
     YOURS = "visitor_limit"
     NETWORK = "network_limit"
     EVERYONE = "everyone_limit"
     BUSY = "busy"
+    TODAY = "day_limit"  # the day's money, of everyone or of this account. Never says which
 
 
 # A day's worth: for one visitor, and for all of them together.

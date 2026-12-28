@@ -10,6 +10,7 @@ import { useLoad } from "@/lib/api";
 import { hint, title } from "@/lib/ui";
 import { Accounts } from "./accounts";
 import { Changes } from "./changes";
+import { DailyLimit } from "./budget";
 import { AllCosts } from "./costs";
 import { Counts } from "./counts";
 import { type Feature, Features } from "./features";
@@ -54,6 +55,9 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
       <div>
         <Opens title={t.costs}>
           <AllCosts />
+        </Opens>
+        <Opens title={t.dailyLimit}>
+          <DailyLimit onChange={reload} />
         </Opens>
         <Features all={data.features} canSwitch={data.ready} onChange={reload} />
         <Accounts canSearch={data.ready} onChange={reload} />

@@ -390,6 +390,7 @@ def test_a_stop_in_an_answer_blocks_everything_also_beside_an_emergency(world):
     assert world["steps"][:2] == [("told", "emergency"), ("stopped", 1)]
 
 
+@pytest.mark.usefixtures("no_database")
 def test_an_answer_that_could_not_be_checked_goes_nowhere(world):
     world["prism"] = None
     assert reply(world, link(world)).status_code == 502

@@ -35,7 +35,7 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 from starlette.background import BackgroundTask
 
-from .. import faults, notify, phone_line, push, sign_in, store, switches, usage
+from .. import budget, faults, notify, phone_line, push, sign_in, store, switches, usage
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
@@ -105,6 +105,7 @@ from . import (
     trust,
     who,
 )
+from . import budget as money
 from . import chat as chats
 from . import feedback as thoughts
 from . import help as helping
@@ -135,6 +136,7 @@ app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
 app.include_router(costs.router)
+app.include_router(money.router)
 app.include_router(overview.router)
 app.include_router(health.router)
 # After all others under /api/admin, because it answers for the rest of it.
@@ -573,9 +575,10 @@ async def my_person(person_id: int, user: Annotated[store.User, Depends(my_user)
     return person
 
 
-async def allow(kind: limits.Kind, user: store.User) -> None:
-    """Counts what a visitor uses, and stops them at the daily limits. Never limits the owner."""
-    if user.is_visitor and (reason := await store.use(kind, user)):
+async def allow(kind: limits.Kind, user: store.User, *, goes_on: bool = False) -> None:
+    """Counts what a visitor uses, and stops them at the daily limits, also the one for money unless
+    it `goes_on` from something that has begun. Never limits the owner."""
+    if user.is_visitor and (reason := await budget.use(kind, user, goes_on=goes_on)):
         raise HTTPException(429, reason)
 
 
@@ -695,7 +698,7 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     if availability.suits_now(person, datetime.now(UTC)) is False and not confirmed:
         raise HTTPException(409, OUTSIDE_THEIR_TIMES)
     # Said now, because otherwise only the person who opens the link would find out.
-    if user.is_visitor and (reason := await store.used_up(limits.Kind.CALL, user)):
+    if user.is_visitor and (reason := await budget.used_up(limits.Kind.CALL, user)):
         raise HTTPException(429, reason)
     call_id = await store.new_call(person.id)
     return NewCall(
@@ -724,7 +727,10 @@ async def answer(call_id: UUID) -> Access:
     async with api.LiveKitAPI() as livekit:
         if await active_calls(livekit) >= limits.ACTIVE_CALLS:
             raise HTTPException(429, limits.TooMany.BUSY)
-    await allow(limits.Kind.CALL, call.user)
+    # Somebody whose line dropped has to get back in: they may need help. The row can't tell that from
+    # a chat that was over, because both are saved as ended, so either can begin again, three times in
+    # all.
+    await allow(limits.Kind.CALL, call.user, goes_on=call.answers > 0)
     if not await store.take_answer(call):
         raise HTTPException(404, "This link has just been answered")
     room = api.RoomConfiguration(

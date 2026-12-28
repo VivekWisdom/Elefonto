@@ -27,7 +27,7 @@ NUMBER = "+915550001234"
 
 
 @pytest.fixture
-def line(monkeypatch, client, database):  # noqa: F811
+def line(monkeypatch, no_database, client, database):  # noqa: F811
     """The line belongs to user 1, and the person in the database has NUMBER."""
     monkeypatch.setenv("LINE_USER_ID", "1")
     monkeypatch.setenv("LINE_HOOK_SECRET", HOOK)
@@ -246,6 +246,7 @@ def test_stop_calling_me_pauses_our_calls_until_the_user_has_asked(after):
     assert "save_recap" in after["saved"]  # their message isn't lost
 
 
+@pytest.mark.usefixtures("no_database")
 def test_an_emergency_is_shown_and_a_stop_still_counts(after):
     after["events"] = {Event.STOP, Event.EMERGENCY}
     asyncio.run(phone_line.take(call(), USER, person()))
@@ -253,12 +254,14 @@ def test_an_emergency_is_shown_and_a_stop_still_counts(after):
     assert "may_have_stopped" in after["saved"]
 
 
+@pytest.mark.usefixtures("no_database")
 def test_a_strangers_emergency_is_marked(after):
     after["events"] = {Event.EMERGENCY}
     asyncio.run(phone_line.take(call(), USER, None))
     assert after["saved"]["finish_other"][1] == {"urgent": True}
 
 
+@pytest.mark.usefixtures("no_database")
 def test_without_the_safety_check_nothing_is_passed_on(after):
     after["events"] = phone_line.Unchecked()
     asyncio.run(phone_line.take(call(), USER, person()))

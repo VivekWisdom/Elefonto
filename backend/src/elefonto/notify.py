@@ -61,6 +61,12 @@ class Kind(StrEnum):
     READY = "ready"  # they accepted an invitation, so the two can call each other
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
+    # Only for the owner too: 80 and 100 percent of the day's money (budget.py).
+    NEARLY_SPENT = "nearly_spent"
+    SPENT = "spent"
+
+
+ABOUT_US = {Kind.BROKEN: "/numbers", Kind.NEARLY_SPENT: "/admin", Kind.SPENT: "/admin"}
 
 
 @dataclass(frozen=True)
@@ -73,7 +79,7 @@ class Note:
 
     def payload(self, language: str) -> bytes:
         """Everything a browser is told."""
-        about_us = self.kind is Kind.BROKEN
+        about_us = self.kind in ABOUT_US
         found = {
             "kind": self.kind,
             "name": app_name() if about_us else self.person.name if self.person else None,
@@ -97,8 +103,8 @@ class Note:
             return f"/live#{self.call_id}"
         if self.kind is Kind.EMERGENCY and self.call_id and self.joinable:
             return f"/help#{self.call_id}"
-        if self.kind is Kind.BROKEN:
-            return "/numbers"
+        if self.kind in ABOUT_US:
+            return ABOUT_US[self.kind]
         return f"/people/{self.person.id}" if self.person else "/"
 
     @property

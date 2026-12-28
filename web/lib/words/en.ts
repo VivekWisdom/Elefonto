@@ -59,6 +59,8 @@ export const en = {
       "Your internet connection has reached today’s limit for this demo. Sign in with Google to go on, or try again tomorrow.",
     everyone_limit: "This demo has reached its limit for today. Try again tomorrow.",
     busy: "All lines are busy right now. Try again in a few minutes.",
+    day_limit:
+      "The AI has reached its limit for today. It goes on after midnight in India. You can still ring people you’re connected with.",
   },
 
   today: {
@@ -933,6 +935,8 @@ export const en = {
       line: "Calls to the phone line that belonged to nobody, or whose message was lost around a link",
     },
     broken: "Something in the app isn’t working. Open it to see what.",
+    nearlySpent: "80% of today’s limit is used.",
+    allSpent: "Today’s limit is reached. The AI starts nothing new until midnight in India.",
   },
   /** People with an account of their own, who ring each other. */
   account: {
