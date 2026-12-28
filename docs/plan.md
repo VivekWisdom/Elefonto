@@ -1075,6 +1075,25 @@ Asked for on 28 December: messages should look like a chat that goes both ways, 
 
 **To decide:** how long texts are kept (recommended: 30 days, a year or until deleted, as with kept words).
 
+## M41: a family call (built, switched off)
+
+Asked for on 28 December. One link brings up to 12 people into a call, and each hears and reads the others in their own language.
+
+**The pages**
+
+1. **Starting it:** "Family call" in Circles, and one line on Today (`/people/family`). The user says which language they speak and gets one link to send. Nobody is rung. The page shows who has come. Under it is "Go into the call".
+2. **Coming in:** `/family#<code>`, without an account or the app. It starts in the browser's language. An English browser says nothing about what someone speaks, so there they have to choose. The page says who invites and what the AI does. Then come their name and one tick: 18 or over, and an AI hears and translates. Without the microphone they can still listen and read.
+3. **In the call:** a label the whole time that an AI translates, or that they talk directly and why. Everyone keeps their place on the screen. What is said stands in the reader's language, the newest line largest, and a tap shows the original. Buttons: say that again, mute, more, leave, and "Without the AI". Under "More" are the size of the letters, the language, and who is here. Only for whoever made the link: the link again, taking someone out, and ending it for all.
+4. **112** covers everything until it is closed. Then a red line with the number stays.
+
+**Choices**
+
+- One language for speaking, hearing and reading. Two would be right for someone who speaks Hindi and reads only English, but it is one more question at the door for everyone else.
+- Whose own voice is played is worked out in one place, `plays` in `web/lib/family/room.ts`. In doubt it is the person's own voice, so that nobody is silent.
+- A screen reader doesn't call out the lines, because it would talk over the voices that say the same. They can be read at any time.
+- A press on "Come in" starts a silent player for every voice there can be. Some phones let a page play only what was started in a press, and people come in later.
+- The lines are only in the page. They go when the language is changed or the page is closed.
+
 ## Order
 
 **Before the deadline (29 December):**
