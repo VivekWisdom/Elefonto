@@ -42,6 +42,7 @@ def nothing_real(monkeypatch):
         "TELL_SPEAKS",
         "KEEP_WORDS",
         "CHAT",
+        "FAMILY_CALL",
         "WORDS_KEY",
     ):
         monkeypatch.delenv(key, raising=False)

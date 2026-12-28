@@ -1,0 +1,436 @@
+"""One call for a whole family: who gets in, who stays out, and when the AI comes."""
+
+import asyncio
+import time
+from datetime import UTC, datetime, timedelta
+
+import jwt
+import pytest
+
+from elefonto import store
+from elefonto.api import family as routes
+from elefonto.core import family, limits
+from elefonto.rooms import FamilyNote, FamilyStatus, family_room
+from elefonto.stores import family as calls
+
+YES = {"agreed": True, "adult": True}
+
+
+@pytest.fixture
+def home(world, monkeypatch):
+    monkeypatch.setenv("FAMILY_CALL", "1")
+    world.host = world.account("Asha")
+    world.anyone = world.browser()  # without a space, as most who get the link
+    return world
+
+
+def starts(home, **values) -> dict:
+    answer = home.host.post("/api/family", json={"language": "hi"} | values)
+    assert answer.status_code == 201, answer.text
+    return answer.json()
+
+
+def joins(home, call: dict, name="Ravi", language="ta", *, comes=True, **values) -> dict:
+    sent = YES | {"code": call["code"], "name": name, "language": language} | values
+    answer = home.anyone.post("/api/family/join", json=sent)
+    assert answer.status_code == 200, answer.text
+    if comes:
+        home.livekit.comes(answer.json()["token"])
+    return answer.json()
+
+
+def refused(home, call: dict, **values) -> tuple[int, object]:
+    sent = YES | {"code": call["code"], "name": "Ravi", "language": "ta"} | values
+    answer = home.anyone.post("/api/family/join", json=sent)
+    return answer.status_code, answer.json()["detail"]
+
+
+def looks(home, **given) -> dict:
+    answer = home.anyone.post("/api/family/look", json=given)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def as_host(call: dict) -> dict:
+    return {"X-Host-Key": call["host_key"]}
+
+
+def status(home, call: dict) -> FamilyStatus:
+    return FamilyStatus.load(home.livekit.rooms[family_room(call["id"])].metadata)
+
+
+# --- the switch, and who may start one
+
+
+def test_without_the_switch_there_is_nothing(home, monkeypatch):
+    call = starts(home)
+    monkeypatch.delenv("FAMILY_CALL")
+    assert home.host.post("/api/family", json={"language": "hi"}).status_code == 404
+    assert home.anyone.post("/api/family/look", json={"code": call["code"]}).status_code == 404
+    assert home.host.get("/api/me").json()["can_family_call"] is False
+
+
+def test_the_clean_up_needs_no_migration_while_it_is_off(home, monkeypatch):
+    monkeypatch.setenv("CRON_SECRET", "s")
+    monkeypatch.delenv("FAMILY_CALL")
+    home.db.missing.add("family_calls")
+    answer = home.anyone.get("/api/clean-up", headers={"Authorization": "Bearer s"})
+    assert answer.status_code == 200
+    assert ("POST", "faults") not in home.db.log
+    assert "family_calls" not in [table for _, table in home.db.log]
+
+
+def test_only_someone_who_signed_in_can_start_one(home):
+    visitor = home.browser()
+    visitor.post("/api/visit", json={})
+    assert visitor.get("/api/me").json()["can_family_call"] is False
+    answer = visitor.post("/api/family", json={"language": "hi"})
+    assert (answer.status_code, answer.json()["detail"]) == (403, "sign_in_first")
+    assert home.host.get("/api/me").json()["can_family_call"] is True
+
+
+def test_the_limit_of_the_day_is_told_when_the_link_is_made(home, monkeypatch):
+    monkeypatch.setitem(limits._A_DAY, limits.Kind.FAMILY, (1, 10))
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+    assert joins(home, call)["ai"] is True
+    answer = home.host.post("/api/family", json={"language": "hi"})
+    assert (answer.status_code, answer.json()["detail"]) == (429, "visitor_limit")
+
+
+def test_a_host_has_only_a_few_links_at_once(home):
+    for _ in range(family.LINKS_AT_ONCE):
+        call = starts(home)
+    assert home.host.post("/api/family", json={"language": "hi"}).status_code == 429
+    home.host.delete(f"/api/family/{call['id']}", headers=as_host(call))
+    starts(home)
+
+
+# --- who gets in
+
+
+@pytest.mark.parametrize(
+    "missing", [{"agreed": False}, {"adult": False}, {"agreed": None}, {"adult": None}]
+)
+def test_nobody_gets_in_without_their_own_yes_and_18(home, missing):
+    call = starts(home)
+    assert refused(home, call, **missing)[0] == 422
+    sent = {"code": call["code"], "name": "Ravi", "language": "ta"}
+    assert home.anyone.post("/api/family/join", json=sent).status_code == 422
+    # The host too.
+    assert refused(home, call, host_key=call["host_key"], **missing)[0] == 422
+
+
+def test_what_someone_sees_before_they_come_in(home):
+    call = starts(home, name="Asha")
+    joins(home, call, "Asha", "hi", host_key=call["host_key"])
+    joins(home, call, "Ravi", "ta")
+    assert looks(home, code=call["code"]) == {
+        "host": "Asha",
+        "people": 2,
+        "room_for": 10,
+        "languages": ["hi", "ta"],
+        "state": "open",
+        "ai": True,
+    }
+
+
+def test_a_code_nobody_knows_is_like_one_that_is_over(home):
+    starts(home)
+    assert looks(home, code="x" * 43)["state"] == "over"
+    assert looks(home, seat="nonsense")["state"] == "over"
+    assert refused(home, {"code": "x" * 43}) == (404, "over")
+
+
+def test_the_code_is_stored_only_as_a_keyed_hash(home):
+    call = starts(home)
+    [row] = home.db.rows("family_calls")
+    for secret in (call["code"], call["host_key"]):
+        assert secret not in str(row)
+    assert not [asked for table, asked in home.db.asked if call["code"] in str(asked)]
+
+
+def test_a_link_ends_after_a_day(home):
+    call = starts(home)
+    [row] = home.db.rows("family_calls")
+    row["created_at"] = (datetime.now(UTC) - timedelta(hours=24, seconds=1)).isoformat()
+    assert refused(home, call) == (404, "over")
+    assert home.host.get(f"/api/family/{call['id']}", headers=as_host(call)).status_code == 404
+    asyncio.run(calls.forget_old())
+    assert home.db.rows("family_calls") == []
+
+
+def test_nothing_is_saved_about_who_came(home):
+    call = starts(home, name="Asha")
+    before = {name: len(rows) for name, rows in home.db.tables.items()}
+    joins(home, call, "Ravindran", "ta")
+    [row] = home.db.rows("family_calls")
+    assert "Ravindran" not in str(home.db.tables) and "'ta'" not in str(row)
+    assert {name: len(rows) for name, rows in home.db.tables.items()} == before
+
+
+def test_the_token_lets_them_speak_and_no_more(home):
+    call = starts(home)
+    claims = jwt.decode(joins(home, call)["token"], options={"verify_signature": False})
+    assert claims["video"]["room"] == family_room(call["id"])
+    assert claims["video"]["canPublishSources"] == ["microphone"]
+    assert "roomAdmin" not in claims["video"] and "agent" not in claims["video"]
+    assert claims["roomConfig"]["maxParticipants"] == 12
+    assert claims["exp"] - time.time() <= 2 * 60
+    assert claims["attributes"] == {"name": "Ravi", "language": "ta"}
+
+
+def test_nobody_can_say_that_they_are_the_host(home):
+    call, other = starts(home), starts(home)
+    assert refused(home, call, host_key=other["host_key"])[0] == 403
+    answer = home.anyone.get(f"/api/family/{call['id']}", headers=as_host(other))
+    assert answer.status_code == 403
+    assert joins(home, call)["identity"] != family.HOST
+    mine = joins(home, call, "Asha", "hi", host_key=call["host_key"])
+    assert mine["identity"] == family.HOST
+    # A page of the host's that has only the ID and the key.
+    sent = YES | {"id": call["id"], "host_key": call["host_key"], "name": "Asha", "language": "hi"}
+    assert home.anyone.post("/api/family/join", json=sent).json()["identity"] == family.HOST
+
+
+# --- twelve
+
+
+def test_a_thirteenth_doesnt_get_in(home):
+    call = starts(home)
+    for n in range(12):
+        last = joins(home, call, f"P{n}", "hi")
+    assert refused(home, call) == (409, "full")
+    assert looks(home, code=call["code"])["state"] == "full"
+    # Someone who only lost the connection does: they are one of the twelve.
+    again = joins(home, call, "P11", "hi", seat=last["seat"])
+    assert again["identity"] == last["identity"]
+    # And the seat goes on working if somebody else took the free place meanwhile: then it's full.
+    room = family_room(call["id"])
+    home.livekit.family[room] = [
+        one for one in home.livekit.family[room] if one.identity != last["identity"]
+    ]
+    joins(home, call, "Late", "hi")
+    assert refused(home, call, seat=last["seat"]) == (409, "full")
+
+
+def test_livekit_itself_counts_to_twelve_for_a_burst(home):
+    """All of them are looked at before any of them is there."""
+    call = starts(home)
+    joins(home, call, comes=False)
+    assert routes._config().max_participants == 12
+    assert "create" in home.livekit.asked
+
+
+# --- taken out, and the end
+
+
+def test_someone_taken_out_stays_out(home):
+    call = starts(home)
+    ravi, meena = joins(home, call), joins(home, call, "Meena", "te")
+    path = f"/api/family/{call['id']}/people/{ravi['identity']}"
+    assert home.anyone.delete(path, headers={"X-Host-Key": "x"}).status_code == 403
+    answer = home.host.delete(path, headers=as_host(call))
+    assert answer.status_code == 200
+    assert home.livekit.removed == [ravi["identity"]]
+    assert refused(home, call, seat=ravi["seat"]) == (409, "out")
+    # Not as somebody new either: the link they know is dead.
+    assert refused(home, call) == (404, "over")
+    # The others stay, also after a reload, and the host has a link for whoever is missing.
+    assert looks(home, seat=meena["seat"])["state"] == "open"
+    assert joins(home, call, "Meena", "te", seat=meena["seat"])["identity"] == meena["identity"]
+    new = answer.json()["code"]
+    assert joins(home, {"code": new}, "Kiran", "kn")["ai"] is True
+    seen = home.host.get(f"/api/family/{call['id']}", headers=as_host(call)).json()
+    assert seen["code"] == new
+    assert [one["name"] for one in seen["people"]] == ["Meena", "Kiran"]
+
+
+def test_an_old_token_doesnt_help_someone_who_was_taken_out(home):
+    call = starts(home)
+    ravi = joins(home, call)
+    path = f"/api/family/{call['id']}/people/{ravi['identity']}"
+    home.host.delete(path, headers=as_host(call))
+    home.livekit.comes(ravi["token"])  # LiveKit itself still takes it
+    seen = home.host.get(f"/api/family/{call['id']}", headers=as_host(call)).json()
+    assert seen["people"] == []
+    assert home.livekit.removed == [ravi["identity"]] * 2
+
+
+def test_two_taken_out_at_once_both_stay_out(home):
+    call = starts(home)
+    both = [joins(home, call, name)["identity"] for name in ("Ravi", "Meena")]
+
+    async def scenario():
+        found = await calls.find_by_code(family.code_key("s" * 32, call["code"]))
+        await asyncio.gather(*(routes.take_out(found, one) for one in both))
+
+    asyncio.run(scenario())
+    assert sorted(home.db.rows("family_calls")[0]["taken_out"]) == sorted(both)
+
+
+def test_the_host_cant_take_themselves_out(home):
+    call = starts(home)
+    path = f"/api/family/{call['id']}/people/{family.HOST}"
+    assert home.host.delete(path, headers=as_host(call)).status_code == 422
+
+
+def test_the_host_ends_it_for_all(home):
+    call = starts(home)
+    ravi = joins(home, call)
+    assert home.host.delete(f"/api/family/{call['id']}", headers=as_host(call)).status_code == 204
+    assert home.livekit.rooms == {} and home.db.rows("family_calls") == []
+    assert refused(home, call) == (404, "over")
+    assert refused(home, call, seat=ravi["seat"]) == (404, "over")
+
+
+def test_it_goes_with_the_hosts_account(home, monkeypatch):
+    starts(home)
+    home.db._remove("users", [home.user(home.host)])
+    assert home.db.rows("family_calls") == []
+
+
+# --- the AI
+
+
+def test_the_ai_comes_once_two_languages_are_spoken(home):
+    call = starts(home)
+    assert joins(home, call, "Asha", "hi", host_key=call["host_key"])["ai"] is False
+    assert joins(home, call, "Mohan", "hi")["ai"] is False
+    assert home.livekit.sent_for == [] and "family" not in str(home.db.rows("usage"))
+    assert joins(home, call, "Ravi", "ta")["ai"] is True
+    assert joins(home, call, "Meena", "te")["ai"] is True
+    [sent] = home.livekit.sent_for  # one for the whole family
+    assert sent.room == family_room(call["id"])
+    assert status(home, call).has_ai
+    [used] = [one for one in home.db.rows("usage") if one["kind"] == "family"]
+    assert (used["kind"], used["user_id"]) == ("family", home.user(home.host)["id"])
+
+
+def test_a_burst_brings_only_one(home):
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+    home.livekit.takes = 0.005
+
+    async def scenario():
+        given = [
+            routes.Join(code=call["code"], name=f"P{n}", language="ta", agreed=True, adult=True)
+            for n in range(8)
+        ]
+        return await asyncio.gather(*map(routes.join, given))
+
+    assert all(one.ai for one in asyncio.run(scenario()))
+    assert len(home.livekit.sent_for) == 1
+
+
+def test_two_who_come_in_at_the_same_moment_still_get_it(home):
+    """Neither was there when the other one asked. Their pages see it and ask."""
+    call = starts(home)
+    first = joins(home, call, "Asha", "hi", comes=False)
+    second = joins(home, call, "Ravi", "ta", comes=False)
+    assert not first["ai"] and not second["ai"]
+    for one in (first, second):
+        home.livekit.comes(one["token"])
+    assert home.anyone.post("/api/family/ai", json={"seat": first["seat"]}).json() == {"ai": True}
+    assert len(home.livekit.sent_for) == 1
+
+
+def test_with_one_language_nobody_can_bring_it(home):
+    call = starts(home)
+    first = joins(home, call, "Asha", "hi")
+    joins(home, call, "Mohan", "hi")
+    assert home.anyone.post("/api/family/ai", json={"seat": first["seat"]}).json() == {"ai": False}
+    assert home.livekit.sent_for == []
+
+
+def test_without_a_free_place_they_talk_without_it(home):
+    for n in range(limits.ACTIVE_CALLS):
+        home.livekit.put(f"call-{n}", "companion")
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+    assert joins(home, call)["ai"] is False
+    assert status(home, call).note == FamilyNote.NO_PLACE
+    assert home.livekit.sent_for == [] and "family" not in str(home.db.rows("usage"))
+    # Whoever comes in later tries again.
+    home.livekit.rooms.pop("call-0")
+    assert joins(home, call, "Meena", "te")["ai"] is True
+
+
+def test_its_place_counts_for_every_other_call(home):
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+    joins(home, call)
+    room = home.livekit.rooms[family_room(call["id"])]
+    from elefonto.api import places
+
+    assert places.has_ai(room)
+    room.metadata = FamilyStatus(note=FamilyNote.REST).dump()
+    assert not places.has_ai(room)
+    # If the AI breaks down and says nothing, its place is free again after a while.
+    room.metadata = FamilyStatus(ai=True, until=time.time() - 1).dump()
+    assert not places.has_ai(room)
+
+
+def test_an_ordinary_call_still_finds_its_place_beside_a_family(world, monkeypatch):
+    """The family's metadata has other fields, and once they broke the count for everyone."""
+    from uuid import uuid4
+
+    from elefonto.api import places
+
+    until = time.time() + 60
+    world.livekit.put("family-1", None, 5)
+    world.livekit.rooms["family-1"].metadata = FamilyStatus(ai=True, until=until).dump()
+    assert asyncio.run(places.open_room(uuid4())) is True
+    monkeypatch.setenv("AI_CALLS_AT_ONCE", "2")
+    with pytest.raises(Exception, match="busy"):
+        asyncio.run(places.open_room(uuid4()))
+
+
+@pytest.mark.parametrize("note", [FamilyNote.STOPPED, FamilyNote.REST])
+def test_sent_away_it_stays_away_until_everyone_has_gone(home, note):
+    call = starts(home)
+    first = joins(home, call, "Asha", "hi")
+    joins(home, call)
+    home.livekit.rooms[family_room(call["id"])].metadata = FamilyStatus(note=note).dump()
+    assert joins(home, call, "Meena", "te")["ai"] is False
+    assert home.anyone.post("/api/family/ai", json={"seat": first["seat"]}).json() == {"ai": False}
+    # The same link in the evening, when nobody of them is there any more.
+    home.livekit.family.clear()
+    joins(home, call, "Asha", "hi")
+    assert joins(home, call)["ai"] is True
+
+
+def test_the_ai_can_come_back_after_everyone_spoke_the_same(home):
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+    joins(home, call)
+    room = home.livekit.rooms[family_room(call["id"])]
+    room.metadata = FamilyStatus(note=FamilyNote.ONE_LANGUAGE).dump()
+    assert joins(home, call, "Meena", "te")["ai"] is True
+    assert len(home.livekit.sent_for) == 2
+
+
+def test_if_the_ai_cant_be_sent_for_they_still_get_in(home, monkeypatch):
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+
+    async def down(_wanted):
+        raise TimeoutError
+
+    monkeypatch.setattr(home.livekit, "create_dispatch", down)
+    from livekit import api as livekit
+
+    livekit.LiveKitAPI.agent_dispatch.create_dispatch = down
+    assert joins(home, call)["ai"] is False
+    assert not status(home, call).has_ai
+
+
+def test_without_the_database_nobody_gets_in(home, monkeypatch):
+    call = starts(home)
+
+    async def down(*_args, **_more):
+        raise store.StoreError("down")
+
+    monkeypatch.setattr(store, "_send", down)
+    sent = YES | {"code": call["code"], "name": "Ravi", "language": "ta"}
+    assert home.anyone.post("/api/family/join", json=sent).status_code == 503

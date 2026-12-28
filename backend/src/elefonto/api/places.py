@@ -21,7 +21,7 @@ from .. import store
 from ..config import agent_name
 from ..core import limits
 from ..core.flow import State
-from ..rooms import ACTOR, WAITING, CallStatus, room_name
+from ..rooms import ACTOR, WAITING, CallStatus, FamilyStatus, family_call_id, room_name
 
 logger = logging.getLogger("elefonto.places")
 
@@ -36,6 +36,8 @@ GLANCE_TAKES = 3
 def has_ai(room: api.Room) -> bool:
     """Whether the AI is in it, or on its way. A made-up Mammi who stays with the user is one too:
     the worker is busy with her until she hangs up, and then the room is empty."""
+    if family_call_id(room.name):
+        return FamilyStatus.load(room.metadata).has_ai
     status = CallStatus.load(room.metadata)
     if status is None:
         return False
@@ -58,6 +60,8 @@ def _comes_before(room: api.Room, mine: api.Room) -> bool:
     the other, or both could believe that they were first."""
     if not has_ai(room) or room.name == mine.name:
         return False
+    if family_call_id(room.name):  # it takes its place first and looks afterwards, so it has one
+        return True
     waiting = CallStatus.load(room.metadata).state == WAITING
     return not waiting or _made_at(room) <= _made_at(mine)
 

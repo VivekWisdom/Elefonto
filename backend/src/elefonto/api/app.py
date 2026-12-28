@@ -41,6 +41,7 @@ from ..config import app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
     details,
+    family,
     incoming,
     interpreter,
     kept_words,
@@ -80,6 +81,7 @@ from ..sarvam import letter as reader
 from ..sarvam import month as chooser
 from ..stores import accounts as linked
 from ..stores import admin as changes_made
+from ..stores import family as family_calls
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
@@ -105,6 +107,7 @@ from . import (
     who,
 )
 from . import chat as chats
+from . import family as families
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
@@ -133,6 +136,7 @@ app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
 app.include_router(admin.router)
+app.include_router(families.router)
 
 
 def only_if_told(_user: who.MyUser) -> None:
@@ -492,6 +496,7 @@ class Me(BaseModel):
     mammi_can_answer: bool  # a made-up Mammi, played by an AI, answers a practice call
     tell_speaks: bool  # and he answers aloud
     can_chat: bool  # one chat for each person, on their page
+    can_family_call: bool  # one call for up to twelve, each in their own language
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
@@ -1827,6 +1832,7 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
         mammi_can_answer=mammi.is_on(),
         can_chat=chats.is_on(),
+        can_family_call=family.is_on() and families.may_host(user),
         paused=paused_for(user),
         notify_key=notify.public_key(),
     )
@@ -2173,6 +2179,12 @@ async def forget_expired(at_most: int) -> int:
     return gone
 
 
+async def forget_old_family_calls() -> None:
+    """Without the switch their table may not be there yet."""
+    if family.is_on():
+        await family_calls.forget_old()
+
+
 async def by_itself(step: Callable[[], Awaitable[int | None]]) -> int:
     """One part of the clean-up. If it fails, the others still run, and the owner hears of it."""
     try:
@@ -2204,6 +2216,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         linked.forget_old_invites,
         own_messages.forget_old,
         circles.tidy_up,
+        forget_old_family_calls,
         stops.forget_old_faults,
         changes_made.forget_old_changes,
     ):
