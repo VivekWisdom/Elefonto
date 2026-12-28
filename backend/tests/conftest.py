@@ -17,7 +17,12 @@ def nothing_real(monkeypatch):
         monkeypatch.setenv(key, "test")
     monkeypatch.setenv("LIVEKIT_URL", "ws://127.0.0.1:9")
     monkeypatch.setattr(livekit, "LiveKitAPI", livekit_api(Rooms()))
-    for key in ("VISITORS_A_DAY", "VISITOR_CALLS_A_DAY", "AI_CALLS_AT_ONCE"):
+    for key in (
+        "VISITORS_A_DAY",
+        "VISITOR_CALLS_A_DAY",
+        "FAMILY_CALLS_A_DAY",
+        "AI_CALLS_AT_ONCE",
+    ):
         monkeypatch.delenv(key, raising=False)
     for key in ("APNS_KEY", "APNS_KEY_ID", "APPLE_TEAM_ID", "APPLE_BUNDLE_ID", "APNS_SANDBOX"):
         monkeypatch.delenv(key, raising=False)

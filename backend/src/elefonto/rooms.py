@@ -61,13 +61,15 @@ def family_call_id(room: str) -> str | None:
     return room.removeprefix(_FAMILY) if room.startswith(_FAMILY) else None
 
 
-def spoken_track(speaker: str, language: str) -> str:
-    """What one person says, in one of the other languages."""
-    return f"t:{speaker}:{language}"
+def language_track(language: str) -> str:
+    """What the others say, in this language, and the AI's lines for everyone who speaks it. One for
+    each pair of people would be 120 for twelve: LiveKit's library took more than ten seconds for
+    them, and half of them failed."""
+    return f"t:{language}"
 
 
-def own_track(identity: str) -> str:
-    """The AI's fixed lines, for one person alone."""
+def greeting_track(identity: str) -> str:
+    """Only while the AI greets one person who came in later."""
     return f"a:{identity}"
 
 
@@ -98,6 +100,9 @@ class FamilyStatus:
     note: FamilyNote | None = None
     help: str | None = None  # who may need it
     until: float = 0  # Unix time. If the AI breaks down, its place is free again then
+    direct: tuple[
+        str, ...
+    ] = ()  # who isn't translated right now, so everyone hears their own voice
 
     @property
     def has_ai(self) -> bool:
@@ -108,4 +113,7 @@ class FamilyStatus:
 
     @classmethod
     def load(cls, metadata: str) -> "FamilyStatus":
-        return cls(**json.loads(metadata)) if metadata else cls()
+        if not metadata:
+            return cls()
+        values = json.loads(metadata)
+        return cls(**values | {"direct": tuple(values.get("direct", ()))})

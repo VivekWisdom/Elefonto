@@ -29,6 +29,8 @@ class Turn:
     asked: str
     in_chat: bool = False
     written: bool = False  # the chat may be written down, so they may say no to that
+    language: Language | None = None  # if not everyone on the call speaks the same
+    who: object = None  # and who said it
     at: datetime = field(default_factory=lambda: datetime.now(UTC))
     tries: int = 0  # by Prism in the background
     looks: int = 0  # by 105B
@@ -82,7 +84,7 @@ class Unread:
     async def _look(self, turn: Turn, seconds: float) -> None:
         turn.looks += 1
         found = await safety.without_prism(
-            self._sarvam, turn.said, turn.asked, self._language, seconds
+            self._sarvam, turn.said, turn.asked, turn.language or self._language, seconds
         )
         words_again = turn.found is not None and not found.read
         if turn in self.turns and not words_again:  # Prism may have been faster
@@ -110,7 +112,7 @@ class Unread:
             turn.state,
             turn.said,
             turn.asked,
-            self._language,
+            turn.language or self._language,
             turn.written,
             seconds=ASK_SECONDS,
         )
