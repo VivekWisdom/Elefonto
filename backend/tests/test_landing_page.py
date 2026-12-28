@@ -101,7 +101,8 @@ def test_privacy_says_what_the_app_keeps():
         "how messages in your voice speak of you",
         "For now only the maker of this app has this",
         "All of this is off for now. One number for accounts that the maker named",
-        "whether you pressed Join, until the daily clean-up once it’s a day old",
+        "who it is and when it began and ended, until the daily clean-up once it’s a day old",
+        "you press it on that alert, which we would keep with it",
         "Sarvam may record your talk too",
         "whether your account may use the phone line",
         "a club’s training and match times",
@@ -117,3 +118,9 @@ def test_privacy_says_what_the_app_keeps():
     ):
         assert claim in page, claim
     assert "only your first name" not in page
+
+
+def test_privacy_lists_the_alert_during_a_phone_call_with_what_is_on():
+    page = (ROOT / "web/app/privacy/page.tsx").read_text(encoding="utf-8")
+    assert page.count("You get an alert while someone you saved is on the phone") == 1
+    assert page.index("You get an alert while") < page.index("All of this is off for now. One")
