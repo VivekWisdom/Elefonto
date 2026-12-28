@@ -16,7 +16,7 @@ export function ReadyToTalk({ people }: { people: Ready[] }) {
   if (!people.length) return null;
   const names = people.map((one) => one.name);
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border-2 border-accent px-5 py-4">
+    <section className="flex flex-col gap-3 rounded-2xl border-2 border-accent px-5 py-4 wide:bg-white">
       <h2 className="text-xl font-semibold wrap-anywhere">
         {names.length === 1 ? t.readyOne(names[0]) : t.readyAll(inAList(names, words.locale))}
       </h2>

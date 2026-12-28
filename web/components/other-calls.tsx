@@ -7,6 +7,7 @@ import { langOf } from "@/lib/languages";
 import type { Me } from "@/lib/people";
 import { clockIn, dateIn, dayAndMonth, ownZone } from "@/lib/times";
 import { hint, quiet, secondary } from "@/lib/ui";
+import { boxed, folds } from "./columns";
 import { Fold } from "./fold";
 import { useWords } from "./screens";
 
@@ -96,7 +97,7 @@ export function OtherCalls({ children }: Around) {
   const urgent = calls?.filter((call) => call.urgent) ?? [];
   const known = calls?.filter((call) => !call.urgent && call.name) ?? [];
   const others = calls?.filter((call) => !call.urgent && !call.name) ?? [];
-  const box = "rounded-2xl border-2 border-foreground/20 px-5 py-4";
+  const box = `rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed}`;
 
   function from(call: OtherCall) {
     if (call.name) return call.urgent ? `${call.name} · ${t.urgent}` : call.name;
@@ -171,16 +172,18 @@ export function OtherCalls({ children }: Around) {
       <>
         {!calls && failed && <p className="text-xl text-danger">{words.loadFailed}</p>}
         {urgent.length > 0 && (
-          <section data-urgent className="rounded-2xl border-2 border-danger px-5 py-2">{urgent.map(show)}</section>
+          <section data-urgent className="rounded-2xl border-2 border-danger px-5 py-2 wide:bg-white">{urgent.map(show)}</section>
         )}
         {failure}
       </>
     ),
     rang,
     others: others.length > 0 && (
-      <Fold title={`${t.others} (${others.length})`}>
-        <div>{others.map(show)}</div>
-      </Fold>
+      <div className={folds}>
+        <Fold title={`${t.others} (${others.length})`}>
+          <div>{others.map(show)}</div>
+        </Fold>
+      </div>
     ),
   });
 }

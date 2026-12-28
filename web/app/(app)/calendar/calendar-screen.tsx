@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Chevron } from "@/components/chevron";
-import { Column, Columns } from "@/components/columns";
+import { Column, Columns, folds, sheet } from "@/components/columns";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { LetterFromHome } from "@/components/letter-from-home";
@@ -106,14 +106,16 @@ export function CalendarScreen({ openOn, added }: Props) {
   const later = ahead.filter((entry) => !entry.reminder && !entries.includes(entry));
   return (
     <Columns>
-      <Column>
+      <Column className={sheet}>
         {added.yours + added.others > 0 && (
           <p role="status" className="text-xl">
             {words.family.added(added.yours, added.others)}
           </p>
         )}
         <Days day={day} today={today} marks={marks} onDay={setDay} />
+      </Column>
 
+      <Column>
         <section className="flex flex-col gap-3">
           <header className="flex items-center justify-between gap-4">
             <h2 className={heading}>{dayHeading(day, words)}</h2>
@@ -147,9 +149,7 @@ export function CalendarScreen({ openOn, added }: Props) {
             ))}
           </ul>
         </section>
-      </Column>
 
-      <Column>
         {/* One button, by voice or by hand. */}
         <Foot aboveTabs>
           <details data-tour="add" className="group">
@@ -185,7 +185,7 @@ export function CalendarScreen({ openOn, added }: Props) {
           </details>
         </Foot>
 
-        <div>
+        <div className={folds}>
           {later.length > 0 && (
             <Fold title={t.suggestions}>
               <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />

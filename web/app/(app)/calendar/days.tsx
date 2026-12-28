@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useWords } from "@/components/screens";
+import { useWide } from "@/components/wide";
 import {
   daysOf,
   laterMonth,
@@ -33,11 +34,16 @@ type Props = {
 };
 
 const ROW = 3.25; // the height of a week in the month, in rem
+const WIDE_ROW = 5.25; // with names in the days
 
-/** A week from today on, to swipe through. The name of the month opens all of it. */
+/** A week from today on, to swipe through. The name of the month opens all of it, and on a wide
+ * screen it is open from the start. */
 export function Days({ day, today, marks, onDay }: Props) {
   const words = useWords();
-  const [whole, setWhole] = useState(false);
+  const wide = useWide();
+  const row = wide ? WIDE_ROW : ROW;
+  const [chosen, setWhole] = useState<boolean | null>(null);
+  const whole = chosen ?? wide;
   const names = dayNames(words);
   // Malayalam has the longest names, which would touch each other.
   const small = words.language === "ml" ? "text-xs" : "text-sm";
@@ -57,6 +63,7 @@ export function Days({ day, today, marks, onDay }: Props) {
     chosen: date === day,
     isToday: date === today,
     onChoose: () => onDay(date),
+    named: wide && whole,
   });
 
   const month = (
@@ -120,10 +127,10 @@ export function Days({ day, today, marks, onDay }: Props) {
       }
       at={at}
       count={months.length}
-      height={`${Math.ceil(daysOf(months[at]).length / 7) * ROW}rem`}
+      height={`${Math.ceil(daysOf(months[at]).length / 7) * row}rem`}
       onPage={(n) => open(daysOf(months[n]).filter((date) => date !== null))}
       page={(n) => (
-        <div style={{ gridAutoRows: `${ROW}rem` }} className="grid grid-cols-7">
+        <div style={{ gridAutoRows: `${row}rem` }} className="grid grid-cols-7">
           {daysOf(months[n]).map(
             (date, cell) => date && <Day key={date} {...one(date)} column={(cell % 7) + 1} />,
           )}
@@ -140,10 +147,12 @@ type DayProps = {
   chosen: boolean;
   isToday: boolean;
   onChoose: () => void;
+  /** With room for the names. */
+  named?: boolean;
   children?: React.ReactNode;
 };
 
-function Day({ date, column, marks, chosen, isToday, onChoose, children }: DayProps) {
+function Day({ date, column, marks, chosen, isToday, onChoose, named, children }: DayProps) {
   const words = useWords();
   const look = chosen
     ? "bg-accent font-semibold text-white"
@@ -156,7 +165,7 @@ function Day({ date, column, marks, chosen, isToday, onChoose, children }: DayPr
       aria-current={isToday ? "date" : undefined}
       aria-label={[dateText(date, words), ...marks.names].join(", ")}
       style={{ gridColumnStart: column }}
-      className="flex flex-col items-center justify-center gap-0.5 rounded-xl focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground"
+      className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl wide:cursor-pointer wide:hover:bg-foreground/5 focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground"
     >
       {children}
       <span className={`flex size-9 items-center justify-center rounded-full text-xl ${look}`}>
@@ -167,6 +176,11 @@ function Day({ date, column, marks, chosen, isToday, onChoose, children }: DayPr
         {marks.others && <i className="size-2 rounded-full bg-foreground/30" />}
         {marks.suggested && <i className="size-2 rounded-full border-2 border-accent" />}
       </span>
+      {named && (
+        <span className="h-5 w-full truncate px-1 text-center text-base leading-5 text-muted">
+          {marks.names.join(", ")}
+        </span>
+      )}
     </button>
   );
 }

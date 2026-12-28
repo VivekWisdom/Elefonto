@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { About } from "@/components/about";
 import { Chevron } from "@/components/chevron";
-import { Column, Columns } from "@/components/columns";
+import { boxed, Column, Columns, sheet } from "@/components/columns";
 import { DeleteEverything } from "@/components/delete-everything";
 import { Fold } from "@/components/fold";
 import { KeepSpace } from "@/components/keep-space";
@@ -35,9 +35,9 @@ export function SettingsScreen() {
     return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   }
   return (
-    <Columns>
-      <Column>
-        <h1 className={title}>{words.nav.settings}</h1>
+    <Columns className="wide:grid-rows-[auto_1fr]">
+      <h1 className={`${title} wide:col-span-2 wide:pb-6`}>{words.nav.settings}</h1>
+      <Column className={`${sheet} wide:gap-8`}>
         <section data-tour="language" className="flex flex-col gap-3">
           <LanguageChoice />
           <p className={hint}>{t.appHint}</p>
@@ -55,11 +55,13 @@ export function SettingsScreen() {
         {me.can_keep_words && <AboutMe />}
 
         <PhoneLine />
-
-        <KeepSpace me={me} />
       </Column>
 
       <Column>
+        <div className={`contents wide:block wide:empty:hidden ${sheet}`}>
+          <KeepSpace me={me} />
+        </div>
+
         <Page
           href="/voice"
           name={words.voice.title}
@@ -104,7 +106,7 @@ function Page({ href, name, about }: { href: string; name: string; about: string
   return (
     <Link
       href={href}
-      className="flex items-center gap-4 rounded-2xl border-2 border-foreground/20 px-5 py-4 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground"
+      className={`flex items-center gap-4 rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed} focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground`}
     >
       <span className="flex flex-1 flex-col gap-1">
         <span className={heading}>{name}</span>

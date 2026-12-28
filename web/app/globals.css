@@ -49,7 +49,7 @@ body {
 
 /* How wide two columns are together: beside the menu, with some room around them. */
 [data-wide] {
-  --wide: min(62rem, 100vw - 20rem);
+  --wide: min(72rem, 100vw - 20.5rem);
 }
 
 /* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */

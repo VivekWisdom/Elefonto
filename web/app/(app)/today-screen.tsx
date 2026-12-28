@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Column, Columns } from "@/components/columns";
+import { Avatar } from "@/components/avatar";
+import { boxed, Column, Columns, sheet } from "@/components/columns";
 import { LoadFailed } from "@/components/load-failed";
 import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
@@ -43,12 +44,13 @@ type Today = {
 
 // On a wide screen the greeting and emergencies go over both columns, and who to call is on the left.
 // What is written before it, and what comes after it, are on the right. The last row takes what is
-// left over.
-const ROWS = "wide:grid-rows-[auto_auto_auto_1fr]";
+// left over. The offer to show the app around waits at the end.
+const ROWS = "wide:grid-rows-[auto_auto_auto_auto_1fr]";
 const FIRST = "wide:col-span-2 wide:row-start-1 wide:not-empty:pb-8";
-const WHO = "wide:col-start-1 wide:row-span-3 wide:row-start-2";
+const WHO = "wide:col-start-1 wide:row-span-4 wide:row-start-2";
 const BESIDE = "wide:col-start-2 wide:row-start-2 wide:not-empty:pb-8";
-const BELOW = "wide:col-start-2 wide:row-start-3";
+const BELOW = "wide:col-start-2 wide:row-start-3 wide:not-empty:pb-8";
+const LAST = "wide:col-start-2 wide:row-start-4";
 
 const REFRESH_MS = 30_000; // an emergency on a call shows up here too
 
@@ -150,7 +152,7 @@ export function TodayScreen() {
     </Link>
   );
   const planned = data.reminders.length > 0 && (
-    <ul className="flex flex-col gap-2 rounded-2xl border-2 border-foreground/20 px-5 py-4">
+    <ul className={`flex flex-col gap-2 rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed}`}>
       {data.reminders.map((entry) => (
         <li key={entry.reminder?.id} className="text-xl">
           <span className="font-semibold">{entry.name}</span>
@@ -164,30 +166,38 @@ export function TodayScreen() {
   );
   if (!suggestion) {
     return (
-      <div className="flex flex-1 flex-col justify-center gap-4">
-        {hello}
-        {data.setup === "done" && <TourOffer />}
+      <div className="flex flex-1 flex-col justify-center gap-4 wide:block">
         <OtherCalls>
           {({ urgent, rang, others }) => (
-            <>
-              {urgent}
-              {rang}
-              <ReadyToTalk people={data.ready} />
-              <Answers />
-              <h1 className={title}>{t.caughtUp}</h1>
-              {next_up && (
-                <p className="text-xl text-muted">{t.nextUp(next_up.name, next_up.in_days)}</p>
-              )}
-              <Link href="/people" className={quiet}>
-                {t.callAnyway}
-              </Link>
-              {planned}
-              {others}
-            </>
+            <Columns className={ROWS}>
+              <Column className={FIRST}>
+                {hello}
+                {urgent}
+              </Column>
+              <Column className={LAST}>{data.setup === "done" && <TourOffer />}</Column>
+              <Column className={BESIDE}>
+                {rang}
+                <ReadyToTalk people={data.ready} />
+                <Answers />
+              </Column>
+              <Column className={`${WHO} ${sheet} wide:items-start`}>
+                <h1 className={title}>{t.caughtUp}</h1>
+                {next_up && (
+                  <p className="text-xl text-muted">{t.nextUp(next_up.name, next_up.in_days)}</p>
+                )}
+                <Link href="/people" className={quiet}>
+                  {t.callAnyway}
+                </Link>
+              </Column>
+              <Column className={BELOW}>
+                {planned}
+                {others}
+                {data.setup === "done" && <NotificationOffer />}
+                {unfinished}
+              </Column>
+            </Columns>
           )}
         </OtherCalls>
-        {data.setup === "done" && <NotificationOffer />}
-        {unfinished}
       </div>
     );
   }
@@ -220,6 +230,9 @@ export function TodayScreen() {
         className="flex flex-1 flex-col justify-center gap-4"
         aria-live="polite"
       >
+        <span className="hidden wide:block">
+          <Avatar id={person.id} name={person.name} />
+        </span>
         <h1 className={`${title} wrap-anywhere ${urgent ? "text-danger" : ""}`}>
           {calling
             ? t.didYouTalk(person.name)
@@ -243,7 +256,10 @@ export function TodayScreen() {
           </button>
         </div>
       ) : (
-        <div data-tour="call" className="flex flex-col gap-3">
+        <div
+          data-tour="call"
+          className="flex flex-col gap-3 wide:grid wide:grid-cols-[repeat(auto-fit,minmax(max(13rem,40%),1fr))]"
+        >
           {/* Nobody can be rung on a phone in a practice. */}
           {!is_practice && (
             <button
@@ -256,7 +272,7 @@ export function TodayScreen() {
           )}
           {!urgent &&
             (person.cannot_ring ? (
-              <p className={`${hint} py-2 text-center`}>
+              <p className={`${hint} py-2 text-center wide:col-span-full`}>
                 {words.whyNot[person.cannot_ring]}{" "}
                 {(person.cannot_ring === "no_consent" ||
                   person.cannot_ring === "may_have_stopped") && (
@@ -287,7 +303,7 @@ export function TodayScreen() {
                 type="button"
                 disabled={busy}
                 onClick={() => send("not-today")}
-                className={quiet}
+                className={`${quiet} wide:col-span-full`}
               >
                 {t.notToday}
               </button>
@@ -320,14 +336,16 @@ export function TodayScreen() {
             {!urgent && hello}
             {help}
           </Column>
-          <Column className={BESIDE}>
+          <Column className={LAST}>
             {!urgent && !calling && data.setup === "done" && <TourOffer />}
+          </Column>
+          <Column className={BESIDE}>
             {/* Someone who may need help comes before what others answered. */}
             {!urgent && rang}
             {!urgent && <ReadyToTalk people={data.ready} />}
             {!urgent && <Answers />}
           </Column>
-          <Column className={WHO}>{who}</Column>
+          <Column className={`${WHO} ${sheet} ${urgent ? "wide:border-2 wide:border-danger" : ""}`}>{who}</Column>
           <Column className={BELOW}>
             {urgent && <Answers />}
             {urgent && <ReadyToTalk people={data.ready} />}

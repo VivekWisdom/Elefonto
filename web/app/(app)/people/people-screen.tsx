@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Column, Columns } from "@/components/columns";
+import { Avatar } from "@/components/avatar";
+import { Column, Columns, sheet } from "@/components/columns";
 import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -29,32 +30,41 @@ export function PeopleScreen() {
   const texts = canWrite(useMe());
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   return (
-    <Columns>
-      <Column>
-        <h1 className={title}>{t.people.title}</h1>
-        <ul aria-label={t.circles.yours} className="-my-4 flex flex-col divide-y divide-foreground/10">
-          {inOrder(data).map((person) => (
-            <li key={person.id}>
-              <Link
-                href={`/people/${person.id}`}
-                className="flex flex-col gap-1 py-4 focus-visible:outline-4 focus-visible:outline-foreground"
-              >
-                <span className="text-2xl font-semibold">{person.name}</span>
-                {!person.is_practice && <span className={hint}>{inShort(person, t)}</span>}
-                {standing(person, t, texts) && (
-                  <span className={`text-lg ${person.may_have_stopped ? "text-danger" : "text-accent"}`}>{standing(person, t, texts)}</span>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
+    <Columns className="wide:grid-rows-[auto_1fr]">
+      <h1 className={`${title} wide:pb-6`}>{t.people.title}</h1>
+      <ul
+        aria-label={t.circles.yours}
+        className={`-my-4 flex flex-col divide-y divide-foreground/10 wide:col-start-1 wide:row-start-2 wide:my-0 ${sheet} wide:py-1`}
+      >
+        {inOrder(data).map((person) => (
+          <li key={person.id}>
+            <Link
+              href={`/people/${person.id}`}
+              className="flex flex-col gap-1 py-4 focus-visible:outline-4 focus-visible:outline-foreground wide:grid wide:grid-cols-[auto_1fr] wide:gap-x-4"
+            >
+              <span className="hidden wide:row-span-3 wide:block wide:self-center">
+                <Avatar id={person.id} name={person.name} />
+              </span>
+              <span className="text-2xl font-semibold wide:col-start-2 wide:text-xl">{person.name}</span>
+              {!person.is_practice && <span className={`${hint} wide:col-start-2`}>{inShort(person, t)}</span>}
+              {standing(person, t, texts) && (
+                <span className={`text-lg wide:col-start-2 ${person.may_have_stopped ? "text-danger" : "text-accent"}`}>
+                  {standing(person, t, texts)}
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {/* At the top on a wide screen, beside the title. */}
+      <div className="contents wide:col-start-2 wide:row-start-1 wide:block wide:pb-6">
         <Foot aboveTabs>
           <Link href="/people/new" className={primary}>
             {t.addSomeone}
           </Link>
         </Foot>
-      </Column>
-      <Column>
+      </div>
+      <Column className="wide:col-start-2 wide:row-start-2">
         <Groups />
       </Column>
     </Columns>

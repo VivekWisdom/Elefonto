@@ -13,6 +13,7 @@ import { MESSAGE_PAGE } from "@/lib/to-them";
 import { field, hint, label, primary, quiet, secondary } from "@/lib/ui";
 import { asksWhoSpeaks, saveAndDraft } from "@/lib/who-speaks";
 import type { Words } from "@/lib/words";
+import { boxed } from "./columns";
 import { Fold } from "./fold";
 import { Record } from "./record";
 import { RemoveMessage } from "./remove-message";
@@ -385,7 +386,7 @@ function AnswerList() {
   const { data: answers } = useLoad<Answered[]>("/api/messages/answers");
   if (!answers?.length) return null;
   return (
-    <ul className="flex flex-col gap-2 rounded-2xl border-2 border-foreground/20 px-5 py-4 text-xl">
+    <ul className={`flex flex-col gap-2 rounded-2xl border-2 border-foreground/20 px-5 py-4 text-xl ${boxed}`}>
       {answers.map(({ person_id, name, urgent, wrote }) => (
         <li key={person_id} data-urgent={urgent || undefined}>
           <p className="font-semibold">{name}</p>

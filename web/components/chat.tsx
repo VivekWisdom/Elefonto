@@ -10,6 +10,7 @@ import { clockIn, dateIn, dayAndMonth, ownZone } from "@/lib/times";
 import { heading, hint, secondary } from "@/lib/ui";
 import { AgreeToWrite, type Writing } from "./agree-to-write";
 import { Chevron } from "./chevron";
+import { sheet } from "./columns";
 import { LoadFailed } from "./load-failed";
 import { Marked } from "./marked";
 import { type Recap, RecapBody } from "./recap-body";
@@ -230,7 +231,7 @@ function Chat({ person, version, onRemoved, children }: Props) {
   return (
     <>
       {children}
-      <section ref={place} className="flex flex-col gap-3">
+      <section ref={place} className={`flex flex-col gap-3 wide:col-start-1 ${sheet}`}>
         <h2 className={heading}>{t.title}</h2>
         {!data && failed && <LoadFailed error={failed} onRetry={reload} />}
         {data && !entries.length && <p className={hint}>{t.empty}</p>}
@@ -249,7 +250,7 @@ function Chat({ person, version, onRemoved, children }: Props) {
             role="log"
             aria-label={t.title}
             tabIndex={0}
-            className="flex max-h-[70dvh] flex-col-reverse overflow-y-auto rounded-3xl border-2 border-foreground/10 bg-foreground/5 p-3 focus-visible:outline-4 focus-visible:outline-foreground"
+            className="flex max-h-[70dvh] flex-col-reverse wide:max-h-[max(15rem,100dvh-27rem)] overflow-y-auto rounded-3xl border-2 border-foreground/10 bg-foreground/5 p-3 focus-visible:outline-4 focus-visible:outline-foreground"
           >
             {/* So this is at the end. */}
             <div ref={end} aria-hidden className="h-2 shrink-0" />
