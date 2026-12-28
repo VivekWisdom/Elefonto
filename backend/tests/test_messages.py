@@ -52,7 +52,7 @@ def world(monkeypatch, client, database):  # noqa: F811
             datetime.now(UTC),
             0,
             0,
-            None,
+            0,
             database["person"],
             database["user"],
         )
@@ -80,8 +80,9 @@ def world(monkeypatch, client, database):  # noqa: F811
 
     async def save_answer(sent, text, *, urgent):
         seen["steps"].append(("saved", text, urgent))
+        return kept.Saved(text, AGREED)
 
-    async def save_translation(_sent, text):
+    async def save_translation(_sent, _saved, text):
         seen["steps"].append(("translated", text))
 
     for fake in (add, find, take_open, take_answer, save_answer, save_translation):

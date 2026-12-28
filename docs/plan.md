@@ -1032,7 +1032,9 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **To decide:** whether step 3 is wanted at all, and which of the "Later" tasks matters most.
 
-## M40: one chat for each person (planned)
+## M40: one chat for each person (steps 1 and 2 built, switched off)
+
+**State on 28 December:** the chat view and typed texts through the link are built, reviewed twice by someone who didn't write them, and tested only with made-up people. Before `CHAT=1`: run the migration on the live database, score Prism on typed answers (also in Latin letters), and have the new words read by fluent speakers. Open: locking texts in the database, a time the user chooses (now fixed at 30 days), reporting a text, `/terms` and the guide.
 
 Asked for on 28 December: messages should look like a chat that goes both ways, with text too, and the AI puts its recaps in it. Today a person's page has messages, recaps, kept things and the thread in separate places.
 

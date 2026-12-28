@@ -15,6 +15,7 @@ import { asksWhoSpeaks, saveAndDraft } from "@/lib/who-speaks";
 import type { Words } from "@/lib/words";
 import { Fold } from "./fold";
 import { Record } from "./record";
+import { RemoveMessage } from "./remove-message";
 import { useWords } from "./screens";
 import { WhoSpeaks } from "./who-speaks";
 
@@ -30,9 +31,14 @@ type Sent = {
   answer_shown: string | null;
   urgent: boolean;
 };
-type Props = { person: Person };
+type Props = {
+  person: Person;
+  /** In the chat, which shows what was sent. Here is only the way to make one. */
+  inChat?: boolean;
+  onSent?: () => void;
+};
 
-function whyItFailed(error: unknown, words: Words) {
+export function whyItFailed(error: unknown, words: Words) {
   const t = words.family;
   const detail = error instanceof ApiError ? error.detail : null;
   const known: Record<string, string> = {
@@ -43,11 +49,35 @@ function whyItFailed(error: unknown, words: Words) {
   return (typeof detail === "string" && known[detail]) || explain(error, t.sayFailed, words);
 }
 
+/** In a voice or as text: only to an adult who may be called now. The server decides it again. */
+export const maySend = (person: Person) => !person.cannot_ring && person.is_adult;
+
 /** Messages in the user's own voice, on someone's page. Only where they are switched on. */
-export function VoiceMessage({ person }: Props) {
+export function VoiceMessage({ person, inChat, onSent }: Props) {
+  const words = useWords();
   const { data: me } = useLoad<Me>("/api/me");
   if (!me?.can_send_messages) return null;
-  return <Section person={person} hasVoice={me.styles.some((style) => style.recorded)} />;
+  const hasVoice = me.styles.some((style) => style.recorded);
+  if (!inChat) return <Section person={person} hasVoice={hasVoice} />;
+  if (!maySend(person)) return null;
+  return (
+    <Fold title={words.family.sayTitle}>
+      <Make person={person} hasVoice={hasVoice} onSent={onSent} />
+    </Fold>
+  );
+}
+
+function Make({ person, hasVoice, onSent }: Props & { hasVoice: boolean }) {
+  const words = useWords();
+  if (hasVoice) return <Compose person={person} onSent={onSent} />;
+  return (
+    <>
+      <p className="text-xl">{words.family.sayNoVoice}</p>
+      <Link href="/voice" className={secondary}>
+        {words.voice.title}
+      </Link>
+    </>
+  );
 }
 
 function Section({ person, hasVoice }: Props & { hasVoice: boolean }) {
@@ -56,27 +86,17 @@ function Section({ person, hasVoice }: Props & { hasVoice: boolean }) {
   const path = `/api/people/${person.id}/messages`;
   const { data: sent, reload } = useLoad<Sent[]>(path);
   // Nothing more goes to someone who can't be called. What they answered stays.
-  if (person.cannot_ring && !sent?.length) return null;
+  if (!maySend(person) && !sent?.length) return null;
   return (
     // Open by itself once they answered: an answer may ask for help.
     <Fold title={t.sayTitle} open={sent?.some((one) => one.answer || one.urgent)}>
-      {!person.cannot_ring &&
-        (hasVoice ? (
-          <Compose person={person} onSent={reload} />
-        ) : (
-          <>
-            <p className="text-xl">{t.sayNoVoice}</p>
-            <Link href="/voice" className={secondary}>
-              {words.voice.title}
-            </Link>
-          </>
-        ))}
+      {maySend(person) && <Make person={person} hasVoice={hasVoice} onSent={reload} />}
       {sent && sent.length > 0 && <SentOnes sent={sent} path={path} onChange={reload} />}
     </Fold>
   );
 }
 
-function Compose({ person, onSent }: Props & { onSent: () => void }) {
+function Compose({ person, onSent }: Props) {
   const words = useWords();
   const t = words.family;
   const path = `/api/people/${person.id}/messages`;
@@ -244,7 +264,7 @@ function Compose({ person, onSent }: Props & { onSent: () => void }) {
               clip.stop();
               // The code sits after the # so that it never reaches a server log.
               setLink(`${window.location.origin}/message?in=${draft.language}#${code}`);
-              onSent();
+              onSent?.();
             })
           }
         >
@@ -328,9 +348,7 @@ function SentOnes({ sent, path, onChange }: { sent: Sent[]; path: string; onChan
                     </p>
                   </details>
                 )}
-                <button type="button" disabled={busy} className={quiet} onClick={() => remove(one.id)}>
-                  {t.sayRemove}
-                </button>
+                <RemoveMessage urgent={one.urgent} busy={busy} onRemove={() => remove(one.id)} />
               </div>
             </details>
           </li>
@@ -342,10 +360,10 @@ function SentOnes({ sent, path, onChange }: { sent: Sent[]; path: string; onChan
 
 type Answered = { person_id: number; name: string; urgent: boolean };
 
-/** On Today: who answered one in the last two days. */
+/** On Today: who answered one, or a text, in the last two days. */
 export function Answers() {
   const { data: me } = useLoad<Me>("/api/me");
-  return me?.can_send_messages ? <AnswerList /> : null;
+  return me?.can_send_messages || me?.can_chat ? <AnswerList /> : null;
 }
 
 function AnswerList() {
