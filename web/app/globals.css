@@ -118,6 +118,33 @@ body:has(> [data-urgent]) :is(.hello, .tour-offer),
 .elephant-panel:has([data-urgent], [href="tel:112"]) > header > svg {
   visibility: hidden;
 }
+/* On a phone his button stands right below him. */
+.group\/tabs:has(.elephant-panel :is([data-urgent], [href="tel:112"])) [data-tour="elephant"] svg {
+  visibility: hidden;
+}
+/* On a phone he covers as little of the page as he can. What says that someone may need help stays large. */
+@media (width < 64rem) {
+  .elephant-panel .told {
+    gap: 0.5rem;
+    & h1:not([data-urgent] *) {
+      font-size: 1.25rem;
+      line-height: 1.35;
+    }
+    & div {
+      gap: 0.5rem;
+    }
+    & p:not([data-urgent] *) {
+      font-size: 1.125rem;
+    }
+    & :is(a, button).rounded-full:not([href="tel:112"]) {
+      min-height: 3rem;
+      font-size: 1.125rem;
+    }
+    & button.underline {
+      min-height: 2.5rem;
+    }
+  }
+}
 .listens::before {
   content: "";
   display: inline-block;

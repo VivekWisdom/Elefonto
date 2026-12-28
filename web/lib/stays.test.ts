@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 import { screen } from "./testing/screen.ts";
 import { sound, wait, withSound } from "./testing/sound.ts";
@@ -295,4 +295,24 @@ test("he opens on the pages with tabs only: the tour shows his button and never 
   assert.doesNotMatch(read("app/layout.tsx"), /ElephantPanel/);
   assert.match(read("lib/made-up-people.ts"), /tell_stays: true/);
   assert.doesNotMatch(read("app/tour/tour-screen.tsx"), /ElephantPanel|openElephant/);
+});
+
+test("he has one button on every page, and Today has no second one", async () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const pages = globSync("{app,components}/**/*.tsx", { cwd: new URL("..", import.meta.url).pathname });
+  assert.deepEqual(pages.filter((path) => /<ElephantButton/.test(read(path))), ["components/nav.tsx"]);
+  assert.deepEqual(
+    pages.filter((path) => /openElephant/.test(read(path))),
+    ["components/elephant-button.tsx"],
+  );
+  assert.match(read("app/(app)/today-screen.tsx"), /stays\s*\? undefined/);
+  assert.match(read("components/hello.tsx"), /!me\.tell_stays && \(\s*<LogoMark/);
+  // On a phone he opens on top of the tabs, so he goes in there.
+  assert.match(read("app/(app)/layout.tsx"), /<Nav>\s*<ElephantPanel \/>\s*<\/Nav>/);
+});
+
+test("the line that the microphone is on is there in both sizes", () => {
+  const code = readFileSync(new URL("../app/(app)/tell-listen.tsx", import.meta.url), "utf8");
+  assert.match(code, /wide:hidden">\{t\.hears\}/);
+  assert.match(code, /hidden wide:inline">\{t\.hearing\}/);
 });

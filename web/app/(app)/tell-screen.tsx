@@ -359,10 +359,10 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
     (next && !isForm(card) ? (
       <Then key={turn} onNow={goOnToNext} />
     ) : (
-      <Listen key={turn} onSaid={heard} waits={missed > 1} overHim={talks} otherwise={record} />
+      <Listen key={turn} onSaid={heard} waits={missed > 1} overHim={talks} otherwise={record} example={card ? undefined : t.sayCall} />
     ));
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="told flex flex-1 flex-col gap-6">
       {!stays && (
         <button type="button" onClick={() => onClose()} className={`${back} self-start`}>
           <Chevron back />
@@ -379,12 +379,14 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
         {failed && <DidntSave />}
       </div>
       {calm && (
-        <Chat
-          chat={chat}
-          now={found?.told}
-          open={card !== null || done !== null}
-          shown={card?.said !== undefined}
-        />
+        <div className={`${stays ? "hidden wide:contents" : "contents"}`}>
+          <Chat
+            chat={chat}
+            now={found?.told}
+            open={card !== null || done !== null}
+            shown={card?.said !== undefined}
+          />
+        </div>
       )}
       {calm && beside && found && (
         <>
@@ -420,7 +422,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
         />
       ) : (
         <>
-          <Ask key={card ? turn : 0} card={card} />
+          <Ask key={card ? turn : 0} card={card} stays={stays} />
           {listen || record}
         </>
       )}
@@ -475,13 +477,16 @@ function Examples({ say }: { say: string[] }) {
   );
 }
 
+/** Over a page on a phone, where only the line that says whether he listens is shown. */
+const ONE_LINE = "max-lg:sr-only";
+
 /** Before the first try, and after one that led to nothing. */
-function Ask({ card }: { card: Card | null }) {
+function Ask({ card, stays }: { card: Card | null; stays?: boolean }) {
   const words = useWords();
   const t = words.tell;
   const unknown = card?.outcome === "unknown";
   return (
-    <div className="flex flex-1 flex-col justify-center gap-4">
+    <div className={`flex flex-1 flex-col justify-center gap-4 ${stays && !card ? ONE_LINE : ""}`}>
       <Heading>
         {unknown
           ? t.unknown(card.word ?? "")
@@ -500,7 +505,9 @@ function Ask({ card }: { card: Card | null }) {
         </Link>
       ) : (
         // The longest one only at first: after a try, "That's wrong" needs the room.
-        <Examples say={card ? [t.sayCall, t.sayLast] : [t.sayCall, t.sayRemind, t.sayLast]} />
+        <div className={stays ? "hidden wide:block" : ""}>
+          <Examples say={card ? [t.sayCall, t.sayLast] : [t.sayCall, t.sayRemind, t.sayLast]} />
+        </div>
       )}
     </div>
   );
@@ -530,10 +537,10 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
     </button>
   );
 
-  function page(heading: React.ReactNode, buttons: React.ReactNode, text?: React.ReactNode) {
+  function page(heading: React.ReactNode, buttons: React.ReactNode, text?: React.ReactNode, look = "") {
     return (
       <>
-        <div className="flex flex-1 flex-col justify-center gap-4">
+        <div className={`flex flex-1 flex-col justify-center gap-4 ${look}`}>
           {heading}
           {text}
         </div>
@@ -588,7 +595,7 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
       guide: words.guide.title,
     };
     if (!to) return null;
-    if (opened) return page(<Heading>{names[to]}</Heading>, null);
+    if (opened) return page(<Heading>{names[to]}</Heading>, null, undefined, ONE_LINE); // behind him
     return page(
       <Heading>{card.outcome === "by_hand" ? t.here : names[to]}</Heading>,
       to === "today" ? ( // it is this page, so a link would go nowhere

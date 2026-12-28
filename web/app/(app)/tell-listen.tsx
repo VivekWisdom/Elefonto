@@ -36,13 +36,15 @@ type Props = {
   overHim?: boolean;
   /** For a browser that can't tell how loud it is: then a press ends each sentence. */
   otherwise: React.ReactNode;
+  /** What one can say, beside the line on a phone. */
+  example?: string;
 };
 
 /**
  * While he stays open: he listens again as soon as he has said his answer. The microphone is on only
  * while this says so, with `overHim` also while he speaks. He stops by himself after a silence, when the tab is hidden and when it rings.
  */
-export function Listen({ onSaid, waits, overHim = false, otherwise }: Props) {
+export function Listen({ onSaid, waits, overHim = false, otherwise, example }: Props) {
   const words = useWords();
   const t = words.tell;
   const [state, setState] = useState<"soon" | "on" | "checking" | "off" | "deaf">(waits ? "off" : "soon");
@@ -86,15 +88,30 @@ export function Listen({ onSaid, waits, overHim = false, otherwise }: Props) {
 
   if (state === "deaf") return otherwise;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 max-lg:contents">
       {error && (
         <p role="alert" className="text-xl text-danger">
           {error}
         </p>
       )}
-      <p role="status" className={`${state === "on" ? "listens" : ""} min-h-7 text-xl font-semibold`}>
-        {state === "on" ? t.hearing : state === "checking" ? words.oneMoment : ""}
-      </p>
+      {/* It stays in view while a long form passes under it. */}
+      <div className={`flex min-w-0 items-baseline gap-2 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-background ${state === "off" ? "max-lg:hidden" : ""}`}>
+        <p role="status" className={`${state === "on" ? "listens" : ""} min-h-7 text-xl font-semibold`}>
+          {state === "on" ? (
+            <>
+              <span className="wide:hidden">{t.hears}</span>
+              <span className="hidden wide:inline">{t.hearing}</span>
+            </>
+          ) : state === "checking" ? (
+            words.oneMoment
+          ) : (
+            ""
+          )}
+        </p>
+        {state === "on" && example && (
+          <p className="min-w-0 flex-1 truncate text-lg text-muted wide:hidden">“{example}”</p>
+        )}
+      </div>
       {state === "off" ? (
         <button
           type="button"
@@ -110,7 +127,7 @@ export function Listen({ onSaid, waits, overHim = false, otherwise }: Props) {
           {words.moment.say}
         </button>
       ) : (
-        <p className={hint}>{t.silence}</p>
+        <p className={`${hint} hidden wide:block`}>{t.silence}</p>
       )}
     </div>
   );

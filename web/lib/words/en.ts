@@ -1285,7 +1285,7 @@ export const en = {
     step: (nth: number, of: number) => `${nth} of ${of}`,
     today: "This is who to call today, and why.",
     call: "Call from your own phone, or send a link.",
-    tell: "I’m always here in the menu. Press me, and tell me what to do.",
+    tell: "I’m always here. Press me, and tell me what to do.",
     recap: "If you can’t talk, the AI does. Then you get a recap like this.",
     write: "You can write to them here too. It all stays in one place.",
     calendar: "Say it or type it: who to call, and when.",
@@ -1341,6 +1341,8 @@ export const en = {
     listening: "I’m listening. Say yes, or press the button.",
     /** The same while he stays open, and what leaves the browser then. */
     hearing: "I’m listening. Close me when you’re done.",
+    /** On a phone, where he takes one line. */
+    hears: "I’m listening",
     silence: "Nothing is sent while nobody speaks.",
     noYes: "I didn’t hear a clear yes. Nobody was called.",
     aloud: "Spoken answers",

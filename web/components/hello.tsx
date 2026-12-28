@@ -12,13 +12,13 @@ import { useMe, useWords } from "./screens";
 /**
  * Whose space this is, at the top of Today. The elephant waves when the app is opened, and petals fall
  * after a sign-in. A page that says someone may need help hides it (`data-urgent`). With `onTell` he is
- * also the button to tell him what to do. `again` when the user comes back from there.
+ * also the button to tell him what to do. Where he has a button on every page, only the words are here. `again` when the user comes back from there.
  */
 export function Hello({ onTell, again }: { onTell?: () => void; again?: boolean }) {
   const me = useMe();
   // It keeps its place, so nothing jumps under a finger when the name is known.
   return (
-    <div className="hello min-h-16">
+    <div className={`hello ${me?.tell_stays ? "min-h-10" : "min-h-16"}`}>
       {me && <Greet me={me} again={again} onTell={me.can_tell ? onTell : undefined} />}
     </div>
   );
@@ -64,7 +64,9 @@ function Greet({ me, onTell, again }: Greeting) {
         </>
       ) : (
         <>
-          <LogoMark state="welcome" moves={waves} className={`size-16 ${waves ? "pop" : ""}`} />
+          {!me.tell_stays && (
+            <LogoMark state="welcome" moves={waves} className={`size-16 ${waves ? "pop" : ""}`} />
+          )}
           <p className={big}>{hello}</p>
         </>
       )}

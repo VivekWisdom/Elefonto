@@ -11,13 +11,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <IncomingCall />
       <WidePages>
         <div data-wide className="flex flex-1 flex-col wide:flex-row">
-          <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 pt-6 pb-10 wide:max-w-xl wide:pt-8">
+          <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 pt-6 pb-10 wide:max-w-xl wide:pt-8 wide:pb-28">
             {children}
           </main>
           <Suspense>
-            <Nav />
+            <Nav>
+              <ElephantPanel />
+            </Nav>
           </Suspense>
-          <ElephantPanel />
         </div>
       </WidePages>
     </Screens>
