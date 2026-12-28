@@ -1216,3 +1216,13 @@ Folders appear when their first real code does.
 | Hindi opening | Write it in Devanagari and pass `hi-IN`. Romanised Hindi without a language code is rejected. |
 | Consent before cloning | Sarvam's consent box is in its dashboard. The API pages I read show no consent field, so our own check is the safeguard. |
 | `saaras:v4` | Confirmed. For mixed Hindi and English, the docs recommend `hi-IN` with `mode="codemix"`. |
+
+## Noted for later
+
+Written down on 28 December, at the user's wish. Not before the hackathon entry is in.
+
+- **A "missed call" notice in the Android app** for the person who was called. It needs a new build of the app.
+- **The elephant's own chat, and a way to report a text** (M40, step 4 and its open point).
+- **Payments, pausing an account, and messages to all users** on `/admin` (M38).
+- **The price of Sarvam's latest TTS model.** Until `LATEST_TTS_PRICE` is set on the website and the worker, the costs on `/admin` leave it out and say so.
+- **The footer's links to X, LinkedIn and YouTube** still lead to those sites' home pages. The user knows, and leaves them for now.
