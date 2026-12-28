@@ -443,6 +443,52 @@ def test_a_translation_that_fails_a_check_is_left_out(text, scores):
     assert len(sarvam.translated) == 2
 
 
+@pytest.mark.parametrize(
+    ("language", "text", "fits"),
+    [
+        ("hi", "आप जो पतंग बना रहे हैं, वो कैसी है?", False),  # 105B wrote it, and Prism let it pass
+        ("hi", "आप जो पतंग बना रही हैं, वो कैसी है?", False),
+        ("hi", "आप शाम को क्या सुनते हैं?", False),
+        ("hi", "कौन सी किताब पढ़ रहे हैं?", False),
+        ("hi", "आप अब क्या बनाएँगे?", False),
+        ("hi", "तुमने कौन सी तुलसी लगाई?", False),
+        ("hi", "आपकी पतंग कैसी बन रही है?", True),
+        ("hi", "आपके पौधे कैसे बढ़ रहे हैं?", True),
+        ("hi", "पुराने झूले के किस हिस्से को आपने ठीक किया?", True),
+        ("bn", "তুমি যে ময়ূরগুলো দেখেছিলে, সেগুলো কেমন?", False),
+        ("bn", "আপনি যে ময়ূরগুলো দেখেছিলেন, সেগুলো কেমন?", True),
+        ("ta", "நீ நட்ட துளசி எப்படி இருக்கு?", False),
+        ("ta", "நீங்க நட்ட துளசி எப்படி இருக்கு?", True),
+        ("ml", "യാത്രയ്ക്ക് നീ എന്താ പ്ലാൻ ചെയ്യുന്നത്?", False),
+        ("mr", "तू कोणतं गाणं शिकतोस?", False),
+        ("mr", "तुम्ही कोणतं गाणं शिकताय?", True),
+        ("gu", "તું જે ઢોસા બનાવે છે, એ કેવા છે?", False),
+        ("gu", "તમે શું બનાવી રહ્યા છો?", False),
+        ("gu", "તમારાં મરચાં કેવાં ઊગે છે?", True),
+        ("pa", "ਤੁਸੀਂ ਕੀ ਬਣਾ ਰਹੇ ਹੋ?", False),
+        ("pa", "ਤੁਸੀਂ ਕਿਹੜੀਆਂ ਫ਼ੋਟੋਆਂ ਖਿੱਚੀਆਂ ਨੇ?", True),
+    ],
+)
+def test_a_translation_is_polite_and_never_shows_a_man_or_a_woman(language, text, fits):
+    """Also when Prism finds nothing wrong with it."""
+    answers = {"line_1": {"noul": 0.99}, "gender_1": {"noul": 0.01}}
+    assert asks.is_good("How is it?", text, Language(language), answers, 1) is fits
+
+
+def test_the_fixed_questions_would_pass_too():
+    """They were written by hand, so the word lists must not call one of them wrong."""
+    for language in Language:
+        path = ROOT / "web" / "lib" / "words" / "more" / f"{language}.json"
+        if not path.exists():  # English and Bengali are TypeScript
+            continue
+        words = json.loads(path.read_text("utf-8"))
+        fixed = [
+            text for key, text in words.items() if re.match(r"question\.f(amily|riends)\.", key)
+        ]
+        assert len(fixed) == 16
+        assert [text for text in fixed if not asks.is_well_put(text, language)] == []
+
+
 def test_a_translation_nobody_could_make_or_check_is_missing():
     sarvam = Sarvam(words=HINDI)
     sarvam.silent = ("line_1",)
@@ -839,6 +885,34 @@ def test_a_call_that_ended_badly_gives_no_earlier_question(page):
     here.ask()
     assert "bathroom" not in here.sarvam.everything
     assert "radio sounds" in here.sarvam.everything
+
+
+def test_nothing_is_asked_about_what_they_would_rather_not_talk_about(page):
+    """Only the AI is told of such a note, so the page says nothing about why."""
+    here = page(Sarvam(TULSI, RADIO))
+    here.recap(("avoid", "Doesn't want to talk about the radio."), ("fact", "Bakes bread."))
+    here.ask()
+    assert "radio" not in json.dumps([one["messages"] for one in here.sarvam.written])
+    assert "radio" not in here.sarvam.checked[1][0]["notes"]
+    first = here.ask()
+    assert first["question"] == TULSI
+    # They say it on a later call, after a question had been made.
+    here.recap(("avoid", "Would rather not discuss the tulsi."))
+    answer = here.ask()
+    assert answer is None or answer["question"] != TULSI
+
+
+@pytest.mark.parametrize(
+    ("avoid", "text", "unwanted"),
+    [
+        ("Doesn't want to talk about the cricket team.", "How is the cricket going?", True),
+        ("Doesn't want to talk about the cricket team.", "What do you like to cook?", False),
+        ("Doesn't know anyone named Ravi.", "Who did you talk to?", False),
+        ("Won't discuss her son's job.", "What's in her garden?", False),
+    ],
+)
+def test_what_counts_as_something_they_would_rather_not(avoid, text, unwanted):
+    assert asks.is_unwanted(text, [avoid]) is unwanted
 
 
 def test_just_looking_never_makes_any(page):
