@@ -4,7 +4,7 @@
 
 **Working, for the user's own phone only:** M15, a number that the AI answers, and M20 on Android.
 
-**Online since the night of 27 December:** everything under "The open milestones, finished" below, except what is switched off. The Android app 0.4.2 can be installed since 28 December.
+**Online since the night of 27 December:** everything under "The open milestones, finished" below, except what is switched off. The Android app 0.4.3 can be installed since the evening of 28 December.
 
 **Online since the afternoon of 28 December:** the chat with texts between two accounts (M40), messages in your own voice (M27), the daily limit (M38), the elephant's answers aloud, his bench and "That's wrong" (M39), and "Only my people" for the owner's number (M32). Three migrations ran, and the new queries were tried on the live database without reading a row. The user then went through a list of six things on the live site and reports that all looked good: a real call to the owner's number, "Only my people", texts between two accounts, a message in their own voice, the elephant's answer aloud, and the daily limit. One person, one day, no emergency.
 
