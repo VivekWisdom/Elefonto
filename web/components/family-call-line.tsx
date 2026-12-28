@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { hosting } from "@/lib/family/kept";
 import { hint } from "@/lib/ui";
 import { Chevron } from "./chevron";
+import { boxed } from "./columns";
 import { useMe, useWords } from "./screens";
 
 const never = () => () => {};
@@ -18,7 +19,7 @@ export function FamilyCallLine() {
   return (
     <Link
       href="/people/family"
-      className="flex min-h-16 items-center gap-4 rounded-2xl border-2 border-foreground/20 px-5 py-3 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+      className={`flex min-h-16 items-center gap-4 rounded-2xl border-2 border-foreground/20 px-5 py-3 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground ${boxed}`}
     >
       <svg viewBox="0 0 24 24" aria-hidden className="size-9 shrink-0 fill-none stroke-accent stroke-2" strokeLinecap="round">
         <circle cx="12" cy="8" r="3" />
