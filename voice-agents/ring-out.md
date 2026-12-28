@@ -1,6 +1,6 @@
 # Elefonto rings an ordinary phone
 
-**Switched on since the night of 29 December 2026, only for the owner and accounts that the owner named. The agent was tried only in a text chat, and no call has been placed yet.** On 28 December 2026 the owner decided to go ahead, on their own reading of the rules: "Law first" in [docs/phone-line.md](../docs/phone-line.md). What is left are the steps under "Switching it on" below.
+**Switched on since the night of 29 December 2026, only for the owner and accounts that the owner named. One real call was placed, to the owner's own phone: they report that it worked and took a message.** On 28 December 2026 the owner decided to go ahead, on their own reading of the rules: "Law first" in [docs/phone-line.md](../docs/phone-line.md). What is left are the steps under "Switching it on" below.
 
 ## What has to be true for one call
 
@@ -176,7 +176,7 @@ It exists since 28 December (see "The agent" above). Names in bold are from Sarv
 
 - The agent "Elefonto rings" beyond one text chat in Hindi: an emergency, a message without a time, a chat set to English, and sound.
 - Which language it answers in when someone speaks English on a call that began in Hindi. In the chat it stayed with Hindi.
-- Everything that needs a real call: the request, the outcome and how the greeting sounds.
+- Everything that needs a real call, beyond the first one: other outcomes than "connected", and how the greeting sounds to someone who does not expect it.
 - Whether the opening can be cut short before the word "AI", as on the incoming line.
 - Whether Prism finds a stop said in Hindi in Sarvam's own English translation. It did in ours (step 3). "Stop calling me" blocks all later calls here, because we dialled the number ourselves.
 - What voicemail does: with which outcome it comes back, and whether its words are taken for theirs.
