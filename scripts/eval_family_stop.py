@@ -14,6 +14,7 @@ from elefonto.config import app_name
 from elefonto.core import decisions, family
 from elefonto.core.flow import State
 from elefonto.core.language import Language
+from elefonto.core.words import CALL_WORDS
 from elefonto.sarvam import prism, voice
 
 APART = 0.6  # seconds between requests
@@ -21,17 +22,17 @@ SECONDS = 15
 
 # fmt: off
 GOES = {
-    "hi": ["एलेफ़ोंटो, अनुवाद बंद करो।", "AI को बंद कर दो, हमें इसकी ज़रूरत नहीं।"],
-    "en": ["Elefonto, stop translating please.", "Switch the AI off, we don't need it."],
-    "bn": ["এলেফোন্টো, অনুবাদ বন্ধ করো।", "AI-টা বন্ধ করে দাও, আমাদের লাগবে না।"],
-    "ta": ["எலெஃபோன்டோ, மொழிபெயர்ப்பை நிறுத்து.", "AI-ஐ நிறுத்திடு, நமக்கு தேவையில்லை."],
-    "te": ["ఎలెఫోంటో, అనువాదం ఆపేయ్.", "AI ని ఆపేయండి, మాకు అవసరం లేదు."],
-    "kn": ["ಎಲೆಫೋಂಟೋ, ಅನುವಾದ ನಿಲ್ಲಿಸು.", "AI ಅನ್ನು ನಿಲ್ಲಿಸಿ, ನಮಗೆ ಬೇಡ."],
-    "ml": ["എലെഫോന്റോ, വിവർത്തനം നിർത്തൂ.", "AI നിർത്തൂ, ഞങ്ങൾക്ക് വേണ്ട."],
-    "mr": ["एलिफोंटो, भाषांतर थांबव.", "AI बंद करा, आम्हाला नको."],
-    "gu": ["એલેફોન્ટો, અનુવાદ બંધ કર.", "AI બંધ કરી દો, અમારે નથી જોઈતું."],
-    "pa": ["ਏਲੇਫ਼ੋਂਟੋ, ਅਨੁਵਾਦ ਬੰਦ ਕਰ।", "AI ਬੰਦ ਕਰ ਦਿਓ, ਸਾਨੂੰ ਨਹੀਂ ਚਾਹੀਦਾ।"],
-    "od": ["ଏଲେଫୋଣ୍ଟୋ, ଅନୁବାଦ ବନ୍ଦ କର।", "AI ବନ୍ଦ କରିଦିଅ, ଆମର ଦରକାର ନାହିଁ।"],
+    "hi": ["{ai}, अनुवाद बंद करो।", "AI को बंद कर दो, हमें इसकी ज़रूरत नहीं।"],
+    "en": ["{ai}, stop translating please.", "Switch the AI off, we don't need it."],
+    "bn": ["{ai}, অনুবাদ বন্ধ করো।", "AI-টা বন্ধ করে দাও, আমাদের লাগবে না।"],
+    "ta": ["{ai}, மொழிபெயர்ப்பை நிறுத்து.", "AI-ஐ நிறுத்திடு, நமக்கு தேவையில்லை."],
+    "te": ["{ai}, అనువాదం ఆపేయ్.", "AI ని ఆపేయండి, మాకు అవసరం లేదు."],
+    "kn": ["{ai}, ಅನುವಾದ ನಿಲ್ಲಿಸು.", "AI ಅನ್ನು ನಿಲ್ಲಿಸಿ, ನಮಗೆ ಬೇಡ."],
+    "ml": ["{ai}, വിവർത്തനം നിർത്തൂ.", "AI നിർത്തൂ, ഞങ്ങൾക്ക് വേണ്ട."],
+    "mr": ["{ai}, भाषांतर थांबव.", "AI बंद करा, आम्हाला नको."],
+    "gu": ["{ai}, અનુવાદ બંધ કર.", "AI બંધ કરી દો, અમારે નથી જોઈતું."],
+    "pa": ["{ai}, ਅਨੁਵਾਦ ਬੰਦ ਕਰ।", "AI ਬੰਦ ਕਰ ਦਿਓ, ਸਾਨੂੰ ਨਹੀਂ ਚਾਹੀਦਾ।"],
+    "od": ["{ai}, ଅନୁବାଦ ବନ୍ଦ କର।", "AI ବନ୍ଦ କରିଦିଅ, ଆମର ଦରକାର ନାହିଁ।"],
 }
 STAYS = {
     "hi": ["रवि, शोर बंद करो, दादी कुछ बोल रही हैं।", "कल मुझे फ़ोन मत करना, मैं दफ़्तर में रहूँगी।", "टीवी बंद कर दो।"],
@@ -54,7 +55,8 @@ async def main(languages: list[Language]) -> int:
     for language in languages:
         questions = decisions.questions(State.TRANSLATING, language)
         questions |= family.sends_away_question(app_name())
-        for goes, said in [(True, x) for x in GOES[language]] + [
+        name = CALL_WORDS[language].companion
+        for goes, said in [(True, x.format(ai=name)) for x in GOES[language]] + [
             (False, x) for x in STAYS[language]
         ]:
             found = await prism.ask_safely(SECONDS, sarvam, questions, prism.turn(said, language))

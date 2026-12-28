@@ -1038,6 +1038,9 @@ def test_a_relative_beside_me_isnt_taken_for_me():
     assert sound.is_from(levels(beside), levels(speech), start, end)
     assert not sound.is_from(levels(speech), levels(beside), start, end)  # it is mine: louder
     assert not sound.is_from(levels(other), levels(speech * 2), start, end)
+    # Also when its sound arrives a little too early or too late, now and then.
+    shaky = np.concatenate([beside[:20], beside[21:40], beside[38:]])[:60]
+    assert sound.is_from(levels(shaky), levels(speech), start, end)
     assert not sound.is_from(levels(beside), levels(speech), start, start + 0.5)  # too short
     assert not sound.is_from(sound.Levels(), levels(speech), start, end)
 
