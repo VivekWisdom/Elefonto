@@ -95,10 +95,12 @@ function trunkColour(cream: number) {
   return `#${now.map((x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** How often he blinks, and how long his eye stays open before each blink. */
+const [BLINKS, OPEN] = [2.7, 2.5];
 /** 1 is open and 0 is shut. */
 function blink(t: number) {
-  const p = t % 2.7;
-  return p > 2.5 ? 1 - sin((PI * (p - 2.5)) / 0.2) : 1;
+  const p = t % BLINKS;
+  return p > OPEN ? 1 - sin((PI * (p - OPEN)) / 0.2) : 1;
 }
 
 /** A fast shake that starts and ends still. */
@@ -284,6 +286,16 @@ export function pose(state: LogoState, before: LogoState, t: number, left = 1): 
     });
   }
   return draw(look);
+}
+
+/** Long enough for him to be back from `together`, to the last hundredth. */
+const BACK = 2;
+/**
+ * For how many seconds from `t` on a calm logo keeps the very same pose, because only a blink moves in
+ * it. 0 while anything moves.
+ */
+export function calmFor(before: LogoState, t: number) {
+  return before === "together" && t < BACK ? 0 : max(0, OPEN - (t % BLINKS));
 }
 
 /** How long the wave on Today takes, with a blink or two after it. */

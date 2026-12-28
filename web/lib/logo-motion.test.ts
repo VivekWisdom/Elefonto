@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { AMBER, CREAM, EAR, EAR_AT, EAR_COLOUR, HEAD, RECEIVER } from "../components/logo/shapes.ts";
-import { HOLDING, type LogoState, type Pose, pose, still } from "./logo-motion.ts";
+import { calmFor, HOLDING, type LogoState, type Pose, pose, still } from "./logo-motion.ts";
 
 const STATES: LogoState[] = ["calm", "ringing", "hello", "join", "company", "together", "goodbye", "welcome"];
 const numbers = (text: unknown) => String(text).match(/-?[\d.]+/g)!.map(Number);
@@ -16,6 +16,17 @@ test("the elephant is gone once the AI has left the call, from whatever came bef
     for (const t of times(before === "together" ? 0 : 0.4, 12)) assert.ok(gone(pose("together", before, t)), `${before} ${t}`);
     const end = pose("together", before, 12);
     assert.deepEqual([end.trunk.fill, end.phone2.transform !== "translate(51.5 34) scale(0)"], [CREAM, true]);
+  }
+});
+
+test("a calm logo keeps its pose for as long as it says, and says so only between blinks", () => {
+  for (const before of STATES) {
+    for (const t of times(0, 6).filter((_, nth) => nth % 4 === 0)) {
+      const [now, still] = [pose("calm", before, t), calmFor(before, t)];
+      for (let on = 0; on < still; on += 0.07) assert.deepEqual(pose("calm", before, t + on), now, `${before} ${t} ${on}`);
+      if (now.eye.ry !== pose("calm", "calm", 0).eye.ry) assert.equal(still, 0);
+    }
+    assert.ok(calmFor(before, 2.71) > 2.4);
   }
 });
 
