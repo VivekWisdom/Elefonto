@@ -4,12 +4,15 @@ import { type FormEvent, useState } from "react";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
 import { api, ApiError, useLoad } from "@/lib/api";
-import { field, hint, label, secondary } from "@/lib/ui";
+import { chip, field, hint, label, secondary } from "@/lib/ui";
 import { AskFirst, Said } from "./ask-first";
 import { small } from "./features";
-import { day, t, whose } from "./texts";
+import { rupees } from "./money";
+import { OneAccount } from "./one-account";
+import { day, dayOf, t, whose } from "./texts";
 
 type Account = {
+  id: number;
   name: string;
   email: string | null;
   since: string;
@@ -17,17 +20,25 @@ type Account = {
   is_admin: boolean;
   /** The first number answers for them. */
   has_line: boolean;
+  /** A day, never a time. */
+  last_used_on: string | null;
+  rupees: number | null;
 };
+/** `total` is null before costs are measured. Then there is one page, and nothing to sort by. */
+type Found = { total: number | null; accounts: Account[] };
+type Sort = keyof typeof t.sorts;
 
 const PATH = "/api/admin/accounts";
 const MOST = 50; // `SHOWN` in the API
 
-/** Who has an account. The ones that may use the phone line first, then the newest. */
+/** Who has an account, a page at a time. */
 export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange: () => void }) {
-  const { data: newest, failed: notLoaded, reload } = useLoad<Account[]>(PATH);
+  const [sort, setSort] = useState<Sort>("newest");
+  const [page, setPage] = useState(0);
+  const { data: every, failed: notLoaded, reload } = useLoad<Found>(`${PATH}?sort=${sort}&page=${page}`);
   const [typed, setTyped] = useState("");
   /** What was looked for, and who was found. */
-  const [found, setFound] = useState<{ email: string; accounts: Account[] } | null>(null);
+  const [found, setFound] = useState<{ email: string; page: number; of: Found } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -44,16 +55,16 @@ export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange
     }
   }
 
-  async function look(email: string) {
+  async function look(email: string, page: number) {
     // In the body, so that no email ends up in an address.
-    const accounts = await api<Account[]>(PATH, { method: "POST", json: { email } });
-    setFound({ email, accounts });
+    const of = await api<Found>(PATH, { method: "POST", json: { email, page } });
+    setFound({ email, page, of });
   }
 
   function search(event: FormEvent) {
     event.preventDefault();
     const email = typed.trim();
-    void run(async () => (email ? look(email) : setFound(null)));
+    void run(async () => (email ? look(email, 0) : setFound(null)));
   }
 
   const change = (email: string, allowed: boolean) =>
@@ -61,10 +72,13 @@ export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange
       await api("/api/access", { method: "PUT", json: { email, allowed } });
       onChange();
       reload();
-      if (found) await look(found.email);
+      if (found) await look(found.email, found.page);
     });
 
-  const shown = found?.accounts ?? newest;
+  const shown = found?.of ?? every;
+  const at = found?.page ?? page;
+  const pages = Math.ceil((shown?.total ?? 0) / MOST);
+  const turn = (to: number) => (found ? void run(() => look(found.email, to)) : setPage(to));
   return (
     <Fold title={t.accounts}>
       {canSearch && (
@@ -88,17 +102,56 @@ export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange
           </button>
         </form>
       )}
-      <Said failed={failed} done={shown && !shown.length ? t.nobody : null} />
+      <Said failed={failed} done={shown && !shown.accounts.length ? t.nobody : null} />
+      {!found && every && every.total !== null && (
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className={`${label} pb-2`}>{t.sortBy}</legend>
+          {(Object.keys(t.sorts) as Sort[]).map((one) => (
+            <label key={one} className={chip}>
+              <input
+                type="radio"
+                name="sort"
+                checked={one === sort}
+                onChange={() => {
+                  setSort(one);
+                  setPage(0);
+                }}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+              {t.sorts[one]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {!shown && notLoaded && <LoadFailed error={notLoaded} onRetry={reload} />}
       {shown && (
-        <ul className="flex flex-col divide-y divide-foreground/10">
-          {shown.map((one) => (
-            // Two accounts can have one email.
-            <One key={`${one.email} ${one.since}`} account={one} busy={busy} onChange={change} />
+        <div>
+          {shown.accounts.map((one) => (
+            <One key={one.id} account={one} busy={busy} onChange={change} />
           ))}
-        </ul>
+        </div>
       )}
-      {shown && shown.length >= MOST && <p className={hint}>{t.first50}</p>}
+      {shown && shown.total === null && shown.accounts.length >= MOST && (
+        <p className={hint}>{t.first50}</p>
+      )}
+      {pages > 1 && (
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" disabled={busy || at === 0} onClick={() => turn(at - 1)} className={small}>
+            {t.before}
+          </button>
+          <p role="status" className={hint}>
+            {t.page(at + 1, pages)}
+          </p>
+          <button
+            type="button"
+            disabled={busy || at + 1 >= pages}
+            onClick={() => turn(at + 1)}
+            className={small}
+          >
+            {t.next}
+          </button>
+        </div>
+      )}
     </Fold>
   );
 }
@@ -109,50 +162,71 @@ type OneProps = {
   onChange: (email: string, allowed: boolean) => Promise<void>;
 };
 
+/** One line, and what they use once it is opened. */
 function One({ account, busy, onChange }: OneProps) {
-  const { name, email, since, phone_access: may, is_admin, has_line } = account;
+  const [open, setOpen] = useState(false);
+  const { name, email, since, is_admin, last_used_on, rupees: spent } = account;
+  const about = [
+    t.since(day(since)),
+    is_admin && t.admin,
+    last_used_on && t.lastActive(dayOf(last_used_on)),
+    spent !== null && t.costs28(rupees(spent)),
+  ];
+  return (
+    <Fold
+      onOpen={() => setOpen(true)}
+      title={
+        <>
+          <span className="block text-lg wrap-anywhere">{whose(name, email)}</span>
+          <span className={`${hint} block font-normal`}>{about.filter(Boolean).join(" · ")}</span>
+        </>
+      }
+    >
+      <Access account={account} busy={busy} onChange={onChange} />
+      {open && <OneAccount id={account.id} />}
+    </Fold>
+  );
+}
+
+function Access({ account, busy, onChange }: OneProps) {
+  const { name, email, phone_access: may, is_admin, has_line } = account;
   const [asking, setAsking] = useState(false);
   /** Once it asked, the button that comes back gets the keyboard. */
   const [asked, setAsked] = useState(false);
+  if (is_admin) return null;
+  if (asking && email) {
+    return (
+      <AskFirst
+        question={(may ? t.askTake : t.askGive)(name)}
+        yes={may ? t.take : t.give}
+        busy={busy}
+        onYes={() => void onChange(email, !may).then(() => setAsking(false))}
+        onNo={() => setAsking(false)}
+      />
+    );
+  }
   return (
-    <li className="flex flex-col gap-1 py-3">
-      <p className="text-lg font-semibold wrap-anywhere">{whose(name, email)}</p>
-      <p className={hint}>
-        {t.since(day(since))}
-        {is_admin && ` · ${t.admin}`}
-      </p>
-      {asking && email ? (
-        <AskFirst
-          question={(may ? t.askTake : t.askGive)(name)}
-          yes={may ? t.take : t.give}
-          busy={busy}
-          onYes={() => void onChange(email, !may).then(() => setAsking(false))}
-          onNo={() => setAsking(false)}
-        />
-      ) : (
-        !is_admin && (
-          <div className="flex items-center justify-between gap-3">
-            <p className="min-w-0 text-lg">{may ? t.mayUse : has_line ? t.onlyFirst : t.mayNot}</p>
-            {email && (
-              <button
-                type="button"
-                autoFocus={asked}
-                aria-disabled={busy}
-                aria-label={`${may ? t.take : t.give}: ${email}`}
-                onClick={() => {
-                  if (busy) return;
-                  setAsking(true);
-                  setAsked(true);
-                }}
-                className={small}
-              >
-                {may ? t.take : t.give}
-              </button>
-            )}
-          </div>
-        )
-      )}
-      {!email && !is_admin && <p className={hint}>{t.noEmail}</p>}
-    </li>
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-lg">{may ? t.mayUse : has_line ? t.onlyFirst : t.mayNot}</p>
+        {email && (
+          <button
+            type="button"
+            autoFocus={asked}
+            aria-disabled={busy}
+            aria-label={`${may ? t.take : t.give}: ${email}`}
+            onClick={() => {
+              if (busy) return;
+              setAsking(true);
+              setAsked(true);
+            }}
+            className={small}
+          >
+            {may ? t.take : t.give}
+          </button>
+        )}
+      </div>
+      {!email && <p className={hint}>{t.noEmail}</p>}
+    </>
   );
 }

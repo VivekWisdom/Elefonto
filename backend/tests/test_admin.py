@@ -28,12 +28,18 @@ from .test_two_lines import FIRST, HOOK_2, SECOND, SHARED, both, rung  # noqa: F
 MEERA, TARA = "meera@example.test", "tara@example.test"
 # Of this page's migration.
 TABLES = {"service_settings", "admin_log", "rpc/find_accounts", "rpc/forget_old_changes"}
+# Of the one for costs, which is later. Without the first the second isn't there either.
+LATER = {
+    *("rpc/read_costs", "rpc/list_accounts", "rpc/read_account", "rpc/used_today"),
+}
 MIGRATION = (ROOT / "supabase/migrations/20261228130000_admin.sql").read_text(encoding="utf-8")
 CODE = "c" * 32
 
 LOOKS = [
     ("GET", "", None),
     ("GET", "/accounts", None),
+    ("GET", "/accounts?sort=cost&page=1", None),
+    ("GET", "/accounts/2", None),
     ("GET", "/log", None),
     ("GET", "/costs", None),
     ("POST", "/accounts", {"email": TARA}),
@@ -153,7 +159,11 @@ def test_nobody_can_make_anyone_an_admin_here(home):
 # --- what it may show
 
 
-ACCOUNT = {"name", "email", "since", "phone_access", "is_admin", "has_line"}
+ACCOUNT = {
+    *("id", "name", "email", "since", "phone_access", "is_admin", "has_line"),
+    *("last_used_on", "rupees"),
+}
+ACCOUNTS = {"total", *(f"accounts.{name}" for name in ACCOUNT)}
 COSTS = {
     *("since", "today", "month", "lately", "days.day", "days.rupees"),
     *(
@@ -187,8 +197,13 @@ FIELDS = {
         "features.feature",
         "features.state",
     },
-    ("GET", "/api/admin/accounts"): ACCOUNT,
-    ("POST", "/api/admin/accounts"): ACCOUNT,
+    ("GET", "/api/admin/accounts"): ACCOUNTS,
+    ("POST", "/api/admin/accounts"): ACCOUNTS,
+    ("GET", "/api/admin/accounts/{user_id}"): {
+        *ACCOUNT,
+        *("calls_month", "limits_reached"),
+        *(f"costs.{name}" for name in COSTS),
+    },
     ("GET", "/api/admin/log"): {"at", "by", "what", "about", "old", "new"},
     ("POST", "/api/admin/line/look"): {"id", "name", "email", "reaches", "join"},
     ("PUT", "/api/admin/line"): set(),
@@ -351,7 +366,7 @@ def test_a_server_that_just_woke_up_asks_everything_at_once(
     if linked:
         link(home)
     if not migrated:
-        home.db.missing |= TABLES
+        home.db.missing |= TABLES | LATER
     wakes_up()
     rounds |= {"deepest": 0, "done": 0, "asked": []}
     name = ask(home.sarvam, NUMBER).json()["user_name"]
@@ -477,7 +492,7 @@ def test_a_call_for_help_never_goes_to_an_account_that_may_be_the_wrong_one(home
 
 
 def test_before_the_migration_a_call_for_help_goes_where_the_server_says(home):
-    home.db.missing |= TABLES
+    home.db.missing |= TABLES | LATER
     wakes_up()
     assert need_help(home.sarvam).json() == {"ok": True}
     assert [name for name, *_ in home.told] == ["Meera"]
@@ -738,22 +753,22 @@ def test_the_log_keeps_no_name_or_email_so_a_deleted_account_is_gone_from_it(hom
 
 def test_accounts_are_found_by_a_part_of_their_email(home):
     home.browser().post("/api/visit")  # a visitor has no account
-    everyone = send(home.owner, "GET", "/accounts").json()
+    everyone = send(home.owner, "GET", "/accounts").json()["accounts"]
     assert {one["name"] for one in everyone} == {"Meera", "Tara"}
     for part in ("tara", " TARA@example.test "):
-        [found] = send(home.owner, "POST", "/accounts", {"email": part}).json()
+        [found] = send(home.owner, "POST", "/accounts", {"email": part}).json()["accounts"]
         assert (found["name"], found["email"], found["is_admin"]) == ("Tara", TARA, False)
-    assert send(home.owner, "POST", "/accounts", {"email": "%%%"}).json() == []
+    assert send(home.owner, "POST", "/accounts", {"email": "%%%"}).json()["accounts"] == []
     home.owner.put("/api/access", json={"email": TARA, "allowed": True})
-    listed = send(home.owner, "GET", "/accounts").json()
-    assert (listed[0]["name"], listed[0]["phone_access"]) == ("Tara", True)
+    listed = send(home.owner, "GET", "/accounts").json()["accounts"]
+    assert {one["name"]: one["phone_access"] for one in listed}["Tara"] is True
 
 
 # --- before the migration
 
 
 def test_without_the_new_tables_everything_runs_as_today(home, monkeypatch, caplog):
-    home.db.missing |= TABLES
+    home.db.missing |= TABLES | LATER
     wakes_up()
     assert ask(home.sarvam, NUMBER).json() == {"mode": "chat", "user_name": "Meera"}
     page = home.told[-1][1]["open"].removeprefix("/live#")
@@ -773,10 +788,10 @@ def test_without_the_new_tables_everything_runs_as_today(home, monkeypatch, capl
 
 
 def test_the_page_says_when_its_tables_arent_there(home):
-    home.db.missing |= TABLES
+    home.db.missing |= TABLES | LATER
     found = overview(home)
     assert found["ready"] is False and found["lines"][0]["account"]["name"] == "Meera"
-    assert len(send(home.owner, "GET", "/accounts").json()) == 2
+    assert len(send(home.owner, "GET", "/accounts").json()["accounts"]) == 2
     assert send(home.owner, "GET", "/log").json() == []
     for change in (
         ("POST", "/line/look", {"email": TARA}),

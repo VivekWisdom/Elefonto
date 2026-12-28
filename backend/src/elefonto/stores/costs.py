@@ -22,6 +22,11 @@ async def read(who: int | None = None) -> dict:
     return await store._send("POST", "rpc/read_costs", json={"prices": priced(), "who": who})
 
 
+async def seen(user_id: int) -> None:
+    """They used the app today. The database writes it once a day, and only the day."""
+    await store._send("POST", "rpc/used_today", json={"who": user_id})
+
+
 async def forget_old() -> None:
     """Kept for 13 months, so that a month can be compared with the same one a year ago."""
     try:

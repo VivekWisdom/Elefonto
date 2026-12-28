@@ -557,7 +557,7 @@ async def my_user(key: Key) -> store.User:
         return await store.new_user(OWNER)
     if user is None:
         raise HTTPException(401, "This space has expired")
-    usage.count_for(user)
+    usage.is_here(user)
     return user
 
 

@@ -1,9 +1,11 @@
 """What the admin page says about costs: sums, prices, and whose they are. All made up."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 
+from elefonto import store, usage
 from elefonto.api import costs as page
 from elefonto.config import ROOT
 from elefonto.core.prices import LATEST_PRICE, Feature, Service, Unit
@@ -124,3 +126,124 @@ def test_the_migration_lets_in_only_the_server_and_keeps_13_months():
     assert MIGRATION.count("set search_path = ''") == made
     # The trigger is the only one that our server doesn't call itself.
     assert MIGRATION.count("grant execute on function") == made - 1
+
+
+# --- accounts
+
+
+def listed(home, *sent, path="/accounts") -> dict:  # noqa: F811
+    answer = send(home.owner, "POST" if sent else "GET", path, *sent)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def names(found: dict) -> list[str]:
+    return [one["name"] for one in found["accounts"]]
+
+
+def test_accounts_are_sorted_and_come_in_pages(home):  # noqa: F811
+    for n in range(60):
+        home.account(f"Made up {n:02}", email=f"made{n:02}@example.test")
+    use(home, home.other, Service.PAGES, Unit.PAGES, 10)
+    home.user(home.other)["last_used_on"] = (today() + timedelta(days=1)).isoformat()
+    first = listed(home)
+    assert (first["total"], len(first["accounts"])) == (62, 50)
+    second = listed(home, path="/accounts?page=1")
+    assert len(second["accounts"]) == 12 and not set(names(first)) & set(names(second))
+    for sort in ("cost", "active"):
+        assert names(listed(home, path=f"/accounts?sort={sort}"))[0] == "Tara", sort
+    assert listed(home, path="/accounts?sort=cost")["accounts"][0]["rupees"] == pytest.approx(5)
+    found = listed(home, {"email": "made", "page": 1})
+    assert (found["total"], len(found["accounts"])) == (60, 10)
+    for wrong in ("sort=email", "page=-1", "page=x"):
+        assert send(home.owner, "GET", f"/accounts?{wrong}").status_code in (404, 422)
+
+
+def one(home, who) -> dict:  # noqa: F811
+    answer = send(home.owner, "GET", f"/accounts/{home.user(who)['id']}")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_one_account_shows_its_own_use_and_nobody_elses(home):  # noqa: F811
+    use(home, home.other, Service.PAGES, Unit.PAGES, 4, feature=Feature.LETTER)
+    use(home, home.owner, Service.PAGES, Unit.PAGES, 100, feature=Feature.LETTER)
+    use(home, None, Service.PAGES, Unit.PAGES, 1000)
+    found = one(home, home.other)
+    assert found["email"] == TARA and found["rupees"] == pytest.approx(2)
+    assert found["costs"]["services"][0]["used"] == [{"unit": "pages", "amount": 4}]
+    assert [part["name"] for part in found["costs"]["features"]] == [Feature.LETTER]
+
+
+def test_it_says_which_limits_are_reached_today(home):  # noqa: F811
+    tara = home.user(home.other)["id"]
+    for kind, times in (("letter", 10), ("dictate", 19), ("clone", 5)):
+        for _ in range(times):
+            home.db._add("usage", {"kind": kind, "user_id": tara, "network": None}, "", {})
+    long_ago = (datetime.now(UTC) - timedelta(days=2)).isoformat()
+    for row in home.db.rows("usage"):
+        if row["kind"] == "clone":
+            row["created_at"] = long_ago
+    assert one(home, home.other)["limits_reached"] == ["letter"]
+    assert one(home, home.owner)["limits_reached"] == []
+
+
+def test_an_account_that_isnt_there_is_a_missing_page(home):  # noqa: F811
+    home.browser().post("/api/visit")
+    visitor = home.db.rows("users")[-1]["id"]
+    for who in (visitor, 98765):
+        assert send(home.owner, "GET", f"/accounts/{who}").status_code == 404
+
+
+def test_the_last_day_is_a_day_and_is_written_once(home):  # noqa: F811
+    home.db.log.clear()
+    for _ in range(3):
+        assert home.other.get("/api/people").status_code == 200
+    assert [each for each in home.db.log if "used_today" in each[1]] == [("POST", "rpc/used_today")]
+    assert one(home, home.other)["last_used_on"] == today().isoformat()
+    # The next day it's written again.
+    usage._Seen.day = today() - timedelta(days=1)
+    home.db.log.clear()
+    home.other.get("/api/people")
+    assert ("POST", "rpc/used_today") in home.db.log
+
+
+def test_nobody_without_an_account_gets_a_last_day(home):  # noqa: F811
+    visitor = home.browser()
+    visitor.post("/api/visit")
+    visitor.get("/api/people")
+    assert home.db.rows("users")[-1]["last_used_on"] is None
+
+
+def test_whoever_answers_a_link_doesnt_make_its_owner_active(home):  # noqa: F811
+    kamla = home.person(home.other, "Kamla", consent_at=datetime.now(UTC).isoformat())
+    home.db.rows("calls").clear()
+    call = str(uuid4())
+    home.db._add("calls", {"id": call, "person_id": kamla["id"]}, "", {})
+    home.user(home.other)["last_used_on"] = None
+    usage._Seen.accounts.clear()
+    answered = home.browser().post(f"/api/calls/{call}/answer")
+    assert answered.status_code == 200, answered.text
+    assert home.user(home.other)["last_used_on"] is None
+
+
+def test_a_last_day_that_fails_breaks_nothing_and_is_tried_again(home, monkeypatch):  # noqa: F811
+    async def broken(_who):
+        raise store.StoreError("down")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(costs, "seen", broken)
+        assert home.other.get("/api/people").status_code == 200
+    assert home.user(home.other)["last_used_on"] is None
+    home.other.get("/api/people")
+    assert home.user(home.other)["last_used_on"] == today().isoformat()
+
+
+def test_before_the_migration_the_list_is_as_it_was(home):  # noqa: F811
+    home.db.missing |= {"rpc/list_accounts", "rpc/read_account", "rpc/read_costs", "rpc/used_today"}
+    found = listed(home)
+    assert found["total"] is None and set(names(found)) == {"Meera", "Tara"}
+    assert {each["rupees"] for each in found["accounts"]} == {None}
+    assert names(listed(home, {"email": "tara"})) == ["Tara"]
+    assert send(home.owner, "GET", f"/accounts/{home.user(home.other)['id']}").status_code == 409
+    assert not home.db.rows("faults")

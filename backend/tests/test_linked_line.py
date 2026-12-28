@@ -451,7 +451,7 @@ def test_the_page_says_whose_the_number_is(home):
     assert first(home)["yours"] is True
 
     def listed():
-        accounts = send(home.owner, "GET", "/accounts").json()
+        accounts = send(home.owner, "GET", "/accounts").json()["accounts"]
         return {one["name"]: one["has_line"] for one in accounts}
 
     assert listed() == {"Meera": True, "Tara": False}

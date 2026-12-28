@@ -16,7 +16,8 @@ import re
 import wave
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
-from typing import TYPE_CHECKING
+from datetime import date, datetime, timedelta, timezone
+from typing import TYPE_CHECKING, ClassVar
 from urllib.parse import parse_qs
 
 import httpx
@@ -39,6 +40,7 @@ class Meter:
         self.user_id: int | None = None  # None: nobody's, such as a visitor's
         self.found: dict[tuple[Feature, Service, Unit], list[float]] = {}  # amount, requests
         self.missed = 0  # uses that couldn't be read
+        self.here: int | None = None  # the account that uses the app itself
 
     def count_for(self, user: "User") -> None:
         """Only accounts are counted one by one. What visitors use belongs to nobody."""
@@ -94,6 +96,13 @@ def doing(feature: Feature) -> None:
 def count_for(user: "User") -> None:
     if meter := _meter.get():
         meter.count_for(user)
+
+
+def is_here(user: "User") -> None:
+    """Whoever sent this request has a space of their own, and pays for what it uses."""
+    if meter := _meter.get():
+        meter.count_for(user)
+        meter.here = user.id if user.auth_user_id else None
 
 
 def belongs_to(user_id: int | None) -> None:
@@ -266,6 +275,34 @@ async def save(meter: Meter) -> None:
         await faults.note(faults.Fault.COSTS)
 
 
+class _Seen:
+    """Whose day this server has written down already, so that it asks the database only once."""
+
+    day: ClassVar[date | None] = None
+    accounts: ClassVar[set[int]] = set()
+
+
+INDIA = timezone(timedelta(hours=5, minutes=30))  # as `day_in_india` in the database
+
+
+async def _seen(user_id: int) -> None:
+    from .store import Missing
+    from .stores import costs
+
+    if (today := datetime.now(INDIA).date()) != _Seen.day:
+        _Seen.day, _Seen.accounts = today, set()
+    if user_id in _Seen.accounts:
+        return
+    _Seen.accounts.add(user_id)
+    try:
+        await costs.seen(user_id)
+    except Missing:
+        pass  # its migration isn't there yet
+    except Exception as error:  # noqa: BLE001
+        _Seen.accounts.discard(user_id)  # their next request tries again
+        logger.warning("a last day wasn't written down (%s)", type(error).__name__)
+
+
 class Metered:
     """Around the API. Each request has a meter, which is saved when everything is done: the answer is
     out by then, and what runs after it (`BackgroundTasks`) is counted too."""
@@ -283,3 +320,5 @@ class Metered:
         finally:
             if meter.found or meter.missed:
                 await save(meter)
+            if meter.here is not None:
+                await _seen(meter.here)

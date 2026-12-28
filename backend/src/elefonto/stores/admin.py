@@ -56,6 +56,12 @@ class Listed(Account):
 
 
 @dataclass(frozen=True)
+class Known(Account):
+    last_used_on: str | None
+    calls_month: int  # that they started: no samples, and no practice
+
+
+@dataclass(frozen=True)
 class Page:
     total: int
     accounts: list[Listed]
@@ -156,6 +162,11 @@ async def page_of_accounts(sorted_by: str, page: int, wanted: str | None = None)
     asked = {"prices": priced(), "sorted": sorted_by, "page": page, "wanted": wanted}
     found = await store._send("POST", "rpc/list_accounts", json=asked)
     return Page(found["total"], [store._pick(Listed, row) for row in found["accounts"]])
+
+
+async def one(user_id: int) -> Known | None:
+    row = await store._send("POST", "rpc/read_account", json={"who": user_id})
+    return store._pick(Known, row) if row else None
 
 
 async def with_email(part: str) -> list[Account]:

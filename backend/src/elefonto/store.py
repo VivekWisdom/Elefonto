@@ -2,6 +2,7 @@
 
 import hmac
 import os
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta
@@ -315,6 +316,14 @@ async def use(
     if refused := _refused(kind, before, user and user.id, network):
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
+
+
+async def limits_reached(user_id: int) -> list[limits.Kind]:
+    """Those of today that this account has used up."""
+    since = (datetime.now(UTC) - A_DAY).isoformat()
+    params = {"user_id": f"eq.{user_id}", "created_at": f"gte.{since}", "select": "kind"}
+    used = Counter(row["kind"] for row in await _send("GET", "usage", params=params))
+    return [kind for kind in limits.Kind if used[kind] >= limits.a_day(kind)[0]]
 
 
 async def _used_today(kind: limits.Kind, **more: str) -> list[dict]:

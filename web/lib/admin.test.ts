@@ -32,7 +32,7 @@ const overview = {
     { feature: "plan_agent", state: "not_set_up" },
   ],
 };
-const account = { name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
+const account = { id: 2, last_used_on: "2026-12-20", rupees: 12.5, name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
 const tara = { id: 2, name: "Tara", email: TARA, reaches: true, join: true };
 
 const days = Array.from({ length: 28 }, (_, n) => ({ day: `2026-12-${String(n + 1).padStart(2, "0")}`, rupees: n }));
@@ -56,8 +56,12 @@ beforeEach(() => {
   refused = {};
   answers = {
     "GET /api/admin": overview,
-    "GET /api/admin/accounts": [account, { ...account, name: "Meera", email: MEERA, is_admin: true }],
-    "POST /api/admin/accounts": [account],
+    "GET /api/admin/accounts?sort=newest&page=0": {
+      total: 2,
+      accounts: [account, { ...account, id: 1, name: "Meera", email: MEERA, is_admin: true }],
+    },
+    "POST /api/admin/accounts": { total: 1, accounts: [account] },
+    "GET /api/admin/accounts/2": { ...account, calls_month: 7, limits_reached: ["letter"], costs: spent },
     "POST /api/admin/line/look": tara,
     "GET /api/admin/log": [
       { at: "2026-12-27T12:00:00Z", by: MEERA, what: "line:first", about: null, old: null, new: TARA },
@@ -203,11 +207,11 @@ test("an email is never in an address", async () => {
   const { t } = await texts();
   const shown = await page();
   await type(shown, "text", TARA);
-  assert.deepEqual(sent.find(({ method }) => method === "POST")!.json, { email: TARA });
+  assert.deepEqual(sent.find(({ method }) => method === "POST")!.json, { email: TARA, page: 0 });
   await shown.press(t.link);
   await type(shown, "email", TARA);
   await shown.press(t.linkYes("Tara"));
-  assert.ok(!sent.some(({ path }) => /@|%40|\?/.test(path)));
+  assert.ok(!sent.some(({ path }) => /@|%40|\?(?!sort=newest&page=0$)/.test(path)));
   assert.ok(!shown.all("a").some((one) => String(one.props.href).includes("@")));
 });
 
@@ -223,7 +227,8 @@ test("before the database is ready nothing can be pressed, and the page says why
 test("the numbers come first, the rest is folded, and the log is last", async () => {
   const { t } = await texts();
   const shown = await page();
-  const folds = shown.all("summary").map((one) => one.text);
+  // Without the accounts, which are folds in a fold.
+  const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
   assert.deepEqual(folds, [t.costs, t.featuresOff(1), t.accounts, t.going, t.wrote, t.changes]);
   assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.accounts));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
@@ -369,15 +374,15 @@ test("“Only my people” is no switch", async () => {
 
 test("whoever has the number never reads that they may not use the phone line", async () => {
   const { t } = await texts();
-  answers["GET /api/admin/accounts"] = [{ ...account, has_line: true }];
+  answers["GET /api/admin/accounts?sort=newest&page=0"] = { total: 1, accounts: [{ ...account, has_line: true }] };
   const shown = await page();
   assert.ok(shown.text().includes(t.onlyFirst) && !shown.text().includes(t.mayNot));
 });
 
 test("two accounts with one email are both shown, and can't be given access", async () => {
   const { t } = await texts();
-  const two = { ...account, name: "Tara two", since: "2026-12-20T08:00:00Z" };
-  answers["GET /api/admin/accounts"] = [account, two];
+  const two = { ...account, id: 3, name: "Tara two", since: "2026-12-20T08:00:00Z" };
+  answers["GET /api/admin/accounts?sort=newest&page=0"] = { total: 2, accounts: [account, two] };
   refused["PUT /api/access"] = [409, "two"];
   const shown = await page();
   assert.ok(shown.text().includes("Tara two"));
@@ -389,9 +394,9 @@ test("two accounts with one email are both shown, and can't be given access", as
 test("it says so when the list stops at 50", async () => {
   const { t } = await texts();
   const many = (count: number) =>
-    Array.from({ length: count }, (_, n) => ({ ...account, email: `p${n}@example.test` }));
+    Array.from({ length: count }, (_, n) => ({ ...account, id: n, email: `p${n}@example.test` }));
   for (const [count, says] of [[49, false], [50, true]] as const) {
-    answers["GET /api/admin/accounts"] = many(count);
+    answers["GET /api/admin/accounts?sort=newest&page=0"] = { total: null, accounts: many(count) };
     assert.equal((await page()).text().includes(t.first50), says);
   }
   const api = readFileSync(new URL("../../backend/src/elefonto/stores/admin.py", import.meta.url), "utf8");
@@ -414,6 +419,7 @@ test("/privacy says what the maker sees of every account, and what the log keeps
   const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   assert.match(page, /sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line/);
   assert.doesNotMatch(page, /sees only theirs/);
+  assert.match(page, /the last day it was used, never a time, how many calls it started this month, and which daily limits it reached/);
   assert.match(page, /The maker of this app sees these amounts for each account, with its name and email address, and what they cost/);
   assert.match(page, /They’re deleted after 13 months.*stay in the sums without saying whose they were/);
   assert.match(page, /for the maker of this app, or for one other account that the maker has linked it to/);
@@ -476,7 +482,7 @@ test("before the migration costs say what is missing, and nothing used is no emp
   answers["GET /api/admin/costs"] = { ...costs, ready: false, since: null };
   const before = await page();
   await open(before, t.costs);
-  assert.ok(before.text().includes(t.notMeasured) && !before.text().includes("₹"));
+  assert.ok(before.text().includes(t.notMeasured) && !before.text().includes(t.byService));
   answers["GET /api/admin/costs"] = { ...costs, since: null, services: [], features: [], most: [] };
   const empty = await page();
   await open(empty, t.costs);
@@ -492,4 +498,67 @@ test("everything that the API can name has a text", async () => {
   assert.deepEqual(Object.keys(t.services).sort(), named("Service").sort());
   assert.deepEqual(Object.keys(t.uses).sort(), named("Feature").sort());
   assert.deepEqual([...Object.keys(t.units), "seconds"].sort(), named("Unit").sort());
+});
+
+// --- accounts
+
+test("accounts can be sorted and turned over, and a search is turned over too", async () => {
+  const { t } = await texts();
+  const all = { total: 5000, accounts: [account] };
+  Object.assign(answers, {
+    "GET /api/admin/accounts?sort=newest&page=0": all,
+    "GET /api/admin/accounts?sort=newest&page=1": { ...all, accounts: [{ ...account, id: 9, name: "Kiran" }] },
+    "GET /api/admin/accounts?sort=cost&page=0": all,
+    "POST /api/admin/accounts": { total: 51, accounts: [account] },
+  });
+  const shown = await page();
+  assert.ok(shown.text().includes(t.page(1, 100)));
+  const button = (text: string) => shown.all("button").find((one) => one.text === text)!;
+  assert.equal(button(t.before).props.disabled, true);
+  await shown.press(t.next);
+  assert.ok(shown.text().includes("Kiran") && shown.text().includes(t.page(2, 100)));
+  const chosen = () => shown.all("input").filter((one) => one.props.type === "radio");
+  (chosen()[2].props.onChange as () => void)();
+  await shown.settle();
+  assert.equal(sent.at(-1)!.path, "/api/admin/accounts?sort=cost&page=0"); // from the start again
+  await type(shown, "text", "tara");
+  assert.equal(chosen().length, 0);
+  await shown.press(t.next);
+  assert.deepEqual(sent.at(-1)!.json, { email: "tara", page: 1 });
+});
+
+test("an account is read once it is opened, and shows its last day, calls, limits and costs", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/accounts/2"));
+  await open(shown, "Tara");
+  const fold = shown.all("details").find((one) => one.text.startsWith("Tara"))!.text;
+  for (const part of [
+    t.lastActive("20 December 2026"), t.costs28("₹12.50"), `${t.callsMonth}7`,
+    t.reached([t.limits.letter]), t.byService, "₹300.00",
+  ]) assert.ok(fold.includes(part), part);
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/accounts/1"));
+});
+
+test("before costs are measured the accounts are as they were", async () => {
+  const { t } = await texts();
+  const old = { ...account, last_used_on: null, rupees: null };
+  answers["GET /api/admin/accounts?sort=newest&page=0"] = {
+    total: null,
+    accounts: Array.from({ length: 50 }, (_, id) => ({ ...old, id })),
+  };
+  refused["GET /api/admin/accounts/0"] = [409, "not_ready"];
+  const shown = await page();
+  assert.ok(shown.text().includes(t.first50));
+  assert.ok(!shown.all("input").some((one) => one.props.type === "radio"));
+  await open(shown, "Tara");
+  assert.ok(shown.text().includes(t.notMeasured) && !shown.text().includes("₹"));
+});
+
+test("every daily limit has a name", async () => {
+  const { t } = await texts();
+  const source = readFileSync(new URL("../../backend/src/elefonto/core/limits.py", import.meta.url), "utf8");
+  const kinds = source.split("class Kind(StrEnum):")[1].split("\n\n\n")[0];
+  const names = [...kinds.matchAll(/^    [A-Z_]+ = "(\w+)"/gm)].map(([, name]) => name);
+  assert.deepEqual(Object.keys(t.limits).sort(), names.sort());
 });
