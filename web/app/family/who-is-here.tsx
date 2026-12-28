@@ -36,7 +36,7 @@ export function WhoIsHere({
           <span
             className={`relative rounded-full transition-shadow motion-reduce:transition-none ${one.speaking ? "ring-3 ring-accent ring-offset-2 ring-offset-background" : ""}`}
           >
-            <Avatar small id={colourOf(one.identity)} name={one.name} />
+            <Avatar inCall id={colourOf(one.identity)} name={one.name} />
             {one.here && one.muted && (
               <span className="absolute -right-2.5 -bottom-1.5 flex size-6 short:size-5 items-center justify-center rounded-full bg-background">
                 <MicOff className="size-5 text-muted short:size-4" />

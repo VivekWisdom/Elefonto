@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Avatar } from "@/components/avatar";
+import { boxed, Column, Columns, sheet } from "@/components/columns";
 import { FamilyCallLine } from "@/components/family-call-line";
 import { LoadFailed } from "@/components/load-failed";
 import { GoodToday } from "@/components/good-today";
@@ -10,57 +12,32 @@ import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
 import { NotificationOffer } from "@/components/notifications";
 import { OtherCalls } from "@/components/other-calls";
-import { type Ready, ReadyToTalk } from "@/components/ready-to-talk";
+import { ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { TourOffer } from "@/components/tour-offer";
 import { api, useLoad } from "@/lib/api";
-import { keepLate } from "@/lib/at-once";
-import { type Entry, whenText } from "@/lib/calendar";
+import { DID, keepLate } from "@/lib/at-once";
+import { whenText } from "@/lib/calendar";
+import { closeElephant, openElephant } from "@/lib/elephant-open";
 import { langOf } from "@/lib/languages";
-import type { Person } from "@/lib/people";
+import { because, type Today } from "@/lib/today";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
-import type { Words } from "@/lib/words";
 import type { Exchange } from "./tell-chat";
 import { LateDone } from "./tell-done";
 import { TellScreen } from "./tell-screen";
 
-type Suggestion = {
-  person: Person;
-  reason: "emergency" | "low" | "asked" | "chatted" | "overdue" | "never";
-  better_time: string | null;
-  question: string | null;
-};
-type Today = {
-  suggestion: Suggestion | null;
-  next_up: { name: string; in_days: number } | null;
-  /** The user's own, for today. */
-  reminders: Entry[];
-  /** They accepted an invitation, and haven't talked with the user since. */
-  ready: Ready[];
-  setup: "open" | "paused" | "done";
-};
+// On a wide screen the greeting and emergencies go over both columns, and who to call is on the left.
+// What is written before it, and what comes after it, are on the right. The last row takes what is
+// left over. The offer to show the app around waits at the end.
+const ROWS = "wide:grid-rows-[auto_auto_auto_auto_1fr]";
+const FIRST = "wide:col-span-2 wide:row-start-1 wide:not-empty:pb-8";
+const WHO = "wide:col-start-1 wide:row-span-4 wide:row-start-2";
+const BESIDE = "wide:col-start-2 wide:row-start-2 wide:not-empty:pb-8";
+const BELOW = "wide:col-start-2 wide:row-start-3 wide:not-empty:pb-8";
+const LAST = "wide:col-start-2 wide:row-start-4";
 
 const REFRESH_MS = 30_000; // an emergency on a call shows up here too
-
-function because({ person, reason, better_time }: Suggestion, { today: t }: Words) {
-  if (person.is_practice && reason !== "emergency") return t.practice; // whatever the samples say
-  const since = person.days_since ? t.since(person.days_since) : "";
-  switch (reason) {
-    case "emergency":
-      return t.emergency;
-    case "low":
-      return `${since} ${t.low}`.trim();
-    case "asked":
-      return t.asked(better_time ?? "");
-    case "chatted":
-      return `${since} ${t.chatted}`.trim();
-    case "overdue":
-      return t.since(person.days_since ?? 0);
-    case "never":
-      return t.never;
-  }
-}
 
 export function TodayScreen() {
   const words = useWords();
@@ -73,6 +50,7 @@ export function TodayScreen() {
   const [noted, setNoted] = useState<string>(); // what the elephant was told, and about whom
   const [chat, setChat] = useState<Exchange[]>([]); // with him. Nowhere else, so it goes with the page
   const router = useRouter();
+  const stays = useMe()?.tell_stays; // then he opens over the page
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
   useEffect(() => {
@@ -82,11 +60,19 @@ export function TodayScreen() {
   useEffect(() => {
     const timer = setInterval(reload, REFRESH_MS);
     window.addEventListener("focus", reload);
+    window.addEventListener(DID, reload);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", reload);
+      window.removeEventListener(DID, reload);
     };
   }, [reload]);
+
+  // Someone who may need help comes before anything the user is telling him.
+  const helpFirst = data?.suggestion?.reason === "emergency";
+  useEffect(() => {
+    if (helpFirst) closeElephant();
+  }, [helpFirst]);
 
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
 
@@ -114,7 +100,8 @@ export function TodayScreen() {
       <Hello
         onTell={() => {
           keepLate(null);
-          setTelling("now");
+          if (stays) openElephant();
+          else setTelling("now");
         }}
         again={telling !== "no"}
       />
@@ -141,7 +128,7 @@ export function TodayScreen() {
     </Link>
   );
   const planned = data.reminders.length > 0 && (
-    <ul className="flex flex-col gap-2 rounded-2xl border-2 border-foreground/20 px-5 py-4">
+    <ul className={`flex flex-col gap-2 rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed}`}>
       {data.reminders.map((entry) => (
         <li key={entry.reminder?.id} className="text-xl">
           <span className="font-semibold">{entry.name}</span>
@@ -155,24 +142,39 @@ export function TodayScreen() {
   );
   if (!suggestion) {
     return (
-      <div className="flex flex-1 flex-col justify-center gap-4">
-        {hello}
-        {data.setup === "done" && <TourOffer />}
+      <div className="flex flex-1 flex-col justify-center gap-4 wide:block">
         <OtherCalls>
-          <ReadyToTalk people={data.ready} />
-          <Answers />
-          <h1 className={title}>{t.caughtUp}</h1>
-          {next_up && (
-            <p className="text-xl text-muted">{t.nextUp(next_up.name, next_up.in_days)}</p>
+          {({ urgent, rang, others }) => (
+            <Columns className={ROWS}>
+              <Column className={FIRST}>
+                {hello}
+                {urgent}
+              </Column>
+              <Column className={LAST}>{data.setup === "done" && <TourOffer />}</Column>
+              <Column className={BESIDE}>
+                {rang}
+                <ReadyToTalk people={data.ready} />
+                <Answers />
+              </Column>
+              <Column className={`${WHO} ${sheet} wide:items-start`}>
+                <h1 className={title}>{t.caughtUp}</h1>
+                {next_up && (
+                  <p className="text-xl text-muted">{t.nextUp(next_up.name, next_up.in_days)}</p>
+                )}
+                <Link href="/people" className={quiet}>
+                  {t.callAnyway}
+                </Link>
+              </Column>
+              <Column className={BELOW}>
+                {planned}
+                {others}
+                <FamilyCallLine />
+                {data.setup === "done" && <NotificationOffer />}
+                {unfinished}
+              </Column>
+            </Columns>
           )}
-          <Link href="/people" className={quiet}>
-            {t.callAnyway}
-          </Link>
-          {planned}
         </OtherCalls>
-        <FamilyCallLine />
-        {data.setup === "done" && <NotificationOffer />}
-        {unfinished}
       </div>
     );
   }
@@ -205,6 +207,9 @@ export function TodayScreen() {
         className="flex flex-1 flex-col justify-center gap-4"
         aria-live="polite"
       >
+        <span className="hidden wide:block">
+          <Avatar id={person.id} name={person.name} />
+        </span>
         <h1 className={`${title} wrap-anywhere ${urgent ? "text-danger" : ""}`}>
           {calling
             ? t.didYouTalk(person.name)
@@ -228,7 +233,10 @@ export function TodayScreen() {
           </button>
         </div>
       ) : (
-        <div data-tour="call" className="flex flex-col gap-3">
+        <div
+          data-tour="call"
+          className="flex flex-col gap-3 wide:grid wide:grid-cols-[repeat(auto-fit,minmax(max(13rem,40%),1fr))]"
+        >
           {/* Nobody can be rung on a phone in a practice. */}
           {!is_practice && (
             <button
@@ -241,7 +249,7 @@ export function TodayScreen() {
           )}
           {!urgent &&
             (person.cannot_ring ? (
-              <p className={`${hint} py-2 text-center`}>
+              <p className={`${hint} py-2 text-center wide:col-span-full`}>
                 {words.whyNot[person.cannot_ring]}{" "}
                 {(person.cannot_ring === "no_consent" ||
                   person.cannot_ring === "may_have_stopped") && (
@@ -272,7 +280,7 @@ export function TodayScreen() {
                 type="button"
                 disabled={busy}
                 onClick={() => send("not-today")}
-                className={quiet}
+                className={`${quiet} wide:col-span-full`}
               >
                 {t.notToday}
               </button>
@@ -298,21 +306,35 @@ export function TodayScreen() {
   );
 
   return (
-    <>
-      {!urgent && hello}
-      {!urgent && !calling && data.setup === "done" && <TourOffer />}
-      <OtherCalls urgentChild={urgent}>
-        {/* Someone who may need help comes before what others answered. */}
-        {!urgent && <ReadyToTalk people={data.ready} />}
-        {!urgent && <Answers />}
-        {who}
-        {urgent && <Answers />}
-        {urgent && <ReadyToTalk people={data.ready} />}
-      </OtherCalls>
-      {!urgent && planned}
-      {!urgent && !calling && <FamilyCallLine />}
-      {!urgent && data.setup === "done" && <NotificationOffer />}
-      {!urgent && unfinished}
-    </>
+    <OtherCalls>
+      {({ urgent: help, rang, others }) => (
+        <Columns className={ROWS}>
+          <Column className={FIRST}>
+            {!urgent && hello}
+            {help}
+          </Column>
+          <Column className={LAST}>
+            {!urgent && !calling && data.setup === "done" && <TourOffer />}
+          </Column>
+          <Column className={BESIDE}>
+            {/* Someone who may need help comes before what others answered. */}
+            {!urgent && rang}
+            {!urgent && <ReadyToTalk people={data.ready} />}
+            {!urgent && <Answers />}
+          </Column>
+          <Column className={`${WHO} ${sheet} ${urgent ? "wide:border-2 wide:border-danger" : ""}`}>{who}</Column>
+          <Column className={BELOW}>
+            {urgent && <Answers />}
+            {urgent && <ReadyToTalk people={data.ready} />}
+            {urgent && rang}
+            {others}
+            {!urgent && planned}
+            {!urgent && !calling && <FamilyCallLine />}
+            {!urgent && data.setup === "done" && <NotificationOffer />}
+            {!urgent && unfinished}
+          </Column>
+        </Columns>
+      )}
+    </OtherCalls>
   );
 }

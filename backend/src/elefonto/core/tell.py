@@ -33,6 +33,9 @@ class Task(StrEnum):
     NOT_TODAY = "not_today"
     OPEN = "open"
     HELP = "help"  # what one can say
+    # Only in a conversation (`core/talk.py`).
+    MOVE = "move"  # another day or time for a reminder
+    DROP = "drop"  # take back what was just done, or a reminder away
 
 
 class Page(StrEnum):
@@ -119,8 +122,11 @@ def offered(people: Sequence[Person]) -> list[Person]:
     return [person for person in people if not person.stopped_at]
 
 
-def form_rules(people: Sequence[Person], now: datetime) -> str:
-    """`people` are the ones offered, and `now` is the user's local time."""
+def form_rules(
+    people: Sequence[Person], now: datetime, *, tasks: str = "", second: str = ""
+) -> str:
+    """`people` are the ones offered, and `now` is the user's local time. `tasks` and `second` are what a
+    conversation adds. Without them it is the form that was tested by itself."""
     keys = reminders.form_keys(people, now, "which of these people they mean")
     return f"""{reminders.FORM_STARTS}
 {{
@@ -137,6 +143,7 @@ ask or talk about on a call isn't a second thing
     // "not_today" = not call the suggested person today
     // "open" = see a page of the app
     // "help" = know what they can say here, or what this app can do
+{tasks}\
     // "yes_for_someone" = note that someone agreed to get calls
     // "lift_a_stop" = call someone again who asked for no more calls
     // "delete_person" = delete someone
@@ -150,7 +157,7 @@ world, a sentence that breaks off, or something they don't want done
 calls whom), "people", "person" (the page of one person), "settings", "voice" or "guide"
   "name": string | null,    // the word they used for the person, exactly as they said it. null \
 for "he", "she" or "them", and if nobody was named
-{keys}
+{second}{keys}
 }}"""
 
 
@@ -271,9 +278,18 @@ def _name_said(value: object, said: str) -> str | None:
 
 
 def understand(
-    form: str | None, said: str, heard: str, people: Sequence[Person], now: datetime
+    form: str | None,
+    said: str,
+    heard: str,
+    people: Sequence[Person],
+    now: datetime,
+    *,
+    talks: bool = False,
+    answers: bool = False,
 ) -> Understood:
-    """`people` are from `who_may_be_meant`, and `now` is the user's local time."""
+    """`people` are from `who_may_be_meant`, and `now` is the user's local time. `talks`: a reminder can be
+    moved or taken away too. `answers`: a reminder that isn't saved yet is on the screen, so a name, a
+    day or a time alone fills it in."""
     row = _read(form)
     if row.get("several") is True:
         return Understood(Outcome.ONE_THING)
@@ -304,8 +320,18 @@ def understand(
         if not all(certain.is_only_about(meant.person, text, note) for text in texts):
             meant = _Meant(could_be=(meant.person,))
 
+    if task is None and answers and (meant.person or draft.on_date or draft.at_time):
+        task = Task.MOVE
     card = Understood(Outcome.CARD, task, meant.person)
     match task:
+        case Task.MOVE | Task.DROP if not talks:
+            return Understood(Outcome.MISSED)
+        case Task.MOVE | Task.DROP:
+            # The card shows whose it is and waits for a press, so one likely person is enough.
+            person = meant.person or (meant.could_be[0] if len(meant.could_be) == 1 else None)
+            if not person and (meant.could_be or meant.word):
+                return Understood(Outcome.BY_HAND, page=Page.CALENDAR)  # they see all of them there
+            return replace(card, person=person, draft=draft)
         case None:
             return Understood(Outcome.MISSED)
         case Task.SUGGEST | Task.HELP:

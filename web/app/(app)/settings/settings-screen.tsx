@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { About } from "@/components/about";
 import { Chevron } from "@/components/chevron";
+import { boxed, Column, Columns, sheet } from "@/components/columns";
 import { DeleteEverything } from "@/components/delete-everything";
 import { Fold } from "@/components/fold";
 import { KeepSpace } from "@/components/keep-space";
@@ -34,63 +35,69 @@ export function SettingsScreen() {
     return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   }
   return (
-    <>
-      <h1 className={title}>{words.nav.settings}</h1>
-      <section data-tour="language" className="flex flex-col gap-3">
-        <LanguageChoice />
-        <p className={hint}>{t.appHint}</p>
-      </section>
+    <Columns className="wide:grid-rows-[auto_1fr]">
+      <h1 className={`${title} wide:col-span-2 wide:pb-6`}>{words.nav.settings}</h1>
+      <Column className={`${sheet} wide:gap-8`}>
+        <section data-tour="language" className="flex flex-col gap-3">
+          <LanguageChoice />
+          <p className={hint}>{t.appHint}</p>
+        </section>
 
-      {me.notify_key && <NotificationSettings publicKey={me.notify_key} />}
+        {me.notify_key && <NotificationSettings publicKey={me.notify_key} />}
 
-      <div data-tour="hours">
-        <OwnHoursSettings />
-      </div>
+        <div data-tour="hours">
+          <OwnHoursSettings />
+        </div>
 
-      {me.tell_speaks && <SpokenAnswers />}
+        {me.tell_speaks && <SpokenAnswers />}
 
-      {me.can_keep_words && <KeepWords paused={me.paused?.includes("words")} />}
-      {me.can_keep_words && <AboutMe />}
+        {me.can_keep_words && <KeepWords paused={me.paused?.includes("words")} />}
+        {me.can_keep_words && <AboutMe />}
 
-      <PhoneLine />
+        <PhoneLine />
+      </Column>
 
-      <KeepSpace me={me} />
+      <Column>
+        <div className={`contents wide:block wide:empty:hidden ${sheet}`}>
+          <KeepSpace me={me} />
+        </div>
 
-      <Page
-        href="/voice"
-        name={words.voice.title}
-        about={me.can_send_messages ? words.family.voiceAbout : words.voice.about}
-      />
+        <Page
+          href="/voice"
+          name={words.voice.title}
+          about={me.can_send_messages ? words.family.voiceAbout : words.voice.about}
+        />
 
-      {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
+        {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
 
-      <ShareApp />
+        <ShareApp />
 
-      <Fold title={words.declutter.help}>
-        <TourLink from="settings">{words.tour.title}</TourLink>
-        <Link href="/guide" className={secondary}>
-          {words.guide.title}
-        </Link>
-        <Link href="/setup" className={secondary}>
-          {t.setupAgain}
-        </Link>
-        <p className="flex flex-wrap justify-center gap-x-8">
-          <Link href="/how-it-works" className={`${quiet} flex items-center`}>
-            {words.voice.howItWorks}
+        <Fold title={words.declutter.help}>
+          <TourLink from="settings">{words.tour.title}</TourLink>
+          <Link href="/guide" className={secondary}>
+            {words.guide.title}
           </Link>
-          <Link href="/privacy" className={`${quiet} flex items-center`}>
-            {words.voice.privacy}
+          <Link href="/setup" className={secondary}>
+            {t.setupAgain}
           </Link>
-          <Link href="/terms" className={`${quiet} flex items-center`}>
-            {words.voice.terms}
-          </Link>
-        </p>
-      </Fold>
+          <p className="flex flex-wrap justify-center gap-x-8">
+            <Link href="/how-it-works" className={`${quiet} flex items-center`}>
+              {words.voice.howItWorks}
+            </Link>
+            <Link href="/privacy" className={`${quiet} flex items-center`}>
+              {words.voice.privacy}
+            </Link>
+            <Link href="/terms" className={`${quiet} flex items-center`}>
+              {words.voice.terms}
+            </Link>
+          </p>
+        </Fold>
 
-      <About />
+        <About />
 
-      <DeleteEverything />
-    </>
+        <DeleteEverything />
+      </Column>
+    </Columns>
   );
 }
 
@@ -99,7 +106,7 @@ function Page({ href, name, about }: { href: string; name: string; about: string
   return (
     <Link
       href={href}
-      className="flex items-center gap-4 rounded-2xl border-2 border-foreground/20 px-5 py-4 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground"
+      className={`flex items-center gap-4 rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed} focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground`}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className={heading}>{name}</span>

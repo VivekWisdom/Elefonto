@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Avatar } from "@/components/avatar";
 import { Back } from "@/components/back";
 import { AskFirst } from "@/components/ask-first";
 import { CallsWith } from "@/components/calls-with";
 import { ChatBelow } from "@/components/chat";
+import { Columns, folds, sheet } from "@/components/columns";
 import { Confirm } from "@/components/confirm";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
@@ -29,6 +31,13 @@ import { Connection, InviteFirst, invitesFirst } from "./connection";
 import { RingTheirPhone } from "./ring-their-phone";
 import { TheirNumber } from "./their-number";
 import { type BetterTime, TheirTimes } from "./their-times";
+
+// On a wide screen their name is on the left, with what has to be settled and the chat under it. The
+// button to call and everything else are on the right. The last row takes what is left over.
+const ROWS = "wide:grid-rows-[repeat(6,auto)_1fr]";
+const MAIN = "wide:col-start-1 wide:mb-6";
+const CALL = "wide:col-start-2 wide:row-start-1 wide:mb-6";
+const REST = "wide:col-start-2 wide:row-span-6 wide:row-start-2";
 
 type Detail = Person & {
   recaps: (Recap & { id: string; created_at: string; is_sample: boolean; incoming: boolean })[];
@@ -117,9 +126,14 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
   );
 
   return (
-    <>
-      <header className="flex flex-col gap-1">
-        <Back to="/people">{words.backToPeople}</Back>
+    <Columns className={ROWS}>
+      <header className={`flex flex-col gap-1 ${MAIN} wide:grid wide:grid-cols-[auto_1fr] wide:gap-x-4`}>
+        <div className="wide:col-span-2 wide:pb-3">
+          <Back to="/people">{words.backToPeople}</Back>
+        </div>
+        <span className="hidden wide:row-span-2 wide:block wide:self-center">
+          <Avatar id={person.id} name={person.name} />
+        </span>
         <h1 className={title}>{person.name}</h1>
         <p className="text-xl text-muted">
           {person.is_practice
@@ -130,7 +144,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         </p>
       </header>
       {error && (
-        <p role="alert" className="text-xl text-danger">
+        <p role="alert" className={`text-xl text-danger ${MAIN}`}>
           {words.didntSave}
         </p>
       )}
@@ -142,7 +156,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         onRemoved={onChange}
       >
         {person.may_have_stopped && (
-          <section className="flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4">
+          <section className={`flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4 ${MAIN} wide:bg-white`}>
             <h2 className={heading}>{t.didTheyStop}</h2>
             <p className="text-xl">{t.didTheyStopText}</p>
             <AskFirst person={person} again={person.consent_at !== null} onDone={reload} />
@@ -162,7 +176,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
           !person.consent_at &&
           me &&
           (invitesFirst(person, me) ? (
-            <div data-tour="yes" className="flex flex-col gap-4">
+            <div data-tour="yes" className={`flex flex-col gap-4 ${MAIN} ${sheet}`}>
               <InviteFirst person={person} me={me} />
               {/* A call by link is for someone without an account, and still needs a yes. */}
               <Fold title={t.withoutAccount}>
@@ -170,13 +184,13 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
               </Fold>
             </div>
           ) : (
-            <section data-tour="yes" className="flex flex-col gap-4">
+            <section data-tour="yes" className={`flex flex-col gap-4 ${MAIN} ${sheet}`}>
               <h2 className={heading}>{t.askFirst}</h2>
               <AskFirst person={person} onDone={reload} />
             </section>
           ))}
 
-        <div className="flex flex-col gap-3">
+        <div className={`flex flex-col gap-3 ${CALL}`}>
           {person.cannot_ring ? (
             person.cannot_ring !== "no_consent" &&
             person.cannot_ring !== "may_have_stopped" &&
@@ -214,7 +228,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
       </ChatBelow>
 
       {newest && (
-        <section data-tour="recap" className="flex flex-col gap-3">
+        <section data-tour="recap" className={`flex flex-col gap-3 ${MAIN} ${sheet}`}>
           <h2 className={heading}>
             {day(newest.created_at)}
             {marks(newest)}
@@ -223,7 +237,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         </section>
       )}
 
-      <div>
+      <div className={`${REST} ${folds}`}>
         {!inChat && <VoiceMessage person={person} />}
 
         <Thread
@@ -376,6 +390,6 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
           />
         </Fold>
       </div>
-    </>
+    </Columns>
   );
 }

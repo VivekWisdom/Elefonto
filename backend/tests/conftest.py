@@ -107,6 +107,8 @@ def nothing_real(monkeypatch):
         "QUICK_REPLIES",
         "TELL",
         "TELL_SPEAKS",
+        "TELL_STAYS",
+        "TELL_TALKS",
         "KEEP_WORDS",
         "CHAT",
         "FAMILY_CALL",

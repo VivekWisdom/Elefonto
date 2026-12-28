@@ -493,6 +493,18 @@ def test_while_it_is_off_nothing_changes(elephant, monkeypatch):  # noqa: F811
             assert "at_once" not in say(elephant, CERTAIN, **filled).json()
 
 
+def test_he_stays_open_only_where_he_also_speaks(elephant, monkeypatch):  # noqa: F811
+    client = elephant["client"]  # noqa: F811
+    settings = ("TELL", "TELL_SPEAKS", "TELL_STAYS")
+    for values in (("1", "1", ""), ("1", "", "1"), ("", "1", "1"), ("1", "1", "true")):
+        for name, value in zip(settings, values, strict=True):
+            monkeypatch.setenv(name, value)
+        assert client.get("/api/me").json()["tell_stays"] is False, values
+    for name in settings:
+        monkeypatch.setenv(name, "1")
+    assert client.get("/api/me").json()["tell_stays"] is True
+
+
 def test_a_certain_card_may_be_done_at_once(aloud):
     filled = tomorrow() | {"part_of_day": "evening"}
     assert aloud["client"].get("/api/me").json()["tell_speaks"] is True

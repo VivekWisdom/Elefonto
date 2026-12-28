@@ -15,6 +15,8 @@ export const TASKS = [
   "not_today",
   "open",
   "help",
+  "move",
+  "drop",
 ] as const;
 export const OUTCOMES = [
   "danger",
@@ -77,7 +79,14 @@ export type Card = {
   /** It may be done without a press. Only while he answers aloud, and never if danger is possible. */
   at_once?: boolean;
   told?: Told;
+  /** For "move" and "drop": the reminder as it is now. */
+  was?: Partial<Draft>;
+  /** The second thing they asked for, if one sentence had two. */
+  then?: Card;
 };
+
+/** What stood on the screen when they spoke: something he had just done, or a form that isn't saved. */
+export type Before = { follows?: "done" | "form"; reminder_id?: number };
 
 export function pathOf(page: PageName, person?: Someone) {
   return page === "person" && person ? `/people/${person.id}` : PAGES[page];
@@ -167,6 +176,10 @@ export function lineFor(card: Card, today: Someone | null): Spoken | null {
       return today && call(today, "suggest");
     case "help":
       return { line: "on_screen" };
+    case "move":
+      return { line: "check" };
+    case "drop":
+      return { line: "on_screen" };
     default:
       return null;
   }
@@ -199,21 +212,30 @@ export function hisAnswer(card: Card, today: Someone | null, words: Words): stri
       remind: null,
       suggest: null,
       help: null,
+      move: null,
+      drop: null,
     })[task ?? "help"];
   if (outcome === "who") {
     const could_be = (card.could_be ?? []).filter((one) => !(task === "not_today" && one.is_practice));
     const which = word ? words.family.tellWho(word) : words.family.tellWhoElse;
     return (could_be.length === 1 && task !== "last_time" && task !== "open" && about(could_be[0])) || which;
   }
+  const reminder = (heading: string, one: Partial<Draft> | undefined) =>
+    [
+      heading,
+      one?.date && dayHeading(one.date, words),
+      one?.time && clockText(one.time, words),
+      person?.name,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   switch (task) {
-    case "remind": {
-      if (!person && word) return t.unknown(word);
-      const when = [
-        draft?.date && dayHeading(draft.date, words),
-        draft?.time && clockText(draft.time, words),
-      ];
-      return [words.calendar.remind, ...when, person?.name].filter(Boolean).join(" · ");
-    }
+    case "remind":
+      return !person && word ? t.unknown(word) : reminder(words.calendar.remind, draft);
+    case "move":
+      return reminder(words.calendar.remind, draft);
+    case "drop":
+      return card.was ? reminder(words.calendar.remove, card.was) : t.undone;
     case "suggest":
       return today ? words.today.call(today.name) : words.today.caughtUp;
     case "help":

@@ -9,7 +9,7 @@ import { askForSound } from "./api.ts";
 
 /** The same as in core/words/shape.py. A test compares them. */
 export const LINES = [
-  "saved", "put_aside", "didnt_save", "call", "talked", "not_today", "suggest", "which", "who",
+  "saved", "put_aside", "taken_back", "didnt_save", "call", "talked", "not_today", "suggest", "which", "who",
   "is_it", "which_day", "what_time", "check", "cannot_call", "on_screen", "by_hand", "not_here",
   "unknown", "one_thing", "missed", "no_yes", "danger",
 ] as const;
@@ -100,8 +100,28 @@ const leftThePage = () => {
   if (document.visibilityState === "hidden") hush();
 };
 
+let speaking: Promise<boolean> | null = null;
+
 /** Say it. True only if it was played to its end. */
-export async function say(spoken: Spoken): Promise<boolean> {
+export function say(spoken: Spoken): Promise<boolean> {
+  const mine = speak(spoken).finally(() => {
+    if (speaking === mine) speaking = null;
+  });
+  speaking = mine;
+  return mine;
+}
+
+export const isSpeaking = () => speaking !== null;
+
+/** Whether he can be heard right now, and not only that his words are on their way. */
+export const isAudible = () => speaking !== null && player !== null && !player.paused && url !== null;
+
+/** Until he says nothing, also when one line follows another. */
+export async function afterHim() {
+  while (speaking) await speaking;
+}
+
+async function speak(spoken: Spoken): Promise<boolean> {
   hush();
   if (isQuiet() || ringing || document.visibilityState === "hidden") return false;
   const goesOn = untilHushed();

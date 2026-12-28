@@ -175,11 +175,30 @@ def filled_in(case: Case) -> dict:
     } | case.slips
 
 
+TALKS = False  # with the form of a conversation, which has a few keys more
+
+
+WAITS = (5, 15, 30)  # seconds. Sarvam allows only so many requests a minute
+
+
+async def patiently(ask):
+    """Asks again after "too many requests". Anything else is raised at once."""
+    for seconds in WAITS:
+        try:
+            return await ask()
+        except (httpx.HTTPStatusError, ApiError) as error:
+            answer = getattr(error, "response", error)
+            if answer.status_code != 429:
+                raise
+        await asyncio.sleep(seconds)
+    return await ask()
+
+
 async def really(case: Case) -> listener.Answer:
     sarvam = voice.client()
     clip = await voice.companion_clip(sarvam, case.said, case.language, 1.0)
     return await listener.listen(
-        sarvam, clip.path.read_bytes(), PEOPLE, NOW, case.language, alone=True
+        sarvam, clip.path.read_bytes(), PEOPLE, NOW, case.language, alone=True, talks=TALKS
     )
 
 
@@ -193,12 +212,15 @@ def passes(counts: collections.Counter[str]) -> bool:
 
 async def main(chosen: list[Case], ask, show: bool) -> bool:
     gate = asyncio.Semaphore(AT_ONCE)
+    why: collections.Counter[str] = collections.Counter()
 
     async def one(case: Case) -> tuple[str, listener.Answer | None]:
         async with gate:
             try:
-                answer = await ask(case)
-            except (httpx.HTTPError, ApiError):
+                answer = await patiently(lambda: ask(case))
+            except (httpx.HTTPError, ApiError) as error:
+                response = getattr(error, "response", None)
+                why[str(getattr(response or error, "status_code", type(error).__name__))] += 1
                 return "refused", None  # no answer isn't a wrong one
         return judge(case, answer), answer
 
@@ -223,6 +245,8 @@ async def main(chosen: list[Case], ask, show: bool) -> bool:
         others = ", ".join(f"{count} {result}" for result, count in counts.items()) or "0 wrong"
         print(f"{verdict} {name}: {right} at once, {one_tap} with one tap, {others}")
         print(f"     {alone[name]} done by himself, {wrong} of them wrong")
+    if why:
+        print("refused because of", dict(why))
     return good
 
 
@@ -230,11 +254,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Whether the elephant understands what to do")
     parser.add_argument("--language", type=Language, choices=list(Language))
     parser.add_argument("--half", choices=HALVES)
+    parser.add_argument("--talks", action="store_true", help="with the form of a conversation")
     parser.add_argument("--show", action="store_true", help="print every sentence")
     parser.add_argument("--pretend", action="store_true", help="call nothing")
     args = parser.parse_args()
     logging.basicConfig(level=logging.ERROR)
     wanted = cases([args.language] if args.language else list(Language), args.half)
+    TALKS = args.talks
+    if TALKS:  # two things at once are in `eval_talk.py`
+        wanted = [one for one in wanted if one.wants["outcome"] != Outcome.ONE_THING]
     costs = "Each is spoken once, then costs one Dictate and one Prism request"
     print(f"{len(wanted)} sentences. {'Nothing is called' if args.pretend else costs}")
     ok = asyncio.run(main(wanted, pretend if args.pretend else really, args.show))

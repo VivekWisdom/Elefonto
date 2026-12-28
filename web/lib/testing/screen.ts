@@ -49,6 +49,7 @@ const instead: Record<string, string> = {
   "./welcome": fake("export const Welcome = () => null;"),
 };
 instead["./screens"] = instead["@/components/screens"];
+instead["./logo/logo-mark"] = instead["@/components/logo/logo-mark"];
 
 const ours = (url?: string) => url?.startsWith(root.href) && !url.includes("/node_modules/");
 
@@ -95,7 +96,7 @@ export type Shown = { tag: string; props: Props; text: string };
 
 export async function screen(component: unknown, props: Props, words: unknown, me: unknown = null, path = "/") {
   const state = new Map<string, unknown>();
-  const effects = new Map<string, { on: unknown[]; run: Effect; end?: Effect }>();
+  const effects = new Map<string, { on?: unknown[]; run: Effect; end?: Effect }>();
   const went: string[] = [];
   let place = "";
   let count = 0;
@@ -124,10 +125,10 @@ export async function screen(component: unknown, props: Props, words: unknown, m
       };
       return [state.get(key), set];
     },
-    useEffect(run: Effect, on: unknown[]) {
+    useEffect(run: Effect, on?: unknown[]) {
       const key = `${place}#${count++}`;
       const before = effects.get(key);
-      if (before && before.on.every((one, at) => Object.is(one, on[at]))) return;
+      if (on && before?.on?.every((one, at) => Object.is(one, on[at]))) return;
       effects.set(key, { on, run, end: before?.end });
       due.push(key);
     },

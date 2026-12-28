@@ -43,7 +43,12 @@ const page = { visibilityState: "visible", addEventListener: () => {} };
 Object.assign(globalThis, {
   Audio: Player,
   document: page,
-  window: { location: { pathname: "/" }, addEventListener: () => {}, removeEventListener: () => {} },
+  window: {
+    location: { pathname: "/" },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => true,
+  },
   location: { pathname: "/" },
   fetch: async (path: string, init: RequestInit = {}) => {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
@@ -340,7 +345,7 @@ test("if saving fails nothing is said to be done", async () => {
   await assert.rejects(doIt(whatToDo(complete, null)!));
   assert.deepEqual(asked.map(({ path }) => path), ["/api/reminders"]);
   assert.match(screen, /setFailed\(true\); show\(found\);/);
-  assert.match(screen, /failed \? \(\{ line: "didnt_save" \} as const\) : lineFor/);
+  assert.match(screen, /failed \? \(\{ line: "didnt_save" \} as const\) : stays && isOpened/);
 });
 
 // --- off, and the claims

@@ -113,12 +113,14 @@ export function whyFull(error: unknown): Full | null {
   return asFull(error.detail) ?? "busy";
 }
 
-export function useLoad<T>(path: string) {
+/** Without a path nothing is asked for. */
+export function useLoad<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState<ApiError | true | null>(null);
   const [turn, setTurn] = useState(0);
 
   useEffect(() => {
+    if (path === null) return;
     let active = true;
     api<T>(path).then(
       (found) => {

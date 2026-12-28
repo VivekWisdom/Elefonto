@@ -1011,8 +1011,15 @@ def test_a_caller_with_an_account_can_say_no_there(world, two, on):
     assert theirs["words_refused_at"] is None
 
 
-def test_the_ai_that_answers_for_someone_writes_into_their_space(world, two, on, models):
+def test_the_ai_that_answers_for_someone_writes_into_their_space(
+    world, two, on, models, monkeypatch
+):
+    from livekit.agents.llm import LLM
+
     from elefonto.worker.message import MessageCall, on_the_line
+
+    # Made inside a running loop, it would connect ahead of the first question.
+    monkeypatch.setattr(LLM, "prewarm", lambda *_args, **_more: None)
 
     one, other, mine, _ = two
     other.put("/api/words", json={"keep": "year"})

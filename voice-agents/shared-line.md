@@ -1,6 +1,6 @@
 # The newer agent: turning callers away, and one number for everyone
 
-**Built on our server and at Sarvam, not connected to a number yet, and not tried on a real call.** Since 28 December version 7 of the owner's agent knows `closed`, and a second agent, "Elefonto shared number", knows `choose`, `closed` and `full`. The owner's number uses version 7 since that afternoon, with `LINE_CLOSES` on. The second agent is committed as version 1, with its own secret, and waits for a number. Never set `LINE_SHARED` with two numbers.
+**Online since 28 December, on a second number.** The user rang it that day and reports that all of the listed checks worked: a saved phone with the alert and the message, an unsaved phone, and a made-up emergency. One owner, one day. Not tried on a real call: a caller whom two users have saved. Since 28 December version 7 of the owner's agent knows `closed`, and a second agent, "Elefonto shared number", knows `choose`, `closed` and `full`. The owner's number uses version 7 since that afternoon, with `LINE_CLOSES` on. The second agent, version 1, answers the second number since that afternoon, with its own secret and webhook, and `SHARED_LINE_ON` and `SHARED_LINE_ALERTS` are on. Seen in the text chat: our server knows its secret and turns a stranger away. Never set `LINE_SHARED` with two numbers.
 
 | Setting | What it allows |
 |---|---|
@@ -68,7 +68,7 @@ Use [instructions.md](instructions.md), and put this in place of its "Steps in m
 
 ## A second number
 
-**Built on our server and tested there with made-up calls. Never tried with a real second number.** It needs no change of the database.
+Steps 1 to 7, 9 (giving it the number) and 11 were done on 28 December. The user made the real calls of steps 9 and 10 that day. It needed no change of the database.
 
 | | Your own number (the first) | The shared number (the second) |
 |---|---|---|
@@ -143,4 +143,4 @@ No emergency was tried with its own secret: that belongs to the real calls in st
 
 ### Not proven
 
-- Everything that needs a real call to the second number.
+- A real call from someone whom two or more users have saved, who then has to choose a name.

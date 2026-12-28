@@ -1295,7 +1295,7 @@ export const en = {
     remind: "Set a reminder",
     remindText: "Type it, or say who to call and when. You check it before it’s saved. A reminder never calls anyone by itself.",
     /** Instead of that, while a reminder said on Today is saved at once. */
-    remindSpoken: "Type it in the calendar, or say who to call and when. There you check it before it’s saved. Said on Today without a note, it’s saved at once if all of it is clear, and you can undo it. A reminder never calls anyone by itself.",
+    remindSpoken: "Type it in the calendar, or say who to call and when. There you check it before it’s saved. Said to the elephant without a note, it’s saved at once if all of it is clear, and you can undo it. A reminder never calls anyone by itself.",
     secret: "Private things",
     secretText: "What they ask to keep private is left out of the recap. If they say “stop calling me”, the app’s calls to them stop.",
     help: "If someone needs help",
@@ -1376,9 +1376,12 @@ export const en = {
     undo: "Undo",
     undone: "Taken back",
     listening: "I’m listening. Say yes, or press the button.",
+    /** The same while he stays open, and what leaves the browser then. */
+    hearing: "I’m listening. Close me when you’re done.",
+    silence: "Nothing is sent while nobody speaks.",
     noYes: "I didn’t hear a clear yes. Nobody was called.",
     aloud: "Spoken answers",
-    aloudAbout: "When you tell me something on Today, I answer aloud. I never read out a recap.",
+    aloudAbout: "When you tell me something, I answer aloud. I never read out a recap.",
     aloudOn: "Aloud",
     aloudOff: "Only on the screen",
     /** “That’s wrong”, and then whether that one sentence may be sent. */

@@ -25,7 +25,7 @@ function toWav(samples: Float32Array) {
   return new Blob([view], { type: "audio/wav" });
 }
 
-async function convert(recorded: Blob) {
+async function convert(recorded: Blob, from = 0) {
   // A context at this rate resamples while decoding.
   const context = new OfflineAudioContext(1, 1, SAMPLE_RATE);
   const audio = await context.decodeAudioData(await recorded.arrayBuffer());
@@ -35,7 +35,7 @@ async function convert(recorded: Blob) {
       mixed[i] += sample / audio.numberOfChannels;
     });
   }
-  return toWav(mixed);
+  return toWav(from ? mixed.subarray(Math.floor(from * SAMPLE_RATE)) : mixed);
 }
 
 export type Recording = {
@@ -43,23 +43,30 @@ export type Recording = {
   cancel: () => void;
   done: Promise<Blob | null>;
   stream: MediaStream;
+  /** Leave out what came before now, except for the last `seconds`. */
+  keepFrom: (seconds: number) => void;
 };
 
-/** Start recording. `done` gives a WAV once stopped, or null if cancelled. */
-export async function startRecording(): Promise<Recording> {
-  hush(); // before the microphone is on, or it would record him
+/**
+ * Start recording. `done` gives a WAV once stopped, or null if cancelled. `overHim`: he may go on
+ * speaking, and the browser takes his voice out of the recording as well as it can.
+ */
+export async function startRecording({ overHim = false } = {}): Promise<Recording> {
+  if (!overHim) hush(); // before the microphone is on, or it would record him
   // The browser's voice processing would end up in the clone. Sarvam removes noise itself.
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    audio: { echoCancellation: overHim, noiseSuppression: false, autoGainControl: false },
   });
   const recorder = new MediaRecorder(stream);
   const parts: Blob[] = [];
   let cancelled = false;
+  let [started, from] = [Date.now(), 0];
   recorder.ondataavailable = (event) => parts.push(event.data);
   const stopped = new Promise<void>((resolve) => {
     recorder.onstop = () => resolve();
   });
   recorder.start();
+  started = Date.now();
   const stop = () => {
     if (recorder.state !== "inactive") recorder.stop();
     stream.getTracks().forEach((track) => track.stop());
@@ -70,7 +77,10 @@ export async function startRecording(): Promise<Recording> {
       cancelled = true;
       stop();
     },
-    done: stopped.then(() => (cancelled ? null : convert(new Blob(parts)))),
+    done: stopped.then(() => (cancelled ? null : convert(new Blob(parts), from))),
     stream,
+    keepFrom: (seconds) => {
+      from = Math.max(0, (Date.now() - started) / 1000 - seconds);
+    },
   };
 }

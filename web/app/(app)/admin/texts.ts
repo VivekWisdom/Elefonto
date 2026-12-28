@@ -315,6 +315,8 @@ export const elephant = {
     not_today: "Not today",
     open: "Open a page",
     help: "Help",
+    move: "Move a reminder",
+    drop: "Take back",
     none: "No task",
   },
   outcomes: {
