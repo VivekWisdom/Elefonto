@@ -17,6 +17,7 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 | Check the companion's memory and scope | `uv run --project backend scripts/eval_companion.py` (`--kept` for what the user lets it bring up; not during live calls: Sarvam limits requests) |
 | Check that a told story is noticed | `uv run --project backend scripts/eval_told.py` (same limit) |
 | Check the notes drafted from letters | `uv run --project backend scripts/eval_letter_note.py` (same limit) |
+| Check a stop or an emergency right after the opening of a call to an ordinary phone | `uv run --project backend scripts/eval_ring_out.py` (calls nobody; same limit) |
 | Score recaps: privacy, mood, notes | `uv run --project backend scripts/eval_recap.py` (`--language ta` for the others, `--sample 3` for a small, cheap run; `--at-once` is 1, because refused requests are counted apart; same limit) |
 | Score which lines of a chat are written down | `uv run --project backend scripts/eval_words.py` (`--language ta` for the others, `--sample 3` for a small run, `--show` prints what is left, `--pretend` calls nothing; same limit) |
 | Check how spoken numbers sound | `uv run --project backend scripts/eval_spoken_numbers.py` (`--language ta` for one, `--pretend` calls nothing; same limit) |

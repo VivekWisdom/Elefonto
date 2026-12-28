@@ -1,6 +1,6 @@
 # Elefonto rings an ordinary phone
 
-**Built and switched off. The agent was tried only in a text chat, and no call has been placed. Not cleared to switch on (28 December 2026).** These calls have to be declared to the phone company first, and nobody has confirmed that this was done for our number: "Law first" in [docs/phone-line.md](../docs/phone-line.md). The steps are under "Switching it on" below.
+**Built and still switched off. The agent was tried only in a text chat, and no call has been placed.** On 28 December 2026 the owner decided to go ahead, on their own reading of the rules: "Law first" in [docs/phone-line.md](../docs/phone-line.md). What is left are the steps under "Switching it on" below.
 
 ## What has to be true for one call
 
@@ -26,7 +26,7 @@ They may have said "stop" on a call whose outcome never came, whose words came o
 - The pause ends when the user has asked them and saves their yes. That yes has to be newer than the call.
 - `phone_rings.checked_at` is set only after the check for a stop, or when they said nothing. If the words came in part first, with a gap that shows, and as a whole later, the whole ones are checked too, and a stop or an emergency in them counts. The recap stays as it was. Whatever fails on the way leaves it empty, so in doubt the phone is paused.
 - If only the recap failed, after the check for a stop, it is paused as well: the two look the same afterwards.
-- A real stop is final and an emergency is alerted at once, as before, also when the outcome comes late. A stop that we read late counts even if they said yes again after that call, and it also ends a connection they accepted since. That is on purpose: a stop too many can be undone with a new invite. To decide before `RING_OUT=1`: whether a yes after the call should win, as it does on the phone line.
+- A real stop is final and an emergency is alerted at once, as before, also when the outcome comes late. A stop that we read late counts even if they said yes again after that call, and it also ends a connection they accepted since. That is on purpose: a stop too many can be undone with a new invite. It stays so.
 
 ## The agent
 
@@ -128,10 +128,10 @@ Read on 28 December 2026: [placing a call](https://docs.sarvam.ai/voice-agents/a
 
 ### Before anything else
 
-1. **Owner:** ask Sarvam the question below and wait for a written yes to its first two points.
+1. **Not waited for,** by the owner's decision of 28 December. The question to Sarvam, if it is ever needed:
    > We rent a number from you (Rent from Sarvam) and want to use the API "Create outbound call". Our app rings a family member who agreed to it, once, after a user presses a button for that one call. An AI voice speaks. It is not advertising. TRAI's regulation 4 (Third Amendment, 18 September 2026) wants A2P calls declared to the originating access provider in advance, with the numbers used. 1. Who is that provider for your rented numbers, and who makes the declaration: you, Vobiz or we? 2. Can you confirm in writing that it is recorded for our number, or tell us exactly how to do it? Do we need a registration on DLT as a sender? 3. May such calls come from an 11, 79 or 80 number? 4. What happens if the person's number is on the Do Not Disturb list? 5. Are outcome webhooks of single calls sent again after an error, and what is the outcome when voicemail answers?
 2. **Owner:** agree to put the migration `20261228180000_ring_out_yes.sql` on the database, before the code that reads it goes online. The message that asks for a yes is done: see "Their yes" above.
-3. Ask Prism about the new opening, in Hindi and English. It sees the line before each reply, so for the first reply that is this opening. "Don't call me", "I don't want this" and "no, please don't" right after it have to count as a stop, and "not now" and a time must not. After an earlier change of a question, a plain stop scored only 0.32 in English. `scripts/eval_prism.py` knows only the openings of calls by link, so it has to learn this one first. It uses Sarvam, so ask before.
+3. **Done on 28 December:** Prism and the new opening, with `scripts/eval_ring_out.py`. 17 made-up replies, each in Hindi, in the English that Sarvam would send for it, and in English: 51 of 51 right. All stops and calls for help counted, and "not now", a time and "who is speaking?" didn't. Run it again after a change of the opening.
 
 ### The agent at Sarvam
 
@@ -151,11 +151,11 @@ It exists since 28 December (see "The agent" above). Names in bold are from Sarv
     | Name | Where it comes from |
     |---|---|
     | `RING_OUT_KEY` | Step 9. Mark it as sensitive |
-    | `RING_OUT_ORG`, `RING_OUT_WORKSPACE` | The IDs of the organisation and the workspace. Sarvam's pages don't say where the console shows them: ask in step 1 if you can't find them |
+    | `RING_OUT_ORG`, `RING_OUT_WORKSPACE` | In the console: **Deploy with code → Instant outbound**. Choose the agent, the connection and the number, and the example shows both in its address |
     | `RING_OUT_AGENT` | Step 8 |
     | `RING_OUT_AGENT_VERSION` | Step 7, only the digits |
-    | `RING_OUT_CONNECTION` | The ID of the connection under **Deploy → Phone Numbers** that the number belongs to. Not described either |
-    | `RING_OUT_NUMBER` | The number that was declared, with +91 |
+    | `RING_OUT_CONNECTION` | On the same page, below the connection. Both numbers belong to the same one |
+    | `RING_OUT_NUMBER` | The number it rings from, with +91. The shared one is the better choice |
     | `RING_OUT` | `1`. **Add this one last** |
 
 11. The four settings of the phone line have to be there already, and the migrations `20261227094000_shared_line.sql` and `20261228180000_ring_out_yes.sql`. Then deploy, with the owner's yes. On `/admin`, "Ringing ordinary phones" has to be on.
@@ -176,10 +176,9 @@ It exists since 28 December (see "The agent" above). Names in bold are from Sarv
 
 - The agent "Elefonto rings" beyond one text chat in Hindi: an emergency, a message without a time, a chat set to English, and sound.
 - Which language it answers in when someone speaks English on a call that began in Hindi. In the chat it stayed with Hindi.
-- Whether Prism finds a plain stop right after the new, shorter opening (step 3).
 - Everything that needs a real call: the request, the outcome and how the greeting sounds.
 - Whether the opening can be cut short before the word "AI", as on the incoming line.
-- Whether Prism finds a stop said in Hindi in Sarvam's English translation. "Stop calling me" blocks all later calls here, because we dialled the number ourselves.
+- Whether Prism finds a stop said in Hindi in Sarvam's own English translation. It did in ours (step 3). "Stop calling me" blocks all later calls here, because we dialled the number ourselves.
 - What voicemail does: with which outcome it comes back, and whether its words are taken for theirs.
 - The new texts were written by hand. No fluent speaker has checked them yet.
 

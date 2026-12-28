@@ -36,7 +36,7 @@ Read on 26 December 2026. **No, not technically.** Sarvam lets one rented number
 - **Cost:** a second one is ₹59 for 30 days, from the 11, 79 or 80 series, after an identity check. Calls cost ₹3.50 a minute and ₹0.20 for each 30 seconds ([prices](https://docs.sarvam.ai/voice-agents/pricing.md)).
 - **Why take one anyway:** if people mark the calls as spam, the number that family rings isn't harmed.
 - **140 and 1600** are for promotional calls, and for service, transactional and government calls. A call to one's own family seems to be neither.
-- **Law first: not cleared.** See the next section.
+- **Law first:** see the next section.
 
 ## Law first
 
@@ -53,9 +53,11 @@ Read on 28 December 2026. This isn't legal advice.
 - The user presses, but Sarvam's software dials and an AI speaks, so this is an A2P call.
 - "Sender" and "commercial communication" are defined around business, and a call to one's own family isn't that. So one can argue that no duty exists. TRAI's answer above points the other way, and we shouldn't rely on the argument.
 
-**Open:** who the phone company is for a number rented through Sarvam, who declares, whether it was done for ours, and whether a registration as a sender is needed. **So ask Sarvam, and place no call before a written answer.** The message to send is in [ring-out.md](../voice-agents/ring-out.md), under "Switching it on".
+**Open:** who the phone company is for a number rented through Sarvam, who declares, whether it was done for ours, and whether a registration as a sender is needed. The message to ask Sarvam is in [ring-out.md](../voice-agents/ring-out.md), under "Switching it on".
 
-**In our own code:** since 28 December 2026 only someone who agreed to a message that speaks of these calls, of the summary and of the recording can be rung. After a call that nobody could check their phone is paused, until the user has asked them ("Their yes" and "When we don't know" in ring-out.md). **Still open:** the migration for it hasn't been run, Prism hasn't been asked about the new opening, and the agent that rings was tried only in a text chat in Hindi, without an emergency.
+**Decided by the owner on 28 December 2026: go ahead without waiting for that answer.** Their reasons: Sarvam checked their identity and rents them the number for such calls, these are few and private calls to family who agreed, and the greeting says at once that an AI is calling. That is the owner's reading. No written answer from Sarvam or the phone company is behind it.
+
+**In our own code:** since 28 December 2026 only someone who agreed to a message that speaks of these calls, of the summary and of the recording can be rung. After a call that nobody could check their phone is paused, until the user has asked them ("Their yes" and "When we don't know" in ring-out.md). **Still open:** the migration for it hasn't been run, and the agent that rings was tried only in a text chat in Hindi, without an emergency.
 
 ## Compared with LiveKit
 

@@ -1,7 +1,6 @@
 """The AI ringing an ordinary phone, when the user presses for it. No network here.
 
-India's rules count this as an automated call, so it stays off until the phone company knows about
-it: see docs/phone-line.md.
+India's rules on automated calls, and why the owner decided to go ahead: docs/phone-line.md.
 """
 
 from dataclasses import replace

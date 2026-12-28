@@ -751,7 +751,7 @@ Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/depl
 3. **Join.** The trial in [join.md](../voice-agents/join.md), on a copy, with two phones. It stays off if the transcript holds your own talk after the transfer, or if "call 112" comes late.
 4. **Two lines in our code. Built on 28 December, second line off.** The secret that the agent sends says which line a request is about, each has its own switches, and tests show that nothing from one reaches the other. Tried only with made-up calls.
 5. **The shared number.** Number 2 with its own agent, then `SHARED_LINE_ON=1`, in the steps of [shared-line.md](../voice-agents/shared-line.md). Not `LINE_SHARED=1`: that would make the owner's own number the shared one. `/privacy` has to change with it. The owner names accounts on `/numbers`, and each switches it on in Settings.
-6. **Ringing out.** Only after Sarvam has declared the number, in writing (see "Law first" in [phone-line.md](phone-line.md)). Then `RING_OUT=1`, and first to the owner's own phone.
+6. **Ringing out.** The owner decided on 28 December to go ahead (see "Law first" in [phone-line.md](phone-line.md)). The migration and the settings first, then `RING_OUT=1`, and the first call to the owner's own phone.
 
 **Still true:** Sarvam keeps these calls for at least a day. So only the owner, accounts the owner named, and callers who hear it in the greeting. `/privacy` has to say that the recording goes on after Join, before anyone but the owner has it.
 
