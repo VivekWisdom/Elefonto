@@ -432,6 +432,7 @@ class FamilyCall:
             if member.listening:  # from now on it is heard as the new one
                 member.listening.cancel()
                 member.listening = None
+                member.deaf = True
             for publication in who.track_publications.values():
                 if publication.track:
                     self._on_track(publication.track, publication, who)
