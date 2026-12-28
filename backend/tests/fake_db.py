@@ -47,6 +47,7 @@ PARENTS = {
     ("saved_words", "people"): ("person_id", "id"),
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
+    ("family_calls", "users"): ("user_id", "id"),
 }
 STAYS = {("service_settings", "users")}  # "on delete set null", and not "cascade"
 
@@ -156,6 +157,7 @@ DEFAULTS = {
     "saved_words": dict,
     "feedback": lambda: {"version": "", "created_at": now()},
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
+    "family_calls": lambda: {"links": 0, "taken_out": [], "ai_since": None, "created_at": now()},
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
 

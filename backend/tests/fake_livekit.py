@@ -4,9 +4,10 @@ import asyncio
 import time
 from types import SimpleNamespace
 
+import jwt
 from livekit import api
 
-from elefonto.rooms import CallStatus
+from elefonto.rooms import CallStatus, family_call_id
 
 
 class Rooms:
@@ -18,6 +19,10 @@ class Rooms:
         self.asked: list[str] = []
         self.takes = 0.0
         self.clock = time.time
+        self.family: dict[
+            str, list[api.ParticipantInfo]
+        ] = {}  # who is in the room of a family call
+        self.removed: list[str] = []
 
     async def _request(self, name: str) -> None:
         self.asked.append(name)
@@ -49,9 +54,12 @@ class Rooms:
     async def delete_room(self, wanted):
         await self._request("delete")
         self.rooms.pop(wanted.room, None)
+        self.family.pop(wanted.room, None)
 
     async def list_participants(self, wanted):
         await self._request("participants")
+        if family_call_id(wanted.room):
+            return SimpleNamespace(participants=self.family.get(wanted.room, []))
         here = self.rooms[wanted.room].num_participants if wanted.room in self.rooms else 0
         return SimpleNamespace(participants=[SimpleNamespace(identity="relative")] * min(here, 1))
 
@@ -59,6 +67,27 @@ class Rooms:
         await self._request("dispatch")
         assert wanted.room in self.rooms
         self.sent_for.append(wanted)
+
+    async def update_room_metadata(self, wanted):
+        await self._request("metadata")
+        self.rooms[wanted.room].metadata = wanted.metadata
+
+    async def remove_participant(self, wanted):
+        await self._request("remove")
+        self.removed.append(wanted.identity)
+        here = self.family.get(wanted.room, [])
+        self.family[wanted.room] = [one for one in here if one.identity != wanted.identity]
+
+    def comes(self, token: str) -> None:
+        """Someone with a token from our API gets into the room of a family call."""
+        claims = jwt.decode(token, options={"verify_signature": False})
+        info = api.ParticipantInfo(
+            identity=claims["sub"], name=claims["name"], attributes=claims["attributes"]
+        )
+        here = self.family.setdefault(claims["video"]["room"], [])
+        self.family[claims["video"]["room"]] = [
+            one for one in here if one.identity != info.identity
+        ] + [info]
 
     def put(self, name: str, state: str | None, people: int = 2) -> None:
         """A room with a call in it. Without a state it is one between two accounts."""
@@ -75,7 +104,14 @@ def livekit_api(rooms: Rooms) -> type:
         room = SimpleNamespace(
             **{
                 name: getattr(rooms, name)
-                for name in ("list_rooms", "create_room", "delete_room", "list_participants")
+                for name in (
+                    "list_rooms",
+                    "create_room",
+                    "delete_room",
+                    "list_participants",
+                    "update_room_metadata",
+                    "remove_participant",
+                )
             }
         )
         agent_dispatch = SimpleNamespace(create_dispatch=rooms.create_dispatch)

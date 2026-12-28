@@ -41,6 +41,7 @@ class Kind(StrEnum):
     TELL = "tell"  # something said to the elephant on Today
     SPEAK = "speak"  # one of his answers, spoken
     ASK = "ask"  # questions made from a recap, or put into another language
+    FAMILY = "family"  # the AI coming into a family call, to translate for half an hour
 
 
 class TooMany(StrEnum):
@@ -75,6 +76,7 @@ _A_DAY = {
     Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
+    Kind.FAMILY: (3, 10),  # dearer than any other call: see docs/plan.md
 }
 
 
