@@ -1549,10 +1549,12 @@ async def nobody_is_there(_request: Request, _error: NobodysLine) -> JSONRespons
     return JSONResponse({"detail": "There is no phone line"}, 404, background=telling)
 
 
-async def at_home(phone: str, line: phone_line.Settings) -> tuple[store.User, Person | None]:
+async def at_home(
+    phone: str, line: phone_line.Settings, *, waiting: bool = True
+) -> tuple[store.User, Person | None]:
     """Whose line it is, and who rings. In doubt it fails (503). Then the agent goes by its own
     settings: it only takes a message, and says 112 again to someone who needs help."""
-    user, person = await phone_line.reach(phone, line)
+    user, person = await phone_line.reach(phone, line, waiting=waiting)
     if user is None:
         raise NobodysLine
     return user, person
@@ -1662,8 +1664,8 @@ async def what_is_left(
         return await phone_line.take_shared(call, line, told)
     if line.closes and told.get("mode") == incoming.Mode.CLOSED:
         return None  # they heard that no message is taken
-    user, person = await at_home(call.phone, line)
-    began = at or now - live.LASTS  # in doubt, before the line was linked
+    user, person = await at_home(call.phone, line, waiting=False)
+    began = at or now - timedelta(seconds=notify.CALL_SECONDS)  # at the earliest
     others = await phone_line.meant_for_others(user, line, began, told)
     if others is not None:
         return await phone_line.after_a_link(call, line, others)

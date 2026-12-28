@@ -13,7 +13,8 @@ The answers are kept in memory for a few seconds, and read beside something that
 ones that this server knows still count. A server that never read any goes by its settings: then the
 database doesn't answer for the user either, so hardly anything is started. Two things are stricter.
 Writing down what people say (`surely_allows`): in doubt, no. And whose a line is (`known`): in doubt
-it fails, because nothing about a call may reach the wrong account.
+it fails, because nothing about a call may reach the wrong account. Before the migration there is
+nothing to doubt: once the table was found missing, that counts until there is a real answer.
 """
 
 import asyncio
@@ -21,6 +22,7 @@ import logging
 import time
 from datetime import datetime
 from enum import StrEnum
+from functools import partial
 
 from . import store
 from .stores import admin
@@ -29,7 +31,8 @@ from .stores.admin import Home, Kept
 logger = logging.getLogger("elefonto.switches")
 
 LASTS = 5  # seconds that an answer counts
-READ_WITHIN = 2  # seconds. The agent on the phone waits 5 for everything
+READ_WITHIN = 2  # seconds
+CALL_WITHIN = 4  # for whose a line is, both tries. The agent on the phone waits 5 for everything
 
 
 class Feature(StrEnum):
@@ -50,7 +53,7 @@ class _Memory:
         self.kept = Kept()
         self.at: float | None = None  # when we last asked, also if there was no answer
         self.ever = False  # whether there ever was one
-        self.sure = False  # whether there was one the last time
+        self.sure = False  # whether there was one the last time, or the table was found missing
 
 
 _memory = _Memory()
@@ -72,8 +75,10 @@ def _heard(kept: Kept) -> None:
 
 def _no_answer(error: Exception) -> None:
     _memory.at = time.monotonic()
-    # Before the migration nothing can be switched off yet. Later, it is an answer we can't trust.
-    _memory.sure = isinstance(error, store.Missing) and not _memory.ever
+    # Before the migration nothing can be linked or switched off yet, and one failed read doesn't
+    # change that. After a real answer, a missing table is one we can't trust.
+    missing = _memory.sure or isinstance(error, store.Missing)
+    _memory.sure = missing and not _memory.ever
     if not _memory.sure:
         logger.warning("the switches couldn't be read (%s)", type(error).__name__)
 
@@ -89,12 +94,13 @@ async def fresh() -> None:
         _no_answer(error)
 
 
-async def home_of(line: str, phone_key: str | None) -> Home | None:
-    """Whose this line is, and who rings, asked anew for each call. None: it was never linked, or
-    there was no answer. Then `account_of` still has what we knew. Never raises."""
+async def home_of(line: str, phone_key: str | None, *, waiting: bool) -> Home | None:
+    """Whose this line is, and who rings, asked anew for each call, and once more if that fails.
+    `waiting` if the agent waits for it. None: it was never linked, or there was no answer. Then
+    `account_of` still has what we knew. Never raises."""
     try:
-        async with asyncio.timeout(READ_WITHIN):
-            kept, home = await admin.read_for_call(line, phone_key)
+        async with asyncio.timeout(CALL_WITHIN if waiting else None):
+            kept, home = await store.twice(partial(admin.read_for_call, line, phone_key))
     except (store.StoreError, TimeoutError) as error:
         _no_answer(error)
         return None

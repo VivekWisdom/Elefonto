@@ -12,6 +12,7 @@ import pytest
 
 from elefonto import faults, notify, phone_line, store, switches
 from elefonto.api import live as going_on
+from elefonto.core import incoming
 from elefonto.core.flow import Event
 from elefonto.stores import admin as kept
 from elefonto.stores import live
@@ -101,7 +102,7 @@ def nothing_saved(home) -> bool:
 def test_nothing_of_a_call_goes_to_an_account_that_got_the_line_during_it(under_way):
     assert ends(under_way) == 204
     assert nothing_saved(under_way) and not alerts(under_way)
-    assert not counted(under_way)  # as on the shared number, a message without an owner is lost
+    assert counted(under_way) == [faults.Fault.LINE]  # the owner hears that a message was lost
     # The next call is Tara's.
     began = {"start_datetime": datetime.now(UTC).isoformat()}
     told = {"final_agent_variables": ask(under_way.sarvam, NUMBER).json()}
@@ -211,6 +212,76 @@ def test_someone_who_changes_their_name_during_a_call_still_gets_it(home):
     home.user(home.owner)["name"] = "Meenakshi"
     assert deliver(home.sarvam, just_finished(final_agent_variables=greeted)) == 204
     assert home.taken == [("Meenakshi", "Kamla")]
+
+
+@pytest.mark.parametrize(
+    "greeted",
+    ["Tara", "TARA joshi", "तारा", "the user", "आपके दोस्त", "Tarini", "", None, 7],
+)
+def test_long_after_the_link_no_other_name_loses_a_message(under_way, greeted):
+    """Neutral, in another script, none at all, or the one she had when it began."""
+    long_ago(under_way)
+    now = datetime.now(UTC).isoformat()
+    told = {"user_name": greeted}
+    assert ends(under_way, start_datetime=now, final_agent_variables=told) == 204
+    assert under_way.taken == [("Tara", "Aai")] and not counted(under_way)
+
+
+@pytest.mark.parametrize("greeted", ["Meera", "meera joshi", "मीरा"])
+def test_only_the_name_of_an_earlier_account_does(under_way, caplog, greeted):
+    caplog.set_level(logging.DEBUG)
+    long_ago(under_way)
+    now = datetime.now(UTC).isoformat()
+    told = {"user_name": greeted}
+    assert ends(under_way, start_datetime=now, final_agent_variables=told) == 204
+    assert nothing_saved(under_way) and counted(under_way) == [faults.Fault.LINE]
+    kept_of_it = str(under_way.db.rows("faults")) + caplog.text
+    assert not any(each in kept_of_it for each in (NUMBER, NUMBER[-4:], greeted))
+    # Unless it is hers too.
+    under_way.user(under_way.other)["name"] = "Meera"
+    sent = {"start_datetime": now, "final_agent_variables": told, "interaction_id": "call-2"}
+    assert ends(under_way, **sent) == 204 and under_way.taken == [("Meera", "Aai")]
+
+
+def test_two_names_are_one_only_if_they_are_written_alike_or_in_two_alphabets():
+    same = [("Meera Joshi", "meera"), ("Meera", "मीरा"), ("மீரா", "मीरा")]
+    other = [("Meera", "Mira"), ("Thea", "the user"), ("Meera", ""), ("Meera", "?")]
+    assert all(incoming.same_name(*each) for each in same)
+    assert not any(incoming.same_name(*each) for each in other)
+
+
+def test_an_account_that_had_the_line_before_the_last_one_counts_too(under_way):
+    ids = [under_way.user(each)["id"] for each in (under_way.owner, under_way.other)]
+    asha = under_way.account("Asha")
+    under_way.db.rows("service_settings")[0]["user_id"] = under_way.user(asha)["id"]
+    row = {"what": "line:first", "old_value": str(ids[1]), "at": ago(minutes=1)}
+    under_way.db._add("admin_log", row, "", {})
+    long_ago(under_way)
+    for name, lost in (("Meera", 1), ("Tara", 2), ("Asha", 2), ("the user", 2)):
+        told = {"user_name": name}
+        now = datetime.now(UTC).isoformat()
+        sent = {"start_datetime": now, "final_agent_variables": told, "interaction_id": name}
+        assert ends(under_way, **sent) == 204
+        assert len(counted(under_way)) == lost
+    assert [who for who, _ in under_way.taken] == ["Asha", "Asha"]
+
+
+@pytest.mark.parametrize(("minutes", "saved"), [(4, False), (6, True)])
+def test_without_a_start_a_call_is_taken_for_the_longest_there_is(under_way, minutes, saved):
+    """That is 5 minutes."""
+    for row in under_way.db.rows("service_settings") + log(under_way):
+        row["changed_at" if "changed_at" in row else "at"] = ago(minutes=minutes)
+    switches.forget()
+    told = {"user_name": "the user"}
+    assert ends(under_way, start_datetime=None, final_agent_variables=told) == 204
+    assert bool(under_way.taken) is saved and nothing_saved(under_way) is not saved
+    assert counted(under_way) == ([] if saved else [faults.Fault.LINE])
+
+
+def test_an_emergency_counts_for_the_earlier_account_also_with_a_neutral_name(under_way):
+    under_way.heard = {Event.EMERGENCY}
+    assert ends(under_way, final_agent_variables={"user_name": "the user"}) == 204
+    assert alerts(under_way) == [("Meera", "Kamla")] and nothing_saved(under_way)
 
 
 def test_a_line_that_was_never_linked_is_as_before(home):
@@ -354,17 +425,6 @@ def test_a_line_that_was_never_linked_still_waits_for_them(home, monkeypatch):
     assert ask(home.sarvam, NUMBER).json() == {"mode": "chat", "user_name": "Meera"}
     breaks(home, monkeypatch, "people")
     assert ask(home.sarvam, NUMBER).status_code == 503
-
-
-def test_the_settings_are_never_waited_for_longer_than_two_seconds(home, monkeypatch):
-    link(home)
-    ask(home.sarvam, NUMBER)
-    slow(home, monkeypatch, 60, "service_settings")
-    assert switches.READ_WITHIN == 2
-    monkeypatch.setattr(switches, "READ_WITHIN", 0.05)
-    began = time.monotonic()
-    assert ask(home.sarvam, NUMBER).json()["user_name"] == "Tara"  # as this server knew
-    assert time.monotonic() - began < 1
 
 
 # --- whose it is, on the page

@@ -201,14 +201,12 @@ async def written_down(
         raise
 
 
-async def had_line(line: str, since: datetime, until: datetime) -> list[int]:
-    """Whose this line was at any moment between the two, before what it is now, as the log has it."""
-    params = {
-        "what": f"eq.{LINE}{line}",
-        "at": f"gt.{since.isoformat()}",
-        "select": "at,old_value",
-        "order": "id.asc",
-    }
+async def had_line(line: str, since: datetime | None, until: datetime) -> list[int]:
+    """Whose this line was at any moment between the two, before what it is now, as the log has it.
+    Without `since`, everyone who ever had it until then."""
+    params = {"what": f"eq.{LINE}{line}", "select": "at,old_value", "order": "id.asc"}
+    if since:
+        params["at"] = f"gt.{since.isoformat()}"
     found = []
     for row in await store._send("GET", "admin_log", params=params):
         if row["old_value"]:

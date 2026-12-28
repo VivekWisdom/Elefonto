@@ -287,8 +287,11 @@ def test_a_linked_line_answers_for_that_account_and_moves_nobody(home, monkeypat
     home.person(home.other, "Aai", phone_key=KEY, phone_ending="1234")
     assert ask(home.sarvam, NUMBER).json()["mode"] == "chat"
     assert home.told[-1][0] == "Tara" and home.told[-1][1]["name"] == "Aai"
+    home.told.clear()
     need_help(home.sarvam)
-    assert (home.told[-1][0], home.told[-1][1]["kind"]) == ("Tara", "emergency")
+    # Then Meera, because the call may have begun before the link.
+    told = [(name, sent["kind"]) for name, sent, _ in home.told]
+    assert told == [("Tara", "emergency"), ("Meera", "emergency")]
     assert deliver(home.sarvam, just_finished()) == 204
     assert home.taken == [("Tara", "Aai")]
     # The screens know it too.
@@ -576,11 +579,10 @@ def test_a_link_that_takes_too_long_is_not_waited_for(home, monkeypatch):
         return await real(method, table, **request)
 
     monkeypatch.setattr(store, "_send", slow)
-    monkeypatch.setattr(switches, "READ_WITHIN", 0.05)
+    monkeypatch.setattr(switches, "CALL_WITHIN", 0.05)
     assert ask(home.sarvam, NUMBER).json()["user_name"] == "Meera"
     wakes_up()
     assert ask(home.sarvam, NUMBER).status_code == 503
-    assert switches.READ_WITHIN < 5
 
 
 def test_it_links_only_the_account_that_was_shown(home):

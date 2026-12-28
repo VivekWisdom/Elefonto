@@ -2,7 +2,7 @@
 
 import hmac
 import os
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID, uuid4
@@ -122,6 +122,16 @@ def _past_call(row: dict) -> PastCall:
         id=row["id"],
         translations=row["translations"],
     )
+
+
+async def twice[T](read: Callable[[], Awaitable[T]]) -> T:
+    """Once more if it failed. Not if the table isn't there: that is an answer."""
+    try:
+        return await read()
+    except Missing:
+        raise
+    except StoreError:
+        return await read()
 
 
 async def _send(method: str, table: str, *, prefer: str = "", **request) -> list[dict]:

@@ -97,6 +97,21 @@ def cannot_choose(names: Sequence[str]) -> bool:
     return len(names) > MOST_CHOICES or len(sounds) < len(names)
 
 
+def same_name(one: str, other: str) -> bool:
+    """Whether the first names are the same, also in two alphabets. The agent may know only that one."""
+    if not one.split() or not other.split():
+        return False
+    first, second = one.split()[0], other.split()[0]
+    if first.casefold() == second.casefold():
+        return True
+    return _alphabet(first) != _alphabet(second) and _sound(first) == _sound(second)
+
+
+def _alphabet(word: str) -> str:
+    """ "LATIN", "DEVANAGARI" and so on."""
+    return unicodedata.name(word[0], "").split(" ")[0]
+
+
 def _sound(name: str) -> str:
     """Its consonants, so that "Rohan", "Rohaan" and "रोहन" are one name. Unicode calls the letters of every
     Indian alphabet by their sound: "DEVANAGARI LETTER RA"."""
