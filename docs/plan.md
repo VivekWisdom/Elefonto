@@ -674,7 +674,7 @@ Asked for on 26 December, to come before other work. Steps 1 and 2 are online. S
 
 **To test:** whether the agent calls the address every time, in several languages, and how long it takes. A few text chats at Sarvam. **Watch out:** handing the call over to the user's phone is possible at Sarvam, but their phone forwards calls to the AI when busy, so the call could come straight back.
 
-## M31: one app, both ways (online; the Android app 0.4.2 can be installed, the iPhone app isn't built)
+## M31: one app, both ways (online; the Android app 0.4.3 can be installed, the iPhone app isn't built)
 
 Asked for on 26 December. In `mobile/`: the website's screens inside the app, sign-in through the phone's browser, rings from another account and for help, and the contact picker. The user tried it on an Android phone on 26 and 27 December. It replaces the split in which one person rings from the website and the other is only rung.
 
