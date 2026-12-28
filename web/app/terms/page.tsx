@@ -80,7 +80,8 @@ export default function TermsPage() {
           let it be the only way you look after someone.
         </p>
         <p>
-          Nobody and no AI checks what two people with accounts write to each other in the app. A call
+          Two people with accounts can write to each other only where the app lets them and both said
+          yes to it. Nobody and no AI checks what they write. A call
           for help in such a text alerts no one but the person who reads it.
         </p>
       </Section>

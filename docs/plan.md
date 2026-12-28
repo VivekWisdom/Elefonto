@@ -1060,10 +1060,10 @@ Asked for on 28 December: messages should look like a chat that goes both ways, 
 **Rules**
 
 - No AI reads or suggests a text between two people, as no AI is in their calls. Answers that come by the link are still checked for a stop and an emergency.
-- The same consent as a call, 18 or over, never after a stop. Either can end the connection, which stops texts both ways at once. Reporting a text isn't built.
+- A yes of its own from each of the two, once: many were connected before there were texts. Whoever read of writing in the invite has said it with that. 18 or over, never after a stop. Either can end the connection, which stops texts both ways at once and takes back both yeses. Nothing tells someone that the other one waits for their yes. Reporting a text isn't built.
 - Each account has its own copy (two rows, as with calls), so nobody reads the other one's space. Deleting takes away your copy, and the screen says so.
 - Locked in the database like kept words, never logged, and kept until their owner deletes them.
-- No "read", "delivered" or "typing". Outside someone's hours there is no notification, and the sender isn't told.
+- No "read", "delivered" or "typing". Outside someone's hours there is no notification, and the sender isn't told. Today shows who wrote until their chat was on the screen.
 - `/privacy`, `/terms`, the guide and "nothing said between you two is kept" have to change with it.
 
 **In this order:** 1. the chat view with what exists already: messages in your voice, answers, recap cards, "you talked". 2. Text through the link, both ways. 3. Text between two accounts, with notifications. 4. The elephant's own chat, where voice messages to him and his answers stand (M39).

@@ -62,7 +62,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If two people with accounts write to each other, where the app lets you",
-    "What you both write, who wrote it and when. Each of you has a copy, locked with a key of your own that the app holds. Your copy stays until you delete it, one text or the whole chat, and that never takes away the other’s. No AI reads these texts, and nobody checks them, so a call for help in one alerts no one. The other person gets a notification that says who wrote, never what. If it’s outside the hours they chose for their phone, there is none, and they find your text on Today. You aren’t told whether they got it, were told of it or read it. Either of you can end the connection. Then neither can write to the other any more.",
+    "Only once each of you has said yes to it. What you both write, who wrote it and when. Each of you has a copy, locked with a key of your own that the app holds. Your copy stays until you delete it, one text or the whole chat, and that never takes away the other’s. No AI reads these texts, and nobody checks them, so a call for help in one alerts no one. The other person gets a notification that says who wrote, never what. If it’s outside the hours they chose for their phone, there is none, and your text waits on their Today until their chat has shown it. We keep when that was, on their own copy only. You aren’t told whether they got it, were told of it or read it. Either of you can end the connection. Then neither can write to the other any more.",
   ],
   [
     "If you share calls out in a week plan",
@@ -74,7 +74,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you connect with someone who has an account too",
-    "On your side, that you two are connected, that you said you are 18 or over, when you agreed, and whether the invite spoke of the mood note. An invite works once and for seven days, and we keep only a scrambled form of it. Each of you has your own space: neither sees the other’s notes, recaps, moods, calling hours, or what the other calls them. The invite shows your name. Once they accept, you’re told that they’re ready to talk: on Today, and as a notification if yours are on or you use our Android app. Either of you can end it, and it then ends for both.",
+    "On your side, that you two are connected, that you said you are 18 or over, when you agreed, and whether the invite spoke of the mood note. Where the app lets you two write to each other, also whether the invite spoke of that, and when you said yes to it. An invite works once and for seven days, and we keep only a scrambled form of it. Each of you has your own space: neither sees the other’s notes, recaps, moods, calling hours, or what the other calls them. The invite shows your name. Once they accept, you’re told that they’re ready to talk: on Today, and as a notification if yours are on or you use our Android app. Either of you can end it, and then neither can call or write to the other any more.",
   ],
   [
     "When two accounts ring each other",
