@@ -34,6 +34,19 @@ test("deleting everything is in Settings only, says what goes, and takes two pre
   assert.match(box, /onClick=\{\(\) => setAsking\(true\)\}> \{t\.forgetMeConfirm\}/);
 });
 
+test("a phone number in Settings stays on one line", () => {
+  const box = read("components/phone-line.tsx");
+  assert.ok(box.includes('<span className="whitespace-nowrap">{number}</span>'));
+  for (const [sentence, number] of [
+    ["mine", "own_number"],
+    ["number", "number"],
+  ]) {
+    const whole = `text={t.${sentence}(line.${number})} number={line.${number}} />`;
+    assert.ok(box.includes(`<InOnePiece ${whole}`), sentence);
+    assert.equal(box.split(`t.${sentence}(`).length, 2, sentence); // and nowhere else
+  }
+});
+
 test("nobody's hours are limited until they choose some", () => {
   const form = read("components/own-hours.tsx");
   assert.match(form, /useState\(start\.hours\);/);
