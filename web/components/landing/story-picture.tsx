@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Elephant } from "@/components/logo/elephant";
 import { HOLDING } from "@/lib/logo-motion";
+import { pauseOffScreen } from "@/lib/on-screen";
 import { draw, type Part, type Picture } from "@/lib/story-motion";
 import { Cup } from "./string-phone";
 
@@ -137,7 +138,7 @@ function House({ part }: { part: (name: keyof Picture) => object }) {
           <g {...part("tea")}>
             <path d="M98 168Q88 162 92 152" stroke="#d9573f" strokeWidth="12" strokeLinecap="round" fill="none" />
             <path d="M82 138H102L99 154H85Z" fill="#fff" stroke="#8a5a34" strokeWidth="2.5" />
-            <path className="steam" d="M88 134Q85 129 88 125T88 116M96 134Q93 129 96 125T96 116" fill="none" stroke="#8a5a34" strokeOpacity=".6" strokeWidth="2" strokeLinecap="round" />
+            <path ref={pauseOffScreen} className="steam" d="M88 134Q85 129 88 125T88 116M96 134Q93 129 96 125T96 116" fill="none" stroke="#8a5a34" strokeOpacity=".6" strokeWidth="2" strokeLinecap="round" />
           </g>
           <g {...part("herPhone")}>
             <path d="M100 168Q88 164 90 152" stroke="#d9573f" strokeWidth="12" strokeLinecap="round" fill="none" />
@@ -188,7 +189,7 @@ export function StoryPicture({ p, small, hello, news }: { p: number; small?: boo
         ))}
       </svg>
       <div {...part("rain")} className="absolute inset-0">
-        <span className="rain absolute -inset-y-24 inset-x-0" />
+        <span ref={pauseOffScreen} className="rain absolute -inset-y-24 inset-x-0" />
       </div>
       <div className="absolute bottom-(--floor) left-[calc(-1*var(--out))] h-px w-(--home)">
         <Tower part={part} />
