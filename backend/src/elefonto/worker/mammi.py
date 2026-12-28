@@ -503,6 +503,8 @@ async def _events(spoken: AsyncIterable):
 class ActedCall(Call):
     """The real call, except that nothing it learns from Mammi counts as someone's own decision."""
 
+    may_hurry = False  # nobody is there to wait for an answer
+
     def __init__(self, ctx: JobContext, record: store.Call) -> None:
         # No notes from earlier calls, and nothing the user kept: it would be marked as told.
         # Nobody needs a translator for someone made up.
