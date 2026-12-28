@@ -157,6 +157,12 @@ class Costs:
             "faults_today": sum(day_of(r["created_at"]) == today() for r in self.rows("faults")),
         }
 
+    def count_faults(self, last_days: int) -> list[dict]:
+        since = datetime.now(UTC) - timedelta(days=last_days)
+        rows = self.rows("faults")
+        kinds = [r["kind"] for r in rows if datetime.fromisoformat(r["created_at"]) > since]
+        return [{"kind": kind, "times": kinds.count(kind)} for kind in sorted(set(kinds))]
+
     # --- feedback
 
     def write_feedback(self, who: int, wrote: str, version: str, language: str) -> None:

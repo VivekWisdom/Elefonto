@@ -95,6 +95,7 @@ from . import (
     circles,
     costs,
     direct,
+    health,
     messages,
     my_hours,
     overview,
@@ -135,6 +136,7 @@ app.include_router(asks.router)
 app.include_router(written.router)
 app.include_router(costs.router)
 app.include_router(overview.router)
+app.include_router(health.router)
 # After all others under /api/admin, because it answers for the rest of it.
 app.include_router(admin.router)
 
@@ -2193,4 +2195,5 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         await by_itself(step)
     if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
+    await by_itself(lambda: costs_kept.ran(costs_kept.CLEAN_UP))
     return {"deleted": deleted}

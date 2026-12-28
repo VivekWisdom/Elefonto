@@ -50,6 +50,10 @@ const numbers = {
   accounts: 5000, new_week: 12, active_today: 80, active_7: 310, active_28: 900, calls_today: 44,
   rupees_today: 27, rupees_month: 1234.5, open_feedback: 3, faults_today: 0,
 };
+const health = {
+  database_ms: 42, faults: { call: 2 }, cleaned_at: "2026-12-28T03:00:00Z", clean_up_late: false,
+  settings: [{ group: "more", settings: [{ name: "CHAT", there: true }, { name: "TELL", there: false }] }],
+};
 const costs = {
   ...spent, ready: true, prices_of: "2026-12-28", nobodys: 12,
   most: [{ id: 2, name: "Tara", email: TARA, rupees: 300 }],
@@ -73,6 +77,7 @@ beforeEach(() => {
     "GET /api/numbers": [],
     "GET /api/admin/costs": costs,
     "GET /api/admin/overview": { numbers },
+    "GET /api/admin/health": health,
     "GET /api/feedback": [],
   };
   Object.assign(globalThis, {
@@ -234,7 +239,7 @@ test("the numbers come first, the rest is folded, and the log is last", async ()
   const shown = await page();
   // Without the accounts, which are folds in a fold.
   const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
-  assert.deepEqual(folds, [t.costs, t.featuresOff(1), t.accounts, t.going, t.wrote, t.changes]);
+  assert.deepEqual(folds, [t.costs, t.featuresOff(1), t.accounts, t.going, t.health, t.wrote, t.changes]);
   assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.search));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });
@@ -580,4 +585,19 @@ test("the first numbers stand above everything that can be pressed", async () =>
   answers["GET /api/admin/overview"] = { numbers: null };
   const before = await page();
   assert.ok(before.text().includes(t.notMeasured) && !before.text().includes(t.newWeek));
+});
+
+test("health says how the database is, when the clean-up ran, and which settings are there", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/health"));
+  await open(shown, t.health);
+  const fold = () => shown.all("details").find((one) => one.text.startsWith(t.health))!.text;
+  assert.ok(fold().includes(t.fast(42)) && fold().includes("28 December 2026"));
+  assert.ok(fold().includes(en.numbers.faults.call) && !fold().includes(t.late));
+  assert.ok(fold().includes(t.onServer(1, 2)) && fold().includes("CHATYes") && fold().includes("TELLNo"));
+  answers["GET /api/admin/health"] = { ...health, database_ms: null, faults: null, clean_up_late: true };
+  const other = await page();
+  await open(other, t.health);
+  assert.ok(other.text().includes(t.late) && other.text().includes(t.noAnswer));
 });

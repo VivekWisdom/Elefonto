@@ -1,5 +1,7 @@
 """What the admin page says about costs: sums, prices, and whose they are. All made up."""
 
+import asyncio
+import re
 from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
@@ -7,6 +9,7 @@ import pytest
 
 from elefonto import store, usage
 from elefonto.api import costs as page
+from elefonto.api import health
 from elefonto.config import ROOT
 from elefonto.core.prices import LATEST_PRICE, Feature, Service, Unit
 from elefonto.stores import costs
@@ -277,3 +280,74 @@ def test_the_first_numbers_count_accounts_calls_and_costs(home):  # noqa: F811
     home.db.missing.add("rpc/read_overview")
     answer = send(home.owner, "GET", "/overview")
     assert (answer.status_code, answer.json()) == (200, {"numbers": None})
+
+
+# --- how the service is
+
+
+def well(home) -> dict:  # noqa: F811
+    answer = send(home.owner, "GET", "/health")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_health_says_what_broke_and_when_the_clean_up_ran(home, monkeypatch):  # noqa: F811
+    for kind, ago in (("call", 1), ("call", 2), ("recap", 6), ("save", 8)):
+        at = (datetime.now(UTC) - timedelta(days=ago)).isoformat()
+        home.db._add("faults", {"kind": kind, "created_at": at}, "", {})
+    before = well(home)
+    assert before["faults"] == {"call": 2, "recap": 1}
+    assert before["cleaned_at"] is None and before["clean_up_late"] is False
+    assert before["database_ms"] >= 0
+    monkeypatch.setenv("CRON_SECRET", "timer")
+    for _ in range(2):
+        home.browser().get("/api/clean-up", headers={"Authorization": "Bearer timer"})
+    (row,) = home.db.rows("last_runs")
+    after = well(home)
+    assert after["cleaned_at"] and after["clean_up_late"] is False
+    row["at"] = (datetime.now(UTC) - timedelta(hours=30)).isoformat()
+    assert well(home)["clean_up_late"] is True
+
+
+def test_settings_are_yes_or_no_and_never_a_value(home, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("WEB_PUSH_KEY", "a-made-up-secret")
+    monkeypatch.setenv("CHAT", "0")
+    monkeypatch.setenv(LATEST_PRICE, "a lot")
+    answer = send(home.owner, "GET", "/health")
+    assert "a-made-up-secret" not in answer.text and "a lot" not in answer.text
+    there = {
+        each["name"]: each["there"] for g in answer.json()["settings"] for each in g["settings"]
+    }
+    assert there["WEB_PUSH_KEY"] is True
+    assert there["CHAT"] is there[LATEST_PRICE] is False
+    assert {type(value) for value in there.values()} == {bool}
+
+
+def test_every_setting_that_we_describe_is_listed():
+    example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    described = set(re.findall(r"^#? ?([A-Z][A-Z_]+)=", example, re.MULTILINE))
+    listed = {name for names in health.SETTINGS.values() for name in names}
+    # Only for our own scripts, for a test of the iPhone app, and values that have a default.
+    ours = {"SUPABASE_DB_PASSWORD", "APNS_SANDBOX", "VISITOR_CALLS_A_DAY"}
+    assert described - listed == ours | {"DEMO_USER_NAME", "DEMO_PERSON_NAME"}
+    assert listed <= described
+
+
+def test_health_calls_nobody_but_the_database(home, monkeypatch):  # noqa: F811
+    source = (ROOT / "backend/src/elefonto/api/health.py").read_text(encoding="utf-8")
+    assert not re.search(r"import .*(sarvam|livekit|httpx|voice)", source)
+
+
+def test_health_before_the_migration_and_without_a_database(home, monkeypatch):  # noqa: F811
+    home.db.missing.add("last_runs")
+    assert well(home)["cleaned_at"] is None
+    monkeypatch.setenv("CRON_SECRET", "timer")
+    home.browser().get("/api/clean-up", headers={"Authorization": "Bearer timer"})
+    assert not home.db.rows("faults")
+
+    async def down(*_args, **_more):
+        raise store.StoreError("down")
+
+    monkeypatch.setattr(store, "_send", down)
+    found = asyncio.run(health.read_health(None))
+    assert found.database_ms is found.faults is found.cleaned_at is None
