@@ -229,10 +229,3 @@ test("for anyone else there is no such page, and Settings doesn't speak of it", 
   const others = JSON.stringify([en, bn]);
   for (const text of [t.open, t.numbers, t.link]) assert.ok(!others.includes(text), text);
 });
-
-test("the server too answers others as for an address that doesn't exist", () => {
-  const source = readFileSync(new URL("../proxy.ts", import.meta.url), "utf8");
-  assert.match(source, /matcher: \["\/admin", "\/numbers"\]/);
-  assert.match(source, /status !== 404\) return NextResponse\.next\(\)/);
-  assert.match(source, /rewrite\(new URL\("\/no-such-page"/);
-});

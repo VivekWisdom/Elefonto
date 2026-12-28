@@ -6,7 +6,7 @@ Asked for on 27 December 2026. The first part was built on 28 December: "What is
 
 ## What is there
 
-`/admin`, opened from Settings, only for an account with `is_owner` that is signed in with Google, or the owner's own space. Everyone else gets the answer of a page that doesn't exist. `/numbers` shows the same page with the counts open. It is in English in every language, and its texts are beside it (`web/app/(app)/admin/texts.ts`).
+`/admin`, opened from Settings, only for an account with `is_owner` that is signed in with Google, or the owner's own space. Everyone else gets the API's answer for a route that doesn't exist, and the page shows the text of a page that doesn't exist. (Its HTTP status is still 200, and the tabs stand below it: a real 404 needs `web/proxy.ts`, which `test_assetlinks.py` rules out.) `/numbers` shows the same page with the counts open. It is in English in every language, and its texts are beside it (`web/app/(app)/admin/texts.ts`).
 
 - **Phone numbers:** whose the owner's number is, a warning if that account is gone or a setting is missing, and "Link to another account": an email, then one question with the name. The link is kept in the database and wins over `LINE_USER_ID`. If the linked account is deleted, the number belongs to nobody until it is linked again. Linking moves no people and no saved numbers.
 - **Features,** for everyone: phone alerts, Join, "only my people", the shared number, ringing ordinary phones, messages in one's own voice, texts in the chat, the elephant's card, saving the words of chats, questions from recaps, the week plan's agent. A feature that the server's settings don't have can't be switched on here.
