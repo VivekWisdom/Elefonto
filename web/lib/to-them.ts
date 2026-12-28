@@ -887,6 +887,85 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
   },
 };
 
+type TextPage = {
+  /** What happens to an answer, typed or spoken. */
+  about: (user: string) => string;
+  write: string;
+  send: string;
+  /** What the user sends with the link. */
+  invite: (name: string) => string;
+};
+
+/** For someone who opens a text. The rest of that page is in `MESSAGE_PAGE`. */
+export const TEXT_PAGE: Record<CallLanguage, TextPage> = {
+  hi: {
+    about: (user) => `एक AI आपका जवाब जाँचेगा, फिर वह ${user} को मिल जाएगा। आवाज़ सेव नहीं होगी।`,
+    write: "आपका जवाब",
+    send: "भेजें",
+    invite: (name) => `नमस्ते ${name}! मैंने आपके लिए एक संदेश लिखा है। यह लिंक खोलकर पढ़िए और जवाब दीजिए। लिंक 7 दिन चलेगा।`,
+  },
+  en: {
+    about: (user) => `An AI checks your answer, then ${user} gets it. The sound isn’t kept.`,
+    write: "Your answer",
+    send: "Send",
+    invite: (name) => `Hello ${name}! I wrote you a message. Open this link to read it and answer. The link works for 7 days.`,
+  },
+  bn: {
+    about: (user) => `একটা AI আপনার উত্তর দেখে নেবে, তারপর ${user} সেটা পাবেন। আওয়াজ রাখা হবে না।`,
+    write: "আপনার উত্তর",
+    send: "পাঠান",
+    invite: (name) => `নমস্কার ${name}! আপনাকে একটা মেসেজ লিখেছি। এই লিংকটা খুলে পড়ুন আর উত্তর দিন। লিংকটা 7 দিন চলবে।`,
+  },
+  ta: {
+    about: (user) => `உங்க பதிலை ஒரு AI சரிபார்க்கும், அப்புறம் அது ${user} கிட்ட போய்ச் சேரும். குரல் சேமிக்கப்படாது.`,
+    write: "உங்க பதில்",
+    send: "அனுப்புங்க",
+    invite: (name) => `வணக்கம் ${name}! உங்களுக்கு ஒரு செய்தி எழுதியிருக்கேன். இந்த லிங்கைத் திறந்து படிச்சு, பதில் சொல்லுங்க. லிங்க் 7 நாள் வேலை செய்யும்.`,
+  },
+  te: {
+    about: (user) => `మీ జవాబుని ఒక AI చూస్తుంది, తర్వాత అది ${user} కి చేరుతుంది. మీ గొంతు సేవ్ అవ్వదు.`,
+    write: "మీ జవాబు",
+    send: "పంపండి",
+    invite: (name) => `నమస్కారం ${name}! మీకు ఒక సందేశం రాశాను. ఈ లింక్ తెరిచి చదివి, జవాబివ్వండి. లింక్ 7 రోజులు పనిచేస్తుంది.`,
+  },
+  kn: {
+    about: (user) => `ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಒಂದು AI ಪರಿಶೀಲಿಸುತ್ತದೆ, ಆಮೇಲೆ ಅದು ${user} ಅವರಿಗೆ ತಲುಪುತ್ತದೆ. ಧ್ವನಿ ಉಳಿಸುವುದಿಲ್ಲ.`,
+    write: "ನಿಮ್ಮ ಉತ್ತರ",
+    send: "ಕಳಿಸಿ",
+    invite: (name) => `ನಮಸ್ಕಾರ ${name}! ನಿಮಗೆ ಒಂದು ಸಂದೇಶ ಬರೆದಿದ್ದೇನೆ. ಈ ಲಿಂಕ್ ತೆರೆದು ಓದಿ, ಉತ್ತರ ಕೊಡಿ. ಲಿಂಕ್ 7 ದಿನ ಕೆಲಸ ಮಾಡುತ್ತದೆ.`,
+  },
+  ml: {
+    about: (user) => `നിങ്ങളുടെ മറുപടി ഒരു AI പരിശോധിക്കും, പിന്നെ അത് ${user}-ന് കിട്ടും. ശബ്ദം സൂക്ഷിക്കില്ല.`,
+    write: "നിങ്ങളുടെ മറുപടി",
+    send: "അയയ്ക്കൂ",
+    invite: (name) => `നമസ്കാരം ${name}! ഞാൻ നിങ്ങൾക്ക് ഒരു സന്ദേശം എഴുതിയിട്ടുണ്ട്. ഈ ലിങ്ക് തുറന്ന് വായിച്ച് മറുപടി തരൂ. ലിങ്ക് 7 ദിവസം പ്രവർത്തിക്കും.`,
+  },
+  mr: {
+    about: (user) => `एक AI तुमचं उत्तर तपासेल, मग ते ${user} यांना मिळेल. आवाज सेव्ह होणार नाही.`,
+    write: "तुमचं उत्तर",
+    send: "पाठवा",
+    invite: (name) => `नमस्कार ${name}! मी तुमच्यासाठी एक निरोप लिहिला आहे. ही लिंक उघडून वाचा आणि उत्तर द्या. लिंक 7 दिवस चालेल.`,
+  },
+  gu: {
+    about: (user) => `એક AI તમારો જવાબ તપાસશે, પછી એ ${user}ને મળશે. અવાજ સચવાશે નહીં.`,
+    write: "તમારો જવાબ",
+    send: "મોકલો",
+    invite: (name) => `નમસ્તે ${name}! મેં તમારા માટે એક સંદેશો લખ્યો છે. આ લિંક ખોલીને વાંચો અને જવાબ આપો. લિંક 7 દિવસ ચાલશે.`,
+  },
+  pa: {
+    about: (user) => `ਇੱਕ AI ਤੁਹਾਡਾ ਜਵਾਬ ਜਾਂਚੇਗਾ, ਫਿਰ ਉਹ ${user} ਨੂੰ ਮਿਲ ਜਾਵੇਗਾ। ਆਵਾਜ਼ ਸੇਵ ਨਹੀਂ ਹੋਵੇਗੀ।`,
+    write: "ਤੁਹਾਡਾ ਜਵਾਬ",
+    send: "ਭੇਜੋ",
+    invite: (name) => `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${name}! ਮੈਂ ਤੁਹਾਡੇ ਲਈ ਇੱਕ ਸੁਨੇਹਾ ਲਿਖਿਆ ਹੈ। ਇਹ ਲਿੰਕ ਖੋਲ੍ਹ ਕੇ ਪੜ੍ਹੋ ਅਤੇ ਜਵਾਬ ਦਿਓ। ਲਿੰਕ 7 ਦਿਨ ਚੱਲੇਗਾ।`,
+  },
+  od: {
+    about: (user) => `ଗୋଟିଏ AI ଆପଣଙ୍କ ଉତ୍ତର ଯାଞ୍ଚ କରିବ, ତା'ପରେ ତାହା ${user}ଙ୍କୁ ମିଳିବ। ସ୍ୱର ସେଭ୍ ହେବ ନାହିଁ।`,
+    write: "ଆପଣଙ୍କ ଉତ୍ତର",
+    send: "ପଠାନ୍ତୁ",
+    invite: (name) => `ନମସ୍କାର ${name}! ମୁଁ ଆପଣଙ୍କ ପାଇଁ ଗୋଟିଏ ବାର୍ତ୍ତା ଲେଖିଛି। ଏହି ଲିଙ୍କ ଖୋଲି ପଢ଼ନ୍ତୁ ଓ ଉତ୍ତର ଦିଅନ୍ତୁ। ଲିଙ୍କ 7 ଦିନ ଚାଲିବ।`,
+  },
+};
+
 /** When the user keeps the words of chats. On the page of the call, and for a caller with an account. */
 type WrittenDown = {
   writes: (name: string) => string;

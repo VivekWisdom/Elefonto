@@ -30,6 +30,8 @@ const instead: Record<string, string> = {
     export const remembered = () => globalThis.testHooks.words.language;
     export const useChosenLanguage = remembered;
     export const useMe = () => null;`),
+  // A drawing that moves, which is tested by itself.
+  "@/components/logo/logo-mark": fake("export const LogoMark = () => null;"),
   // Only for someone without a space, and it brings half the app with it.
   "./welcome": fake("export const Welcome = () => null;"),
 };

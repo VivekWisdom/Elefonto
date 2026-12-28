@@ -37,7 +37,7 @@ type Props = {
   onSent?: () => void;
 };
 
-function whyItFailed(error: unknown, words: Words) {
+export function whyItFailed(error: unknown, words: Words) {
   const t = words.family;
   const detail = error instanceof ApiError ? error.detail : null;
   const known: Record<string, string> = {
@@ -358,10 +358,10 @@ function SentOnes({ sent, path, onChange }: { sent: Sent[]; path: string; onChan
 
 type Answered = { person_id: number; name: string; urgent: boolean };
 
-/** On Today: who answered one in the last two days. */
+/** On Today: who answered one, or a text, in the last two days. */
 export function Answers() {
   const { data: me } = useLoad<Me>("/api/me");
-  return me?.can_send_messages ? <AnswerList /> : null;
+  return me?.can_send_messages || me?.can_chat ? <AnswerList /> : null;
 }
 
 function AnswerList() {

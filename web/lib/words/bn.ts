@@ -304,6 +304,12 @@ export const bn: Words = {
     talked: "আপনাদের কথা হয়েছে",
     older: "আগেরগুলো দেখান",
     empty: "এখানে এখনও কিছু নেই।",
+    write: "মেসেজ লিখুন",
+    send: "পাঠান",
+    sendLink: "এবার ওঁকে লিংকটা পাঠান।",
+    another: "আরেকটা লিখুন",
+    opened: "খোলা হয়েছে",
+    unopened: "এখনও খোলা হয়নি",
   },
 
   askFirst: {

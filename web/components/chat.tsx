@@ -12,6 +12,7 @@ import { LoadFailed } from "./load-failed";
 import { type Recap, RecapBody } from "./recap-body";
 import { useWords } from "./screens";
 import { VoiceMessage } from "./voice-message";
+import { WriteText } from "./write-text";
 
 type Sent = {
   kind: "message";
@@ -21,6 +22,8 @@ type Sent = {
   /** What the voice said, if that was a translation. */
   says: string | null;
   language: CallLanguage;
+  /** Or else as text. */
+  in_voice: boolean;
   opened: boolean;
 };
 type Answer = {
@@ -153,6 +156,9 @@ function Chat({ person, version, children }: Props) {
             </ol>
           </div>
         )}
+        {!person.cannot_ring && person.is_adult && (
+          <WriteText person={person} onSent={readAgain} />
+        )}
         <VoiceMessage person={person} inChat onSent={readAgain} />
       </section>
     </>
@@ -180,6 +186,9 @@ const bubble = "max-w-[88%] rounded-3xl px-4 py-3 text-xl whitespace-pre-wrap wr
 function Mine({ sent, busy, onRemove }: { sent: Sent; busy: boolean; onRemove: (id: string) => void }) {
   const words = useWords();
   const t = words.family;
+  const [read, unread] = sent.in_voice
+    ? [t.sayHeard, t.sayUnheard]
+    : [words.chat.opened, words.chat.unopened];
   return (
     <div className="flex flex-col items-end gap-1">
       <p lang={langOf(sent.text)} className={`${bubble} rounded-br-md bg-accent text-white`}>
@@ -191,7 +200,7 @@ function Mine({ sent, busy, onRemove }: { sent: Sent; busy: boolean; onRemove: (
           {sent.says}
         </p>
       )}
-      <More at={sent.at} state={sent.opened ? t.sayHeard : t.sayUnheard}>
+      <More at={sent.at} state={sent.opened ? read : unread}>
         <button type="button" disabled={busy} className={secondary} onClick={() => onRemove(sent.id)}>
           {t.sayRemove}
         </button>

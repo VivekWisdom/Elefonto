@@ -19,7 +19,7 @@ const recap = { kind: "recap", at: "2026-12-10T10:00:00Z", recap: sample };
 const talked = { kind: "talked", at: "2026-12-11T10:00:00Z" };
 const sent = {
   kind: "message", at: "2026-12-12T10:00:00Z", id: "m1", text: "<b>Hi</b> www.example.com",
-  says: null, language: "hi", opened: true,
+  says: null, language: "hi", in_voice: false, opened: true,
 };
 const answer = {
   kind: "answer", at: "2026-12-13T10:00:00Z", id: "m1", text: "ठीक हूँ", shown: "I am fine", urgent: false,
@@ -141,6 +141,13 @@ test("one message can be deleted, and the chat is read again", async () => {
   await shown.press(en.family.sayRemove);
   assert.ok(asked.includes(`DELETE /api/people/${AGREED}/messages/m1`));
   assert.ok(asked.at(-1)!.startsWith(`GET ${CHAT}`));
+});
+
+test("a text says if it was opened, and a message in a voice if it was heard", async () => {
+  assert.ok((await page()).text().includes(en.chat.opened));
+  answers[CHAT] = { entries: [{ ...sent, in_voice: true }], more: false, help: null };
+  const text = (await page()).text();
+  assert.ok(text.includes(en.family.sayHeard) && !text.includes(en.chat.opened));
 });
 
 test("an empty chat says so", async () => {

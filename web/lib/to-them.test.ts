@@ -8,6 +8,7 @@ import {
   messageAsking,
   messageToConnect,
   messageWithApp,
+  TEXT_PAGE,
   WRITTEN_DOWN,
 } from "./to-them.ts";
 
@@ -48,6 +49,20 @@ test("a message in the user's voice says before and after the press that an AI s
     assert.match(page.sent("Rohan"), /Rohan/, language);
     assert.match(page.invite("Mammi"), /Mammi.*AI.*AI.*7/, language);
   }
+});
+
+test("a text says who gets the answer and that an AI checks it, and its link never speaks of a voice", () => {
+  const seen = new Set<string>();
+  for (const language of ALL_LANGUAGES) {
+    const page = TEXT_PAGE[language];
+    assert.match(page.about("Rohan"), /AI.*Rohan/, language);
+    assert.ok(page.about("Rohan").length <= 100, language);
+    assert.match(page.invite("Mammi"), /Mammi[^]*7/, language);
+    assert.doesNotMatch(page.invite("Mammi"), /AI|undefined/, language); // nothing speaks it
+    assert.ok(page.send.length <= 16 && page.write.length <= 24, language);
+    seen.add(page.invite("Mammi"));
+  }
+  assert.equal(seen.size, ALL_LANGUAGES.length);
 });
 
 test("asking for their yes names the AI and calls it one, and only an adult may chat with it", () => {

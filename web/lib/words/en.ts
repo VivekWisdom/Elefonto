@@ -286,6 +286,12 @@ export const en = {
     talked: "You two talked",
     older: "Show earlier ones",
     empty: "Nothing here yet.",
+    write: "Write a message",
+    send: "Send",
+    sendLink: "Now send them the link.",
+    another: "Write another",
+    opened: "Opened",
+    unopened: "Not opened yet",
   },
 
   askFirst: {

@@ -6,14 +6,16 @@ import { ApiError, api, askForSound } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
 import { useClip } from "@/lib/clip";
-import { htmlLang } from "@/lib/languages";
+import { htmlLang, langOf } from "@/lib/languages";
 import { type Recording, startRecording } from "@/lib/recorder";
-import { CALL_PAGE, MESSAGE_PAGE } from "@/lib/to-them";
-import { danger, primary, secondary } from "@/lib/ui";
+import { CALL_PAGE, MESSAGE_PAGE, TEXT_PAGE } from "@/lib/to-them";
+import { card, danger, field, hint, primary, secondary } from "@/lib/ui";
 
 const LONGEST_MS = 28_000; // as on every other recording that is written down
+const LONGEST = 300; // letters, as in core/message.py
 
-type Waiting = { user_name: string; can_answer: boolean };
+/** `text`: what the user wrote. Without it, the message is in their voice. */
+type Waiting = { user_name: string; can_answer: boolean; text?: string };
 type Understood = { text: string; emergency: boolean; stopped: boolean };
 type Answer = "none" | "speaking" | "sending" | "sent";
 
@@ -31,6 +33,7 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [answer, setAnswer] = useState<Answer>("none");
   const [understood, setUnderstood] = useState<Understood | null>(null);
+  const [typed, setTyped] = useState("");
   const recording = useRef<Recording | null>(null);
   const here = useRef(true);
 
@@ -52,6 +55,7 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
 
   function whatHappened(error: unknown) {
     if (!(error instanceof ApiError)) return t.failed;
+    if (error.status === 429) return t.expired; // a text that was opened as often as it can be
     if (error.status === 409 && error.detail === "stopped") return call.stopped;
     return [404, 409, 422].includes(error.status) ? t.expired : t.failed;
   }
@@ -104,6 +108,21 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
     }
   }
 
+  async function writeBack() {
+    setProblem(null);
+    setAnswer("sending");
+    try {
+      const json = { code: code(), text: typed };
+      setUnderstood(await api<Understood>("/api/messages/write-back", { method: "POST", json }));
+      setAnswer("sent");
+    } catch (error) {
+      setAnswer("none"); // what they typed is still there
+      if (error instanceof ApiError && [404, 409].includes(error.status)) {
+        setOver(whatHappened(error));
+      } else setProblem(t.failed);
+    }
+  }
+
   const user = waiting?.user_name ?? "";
   const emergency = understood?.emergency;
   const headline = emergency
@@ -123,6 +142,74 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
                 : t.ready(user);
   const quietNow = over || understood?.stopped || emergency;
 
+  if (waiting?.text !== undefined && !quietNow && answer !== "sent") {
+    const own = TEXT_PAGE[language];
+    return (
+      <main
+        lang={htmlLang(language)}
+        className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 py-10"
+      >
+        <h1 aria-live="polite" className="text-3xl leading-snug font-semibold text-balance">
+          {answer === "speaking" ? t.speaking : t.ready(user)}
+        </h1>
+        {/* Only text, exactly as it was typed: nothing in it becomes a link or a part of the page. */}
+        <p
+          lang={langOf(waiting.text)}
+          className={`${card} text-2xl whitespace-pre-wrap wrap-anywhere`}
+        >
+          {waiting.text}
+        </p>
+        {problem && (
+          <p role="alert" className="text-2xl text-danger">
+            {problem}
+          </p>
+        )}
+        {answer === "speaking" ? (
+          <button type="button" className={danger} onClick={() => recording.current?.stop()}>
+            {t.done}
+          </button>
+        ) : (
+          waiting.can_answer && (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void writeBack();
+              }}
+            >
+              <textarea
+                required
+                rows={2}
+                maxLength={LONGEST}
+                aria-label={own.write}
+                placeholder={own.write}
+                value={typed}
+                readOnly={answer === "sending"}
+                onChange={(event) => setTyped(event.target.value)}
+                className={`${field} field-sizing-content max-h-60 py-3 text-2xl`}
+              />
+              {typed.trim() ? (
+                <button type="submit" disabled={answer === "sending"} className={primary}>
+                  {answer === "sending" ? t.sending : own.send}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={answer === "sending"}
+                  className={`${secondary} min-h-16 text-2xl`}
+                  onClick={speak}
+                >
+                  {answer === "sending" ? t.sending : t.answer}
+                </button>
+              )}
+              <p className={hint}>{own.about(user)}</p>
+            </form>
+          )
+        )}
+      </main>
+    );
+  }
+
   return (
     <main
       lang={htmlLang(language)}
@@ -136,7 +223,8 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
         {waiting && !quietNow && answer === "none" && (
           <p className="text-2xl text-muted">{clip.heard ? t.answerAbout(user) : t.about(user)}</p>
         )}
-        {understood && !emergency && !understood.stopped && (
+        {/* What was written down for them, so that they can see it. */}
+        {understood && !emergency && !understood.stopped && understood.text !== typed && (
           <p className="text-2xl text-muted">
             {t.youSaid}: {understood.text}
           </p>
@@ -153,6 +241,7 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
         </a>
       ) : (
         waiting &&
+        waiting.text === undefined &&
         !quietNow && (
           <div className="flex w-full flex-col gap-4">
             {answer === "speaking" ? (
