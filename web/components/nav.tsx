@@ -37,7 +37,7 @@ export function Nav({ at, children }: { at?: string; children?: React.ReactNode 
           aria-hidden
           className="hidden wide:-order-2 wide:mb-4 wide:block wide:px-3"
         >
-          <Wordmark className="h-10" />
+          <Wordmark className="h-14" />
         </Link>
         <ul className="mx-auto flex max-w-md wide:contents">
           {TABS.map(({ href, name }) => {
@@ -50,7 +50,7 @@ export function Nav({ at, children }: { at?: string; children?: React.ReactNode 
                 <Link
                   href={href}
                   aria-current={open ? "page" : undefined}
-                  className={`flex min-h-16 items-center justify-center border-t-4 px-1 text-center text-lg leading-tight font-semibold max-[400px]:[&:lang(ml)]:text-base max-[400px]:[ul:has(button)_&:lang(ta)]:text-base focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground wide:min-h-12 wide:justify-start wide:gap-3 wide:rounded-xl wide:border-t-0 wide:px-3 wide:text-left wide:text-xl ${
+                  className={`flex min-h-16 items-center justify-center border-t-4 px-1 text-center text-lg leading-tight font-semibold max-[400px]:[&:lang(ml)]:text-base max-[400px]:[ul:has(button)_&]:text-base max-[400px]:[ul:has(button)_&:is(:lang(ta),:lang(ml))]:text-sm focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground wide:min-h-14 wide:justify-start wide:gap-4 wide:rounded-xl wide:border-t-0 wide:px-3 wide:text-left wide:text-2xl ${
                     open
                       ? "border-accent text-accent wide:bg-accent/10"
                       : "border-transparent text-muted wide:hover:bg-foreground/5"
@@ -59,7 +59,7 @@ export function Nav({ at, children }: { at?: string; children?: React.ReactNode 
                   <svg
                     viewBox="0 0 24 24"
                     aria-hidden
-                    className="hidden size-6 shrink-0 fill-none stroke-current stroke-2 wide:block"
+                    className="hidden size-7 shrink-0 fill-none stroke-current stroke-2 wide:block"
                   >
                     <path d={ICONS[name]} strokeLinecap="round" strokeLinejoin="round" />
                   </svg>

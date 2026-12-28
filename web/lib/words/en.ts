@@ -1345,11 +1345,8 @@ export const en = {
     undo: "Undo",
     undone: "Taken back",
     listening: "I’m listening. Say yes, or press the button.",
-    /** The same while he stays open, and what leaves the browser then. */
-    hearing: "I’m listening. Close me when you’re done.",
-    /** On a phone, where he takes one line. */
+    /** The same while he stays open. Beside it is room for one line. */
     hears: "I’m listening",
-    silence: "Nothing is sent while nobody speaks.",
     noYes: "I didn’t hear a clear yes. Nobody was called.",
     aloud: "Spoken answers",
     aloudAbout: "When you tell me something, I answer aloud. I never read out a recap.",

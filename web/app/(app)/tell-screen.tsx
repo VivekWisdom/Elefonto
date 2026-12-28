@@ -378,15 +378,13 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
         )}
         {failed && <DidntSave />}
       </div>
-      {calm && (
-        <div className={`${stays ? "hidden wide:contents" : "contents"}`}>
-          <Chat
-            chat={chat}
-            now={found?.told}
-            open={card !== null || done !== null}
-            shown={card?.said !== undefined}
-          />
-        </div>
+      {calm && !stays && (
+        <Chat
+          chat={chat}
+          now={found?.told}
+          open={card !== null || done !== null}
+          shown={card?.said !== undefined}
+        />
       )}
       {calm && beside && found && (
         <>
@@ -477,8 +475,8 @@ function Examples({ say }: { say: string[] }) {
   );
 }
 
-/** Over a page on a phone, where only the line that says whether he listens is shown. */
-const ONE_LINE = "max-lg:sr-only";
+/** Over a page, where only the line that says whether he listens is shown. */
+const ONE_LINE = "sr-only";
 
 /** Before the first try, and after one that led to nothing. */
 function Ask({ card, stays }: { card: Card | null; stays?: boolean }) {
@@ -505,9 +503,7 @@ function Ask({ card, stays }: { card: Card | null; stays?: boolean }) {
         </Link>
       ) : (
         // The longest one only at first: after a try, "That's wrong" needs the room.
-        <div className={stays ? "hidden wide:block" : ""}>
-          <Examples say={card ? [t.sayCall, t.sayLast] : [t.sayCall, t.sayRemind, t.sayLast]} />
-        </div>
+        !stays && <Examples say={card ? [t.sayCall, t.sayLast] : [t.sayCall, t.sayRemind, t.sayLast]} />
       )}
     </div>
   );

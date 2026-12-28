@@ -102,26 +102,29 @@ export function Writing({ box, text, longest, busy, error, onChange, onSend }: W
         onSend();
       }}
     >
-      <textarea
-        ref={box}
-        required
-        rows={1}
-        maxLength={longest}
-        aria-label={t.write}
-        placeholder={t.write}
-        value={text}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${field} field-sizing-content max-h-60 py-3`}
-      />
+      {/* "Send" is beside it, so nothing below moves once that goes, and a second tap lands nowhere. */}
+      <div className="flex items-end gap-2">
+        <textarea
+          ref={box}
+          required
+          rows={1}
+          maxLength={longest}
+          aria-label={t.write}
+          placeholder={t.write}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+          className={`${field} field-sizing-content max-h-36 min-w-0 resize-none flex-1 py-3`}
+        />
+        {text.trim() && (
+          <button type="submit" disabled={busy} className={`${primary} w-auto! min-h-14! px-5! text-xl!`}>
+            {t.send}
+          </button>
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-xl text-danger">
           {error}
         </p>
-      )}
-      {text.trim() && (
-        <button type="submit" disabled={busy} className={primary}>
-          {t.send}
-        </button>
       )}
     </form>
   );

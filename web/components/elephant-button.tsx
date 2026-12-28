@@ -13,9 +13,8 @@ export function ElephantButton() {
   const open = useElephantOpen();
   if (!useMe()?.tell_stays) return null;
   return (
-    // Open, he stands in the same corner on a wide screen, so his button would be under him.
     <li
-      className={`flex shrink-0 items-center wide:fixed wide:right-6 wide:bottom-6 ${open ? "wide:invisible" : ""}`}
+      className="flex shrink-0 items-center wide:fixed wide:right-12 wide:bottom-12"
     >
       <button
         type="button"
@@ -24,9 +23,9 @@ export function ElephantButton() {
         aria-expanded={open}
         aria-label={words.tell.open}
         onClick={open ? closeElephant : openElephant}
-        className={`flex rounded-full focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground wide:shadow-[0_4px_18px_rgb(43_33_27/0.3)] ${open ? "ring-4 ring-accent/35" : ""}`}
+        className={`relative isolate -mt-3 flex rounded-full wide:mt-0 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground wide:shadow-[0_4px_18px_rgb(43_33_27/0.3)] ${open ? "ring-4 ring-accent/35" : ""}`}
       >
-        <LogoMark state="calm" moves={false} className="size-12 rounded-full wide:size-16" />
+        <LogoMark state="calm" moves={false} className="size-14 rounded-full wide:size-20" />
       </button>
     </li>
   );

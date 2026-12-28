@@ -12,7 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <IncomingCall />
       <WidePages>
         <div data-wide className="flex flex-1 flex-col wide:flex-row">
-          <main className={`${page} flex flex-1 flex-col gap-8 pb-10 wide:pb-28`}>
+          <main className={`${page} flex flex-1 flex-col gap-8 pb-10 wide:pb-36`}>
             {children}
           </main>
           <Suspense>

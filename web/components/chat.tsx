@@ -231,10 +231,14 @@ function Chat({ person, version, onRemoved, children }: Props) {
   return (
     <>
       {children}
-      <section ref={place} className={`flex flex-col gap-3 wide:col-start-1 ${sheet}`}>
+      {/* As high as the window, so that all of it is in sight: what was said, and the box to write in. */}
+      <section
+        ref={place}
+        className={`flex min-h-[calc(100dvh-5.5rem)] flex-col gap-3 wide:col-start-1 wide:min-h-[calc(100dvh-16rem)] ${sheet}`}
+      >
         <h2 className={heading}>{t.title}</h2>
         {!data && failed && <LoadFailed error={failed} onRetry={reload} />}
-        {data && !entries.length && <p className={hint}>{t.empty}</p>}
+        {!entries.length && <p className={`${hint} flex-1`}>{data && t.empty}</p>}
         {entries.some((one) => one.kind === "recap" && one.recap.is_sample) && (
           <p className={hint}>{words.person.samples}</p>
         )}
@@ -250,7 +254,7 @@ function Chat({ person, version, onRemoved, children }: Props) {
             role="log"
             aria-label={t.title}
             tabIndex={0}
-            className="flex max-h-[70dvh] flex-col-reverse wide:max-h-[max(15rem,100dvh-27rem)] overflow-y-auto rounded-3xl border-2 border-foreground/10 bg-foreground/5 p-3 focus-visible:outline-4 focus-visible:outline-foreground"
+            className="flex min-h-48 flex-1 basis-[0px] flex-col-reverse overflow-y-auto rounded-3xl border-2 border-foreground/10 bg-foreground/5 p-3 focus-visible:outline-4 focus-visible:outline-foreground"
           >
             {/* So this is at the end. */}
             <div ref={end} aria-hidden className="h-2 shrink-0" />
@@ -345,24 +349,20 @@ function Chat({ person, version, onRemoved, children }: Props) {
           ))}
         <VoiceMessage person={person} inChat onSent={readAgain} />
         {(whole?.has_texts || entries.some(isText)) && (
-          // As far down as "Send" is high: that goes once a text is sent, and a second tap there
-          // must not land here.
-          <div className="mt-16 flex flex-col">
-            <RemoveMessage
-              small
-              ask={t.removeAll}
-              warning={[
-                t.removeAllWarning,
-                entries.some((one) => one.kind === "text") && t.ownCopy,
-                (whole?.had_help || entries.some((one) => "urgent" in one && one.urgent)) &&
-                  t.removeHelp,
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              busy={busy}
-              onRemove={() => remove("", isText)}
-            />
-          </div>
+          <RemoveMessage
+            small
+            ask={t.removeAll}
+            warning={[
+              t.removeAllWarning,
+              entries.some((one) => one.kind === "text") && t.ownCopy,
+              (whole?.had_help || entries.some((one) => "urgent" in one && one.urgent)) &&
+                t.removeHelp,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            busy={busy}
+            onRemove={() => remove("", isText)}
+          />
         )}
       </section>
     </>

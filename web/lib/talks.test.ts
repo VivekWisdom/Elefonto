@@ -94,7 +94,7 @@ async function talking(also: object = {}) {
   return Object.assign(page, { closed });
 }
 
-const hears = (page: Page) => page.text().includes(en.tell.hearing);
+const hears = (page: Page) => page.text().includes(en.tell.hears);
 const button = (page: Page, text: string) => page.all("button").some((one) => one.text === text);
 /** Says the next sentence, once he listens. */
 async function speak(page: Page, times: number) {
@@ -161,7 +161,7 @@ test("a correction changes the same reminder, and Undo brings the old time back"
   assert.equal(sent[2].json?.time, "18:00");
   await until(page, () => page.text().includes(en.tell.undone), "it isn't said");
   assert.ok(!button(page, en.tell.undo));
-  assert.ok(page.text().includes("Undo that") && !page.text().includes("No, make it seven"));
+  assert.ok(!page.text().includes("No, make it seven"));
   await until(page, () => lines.length === 3, "he says nothing");
   assert.deepEqual(lines, ["saved", "saved", "taken_back"]);
 });

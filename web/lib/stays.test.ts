@@ -86,7 +86,7 @@ async function staying(suggested = true) {
   return Object.assign(page, { closed });
 }
 
-const hears = (page: Page) => page.text().includes(en.tell.hearing);
+const hears = (page: Page) => page.text().includes(en.tell.hears);
 const has112 = (page: Page) => page.all("a").some(({ props }) => props.href === "tel:112");
 const button = (page: Page, text: string) => page.all("button").some((one) => one.text === text);
 
@@ -311,10 +311,10 @@ test("he has one button on every page, and Today has no second one", async () =>
   assert.match(read("app/(app)/layout.tsx"), /<Nav>\s*<ElephantPanel \/>\s*<\/Nav>/);
 });
 
-test("the line that the microphone is on is there in both sizes", () => {
+test("the line that the microphone is on is one short line on every screen", () => {
   const code = readFileSync(new URL("../app/(app)/tell-listen.tsx", import.meta.url), "utf8");
-  assert.match(code, /wide:hidden">\{t\.hears\}/);
-  assert.match(code, /hidden wide:inline">\{t\.hearing\}/);
+  assert.match(code, /state === "on" \? t\.hears/);
+  assert.doesNotMatch(code, /wide:|max-lg:/);
 });
 
 test("the line that the microphone is on stands above a recap, which may be long", () => {
