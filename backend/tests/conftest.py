@@ -98,7 +98,7 @@ def nothing_real(monkeypatch):
     usage._Seen.day = None  # nobody was here yet
     for key in ("LINE_ALERTS", "LINE_JOINS"):
         monkeypatch.delenv(key, raising=False)
-    off = ("LINE_CLOSES", "LINE_SHARED", "LINE_NUMBER", "SHARED_LINE_ON", "RING_OUT")
+    off = ("LINE_CLOSES", "LINE_SHARED", "LINE_NUMBER", "SHARED_LINE_ON", "RING_OUT", "DIAL")
     for key in (
         *off,
         "OWN_QUESTIONS",

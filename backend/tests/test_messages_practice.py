@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from .test_budget import zone_at_noon
 from .world import LOCK, ZONE
 
 
@@ -36,6 +37,7 @@ def test_nothing_can_be_made_for_them_whatever_their_name(world, practice, path,
 
 def test_a_link_from_before_is_over_but_stop_still_works(world, practice):
     client, person = practice
+    person["timezone"] = zone_at_noon()  # or it would fail at night in India
     person["is_practice"], person["consent_at"] = False, datetime.now(UTC).isoformat()
     answer = client.post(f"/api/people/{person['id']}/texts", json={"text": "Come on Sunday"})
     assert answer.status_code == 201, answer.text

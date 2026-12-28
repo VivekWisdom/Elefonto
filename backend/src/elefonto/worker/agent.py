@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import datetime
 from functools import cached_property, partial
@@ -326,11 +326,7 @@ class Call:
         # Subscribe to nothing by default, so the AI never receives the user's microphone.
         await self.ctx.connect(auto_subscribe=AutoSubscribe.SUBSCRIBE_NONE)
         self.joined = time.monotonic()
-        try:
-            async with asyncio.timeout(THEY_COME_WITHIN):
-                relative = await self.ctx.wait_for_participant(identity=RELATIVE)
-        except TimeoutError:
-            await self.nobody_came()
+        if (relative := await self.they_come()) is None:
             return
         for publication in relative.track_publications.values():
             self.on_track(publication, relative)
@@ -350,6 +346,19 @@ class Call:
         )
         self.watcher = asyncio.create_task(self.watch_silence())
         self.action = asyncio.create_task(self.open())
+
+    async def they_come(self) -> rtc.RemoteParticipant | None:
+        """Whoever answered the link is on their way. None if they didn't come, and then all is over."""
+        try:
+            async with asyncio.timeout(THEY_COME_WITHIN):
+                return await self.ctx.wait_for_participant(identity=RELATIVE)
+        except TimeoutError:
+            await self.nobody_came()
+            return None
+
+    @property
+    def opening_voices(self) -> Sequence[store.Voice]:
+        return self.user.voices
 
     def instructions(self) -> str:
         return companion.instructions(
@@ -406,7 +415,7 @@ class Call:
                 self.sarvam,
                 self.user_name,
                 self.person.name,
-                self.user.voices,
+                self.opening_voices,
                 self.person.opening_style,
                 self.language,
                 self.pace,
@@ -464,13 +473,16 @@ class Call:
         self.left = True
         self.flow.handle(Event.SERVICE_ERROR)
         await self.publish(CallStatus(self.flow.state, self.flow.outcome))
+        await self.hang_up()
+        self.ctx.shutdown(reason="the call could not start")
+
+    async def hang_up(self) -> None:
         room = self.ctx.job.room.name
         leaving = api.RoomParticipantIdentity(room=room, identity=RELATIVE)
         try:
             await self.ctx.api.room.remove_participant(leaving)
         except (aiohttp.ClientError, api.ServerError) as error:  # they may have gone already
             logger.warning("hang up hit %s", type(error).__name__)
-        self.ctx.shutdown(reason="the call could not start")
 
     # --- carrying out moves
 
@@ -1294,7 +1306,12 @@ async def call(ctx: JobContext) -> None:
         made = await message_call(ctx, record)
     elif record and not why_not_call(record.person, datetime.now().astimezone()):
         acted = ctx.job.metadata == ACTOR
-        made = acted_call(ctx, record) if acted else Call(ctx, record, memories, kept)
+        if record.kind == "phone":
+            from .by_phone import PhoneCall
+
+            made = PhoneCall(ctx, record, memories, kept)
+        else:
+            made = acted_call(ctx, record) if acted else Call(ctx, record, memories, kept)
     else:
         made = None
     # The API refuses these too, but a stop can arrive after the link was opened.
@@ -1303,7 +1320,8 @@ async def call(ctx: JobContext) -> None:
         ctx.shutdown(reason="this call is not allowed")
         return
     made.trial = ctx.job.metadata == TRIAL
-    if ctx.job.metadata != ACTOR:  # nothing a made-up Mammi says is written down
+    # Nothing a made-up Mammi says is written down, and on a phone no page tells them that it would be.
+    if ctx.job.metadata != ACTOR and made.record.kind != "phone":
         made.words = await for_call(made.record, made.person, made.memories)
     running[ctx.job.id] = made
     await running[ctx.job.id].run()

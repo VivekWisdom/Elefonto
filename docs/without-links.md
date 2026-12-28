@@ -1,6 +1,6 @@
 # Ringing their phone instead of sending a link
 
-A plan, written on 28 December 2026. Nothing of it is built, and nothing here is legal advice. "Checked" means read in our code. "Read" means read in search results that day, not on every page itself.
+A plan, written on 28 December 2026. Its first step is built, with pretend phones only: see "What is built". Nothing here is legal advice. "Checked" means read in our code. "Read" means read in search results that day, not on every page itself.
 
 ## Today, and then
 
@@ -15,12 +15,27 @@ From the moment they pick up, everything is the same call: who is speaking and t
 
 ## Why this fits the app
 
-- **One place decides who the relative is.** The AI waits for whoever is in the room as `relative` (`rooms.py`, `worker/agent.py`). A browser takes that seat today. LiveKit can put a phone call in the same seat. Checked, not tried with our worker.
+- **One place decides who the relative is.** The AI waits for whoever is in the room as `relative` (`rooms.py`, `worker/agent.py`). A browser takes that seat today. LiveKit can put a phone call in the same seat. Tried on 28 December with our worker and pretend phones: it works.
 - **`core/flow.py` stays.** It decides every move from what was said, and doesn't know where the sound comes from.
 - **No silence when they pick up.** The AI makes its first lines before it joins. So we get those ready first and only then let the phone ring.
 - **The parts are there.** The LiveKit package we use already has phone and WhatsApp calls. Nothing in our code uses them.
 
-An earlier test with pretend phones, without our AI in it: 24 of 24 that picked up were connected, in about 2 seconds. In 2 of them no sound was found, and the cause is unknown.
+## What is built
+
+Off without `DIAL=1`, on no screen yet, and only for numbers that begin with +999, a country that doesn't exist. So no real phone can ring, whatever is behind it.
+
+1. You press Call. The AI comes into the room and makes its first lines. Nothing rings yet.
+2. It says that it is ready. Only then does the page send the number, and the phone rings.
+3. They pick up, and the call goes on as with a link. If nobody picks up, you learn why: busy, not reachable, not picked up. Nothing of it is saved.
+
+**Tried on 28 December** with our own API and worker, LiveKit's server and its phone bridge, and pretend phones that ring, listen and answer. Sarvam and the database were stand-ins, so this shows that the call works, not how well speech is understood on a phone:
+- Both sides heard each other. The AI's words about being an AI came first, and whole. "Hello?" said over them wasn't taken for an answer.
+- "Stop calling me" ended the call and blocked the next one. In an emergency they were told to call 112, the line stayed open, and the user could come in.
+- Nobody joined: the AI chatted, a recap was written, and the phone was hung up.
+- Busy, switched off, declined, never picked up, picked up and hung up at once, a recording that answers, and the user changing their mind.
+- A stop saved between Call and the ring: nothing rang. Three presses at once: one ring. The number was in no log and in no table.
+
+From Call to the ring it took 7 to 9 seconds there, because the AI makes its first lines before. The phones are in `scripts/pretend_phones`.
 
 ## Three ways to ring
 
@@ -51,6 +66,7 @@ The app picks the best way for each person, and tells you which: app, then Whats
 | The button for 112 | Said aloud, as now. The line stays open for you, as now |
 | Saying no to writing down | They can already say it |
 | Which language | The one saved for them |
+| The user's name in the message | Their phone shows the app's number, not the user's. They have to save it once, or they may not pick up |
 
 "Stop calling me" and an emergency have to be understood in phone sound, which carries less than a browser. That needs its own tests in all 11 languages before a real person is rung.
 
@@ -64,12 +80,12 @@ And only you can open the accounts, have the law answered in writing, and allow 
 
 ## In this order
 
-1. **With pretend phones, free.** Press Call, a drawn phone rings, both sides are heard. Also busy, switched off, not picked up, a recording that answers, and "stop calling me" said in phone sound. It shows whether our AI really works in that seat.
+1. **With pretend phones.** Built and tried, see above. **Still to come in this step:** "stop calling me" and calls for help in phone sound, understood by Sarvam's real models in all 11 languages. It costs a few credits.
 2. **WhatsApp or phone, to your own number only.** Whichever account and clearance comes first.
 3. **One parent who agreed,** then a few families.
 4. **The link moves behind "Other ways to reach them".**
 
-It should start from pull request 27: that is where a place for the AI is given out (`api/places.py`), and a phone call has to take one too.
+It builds on pull request 27, where a place for the AI is given out (`api/places.py`): a phone call takes one too.
 
 **Stop if** the AI misses a "stop" or a call for help in phone sound, or if nobody confirms in writing that these calls are allowed.
 

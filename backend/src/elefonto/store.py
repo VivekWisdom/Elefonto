@@ -84,7 +84,8 @@ class Call:
     person: Person
     user: User
     answers: int = 0
-    kind: str = "jumbo"  # or "direct": between two accounts. See stores/direct.py
+    # "jumbo" by a link, "phone" to an ordinary phone, "direct" between two accounts (stores/direct.py)
+    kind: str = "jumbo"
 
 
 def _now() -> str:
@@ -634,13 +635,19 @@ async def withdraw_consent(person_id: int) -> None:
 # --- calls
 
 
-async def new_call(person_id: int, *, acted: bool = False) -> UUID:
+async def new_call(person_id: int, *, acted: bool = False, by_phone: bool = False) -> UUID:
     """With a made-up Mammi, nobody can open its link, and it never counts as a call without an
     answer, whatever happens to it."""
-    row = {"person_id": person_id}
+    row = {"person_id": person_id} | ({"kind": "phone"} if by_phone else {})
     if acted:
         row |= {"answers": limits.ANSWERS, "outcome": mammi.NOT_OVER}
     return UUID((await _send("POST", "calls", json=row))[0]["id"])
+
+
+async def rung_since(person_id: int, since: datetime) -> int:
+    """How often their ordinary phone was made to ring."""
+    params = {"person_id": f"eq.{person_id}", "kind": "eq.phone", "answers": "gt.0"}
+    return await _count("calls", params | {"created_at": f"gte.{since.isoformat()}"})
 
 
 async def forget_call(call_id: UUID) -> None:

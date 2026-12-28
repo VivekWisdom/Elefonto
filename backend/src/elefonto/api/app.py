@@ -99,6 +99,7 @@ from . import (
     asks,
     circles,
     costs,
+    dial,
     direct,
     direct_texts,
     elephant,
@@ -140,6 +141,7 @@ app.include_router(messages.router)
 app.include_router(chats.router)
 app.include_router(direct_texts.router)
 app.include_router(circles.router)
+app.include_router(dial.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
 app.include_router(ring_out.router)

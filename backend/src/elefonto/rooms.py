@@ -15,6 +15,9 @@ ANSWER_TOPIC = "host-answer"
 DECLINE = b"decline"
 NO_TRANSLATION = b"no-translation"  # either of them can send this
 WAITING = "waiting"  # the state before the AI is there. The flow knows the others
+# Only when their ordinary phone is rung, and before anyone has picked up.
+READY = "ready"  # the AI is there with its first lines, so the phone may ring now
+RINGING = "ringing"
 # What is sent along with the AI. A worker that doesn't know TRIAL takes the call like any other.
 ACTOR = "actor"  # another AI plays the person who is called, which is always a call to try the app
 TRIAL = "trial"  # a call to try the app
