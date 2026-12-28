@@ -225,7 +225,8 @@ test("he stops when the screen goes, and when a call rings", () => {
   // Someone who may need help takes the place of the whole screen.
   assert.match(
     read("app/(app)/today-screen.tsx"),
-    /telling === "now" && suggestion\?\.reason !== "emergency"/,
+    /telling === "now" && !helpFirst/,
+    /helpFirst = data\?\.suggestion\?\.reason === "emergency" \|\| onTheLine\.help\.length > 0/,
   );
 });
 

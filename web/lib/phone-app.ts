@@ -48,7 +48,7 @@ const STAYS = /^\/(ring|talk|call|help)(\/|$)/;
 
 /**
  * Whether the page may go there now. `nobodyWaits`: the page of an emergency is open, but the call was
- * on the phone or is over, so nobody can be joined there. Today still shows that they may need help.
+ * on the phone, so nobody can be joined there. Today still shows that they may need help.
  */
 export function mayGo(page: string, pathname: string, nobodyWaits = false) {
   return PAGE.test(page) && (!STAYS.test(pathname) || (nobodyWaits && /^\/help\/?$/.test(pathname)));

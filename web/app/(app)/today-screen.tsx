@@ -10,7 +10,7 @@ import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
 import { NotificationOffer } from "@/components/notifications";
-import { OnTheLine } from "@/components/on-the-line";
+import { OnTheLineNow, OnTheLineSaid, useOnTheLine } from "@/components/on-the-line";
 import { OtherCalls } from "@/components/other-calls";
 import { ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
@@ -43,6 +43,7 @@ export function TodayScreen() {
   const words = useWords();
   const t = words.today;
   const { data, failed, reload } = useLoad<Today>("/api/today");
+  const onTheLine = useOnTheLine();
   const [calling, setCalling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -69,7 +70,7 @@ export function TodayScreen() {
   }, [reload]);
 
   // Someone who may need help comes before anything the user is telling him.
-  const helpFirst = data?.suggestion?.reason === "emergency";
+  const helpFirst = data?.suggestion?.reason === "emergency" || onTheLine.help.length > 0;
   useEffect(() => {
     if (helpFirst) closeElephant();
   }, [helpFirst]);
@@ -80,7 +81,7 @@ export function TodayScreen() {
 
   const { suggestion, next_up } = data;
   // Someone who may need help comes first, also while the user is telling the elephant something.
-  if (telling === "now" && suggestion?.reason !== "emergency") {
+  if (telling === "now" && !helpFirst) {
     return (
       <TellScreen
         suggestion={suggestion && { person: suggestion.person, why: because(suggestion, words) }}
@@ -143,13 +144,15 @@ export function TodayScreen() {
   if (!suggestion) {
     return (
       <div className="flex flex-1 flex-col justify-center gap-4 wide:block">
+        <OnTheLineSaid {...onTheLine} />
         <OtherCalls>
           {({ urgent, rang, others }) => (
             <Columns className={ROWS}>
               <Column className={FIRST}>
                 {hello}
+                <OnTheLineNow people={onTheLine.help} />
                 {urgent}
-                <OnTheLine />
+                <OnTheLineNow people={onTheLine.on} />
               </Column>
               <Column className={LAST}>{data.setup === "done" && <TourOffer />}</Column>
               <Column className={BESIDE}>
@@ -306,35 +309,40 @@ export function TodayScreen() {
   );
 
   return (
-    <OtherCalls>
-      {({ urgent: help, rang, others }) => (
-        <Columns className={ROWS}>
-          <Column className={FIRST}>
-            {!urgent && hello}
-            {help}
-            <OnTheLine />
-          </Column>
-          <Column className={LAST}>
-            {!urgent && !calling && data.setup === "done" && <TourOffer />}
-          </Column>
-          <Column className={BESIDE}>
-            {/* Someone who may need help comes before what others answered. */}
-            {!urgent && rang}
-            {!urgent && <ReadyToTalk people={data.ready} />}
-            {!urgent && <Answers />}
-          </Column>
-          <Column className={`${WHO} ${sheet} ${urgent ? "wide:border-2 wide:border-danger" : ""}`}>{who}</Column>
-          <Column className={BELOW}>
-            {urgent && <Answers />}
-            {urgent && <ReadyToTalk people={data.ready} />}
-            {urgent && rang}
-            {others}
-            {!urgent && planned}
-            {!urgent && data.setup === "done" && <NotificationOffer />}
-            {!urgent && unfinished}
-          </Column>
-        </Columns>
-      )}
-    </OtherCalls>
+    <>
+      <OnTheLineSaid {...onTheLine} />
+      <OtherCalls>
+        {({ urgent: help, rang, others }) => (
+          <Columns className={ROWS}>
+            <Column className={FIRST}>
+              {!urgent && hello}
+              <OnTheLineNow people={onTheLine.help} />
+              {help}
+              {!urgent && <OnTheLineNow people={onTheLine.on} />}
+            </Column>
+            <Column className={LAST}>
+              {!urgent && !calling && data.setup === "done" && <TourOffer />}
+            </Column>
+            <Column className={BESIDE}>
+              {/* Someone who may need help comes before what others answered. */}
+              {!urgent && rang}
+              {!urgent && <ReadyToTalk people={data.ready} />}
+              {!urgent && <Answers />}
+            </Column>
+            <Column className={`${WHO} ${sheet} ${urgent ? "wide:border-2 wide:border-danger" : ""}`}>{who}</Column>
+            <Column className={BELOW}>
+              {urgent && <OnTheLineNow people={onTheLine.on} />}
+              {urgent && <Answers />}
+              {urgent && <ReadyToTalk people={data.ready} />}
+              {urgent && rang}
+              {others}
+              {!urgent && planned}
+              {!urgent && data.setup === "done" && <NotificationOffer />}
+              {!urgent && unfinished}
+            </Column>
+          </Columns>
+        )}
+      </OtherCalls>
+    </>
   );
 }

@@ -32,7 +32,8 @@ export function HelpScreen() {
 
 type Around = {
   children?: React.ReactNode;
-  /** Nobody can be joined here, so in the phone app a pressed line may open its page (`mayGo`). */
+  /** They were on the phone, so nobody can be joined here, and in the phone app a pressed line may open
+   * its page (`mayGo`). Not for "gone": that is also the answer while we can't see who is there. */
   nobodyWaits?: boolean;
 };
 
@@ -122,7 +123,7 @@ function Alert({ id }: { id: string }) {
           : t.expired;
 
   return (
-    <Page nobodyWaits={settled && !talking}>
+    <Page nobodyWaits={!talking && (missing || help?.state === "phone")}>
       <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
         <h1 className="text-3xl leading-tight font-semibold text-balance text-danger">
           {help?.name ? words.ring.emergency(help.name) : words.line.urgent}

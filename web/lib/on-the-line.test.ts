@@ -7,8 +7,12 @@ import { en } from "./words/en.ts";
 /** The line on Today while the AI has someone on the phone. */
 
 withSound();
-const { OnTheLine } = await import("../components/on-the-line.tsx");
-const nani = { id: "0b8f4c1e-0000-4000-8000-000000000000", name: "Nani" };
+const { OnTheLineNow, OnTheLineSaid, useOnTheLine } = await import("../components/on-the-line.tsx");
+function OnTheLine() {
+  const found = useOnTheLine();
+  return [found.help, found.on].map((people) => ({ type: OnTheLineNow, props: { people } })).concat({ type: OnTheLineSaid, props: found } as never);
+}
+const nani = { id: "0b8f4c1e-0000-4000-8000-000000000000", name: "Nani", help: null };
 
 let asked: string[] = [];
 function answer(found: object) {
@@ -36,4 +40,14 @@ test("nothing is there while nobody is on the phone, or without a line", async (
   const other = await screen(OnTheLine, {}, en, { has_line: false });
   other.leave();
   assert.deepEqual([other.all("a").length, asked], [0, []]);
+});
+
+test("someone who may need help comes first, in red, and opens the alert", async () => {
+  answer([nani, { id: "a", name: "Mammi", help: "h1" }]);
+  const page = await screen(OnTheLine, {}, en, { has_line: true });
+  page.leave();
+  assert.deepEqual(page.all("a").map((link) => link.props.href), ["/help#h1", `/live#${nani.id}`]);
+  assert.match(String(page.all("a")[0].props.className), /border-danger/);
+  const said = page.all("p").map((one) => [one.props.role, one.text]);
+  assert.deepEqual(said, [["alert", en.today.mayNeedHelp("Mammi")], ["status", en.live.title("Nani")]]);
 });

@@ -46,7 +46,7 @@ ONE, CHOOSE, SAVED_ONLY, ON_NO_LIST, UNCLEAR, FULL, OFF = (
 )
 SAYS = {
     Language.HINDI: {
-        ONE: "{names} से अभी बात नहीं हो पाएगी। सार {names} को मिलेगा। बताइए, क्या कहना है?",
+        ONE: "{names} को क्या बताना है?",
         CHOOSE: "यह फ़ोन किसके लिए है: {names}? सार सिर्फ़ उन्हीं को मिलेगा।",
         SAVED_ONLY: "यह नंबर सिर्फ़ सेव किए हुए लोगों के लिए है, इसलिए संदेश नहीं लिया जा सकता।",
         ON_NO_LIST: "आपका नंबर यहाँ किसी की सूची में नहीं है, इसलिए संदेश नहीं लिया जा सकता।",
@@ -55,7 +55,7 @@ SAYS = {
         OFF: "इस नंबर पर अभी कोई संदेश नहीं लिया जा सकता।",
     },
     Language.ENGLISH: {
-        ONE: "{names} can't talk right now. {names} gets a summary. What would you like to say?",
+        ONE: "What shall I tell {names}?",
         CHOOSE: "Who is this call for: {names}? Only they get a summary.",
         SAVED_ONLY: "This number is only for saved contacts, so I can't take a message.",
         ON_NO_LIST: "Your number isn't on anyone's list here, so I can't take a message.",

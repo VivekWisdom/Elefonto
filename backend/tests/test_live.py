@@ -282,7 +282,7 @@ def on_today(client) -> list[dict]:
 def test_today_says_who_is_on_the_phone_and_only_to_their_user(house):
     assert on_today(house.owner) == []
     live_id = on_the_phone(house)
-    assert on_today(house.owner) == [{"id": live_id, "name": "Kamla"}]
+    assert on_today(house.owner) == [{"id": live_id, "name": "Kamla", "help": None}]
     assert on_today(house.other) == []
     assert house.browser().get("/api/live").status_code == 401
 
@@ -297,10 +297,24 @@ def test_today_says_it_only_while_the_ai_has_them(house, over):
     assert on_today(house.owner) == []
 
 
-def test_today_leaves_someone_who_may_need_help_to_the_alert(house):
-    on_the_phone(house)
+@pytest.mark.parametrize("then", [{}, {"ended_at": ago(seconds=1)}, {"told_agent_at": ago()}])
+def test_today_says_at_once_that_they_may_need_help_also_after_the_call(house, then):
+    live_id = on_the_phone(house)
     need_help(house.sarvam)
-    assert on_today(house.owner) == []
+    rows(house)[0] |= then
+    help_id = look(house.owner, live_id)["help"]
+    assert help_id and on_today(house.owner) == [{"id": live_id, "name": "Kamla", "help": help_id}]
+    assert on_today(house.other) == []
+
+
+def test_a_new_call_does_not_hide_that_they_needed_help_in_the_last_one(house):
+    first = on_the_phone(house)
+    need_help(house.sarvam)
+    rows(house)[0] |= {"started_at": ago(minutes=2), "ended_at": ago(minutes=1)}
+    house.db.rows("help_alerts")[0]["created_at"] = ago(seconds=90)
+    on_the_phone(house)
+    (one,) = on_today(house.owner)
+    assert one["id"] == first and one["help"]
 
 
 def test_today_has_one_line_for_each_person_with_their_newest_call(house):

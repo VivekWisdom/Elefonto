@@ -125,7 +125,9 @@ def test_one_match_is_greeted_with_the_name_of_who_gets_the_message(shared, clie
     shared["lists"] = [Reached(MEERA, person(id=2))]
     answer = told(client)
     assert answer["mode"] == "chat" and answer["user_name"] == "Meera"
-    assert "Meera gets a summary" in answer["says_en"] and "Rao" not in str(answer)
+    # It says who hears of it, and no more: the whole greeting took ten seconds before.
+    assert answer["says_en"] == "What shall I tell Meera?" and "Rao" not in str(answer)
+    assert answer["says_hi"] == "Meera को क्या बताना है?"
     done(client, answer)
     assert shared["taken"][0][:2] == (2, 2)
 
