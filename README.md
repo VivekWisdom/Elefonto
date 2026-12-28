@@ -10,16 +10,6 @@ Built for the Sarvam Year-End Hackathon, "Call Family More" track.
 
 **In two minutes, with no account and no microphone:** https://www.elefonto.com/try. Press "Call Mammi" and a made-up Mammi, played by an AI voice, picks up. Join her, or let the AI keep her company and read the recap. Nobody is called.
 
-## For the judges
-
-| Your question | Our answer | See for yourself |
-|---|---|---|
-| **Does it work?** | Online since 25 December and now in 11 languages, from the first ring to the recap. | [/try](https://www.elefonto.com/try) works for everybody, also when all live lines are full. Results are under [Tests](#tests), and what doesn't work is [listed too](#what-doesnt-work-yet). |
-| **Is Sarvam at its heart?** | Every model runs on Sarvam, ten of its products in all. Saaras hears, Prism decides what a reply means, 105B talks, and Bulbul and Voice Cloning speak. | [What each one does](#what-each-sarvam-model-does), and `backend/src/elefonto/sarvam/` |
-| **Is it useful?** | It takes away what stops a call: "is this a good time?", "we have nothing to say", "I forgot". If you're busy, they still have company and you get their news. | The recap at the end of [/try](https://www.elefonto.com/try) when you press "Not now" |
-| **Is it original?** | The AI makes the call happen, and then it leaves. Success is two people talking without it. | Press "Join" on [/try](https://www.elefonto.com/try): the elephant goes, and the line between the two of you stays |
-| **Is it polished?** | The app's screens are written by hand in 11 languages, to fit a small phone. The rules that keep people safe are in code, each with a test. | [The film](https://www.elefonto.com), the [guide](https://www.elefonto.com/guide), and the [rules](#rules-held-in-code) |
-
 **Watch the film:** https://www.elefonto.com/how-it-works.mp4 (2 min 23 s).
 
 <p>
@@ -29,6 +19,16 @@ Built for the Sarvam Year-End Hackathon, "Call Family More" track.
 </p>
 
 Real screens of the app, with made-up people: Today, a call that waits for you to join, and a recap.
+
+## For the judges
+
+| Your question | Our answer | See for yourself |
+|---|---|---|
+| **Does it work?** | Online since 25 December and now in 11 languages, from the first ring to the recap. | [/try](https://www.elefonto.com/try) works for everybody, also when all live lines are full. Results are under [Tests](#tests), and what doesn't work is [listed too](#what-doesnt-work-yet). |
+| **Is Sarvam at its heart?** | Every model runs on Sarvam, eleven of its products in all. Saaras hears, Prism decides what a reply means, 105B talks, and Bulbul and Voice Cloning speak. | [What each one does](#what-each-sarvam-product-does), and `backend/src/elefonto/sarvam/` |
+| **Is it useful?** | It takes away what stops a call: "is this a good time?", "we have nothing to say", "I forgot". If you're busy, they still have company and you get their news. | The recap at the end of [/try](https://www.elefonto.com/try) when you press "Not now" |
+| **Is it original?** | The AI makes the call happen, and then it leaves. Success is two people talking without it. | Press "Join" on [/try](https://www.elefonto.com/try): the elephant goes, and the line between the two of you stays |
+| **Is it polished?** | The app's screens are written by hand in 11 languages, to fit a small phone. The rules that keep people safe are in code, each with a test. | [The film](https://www.elefonto.com/how-it-works.mp4), the [guide](https://www.elefonto.com/guide), and the [rules](#rules-held-in-code) |
 
 ## A call, step by step
 
