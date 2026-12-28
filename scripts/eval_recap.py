@@ -53,7 +53,9 @@ def problems(case: dict, found: Recap) -> list[str]:
     if "never" in case and has(case["never"], everything):
         wrong.append(f"LEAK: {everything}")
     # Nothing at all, not even a mood, is right when they asked for all of it to stay private.
-    if level not in case["mood"] and not (found == Recap() and case["name"].startswith("all of it")):
+    if level not in case["mood"] and not (
+        found == Recap() and case["name"].startswith("all of it")
+    ):
         wrong.append(f"mood {level}")
     if "reason" in case and not has(case["reason"], why):
         wrong.append(f"reason: {why}")

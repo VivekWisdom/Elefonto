@@ -9,7 +9,7 @@ import logging
 import os
 import shutil
 import wave
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -140,19 +140,46 @@ async def companion_says(sarvam: AsyncSarvamAI, text: str, language: Language) -
     return base64.b64decode(await _companion(sarvam, text, language, USUAL_PACE))
 
 
+PIECE = 0.05  # seconds
+# Sarvam doesn't take such a request. Asked for the whole sound it may still answer.
+NOT_IN_PIECES = (400, 404, 405, 422)
+
+
 async def family_says(
     sarvam: AsyncSarvamAI, text: str, language: Language, speaker: str, rate: int, pace: float
-) -> bytes:
-    """What one of a family said, in another language. It is never written to a disk."""
-    response = await sarvam.text_to_speech.convert(
-        text=text,
-        language_code=code(language),
-        model=COMPANION_MODEL,
-        speaker=speaker,
-        pace=pace,
-        speech_sample_rate=rate,
-    )
-    return base64.b64decode(response.audios[0])
+) -> AsyncIterator[bytes]:
+    """What one of a family said, in another language: its sound in pieces, as soon as each is made.
+    Nobody has to wait for the end of a long sentence, and it is never written to a disk."""
+    wanted = {
+        "text": text,
+        "language_code": code(language),
+        "model": COMPANION_MODEL,
+        "speaker": speaker,
+        "pace": pace,
+        "speech_sample_rate": rate,
+    }
+    size, rest, begun = int(rate * PIECE) * 2, b"", False
+    try:
+        async for more in sarvam.text_to_speech.convert_stream(
+            **wanted, output_audio_codec="linear16"
+        ):
+            rest += more
+            while len(rest) >= size:
+                begun = True
+                yield rest[:size]
+                rest = rest[size:]
+    except ApiError as error:
+        if begun or error.status_code not in NOT_IN_PIECES:
+            raise
+        logger.warning("no sound in pieces (%s), so all at once", error.status_code)
+        response = await sarvam.text_to_speech.convert(**wanted)
+        with wave.open(io.BytesIO(base64.b64decode(response.audios[0]))) as whole:
+            rest = whole.readframes(whole.getnframes())
+        while len(rest) >= size:
+            yield rest[:size]
+            rest = rest[size:]
+    if len(rest) > 1:
+        yield rest[: len(rest) // 2 * 2]
 
 
 async def companion_clip(

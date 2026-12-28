@@ -8,13 +8,11 @@ in one way (`_leave`), and then the people are still connected to each other.
 
 import asyncio
 import contextlib
-import io
 import json
 import logging
 import time
-import wave
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Iterator
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from uuid import UUID, uuid4
@@ -26,7 +24,7 @@ from livekit.agents.utils.audio import audio_frames_from_file
 from livekit.plugins import sarvam as models
 
 from .. import faults, notify, store, usage
-from ..core import family, interpreter
+from ..core import facts, family, interpreter
 from ..core.family import Budget
 from ..core.flow import Event, State
 from ..core.language import Language, live_code
@@ -77,6 +75,22 @@ HURRIED = 1.2  # times the usual pace
 LETTERS_A_SECOND = 14
 CAPTIONS_SECONDS = 20  # that the page says so, after the last sentence that was only written
 
+BUFFERED = (
+    0.15  # seconds of a sentence that have to be there before it begins, so that it doesn't stutter
+)
+
+# We begin to translate before Saaras says that they have finished: a sentence that has ended while they
+# go on, and what it has written so far when they pause, because it waits for half a second then.
+# Nothing of it is spoken or shown before Saaras has said for good that these were the words: a spoken
+# word can't be taken back.
+# If Saaras writes slowly, its final words come before both have passed, and no request is wasted.
+QUIET_FOR = 0.3  # seconds
+QUIET = 0.1  # of the loudest a moment ago
+SETTLED_FOR = 0.25  # seconds in which Saaras has written nothing else
+SENTENCE_AT_LEAST = 30  # letters. A shorter one is translated together with what follows
+REST_AT_LEAST = 25  # letters behind it. "Not three" alone would be nonsense
+AHEAD_AT_MOST = 2  # times in one utterance, because each is a request to 105B
+
 ECHO_AFTER = 0.6  # seconds until the last of it has come from their loudspeaker and back
 
 # Trouble
@@ -84,6 +98,7 @@ MAX_FAILURES = 3  # sentences in a row in which no model answered
 SLOT_SECONDS = 6  # to wait for a free request. Meanwhile what they say is put together
 WORKS_AFTER = 1.5  # seconds without a refusal
 CHAT_TO_SPARE = 8  # requests that are left before one is spent on a second try
+AHEAD_KEEPS = 12  # and before one is spent on what may still go on
 TRIES_AGAIN_AFTER = 8  # seconds of a pause
 PAUSES_AT_MOST = 180
 ASKS_AGAIN = 2  # times in a row. A third time wouldn't help them
@@ -110,6 +125,74 @@ class Played:
         """Whether what began at `since` can be its echo. Whoever answers "Okay" to "Okay" waits for
         its end."""
         return self.began <= since <= (self.ended or now) + ECHO_AFTER
+
+
+class Sound:
+    """A sentence that Sarvam is speaking. It can be heard from its first piece on, and once more from
+    its beginning."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.pieces: list[bytes] = []
+        self.is_whole = False
+        self.error: Exception | None = None
+        self.making: asyncio.Task | None = None
+        self._news = asyncio.Event()
+
+    async def make(self, says: AsyncIterator[bytes]) -> None:
+        try:
+            async for piece in says:
+                self.pieces.append(piece)
+                self._news.set()
+            if not self.pieces:
+                raise ValueError("no sound")
+            self.is_whole = True
+        except Exception as error:  # noqa: BLE001  whoever plays it has to know
+            self.error = error
+        except asyncio.CancelledError:
+            self.error = RuntimeError("not wanted any more")
+            raise
+        finally:
+            self._news.set()
+
+    def cancel(self) -> None:
+        if self.making:
+            self.making.cancel()
+
+    async def _until(self, count: int) -> bool:
+        """Whether there are so many pieces, or all of them. Raises if there will never be."""
+        while len(self.pieces) < count and not self.is_whole:
+            if self.error:
+                raise self.error
+            self._news.clear()
+            await self._news.wait()
+        return len(self.pieces) >= count
+
+    async def begins(self) -> None:
+        await self._until(round(BUFFERED / voice.PIECE))
+
+    async def play(self) -> AsyncIterator[rtc.AudioFrame]:
+        at = 0
+        while await self._until(at + 1):
+            yield _frame(self.pieces[at])
+            at += 1
+
+
+@dataclass(eq=False)
+class Attempt:
+    """A sentence on its way into all the other languages."""
+
+    said: str
+    targets: list[Language]
+    is_sure: bool  # Saaras has said for good that these are the words
+    is_first: bool = False  # they went on after it
+    work: asyncio.Task[translator.Told] = field(init=False)
+    checked: dict[Language, str] = field(default_factory=dict)  # they wait for that
+    sounds: dict[Language, Sound] = field(default_factory=dict)
+
+    def drop(self) -> None:
+        for one in (self.work, *self.sounds.values()):
+            one.cancel()
 
 
 @dataclass(eq=False)
@@ -140,6 +223,13 @@ class Member:
     spoke: asyncio.Event = field(default_factory=asyncio.Event)
     listening: asyncio.Task | None = None
     translating: asyncio.Task | None = None
+    # What Saaras has written of the sentence that goes on, and when it last wrote something else.
+    so_far: str = ""
+    so_far_at: float = 0
+    loudest: float = 0
+    quiet_since: float | None = None
+    ahead: Attempt | None = None
+    aheads: int = 0  # in this utterance
     asked_again: int = 0  # times in a row
     helped: float = 0
 
@@ -150,7 +240,7 @@ class Sentence:
     id: str  # of its line on the screens
     text: str
     at: float
-    sound: asyncio.Task[bytes]
+    sound: Sound
 
 
 @dataclass(eq=False)
@@ -167,13 +257,8 @@ class Lane:
     greeting: asyncio.Task | None = None
 
 
-def _frames(wav: bytes) -> list[rtc.AudioFrame]:
-    with wave.open(io.BytesIO(wav)) as clip:
-        rate, size = clip.getframerate(), clip.getframerate() // 20
-        data = clip.readframes(clip.getnframes())
-    step = size * 2
-    pieces = (data[at : at + step] for at in range(0, len(data), step))
-    return [rtc.AudioFrame(piece, rate, 1, len(piece) // 2) for piece in pieces if piece]
+def _frame(piece: bytes) -> rtc.AudioFrame:
+    return rtc.AudioFrame(piece, SAMPLE_RATE, 1, len(piece) // 2)
 
 
 class FamilyCall:
@@ -205,6 +290,8 @@ class FamilyCall:
         self.paused_since: float | None = None
         self.tries_at = 0.0  # in a pause
         self.captions_until = 0.0
+        self.prepared: set[Language] = set()
+        self.preparing = asyncio.Lock()
         self.warned = False
         self.arranges_at = 0.0
         self.alerted: set[str] = set()
@@ -465,6 +552,7 @@ class FamilyCall:
         if member := self.members.get(who.identity):
             member.here = False
             member.deaf = True  # if they come back, everyone hears them until we do
+            self._drop_ahead(member)
             self._arrange()
 
     def _changed(self, who: rtc.RemoteParticipant) -> None:
@@ -473,6 +561,7 @@ class FamilyCall:
             self._came(who)
         elif language and language is not member.language:
             member.language = language
+            self._drop_ahead(member)
             if member.listening:  # from now on it is heard as the new one
                 member.listening.cancel()
                 member.listening = None
@@ -500,11 +589,22 @@ class FamilyCall:
         if many:
             for member in self.here:
                 self._make_lines(member.language, first=True)
+                self._prepare(member.language)
                 if member.translating is None or member.translating.done():
                     member.translating = self._run(self._translate_what_is_said(member))
             self._greet_who_is_new()
         self._run(self._arrange_voices())
         self._say_how_it_is()
+
+    def _prepare(self, language: Language) -> None:
+        if language not in self.prepared:
+            self.prepared.add(language)
+            self._run(self._put_together(language))
+
+    async def _put_together(self, language: Language) -> None:
+        """The word lists that translations are checked with. One language at a time, beside the sound."""
+        async with self.preparing:
+            await asyncio.to_thread(facts.prepare, language)
 
     def _say_how_it_is(self) -> None:
         direct = tuple(sorted(one.identity for one in self.here if not one.greeted or one.deaf))
@@ -743,6 +843,7 @@ class FamilyCall:
                     async for event in audio:
                         loud = loudness(event.frame)
                         member.levels.heard(loud)
+                        self._may_go_ahead(member, loud)
                         for frame in gate.through(event.frame, loud):
                             heard.push_frame(frame)
                     # They hung up. Saaras needs silence to end their last sentence.
@@ -756,10 +857,14 @@ class FamilyCall:
                         if event.type is stt.SpeechEventType.START_OF_SPEECH:
                             began = time.monotonic()
                             member.begun.append(began)
+                            member.so_far, member.aheads = "", 0
+                        elif event.type is stt.SpeechEventType.INTERIM_TRANSCRIPT:
+                            self._hears_so_far(member, event.alternatives[0].text.strip())
                         elif event.type is stt.SpeechEventType.FINAL_TRANSCRIPT:
                             # They may have gone on before the first part was written.
                             member.begun = member.begun[1:]
                             said = event.alternatives[0].text.strip()
+                            member.so_far = ""
                             ended = time.monotonic() - interpreter.END_OF_TURN_MS / 1000
                             self._heard(member, said, began, ended)
                             began = time.monotonic()
@@ -768,6 +873,7 @@ class FamilyCall:
         finally:
             works.cancel()
             member.begun.clear()
+            member.so_far = ""
             await audio.aclose()
 
     def _heard(self, member: Member, said: str, start: float, end: float) -> None:
@@ -777,10 +883,12 @@ class FamilyCall:
         echoes = [(one.text, now) for one in member.played if one.is_in(start, now)]
         if interpreter.is_echo(said, echoes, now):
             logger.info("heard ourselves, ignored")
+            self._drop_ahead(member)
             return
         self._run(self._check(member, said), self.saves)  # safety first, whatever we are doing
         if any(is_from(member.levels, one.levels, start, end) for one in self._others(member)):
             logger.info("heard somebody else at this microphone, ignored")
+            self._drop_ahead(member)
             return
         if member.greeted and not self.leaving:
             member.said.append(said)
@@ -845,6 +953,114 @@ class FamilyCall:
 
     # --- translating
 
+    def _hears_so_far(self, member: Member, said: str) -> None:
+        if said == member.so_far:
+            return
+        member.so_far, member.so_far_at = said, time.monotonic()
+        found = interpreter.first_sentence(said, SENTENCE_AT_LEAST, REST_AT_LEAST)
+        if found and not member.said and not (member.ahead and member.ahead.is_first):
+            self._go_ahead(member, found[0], is_first=True)
+
+    def _may_go_ahead(self, member: Member, loud: float) -> None:
+        """For each bit of their sound. Whether they have stopped for a moment, and Saaras has written
+        down all of it."""
+        now = time.monotonic()
+        member.loudest = max(loud, member.loudest * 0.998)
+        if loud > QUIET * member.loudest:
+            member.quiet_since = None
+            return
+        member.quiet_since = member.quiet_since or now
+        if (
+            member.so_far
+            and now - member.quiet_since >= QUIET_FOR
+            and now - member.so_far_at >= SETTLED_FOR
+        ):
+            self._go_ahead(member, " ".join([*member.said, member.so_far]))
+
+    def _go_ahead(self, member: Member, said: str, *, is_first: bool = False) -> None:
+        now, targets = time.monotonic(), self._targets(member)
+        if member.ahead:
+            same = member.ahead.said == said or (member.ahead.is_first and not is_first)
+            if same and member.ahead.targets == targets:
+                return
+            self._drop_ahead(member)
+        may = member.greeted and not self.leaving and not self.paused_since and targets
+        if not may or member.aheads >= AHEAD_AT_MOST:
+            return
+        since = member.begun[0] if member.begun else now
+        echoes = [(one.text, now) for one in member.played if one.is_in(since, now)]
+        if interpreter.is_echo(member.so_far, echoes, now) or not self.chat.take(keep=AHEAD_KEEPS):
+            return
+        member.aheads += 1
+        member.ahead = self._begin(member, said, targets, is_sure=False)
+        member.ahead.is_first = is_first
+
+    @staticmethod
+    def _drop_ahead(member: Member) -> None:
+        if member.ahead:
+            member.ahead.drop()
+            member.ahead = None
+
+    def _targets(self, member: Member) -> list[Language]:
+        return sorted(self.languages - {member.language})
+
+    def _begin(
+        self, member: Member, said: str, targets: list[Language], *, is_sure: bool
+    ) -> Attempt:
+        attempt = Attempt(said, targets, is_sure)
+
+        def checked(texts: dict[Language, str]) -> None:
+            if attempt.is_sure:
+                self._begin_to_speak(member, attempt, texts)
+            else:
+                attempt.checked |= texts
+
+        attempt.work = self._run(
+            translator.for_all(
+                self.sarvam,
+                member.language,
+                targets,
+                said,
+                self._may_check,
+                checked,
+                lambda: self.chat.take(keep=CHAT_TO_SPARE),
+            )
+        )
+        return attempt
+
+    def _fits(self, member: Member, said: str, targets: list[Language]) -> bool:
+        """Whether what was begun during their pause is what they said."""
+        ahead = member.ahead
+        return (
+            ahead is not None
+            and ahead.targets == targets
+            and interpreter.same_words(ahead.said, said)
+        )
+
+    def _first_of(self, member: Member, said: str) -> tuple[str, str] | None:
+        """The sentence that was begun while they still spoke, and what they said after it."""
+        if not (member.ahead and member.ahead.is_first):
+            return None
+        found = interpreter.first_sentence(said, SENTENCE_AT_LEAST, REST_AT_LEAST)
+        return found if found and interpreter.same_words(found[0], member.ahead.said) else None
+
+    def _take_ahead(self, member: Member) -> Attempt:
+        """Now it may be spoken."""
+        attempt, member.ahead = member.ahead, None
+        attempt.is_sure = True
+        texts, attempt.checked = attempt.checked, {}
+        if texts:
+            self._begin_to_speak(member, attempt, texts)
+        return attempt
+
+    def _begin_to_speak(self, member: Member, attempt: Attempt, texts: dict[Language, str]) -> None:
+        """If the first translation was refused, a second one takes its place, and nobody may hear the
+        first, also if there is no speech left for the second."""
+        for language in texts:
+            if old := attempt.sounds.pop(language, None):
+                old.cancel()
+        attempt.sounds |= self._make_sounds(member, texts)
+
     async def _translate_what_is_said(self, member: Member) -> None:
         while not self.leaving:
             await member.spoke.wait()
@@ -855,19 +1071,33 @@ class FamilyCall:
                 logger.error("translating for a family broke (%s)", type(error).__name__)
 
     async def _translate(self, member: Member) -> None:
-        targets = sorted(self.languages - {member.language})
+        targets = self._targets(member)
         may_try = not self.paused_since or time.monotonic() >= self.tries_at
         await self._until_it_is_whole(member)
-        got_one = bool(targets) and may_try and await self._wait_for_a_request()
+        whole = " ".join(member.said)
+        begun = self._fits(member, whole, targets) or self._first_of(member, whole) is not None
+        got_one = bool(targets) and may_try and (begun or await self._wait_for_a_request())
         # They may have gone on meanwhile, and the ones that waited go together.
         parts, spoken = member.said.copy(), time.monotonic()
         said = " ".join(parts)
         member.said.clear()
         if not said:
             return
+        if got_one and (found := self._first_of(member, said)):
+            said, rest = found  # its translation is ready, or nearly so
+            parts = [said]
+            member.said.append(rest)
+            member.spoke.set()
         told, sounds = translator.Told({}, answered=False), {}
         if got_one:
-            found = await self._try(member, targets, said)
+            fits = self._fits(member, said, targets)
+            attempt = self._take_ahead(member) if fits else None
+            self._drop_ahead(member)
+            if attempt is None:
+                if begun:  # it would have fitted a moment ago, so no request was taken for this
+                    self.chat.count()
+                attempt = self._begin(member, said, targets, is_sure=True)
+            found = await self._try(member, attempt)
             if found is None:
                 member.said[:0] = parts  # they went on, so it is translated together with the rest
                 member.spoke.set()
@@ -912,29 +1142,16 @@ class FamilyCall:
         self._after_a_miss(member, missed, sum(map(len, listeners.values())))
 
     async def _try(
-        self, member: Member, targets: list[Language], said: str
-    ) -> tuple[translator.Told, dict[Language, asyncio.Task[bytes]]] | None:
+        self, member: Member, attempt: Attempt
+    ) -> tuple[translator.Told, dict[Language, Sound]] | None:
         """None if they went on in the meantime, and this alone was too short to make sense."""
-        sounds: dict[Language, asyncio.Task[bytes]] = {}
-        work = self._run(
-            translator.for_all(
-                self.sarvam,
-                member.language,
-                targets,
-                said,
-                self._may_check,
-                lambda texts: sounds.update(self._make_sounds(member, texts)),
-                lambda: self.chat.take(keep=CHAT_TO_SPARE),
-            )
-        )
-        while not work.done():
-            to_spare = len(said) < JOINS_BELOW and self.chat.left() > CHAT_TO_SPARE
+        while not attempt.work.done():
+            to_spare = len(attempt.said) < JOINS_BELOW and self.chat.left() > CHAT_TO_SPARE
             if to_spare and self._goes_on_talking(member):
-                for task in (work, *sounds.values()):
-                    task.cancel()
+                attempt.drop()
                 return None
-            await asyncio.wait({work}, timeout=TICK)
-        return work.result(), sounds
+            await asyncio.wait({attempt.work}, timeout=TICK)
+        return attempt.work.result(), attempt.sounds
 
     @staticmethod
     def _goes_on_talking(member: Member) -> bool:
@@ -1000,9 +1217,7 @@ class FamilyCall:
 
     # --- speaking
 
-    def _make_sounds(
-        self, member: Member, texts: dict[Language, str]
-    ) -> dict[Language, asyncio.Task[bytes]]:
+    def _make_sounds(self, member: Member, texts: dict[Language, str]) -> dict[Language, Sound]:
         """As many as Sarvam still allows in this minute. While the meaning is still being checked, so
         that nobody waits for both."""
         counts = {language: len(self._who_speaks(language)) for language in texts}
@@ -1016,12 +1231,11 @@ class FamilyCall:
             self.left_out[language] = 0
             waits = sum(len(one.text) for one in self._lane(language).waiting) / LETTERS_A_SECOND
             pace = HURRIED if waits > HURRIES_FROM else 1.0
-            sounds[language] = self._run(
-                voice.family_says(
-                    self.sarvam, texts[language], language, member.speaker, SAMPLE_RATE, pace
-                ),
-                may_fail=True,
+            sound = sounds[language] = Sound(texts[language])
+            says = voice.family_says(
+                self.sarvam, texts[language], language, member.speaker, SAMPLE_RATE, pace
             )
+            sound.making = self._run(sound.make(says))
         return sounds
 
     def _speak(
@@ -1029,11 +1243,11 @@ class FamilyCall:
         member: Member,
         line: str,
         texts: dict[Language, str],
-        sounds: dict[Language, asyncio.Task[bytes]],
+        sounds: dict[Language, Sound],
     ) -> None:
         now = time.monotonic()
         for language, text in texts.items():
-            if language not in sounds:
+            if language not in sounds or sounds[language].text != text:
                 self._only_written(now)
                 continue
             lane = self._lane(language)
@@ -1049,7 +1263,7 @@ class FamilyCall:
     async def _say_sentence(self, lane: Lane, one: Sentence) -> None:
         try:
             try:
-                frames = _frames(await one.sound)
+                await one.sound.begins()
             except Exception as error:  # noqa: BLE001  Sarvam refused, or sent no sound
                 logger.warning("speaking for a family failed (%s)", type(error).__name__)
                 self._only_written(time.monotonic())
@@ -1058,7 +1272,7 @@ class FamilyCall:
             while not self.leaving and not self.paused_since:
                 if not await self._my_turn(lane, one):
                     return
-                if await self._speak_it(lane, one, frames):
+                if await self._speak_it(lane, one):
                     return
         finally:
             one.sound.cancel()
@@ -1079,9 +1293,9 @@ class FamilyCall:
             await asyncio.sleep(TICK)
         return False
 
-    async def _speak_it(self, lane: Lane, one: Sentence, frames: list[rtc.AudioFrame]) -> bool:
+    async def _speak_it(self, lane: Lane, one: Sentence) -> bool:
         """False if a fixed line cut it short. Then it is said again from the beginning: half a
-        sentence can mean something else."""
+        sentence can mean something else. So if the rest of it never comes, they are told."""
         async with lane.playing:
             to = lane.voice
             if to is None:
@@ -1096,12 +1310,16 @@ class FamilyCall:
             await self._send(speaking | {"on": True}, listeners)
             try:
                 with self._is_heard(listeners, one.text):
-                    for frame in frames:
+                    async for frame in one.sound.play():
                         if lane.lines or self.leaving or self.paused_since:
                             to.source.clear_queue()
                             return False
                         await to.source.capture_frame(frame)
                     await to.source.wait_for_playout()
+            except Exception as error:  # noqa: BLE001  the sound broke off
+                logger.warning("a sentence broke off (%s)", type(error).__name__)
+                self._only_written(time.monotonic())
+                self._tell_missed(lane)
             finally:
                 await self._send(speaking | {"on": False}, listeners)
             await asyncio.sleep(BETWEEN)

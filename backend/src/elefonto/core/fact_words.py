@@ -31,6 +31,7 @@ class FactWords:
     next: str = ""
     last: str = ""
     asks: str = ""  # a question also without its mark
+    half: str = ""  # of something, where it stands alone
 
 
 # Who someone is, one step at a time from "me": M and F are the mother and father, B and Z a brother
@@ -140,7 +141,7 @@ FACT_WORDS: dict[Language, FactWords] = {
             "forget*|forgot*|remember*|miss*|avoid*|forbid*|forbade|refus*|stop*|quit|"
             "cancel*|unable|fail*|unless|until|till|otherwise|or else|else|instead|except|"
             "only|hardly|barely|rarely|sick|ill|unwell|unhappy|sad|impossible|wrong|bad|"
-            "worse|empty|closed|off|free|alone|lack*|lost|lose|losing|less|few|fewer|"
+            "worse|closed|off|free|alone|lack*|lost|lose|losing|less|few|fewer|"
             "prevent*|of course|okay|ok|fine|alright|all right|no problem|no worries|"
             "never mind|don't worry|do not worry|can't wait|not only|oh no|or not|if not|"
             "why don't|why not|isn't it|aren't you|won't you|don't you|didn't you|"
@@ -183,6 +184,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="after",
         next="next|coming|upcoming",
         last="last|previous|past",
+        half="half",
         asks="",
     ),
     Language.HINDI: FactWords(
@@ -190,7 +192,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         nearly_no=(
             "भूल*|याद*|छोड़*|छूट*|रोक*|रुक*|बंद*|बन्द*|मना|इनकार|इंकार|कैंसल|रद्द|वरना|"
             "वर्ना|अन्यथा|जब तक|तब तक|सिर्फ़|सिर्फ|केवल|के अलावा|की जगह|के बजाय|बीमार|उदास|"
-            "असंभव|नामुमकिन|गलत|ग़लत|ख़राब|खराब|ख़ाली|खाली|मुफ़्त|मुफ्त|अकेल*|कम|बच*|परहेज़|"
+            "असंभव|नामुमकिन|गलत|ग़लत|ख़राब|खराब|मुफ़्त|मुफ्त|अकेल*|कम|बच*|परहेज़|"
             "परहेज|ज़रूर|जरूर|ठीक है|कोई बात नहीं|नहीं तो|या नहीं|कि नहीं|की नहीं|है ना|"
             "हैं ना|हो ना|है न|हैं न|क्यों नहीं|क्यूँ नहीं|चिंता मत|चिंता न|फ़िक्र मत|"
             "फिक्र मत|फ़िक्र न|फिक्र न|न केवल|ग़ायब|गायब|ख़त्म|खत्म|निश्चिंत|मुश्किल*"
@@ -272,13 +274,14 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="बाद|उपरांत",
         next="अगला|अगले|अगली|आने वाले|आने वाली|आगामी",
         last="पिछला|पिछले|पिछली|बीते|गत",
+        half="आधा|आधी|आधे",
         asks="क्या|कब|कहाँ|कहां|कौन|कैसे|कैसा|कैसी|क्यों|क्यूँ|कितना|कितने|कितनी|किसे|किसको|किसने",
     ),
     Language.MARATHI: FactWords(
         no="नाही|नाहीत|नाहीये|नाहिये|नाहीच|नको|नका|नकोस|नकोत|नकोच|नव्हत*|नसत*|नसेल|नसलेल*|नये|न|ना|विना|शिवाय|*शिवाय|बिना",
         nearly_no=(
             "विसर*|आठवण*|सोड*|थांब*|बंद*|मनाई|मना|नकार*|रद्द|नाहीतर|अन्यथा|जोपर्यंत|"
-            "तोपर्यंत|फक्त|केवळ|ऐवजी|आजारी|उदास|अशक्य|चूक|चुकीच*|खराब|रिकाम*|मोफत|एकट*|कमी|"
+            "तोपर्यंत|फक्त|केवळ|ऐवजी|आजारी|उदास|अशक्य|चूक|चुकीच*|खराब|मोफत|एकट*|कमी|"
             "टाळ*|नक्की|ठीक आहे|काही हरकत नाही|हरकत नाही|की नाही|का नाही|हो ना|आहे ना|"
             "काळजी करू नको|काळजी करू नका|काळजी नको|चिंता|पथ्य|वाचून|वगळ*|चुकव*|कधीच|"
             "मुश्किल*"
@@ -354,13 +357,14 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="*नंतर|मग",
         next="पुढचा|पुढची|पुढच्या|पुढील|पुढचे|येत्या|येणाऱ्या",
         last="मागचा|मागची|मागच्या|मागील|गेल्या|गेला|गेले",
+        half="अर्धा|अर्धी|अर्धे|अर्ध्या|अर्धं|अर्धा-अर्धा",
         asks="का|काय|कधी|कुठे|कोण|कसा|कशी|कसे|कसं|किती|कोणाला|कोणी",
     ),
     Language.GUJARATI: FactWords(
         no="નથી|નહીં|નહિ|નહી|નઈ|ના|ન|વગર|વિના|નહોત*|ન્હોત*|નહિં",
         nearly_no=(
             "ભૂલ*|યાદ*|છોડ*|રોક*|બંધ*|મનાઈ|ના પાડ*|રદ|નહીંતર|નહિતર|નહીં તો|જ્યાં સુધી|"
-            "ત્યાં સુધી|ફક્ત|માત્ર|સિવાય|બદલે|બીમાર|માંદ*|ઉદાસ|અશક્ય|ખોટ*|ખરાબ|ખાલી|મફત|"
+            "ત્યાં સુધી|ફક્ત|માત્ર|સિવાય|બદલે|બીમાર|માંદ*|ઉદાસ|અશક્ય|ખોટ*|ખરાબ|મફત|"
             "એકલ*|ઓછ*|ટાળ*|ચોક્કસ|જરૂર|ઠીક છે|કંઈ વાંધો નહીં|વાંધો નહીં|વાંધો નહિ|કે નહીં|"
             "કે નહિ|છે ને|ખરું ને|હોં ને|ચિંતા|કેમ નહીં|પરહેજ|મુશ્કેલ*"
         ),
@@ -443,6 +447,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="પછી|બાદ",
         next="આવતા|આવતી|આવતે|આગલા|આગામી|આવનારા",
         last="ગયા|ગઈ|ગયે|ગત|પાછલા",
+        half="અડધો|અડધી|અડધું|અડધા|અડધે",
         asks="શું|ક્યારે|ક્યાં|કોણ|કેમ|કેવી|કેવું|કેટલા|કેટલી|કેટલું|કોને|કોણે",
     ),
     Language.PUNJABI: FactWords(
@@ -450,7 +455,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         nearly_no=(
             "ਭੁੱਲ*|ਯਾਦ*|ਛੱਡ*|ਰੋਕ*|ਰੁਕ*|ਬੰਦ*|ਮਨ੍ਹਾ|ਮਨਾ|ਮਨਾਹੀ|ਇਨਕਾਰ|ਰੱਦ|ਵਰਨਾ|ਨਹੀਂ ਤਾਂ|"
             "ਜਦੋਂ ਤੱਕ|ਜਦ ਤੱਕ|ਉਦੋਂ ਤੱਕ|ਸਿਰਫ਼|ਸਿਰਫ|ਕੇਵਲ|ਦੀ ਥਾਂ|ਦੀ ਬਜਾਏ|ਬਿਮਾਰ|ਬੀਮਾਰ|ਉਦਾਸ|ਗਲਤ|"
-            "ਗ਼ਲਤ|ਖ਼ਰਾਬ|ਖਰਾਬ|ਖ਼ਾਲੀ|ਖਾਲੀ|ਮੁਫ਼ਤ|ਮੁਫਤ|ਇਕੱਲ*|ਘੱਟ|ਬਚ*|ਪਰਹੇਜ਼|ਜ਼ਰੂਰ|ਜਰੂਰ|ਠੀਕ ਹੈ|"
+            "ਗ਼ਲਤ|ਖ਼ਰਾਬ|ਖਰਾਬ|ਮੁਫ਼ਤ|ਮੁਫਤ|ਇਕੱਲ*|ਘੱਟ|ਬਚ*|ਪਰਹੇਜ਼|ਜ਼ਰੂਰ|ਜਰੂਰ|ਠੀਕ ਹੈ|"
             "ਕੋਈ ਗੱਲ ਨਹੀਂ|ਜਾਂ ਨਹੀਂ|ਕਿ ਨਹੀਂ|ਹੈ ਨਾ|ਹਨ ਨਾ|ਹੋ ਨਾ|ਚਿੰਤਾ|ਫ਼ਿਕਰ|ਫਿਕਰ|ਕਿਉਂ ਨਹੀਂ|"
             "ਖ਼ਤਮ|ਖਤਮ|ਮੁਸ਼ਕਲ*"
         ),
@@ -531,6 +536,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="ਬਾਅਦ|ਪਿੱਛੋਂ|ਮਗਰੋਂ",
         next="ਅਗਲਾ|ਅਗਲੇ|ਅਗਲੀ|ਆਉਣ ਵਾਲੇ|ਆਉਂਦੇ",
         last="ਪਿਛਲਾ|ਪਿਛਲੇ|ਪਿਛਲੀ|ਬੀਤੇ|ਗਏ",
+        half="ਅੱਧਾ|ਅੱਧੀ|ਅੱਧੇ",
         asks="ਕੀ|ਕਦੋਂ|ਕਿੱਥੇ|ਕੌਣ|ਕਿਵੇਂ|ਕਿਉਂ|ਕਿੰਨਾ|ਕਿੰਨੇ|ਕਿੰਨੀ|ਕਿਸ ਨੂੰ|ਕਿਸਨੂੰ",
     ),
     Language.BENGALI: FactWords(
@@ -541,7 +547,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         ),
         nearly_no=(
             "ভুল*|ভোল*|ছাড়*|ছাড়*|থাম*|বন্ধ*|বারণ|নিষেধ*|মানা|বাতিল*|নইলে|নাহলে|না হলে|"
-            "নয়তো|নয়তো|যতক্ষণ|যতদিন|শুধু|কেবল|মাত্র|বদলে|বাদে|অসুস্থ|খারাপ|অসম্ভব|খালি|"
+            "নয়তো|নয়তো|যতক্ষণ|যতদিন|শুধু|কেবল|মাত্র|বদলে|বাদে|অসুস্থ|খারাপ|অসম্ভব|"
             "বিনামূল্যে|একা*|কম|এড়িয়ে|এড়িয়ে|অবশ্যই|নিশ্চয়|নিশ্চয়|ঠিক আছে|"
             "কোনো ব্যাপার না|কোনও ব্যাপার না|অসুবিধা নেই|সমস্যা নেই|তাই না|নাকি|কি না|কিনা|"
             "চিন্তা|কেন না|বাদ|ফ্রি|পর্যন্ত|মুশকিল|নিশ্চিন্ত*|মনে রেখ*|মনে করে"
@@ -625,6 +631,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="পরে|পর|পরেই",
         next="আগামী|সামনের|পরের|আসছে",
         last="গত|আগের|গেল",
+        half="আধা|অর্ধেক|আধ|আধখানা",
         asks="কি|কী|কখন|কবে|কোথায়|কোথায়|কে|কেমন|কেন|কত|কাকে|কটা",
     ),
     Language.ODIA: FactWords(
@@ -719,6 +726,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="ପରେ|ପର|ପରେ ହିଁ",
         next="ଆସନ୍ତା|ଆର|ଆଗାମୀ",
         last="ଗତ|ଯାଇଥିବା",
+        half="ଅଧା|ଅଧେ|ଅର୍ଦ୍ଧେକ|ଅଧଘଣ୍ଟା*",
         asks="କି|କଣ|କ'ଣ|କେବେ|କେଉଁଠି|କିଏ|କେମିତି|କାହିଁକି|କେତେ|କାହାକୁ|କେଉଁ",
     ),
     Language.TAMIL: FactWords(
@@ -735,7 +743,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         nearly_no=(
             "மற*|ஞாபக*|நினைவ*|விட்டு*|நிறுத்த*|நிறுத்து*|நிப்பாட்ட*|தவிர*|தடை|மறுத்த*|ரத்து|"
             "இல்லைன்னா|இல்லன்னா|இல்லாட்டி|இல்லையென்றால்|வரைக்கும்|வரை|மட்டும்|பதிலா*|"
-            "உடம்பு சரியில்ல*|நோய்|வருத்த*|தப்பு|தவறு|மோச*|கெட்ட*|காலி|இலவச*|தனியா*|குறை*|"
+            "உடம்பு சரியில்ல*|நோய்|வருத்த*|தப்பு|தவறு|மோச*|கெட்ட*|இலவச*|தனியா*|குறை*|"
             "கம்மி|கண்டிப்பா*|நிச்சயம்*|பரவாயில்ல*|பரவால்ல*|பிரச்சனை இல்ல*|பிரச்சினை இல்ல*|"
             "இல்லையா|இல்லியா|அல்லவா|கவலைப்படா*|கவலை*|ஏன் இல்ல*|முடிஞ்ச*|முடிந்த*|கஷ்ட*|"
             "போதும்"
@@ -811,6 +819,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="அப்புறம்*|பிறகு*|பின்|பின்பு*|பின்னாடி*|கழிச்சு|கழித்து|அப்பறம்*",
         next="அடுத்த|வர்ற|வரும்|வருகிற|வருகின்ற",
         last="போன|கடந்த|சென்ற",
+        half="அரை|அரைமணி*|பாதி*",
         asks="என்ன|எப்போ|எப்போது|எங்க|எங்கே|யார்|யாரு|எப்படி|ஏன்|எத்தனை|எவ்வளவு|யாருக்கு|எப்ப|எந்த",
     ),
     Language.TELUGU: FactWords(
@@ -828,7 +837,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         nearly_no=(
             "మర్చిపో*|మరచిపో*|మరువ*|గుర్తు*|గుర్తుంచు*|వదిలే*|వదులు*|ఆపు*|ఆపే*|ఆగు*|మానే*|"
             "మానుకో*|నిషేధ*|రద్దు*|లేకపోతే|లేదంటే|లేదా|లేక|వరకు*|దాకా|మాత్రమే|కేవలం|బదులు*|"
-            "ఒంట్లో బాగా*|జబ్బు*|బాధ*|అసాధ్యం|తప్పు*|చెడ*|ఖాళీ*|ఉచిత*|ఒంటరి*|తక్కువ*|"
+            "ఒంట్లో బాగా*|జబ్బు*|బాధ*|అసాధ్యం|తప్పు*|చెడ*|ఉచిత*|ఒంటరి*|తక్కువ*|"
             "తప్పకుండా|ఖచ్చితంగా|తప్పక|సరే|పర్వాలేదు|ఫర్వాలేదు|పరవాలేదు|ఏం కాదు|కాదా|లేదా|"
             "కంగారు*|చింత*|దిగులు*|ఎందుకు కాదు|అయిపో*|తప్ప|కష్ట*|చాలు"
         ),
@@ -905,6 +914,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="తర్వాత*|తరువాత*|తరవాత*|తర్వాతే|పిమ్మట",
         next="వచ్చే|రాబోయే|తర్వాతి|తరువాతి",
         last="పోయిన|గత|గడిచిన|కిందటి|క్రితం",
+        half="అర|సగం|అరగంట*",
         asks="ఏమి|ఏం|ఏమిటి|ఎప్పుడు|ఎక్కడ|ఎవరు|ఎలా|ఎందుకు|ఎన్ని|ఎంత|ఎవరికి|ఏ",
     ),
     Language.KANNADA: FactWords(
@@ -919,7 +929,7 @@ FACT_WORDS: dict[Language, FactWords] = {
             "ಮರೆ*|ಮರೆತ*|ನೆನಪ*|ಬಿಟ್ಟ*|ಬಿಡ*|ಬಿಡಿ|ನಿಲ್ಲಿಸ*|ತಡೆ*|ನಿಷೇಧ*|ಬೇಡವೆಂದ*|ರದ್ದು*|"
             "ಇಲ್ಲದಿದ್ದರೆ|ಇಲ್ಲಾಂದ್ರೆ|ಇಲ್ಲವಾದರೆ|ಇಲ್ಲ ಅಂದ್ರೆ|ವರೆಗೆ|ವರೆಗೂ|*ವರೆಗೆ|*ವರೆಗೂ|ಮಾತ್ರ|"
             "ಬರೀ|ಕೇವಲ|ಬದಲು|ಬದಲಿಗೆ|ಹುಷಾರಿ*|ಹುಷಾರ*|ಕಾಯಿಲೆ*|ಬೇಸರ*|ಅಸಾಧ್ಯ|ತಪ್ಪು*|ತಪ್ಪದೆ|ತಪ್ಪದೇ|"
-            "ಕೆಟ್ಟ*|ಖಾಲಿ*|ಉಚಿತ*|ಒಂಟಿ*|ಕಡಿಮೆ*|ಖಂಡಿತ*|ಪರವಾಗಿಲ್ಲ|ತೊಂದರೆ ಇಲ್ಲ|ತೊಂದರೆಯಿಲ್ಲ|ಅಲ್ವಾ|"
+            "ಕೆಟ್ಟ*|ಉಚಿತ*|ಒಂಟಿ*|ಕಡಿಮೆ*|ಖಂಡಿತ*|ಪರವಾಗಿಲ್ಲ|ತೊಂದರೆ ಇಲ್ಲ|ತೊಂದರೆಯಿಲ್ಲ|ಅಲ್ವಾ|"
             "ಅಲ್ಲವೇ|ಅಲ್ಲವಾ|ಇಲ್ವಾ|ಇಲ್ಲವೇ|ಇಲ್ಲವಾ|ಚಿಂತೆ*|ಚಿಂತಿ*|ಯಾಕೆ ಇಲ್ಲ|ಮುಗಿ*|ಹೊರತು|ಕಷ್ಟ*|"
             "ಸಾಕು|ಒಬ್ಬನೇ|ಒಬ್ಬಳೇ|ಒಬ್ಬರೇ"
         ),
@@ -992,6 +1002,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="ನಂತರ*|ಆಮೇಲೆ*|ಬಳಿಕ*|ಆದ ಮೇಲೆ|ಆದಮೇಲೆ|*ದ ಮೇಲೆ",
         next="ಮುಂದಿನ|ಬರುವ|ಬರೋ",
         last="ಹೋದ|ಕಳೆದ|ಹಿಂದಿನ",
+        half="ಅರ್ಧ*",
         asks="ಏನು|ಯಾವಾಗ|ಎಲ್ಲಿ|ಯಾರು|ಹೇಗೆ|ಯಾಕೆ|ಎಷ್ಟು|ಯಾರಿಗೆ|ಏಕೆ|ಯಾವ",
     ),
     Language.MALAYALAM: FactWords(
@@ -1004,7 +1015,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         nearly_no=(
             "മറന്ന*|മറക്ക*|ഓർ*|ഓർമ്മ*|വിട്ട*|വിട*|നിർത്ത*|തടയ*|വിലക്ക*|നിരോധ*|വിസമ്മതി*|"
             "റദ്ദ*|ഇല്ലെങ്കിൽ|അല്ലെങ്കിൽ|വരെ|*വരെ|മാത്രം|വെറും|പകരം|സുഖമില്ല*|സുഖം*|അസുഖ*|"
-            "വിഷമ*|അസാധ്യ*|തെറ്റ*|ചീത്ത*|മോശ*|ഒഴിഞ്ഞ*|സൗജന്യ*|ഒറ്റ*|തനിച്ച*|കുറ*|"
+            "വിഷമ*|അസാധ്യ*|തെറ്റ*|ചീത്ത*|മോശ*|സൗജന്യ*|ഒറ്റ*|തനിച്ച*|കുറ*|"
             "തീർച്ചയായും|ഉറപ്പ*|സാരമില്ല|കുഴപ്പമില്ല|പ്രശ്നമില്ല|ഇല്ലേ|അല്ലേ|അതല്ലേ|"
             "വിഷമിക്ക*|പേടിക്ക*|ചിന്തി*|എന്തുകൊണ്ട് ഇല്ല|തീർന്ന*|ഒഴിവാക്ക*|ഒഴികെ|"
             "ബുദ്ധിമുട്ട*|മതി"
@@ -1084,6 +1095,7 @@ FACT_WORDS: dict[Language, FactWords] = {
         after="ശേഷം*|കഴിഞ്ഞ്|കഴിഞ്ഞിട്ട്|പിന്നീട്|പിന്നെ|*കഴിഞ്ഞ്|കഴിഞ്ഞു",
         next="അടുത്ത|വരുന്ന",
         last="കഴിഞ്ഞ|പോയ",
+        half="അര|പകുതി*|അരമണിക്കൂ*",
         asks="എന്ത്|എന്താ|എപ്പോൾ|എപ്പോഴാ|എവിടെ|ആര്|ആരാ|എങ്ങനെ|എന്തിന്|എത്ര|ആർക്ക്|എപ്പോ|ഏത്",
     ),
 }
@@ -1106,7 +1118,7 @@ AND_BUT = {
 # What stands behind someone to whom something is done or given. In English they come after the one
 # who does it, and in our languages anywhere.
 TO_SOMEONE = {
-    Language.ENGLISH: "",
+    Language.ENGLISH: "",  # there it stands before them
     Language.HINDI: "को|से",
     Language.MARATHI: "*ला|*ना|*शी",
     Language.GUJARATI: "*ને|*થી",
@@ -1118,6 +1130,10 @@ TO_SOMEONE = {
     Language.KANNADA: "*ಗೆ|*ನ್ನು|*ಂಗೆ",
     Language.MALAYALAM: "*ക്ക്|*ന്|*െ|*ട്",
 }
+
+BEFORE_SOMEONE = (
+    "to|for|from|with|tell|told|ask|asked|give|gave|call|called|help|bring|brought|meet|met"
+)
 
 # First names that many people have, in English letters and as they are written in Hindi: all our
 # alphabets write them alike, one letter for one letter. `~` stands before one that is a word too, such
@@ -1159,7 +1175,21 @@ sunita सुनीता, suraj ~सूरज, suresh सुरेश, sushil ~
 tara ~तारा, tarun ~तरुण, tulsi ~तुलसी, uday ~उदय, uma उमा, umesh उमेश, urmila उर्मिला, usha ~उषा,
 vaishali वैशाली, vandana ~वंदना, vani ~वाणी, varun वरुण, vasant ~वसंत, vasanthi वासंती, venkatesh वेंकटेश,
 vidya ~विद्या, vijay ~विजय, vijaya ~विजया, vikas ~विकास, vikram विक्रम, vimala विमला, vinay ~विनय,
-vinod विनोद, vishal ~विशाल, vivek ~विवेक, yash ~यश, yogesh योगेश, zoya ज़ोया
+vinod विनोद, vishal ~विशाल, vivek ~विवेक, yash ~यश, yogesh योगेश, zoya ज़ोया,
+aarav आरव, ahmed अहमद, aisha आयशा, ali ~अली, ananya अनन्या, anirban अनिर्बान, aniket अनिकेत, arindam अरिंदम,
+arnav अर्णव, asif आसिफ, balwinder बलविंदर, bhavik भाविक, bhupinder भूपिंदर, bijoy बिजय, biswajit विश्वजीत,
+chirag ~चिराग, daljeet दलजीत, debashish देवाशीष, diya ~दिया, farhan फरहान, farida फरीदा, george जॉर्ज,
+gulab ~गुलाब, gurmeet गुरमीत, hardik ~हार्दिक, harbhajan हरभजन, hetal हेतल, hiral हिरल, ishita इशिता,
+jagannath ~जगन्नाथ, jamuna जमुना, jaspreet जसप्रीत, jayanti ~जयंती, jignesh जिग्नेश, john जॉन, joseph जोसेफ,
+kannan कन्नन, karthikeyan कार्तिकेयन, kinjal किंजल, kuldeep कुलदीप, malati मालती, mangesh मंगेश,
+manjunath मंजुनाथ, manpreet मनप्रीत, mary मैरी, mehul मेहुल, mithun मिथुन, mohammed मोहम्मद, moumita मौमिता,
+murugan मुरुगन, muthu ~मुत्तु, nagaraj नागराज, namdev नामदेव, nasreen नसरीन, padmaja पद्मजा, palani पलनी,
+paresh परेश, prachi प्राची, pratik ~प्रतीक, prasenjit प्रसेनजित, raghavendra राघवेंद्र, rajeev राजीव,
+ramaswamy रामस्वामी, riya रिया, rubina रुबीना, sajith साजिथ, sarala ~सरला, saravanan सरवणन, savitri सावित्री,
+selvi सेल्वी, senthil सेंथिल, shabnam ~शबनम, shaji शाजी, sharda ~शारदा, shivakumar शिवकुमार, sourav सौरव,
+sreeja श्रीजा, subrata सुब्रत, sudipta सुदीप्त, sukhwinder सुखविंदर, sushant सुशांत, swapnil स्वप्निल,
+tanya तान्या, tapas तापस, thomas थॉमस, trupti ~तृप्ति, tukaram तुकाराम, venkat वेंकट, vihaan विहान,
+yusuf यूसुफ, zainab जैनब
 """
 # Written in another way in one of our alphabets.
 NAMES_ALSO = """
@@ -1170,7 +1200,7 @@ arun ਅਰੁਣ, usha உஷா, geeta గీతా, anjali అంజలి, v
 # The beginnings of everyday words that look like one of them: "you" in Telugu is Meera with a U.
 NOT_NAMES = """
 మీరు మీరే మీరూ మీరం తారు ಅನ್ನು ಅನು വരും വരുന്ന വരുമ് വരുത് ഗീതം कुणाला कुणाचा कुणाची करण करना करणे करणा
-নিতে নেহি রিং ରିଙ୍ଗ ଅନୁଭ ਨੀਲਾ ਨੀਲੀ ਕਰਨ ਦਿੱਤ ਮਨਜ਼ੂਰ मंजूर મંજૂર ମଞ୍ଜୁର ମଣିଷ மஞ்சள் வருண வருவ அனுப்ப അനുവ
+নিতে নেহি রিং ରିଙ୍ଗ ଅନୁଭ ਨੀਲਾ ਨੀਲੀ ਕਰਨ ਦਿੱਤ ਮਨਜ਼ੂਰ मंजूर મંજૂર ମଞ୍ଜୁର ମଣିଷ மஞ்சள் வருண வருவ அனுப்ப சொன்ன ସାଜି അനുവ
 అనుకు అనుమ അനുഭ অনুভ অনুম অনুব অনুর अनुभ अनुम अनुव અનુભ અનુમ અનુવ அனுப அனும ಅನುಭ ಅನುಮ ಅನುವ రాజీ రాజి
 """
 # What has a capital in English too, and is nobody.
@@ -1181,6 +1211,7 @@ NO_PERSON = frozenset(
     doctor dr mr mrs ms diwali holi eid christmas pongal onam dussehra navratri rakhi america american
     uk usa london delhi mumbai chennai kolkata bangalore bengaluru hyderabad kerala punjab gujarat bengal
     goa okay yes no hello hi thanks whatsapp google facebook youtube phone tv ok i'm i'll i've i'd
+    press start find write saved chat
     """.split()
 )
 # What a name can have behind it, written as `facts._letters` reads it.

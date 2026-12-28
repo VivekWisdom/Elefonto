@@ -23,6 +23,7 @@ from . import names, numbers, said_numbers
 from .decisions import TO_HINDI
 from .fact_words import (
     AND_BUT,
+    BEFORE_SOMEONE,
     FACT_WORDS,
     KIN,
     NAME_ENDINGS,
@@ -163,6 +164,7 @@ class _Lexicon:
     next: re.Pattern
     last: re.Pattern
     asks: re.Pattern
+    half: re.Pattern
     and_but: re.Pattern
     to_someone: re.Pattern
 
@@ -222,9 +224,20 @@ def _lexicon(language: Language) -> _Lexicon:
         next=_any_of(_terms(words.next)[0]),
         last=_any_of(_terms(words.last)[0]),
         asks=_any_of(_terms(words.asks)[0]),
+        half=_any_of(_terms(words.half)[0]),
         and_but=_any_of(_terms(AND_BUT[language])[0]),
         to_someone=_any_of(_terms(TO_SOMEONE[language])[0]),
     )
+
+
+def prepare(language: Language) -> None:
+    """Puts its word lists together, which takes a tenth of a second. Else the first sentence would pay
+    for it, and everyone's sound with it."""
+    _lexicon(language)
+    _name_endings(language)
+    _latin_names()
+    _known_names(language)
+    said_numbers.read("", language)
 
 
 # --- one side
@@ -598,11 +611,13 @@ def _named(side: _Side) -> list[_Name]:
         alike = _latin_names().get(_bones(heard), ())
         same = frozenset(who for one, who in alike if names._far(one, heard) <= _SAME_LATIN)
         begins = at == 0 or side.text.words[at - 1] in _BREAKS
+        if word in NO_PERSON:
+            continue
         if same:
-            found.append(_Name(at, same, heard, may=begins and word in NO_PERSON))
+            found.append(_Name(at, same, heard))
         elif side.language is not Language.ENGLISH:
             continue
-        elif not begins and word not in NO_PERSON and word not in names._EVERYDAY:
+        elif not begins and word not in names._EVERYDAY:
             found.append(_Name(at, same, heard))
     return found
 
@@ -751,6 +766,11 @@ _MEASURES = (_OF_TIME, ("gram", "kilo", "milligram", "litre", "millilitre"), ("m
 
 
 def _look_at_units(one: _Side, two: _Side, wrong: set[About], unsure: set[About]) -> None:
+    # "Half a tablet". Half an hour may also be thirty minutes.
+    if bool(one.words.half.search(one.text.line)) is not bool(two.words.half.search(two.text.line)):
+        whole = (30, None)
+        if not any(number.means == whole for side in (one, two) for number in side.numbers):
+            unsure.add(About.NUMBER)
     mine, theirs = _measured(one), _measured(two)
     for number in mine.keys() & theirs.keys():
         for group in _MEASURES:
@@ -858,12 +878,18 @@ def _look_at_who_does_it(one: _Side, two: _Side, unsure: set[About], kinds: dict
         row = [*kinds["name"][which], *(kin for kin in kinds["kin"][which] if not kin.may)]
         row.sort(key=lambda found: found.first)
         to = {n for _, first, last in side.text.find(side.words.to_someone) for n in (first, last)}
-        given = [
-            found
-            for found in row
-            if (found.last in to and not _is_bare(side, found))
-            or (found.last + 1 in to and len(side.text.words[found.last + 1]) <= 4)
-        ]
+        words = side.text.words
+        if side.language is Language.ENGLISH:
+            before = BEFORE_SOMEONE.split("|")
+            to = {n for n in range(1, len(words)) if words[n - 1] in before}
+            given = [found for found in row if found.first in to]
+        else:
+            given = [
+                found
+                for found in row
+                if (found.last in to and not _is_bare(side, found))
+                or (found.last + 1 in to and len(words[found.last + 1]) <= 4)
+            ]
         rows.append([found for found in row if found not in given] + given)
     if len(rows[0]) != len(rows[1]) or len(rows[0]) < 2:
         return

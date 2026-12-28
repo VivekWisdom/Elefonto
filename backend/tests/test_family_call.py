@@ -159,7 +159,7 @@ def made(monkeypatch, no_database):
         yield path
 
     async def says(_sarvam, text, language, speaker, _rate, _pace):
-        return [(speaker, text)]
+        yield speaker, text
 
     async def for_all(_sarvam, _source, targets, said, _may_ask, begin, _again):
         texts = {one: f"{one}: {said}" for one in targets}
@@ -171,7 +171,7 @@ def made(monkeypatch, no_database):
 
     monkeypatch.setattr(module.FamilyCall, "_clip", clip)
     monkeypatch.setattr(module, "audio_frames_from_file", frames)
-    monkeypatch.setattr(module, "_frames", lambda sound: sound)
+    monkeypatch.setattr(module, "_frame", lambda piece: piece)
     monkeypatch.setattr(module.voice, "family_says", says)
     monkeypatch.setattr(module.translator, "for_all", for_all)
     monkeypatch.setattr(module.translator, "understand", understand)
@@ -385,6 +385,8 @@ def test_the_ai_isnt_heard_by_itself_through_a_loudspeaker(made):
         world.call._heard(meena, "en: நாளை காலை வருகிறேன்", began, time.monotonic())
         await asyncio.sleep(0.05)
         assert len(world.kinds("line")) == before
+
+    made(scenario, *FAMILY)
 
 
 def test_the_same_words_as_an_answer_are_no_echo(made):
@@ -762,11 +764,211 @@ def test_if_the_voice_fails_they_can_read_it_and_are_told(made, monkeypatch):
 
         async def down(*_args):
             raise httpx.ConnectError("down")
+            yield
 
         monkeypatch.setattr(voice, "family_says", down)
         world.says("ravi", "வணக்கம்")
         await world.until(lambda: lines(ENGLISH)[Says.MISSED] in world.heard("t:en"))
         assert world.status.note == FamilyNote.CAPTIONS
+
+    made(scenario, *FAMILY)
+
+
+def test_a_refused_translation_is_never_heard_also_if_theres_no_speech_for_the_second(
+    made, monkeypatch
+):
+    async def scenario(world):
+        await world.talking()
+        before = len(world.heard("t:en"))
+
+        async def for_all(_sarvam, _source, _targets, _said, _may_ask, begin, _again):
+            begin({ENGLISH: "take three"})
+            await asyncio.sleep(0.01)
+            monkeypatch.setattr(rules, "to_speak", lambda *_: [])
+            begin({ENGLISH: "take two"})
+            return translator.Told({ENGLISH: "take two"}, answered=True)
+
+        monkeypatch.setattr(module.translator, "for_all", for_all)
+        world.says("ravi", "ரெண்டு சாப்பிடு")
+        await world.until(lambda: "take two" in [line["text"] for line, _ in world.kinds("line")])
+        await asyncio.sleep(0.05)
+        assert len(world.heard("t:en")) == before
+
+    made(scenario, *FAMILY)
+
+
+def test_if_a_sentence_breaks_off_in_the_middle_they_are_told(made, monkeypatch):
+    """ "Take three tablets" could have been "take three tablets less"."""
+
+    async def scenario(world):
+        await world.talking()
+
+        async def breaks(*_args):
+            for part in ("take", "three", "tablets"):
+                yield part
+            await asyncio.sleep(0.05)
+            raise httpx.ReadError("gone")
+
+        monkeypatch.setattr(voice, "family_says", breaks)
+        world.says("ravi", "வணக்கம்")
+        await world.until(lambda: lines(ENGLISH)[Says.MISSED] in world.heard("t:en"))
+        assert world.heard("t:en")[-4:] == ["take", "three", "tablets", lines(ENGLISH)[Says.MISSED]]
+        assert world.kinds("line")  # they can read it
+
+    made(scenario, *FAMILY)
+
+
+def test_a_sentence_is_heard_before_all_of_its_sound_is_there(made, monkeypatch):
+    async def scenario(world):
+        await world.talking()
+        end = asyncio.Event()
+
+        async def slowly(*_args):
+            for part in range(4):
+                yield part
+            await end.wait()
+            yield "the end"
+
+        monkeypatch.setattr(voice, "family_says", slowly)
+        world.says("ravi", "வணக்கம்")
+        await world.until(lambda: 3 in world.heard("t:en"))
+        assert "the end" not in world.heard("t:en")
+        end.set()
+        await world.until(lambda: "the end" in world.heard("t:en"))
+
+    made(scenario, *FAMILY)
+
+
+# --- what is begun while they pause
+
+
+def pauses(world, identity: str, so_far: str) -> None:
+    """Saaras has written so much, and they have been quiet for a moment."""
+    member = world.call.members[identity]
+    world.call._hears_so_far(member, so_far)
+    member.so_far_at -= 1
+    world.call._may_go_ahead(member, 3000)
+    world.call._may_go_ahead(member, 10)
+    member.quiet_since -= 1
+    world.call._may_go_ahead(member, 10)
+
+
+@pytest.fixture
+def asked(made, monkeypatch) -> list[str]:
+    """What 105B was asked to translate."""
+    found, real = [], module.translator.for_all
+
+    async def for_all(sarvam, source, targets, said, *rest):
+        found.append(said)
+        return await real(sarvam, source, targets, said, *rest)
+
+    monkeypatch.setattr(module.translator, "for_all", for_all)
+    return found
+
+
+def test_it_begins_to_translate_in_the_pause_but_says_nothing_yet(made, asked):
+    async def scenario(world):
+        await world.talking()
+        before = len(world.heard("t:en"))
+        pauses(world, "ravi", "நான் நாளை வரேன்")
+        await world.until(lambda: asked)
+        await asyncio.sleep(0.05)
+        assert len(world.heard("t:en")) == before and not world.kinds("line")
+        world.says("ravi", "நான் நாளை வரேன்.")  # only the full stop is new
+        await world.until(lambda: world.heard("t:en")[before:])
+        assert len(asked) == 1 and world.heard("t:en")[-1][1] == "en: நான் நாளை வரேன்"
+
+    made(scenario, *FAMILY)
+
+
+@pytest.mark.parametrize("final", ["நான் நாளை வரமாட்டேன்", "நான் நாளை வரேன்?"])
+def test_what_was_begun_too_early_is_never_heard(made, asked, final):
+    """They went on, or Saaras corrected itself."""
+
+    async def scenario(world):
+        await world.talking()
+        before = len(world.heard("t:en"))
+        pauses(world, "ravi", "நான் நாளை வரேன்")
+        await world.until(lambda: asked)
+        world.says("ravi", final)
+        await world.until(lambda: world.heard("t:en")[before:])
+        await asyncio.sleep(0.05)
+        assert [text for _, text in world.heard("t:en")[before:]] == [f"en: {final}"]
+        assert [line["original"] for line, _ in world.kinds("line")][:1] == [final]
+
+    made(scenario, *FAMILY)
+
+
+def test_it_goes_ahead_only_twice_in_one_utterance_and_never_with_few_requests_left(made, asked):
+    async def scenario(world):
+        await world.talking()
+        for n in range(4):
+            pauses(world, "ravi", "நான் நாளை " * (n + 1))
+            await asyncio.sleep(0.02)
+        assert len(asked) == module.AHEAD_AT_MOST
+        while world.call.chat.left() > module.AHEAD_KEEPS:
+            world.call.chat.count()
+        pauses(world, "meena", "I will come")
+        await asyncio.sleep(0.02)
+        assert len(asked) == module.AHEAD_AT_MOST
+
+    made(scenario, *FAMILY)
+
+
+TWO = "நான் நாளை காலை ரயிலில் வருகிறேன். ஸ்டேஷனுக்கு ரவியை அனுப்பு, சாமான் நிறைய இருக்கு."
+
+
+def test_a_sentence_that_has_ended_is_translated_while_they_go_on(made, asked):
+    """Nobody waits for the whole of a long story, and nothing of it is lost or said twice."""
+    first, rest = TWO.split(". ")
+
+    async def scenario(world):
+        await world.talking()
+        before = len(world.heard("t:en"))
+        ravi = world.call.members["ravi"]
+        world.call._hears_so_far(ravi, f"{first}. ஸ்டேஷனுக்கு ரவியை")
+        assert not asked
+        world.call._hears_so_far(ravi, f"{first}. ஸ்டேஷனுக்கு ரவியை அனுப்பு, சாமான்")
+        await world.until(lambda: asked == [f"{first}."])
+        world.call._hears_so_far(ravi, TWO[:-1])
+        pauses(world, "ravi", TWO)
+        await asyncio.sleep(0.05)
+        assert asked == [f"{first}."]
+        assert len(world.heard("t:en")) == before  # not before Saaras is sure
+        world.says("ravi", TWO)
+        await world.until(lambda: len(world.heard("t:en")) == before + 2)
+        assert [text for _, text in world.heard("t:en")[before:]] == [
+            f"en: {first}.",
+            f"en: {rest}",
+        ]
+        assert asked == [f"{first}.", rest]
+
+    made(scenario, *FAMILY)
+
+
+def test_if_saaras_changes_that_sentence_all_of_it_is_translated_again(made, asked):
+    async def scenario(world):
+        await world.talking()
+        before = len(world.heard("t:en"))
+        world.call._hears_so_far(world.call.members["ravi"], TWO)
+        await world.until(lambda: asked)
+        changed = TWO.replace("நாளை", "நாளன்னைக்கு")
+        world.says("ravi", changed)
+        await world.until(lambda: len(world.heard("t:en")) > before)
+        assert [text for _, text in world.heard("t:en")[before:]] == [f"en: {changed}"]
+
+    made(scenario, *FAMILY)
+
+
+def test_an_echo_of_the_ai_is_not_translated_ahead(made, asked):
+    async def scenario(world):
+        await world.talking()
+        world.says("ravi", "வணக்கம்")
+        await world.until(lambda: any(one[1:] == ("en: வணக்கம்",) for one in world.heard("t:en")[1:]))
+        count = len(asked)
+        pauses(world, "meena", "en: வணக்கம்")
+        await asyncio.sleep(0.02)
+        assert len(asked) == count
 
     made(scenario, *FAMILY)
 
@@ -1069,6 +1271,18 @@ def test_a_relative_beside_me_is_still_checked_for_danger(made, monkeypatch):
         assert world.kinds("line") == []
 
     made(scenario, *FAMILY)
+
+
+def test_three_who_stop_at_once_are_not_taken_for_each_other():
+    """What they said is written down a moment later. The silence until then is alike everywhere."""
+    rng = np.random.default_rng(5)
+    said = [np.repeat(rng.uniform(300, 6000, 11), 6) for _ in range(3)]  # 3.3 seconds
+    heard = [levels(np.concatenate([one, np.full(16, 5.0)])) for one in said]
+    start, end = 100.0, 100.0 + 82 * sound.STEP
+    for mine in heard:
+        assert not any(
+            sound.is_from(mine, other, start, end) for other in heard if other is not mine
+        )
 
 
 def frame(loud: int, seconds: float = 0.02) -> rtc.AudioFrame:

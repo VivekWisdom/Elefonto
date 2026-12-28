@@ -146,22 +146,7 @@ def _each_number(spoken: Spoken, language: Language) -> dict[str, float]:
             for name in names:
                 words.setdefault(name + unit, value * 100)
         words |= {name + unit: value * 100 for name, value in spoken.whole.items() if value < 100}
-    _with_thousands(words, spoken, language)
     return words
-
-
-def _with_thousands(words: dict[str, float], spoken: Spoken, language: Language) -> None:
-    """ಎರಡುಸಾವಿರ, பன்னிரண்டாயிரம் and അമ്പതിനായിരം: so many thousands in one word."""
-    counts = [(word, value) for word, value in words.items() if value in range(1, 100)]
-    for unit in [word for word, size in spoken.units.items() if size == 1000]:
-        for word, value in counts:
-            begins = [word]
-            if unit[0] in _SIGNS.get(language, ()):  # "ஆ" becomes the sign of the letter before it
-                bare = word[:-1] if word[-1] in spoken.drops else word
-                begins = [bare, bare + "ിന"] if language is Language.MALAYALAM else [bare]
-            for beginning in begins:
-                for glued in _glued(beginning, unit, language):
-                    words.setdefault(glued, value * 1000)
 
 
 Items = tuple[tuple[str, object], ...]
@@ -174,10 +159,17 @@ class Lexicon:
     endings: dict[str, Items]
     half_stems: dict[str, Items]
     half_endings: dict[str, Items]
+    thousands: tuple[str, ...]  # what is glued to a number: ಎರಡುಸಾವಿರ, பன்னிரண்டாயிரம்
 
     def find(self, key: str) -> Items | None:
         if key in self.words:
             return self.words[key]
+        for ending in self.thousands:
+            begins = key.removesuffix(ending)
+            if begins != key and (items := self.words.get(begins) or self.stems.get(begins)):
+                value = dict(items).get("number")
+                if value in range(1, 100):
+                    return (("number", value * 1000),)
         for at in range(len(key) - 1, 0, -1):
             begins, ends = key[:at], key[at:]
             if begins in self.half_stems and ends in self.half_endings:
@@ -267,7 +259,20 @@ def _lexicon(language: Language) -> Lexicon:
             add(word, ("number", value if value < 20 else (value - 18) * 10), into=stems)
     if language is not Language.ENGLISH:
         found = _lexicon(Language.ENGLISH).words | found
-    return Lexicon(found, stems, ends(spoken.endings), half_stems, ends(spoken.half_endings))
+    return Lexicon(
+        *(found, stems, ends(spoken.endings), half_stems, ends(spoken.half_endings)),
+        thousands=_thousands(spoken, language),
+    )
+
+
+def _thousands(spoken: Spoken, language: Language) -> tuple[str, ...]:
+    found = set()
+    for unit in [word for word, size in spoken.units.items() if size == 1000]:
+        found.add(unit)
+        if sign := _SIGNS.get(language, {}).get(unit[0]):  # "ஆ" becomes a sign of the letter before
+            found |= {sign + unit[1:], _GLIDE[language] + sign + unit[1:]}
+            found.add("ിന" + sign + unit[1:])  # അമ്പതിനായിരം. No other language writes that
+    return tuple(sorted({_key(one, language) for one in found}, key=len, reverse=True))
 
 
 @cache
