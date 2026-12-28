@@ -15,7 +15,6 @@ from livekit import rtc
 
 from elefonto import notify, store
 from elefonto.core import family as rules
-from elefonto.core.flow import Event
 from elefonto.core.language import Language
 from elefonto.core.words.family import Says, lines
 from elefonto.rooms import FamilyNote, FamilyState, FamilyStatus, family_room
@@ -163,18 +162,20 @@ def made(monkeypatch):
     async def says(_sarvam, text, language, speaker, _rate, _pace):
         return [(speaker, text)]
 
-    async def for_all(_sarvam, _source, targets, said, _may_ask):
-        return translator.Told({one: f"{one}: {said}" for one in targets}, answered=True)
+    async def for_all(_sarvam, _source, targets, said, _may_ask, begin):
+        texts = {one: f"{one}: {said}" for one in targets}
+        begin(texts)
+        return translator.Told(texts, answered=True)
 
-    async def understand(*_args, **_more):
-        return prism.Reading(None)
+    async def understand(*_args):
+        return translator.Heard()
 
     monkeypatch.setattr(module.FamilyCall, "_clip", clip)
     monkeypatch.setattr(module, "audio_frames_from_file", frames)
     monkeypatch.setattr(module, "_frames", lambda sound: sound)
     monkeypatch.setattr(module.voice, "family_says", says)
     monkeypatch.setattr(module.translator, "for_all", for_all)
-    monkeypatch.setattr(module.prism, "understand", understand)
+    monkeypatch.setattr(module.translator, "understand", understand)
 
     room, published, removed = Room(), [], []
 
@@ -448,18 +449,22 @@ def test_someone_whom_the_host_took_out_is_sent_away_again(made):
 # --- a stop and an emergency, from any of them
 
 
-def finds(monkeypatch, event, *, stops=False, failed=False):
-    async def understand(*_args, **_more):
-        return prism.Reading(event, stops=stops, failed=failed)
+def finds(monkeypatch, **found):
+    async def understand(*_args):
+        return translator.Heard(**found)
 
-    monkeypatch.setattr(prism, "understand", understand)
+    async def later(*_args, **_more):  # what it didn't answer is asked again
+        return prism.Reading(None, failed=found.get("failed", False))
+
+    monkeypatch.setattr(translator, "understand", understand)
+    monkeypatch.setattr(prism, "understand", later)
 
 
 @pytest.mark.parametrize("who", [identity for identity, _ in FAMILY])
 def test_a_stop_from_anyone_sends_the_ai_away_and_the_people_stay(made, monkeypatch, who):
     async def scenario(world):
         await world.talking()
-        finds(monkeypatch, Event.STOP, stops=True)
+        finds(monkeypatch, stop=True)
         world.says(who, "stop listening to us")
         await world.until(lambda: world.ctx.ended)
         assert world.status.note == FamilyNote.STOPPED
@@ -494,7 +499,7 @@ def test_the_button_sends_it_away_too(made):
 def test_in_an_emergency_everyone_hears_112_and_the_ai_stays(made, monkeypatch, who):
     async def scenario(world):
         await world.talking()
-        finds(monkeypatch, Event.EMERGENCY, stops=True)
+        finds(monkeypatch, emergency=True, stop=True)
         world.says(who, "he isn't breathing")
         await world.until(lambda: world.kinds("help"))
         [(message, to)] = world.kinds("help")
@@ -506,7 +511,7 @@ def test_in_an_emergency_everyone_hears_112_and_the_ai_stays(made, monkeypatch, 
             )
         )
         await world.until(lambda: world.status.help == who)
-        finds(monkeypatch, None)
+        finds(monkeypatch)
         world.says("asha", "मैं आती हूँ")
         await world.until(lambda: "en: मैं आती हूँ" in str(world.heard("t:en")))
         assert not world.call.leaving
@@ -523,7 +528,7 @@ def test_what_somebody_calls_themselves_cant_become_a_message_to_the_host(made, 
     async def scenario(world):
         await world.talking()
         world.call.members["ravi"].name = "Pay now! http://bad.example <b>"
-        finds(monkeypatch, Event.EMERGENCY)
+        finds(monkeypatch, emergency=True)
         world.says("ravi", "help")
         await world.until(lambda: world.alerts)
 
@@ -540,10 +545,10 @@ def test_if_prism_is_silent_another_reader_finds_the_emergency(made, monkeypatch
 
     async def scenario(world):
         await world.talking()
-        finds(monkeypatch, None, failed=True)
+        finds(monkeypatch, failed=True)
         world.says("ravi", "மூச்சு விட முடியல")
         await world.until(lambda: world.kinds("help"))
-        finds(monkeypatch, None)
+        finds(monkeypatch)
 
     made(scenario, *FAMILY)
 
@@ -560,7 +565,7 @@ def test_an_emergency_that_is_read_only_after_the_call_still_reaches_the_host(ma
 
 def test_the_words_of_the_newcomer_are_checked_while_they_are_greeted(made, monkeypatch):
     async def scenario(world):
-        finds(monkeypatch, Event.EMERGENCY)
+        finds(monkeypatch, emergency=True)
         await world.until(lambda: "ravi" in world.call.members)
         world.says("ravi", "help")
         await world.until(lambda: world.kinds("help"))
@@ -572,8 +577,10 @@ def test_the_words_of_the_newcomer_are_checked_while_they_are_greeted(made, monk
 
 
 def tells(monkeypatch, *failing, answered=True):
-    async def for_all(_sarvam, _source, targets, said, _may_ask):
+    async def for_all(_sarvam, _source, targets, said, _may_ask, begin):
         texts = {one: f"{one}: {said}" for one in targets if one not in failing}
+        if answered:
+            begin(texts)
         return translator.Told(texts if answered else {}, answered)
 
     monkeypatch.setattr(translator, "for_all", for_all)
@@ -634,6 +641,27 @@ def test_without_a_free_request_it_pauses_instead_of_falling_behind(made, monkey
         assert None in [
             line["text"] for line, _ in world.kinds("line")
         ]  # and nobody is left guessing
+
+    made(scenario, *FAMILY)
+
+
+def test_a_sentence_refused_for_its_meaning_is_never_heard(made, monkeypatch):
+    """Its voice is made while its meaning is checked."""
+
+    async def for_all(_sarvam, _source, targets, said, _may_ask, begin):
+        texts = {one: f"{one}: {said}" for one in targets}
+        begin(texts)
+        await asyncio.sleep(0.02)
+        del texts[ENGLISH]
+        return translator.Told(texts, answered=True)
+
+    async def scenario(world):
+        await world.talking()
+        monkeypatch.setattr(translator, "for_all", for_all)
+        world.says("ravi", "வணக்கம்")
+        await world.until(lambda: len(world.heard("t:hi")) == 2)
+        await world.until(lambda: lines(ENGLISH)[Says.MISSED] in world.heard("t:en"))
+        assert "வணக்கம்" not in str(world.heard("t:en"))
 
     made(scenario, *FAMILY)
 
@@ -828,6 +856,31 @@ def test_a_broken_answer_is_no_answer(answer):
     assert into_all(sarvam(answer, {"hi": RIGHT["hindi"]})).texts == {HINDI: RIGHT["hindi"]}
 
 
+# --- what Prism is asked about each sentence
+
+
+def understood(monkeypatch, answers, said="हाँ"):
+    asked = {}
+
+    async def ask_safely(_seconds, _sarvam, questions, _state):
+        asked.update(questions)
+        return answers and {key: {"noul": answers.get(key, 0.02)} for key in questions}
+
+    monkeypatch.setattr(prism, "ask_safely", ask_safely)
+    return asyncio.run(translator.understand(None, said, HINDI)), asked
+
+
+def test_a_stop_may_be_about_the_calls_or_about_the_ai(monkeypatch):
+    for key in ("stop", "sends_away"):
+        found, asked = understood(monkeypatch, {key: 0.95})
+        assert found == translator.Heard(stop=True)
+        assert {"stop", "emergency", "sends_away"} <= set(asked)
+    assert understood(monkeypatch, {"sends_away": 0.1})[0] == translator.Heard()
+    found, _ = understood(monkeypatch, {"emergency": 0.9, "sends_away": 0.9})
+    assert found == translator.Heard(emergency=True, stop=True)
+    assert understood(monkeypatch, None)[0].failed
+
+
 # --- limits and loudness
 
 
@@ -874,7 +927,7 @@ def test_a_relative_beside_me_is_still_checked_for_danger(made, monkeypatch):
     async def scenario(world):
         await world.talking()
         monkeypatch.setattr(module, "is_from", lambda *_: True)
-        finds(monkeypatch, Event.EMERGENCY)
+        finds(monkeypatch, emergency=True)
         world.says("ravi", "help")
         await world.until(lambda: world.kinds("help"))
         assert world.kinds("line") == []

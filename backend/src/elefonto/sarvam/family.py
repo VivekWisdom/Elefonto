@@ -11,7 +11,9 @@ import httpx
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 
-from ..core import family, interpreter, numbers, translation
+from ..config import app_name
+from ..core import decisions, family, interpreter, numbers, translation
+from ..core.flow import Event, State
 from ..core.language import Language
 from . import prism, translate
 from .recap import MODEL, fields_of
@@ -21,8 +23,32 @@ logger = logging.getLogger("elefonto.family")
 ALL_SECONDS = 4  # for one request with up to ten languages, usually answered in 1.2
 SECOND_SECONDS = 1.5  # for the other model, which does one language at a time
 SECOND_AT_MOST = 4  # languages. If more failed, it is better to ask for the sentence again
-CHECK_SECONDS = 1.0
+CHECK_SECONDS = 0.8  # everyone waits, and for ten languages it takes a little longer than for one
 FAILURES = (ApiError, httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError, IndexError)
+
+
+class Heard(NamedTuple):
+    emergency: bool = False
+    stop: bool = False  # the AI should go
+    failed: bool = False  # Prism didn't answer, so none of this is known
+
+
+async def understand(sarvam: AsyncSarvamAI, said: str, language: Language) -> Heard:
+    """Whether someone needs help, or wants the AI to go. Never raises."""
+    questions = decisions.questions(State.TRANSLATING, language)
+    questions |= family.sends_away_question(app_name())
+    try:
+        found = await prism.ask_safely(
+            prism.TIMEOUT_SECONDS, sarvam, questions, prism.turn(said, language)
+        )
+        if found is None:
+            return Heard(failed=True)
+        event = decisions.read(State.TRANSLATING, found, language, said)
+        stop = decisions.asks_to_stop(State.TRANSLATING, found, language, said)
+        return Heard(event is Event.EMERGENCY, stop or family.sends_away(found))
+    except Exception as error:  # noqa: BLE001  whatever it was, the sentence must be read again
+        logger.warning("Prism's answer was no use (%s)", type(error).__name__)
+        return Heard(failed=True)
 
 
 class Told(NamedTuple):
@@ -80,6 +106,7 @@ async def _checked(
     said: str,
     texts: dict[Language, str],
     may_ask: Callable[[], bool],
+    begin: Callable[[dict[Language, str]], None],
 ) -> dict[Language, str]:
     """Those that kept every number and day, and mean the same. As between two, a sentence goes through
     if Prism is slow: its numbers were checked already."""
@@ -92,6 +119,8 @@ async def _checked(
         for target, text in texts.items()
         if interpreter.is_usable(said, text, source, target)
     }
+    if usable:
+        begin(usable)
     if not usable or not may_ask():
         return usable
     state: dict[str, str] = {}
@@ -114,15 +143,17 @@ async def for_all(
     targets: Sequence[Language],
     said: str,
     may_ask: Callable[[], bool] = lambda: True,
+    begin: Callable[[dict[Language, str]], None] = lambda _texts: None,
 ) -> Told:
-    """`may_ask`: whether Prism has time for this, or only for what is urgent. Never raises."""
+    """`may_ask`: whether Prism has time for this, or only for what is urgent. `begin` gets what has
+    only its meaning left to check, so that its voice can be made meanwhile. Never raises."""
     said = numbers.in_digits(said, source)
     answered = False
     found: dict[Language, str] = {}
     try:
         written = await _all_at_once(sarvam, source, targets, said)
         answered = True
-        found = await _checked(sarvam, source, said, written, may_ask)
+        found = await _checked(sarvam, source, said, written, may_ask, begin)
     except FAILURES as error:
         logger.warning("translating for all failed (%s)", type(error).__name__)
     missing = [target for target in targets if target not in found]
@@ -132,7 +163,7 @@ async def for_all(
     for one in await asyncio.gather(*(_one(sarvam, source, target, said) for target in missing)):
         second |= one
     if second:
-        found |= await _checked(sarvam, source, said, second, may_ask)
+        found |= await _checked(sarvam, source, said, second, may_ask, begin)
     if left := len(targets) - len(found):
         logger.warning("%d of %d languages failed a check", left, len(targets))
     return Told(found, answered or bool(second))

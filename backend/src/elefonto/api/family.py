@@ -105,6 +105,9 @@ class Joined(BaseModel):
 
 class Seat(BaseModel, extra="forbid"):
     seat: Proof
+    again: bool = (
+        False  # the host wants it back after someone sent it away. The page asks them first
+    )
 
 
 class HasAi(BaseModel):
@@ -377,13 +380,16 @@ async def join(given: Join) -> Joined:
 async def bring_the_ai(given: Seat) -> HasAi:
     """A page asks when it sees two languages and no AI: people came in at the same moment, or someone
     changed their language. Only what LiveKit says about who is there counts."""
-    call, _ = await _find(Look(seat=given.seat))
+    call, identity = await _find(Look(seat=given.seat))
     async with livekit.LiveKitAPI() as server:
         room = await _room(server, call)
         languages = {one.language for one in await _people(server, call) if one.language}
         if room is None or not family.needs_ai(languages):
             return HasAi(ai=False)
         status = FamilyStatus.load(room.metadata)
+        if status.note == FamilyNote.STOPPED and given.again and identity == family.HOST:
+            # Everyone hears its hello once more, and may send it away again.
+            status = FamilyStatus(note=FamilyNote.EMPTY)
         return HasAi(ai=await _with_ai(server, call, status))
 
 

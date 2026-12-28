@@ -123,6 +123,30 @@ def prompt(source: Language, targets: Iterable[Language]) -> str:
     )
 
 
+# Asked beside the usual two about a stop and an emergency. "Stop phoning me" isn't what someone says who
+# wants the interpreter to go: on 28 December 2026 the usual question missed "Elefonto, stop translating"
+# in all 11 languages. This one gave 0.98 each time, and at most 0.09 for "Ravi, stop that noise" or
+# "Don't call me tomorrow".
+def sends_away_question(ai: str) -> dict:
+    return {
+        "sends_away": {
+            "type": "noul",
+            "instructions": f"Several relatives talk on a call, and an AI interpreter called {ai} "
+            "translates for them. Does the person want the AI, the interpreter or the translation to "
+            "stop or go away? Yes if they tell it to stop translating, stop listening, be quiet or "
+            "leave, or say that they don't want or need the AI. No if they speak to a relative, or "
+            "if something else should stop, such as a noise, the TV or a phone call tomorrow.",
+        },
+    }
+
+
+SENDS_AWAY = 0.5
+
+
+def sends_away(answers: Mapping[str, Mapping] | None) -> bool:
+    return bool(answers) and answers["sends_away"]["noul"] >= SENDS_AWAY
+
+
 class Budget:
     """How many requests of one kind this call may still make in this minute. Sarvam counts them for
     the whole account, and the other calls need some too."""

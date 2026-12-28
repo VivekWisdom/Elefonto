@@ -713,13 +713,13 @@ class FamilyCall:
 
     async def _check(self, member: Member, said: str) -> None:
         self.prism.count()
-        reading = await prism.understand(self.sarvam, State.TRANSLATING, said, "", member.language)
-        if reading.failed:
+        heard = await translator.understand(self.sarvam, said, member.language)
+        if heard.failed:
             turn = Turn(State.TRANSLATING, said, "", language=member.language, who=member)
             self.unread.add(turn)
         else:
             self.unread.prism_answers()
-            self._act(member, reading.event is Event.EMERGENCY, reading.stops)
+            self._act(member, heard.emergency, heard.stop)
 
     def _looked(self, turn: Turn, found: safety.Found) -> None:
         self._act(turn.who, found.emergency, found.stop)
@@ -794,11 +794,18 @@ class FamilyCall:
         await self._send(line | {"lang": member.language, "text": said}, readers)
         if not targets or not may_try:
             return
-        told = translator.Told({}, answered=False)
+        told, sounds = translator.Told({}, answered=False), {}
         if got_one:
             told = await translator.for_all(
-                self.sarvam, member.language, targets, said, self._may_check
+                self.sarvam,
+                member.language,
+                targets,
+                said,
+                self._may_check,
+                lambda texts: sounds.update(self._make_sounds(member, texts)),
             )
+        for refused in set(sounds.items()) - {(one, sounds.get(one)) for one in told.texts}:
+            refused[1].cancel()  # its meaning was wrong, so nobody may hear it
         if self.leaving:
             return
         if not told.answered:
@@ -811,7 +818,7 @@ class FamilyCall:
         listeners = {
             language: [one for one in self.here if one.language is language] for language in targets
         }
-        self._speak(member, line["id"], told.texts)
+        self._speak(member, line["id"], told.texts, sounds)
         await asyncio.gather(
             *(
                 self._send(line | {"lang": language, "text": told.texts.get(language)}, to)
@@ -878,26 +885,43 @@ class FamilyCall:
 
     # --- speaking
 
-    def _speak(self, member: Member, line: str, texts: dict[Language, str]) -> None:
+    def _make_sounds(
+        self, member: Member, texts: dict[Language, str]
+    ) -> dict[Language, asyncio.Task[bytes]]:
+        """As many as Sarvam still allows in this minute. While the meaning is still being checked, so
+        that nobody waits for both."""
         counts = {language: len(self._who_speaks(language)) for language in texts}
         counts = {language: count for language, count in counts.items() if count}
         spoken = family.to_speak(counts, self.left_out, self.speech.left())
-        now = time.monotonic()
+        sounds = {}
         for language in counts:
-            lane = self._lane(language)
             if language not in spoken or not self.speech.take():
                 self.left_out[language] = self.left_out.get(language, 0) + 1
-                self._only_written(now)
                 continue
             self.left_out[language] = 0
-            waits = sum(len(one.text) for one in lane.waiting) / LETTERS_A_SECOND
+            waits = sum(len(one.text) for one in self._lane(language).waiting) / LETTERS_A_SECOND
             pace = HURRIED if waits > HURRIES_FROM else 1.0
-            sound = asyncio.create_task(
+            sounds[language] = self._run(
                 voice.family_says(
                     self.sarvam, texts[language], language, member.speaker, SAMPLE_RATE, pace
                 )
             )
-            sentence = Sentence(member, line, texts[language], now, sound)
+        return sounds
+
+    def _speak(
+        self,
+        member: Member,
+        line: str,
+        texts: dict[Language, str],
+        sounds: dict[Language, asyncio.Task[bytes]],
+    ) -> None:
+        now = time.monotonic()
+        for language, text in texts.items():
+            if language not in sounds:
+                self._only_written(now)
+                continue
+            lane = self._lane(language)
+            sentence = Sentence(member, line, text, now, sounds[language])
             lane.waiting.append(sentence)
             self._run(self._say_sentence(lane, sentence))
 

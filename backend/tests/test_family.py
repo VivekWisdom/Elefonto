@@ -422,6 +422,25 @@ def test_sent_away_it_stays_away_until_everyone_has_gone(home, note):
     assert joins(home, call)["ai"] is True
 
 
+def test_only_the_host_can_bring_it_back_after_a_stop(home):
+    call = starts(home)
+    host = joins(home, call, "Asha", "hi", host_key=call["host_key"])
+    ravi = joins(home, call)
+    room = home.livekit.rooms[family_room(call["id"])]
+    room.metadata = FamilyStatus(note=FamilyNote.STOPPED).dump()
+
+    def asks(one, **more):
+        return home.anyone.post("/api/family/ai", json={"seat": one["seat"]} | more).json()["ai"]
+
+    assert not asks(ravi) and not asks(ravi, again=True) and not asks(host)
+    assert asks(host, again=True)
+    assert len(home.livekit.sent_for) == 2
+    room.metadata = FamilyStatus(
+        note=FamilyNote.REST
+    ).dump()  # its time is used up, for the host too
+    assert not asks(host, again=True)
+
+
 def test_the_ai_can_come_back_after_everyone_spoke_the_same(home):
     call = starts(home)
     joins(home, call, "Asha", "hi")
