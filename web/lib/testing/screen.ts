@@ -37,7 +37,8 @@ const instead: Record<string, string> = {
     export const Small = () => null;
     export const remembered = () => globalThis.testHooks.words.language;
     export const useChosenLanguage = remembered;
-    export const useMe = () => globalThis.testHooks.me;`),
+    export const useAsked = () => globalThis.testHooks.me !== "not known yet";
+    export const useMe = () => (useAsked() ? globalThis.testHooks.me : null);`),
   // A drawing that moves, which is tested by itself.
   "@/components/logo/logo-mark": fake("export const LogoMark = () => null;"),
   "@/components/hello": fake("export const Hello = () => null;"),

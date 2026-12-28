@@ -9,7 +9,7 @@ import { hint, primary, secondary } from "@/lib/ui";
 import app from "../../app.config.json";
 import { AboutThem } from "./about-them";
 import { useKeepsWords } from "./keep-words";
-import { useWords } from "./screens";
+import { useAsked, useMe, useWords } from "./screens";
 
 type Props = {
   person: Person;
@@ -29,13 +29,17 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const written = useKeepsWords();
+  const me = useMe();
+  const asked = useAsked() || me !== null; // the tour brings its own `me`
   // Whether the AI could ring their ordinary phone for this user. Then they have to know it before they
   // say yes. Until the server has answered there is no message, so that nobody copies the wrong one.
+  // Hardly anyone can have phones rung (`rings_phones`), and for all the others nothing more is asked.
   const path = `/api/people/${person.id}`;
-  const asks = !again && !forPhone && person.is_adult;
+  const mayAsk = !again && !forPhone && person.is_adult;
+  const asks = mayAsk && me?.rings_phones === true;
   const ring = useLoad<{ asks?: boolean }>(asks ? `${path}/phone-ring` : null);
-  const known = !asks || Boolean(ring.data || ring.failed);
-  const phone = forPhone || ring.data?.asks === true;
+  const known = !mayAsk || (asked && (!asks || Boolean(ring.data || ring.failed)));
+  const phone = forPhone || (asks && ring.data?.asks === true);
   const text = messageAsking(person.language, person.name, person.is_adult, app.name, written, phone);
 
   if (person.details_missing) return <AboutThem person={person} onDone={onDone} />;

@@ -112,7 +112,10 @@ NEVER_ASK = {
         "only_safety",  # a stop and an emergency, after a call
         "_write",  # what comes of a call that was answered
     },
-    "api/ring_out.py": {"it_rang"},  # how a call went that was allowed
+    "api/ring_out.py": {
+        "it_rang",  # how a call went that was allowed
+        "look_again",  # a stop and an emergency, after such a call
+    },
     "api/messages.py": {
         "spoken",  # for `hear`, which asks, and for `listen`: that message was sent already
         "answer",  # it may be a stop or a call for help

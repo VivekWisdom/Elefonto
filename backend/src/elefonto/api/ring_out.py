@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .. import budget, faults, notify, phone_line, store, switches, usage
 from ..core import availability, incoming, limits
+from ..core.flow import Event, Outcome
 from ..core.language import Language, in_language
 from ..core.prices import Feature as For
 from ..core.ring_out import (
@@ -29,7 +30,7 @@ from ..core.ring_out import (
     why_not_ring,
 )
 from ..core.rules import Person, Refusal
-from ..sarvam import ring_out
+from ..sarvam import recap, ring_out, voice
 from ..stores import ring_out as rings
 from ..switches import Feature
 from .help import MyUser
@@ -40,6 +41,8 @@ router = APIRouter()
 COUNTRY = "+91"  # calls stay inside India's network
 NOT_HERE = "The AI doesn't ring phones here"
 WEBHOOK = f"{notify.SITE}/api/line/rang"
+THEM = "user"
+ROLES = (THEM, "agent")  # whose words these are, in what Sarvam sends
 
 
 class RingView(BaseModel):
@@ -156,8 +159,8 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
 
     if not (may_use(user) and is_offered(person) and await rings.told(person.id)):
         raise HTTPException(404, NOT_HERE)
-    await app.record_consent(user, person, app.Agreed(agreed=True))  # with all its rules
-    await rings.note_told(person.id)
+    app.check_yes(person)
+    await rings.they_agreed(person.id)
 
 
 @router.post("/api/people/{person_id}/phone-ring", status_code=204)
@@ -231,12 +234,13 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
     if ring is None or ring.attempt_id not in (None, sent.attempt_id):
         raise HTTPException(403, "Not allowed")
     said = [
-        (each.role == "user", (each.indic_text or each.en_text or "").strip())
+        (each.role, (each.indic_text or each.en_text or "").strip())
         for each in sent.interaction_transcript or []
     ]
-    turns = [(by_them, text) for by_them, text in said if text]
-    # Their words have to be there, or there is nothing that could be checked.
-    whole = bool(turns) and all(text for by_them, text in said if by_them)
+    turns = [(role == THEM, text) for role, text in said if text]
+    # Their words have to be there, or there is nothing that could be checked. A line that names
+    # nobody we know may be theirs.
+    whole = bool(turns) and all(role in ROLES and (text or role != THEM) for role, text in said)
     if sent.status == "connected":
         # Before the ring is marked: if this fails, Sarvam's next delivery can still bring it.
         interaction = sent.interaction_id or sent.attempt_id
@@ -260,8 +264,9 @@ async def they_spoke(
     *,
     whole: bool = False,
 ) -> None:
-    """What was said on a call that the AI placed. Taken once, however often it reaches us. `whole`:
-    no words of theirs are missing. Otherwise the call never counts as checked."""
+    """What was said on a call that the AI placed. Written up once, however often it reaches us.
+    `whole`: no words of theirs are missing. Only such words, once they were really read, make the
+    call count as checked."""
     if not any(by_them for by_them, _ in turns):
         if whole:  # they said nothing, so there was no stop
             await rings.checked(ring.id)
@@ -275,8 +280,32 @@ async def they_spoke(
     )
     if await rings.they_answered(call.id, ring.person.id, call.at):
         tasks.add_task(phone_line.take, call, ring.user, ring.person)
-    if whole:
-        tasks.add_task(note_checked, ring.id, call.id)
+        if whole:
+            tasks.add_task(note_checked, ring.id, call.id)
+    elif whole and ring.checked_at is None:
+        tasks.add_task(look_again, ring, call)
+
+
+async def look_again(ring: rings.Rung, call: incoming.Finished) -> None:
+    """All their words, for a call that is saved already but was never checked as a whole. The recap
+    stays as it is. A stop and an emergency count."""
+    usage.count_for(ring.user)
+    usage.doing(For.RING_OUT)
+    said = " ".join(text for by_them, text in call.turns if by_them)
+    turns = [recap.Turn(*turn) for turn in call.turns]
+    language = incoming.language_of(said, ring.person.language)
+    talk = recap.Talk(ring.user.name, ring.person.name, turns, call.at, language)
+    try:
+        events = await phone_line._said(voice.client(), talk)
+        if Event.EMERGENCY in events:  # before anything that could fail
+            await phone_line._alert_after(call, ring.user, ring.person, None)
+        if Event.STOP in events:
+            await store.stop_calls(ring.person.id)
+        if Event.EMERGENCY in events:
+            await store.finish_call(call.id, Outcome.EMERGENCY, recap="none")
+        await rings.checked(ring.id)
+    except (phone_line.Unchecked, store.StoreError) as error:
+        logger.error("a phone we rang still isn't checked (%s)", type(error).__name__)
 
 
 async def note_checked(ring_id: UUID, call_id: UUID) -> None:

@@ -55,7 +55,7 @@ def out(monkeypatch, line, database):  # noqa: F811
     database["person"] = person(phone_ending="1234")
     monkeypatch.setattr(rules, "in_calling_hours", lambda *_: True)
     line |= {"placed": [], "days": set(), "ended": [], "given_back": 0, "full": None, "kinds": []}
-    line |= {"told": rings.Told(TOLD), "checked": [], "was_checked": True, "agreed": []}
+    line |= {"told": rings.Told(TOLD), "checked": [], "was_checked": True}
 
     async def place(_using, *args):
         line["placed"].append(args)
@@ -87,13 +87,12 @@ def out(monkeypatch, line, database):  # noqa: F811
         if ring_id != line.get("ring"):
             return None
         who = database["person"]
-        return rings.Rung(ring_id, NOW, "ringing", line.get("attempt"), who, database["user"])
+        checked = NOW if ring_id in line["checked"] else None
+        what = (ring_id, NOW, "ringing", line.get("attempt"), who, database["user"])
+        return rings.Rung(*what, checked_at=checked)
 
     async def told(_person_id):
         return line["told"]
-
-    async def note_told(person_id):
-        line["agreed"].append(("told", person_id))
 
     async def checked(ring_id):
         line["checked"].append(ring_id)
@@ -113,7 +112,7 @@ def out(monkeypatch, line, database):  # noqa: F811
     monkeypatch.setattr(ring_out, "place", place)
     monkeypatch.setattr(store, "use", use)
     ours = (claim, give_back, placed, end, latest, find, they_answered)
-    for fake in (*ours, told, note_told, checked, was_checked):
+    for fake in (*ours, told, checked, was_checked):
         monkeypatch.setattr(rings, fake.__name__, fake)
     return line
 

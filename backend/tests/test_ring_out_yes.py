@@ -130,6 +130,20 @@ def test_the_yes_to_the_second_message_counts_from_then_on(home):
     assert press(home).status_code == 204 and len(home.placed) == 1
 
 
+def test_that_yes_is_one_write_so_no_half_of_it_can_be_saved(home, monkeypatch):
+    writes, send = [], store._send
+
+    async def watched(method, table, **rest):
+        if (method, table) == ("PATCH", "people"):
+            writes.append(rest["json"])
+        return await send(method, table, **rest)
+
+    monkeypatch.setattr(store, "_send", watched)
+    assert say_yes(home) == 204
+    (only,) = writes
+    assert only["consent_at"] == only["phone_told_at"] == home.kamla["phone_told_at"]
+
+
 @pytest.mark.parametrize("taken_back", [True, False])
 def test_a_later_yes_to_links_only_ends_it(home, taken_back):
     say_yes(home)
@@ -175,10 +189,19 @@ def test_before_the_migration_no_phone_rings_and_calls_by_link_go_on(home):
     assert say_yes(home, "/consent") == 204
 
 
+def test_only_who_can_have_phones_rung_makes_the_page_ask(home, monkeypatch):
+    """`rings_phones` comes with what every page knows of the user, so nobody else asks for more."""
+    assert home.meera.get("/api/me").json()["rings_phones"] is True
+    assert home.account("Tara").get("/api/me").json()["rings_phones"] is False
+    monkeypatch.delenv("RING_OUT")
+    assert home.meera.get("/api/me").json()["rings_phones"] is False
+
+
 def test_the_migration_makes_no_old_yes_count():
     made = " ".join(
         line for line in MIGRATION.read_text("utf-8").splitlines() if not line.startswith("--")
     )
+    assert made.startswith("set lock_timeout = '5s';")
     assert "people add column phone_told_at timestamptz;" in made
     assert "phone_rings add column checked_at timestamptz;" in made
     assert "default" not in made and "update" not in made
@@ -190,6 +213,10 @@ def test_the_migration_makes_no_old_yes_count():
 def rang(home) -> None:
     say_yes(home)
     assert press(home).status_code == 204
+
+
+def calls(home) -> list[dict]:
+    return [each for each in home.db.rows("calls") if each["person_id"] == home.kamla["id"]]
 
 
 def missing_outcome(_home):
@@ -204,12 +231,27 @@ def missing_part(home):
     outcome(home, [HELLO, THEIRS, {"role": "user", "en_text": None}])
 
 
+def missing_role(home):
+    outcome(home, [HELLO, THEIRS, {"role": "caller", "en_text": "Do not call me again"}])
+
+
+def missing_role_alone(home):
+    outcome(home, [HELLO, {"role": "caller", "en_text": "Do not call me again"}])
+
+
 def missing_check(home):
     home.heard = phone_line.Unchecked()
     outcome(home, [HELLO, THEIRS])
 
 
-UNCLEAR = [missing_outcome, missing_words, missing_part, missing_check]
+UNCLEAR = [
+    missing_outcome,
+    missing_words,
+    missing_part,
+    missing_role,
+    missing_role_alone,
+    missing_check,
+]
 
 
 @pytest.mark.parametrize("how", UNCLEAR)
@@ -286,7 +328,62 @@ def test_a_database_that_fails_at_the_end_leaves_the_call_unchecked(home, monkey
     assert look(home)["cannot"] == NoRing.NOT_CHECKED
 
 
-def test_a_second_webhook_that_was_left_on_does_not_mark_it_as_checked(home):
+GAP = {"role": "user", "en_text": None}
+STOP = {"role": "user", "en_text": "Do not call me again"}
+
+
+@pytest.fixture
+def read(home, monkeypatch) -> list[list[str]]:
+    """What was looked at for a stop, one list for each time. A stop is found only in its words."""
+    every = []
+
+    async def said(_sarvam, talk):
+        every.append([turn.text for turn in talk.turns if turn.by_person])
+        if isinstance(home.heard, Exception):
+            raise home.heard
+        return home.heard | ({Event.STOP} if STOP["en_text"] in every[-1] else set())
+
+    monkeypatch.setattr(phone_line, "_said", said)
+    return every
+
+
+def test_a_stop_that_only_the_second_delivery_brings_counts(home, read):
+    rang(home)
+    outcome(home, [HELLO, THEIRS, GAP])
+    assert not home.kamla["stopped_at"]
+    outcome(home, [HELLO, THEIRS, STOP])
+    assert read == [["Tomorrow"], ["Tomorrow", STOP["en_text"]]]
+    assert home.kamla["stopped_at"]
+    assert len(calls(home)) == 1
+
+
+def test_an_emergency_that_only_the_second_delivery_brings_is_alerted(home, read):
+    rang(home)
+    outcome(home, [HELLO, THEIRS, GAP])
+    already = len(home.told)
+    home.heard = {Event.EMERGENCY}
+    outcome(home, [HELLO, THEIRS, {"role": "user", "en_text": "I have chest pain"}])
+    ((name, note, _),) = home.told[already:]
+    assert (name, note["kind"], note["name"]) == ("Meera", "emergency", "Kamla")
+    assert calls(home)[0]["outcome"] == "emergency"
+
+
+def test_the_call_counts_as_checked_only_once_all_their_words_were_read(home, read):
+    rang(home)
+    outcome(home, [HELLO, THEIRS, GAP])
+    (row,) = home.db.rows("phone_rings")
+    assert row["checked_at"] is None
+    home.heard = phone_line.Unchecked()
+    outcome(home, [HELLO, THEIRS, THEIRS])
+    assert row["checked_at"] is None
+    home.heard = set()
+    outcome(home, [HELLO, THEIRS, THEIRS])
+    assert row["checked_at"] and len(read) == 3
+    outcome(home, [HELLO, THEIRS, THEIRS])  # and once more, which costs nothing
+    assert len(read) == 3
+
+
+def test_a_second_webhook_that_was_left_on_does_not_mark_it_as_checked(home, read):
     """`/api/line/done` can't say whether words are missing, so the outcome has to come too."""
     rang(home)
     (row,) = home.db.rows("phone_rings")
@@ -294,9 +391,9 @@ def test_a_second_webhook_that_was_left_on_does_not_mark_it_as_checked(home):
     tasks = module.BackgroundTasks()
     module.asyncio.run(api.they_spoke(ring, "call-9", [(True, "Tomorrow")], tasks))
     module.asyncio.run(tasks())
-    assert row["checked_at"] is None
+    assert row["checked_at"] is None and len(read) == 1
     outcome(home, [HELLO, THEIRS])
-    assert row["checked_at"]
+    assert row["checked_at"] and len(read) == 2
 
 
 # --- the rules alone

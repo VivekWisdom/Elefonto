@@ -102,6 +102,8 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
       .map((note) => ({ text: note.text, when: recap.created_at })),
   );
 
+  // Whether the AI may ring their phone goes by these two, so the question starts again after an edit.
+  const who = `${person.language} ${person.is_adult}`;
   const day = (iso: string) => dayAndMonth(new Date(iso), words);
   const talked = lastTalked(person.days_since, words);
   const inChat = me?.can_chat; // then the recaps are in it
@@ -159,7 +161,12 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
           <section className={`flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4 ${MAIN} wide:bg-white`}>
             <h2 className={heading}>{t.didTheyStop}</h2>
             <p className="text-xl">{t.didTheyStopText}</p>
-            <AskFirst person={person} again={person.consent_at !== null} onDone={reload} />
+            <AskFirst
+              key={who}
+              person={person}
+              again={person.consent_at !== null}
+              onDone={reload}
+            />
             <Confirm
               red
               ask={t.noMoreCalls}
@@ -180,13 +187,13 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
               <InviteFirst person={person} me={me} />
               {/* A call by link is for someone without an account, and still needs a yes. */}
               <Fold title={t.withoutAccount}>
-                <AskFirst person={person} onDone={reload} />
+                <AskFirst key={who} person={person} onDone={reload} />
               </Fold>
             </div>
           ) : (
             <section data-tour="yes" className={`flex flex-col gap-4 ${MAIN} ${sheet}`}>
               <h2 className={heading}>{t.askFirst}</h2>
-              <AskFirst person={person} onDone={reload} />
+              <AskFirst key={who} person={person} onDone={reload} />
             </section>
           ))}
 
@@ -269,7 +276,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
 
         <Connection person={person} onDone={reload} />
         {/* Read again after a new number or a new yes. */}
-        <RingTheirPhone key={`${person.phone_ending} ${person.consent_at}`} person={person} />
+        <RingTheirPhone key={`${who} ${person.phone_ending} ${person.consent_at}`} person={person} />
 
         <Fold title={words.moment.title}>
           <Moments person={person} onChange={() => setChanges((now) => now + 1)} />

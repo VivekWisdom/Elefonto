@@ -20,9 +20,11 @@ type Ring = { on: boolean; asks: boolean; cannot: string | null; state: string |
 const off: Ring = { on: false, asks: false, cannot: null, state: null };
 let ring: Ring | null | "never";
 let sent: string[];
+let read: string[];
+const CAN = { rings_phones: true };
 
 beforeEach(() => {
-  [ring, sent] = [off, []];
+  [ring, sent, read] = [off, [], []];
   Object.assign(globalThis, {
     window: { location: { pathname: "/people", search: "", origin: "https://example.test" } },
     fetch: async (path: string, ask?: { method?: string }) => {
@@ -30,6 +32,7 @@ beforeEach(() => {
         sent.push(path);
         return new Response(null, { status: 204 });
       }
+      read.push(path);
       if (path !== RING) return Response.json(space(path.split("?")[0]) ?? []);
       if (ring === "never") return new Promise(() => null);
       return ring ? Response.json(ring) : Response.json({}, { status: 503 });
@@ -70,9 +73,9 @@ test("the second message only adds that an AI may ring, who gets a summary and w
   assert.equal(seen.size, ALL_LANGUAGES.length);
 });
 
-const ask = async (props = {}) => {
+const ask = async (props = {}, me: unknown = CAN) => {
   const { AskFirst } = await import("../components/ask-first.tsx");
-  return screen(AskFirst, { person, onDone: () => null, ...props }, en);
+  return screen(AskFirst, { person, onDone: () => null, ...props }, en, me);
 };
 type Page = Awaited<ReturnType<typeof ask>>;
 async function agree(shown: Page) {
@@ -108,16 +111,54 @@ test("until the server has answered no message can be copied and no yes saved", 
   assert.equal(save?.props.disabled, true);
 });
 
+test("while the AI rings no phones for the user, nothing is asked about it", async () => {
+  ring = "never"; // if it were asked, nothing would show
+  for (const me of [{ rings_phones: false }, null]) { // also when the server doesn't say whose space it is
+    const shown = await ask({}, me);
+    assert.ok(shown.text().includes(says(false)));
+    await agree(shown);
+    assert.equal(sent.pop(), `/api/people/${AGREED}/consent`);
+  }
+  assert.ok(!read.includes(RING));
+  // And as long as nobody knows, no message is there that could be the wrong one.
+  const early = await ask({}, "not known yet");
+  assert.ok(!early.text().includes(says(false)) && !read.includes(RING));
+  assert.equal(early.all("button").find((one) => one.text === en.askFirst.save)?.props.disabled, true);
+});
+
+test("an answer from before an edit is never used", async () => {
+  ring = { ...off, on: true, asks: true };
+  const { AskFirst } = await import("../components/ask-first.tsx");
+  const { useState } = (await import("react")) as unknown as { useState: (first: boolean) => [boolean, (to: boolean) => void] };
+  // The same question stays on the page while the person turns out to be under 18.
+  function Page() {
+    const [adult, setAdult] = useState(true);
+    const edit = { type: "button", props: { onClick: () => setAdult(false), children: "edit" } };
+    return [edit, { type: AskFirst, props: { person: { ...person, is_adult: adult }, onDone: () => null } }];
+  }
+  const shown = await screen(Page, {}, en, CAN);
+  assert.ok(shown.text().includes(says(true)));
+  await shown.press("edit");
+  assert.ok(shown.text().includes(says(false, { ...person, is_adult: false })) && !shown.text().includes("Sarvam"));
+  await agree(shown);
+  assert.deepEqual(sent, [`/api/people/${AGREED}/consent`]);
+  // Another language can change the server's answer, so there everything starts again.
+  const page = readFileSync(new URL("../app/(app)/people/[id]/person-screen.tsx", import.meta.url), "utf8");
+  assert.match(page, /const who = `\$\{person\.language\} \$\{person\.is_adult\}`;/);
+  assert.equal(page.match(/<AskFirst\s/g)?.length, page.match(/<AskFirst\s+key=\{who\}/g)?.length);
+  assert.match(page, /<RingTheirPhone key=\{`\$\{who\} /);
+});
+
 test("a yes after a stop we heard was to calls, and says nothing about their phone", async () => {
   ring = { ...off, on: true, asks: true };
   await agree(await ask({ again: true }));
   assert.deepEqual(sent, [`/api/people/${AGREED}/consent`]);
 });
 
-const fold = async (now: Partial<Ring>) => {
+const fold = async (now: Partial<Ring>, me: unknown = CAN) => {
   const { RingTheirPhone } = await import("../app/(app)/people/[id]/ring-their-phone.tsx");
   ring = { ...off, on: true, asks: true, ...now };
-  return screen(RingTheirPhone, { person }, en);
+  return screen(RingTheirPhone, { person }, en, me);
 };
 
 test("before they know of it, the page asks for that yes instead of a number", async () => {
@@ -145,4 +186,7 @@ test("a try that was today is shown before anything is asked, and a ready person
   assert.ok(tried.text().includes(en.aiLine.busy) && !tried.text().includes(en.aiLine.not_told));
   assert.ok((await fold({})).text().includes(en.aiLine.ringNow));
   assert.equal((await fold({ cannot: "stopped" })).text(), "");
+  read = [];
+  assert.equal((await fold({}, { rings_phones: false })).text(), ""); // and nothing is asked either
+  assert.deepEqual(read, []);
 });

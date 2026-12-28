@@ -1,3 +1,5 @@
+set lock_timeout = '5s';
+
 -- For the AI ringing an ordinary phone, which stays off. While these two columns are missing, the
 -- server takes it as off, whatever its settings say.
 

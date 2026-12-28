@@ -476,6 +476,10 @@ def rung(both, monkeypatch):
     async def take(call, _user, who, alert=None):
         both.calls.append((call, who.name, alert))
 
+    async def said(_sarvam, _talk):  # the outcome is read again when it isn't the first to come
+        return set()
+
+    monkeypatch.setattr(phone_line, "_said", said)
     monkeypatch.setattr(rings, "find", find)
     monkeypatch.setattr(rings, "end", end)
     monkeypatch.setattr(phone_line, "take", take)

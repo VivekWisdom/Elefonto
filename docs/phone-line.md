@@ -55,7 +55,7 @@ Read on 28 December 2026. This isn't legal advice.
 
 **Open:** who the phone company is for a number rented through Sarvam, who declares, whether it was done for ours, and whether a registration as a sender is needed. **So ask Sarvam, and place no call before a written answer.** The message to send is in [ring-out.md](../voice-agents/ring-out.md), under "Switching it on".
 
-**In our own code nothing is open for this:** since 28 December 2026 only someone who agreed to a message that speaks of these calls and of the recording can be rung, and their phone is paused after a call that nobody could check, until the user has asked them ("Their yes" and "When we don't know" in ring-out.md). It needs a migration that hasn't been run.
+**In our own code:** since 28 December 2026 only someone who agreed to a message that speaks of these calls, of the summary and of the recording can be rung. After a call that nobody could check their phone is paused, until the user has asked them ("Their yes" and "When we don't know" in ring-out.md). **Still open:** the migration for it hasn't been run, Prism hasn't been asked about the new opening, and the agent that rings was tried only in a text chat in Hindi, without an emergency.
 
 ## Compared with LiveKit
 

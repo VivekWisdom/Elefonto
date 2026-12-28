@@ -51,9 +51,10 @@ async def told(person_id: int) -> Told | None:
     return Told(_time(rows[0]["phone_told_at"]))
 
 
-async def note_told(person_id: int) -> None:
-    """Only right after `record_consent`: an older one doesn't count."""
-    await store._set_person(person_id, phone_told_at=store._now())
+async def they_agreed(person_id: int) -> None:
+    """Both in one write and with one time: an older `phone_told_at` doesn't count."""
+    now = store._now()
+    await store.record_consent(person_id, consent_at=now, phone_told_at=now)
 
 
 async def claim(person_id: int, on_day: date) -> UUID | None:

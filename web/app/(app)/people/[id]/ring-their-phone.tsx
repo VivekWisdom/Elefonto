@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { AskFirst } from "@/components/ask-first";
 import { Fold } from "@/components/fold";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import type { Person, Refusal } from "@/lib/people";
 import { field, hint, label, secondary } from "@/lib/ui";
@@ -19,7 +19,7 @@ export function RingTheirPhone({ person }: { person: Person }) {
   const words = useWords();
   const t = words.aiLine;
   const path = `/api/people/${person.id}/phone-ring`;
-  const { data: ring, reload } = useLoad<Ring>(path);
+  const { data: ring, reload } = useLoad<Ring>(useMe()?.rings_phones ? path : null);
   const [busy, setBusy] = useState(false);
   const [late, setLate] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
