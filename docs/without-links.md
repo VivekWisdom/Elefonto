@@ -1,0 +1,80 @@
+# Ringing their phone instead of sending a link
+
+A plan, written on 28 December 2026. Nothing of it is built, and nothing here is legal advice. "Checked" means read in our code. "Read" means read in search results that day, not on every page itself.
+
+## Today, and then
+
+| | With a link (today) | Without one |
+|---|---|---|
+| **You** | Press Call, send the link, keep the page open | Press Call |
+| **They** | See a message, tap it, allow the microphone | Hear their phone ring, and pick up |
+| **They need** | A smartphone, internet, and to notice the message in time | Any phone |
+| **If they don't notice** | Nothing. The link ends after an hour | A missed call, which they know how to answer |
+
+From the moment they pick up, everything is the same call: who is speaking and that it is an AI, "Can you talk now?", then you join, or the AI chats and you get a recap.
+
+## Why this fits the app
+
+- **One place decides who the relative is.** The AI waits for whoever is in the room as `relative` (`rooms.py`, `worker/agent.py`). A browser takes that seat today. LiveKit can put a phone call in the same seat. Checked, not tried with our worker.
+- **`core/flow.py` stays.** It decides every move from what was said, and doesn't know where the sound comes from.
+- **No silence when they pick up.** The AI makes its first lines before it joins. So we get those ready first and only then let the phone ring.
+- **The parts are there.** The LiveKit package we use already has phone and WhatsApp calls. Nothing in our code uses them.
+
+An earlier test with pretend phones, without our AI in it: 24 of 24 that picked up were connected, in about 2 seconds. In 2 of them no sound was found, and the cause is unknown.
+
+## Three ways to ring
+
+| Way | They need | Good | Not good |
+|---|---|---|---|
+| **1. Our Android app** | The app, once | Rings today, costs nothing for each call | Older relatives need help once. No iPhone yet |
+| **2. WhatsApp call** | WhatsApp | Rings like any WhatsApp call, on Android and iPhone | They must allow it once, in WhatsApp. Few requests for that are allowed: one a day and two a week (read). LiveKit's part is a beta that has to be switched on for us. We need a business account at Meta |
+| **3. Ordinary phone call** | Any phone, also one with keys or a landline | Reaches everybody | Costs for each minute. Needs an Indian provider, and calls with Indian numbers have to stay inside India (read). **Not cleared by law yet**: "Law first" in [phone-line.md](phone-line.md) |
+
+The app picks the best way for each person, and tells you which: app, then WhatsApp, then phone. The link stays as the last one.
+
+## Which links go
+
+| Link | What happens to it |
+|---|---|
+| To a call | **Goes**, for everyone who can be rung. Stays for the rest |
+| To a message in your voice, or a text | Could be played on a call that you press for. Later |
+| To a family call | Could ring each one. Later: twelve phones cost twelve times as much |
+| An invitation to connect, or to pair their phone | Stays. It is sent once, and is how way 1 begins |
+| The practice call | Stays |
+
+## What a page did, and a phone can't
+
+| On the page | On the phone |
+|---|---|
+| Being told beforehand that a mood may be noted | In the message that asks for their yes, before the first call. Otherwise no mood is noted |
+| "Report this voice" | Has to be something they can say. Until that is built: only the AI's own voice, no copied one |
+| The button for 112 | Said aloud, as now. The line stays open for you, as now |
+| Saying no to writing down | They can already say it |
+| Which language | The one saved for them |
+
+"Stop calling me" and an emergency have to be understood in phone sound, which carries less than a browser. That needs its own tests in all 11 languages before a real person is rung.
+
+## Decisions only you can make
+
+1. **Keep their number?** Today we keep only a scrambled form that can't be dialled, and you type the number each time. One press needs the number itself. Suggested: keep it locked with your own key, only if you say so, and change the rule in `CLAUDE.md`.
+2. **Who gives the yes?** As now: they said yes to you, and you record it. For WhatsApp they also allow it there.
+3. **What a call may cost,** and who pays. An ordinary call costs money from the moment they pick up, and WhatsApp's price for India isn't confirmed.
+
+And only you can open the accounts, have the law answered in writing, and allow the first real ring.
+
+## In this order
+
+1. **With pretend phones, free.** Press Call, a drawn phone rings, both sides are heard. Also busy, switched off, not picked up, a recording that answers, and "stop calling me" said in phone sound. It shows whether our AI really works in that seat.
+2. **WhatsApp or phone, to your own number only.** Whichever account and clearance comes first.
+3. **One parent who agreed,** then a few families.
+4. **The link moves behind "Other ways to reach them".**
+
+It should start from pull request 27: that is where a place for the AI is given out (`api/places.py`), and a phone call has to take one too.
+
+**Stop if** the AI misses a "stop" or a call for help in phone sound, or if nobody confirms in writing that these calls are allowed.
+
+## Sources
+
+- LiveKit: [keeping calls in India](https://docs.livekit.io/telephony/features/region-pinning.md), [an Indian provider](https://docs.livekit.io/telephony/start/providers/vobiz/), [WhatsApp calls](https://docs.livekit.io/telephony/connectors/whatsapp.md)
+- Plivo: [calling in India](https://www.plivo.com/docs/voice-agents/sip-trunking/deploy/calling-in-india.md)
+- Meta: [calls that a business starts](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/business-initiated-calls), [prices](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/pricing/)
