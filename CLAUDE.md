@@ -33,7 +33,7 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 | Check the text read aloud before a voice is copied | `uv run --project backend scripts/eval_own_voice.py` (`--language ta` for one; makes new spoken lines, so run it seldom) |
 | Check which photographed papers are refused | `uv run --project backend scripts/eval_letter.py` |
 | Score translated recaps | `uv run --project backend scripts/eval_translation.py` (`--show ta` prints the lines; same limit) |
-| Check times and amounts in live translation | `uv run --project backend scripts/eval_numbers.py` (`--language ta --show` for one; same limit) |
+| Check times and amounts in live translation | `uv run --project backend scripts/eval_numbers.py` (`--language ta --show` for one; `--clock 60` translates that many odd clock times between any two languages; same limit) |
 | Change the database | `supabase migration new <name> </dev/null`, edit the file, `supabase db push --linked` (without `</dev/null` it waits for input) |
 | Put the last commit online | `scripts/deploy.sh [worker\|web]`. Ask first. Pushing never deploys |
 | Backend tests | `cd backend && uv run pytest` |
@@ -98,7 +98,7 @@ Each rule needs an automated test.
 - Recap work runs in `after_call`, once the AI has left the room.
 - Notes stay in English in the database, because the AI's memory uses them. The API translates what the user may already see, when they open it, into the language of their screens (`core/translation.py`), and keeps it in `calls.translations`. A line that fails a check is shown as it was. `avoid` notes never get there.
 - 105B translates the notes. What the person said themselves (`better_time`) goes to `sarvam-translate`.
-- Both models get spoken times wrong in words ("quarter to nine"), and right in digits. `core/numbers.py` turns them into digits first, then plain code compares numbers and weekdays. In live translation it also takes out a time of day only the model added, and Prism checks that the meaning is the same. If both models fail, whoever spoke is asked to say it again.
+- Both models get spoken times wrong in words ("quarter to nine"), and right in digits. `core/numbers.py` turns them into digits first, then plain code compares both sides: clock times, dates and amounts in digits or in words (`core/said_numbers.py`), weekdays, months, and the part of the day. How a language says them is only data, in `core/number_words.py`: a word that also means something else goes into `doubtful` or `never` there. `test_clock_times.py` has all 720 times in each language and wrong ones in all 110 directions, so a change must keep both. A number that can't be read never counts against a translation by itself. In live translation it also takes out a time of day only the model added, and Prism checks that the meaning is the same. If both models fail, whoever spoke is asked to say it again.
 - Sample chats have translations written by hand in `core/words/samples.py`. A changed sample line needs all ten.
 - Tests can't reach real services (`tests/conftest.py`). Keep it that way: `.env` holds the live keys.
 - `core/language.py` lists the 11 languages and which of them calls are offered in. One stays off while its Prism set misses any stop request or emergency. Everything said in a language is in `core/words/<language>.py`.

@@ -2,13 +2,16 @@
 
 Both translation models get "a quarter to nine" wrong far more often than "8:45". Saaras already
 writes digits in the Indian languages, but leaves English in words. So English is put into digits
-before it is translated, and then plain code compares the digits and the weekdays on both sides.
+before it is translated, and then plain code compares both sides: the numbers and clock times, in
+digits or in words (`said_numbers.py`), the weekdays and the parts of the day.
 """
 
 import re
 import unicodedata
 
+from . import day_words, said_numbers
 from .language import Language
+from .number_words import SPOKEN
 
 _SMALL = {
     word: value
@@ -75,27 +78,83 @@ _ORDINAL = {
 
 _HOURS = list(_SMALL)[:12]
 _HOUR = rf"(?P<hour>{'|'.join(sorted(_HOURS, key=len, reverse=True))}|1[0-2]|[1-9])\b"
-_PAST = {"quarter": 15, "half": 30, "five": 5, "ten": 10, "twenty": 20, "twenty five": 25}
-_QUARTERS = re.compile(
-    rf"\b(?:an? )?(?P<part>quarter|half) (?P<way>past|to) {_HOUR}", re.IGNORECASE
+_ONES, _TEENS = "|".join(list(_SMALL)[:9]), "|".join(list(_SMALL)[9:])
+_TENS_WORDS = "|".join(_TENS)
+_TWO_DIGITS = rf"(?:(?:{_TENS_WORDS})(?:[ -](?:{_ONES}))?|{_TEENS})"
+_MINUTES = rf"(?:{_TWO_DIGITS}|{_ONES}|[1-5]?\d)\b"
+_THINGS = (
+    r"rupees?|rs|bucks|paise|percent|per cent|hundred|thousand|lakhs?|crores?|kilos?|kg|grams?|"
+    r"kilomet(?:er|re)s?|km|lit(?:er|re)s?|people|persons?|guests|kids|children|friends|minutes?|mins|"
+    r"hours?|days?|weeks?|months?|years?|seconds?|times|tablets?|pills?|point|degrees?|pieces|boxes|"
+    r"packets|rotis|chapatis|steps|pages|more|others?"
 )
-# "Five to ten people" is not a time, so the minutes need a sign that it is one.
+_NUMBER = "|".join([*_SMALL, *_TENS, *_ORDINAL])
+_MORE = rf"(?! ?(?:{_THINGS})\b)(?![ -](?:{_NUMBER})\b)(?! and a )"
+_SIGN = r"\b(?:at|by|till|until|before|after|since|exactly|nearly|almost) "
+_SIGNED = re.compile(rf"{_SIGN}$", re.IGNORECASE)
+_QUARTERS = re.compile(
+    rf"\b(?:an? )?(?P<part>quarter|half) (?P<way>past|to|after|before|till) {_HOUR}", re.IGNORECASE
+)
+# "Five to ten people" is not a time, so the minutes need a sign that it is one. Nor is "from ten to
+# five". "Twenty to four" can be nothing else, because nobody counts down.
 _MINUTES_TO = re.compile(
-    rf"(?:(?P<at>\bat )(?P<part>five|ten|twenty(?:[ -]five)?)"
-    rf"|\b(?P<said>five|ten|twenty(?:[ -]five)?) minutes) (?P<way>past|to) {_HOUR}",
+    rf"(?:(?P<at>{_SIGN}|\b(?:it's|it’s|its|it is|it was) )(?P<part>{_MINUTES}) (?P<way>past|to|after)"
+    rf"|\b(?P<said>{_MINUTES}) (?:minutes|minute|mins) (?P<how>past|to|after|before|till)"
+    rf"|(?<!from )(?<!between )\b(?P<bare>{_MINUTES}) (?P<by>past|to)) {_HOUR}{_MORE}",
     re.IGNORECASE,
 )
-_MONEY = r"(?! ?(?:rupees?|percent|per cent|hundred|thousand|lakh|crore|kilos?|people)\b)"
+_ZERO = rf"(?:(?:oh|o|zero) (?:{_ONES})|0[1-9])"
 _HOUR_MINUTES = re.compile(
-    rf"\b{_HOUR} (?P<part>fifteen|thirty|forty[ -]five)\b{_MONEY}", re.IGNORECASE
+    rf"(?<![\d:.,-])\b{_HOUR} (?P<part>{_TWO_DIGITS}|{_ZERO})\b{_MORE}", re.IGNORECASE
+)
+_HUNDREDS = re.compile(  # "three fifty rupees"
+    rf"(?<![\d:.,-])\b{_HOUR} (?P<part>{_TWO_DIGITS}) (?=(?:rupees|bucks)\b)", re.IGNORECASE
+)
+# "Ten fifteen people" and "it's five ten" need the sign: many say two numbers for "about ten".
+_ABOUT = {(5, 10), (10, 12), (10, 15), (10, 20), (12, 15), (5, 15), (12, 13), (8, 10), (4, 10)}
+_IN_DIGITS = re.compile(
+    rf"(?P<at>{_SIGN})(?P<hour>1[0-2]|[1-9]) (?P<part>[0-5]\d)\b{_MORE}"
+    rf"|\b(?P<alone>1[0-2]|[1-9]) (?P<minutes>[0-5]\d)(?= ?[ap]\.?m\b| o'?clock)",
+    re.IGNORECASE,
+)
+# "At fifteen forty five". Nineteen and twenty would be years.
+_DAY_HOURS = {13: "thirteen", 14: "fourteen", 15: "fifteen", 16: "sixteen", 17: "seventeen"} | {
+    18: "eighteen",
+    21: "twenty[ -]one",
+    22: "twenty[ -]two",
+    23: "twenty[ -]three",
+}
+_AFTER_NOON = re.compile(
+    rf"(?P<at>\b(?:at|by|till|until|before|after) )(?P<hour>{'|'.join(_DAY_HOURS.values())})"
+    rf" (?P<part>{_TWO_DIGITS}){_MORE}",
+    re.IGNORECASE,
+)
+# What a number after these is: no time, though it sounds like one.
+_NAMED = re.compile(
+    r"\b(?:room|flat|house|number|flight|bus|coach|platform|gate|page|pin|code|block|plot|ward|bed|"
+    r"route|sector|apartment|door|extension|no) (?:number |no )?$",
+    re.IGNORECASE,
+)
+_TRAVELS = re.compile(
+    r"\b(?:train|bus|flight|leaves?|leaving|left|starts?|come|coming|came|meet|meeting|reach|now|late|"
+    r"time|clock|alarm|wake|woke|arrives?|appointment|class|shift|show|movie|match|call|lands?)\b",
+    re.IGNORECASE,
+)
+_PRICE = re.compile(
+    r"\b(?:cost|costs|price|pay|paid|spent|worth|rent|bill|charged?|owes?|gave|sent?d?|rupees|₹)\b",
+    re.IGNORECASE,
 )
 _O_CLOCK = re.compile(rf"\b{_HOUR}(?= o'?clock\b| ?[ap]\.?m\b)", re.IGNORECASE)
 _AT_HOUR = re.compile(
     rf"(?P<at>\b(?:at|by|till|until|around|before|after) ){_HOUR}"
-    r"(?=\s*[.,?!]|\s*$| (?:in the|at night|tonight|tomorrow|today|on|every|sharp|and)\b)",
+    r"(?=\s*[.,?!]|\s*$| (?:in the|at night|tonight|tomorrow|today|on|every|sharp|and|or)\b)",
     re.IGNORECASE,
 )
 
+_ON_CLOCK = re.compile(
+    r" ?(?:[ap]\.?m\b|o'?clock|in the|at night|tonight|tomorrow|today|sharp|\w+day\b)",
+    re.IGNORECASE,
+)
 _WORD = re.compile(r"[A-Za-z]+")
 _LEAVE = 13  # "two of us" and "ten minutes" come through a translation well as words
 _ROW = 4  # this many single digits in a row are a phone number or a code
@@ -150,26 +209,25 @@ _DAYS: dict[Language, str] = {
     Language.GUJARATI: "સોમવાર મંગળવાર બુધવાર ગુરુવાર|ગુરૂવાર શુક્રવાર શનિવાર રવિવાર",
     Language.PUNJABI: "ਸੋਮਵਾਰ ਮੰਗਲਵਾਰ ਬੁੱਧਵਾਰ ਵੀਰਵਾਰ ਸ਼ੁੱਕਰਵਾਰ ਸ਼ਨੀਵਾਰ|ਸ਼ਨਿੱਚਰਵਾਰ|ਸ਼ਨੀਚਰਵਾਰ ਐਤਵਾਰ",
     Language.ODIA: "ସୋମବାର ମଙ୍ଗଳବାର ବୁଧବାର ଗୁରୁବାର ଶୁକ୍ରବାର ଶନିବାର ରବିବାର",
-    Language.TAMIL: "திங்கள்|திங்கட் செவ்வாய் புதன் வியாழ வெள்ளிக் சனிக் ஞாயிற்று|ஞாயிறு|ஞாயித்து",
+    Language.TAMIL: "திங்கள்|திங்கட் செவ்வாய் புதன் வியாழ வெள்ளிக்|வெள்ளி^வர|வெள்ளி^முத|வெள்ளி^அன் சனிக்|சனி^வர|சனி^முத|சனி^அன் ஞாயிற்று|ஞாயிறு|ஞாயித்து",
     Language.TELUGU: "సోమవార మంగళవార బుధవార గురువార శుక్రవార శనివార ఆదివార",
     Language.KANNADA: "ಸೋಮವಾರ ಮಂಗಳವಾರ ಬುಧವಾರ ಗುರುವಾರ ಶುಕ್ರವಾರ ಶನಿವಾರ ಭಾನುವಾರ",
     Language.MALAYALAM: "തിങ്കളാ ചൊവ്വാ ബുധനാ വ്യാഴാ വെള്ളിയാ ശനിയാ ഞായറാ",
 }
-
-
-# Parts of the day. The models like to add one: "until 6:30" became "until 6:30 in the morning".
-_PARTS: dict[Language, str] = {
-    Language.ENGLISH: "morning|afternoon|evening|night|midnight|tonight|noon",
-    Language.HINDI: "सुबह|सवेरे|दोपहर|शाम|रात",
-    Language.MARATHI: "सकाळ|दुपार|संध्याकाळ|सायंकाळ|रात्र",
-    Language.BENGALI: "সকাল|ভোর|দুপুর|বিকেল|বিকাল|সন্ধ্যা|সন্ধে|রাত",
-    Language.GUJARATI: "સવાર|બપોર|સાંજ|રાત",
-    Language.PUNJABI: "ਸਵੇਰ|ਦੁਪਹਿਰ|ਸ਼ਾਮ|ਰਾਤ",
-    Language.ODIA: "ସକାଳ|ଦ୍ୱିପ୍ରହର|ଖରାବେଳ|ସନ୍ଧ୍ୟା|ରାତି",
-    Language.TAMIL: "காலை|மதிய|சாயங்கால|மாலை|ராத்திரி|இரவு",
-    Language.TELUGU: "ఉదయ|పొద్దున|మధ్యాహ్న|సాయంత్ర|రాత్రి",
-    Language.KANNADA: "ಬೆಳಿಗ್ಗೆ|ಬೆಳಗ್ಗೆ|ಮಧ್ಯಾಹ್ನ|ಸಂಜೆ|ಸಾಯಂಕಾಲ|ರಾತ್ರಿ",
-    Language.MALAYALAM: "രാവിലെ|ഉച്ച|വൈകുന്നേര|വൈകിട്ട്|രാത്രി",
+# Shorter names, and the English ones as people say them. Some mean something else too: "silver" is
+# Friday in Tamil. So they never say which day it is, only that the day wasn't lost.
+_DAYS_TOO: dict[Language, str] = {
+    Language.ENGLISH: r"\b(?:mon|tues?|wed|thur?s?|fri|sat|sun|weekends?)\b",
+    Language.HINDI: "मंगल|बुध|गुरु|शुक्र|शनि|शनिच|वीरवार|जुमे|सोम|मंडे|ट्यूज़?डे|वेडनेस|वेन्सडे|थर्सडे|फ्राइडे|फ़्राइडे|सैटरडे|संडे",
+    Language.MARATHI: "मंगळ|बुध|गुरु|शुक्र|शनि|रवि|सोम|मंडे|ट्यूज|वेन्सडे|थर्सडे|फ्रायडे|सॅटर्डे|संडे",
+    Language.BENGALI: "সোম|মঙ্গল|বুধ|বৃহস্পতি|শুক্র|শনি|রোববার|রবি|মানডে|সানডে|স্যাটারডে|ফ্রাইডে",
+    Language.GUJARATI: "સોમ|મંગળ|બુધ|ગુરુ|શુક્ર|શનિ|રવિ|મંડે|સન્ડે|સેટરડે|ફ્રાઇડે",
+    Language.PUNJABI: "ਸੋਮ|ਮੰਗਲ|ਬੁੱਧ|ਬੁਧ|ਵੀਰ|ਸ਼ੁੱਕਰ|ਜੁੰਮ|ਸ਼ਨੀ|ਸ਼ਨਿੱਚਰ|ਛਨਿੱਛਰ|ਐਤ|ਮੰਡੇ|ਸੰਡੇ|ਸੈਟਰਡੇ|ਫਰਾਈਡੇ",
+    Language.ODIA: "ସୋମ|ମଙ୍ଗଳ|ବୁଧ|ଗୁରୁ|ଶୁକ୍ର|ଶନି|ରବି|ମଣ୍ଡେ|ସଣ୍ଡେ",
+    Language.TAMIL: "திங்க|செவ்வா|புதன|வியாழ|வெள்ளி|சனி|ஞாயி|மண்டே|டியூஸ்டே|தர்ஸ்டே|ஃப்ரைடே|சாட்டர்டே|சண்டே",
+    Language.TELUGU: "సోమ|మంగళ|బుధ|గురు|బేస్త|లక్ష్మివార|శుక్ర|శని|ఆది|మండే|ఫ్రైడే|సాటర్డే|సండే",
+    Language.KANNADA: "ಸೋಮ|ಮಂಗಳ|ಬುಧ|ಗುರು|ಶುಕ್ರ|ಶನಿ|ಭಾನು|ರವಿವಾರ|ಆದಿತ್ಯ|ಮಂಡೇ|ಫ್ರೈಡೇ|ಸಾಟರ್ಡೇ|ಸಂಡೇ",
+    Language.MALAYALAM: "തിങ്ക|ചൊവ്വ|ബുധ|വ്യാഴ|വെള്ളി|ശനി|ഞായ|മൺഡേ|ഫ്രൈഡേ|സാറ്റർഡേ|സൺഡേ|സണ്ടേ",
 }
 
 
@@ -188,30 +246,80 @@ def _clock(hour: str, minutes: int, *, before: bool = False) -> str:
     return f"{value}:{minutes:02}"
 
 
+def _minute(said: str) -> int:
+    words = re.split(r"[ -]", said.lower())
+    return sum(
+        int(word) if word.isdigit() else _SMALL.get(word) or _TENS.get(word) or 0 for word in words
+    )
+
+
 def _english_times(text: str) -> str:
     def past(match: re.Match) -> str:
         said = match.groupdict()
-        part = (said.get("part") or said.get("said")).lower().replace("-", " ")
-        before = said["way"].lower() == "to"
-        return (said.get("at") or "") + _clock(said["hour"], _PAST[part], before=before)
+        part = (said.get("part") or said.get("said") or said["bare"]).lower()
+        minutes = {"quarter": 15, "half": 30}.get(part) or _minute(part)
+        way = (said.get("way") or said.get("how") or said.get("by")).lower()
+        before = way in ("to", "before", "till")
+        hour = _SMALL.get(said["hour"].lower()) or int(said["hour"])
+        counts_up = said.get("bare") and way == "to" and minutes <= hour
+        if not minutes or (part == "half" and before) or counts_up:
+            return match.group()
+        at = said.get("at") or ""
+        if (
+            way in ("before", "after")
+            and not at
+            and not _SIGNED.search(match.string[: match.start()])
+        ):
+            at = "at "  # "Come ten minutes before four"
+        return at + _clock(said["hour"], minutes, before=before)
 
     def together(match: re.Match) -> str:
-        minutes = {"fifteen": 15, "thirty": 30}.get(match["part"].lower(), 45)
-        return _clock(match["hour"], minutes)
+        minutes, ahead = _minute(match["part"]), match.string[: match.start()]
+        hour = _SMALL.get(match["hour"].lower()) or int(match["hour"])
+        if re.search(rf"(?:{_NUMBER}|{'|'.join(_BIG)})[ -]$", ahead, re.IGNORECASE):
+            return match.group()  # "twenty one fifteen"
+        strong, price = _SIGNED.search(ahead), _PRICE.search(match.string)
+        if minutes >= 60 or _NAMED.search(ahead) or (price and not strong):
+            return f"{hour}{minutes:02}"
+        after = _ON_CLOCK.match(match.string, match.end())
+        if not (strong or after or _TRAVELS.search(match.string)):
+            # "It's two fifty" may be a price. Whoever reads the whole sentence can tell.
+            if minutes in (10, 20, 25, 50):
+                return f"{hour} {minutes}"
+            if (hour, minutes) in _ABOUT:
+                return match.group()
+        return f"{hour}:{minutes:02}"
+
+    def digits(match: re.Match) -> str:
+        if match["alone"]:
+            return f"{match['alone']}:{match['minutes']}"
+        return f"{match['at']}{match['hour']}:{match['part']}"
+
+    def later(match: re.Match) -> str:
+        hour = next(
+            hour for hour, said in _DAY_HOURS.items() if re.fullmatch(said, match["hour"].lower())
+        )
+        return f"{match['at']}{hour}:{_minute(match['part']):02}"
 
     def alone(match: re.Match) -> str:
         return (match.groupdict().get("at") or "") + str(
             _SMALL.get(match["hour"].lower(), match["hour"])
         )
 
-    for pattern, digits in (
+    for pattern, digits_of in (
         (_QUARTERS, past),
         (_MINUTES_TO, past),
+        (_IN_DIGITS, digits),
+        (_AFTER_NOON, later),
+        (
+            _HUNDREDS,
+            lambda match: f"{_clock(match['hour'], _minute(match['part']))} ".replace(":", ""),
+        ),
         (_HOUR_MINUTES, together),
         (_O_CLOCK, alone),
         (_AT_HOUR, alone),
     ):
-        text = pattern.sub(digits, text)
+        text = pattern.sub(digits_of, text)
     return text
 
 
@@ -241,6 +349,40 @@ def _goes_on(words: list[str], word: str) -> bool:
             words == ["twenty"] and (word in _TENS or word in _SMALL)
         )
     return words == ["nineteen"] and word in _TENS
+
+
+_SMALL_OR_DIGITS = rf"(?:{_TWO_DIGITS}|{_ONES}|\d+)"
+_BROKEN = re.compile(
+    rf"\b(?P<whole>{_SMALL_OR_DIGITS}|an?) and (?:an? )?(?P<part>half|quarter|three quarters?)"
+    rf" (?P<unit>{'|'.join(_BIG)})s?\b"
+    rf"|\b(?:(?P<point>{_SMALL_OR_DIGITS}) point (?P<tenth>{_ONES})|(?P<digits>\d+\.\d+))"
+    rf" (?P<size>{'|'.join(_BIG)})s?\b"
+    rf"|\bhalf an? (?P<of>{'|'.join(_BIG)})\b",
+    re.IGNORECASE,
+)
+_HALVES = {"half": 0.5, "quarter": 0.25, "three quarter": 0.75, "three quarters": 0.75}
+
+
+def _english_parts(text: str) -> str:
+    """ "Two and a half lakh"."""
+
+    def whole(match: re.Match) -> str:
+        if match["of"]:
+            return str(_BIG[match["of"].lower()] // 2)
+        if match["digits"]:
+            value, unit = float(match["digits"]), match["size"]
+        elif match["point"]:
+            value, unit = (
+                _minute(match["point"]) + _SMALL[match["tenth"].lower()] / 10,
+                match["size"],
+            )
+        else:
+            said = match["whole"].lower()
+            value = (1 if said in ("a", "an") else _minute(said)) + _HALVES[match["part"].lower()]
+            unit = match["unit"]
+        return str(round(value * _BIG[unit.lower()]))
+
+    return _BROKEN.sub(whole, text)
 
 
 def _english_amounts(text: str) -> str:
@@ -296,24 +438,52 @@ def _english_rows(text: str) -> str:
     )
 
 
+def _english(text: str) -> str:
+    return _english_amounts(_english_parts(_english_times(_english_rows(text))))
+
+
 def _indian_times(text: str, language: Language) -> str:
-    prefixes, hours, whole, clock = _CLOCK_WORDS[language]
-    text = _same_letters(text)
-    for prefix, (add, minutes) in prefixes.items():
-        for hour, names in enumerate(hours.split(), 1):
-            digits = f"{hour + add or 12}:{minutes}"
-            pattern = rf"{_same_letters(prefix)}\s+(?:{_same_letters(names)})(?={clock})"
-            text = re.sub(pattern, digits, text)
-    for word, digits in whole.items():
-        text = re.sub(rf"{_same_letters(word)}(?={clock})", digits, text)
-    return text
+    """Halves, quarters and "twenty to four", which the models get wrong when they are words."""
+    if language in _CLOCK_WORDS:
+        prefixes, hours, whole, clock = _CLOCK_WORDS[language]
+        for prefix, (add, minutes) in prefixes.items():
+            for hour, names in enumerate(hours.split(), 1):
+                digits = f"{hour + add or 12}:{minutes}"
+                pattern = rf"{_same_letters(prefix)}\s*(?:{_same_letters(names)})(?={clock})"
+                text = re.sub(pattern, digits, text)
+        for word, digits in whole.items():
+            text = re.sub(rf"{_same_letters(word)}(?={clock})", digits, text)
+    pieces, done = [], 0
+    for fact in said_numbers.read(text, language).facts:
+        if not fact.how or fact.minute is None:
+            continue
+        # "Until half past seven": the "until" stays, whether it is a word of its own or not.
+        clock, end = SPOKEN[language].o_clock, fact.end
+        if fact.how == "pair":  # "3 26"
+            clock, end = "", fact.until
+        elif fact.how == "part":
+            endings = [
+                ending
+                for ending in SPOKEN[language].half_endings.split("|")
+                if ending and text[fact.start : fact.until].endswith(ending)
+            ]
+            glued = max(endings, key=len, default="")
+            if not glued or unicodedata.category(glued[0]) == "Lo":
+                clock, end = "", fact.until - len(glued)
+        pieces += [text[done : fact.start], f"{fact.value}:{fact.minute:02}{clock}"]
+        done = end
+    return "".join([*pieces, text[done:]])
 
 
 def in_digits(text: str, language: Language) -> str:
     """The same words, with times, dates and larger amounts written as digits."""
     if language is Language.ENGLISH:
-        return _english_amounts(_english_times(_english_rows(text)))
-    return _indian_times(text, language) if language in _CLOCK_WORDS else text
+        return _english(text)
+    text = _same_letters(text)
+    # People mix: "three twenty six पर", and codemix writes it like that.
+    if re.search("[A-Za-z]{3}", text):
+        text = _english(text)
+    return _indian_times(text, language)
 
 
 # --- comparing
@@ -332,19 +502,33 @@ def days_in(text: str, language: Language) -> set[int]:
     return {
         day
         for day, names in enumerate(_DAYS[language].split())
-        if any(_same_letters(name) in text for name in names.split("|"))
+        if any(_same_letters(name).replace("^", " ") in text for name in names.split("|"))
     }
 
 
-def names_part_of_day(text: str, language: Language) -> bool:
-    names = _same_letters(_PARTS[language])
+def _as_read(text: str, language: Language) -> said_numbers.Reading:
+    text = in_digits(text, language)
     if language is Language.ENGLISH:
-        names = rf"\b(?:{names})\b|\d ?[ap]\.?m\b"  # "8 am", but not "I am"
+        text = re.sub(
+            rf"\b(?:(?P<whole>{_SMALL_OR_DIGITS}) and an? (?P<part>half|quarter)"
+            rf"|an? (?P<thing>[a-z]+) and an? (?P<rest>half|quarter))\b",
+            lambda found: str(
+                (_minute(found["whole"]) if found["whole"] else 1)
+                + _HALVES[(found["part"] or found["rest"]).lower()]
+            ),
+            text,
+            flags=re.IGNORECASE,
+        )
+    return said_numbers.read(text, language)
+
+
+def _names_a_day(text: str, language: Language) -> bool:
+    names = _same_letters(_DAYS_TOO[language])
     return bool(re.search(names, _same_letters(text).casefold()))
 
 
-# "Half past", "quarter to" and so on, which can stand between the part of the day and the hour.
-_PARTLY = "साढ़|साडे|पौन|पावण|सवा|সাড়ে|পৌনে|সোয়া|સાડા|પોણા|સવા|ਸਾਢ|ਪੌਣ|ਸਵਾ|ସାଢ|ପୌଣ|ସୱା"
+def names_part_of_day(text: str, language: Language) -> bool:
+    return bool(said_numbers.read(text, language).parts)
 
 
 def without_added_part(original: str, text: str, source: Language, target: Language) -> str:
@@ -352,34 +536,58 @@ def without_added_part(original: str, text: str, source: Language, target: Langu
 
     Elsewhere it stays: in Hindi, dinner is "the night's food".
     """
-    if not found_in(in_digits(original, source)) or names_part_of_day(original, source):
+    said = _as_read(original, source)
+    # "15:26" says the half of the day too.
+    if not said.facts or said.parts or any(fact.half for fact in said.facts):
         return text
-    text = _same_letters(text)
-    if target is Language.ENGLISH:
+    return _without_part_beside(_same_letters(text), target)
+
+
+def _without_part_beside(text: str, language: Language) -> str:
+    """The text without any part of the day that stands beside a time."""
+    read = said_numbers.read(text, language)
+    if language is Language.ENGLISH:
         parts = "morning|afternoon|evening|night"
-        added = (
-            rf"(?<=\d) ?(?:[ap]\.?m\b|(?:in the|at) (?:{parts})\b|tonight\b)"
-            rf"| (?:{parts})(?= at \d)"
-        )
-    else:
-        names = _same_letters(_PARTS[target])
-        added = rf"(?<!\S)(?:{names})[^\s\d,।.?!]*\s+(?=\d|{_same_letters(_PARTLY)})"
-    return re.sub(added, "", text, flags=re.IGNORECASE)
+        ends = {fact.end for fact in read.facts}
+        starts = {fact.start for fact in read.facts}
+        after = rf" ?(?:[ap]\.m\.|[ap]\.?m\b|(?:in the|at) (?:{parts})\b|tonight\b)"
+        before = rf" (?:{parts})(?= at (?P<time>\S))"
+
+        def gone(match: re.Match) -> str:
+            beside = match.start("time") in starts if match["time"] else match.start() in ends
+            return "" if beside else match.group()
+
+        return re.sub(rf"{after}|{before}", gone, text, flags=re.IGNORECASE)
+    pieces, done = [], 0
+    for start, end in read.beside:
+        pieces.append(text[done:start])
+        done = end
+    return "".join([*pieces, text[done:]])
 
 
 def survive(
     original: str, text: str, source: Language, target: Language, *, strict: bool = True
 ) -> bool:
-    """Whether a translation kept every number and weekday, and added no part of the day.
+    """Whether a translation kept every time, number, weekday and part of the day, and added none.
 
-    When not `strict`, a number may also have become a word, which only a reader can check.
+    When not `strict`, a number may also have become a word that only a reader can check.
     """
-    before = found_in(in_digits(original, source))
-    after = found_in(in_digits(text, target))
+    before, after = _as_read(original, source), _as_read(text, target)
     days, translated = days_in(original, source), days_in(text, target)
-    if days and translated and days != translated:
+    if days and days != translated and (translated or (strict and not _names_a_day(text, target))):
         return False
-    if not before or (not after and not strict):
+    if day_words.differ(original, text, source, target):
+        return False
+    if said_numbers.other_part_of_day(before, after):
+        return False
+    if said_numbers.differ(before, after, strict=strict):
+        return False
+    if not before.facts or (not after.facts and not strict):
         return True
-    same = without_added_part(original, text, source, target) == _same_letters(text)
-    return before == after and same
+    if before.parts:
+        # "Eight in the morning" must not become a bare "eight".
+        said = _same_letters(in_digits(original, source))
+        beside = _without_part_beside(said, source) != said
+        told = after.parts or any(fact.half for fact in after.facts)
+        return bool(told) or not beside or not strict
+    return without_added_part(original, text, source, target) == _same_letters(text)
