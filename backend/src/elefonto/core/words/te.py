@@ -1,7 +1,17 @@
 """Telugu calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="ఎలెఫోంటో",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="మనసు, మూడ్, దిగులు, ఎలా ఉన్నాను",
         listening="అవును, సరే, ఊఁ, ఓకే, నిజమే",
         stop=' Yes for "ఈ ఫోన్లు ఆపేయండి" or "ఇంక ఫోన్ చేయకండి". No for "అక్క ఇంక ఫోన్ చేయదు", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "అయిపోయింది. {day} {time}, {person}\u200cకి ఫోన్.",
+            Answer.PUT_ASIDE: "అయిపోయింది. ఈరోజు {person}\u200cకి ఫోన్ వద్దు.",
+            Answer.DIDNT_SAVE: "ఇది సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి.",
+            Answer.CALL: "ఇప్పుడు {person}\u200cకి కాల్ చేయాలా?",
+            Answer.TALKED: "ఈరోజు {person}\u200cతో మాట్లాడారా?",
+            Answer.NOT_TODAY: "ఈరోజు {person}\u200cకి ఫోన్ వద్దా?",
+            Answer.SUGGEST: "ఈరోజు {person}\u200cకి ఫోన్ చేద్దామా?",
+            Answer.WHICH: "{person} పేరుతో ఒకరి కంటే ఎక్కువ మంది ఉన్నారు. ఎవరు?",
+            Answer.WHO: "ఎవరి గురించి చెబుతున్నారు?",
+            Answer.IS_IT: "{person} గురించేనా?",
+            Answer.WHICH_DAY: "ఏ రోజు?",
+            Answer.WHAT_TIME: "ఎన్ని గంటలకు?",
+            Answer.CHECK: "సేవ్ చేసే ముందు ఇది చూసుకోండి.",
+            Answer.CANNOT_CALL: "ఇప్పుడు {person}\u200cకి కాల్ చేయడం కుదరదు.",
+            Answer.ON_SCREEN: "ఇది మీ స్క్రీన్ మీద ఉంది.",
+            Answer.BY_HAND: "ఇది ఇక్కడ చేయొచ్చు.",
+            Answer.NOT_HERE: "ఇది ఇక్కడ చేయడం కుదరదు.",
+            Answer.UNKNOWN: "ఈ పేరు మీ సర్కిల్స్\u200cలో లేదు.",
+            Answer.ONE_THING: "ఒకసారికి ఒక పని మాత్రమే చెప్పండి.",
+            Answer.MISSED: "అది అర్థం కాలేదు. మళ్ళీ చెప్పండి.",
+            Answer.NO_YES: "స్పష్టంగా అవును అని వినిపించలేదు. ఎవరికీ కాల్ వెళ్ళలేదు.",
+            Answer.DANGER: "ఎవరైనా ప్రమాదంలో ఉంటే, వెంటనే ఒకటి ఒకటి రెండుకి ఫోన్ చేయండి.",
+        },
+        today="ఈరోజు",
+        tomorrow="రేపు",
+        days="సోమవారం మంగళవారం బుధవారం గురువారం శుక్రవారం శనివారం ఆదివారం",
+        months="జనవరి ఫిబ్రవరి మార్చి ఏప్రిల్ మే జూన్ జూలై ఆగస్టు సెప్టెంబర్ అక్టోబర్ నవంబర్ డిసెంబర్",
+        date="{month} {number}",
+        parts={4: "ఉదయం", 12: "మధ్యాహ్నం", 16: "సాయంత్రం", 20: "రాత్రి"},
+        hour="{part} {clock} గంటలకు",
+        minutes="{part} {clock} గంటలకు",
+        yes="అవును అవునండి",
+        beside_yes="కాల్ ఫోన్ కి కు చేయి చెయ్యి చేయండి చెయ్యండి ఇప్పుడు ఇప్పుడే సరే ఓకే ప్లీజ్",
     ),
 )

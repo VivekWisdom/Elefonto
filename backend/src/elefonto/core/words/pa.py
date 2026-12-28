@@ -1,7 +1,17 @@
 """Punjabi calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="ਏਲੇਫ਼ੋਂਟੋ",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="ਮਨ, ਮੂਡ, ਉਦਾਸ, ਹਾਲ",
         listening="ਹਾਂ, ਅੱਛਾ, ਹੂੰ, ਠੀਕ ਹੈ, ਸਹੀ ਗੱਲ ਹੈ",
         stop=' Yes for "ਇਹ ਫ਼ੋਨ ਬੰਦ ਕਰੋ" or "ਹੁਣ ਫ਼ੋਨ ਨਾ ਕਰਿਓ". No for "ਭੈਣ ਹੁਣ ਫ਼ੋਨ ਨਹੀਂ ਕਰੇਗੀ", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "ਹੋ ਗਿਆ। {day} {time}, {person} ਨੂੰ ਫ਼ੋਨ।",
+            Answer.PUT_ASIDE: "ਹੋ ਗਿਆ। ਅੱਜ {person} ਨੂੰ ਫ਼ੋਨ ਨਹੀਂ।",
+            Answer.DIDNT_SAVE: "ਇਹ ਸੇਵ ਨਹੀਂ ਹੋਇਆ। ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+            Answer.CALL: "ਹੁਣ {person} ਨੂੰ ਕਾਲ ਕਰਨੀ ਹੈ?",
+            Answer.TALKED: "ਅੱਜ {person} ਨਾਲ ਗੱਲ ਹੋਈ?",
+            Answer.NOT_TODAY: "ਅੱਜ {person} ਨੂੰ ਰਹਿਣ ਦੇਈਏ?",
+            Answer.SUGGEST: "ਅੱਜ {person} ਨੂੰ ਫ਼ੋਨ ਕਰੀਏ?",
+            Answer.WHICH: "{person} ਨਾਂ ਦੇ ਇੱਕ ਤੋਂ ਵੱਧ ਲੋਕ ਹਨ। ਕਿਸਦੀ ਗੱਲ ਹੈ?",
+            Answer.WHO: "ਕਿਸਦੀ ਗੱਲ ਹੈ?",
+            Answer.IS_IT: "ਕੀ {person} ਦੀ ਗੱਲ ਹੈ?",
+            Answer.WHICH_DAY: "ਕਿਸ ਦਿਨ?",
+            Answer.WHAT_TIME: "ਕਿੰਨੇ ਵਜੇ?",
+            Answer.CHECK: "ਸੇਵ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਇਹ ਵੇਖ ਲਓ।",
+            Answer.CANNOT_CALL: "ਹੁਣ {person} ਨੂੰ ਕਾਲ ਨਹੀਂ ਹੋ ਸਕਦੀ।",
+            Answer.ON_SCREEN: "ਇਹ ਤੁਹਾਡੀ ਸਕ੍ਰੀਨ ਉੱਤੇ ਹੈ।",
+            Answer.BY_HAND: "ਇਹ ਇੱਥੋਂ ਕਰੋ।",
+            Answer.NOT_HERE: "ਇਹ ਇੱਥੇ ਨਹੀਂ ਹੋ ਸਕਦਾ।",
+            Answer.UNKNOWN: "ਇਹ ਨਾਂ ਤੁਹਾਡੇ ਸਰਕਲ ਵਿੱਚ ਨਹੀਂ ਹੈ।",
+            Answer.ONE_THING: "ਇੱਕ ਵਾਰ ਵਿੱਚ ਇੱਕੋ ਗੱਲ ਦੱਸੋ।",
+            Answer.MISSED: "ਇਹ ਗੱਲ ਸਮਝ ਨਹੀਂ ਆਈ। ਫਿਰ ਦੱਸੋ।",
+            Answer.NO_YES: "ਸਾਫ਼ ਹਾਂ ਸੁਣਾਈ ਨਹੀਂ ਦਿੱਤੀ। ਕਿਸੇ ਨੂੰ ਕਾਲ ਨਹੀਂ ਗਈ।",
+            Answer.DANGER: "ਕੋਈ ਖ਼ਤਰੇ ਵਿੱਚ ਹੋਵੇ, ਤਾਂ ਹੁਣੇ ਇੱਕ ਇੱਕ ਦੋ ਮਿਲਾਓ।",
+        },
+        today="ਅੱਜ",
+        tomorrow="ਕੱਲ੍ਹ",
+        days="ਸੋਮਵਾਰ ਮੰਗਲਵਾਰ ਬੁੱਧਵਾਰ ਵੀਰਵਾਰ ਸ਼ੁੱਕਰਵਾਰ ਸ਼ਨਿੱਚਰਵਾਰ ਐਤਵਾਰ",
+        months="ਜਨਵਰੀ ਫ਼ਰਵਰੀ ਮਾਰਚ ਅਪ੍ਰੈਲ ਮਈ ਜੂਨ ਜੁਲਾਈ ਅਗਸਤ ਸਤੰਬਰ ਅਕਤੂਬਰ ਨਵੰਬਰ ਦਸੰਬਰ",
+        date="{number} {month}",
+        parts={4: "ਸਵੇਰੇ", 12: "ਦੁਪਹਿਰੇ", 16: "ਸ਼ਾਮ", 20: "ਰਾਤ"},
+        hour="{part} {clock} ਵਜੇ",
+        minutes="{part} {clock} ਵਜੇ",
+        yes="ਹਾਂ ਹਾਂਜੀ ਆਹੋ",
+        beside_yes="ਜੀ ਕਾਲ ਫ਼ੋਨ ਫੋਨ ਨੂੰ ਕਰੋ ਕਰ ਦਿਓ ਲਾਓ ਲਗਾਓ ਹੁਣ ਹੁਣੇ ਠੀਕ ਹੈ ਓਕੇ ਪਲੀਜ਼",
     ),
 )

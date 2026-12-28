@@ -2,7 +2,17 @@
 
 from ...config import app_name
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion=app_name(),
@@ -70,5 +80,41 @@ WORDS = CallWords(
         mood="mood, feelings, sad, low, how I am",
         listening="yes, okay, hmm, I see, that's right",
         stop=' Yes for "no more of these calls". No for "the bank people keep calling me".',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "Done. {day} at {time}, call {person}.",
+            Answer.PUT_ASIDE: "Done. Not {person} today.",
+            Answer.DIDNT_SAVE: "That wasn't saved. Please try again.",
+            Answer.CALL: "Call {person} now?",
+            Answer.TALKED: "Did you talk to {person} today?",
+            Answer.NOT_TODAY: "Not {person} today?",
+            Answer.SUGGEST: "How about calling {person} today?",
+            Answer.WHICH: "There's more than one {person}. Which one?",
+            Answer.WHO: "Who do you mean?",
+            Answer.IS_IT: "Do you mean {person}?",
+            Answer.WHICH_DAY: "Which day?",
+            Answer.WHAT_TIME: "What time?",
+            Answer.CHECK: "Please check this before you save it.",
+            Answer.CANNOT_CALL: "{person} can't be called right now.",
+            Answer.ON_SCREEN: "It's on your screen.",
+            Answer.BY_HAND: "You can do that here.",
+            Answer.NOT_HERE: "I can't do that here.",
+            Answer.UNKNOWN: "That name isn't in your circles.",
+            Answer.ONE_THING: "One thing at a time, please.",
+            Answer.MISSED: "I didn't get that. Please say it again.",
+            Answer.NO_YES: "I didn't hear a clear yes. Nobody was called.",
+            Answer.DANGER: "If someone is in danger, call one one two now.",
+        },
+        today="Today",
+        tomorrow="Tomorrow",
+        days="Monday Tuesday Wednesday Thursday Friday Saturday Sunday",
+        months="January February March April May June July August September October November December",
+        date="{number} {month}",
+        parts={0: "AM", 12: "PM"},
+        hour="{clock} {part}",
+        minutes="{clock} {part}",
+        yes="yes yeah yep yup sure definitely",
+        beside_yes="please call phone ring now them her him to okay ok do it go ahead",
     ),
 )

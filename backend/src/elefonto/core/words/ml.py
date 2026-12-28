@@ -1,7 +1,17 @@
 """Malayalam calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="എലെഫോന്റോ",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="മനസ്സ്, മൂഡ്, വിഷമം, എങ്ങനെയുണ്ട്",
         listening="അതെ, ശരി, ഉം, ഓക്കേ, അതേയതെ",
         stop=' Yes for "ഈ ഫോൺ വിളി നിർത്തൂ" or "ഇനി വിളിക്കരുത്". No for "ചേച്ചി ഇനി വിളിക്കില്ല", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "കുറിച്ചു. {day} {time}, {person:-നെ|-യെ} വിളിക്കണം.",
+            Answer.PUT_ASIDE: "കുറിച്ചു. ഇന്ന് {person:-നെ|-യെ} വിളിക്കേണ്ട.",
+            Answer.DIDNT_SAVE: "ഇത് സേവ് ആയില്ല. വീണ്ടും ശ്രമിക്കൂ.",
+            Answer.CALL: "ഇപ്പോൾ {person:-നെ|-യെ} വിളിക്കണോ?",
+            Answer.TALKED: "ഇന്ന് {person:-നോട്|-യോട്} സംസാരിച്ചോ?",
+            Answer.NOT_TODAY: "ഇന്ന് {person:-നെ|-യെ} ഒഴിവാക്കണോ?",
+            Answer.SUGGEST: "ഇന്ന് {person:-നെ|-യെ} വിളിച്ചാലോ?",
+            Answer.WHICH: "{person} എന്ന പേരിൽ ഒന്നിലധികം പേരുണ്ട്. ആരെയാണ് ഉദ്ദേശിച്ചത്?",
+            Answer.WHO: "ആരെയാണ് ഉദ്ദേശിച്ചത്?",
+            Answer.IS_IT: "{person:-നെ|-യെ} ആണോ ഉദ്ദേശിച്ചത്?",
+            Answer.WHICH_DAY: "ഏതു ദിവസം?",
+            Answer.WHAT_TIME: "എത്ര മണിക്ക്?",
+            Answer.CHECK: "സേവ് ചെയ്യുന്നതിനു മുമ്പ് ഇത് നോക്കൂ.",
+            Answer.CANNOT_CALL: "ഇപ്പോൾ {person:-നെ|-യെ} വിളിക്കാൻ പറ്റില്ല.",
+            Answer.ON_SCREEN: "ഇത് നിങ്ങളുടെ സ്ക്രീനിലുണ്ട്.",
+            Answer.BY_HAND: "ഇത് ഇവിടെ ചെയ്യാം.",
+            Answer.NOT_HERE: "ഇത് ഇവിടെ ചെയ്യാൻ പറ്റില്ല.",
+            Answer.UNKNOWN: "ഈ പേര് നിങ്ങളുടെ കൂട്ടങ്ങളിലില്ല.",
+            Answer.ONE_THING: "ഒരു സമയം ഒരു കാര്യം മാത്രം പറയൂ.",
+            Answer.MISSED: "അതു മനസ്സിലായില്ല. വീണ്ടും പറയൂ.",
+            Answer.NO_YES: "അതെ എന്ന് വ്യക്തമായി കേട്ടില്ല. ആരെയും വിളിച്ചിട്ടില്ല.",
+            Answer.DANGER: "ആരെങ്കിലും അപകടത്തിലാണെങ്കിൽ, ഇപ്പോൾത്തന്നെ ഒന്ന് ഒന്ന് രണ്ടിലേക്ക് വിളിക്കൂ.",
+        },
+        today="ഇന്ന്",
+        tomorrow="നാളെ",
+        days="തിങ്കളാഴ്ച ചൊവ്വാഴ്ച ബുധനാഴ്ച വ്യാഴാഴ്ച വെള്ളിയാഴ്ച ശനിയാഴ്ച ഞായറാഴ്ച",
+        months="ജനുവരി ഫെബ്രുവരി മാർച്ച് ഏപ്രിൽ മേയ് ജൂൺ ജൂലൈ ഓഗസ്റ്റ് സെപ്റ്റംബർ ഒക്ടോബർ നവംബർ ഡിസംബർ",
+        date="{month} {number}-ന്",
+        parts={4: "രാവിലെ", 12: "ഉച്ചയ്ക്ക്", 16: "വൈകുന്നേരം", 20: "രാത്രി"},
+        hour="{part} {clock} മണിക്ക്",
+        minutes="{part} {clock} മണിക്ക്",
+        yes="അതെ അതേ വേണം വിളിക്കണം",
+        beside_yes="വിളിക്കൂ വിളിച്ചോ കോൾ ഫോൺ ചെയ്യൂ നെ യെ ഇപ്പോൾ ഇപ്പോ ശരി ഓക്കെ ഓക്കേ പ്ലീസ്",
     ),
 )

@@ -82,7 +82,19 @@ from ..stores import messages as own_messages
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from . import access as phone_access
-from . import accounts, asks, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
+from . import (
+    accounts,
+    answers,
+    asks,
+    circles,
+    direct,
+    messages,
+    my_hours,
+    own_phone,
+    phone,
+    ring_out,
+    trust,
+)
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
@@ -110,6 +122,7 @@ app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
 app.include_router(telling.router)
+app.include_router(answers.router)
 
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
@@ -450,6 +463,7 @@ class Me(BaseModel):
     can_send_messages: bool  # in their own cloned voice
     can_keep_words: bool  # whether the words of chats can be written down for them
     can_tell: bool  # tell the elephant on Today what to do
+    tell_speaks: bool  # and he answers aloud
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -1016,6 +1030,16 @@ async def we_talked(person: MyPerson) -> None:
 async def not_today(person: MyPerson) -> None:
     until = today.end_of_day(person, datetime.now(UTC))
     await store.change_person(person.id, snoozed_until=until.isoformat())
+
+
+@app.delete(
+    "/api/people/{person_id}/not-today",
+    status_code=204,
+    dependencies=[Depends(answers.only_if_on)],
+)
+async def today_after_all(person: MyPerson) -> None:
+    """Undo, for what the elephant put aside without a press."""
+    await store.change_person(person.id, snoozed_until=None)
 
 
 @app.get("/api/today")
@@ -1663,6 +1687,7 @@ async def me(user: MyUser) -> Me:
         can_send_messages=messages.is_on(),
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         can_tell=telling.is_on(),
+        tell_speaks=telling.speaks(),
         notify_key=notify.public_key(),
     )
 

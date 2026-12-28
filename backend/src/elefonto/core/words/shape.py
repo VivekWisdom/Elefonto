@@ -70,6 +70,55 @@ class Examples:
     stop: str = ""  # Hindi needs none
 
 
+class Answer(StrEnum):
+    """What the AI says on Today, once it has been told something (`core/answers.py`)."""
+
+    # What was done. The server looks first whether it is so.
+    SAVED = "saved"  # a reminder
+    PUT_ASIDE = "put_aside"  # not today
+    DIDNT_SAVE = "didnt_save"
+    # Questions. A press answers them, and a spoken yes only the one about a call.
+    CALL = "call"
+    TALKED = "talked"
+    NOT_TODAY = "not_today"
+    SUGGEST = "suggest"
+    WHICH = "which"  # more than one has this name
+    WHO = "who"
+    IS_IT = "is_it"
+    WHICH_DAY = "which_day"
+    WHAT_TIME = "what_time"
+    CHECK = "check"  # the form is filled in, but something in it isn't certain
+    # The rest is on the screen.
+    CANNOT_CALL = "cannot_call"
+    ON_SCREEN = "on_screen"  # a recap too: it is never read aloud
+    BY_HAND = "by_hand"
+    NOT_HERE = "not_here"
+    UNKNOWN = "unknown"
+    ONE_THING = "one_thing"
+    MISSED = "missed"
+    NO_YES = "no_yes"
+    DANGER = "danger"  # never says that help is coming
+
+
+@dataclass(frozen=True)
+class Answers:
+    """Only a name, a day and a time are filled in. At most ten words apart from the name, and
+    nothing that shows whether anyone is a man or a woman. `{person:-നെ|-യെ}` adds an ending that
+    depends on how the name ends: after a consonant, and after a vowel."""
+
+    lines: Mapping[Answer, str]
+    today: str
+    tomorrow: str
+    days: str  # Monday to Sunday, as in "on Sunday, call Mammi"
+    months: str
+    date: str
+    parts: Mapping[int, str]  # of the day, by the hour they begin at. Earlier is the last one
+    hour: str  # "6 PM"
+    minutes: str  # "6:30 PM"
+    yes: str  # each of these is a clear yes by itself. "Okay" isn't
+    beside_yes: str  # may stand beside one: "yes, call her now"
+
+
 @dataclass(frozen=True)
 class CallWords:
     companion: str  # her name
@@ -80,3 +129,4 @@ class CallWords:
     chat: Chat
     notes: Notes
     examples: Examples
+    answers: Answers
