@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { above, wideForm } from "@/components/columns";
 import { useWords } from "@/components/screens";
 import { api, limitReached } from "@/lib/api";
 import type { Draft, Repeat } from "@/lib/calendar";
+import { goOnHere } from "@/lib/focus";
 import type { Person } from "@/lib/people";
 import { dateIn, laterDate, ownZone } from "@/lib/times";
 import { chip, field, hint, label, primary, quiet, title } from "@/lib/ui";
@@ -31,6 +32,7 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   const [repeat, setRepeat] = useState(draft.repeat);
   const [note, setNote] = useState(draft.note ?? "");
   const [tried, setTried] = useState(false);
+  const [whoField, dayField] = [useRef<HTMLSelectElement>(null), useRef<HTMLInputElement>(null)];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const today = dateIn(ownZone());
@@ -51,7 +53,9 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   function save(event: React.FormEvent) {
     event.preventDefault();
     setTried(true);
-    if (who === null || !day) return;
+    // What is missing may be out of sight, and then Save would seem to do nothing.
+    if (who === null) return whoField.current?.focus();
+    if (!day) return dayField.current?.focus();
     const json = {
       person_id: who,
       date: day,
@@ -66,7 +70,14 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   const missing = draft.said !== undefined || tried;
   return (
     <form onSubmit={save} noValidate className={`flex flex-col gap-6 ${page ? wideForm : ""}`}>
-      <h1 className={`${title} ${above}`}>{t.remind}</h1>
+      {/* The page may have been scrolled down when it opened. */}
+      <h1
+        ref={page ? goOnHere : undefined}
+        tabIndex={-1}
+        className={`${title} ${above} scroll-mt-14 outline-none`}
+      >
+        {t.remind}
+      </h1>
       {draft.said !== undefined && (
         <div className={`flex flex-col gap-2 ${above}`}>
           <p className="border-l-4 border-accent pl-4 text-xl">{t.said(draft.said)}</p>
@@ -76,6 +87,7 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
       <label className="flex flex-col gap-2">
         <span className={label}>{t.who}</span>
         <select
+          ref={whoField}
           className={field}
           value={who ?? ""}
           onChange={(event) => setWho(event.target.value ? Number(event.target.value) : null)}
@@ -92,6 +104,7 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
       <label className="flex flex-col gap-2">
         <span className={label}>{t.day}</span>
         <input
+          ref={dayField}
           type="date"
           className={field}
           value={day}
@@ -138,20 +151,20 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
           onChange={(event) => setNote(event.target.value)}
         />
       </label>
-      {error && (
-        <p role="alert" className={`text-xl text-danger ${above}`}>
-          {error}
-        </p>
-      )}
-      {/* In his box, which is low on a phone, the button to save stays in sight. */}
+      {/* In his box, which is low, the button to save stays in sight, and so does what went wrong. */}
       <div className={page ? `flex flex-col gap-3 ${above}` : "contents"}>
-        <button
-          type="submit"
-          disabled={busy}
-          className={`${primary} ${page ? "" : "sticky bottom-0 shrink-0"}`}
+        <div
+          className={`flex flex-col gap-3 ${page ? "" : "sticky bottom-0 shrink-0 bg-background"}`}
         >
-          {words.save}
-        </button>
+          {error && (
+            <p role="alert" className="text-xl text-danger">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={busy} className={primary}>
+            {words.save}
+          </button>
+        </div>
         <p className={hint}>{t.never}</p>
         {saved && (
           <a href={`${saved}/file`} className={`${quiet} flex items-center justify-center`}>

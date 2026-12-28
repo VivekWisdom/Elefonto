@@ -1,13 +1,17 @@
 """One sentence for the elephant: written down, checked for danger, then read by plain code.
 
-The recording goes to Sarvam and nowhere else, and the words are never logged.
+The recording goes to Sarvam and nowhere else, and the words are never logged. Dictate only takes
+sound, so for a typed sentence Sarvam 105B fills in the same form, and the same code reads it.
 """
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+import httpx
 from sarvamai import AsyncSarvamAI
+from sarvamai.core.api_error import ApiError
 
 from ..core import answers, at_once, incoming, talk, tell
 from ..core.language import Language
@@ -16,6 +20,7 @@ from ..core.rules import Person
 from ..core.tell import Outcome, Understood
 from ..core.words.shape import Answer as Line
 from . import dictate, prism
+from .recap import MODEL, fields_of
 
 CHECK_SECONDS = 4  # the user waits, but danger must not be missed
 
@@ -116,6 +121,77 @@ async def listen(
     answers = await check(sarvam, written.text, language)
     return decide(
         written, answers, people, now, language, alone=alone, talks=talks, follows=follows
+    )
+
+
+_YES_NO, _WORDS = {"type": "boolean"}, {"type": ["string", "null"]}
+# The keys of `tell.form_rules`. What may stand in each, plain code decides.
+FORM = fields_of(
+    danger=_YES_NO,
+    several=_YES_NO,
+    task=_WORDS,
+    page=_WORDS,
+    name=_WORDS,
+    person={"type": ["integer", "null"]},
+    date=_WORDS,
+    time=_WORDS,
+    part_of_day=_WORDS,
+    repeat=_WORDS,
+    note=_WORDS,
+)
+FORM_SECONDS = 8  # the user waits
+
+
+async def fill_in(sarvam: AsyncSarvamAI, said: str, rules: str) -> str | None:
+    """None if there is no form. Then he didn't understand, and danger is still checked."""
+    try:
+        async with asyncio.timeout(FORM_SECONDS):
+            for last in (False, True):
+                try:
+                    return await _form(sarvam, said, rules)
+                except ApiError as error:
+                    if last or error.status_code not in dictate.BUSY:
+                        return None
+                await asyncio.sleep(dictate.RETRY_AFTER)
+    except (httpx.HTTPError, TimeoutError, LookupError, AttributeError):
+        return None
+
+
+async def _form(sarvam: AsyncSarvamAI, said: str, rules: str) -> str | None:
+    response = await sarvam.chat.completions(
+        model=MODEL,
+        messages=[{"role": "system", "content": rules}, {"role": "user", "content": said}],
+        reasoning_effort=None,  # off. This service refuses "none"
+        temperature=0.0,
+        max_tokens=400,
+        response_format={
+            "type": "json_schema",
+            "json_schema": {"name": "form", "strict": True, "schema": FORM},
+        },
+    )
+    return response.choices[0].message.content
+
+
+async def read(
+    sarvam: AsyncSarvamAI,
+    said: str,
+    people: Sequence[Person],
+    now: datetime,
+    usual: Language,
+    *,
+    talks: bool = False,
+    follows: talk.Follows | None = None,
+) -> Answer:
+    """The same as `listen` for a typed sentence, except that he never does anything by himself. Of two
+    things at once he asks for one."""
+    language = incoming.language_of(said, usual)
+    rules = tell.form_rules(tell.offered(people), now, tasks=talk.TASKS if talks else "")
+    form, answers = await asyncio.gather(
+        fill_in(sarvam, said, rules), check(sarvam, said, language)
+    )
+    written = dictate.Written(text=said, rough=False, form=form, heard=said)
+    return decide(
+        written, answers, people, now, language, alone=False, talks=talks, follows=follows
     )
 
 

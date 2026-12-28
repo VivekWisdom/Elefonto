@@ -50,7 +50,7 @@ export function Nav({ at, children }: { at?: string; children?: React.ReactNode 
                 <Link
                   href={href}
                   aria-current={open ? "page" : undefined}
-                  className={`flex min-h-16 items-center justify-center border-t-4 px-1 text-center text-lg leading-tight font-semibold max-[400px]:[&:lang(ml)]:text-base max-[400px]:[ul:has(button)_&]:text-base max-[400px]:[ul:has(button)_&:is(:lang(ta),:lang(ml))]:text-sm focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground wide:min-h-14 wide:justify-start wide:gap-4 wide:rounded-xl wide:border-t-0 wide:px-3 wide:text-left wide:text-2xl ${
+                  className={`flex min-h-16 items-center justify-center border-t-4 px-1 text-center text-lg leading-tight font-semibold max-[400px]:[&:lang(ml)]:text-base max-[400px]:[ul:has(button)_&]:text-base max-[400px]:[ul:has(button)_&:is(:lang(ta),:lang(ml))]:text-sm max-[340px]:[ul:has(button)_&:lang(ml)]:px-0 max-[340px]:[ul:has(button)_&:lang(ml)]:text-xs focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground wide:min-h-14 wide:justify-start wide:gap-4 wide:rounded-xl wide:border-t-0 wide:px-3 wide:text-left wide:text-2xl ${
                     open
                       ? "border-accent text-accent wide:bg-accent/10"
                       : "border-transparent text-muted wide:hover:bg-foreground/5"

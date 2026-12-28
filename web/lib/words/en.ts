@@ -1347,6 +1347,9 @@ export const en = {
     listening: "I’m listening. Say yes, or press the button.",
     /** The same while he stays open. Beside it is room for one line. */
     hears: "I’m listening",
+    /** For whoever can’t speak just now, and the way back. */
+    type: "Type instead",
+    speak: "Speak instead",
     noYes: "I didn’t hear a clear yes. Nobody was called.",
     aloud: "Spoken answers",
     aloudAbout: "When you tell me something, I answer aloud. I never read out a recap.",

@@ -41,6 +41,7 @@ import { ReminderForm } from "./calendar/reminder-form";
 import { Chat, type Exchange, withOne } from "./tell-chat";
 import { DoneScreen, inOurWords, Late, Say } from "./tell-done";
 import { Listen, Then } from "./tell-listen";
+import { Switch, TypeIt } from "./tell-type";
 import { Wrong } from "./tell-wrong";
 
 const SECONDS = 20; // one sentence. The server takes 30
@@ -56,6 +57,9 @@ type Props = {
   onChat: (change: (chat: Exchange[]) => Exchange[]) => void;
   /** He is open over another page, and listens again after each answer (`tell-listen.tsx`). */
   stays?: boolean;
+  /** They type instead of speaking, until they change it or close him. */
+  types?: boolean;
+  onTypes?: (types: boolean) => void;
 };
 
 /**
@@ -75,7 +79,7 @@ type Props = {
  * what he has just done, a time alone fills in an open reminder, and of two things in one sentence the
  * second comes after the first.
  */
-export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) {
+export function TellScreen({ suggestion, onClose, chat, onChat, stays, types, onTypes }: Props) {
   const words = useWords();
   const t = words.tell;
   const router = useRouter();
@@ -88,7 +92,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   // suggest someone the user hasn't seen.
   const [seen, setSeen] = useState<Suggested | null>(suggestion);
   const canWait = seen && !seen.person.is_practice;
-  const speaks = useMe()?.tell_speaks ?? false;
+  const speaks = (useMe()?.tell_speaks ?? false) && !types; // who types can't have him speak either
   const talks = (useMe()?.tell_talks ?? false) && stays;
   const [next, setNext] = useState<Card | null>(null); // the second thing in the same sentence
   const [earlier, setEarlier] = useState<Done | null>(null); // the first one, with Undo
@@ -304,7 +308,8 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
     show({ outcome: "missed", checked: false });
   }
 
-  async function send(clip: Blob, over = false) {
+  /** A recording, or what they typed. */
+  async function send(clip: Blob | string, over = false) {
     setUnsure(false);
     saidWrong.current = false;
     try {
@@ -324,6 +329,17 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
       if (reason instanceof ApiError && [422, 429].includes(reason.status)) throw reason;
       show({ outcome: "missed", checked: false });
     }
+  }
+
+  /** From now on they type, and he says nothing more. */
+  function type() {
+    hush();
+    onTypes?.(true);
+  }
+
+  async function typed(text: string) {
+    closed();
+    await send(text);
   }
 
   function again() {
@@ -356,10 +372,20 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   const goesOn = stays && (calm || unsure) && (!card || goesOnAfter(card, talks) || (mayListen(card) && aside === "noYes"));
   const listen =
     goesOn &&
+    !types &&
     (next && !isForm(card) ? (
       <Then key={turn} onNow={goOnToNext} />
     ) : (
-      <Listen key={turn} onSaid={heard} waits={missed > 1} overHim={talks} otherwise={record} example={card ? undefined : t.sayCall} />
+      <Listen key={turn} onSaid={heard} waits={missed > 1} overHim={talks} otherwise={record} example={card ? undefined : t.sayCall} onType={type} />
+    ));
+  // The microphone is off, so it may stand beside anything. A form has fields of its own.
+  const typing =
+    types &&
+    (calm || unsure) &&
+    (isForm(card) ? (
+      <Switch to="speak" onPress={() => onTypes?.(false)} />
+    ) : (
+      <TypeIt key={turn} onTyped={typed} atOnce={card ? card.outcome === "missed" : !done} onSpeak={() => onTypes?.(false)} />
     ));
   return (
     <div className="told flex flex-1 flex-col gap-6">
@@ -402,7 +428,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
           onUndone={talks ? tookBack : undefined}
           onAgain={again}
         >
-          {listen || undefined}
+          {typing || listen || undefined}
         </DoneScreen>
       ) : card && !["missed", "one_thing", "unknown", "not_here"].includes(card.outcome) ? (
         <Found
@@ -416,12 +442,12 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
           onClose={finish}
           stays={stays}
           opened={stays && isOpened(card)}
-          listen={listen}
+          listen={typing || listen}
         />
       ) : (
         <>
           <Ask key={`ask-${card ? turn : 0}`} card={card} stays={stays} />
-          {listen || record}
+          {typing || listen || record}
         </>
       )}
       {calm && found && (
@@ -431,9 +457,13 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   );
 }
 
-function ask(clip: Blob, { follows, reminder_id }: Before = {}) {
+function ask(said: Blob | string, { follows, reminder_id }: Before = {}) {
   const more = `${follows ? `&follows=${follows}` : ""}${reminder_id ? `&reminder_id=${reminder_id}` : ""}`;
-  return api<Card>(`/api/tell?timezone=${encodeURIComponent(ownZone())}${more}`, { method: "POST", body: clip });
+  const about = `?timezone=${encodeURIComponent(ownZone())}${more}`;
+  if (typeof said === "string") {
+    return api<Card>(`/api/tell/typed${about}`, { method: "POST", json: { said } });
+  }
+  return api<Card>(`/api/tell${about}`, { method: "POST", body: said });
 }
 
 /** The open reminder, with the name, the day or the time that they have just said. */

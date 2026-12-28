@@ -31,6 +31,7 @@ function Panel() {
   const router = useRouter();
   const { data, failed } = useLoad<Today>("/api/today");
   const [chat, setChat] = useState<Exchange[]>([]); // goes when he is closed
+  const [types, setTypes] = useState(false);
   const [noted, setNoted] = useState<{ text?: string; turn: number }>({ turn: 0 });
   const suggestion = data?.suggestion;
 
@@ -70,6 +71,8 @@ function Panel() {
             <TellScreen
               key={noted.turn}
               stays
+              types={types}
+              onTypes={setTypes}
               suggestion={
                 suggestion ? { person: suggestion.person, why: because(suggestion, words) } : null
               }
