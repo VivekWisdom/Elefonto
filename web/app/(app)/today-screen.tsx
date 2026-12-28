@@ -10,6 +10,7 @@ import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
 import { NotificationOffer } from "@/components/notifications";
+import { OnTheLine } from "@/components/on-the-line";
 import { OtherCalls } from "@/components/other-calls";
 import { ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
@@ -148,6 +149,7 @@ export function TodayScreen() {
               <Column className={FIRST}>
                 {hello}
                 {urgent}
+                <OnTheLine />
               </Column>
               <Column className={LAST}>{data.setup === "done" && <TourOffer />}</Column>
               <Column className={BESIDE}>
@@ -310,6 +312,7 @@ export function TodayScreen() {
           <Column className={FIRST}>
             {!urgent && hello}
             {help}
+            <OnTheLine />
           </Column>
           <Column className={LAST}>
             {!urgent && !calling && data.setup === "done" && <TourOffer />}

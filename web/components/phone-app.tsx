@@ -69,8 +69,11 @@ function Talk() {
       hearApp((message) => {
         if (message.type === "signed-in") void finishSignIn(message.code, message.verifier);
         // A plain load, because the page reads the call's ID from the address.
-        if (message.type === "open" && mayGo(message.page, window.location.pathname)) {
-          window.location.assign(message.page);
+        if (message.type === "open") {
+          const nobodyWaits = document.querySelector("[data-nobody-waits]") !== null;
+          if (mayGo(message.page, window.location.pathname, nobodyWaits)) {
+            window.location.assign(message.page);
+          }
         }
         // If this fails, the app sends it again with the next page.
         if (message.type === "push-token") {

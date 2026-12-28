@@ -30,9 +30,18 @@ export function HelpScreen() {
   return <Alert key={id} id={id} />;
 }
 
-function Page({ children = <Loading /> }: { children?: React.ReactNode }) {
+type Around = {
+  children?: React.ReactNode;
+  /** Nobody can be joined here, so in the phone app a pressed line may open its page (`mayGo`). */
+  nobodyWaits?: boolean;
+};
+
+function Page({ children = <Loading />, nobodyWaits }: Around) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-6 px-6 py-8">
+    <main
+      data-nobody-waits={nobodyWaits || undefined}
+      className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-6 px-6 py-8"
+    >
       {children}
     </main>
   );
@@ -113,7 +122,7 @@ function Alert({ id }: { id: string }) {
           : t.expired;
 
   return (
-    <Page>
+    <Page nobodyWaits={settled && !talking}>
       <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
         <h1 className="text-3xl leading-tight font-semibold text-balance text-danger">
           {help?.name ? words.ring.emergency(help.name) : words.line.urgent}

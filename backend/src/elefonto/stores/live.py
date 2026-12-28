@@ -51,6 +51,13 @@ async def find(user_id: int, live_id: UUID) -> Live | None:
     return _live(rows[0]) if rows else None
 
 
+async def going_on(user_id: int) -> list[Live]:
+    """Every call to this user that can still be going on, the newest first."""
+    params = {"user_id": f"eq.{user_id}", "select": "*,people(name)", "order": "started_at.desc"}
+    rows = await store._send("GET", "line_calls", params=params | _still_on())
+    return [_live(row) for row in rows]
+
+
 async def recent(user_id: int, person_id: int, via: Via) -> list[Live]:
     """Every call from this person to that number that can still be going on, and those that just
     ended."""

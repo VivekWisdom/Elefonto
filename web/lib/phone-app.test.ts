@@ -50,6 +50,14 @@ test("a pressed line opens only our own few pages, and never leaves a call", () 
   }
 });
 
+test("an emergency where nobody waits any more doesn't hold a new line back, a call still does", () => {
+  const live = "/live#0b8f4c1e-0000-4000-8000-000000000000";
+  assert.ok(mayGo(live, "/help", true));
+  assert.ok(!mayGo(live, "/help", false));
+  for (const at of ["/ring", "/talk", "/call/x"]) assert.ok(!mayGo(live, at, true), at);
+  assert.ok(!mayGo("/settings", "/help", true));
+});
+
 test("contacts without a name are left out, and nothing else about them is kept", () => {
   const people = [{ name: "Meena", phone: "1", email: "x" }, { name: "" }, null, { name: "Ravi" }];
   assert.deepEqual(read({ type: "contacts", people }), {
