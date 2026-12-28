@@ -1,17 +1,14 @@
 """Telling the elephant what to do: plain code decides, and nothing happens without a press."""
 
-import asyncio
 import json
 import logging
 import re
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
-from sarvamai.core.api_error import ApiError
 
 from elefonto import store
 from elefonto.api import tell as module
@@ -842,88 +839,5 @@ def test_the_module_can_neither_save_nor_call_nor_log():
     assert "import logging" not in source and "print(" not in source
     assert [line for line in source.split("\n") if re.search(r"\bstore\.(?!User)", line)] == [
         "        for one in await store.reminders_of(user.id)",  # only read
-        "    everyone = [person for person, _ in await store.people_of(user.id)]",  # spoken
-        "    everyone = [person for person, _ in await store.people_of(user.id)]",  # typed
+        "    everyone = [person for person, _ in await store.people_of(user.id)]",
     ]
-
-
-# --- typed, by someone who can't speak just now
-
-
-class Fills:
-    """Sarvam 105B, which fills in the form for a typed sentence."""
-
-    def __init__(self, answer):
-        self.answer, self.asked = answer, []
-        self.chat = self
-
-    async def completions(self, **request):
-        self.asked.append(request)
-        if isinstance(self.answer, Exception):
-            raise self.answer
-        message = SimpleNamespace(content=self.answer)
-        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
-
-
-def _tomorrow() -> str:
-    return f"{datetime.now(NOW.tzinfo) + timedelta(days=1):%Y-%m-%d}"
-
-
-def type_it(elephant, monkeypatch, text, answer=None, **filled):
-    model = Fills(answer or form(**filled))
-    monkeypatch.setattr(voice, "client", lambda: model)
-    elephant["model"] = model
-    return elephant["client"].post(f"{TYPED}&follows=done", json={"said": text})
-
-
-TYPED = ELEPHANT.replace("/tell?", "/tell/typed?")
-
-
-def test_what_is_typed_gives_the_same_card(elephant, monkeypatch):
-    found = type_it(elephant, monkeypatch, "Call Nani", task="call", person=2)
-    assert card(found) == card(say(elephant, "Call Nani", task="call", person=2))
-    [asked] = elephant["model"].asked
-    rules, said = (one["content"] for one in asked["messages"])
-    assert said == "Call Nani" and "2 = Nani" in rules
-    # The form asks for exactly the keys that the schema has.
-    assert set(listener.FORM["required"]) == set(re.findall(r'^  "(\w+)":', rules, re.MULTILINE))
-
-
-def test_nothing_typed_is_done_without_a_press(elephant, monkeypatch):
-    for name in ("TELL_SPEAKS", "TELL_STAYS", "TELL_TALKS"):
-        monkeypatch.setenv(name, "1")
-    said, date = "Remind me to call Nani tomorrow at 6 pm", _tomorrow()
-    filled = {"task": "remind", "person": 2, "name": "Nani", "date": date, "time": "18:00"}
-    assert say(elephant, said, **filled).json()["at_once"] is True
-    found = type_it(elephant, monkeypatch, said, **filled).json()
-    assert (found["task"], found["draft"]["date"]) == ("remind", date)
-    assert "at_once" not in found
-    undo = type_it(elephant, monkeypatch, "Undo that", task="drop").json()
-    assert undo["outcome"] == "missed" and "at_once" not in undo
-
-
-def test_danger_is_found_in_what_is_typed_also_without_a_form(elephant, monkeypatch):
-    elephant["danger"] = {"emergency": {"noul": 0.9}}
-    said = "Nani fell and isn't waking up"
-    for answer in (form(task="call", person=2), TimeoutError(), "not a form"):
-        found = type_it(elephant, monkeypatch, said, answer)
-        assert found.json() == {"outcome": "danger", "checked": True}
-    elephant["danger"] = None  # nobody could tell
-    assert type_it(elephant, monkeypatch, said, TimeoutError()).json()["checked"] is False
-
-
-def test_typing_is_off_with_him_and_takes_no_long_text(elephant, monkeypatch):
-    for text in ("", "   ", "a" * 501):
-        assert type_it(elephant, monkeypatch, text, task="call").status_code == 422
-    monkeypatch.setenv("TELL", "")
-    assert type_it(elephant, monkeypatch, "Call Nani", task="call", person=2).status_code == 404
-    assert elephant["model"].asked == []
-
-
-def test_a_busy_service_is_asked_once_more(monkeypatch):
-    monkeypatch.setattr(dictate, "RETRY_AFTER", 0)
-    busy, broken = ApiError(status_code=429), ApiError(status_code=400)
-    for error, tries in ((busy, 2), (broken, 1), (httpx.ReadTimeout("late"), 1)):
-        model = Fills(error)
-        assert asyncio.run(listener.fill_in(model, "Call Nani", "rules")) is None
-        assert len(model.asked) == tries

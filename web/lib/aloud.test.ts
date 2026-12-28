@@ -353,7 +353,7 @@ test("if saving fails nothing is said to be done", async () => {
 // --- off, and the claims
 
 test("while it is off nothing speaks, saves by itself or mentions it", () => {
-  assert.match(screen, /const speaks = \(useMe\(\)\?\.tell_speaks \?\? false\) && !types;/);
+  assert.match(screen, /const speaks = useMe\(\)\?\.tell_speaks \?\? false;/);
   assert.match(screen, /const doing = speaks && whatToDo\(/);
   assert.match(screen, /onStart=\{speaks \? unlock : undefined\}/);
   assert.match(read("app/(app)/settings/settings-screen.tsx"), /\{me\.tell_speaks && <SpokenAnswers \/>\}/);

@@ -245,7 +245,7 @@
 - Told a painful secret, the AI keeps it but sometimes asks a caring question about it before moving on.
 - An emergency shows on `/ring` and on Today, and as a notification if the user switched those on. Otherwise nobody is alerted. From the phone number, the alert goes out during the call since 26 December, seen on one real call.
 - "Only my people" can be switched on in Settings since 28 December, and the owner's number uses version 7 of its agent. The user tried both that day. The shared number is on since that day and was tried with real calls, but not by a caller whom two users have saved. The AI ringing ordinary phones is built but switched off. Not known: whether the caller's choice arrives as a digit on a real call, and whether India's rules cover calls to one's own family.
-- Typing to the elephant is there since 28 December. With 54 made-up sentences in each of the 11 languages no wrong person was offered and no danger missed. At most two cards in a language were wrong, and every one waits for a press. Nobody has tried it on a phone yet.
+- Typing to the elephant was online for part of the evening of 28 December. The user didn't like it, so it is taken out again.
 - **To check:** on 28 December the user heard the AI's voice break up at times on a call. It may be their network. Try the same call again on good internet, and only then look for a cause of ours.
 - Without signing in, a space belongs to one browser's cookie, so clearing cookies loses it.
 - One person can open several spaces, but one internet connection gets at most a quarter of what all visitors share in a day.
