@@ -159,6 +159,7 @@ export function RingScreen({
   const [call, setCall] = useState<Call | null>(null);
   const [status, setStatus] = useState<CallStatus>(WAITING);
   const [busy, setBusy] = useState(false);
+  const [staysOff, setStaysOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(false);
@@ -280,6 +281,7 @@ export function RingScreen({
       setStatus(WAITING);
       setSettled(false);
       setCaption(null);
+      setStaysOff(false);
       setCopied(false);
       setSent(false);
       setRangOut(false);
@@ -310,7 +312,15 @@ export function RingScreen({
     if (!call) return;
     setBusy(true);
     setError(null);
-    await talkWithoutAi(call.id).catch(() => setError(t.didntGoThrough));
+    try {
+      await talkWithoutAi(call.id);
+      // It is on by itself, so their own press ends it for this person. The other one's doesn't.
+      const json = { translate_calls: false };
+      if (person) await api(`/api/people/${person.id}`, { method: "PATCH", json });
+      setStaysOff(true);
+    } catch {
+      setError(t.didntGoThrough);
+    }
     setBusy(false);
   }
 
@@ -457,6 +467,11 @@ export function RingScreen({
           </p>
         )}
         {note && <p className="text-xl text-muted">{note}</p>}
+        {staysOff && !translating && talking && (
+          <p role="status" className={hint}>
+            {t.staysOff}
+          </p>
+        )}
         {translating && caption && (
           <p lang={langOf(caption)} className="border-l-4 border-accent pl-4 text-2xl">
             {caption}

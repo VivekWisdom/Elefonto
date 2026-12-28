@@ -117,7 +117,7 @@ export function PersonForm({ person, busy, submit, short, pairs, onSubmit }: Pro
   const adult = age ? !MINORS.includes(age) : (person?.is_adult ?? null);
   const asksAgain = Boolean(person?.consent_at) && adult !== person?.is_adult;
   const [slower, setSlower] = useState(person?.speak_slower ?? false);
-  const [translate, setTranslate] = useState(person?.translate_calls ?? false);
+  const [translate, setTranslate] = useState(person?.translate_calls ?? true);
   const [longer, setLonger] = useState(person?.wait_longer ?? false);
   // The AI speaks the user's screen language to them, so with one language there's nothing to do.
   const canTranslate = Boolean(me?.can_translate && adult && me.language !== language);

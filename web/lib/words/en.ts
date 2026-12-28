@@ -470,6 +470,7 @@ export const en = {
     aiLeft: "The AI has left the call.",
     translating: "The AI is translating. It hears you both and keeps nothing.",
     withoutAi: "Talk without the AI",
+    staysOff: "The AI won’t translate your next calls either. You can switch it on again on their page.",
     emergencyTogether: "The AI told them to call 112 and left. You’re both still on the line.",
 
     // How it ended.

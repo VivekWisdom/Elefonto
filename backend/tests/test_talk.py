@@ -299,7 +299,8 @@ def say(talking, said, follows="", **filled):
     return found.json()
 
 
-def test_a_correction_has_the_old_and_the_new(talking):
+def test_a_correction_has_the_old_and_the_new(talking, monkeypatch):
+    monkeypatch.setattr(talk, "FIRST_HOUR", 0)  # from midnight to 3 he always asks first
     card = say(
         talking, "No, make it seven", "&follows=done&reminder_id=7", task="move", time="07:00"
     )

@@ -276,6 +276,7 @@ async def add_samples(user: User) -> None:
         name=VISITOR_NAMES[1],
         relation=samples.RELATION,
         is_practice=True,
+        translate_calls=False,  # the user plays them
         last_talked_at=(now - timedelta(days=samples.LAST_TALKED_DAYS_AGO)).isoformat(),
     )
     calls, memories = [], []
@@ -504,7 +505,7 @@ async def practice_person(user: User) -> Person:
         return _pick(Person, rows[0])
     name = (VISITOR_NAMES if user.is_visitor else demo_names())[1]
     try:
-        return await add_person(user.id, name=name, is_practice=True)
+        return await add_person(user.id, name=name, is_practice=True, translate_calls=False)
     except StoreError:  # another request got there first: there can be only one
         rows = await _send("GET", "people", params=params)
         if not rows:

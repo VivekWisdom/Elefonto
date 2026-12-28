@@ -157,7 +157,7 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call on an ordinary phone line: one to a phone number that the AI answers and, once that is on, one that the AI places. Sarvam records it and keeps it for a day, and the AI says at the start that it is recorded. The app never fetches that recording.",
   "The words of a call, except those of your chats with the AI while that is on. Otherwise they stay in memory during the call, and are dropped once the recap is written. After such a call on a phone line, Sarvam sends the app the words, and they are always dropped in the same way.",
-  "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.",
+  "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. It stays to translate if you two speak different languages, unless you switched that off for someone. Then it says so, hears you both and can be sent away by either of you, but it writes no notes and no recap from that. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
@@ -252,7 +252,7 @@ export default function PrivacyPage() {
             the phone app, you agree yourself.
           </li>
           <li>
-            When you two talk, nobody listens, unless one of you asked the AI to translate. When you
+            When you two talk, nobody listens, unless the AI stays to translate. It says so first, and you can send it away. When you
             talk to the AI, that person gets short notes and, if you’re an adult, how you seemed.
             Nothing is recorded, except on a phone number that the AI answers, as described below.
           </li>

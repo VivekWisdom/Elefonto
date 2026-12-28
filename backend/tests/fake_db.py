@@ -99,7 +99,7 @@ DEFAULTS = {
         "opening_style": "warm",
         "every_days": 7,
         "availability": {"usual": [], "once": [], "away": []},
-        "translate_calls": False,
+        "translate_calls": True,
         "phone_key": None,
         "words_refused_at": None,
         "words_deleted_at": None,
