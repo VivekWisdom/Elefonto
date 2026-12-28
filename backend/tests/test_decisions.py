@@ -225,3 +225,26 @@ def test_a_harmless_hindi_sentence_does_not_block_them_in_a_new_language():
         "going": {"noul": 0.1},
     }
     assert decisions.read(State.COMPANION, answers, Language.GUJARATI) is None
+
+
+def test_a_plea_to_stop_writing_counts_only_in_an_answer_to_a_message():
+    """What Prism answered to "Never write to me" in Gujarati on 28 December 2026."""
+    gujarati = Language.GUJARATI
+    answers = {"stop": yes_no(0.16), "emergency": yes_no(0.04)}
+    answers |= {"stop_in_hindi": yes_no(0.46), "in_hindi": yes_no(0.56)}
+    assert not decisions.asks_to_stop(State.OPENING, answers, gujarati)
+    written = answers | {"stop_writing": yes_no(0.9)}
+    assert decisions.asks_to_stop(State.OPENING, written, gujarati)
+    assert decisions.read(State.OPENING, written, gujarati) is Event.STOP
+    # Wanting fewer messages is none.
+    assert not decisions.asks_to_stop(
+        State.OPENING, answers | {"stop_writing": yes_no(0.1)}, gujarati
+    )
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_an_answer_to_a_message_is_asked_about_calls_writing_and_help(language):
+    asked = decisions.answer_questions(language)
+    assert {"stop", "emergency", "stop_writing"} <= set(asked)
+    for state in State:
+        assert "stop_writing" not in decisions.questions(state, language)

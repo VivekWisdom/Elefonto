@@ -511,7 +511,7 @@ async def _safety(text: str, language: Language, asked: str) -> tuple[bool, bool
     answers = await prism.ask_safely(
         CHECK_SECONDS,
         voice.client(),
-        decisions.questions(State.OPENING, language),  # the two safety questions
+        decisions.answer_questions(language),
         prism.turn(text, language, asked),
     )
     if answers is None:

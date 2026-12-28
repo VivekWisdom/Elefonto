@@ -646,11 +646,11 @@ Asked for on 26 December. Built for all six screens. The film of 27 December sho
 
 **When:** with step 1 of M31, because the Android app will show the same screens.
 
-## M30: someone needs help, first (steps 1 and 2 online)
+## M30: someone needs help, first (closed)
 
-Asked for on 26 December, to come before other work. Steps 1 and 2 are online. Step 3 came with M31.
+Asked for on 26 December, to come before other work. Steps 1 and 2 are online. Step 3 came with M31. **Closed by the user on 28 December.** Proven: made-up emergencies in tests, in text chats and on calls with made-up voices, and one real call with the alert. Not proven: a real person in need, and a locked phone ringing for help.
 
-**As built.** During a phone call the agent says "call 112" and then calls `POST /api/line/help`, which alerts once for each call. The check after the call sends the alert only if none reached the user. The agent at Sarvam still has to be given this tool: `voice-agents/README.md` has the steps. The notification opens `/help`. On a link call the AI says the 112 line to its end and leaves, and the line stays open for 5 minutes. Only then does the button appear. If they have gone, or rang from an ordinary phone, the screen says to ring them, that a busy line may mean they are talking to 112, and when to call 112 oneself. It never rings anyone by itself, not even their app: that would get in the way of their own call to 112.
+**As built.** During a phone call the agent says "call 112" and then calls `POST /api/line/help`, which alerts once for each call. The check after the call sends the alert only if none reached the user. The live agent has this tool since 26 December (`voice-agents/README.md`). The notification opens `/help`. On a link call the AI says the 112 line to its end and leaves, and the line stays open for 5 minutes. Only then does the button appear. If they have gone, or rang from an ordinary phone, the screen says to ring them, that a busy line may mean they are talking to 112, and when to call 112 oneself. It never rings anyone by itself, not even their app: that would get in the way of their own call to 112.
 
 **Before this.** The AI says to call 112 and ends the chat. The user gets a notification at once if they switched it on. Three gaps:
 
@@ -755,7 +755,9 @@ Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/depl
 
 **Still true:** Sarvam keeps these calls for at least a day. So only the owner, accounts the owner named, and callers who hear it in the greeting. `/privacy` has to say that the recording goes on after Join, before anyone but the owner has it.
 
-## M33: trust and quality (online)
+## M33: trust and quality (closed)
+
+**Closed by the user on 28 December.** What needs people stays on the list in `docs/checks-with-people.md`: older voices, noise and strong accents, and the texts added since the fluent speakers looked.
 
 New on 26 December. It gathers what no other milestone covers. Built on 26 December: steps 1, 2 and 4, the second try and the test sets of step 3, and the script of step 7. **Scored on 27 December** in the eight newest languages: 69 of 72 clean (88 to 99%), nothing private let through. So 95% is possible but not shown, and the prompts are unchanged. Spoken numbers were right in 55 of 55. With made-up noise 19 of 19 calls passed. Steps 5 and 6 need people: `docs/checks-with-people.md` is the list to follow.
 
