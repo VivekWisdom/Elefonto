@@ -56,6 +56,17 @@ export const t = {
   askOff: (name: string) => `Switch off “${name}” for everyone?`,
   elsewhere: "To be set up on the server first",
 
+  inAll: "Accounts",
+  newWeek: "New this week",
+  callsToday: "Calls today",
+  activeToday: "Active today",
+  active7: "Active in 7 days",
+  active28: "Active in 28 days",
+  costToday: "Cost today",
+  costMonth: "Cost this month",
+  openFeedback: "Open feedback",
+  faultsToday: "Faults today",
+
   costs: "Costs",
   notMeasured:
     "Costs aren’t measured yet: the database doesn’t have the tables for them. Run “supabase db push” first.",

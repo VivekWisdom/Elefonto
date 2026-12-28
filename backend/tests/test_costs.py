@@ -247,3 +247,33 @@ def test_before_the_migration_the_list_is_as_it_was(home):  # noqa: F811
     assert names(listed(home, {"email": "tara"})) == ["Tara"]
     assert send(home.owner, "GET", f"/accounts/{home.user(home.other)['id']}").status_code == 409
     assert not home.db.rows("faults")
+
+
+# --- the first numbers
+
+
+def test_the_first_numbers_count_accounts_calls_and_costs(home):  # noqa: F811
+    home.browser().post("/api/visit")  # a visitor is no account
+    old = home.account("Old", created_at=(datetime.now(UTC) - timedelta(days=40)).isoformat())
+    for who, ago in ((home.owner, 0), (home.other, 6), (old, 27)):
+        home.user(who)["last_used_on"] = (today() - timedelta(days=ago)).isoformat()
+    kamla = home.person(home.other, "Kamla")
+    home.db.rows("calls").clear()
+    home.db._add("calls", {"id": str(uuid4()), "person_id": kamla["id"]}, "", {})
+    use(home, home.other, Service.PAGES, Unit.PAGES, 6)
+    home.db._add("faults", {"kind": "call"}, "", {})
+    assert send(home.owner, "GET", "/overview").json()["numbers"] == {
+        "accounts": 3,
+        "new_week": 2,
+        "active_today": 1,
+        "active_7": 2,
+        "active_28": 3,
+        "calls_today": 1,
+        "rupees_today": 3,
+        "open_feedback": 0,
+        "faults_today": 1,
+        "rupees_month": 3,
+    }
+    home.db.missing.add("rpc/read_overview")
+    answer = send(home.owner, "GET", "/overview")
+    assert (answer.status_code, answer.json()) == (200, {"numbers": None})

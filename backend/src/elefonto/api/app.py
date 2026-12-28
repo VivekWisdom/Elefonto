@@ -97,6 +97,7 @@ from . import (
     direct,
     messages,
     my_hours,
+    overview,
     own_phone,
     phone,
     ring_out,
@@ -132,7 +133,9 @@ app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
-app.include_router(costs.router)  # before the next one, which takes the rest of /api/admin
+app.include_router(costs.router)
+app.include_router(overview.router)
+# After all others under /api/admin, because it answers for the rest of it.
 app.include_router(admin.router)
 
 

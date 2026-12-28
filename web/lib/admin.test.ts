@@ -46,6 +46,10 @@ const spent = {
   ],
   features: [{ name: "recap", rupees: 378, requests: 18, used: [] }],
 };
+const numbers = {
+  accounts: 5000, new_week: 12, active_today: 80, active_7: 310, active_28: 900, calls_today: 44,
+  rupees_today: 27, rupees_month: 1234.5, open_feedback: 3, faults_today: 0,
+};
 const costs = {
   ...spent, ready: true, prices_of: "2026-12-28", nobodys: 12,
   most: [{ id: 2, name: "Tara", email: TARA, rupees: 300 }],
@@ -68,6 +72,7 @@ beforeEach(() => {
     ],
     "GET /api/numbers": [],
     "GET /api/admin/costs": costs,
+    "GET /api/admin/overview": { numbers },
     "GET /api/feedback": [],
   };
   Object.assign(globalThis, {
@@ -230,7 +235,7 @@ test("the numbers come first, the rest is folded, and the log is last", async ()
   // Without the accounts, which are folds in a fold.
   const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
   assert.deepEqual(folds, [t.costs, t.featuresOff(1), t.accounts, t.going, t.wrote, t.changes]);
-  assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.accounts));
+  assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.search));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });
 
@@ -552,7 +557,8 @@ test("before costs are measured the accounts are as they were", async () => {
   assert.ok(shown.text().includes(t.first50));
   assert.ok(!shown.all("input").some((one) => one.props.type === "radio"));
   await open(shown, "Tara");
-  assert.ok(shown.text().includes(t.notMeasured) && !shown.text().includes("₹"));
+  const fold = shown.all("details").find((one) => one.text.startsWith("Tara"))!.text;
+  assert.ok(fold.includes(t.notMeasured) && !fold.includes("₹"));
 });
 
 test("every daily limit has a name", async () => {
@@ -561,4 +567,17 @@ test("every daily limit has a name", async () => {
   const kinds = source.split("class Kind(StrEnum):")[1].split("\n\n\n")[0];
   const names = [...kinds.matchAll(/^    [A-Z_]+ = "(\w+)"/gm)].map(([, name]) => name);
   assert.deepEqual(Object.keys(t.limits).sort(), names.sort());
+});
+
+test("the first numbers stand above everything that can be pressed", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  const figures = shown.all("dl")[0].text;
+  for (const [name, value] of [
+    [t.inAll, "5,000"], [t.newWeek, "12"], [t.active28, "900"], [t.costMonth, "₹1,234.50"], [t.faultsToday, "0"],
+  ]) assert.ok(figures.includes(name + value), name);
+  assert.ok(shown.text().indexOf(t.newWeek) < shown.text().indexOf(t.numbers));
+  answers["GET /api/admin/overview"] = { numbers: null };
+  const before = await page();
+  assert.ok(before.text().includes(t.notMeasured) && !before.text().includes(t.newWeek));
 });

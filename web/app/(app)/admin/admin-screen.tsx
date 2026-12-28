@@ -13,6 +13,7 @@ import { Changes } from "./changes";
 import { AllCosts } from "./costs";
 import { Counts } from "./counts";
 import { type Feature, Features } from "./features";
+import { Numbers } from "./numbers";
 import { type Line, PhoneNumbers } from "./phone-numbers";
 import { t } from "./texts";
 import { Wrote } from "./wrote";
@@ -42,6 +43,7 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
         <p className={hint}>{t.about}</p>
         {!data.ready && <p className="border-l-4 border-danger pl-4 text-lg">{t.notReady}</p>}
       </header>
+      <Numbers />
       <PhoneNumbers
         lines={data.lines}
         canLink={data.ready}

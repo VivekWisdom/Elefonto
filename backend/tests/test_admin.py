@@ -16,6 +16,7 @@ from fastapi.routing import APIRoute
 from elefonto import phone_line, sign_in, store, switches
 from elefonto.api import access, admin, costs, trust
 from elefonto.api import app as module
+from elefonto.api import overview as first_numbers
 from elefonto.config import ROOT
 from elefonto.stores import admin as kept
 from elefonto.stores import feedback
@@ -31,6 +32,7 @@ TABLES = {"service_settings", "admin_log", "rpc/find_accounts", "rpc/forget_old_
 # Of the one for costs, which is later. Without the first the second isn't there either.
 LATER = {
     *("rpc/read_costs", "rpc/list_accounts", "rpc/read_account", "rpc/used_today"),
+    "rpc/read_overview",
 }
 MIGRATION = (ROOT / "supabase/migrations/20261228130000_admin.sql").read_text(encoding="utf-8")
 CODE = "c" * 32
@@ -42,6 +44,7 @@ LOOKS = [
     ("GET", "/accounts/2", None),
     ("GET", "/log", None),
     ("GET", "/costs", None),
+    ("GET", "/overview", None),
     ("POST", "/accounts", {"email": TARA}),
     ("POST", "/line/look", {"email": TARA}),
 ]
@@ -197,6 +200,12 @@ FIELDS = {
         "features.feature",
         "features.state",
     },
+    ("GET", "/api/admin/overview"): {
+        *("numbers.accounts", "numbers.new_week", "numbers.calls_today"),
+        *("numbers.active_today", "numbers.active_7", "numbers.active_28"),
+        *("numbers.rupees_today", "numbers.rupees_month"),
+        *("numbers.open_feedback", "numbers.faults_today"),
+    },
     ("GET", "/api/admin/accounts"): ACCOUNTS,
     ("POST", "/api/admin/accounts"): ACCOUNTS,
     ("GET", "/api/admin/accounts/{user_id}"): {
@@ -243,6 +252,7 @@ def test_every_answer_has_only_the_fields_on_this_list():
         for router in (
             admin.router,
             costs.router,
+            first_numbers.router,
             access.router,
             trust.router,
             module.thoughts.router,
