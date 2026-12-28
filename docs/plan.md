@@ -348,6 +348,8 @@ They speak Bengali, and the user reads and hears Hindi or English.
 
 **Measured on 26 December:** 105B translates a sentence in about 0.2 s, against 0.6 s for Sarvam Translate, which steps in when 105B fails. In test calls the translation was heard 1.5 to 1.9 s after the sentence ended. **Cost:** about ₹4 a minute (estimate), because both sides are heard, translated and spoken.
 
+**Times and amounts (28 December).** The check compared sets of digits, so it refused 528 of 720 clock times although they were right, and let 9:20 through for "20 minutes to 9". Now both sides are read as times, dates and amounts, in digits or in words, in all 11 languages (`core/said_numbers.py`). One fault is out of its reach: asked to write down "चार बजने में बीस मिनट" (3:40), Saaras itself sometimes writes 4:20.
+
 **Risks:** the echo of the interpreter being translated again, two people talking at once, and guesses about gender. In the test, Sarvam gave a speaker of unknown gender the feminine form in Hindi.
 
 **Checks:** a live call between two synthetic people in different languages, a stop request and an emergency during translation, proof that nothing from it reaches the database, and that a same-language call still loses the AI.
