@@ -13,7 +13,6 @@ from sarvamai.errors import TooManyRequestsError
 from ..core import companion, decisions, kept_words
 from ..core.flow import Event, State
 from ..core.language import Language
-from . import safety
 
 logger = logging.getLogger("elefonto.prism")
 
@@ -87,30 +86,7 @@ async def understand(
     quick: bool = False,
     seconds: float = TIMEOUT_SECONDS,
 ) -> Reading:
-    """Never raises. An answer that makes no sense counts as none. Where the words sound like danger and
-    Prism sees none, Sarvam 105B decides."""
-    reading, danger = await safety.with_second_look(
-        _understand(sarvam, state, said, asked, language, written, quick=quick, seconds=seconds),
-        lambda found: found.failed or found.event is Event.EMERGENCY,
-        sarvam,
-        said,
-        asked,
-        language,
-    )
-    return reading._replace(event=Event.EMERGENCY) if danger else reading
-
-
-async def _understand(
-    sarvam: AsyncSarvamAI,
-    state: State,
-    said: str,
-    asked: str,
-    language: Language,
-    written: bool,
-    *,
-    quick: bool,
-    seconds: float,
-) -> Reading:
+    """Never raises. An answer that makes no sense counts as none."""
     questions = decisions.questions(state, language, written=written, quick=quick)
     try:
         found = await ask_safely(seconds, sarvam, questions, turn(said, language, asked))

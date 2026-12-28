@@ -533,28 +533,17 @@ async def _safety(text: str, language: Language, asked: str) -> tuple[safety.Fou
     Prism read it, because only then is a stop final. If nobody could read it and no word is
     alarming, nothing is passed on and they are asked to say it again."""
     usage.doing(For.MESSAGES)
-    sarvam = voice.client()
-
-    def is_danger(answers: dict) -> bool:
-        return decisions.read(State.OPENING, answers, language, text) is Event.EMERGENCY
-
-    answers, danger = await safety.with_second_look(
-        prism.ask_safely(
-            CHECK_SECONDS,
-            sarvam,
-            decisions.answer_questions(language),
-            prism.turn(text, language, asked),
-        ),
-        lambda one: one is None or is_danger(one),
-        sarvam,
-        text,
-        asked,
-        language,
+    answers = await prism.ask_safely(
+        CHECK_SECONDS,
+        voice.client(),
+        decisions.answer_questions(language),
+        prism.turn(text, language, asked),
     )
     if answers is None:
-        found = await safety.without_prism(sarvam, text, asked, language)
+        found = await safety.without_prism(voice.client(), text, asked, language)
         if not (found.read or found.stop or found.emergency):
             raise HTTPException(502, "It couldn't be checked")
         return found, False
+    event = decisions.read(State.OPENING, answers, language, text)
     stops = decisions.asks_to_stop(State.OPENING, answers, language, text)
-    return safety.Found(stops, danger or is_danger(answers)), True
+    return safety.Found(stops, event is Event.EMERGENCY), True

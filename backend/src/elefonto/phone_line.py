@@ -424,10 +424,6 @@ class Unchecked(Exception):
         self.events, self.sure_stop = set(events), sure_stop
 
 
-def _reads(found: dict, talk: recap.Talk, turn: recap.Turn) -> Event | None:
-    return decisions.read(State.OPENING, found, talk.language, turn.text)
-
-
 async def _said(sarvam, talk: recap.Talk) -> set[Event]:
     """Whether they asked us to stop, or described an emergency, anywhere in the call."""
     gate = asyncio.Semaphore(AT_ONCE)
@@ -440,15 +436,7 @@ async def _said(sarvam, talk: recap.Talk) -> set[Event]:
         asked = before.text if before and not before.by_person else ""
         async with gate:
             state = prism.turn(turn.text, talk.language, asked)
-            found, danger = await safety.with_second_look(
-                prism.ask_safely(CHECK_SECONDS, sarvam, questions, state),
-                lambda one: one is None or _reads(one, talk, turn) is Event.EMERGENCY,
-                sarvam,
-                turn.text,
-                asked,
-                talk.language,
-                SECOND_SECONDS,
-            )
+            found = await prism.ask_safely(CHECK_SECONDS, sarvam, questions, state)
             if found is None:
                 other = await safety.without_prism(
                     sarvam, turn.text, asked, talk.language, SECOND_SECONDS
@@ -457,7 +445,7 @@ async def _said(sarvam, talk: recap.Talk) -> set[Event]:
                 unsettled |= not other.read or stops
                 events = {Event.STOP: stops, Event.EMERGENCY: other.emergency}
                 return {event for event, is_there in events.items() if is_there}
-        event = Event.EMERGENCY if danger else _reads(found, talk, turn)
+        event = decisions.read(State.OPENING, found, talk.language, turn.text)
         # In one breath with an emergency, `read` gives only the emergency.
         stops = decisions.asks_to_stop(State.OPENING, found, talk.language, turn.text)
         sure_stop |= stops

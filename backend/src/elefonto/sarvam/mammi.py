@@ -23,17 +23,7 @@ CHECK_SECONDS = 2
 async def understand(sarvam: AsyncSarvamAI, said: str, asked: str, language: Language) -> Heard:
     questions = mammi.questions(language)
     state = prism.turn(said, language, asked)
-    found, danger = await safety.with_second_look(
-        prism.ask_safely(CHECK_SECONDS, sarvam, questions, state),
-        lambda one: one is None or mammi.understood(one, language, said) is Heard.EMERGENCY,
-        sarvam,
-        said,
-        asked,
-        language,
-        CHECK_SECONDS,
-    )
-    if danger:
-        return Heard.EMERGENCY
+    found = await prism.ask_safely(CHECK_SECONDS, sarvam, questions, state)
     heard = mammi.understood(found, language, said)
     if found is None:  # Prism's silence is never a no
         unsure = await safety.without_prism(sarvam, said, asked, language, CHECK_SECONDS)
