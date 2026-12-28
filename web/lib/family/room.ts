@@ -190,13 +190,12 @@ export function lastSpeaker(lines: readonly Line[], spoke: string | null, me: st
 }
 
 /**
- * What the label at the top says about the AI. `present` is taken from the room itself. While it only
- * rests, it is in the room and hears nobody's words for a translation.
+ * What the label at the top says about the AI. `present` is taken from the room itself. It may be in
+ * the room without translating: it has only just come, or it rests.
  */
 export function aiIs(status: Status | null, present: boolean): "here" | "coming" | "away" {
-  if (status?.state === "together_only") return "away";
-  if (present) return "here";
-  return status?.ai ? "coming" : "away";
+  if (present && status?.state === "talking") return "here";
+  return status?.ai && !status.why ? "coming" : "away";
 }
 
 /** How long to wait before asking for the AI again. */
@@ -221,3 +220,9 @@ export function whyClosed(status: number, detail: unknown): Closed {
   if (status === 404 || status === 410) return "over";
   return status === 429 || status === 503 ? "busy" : "failed";
 }
+
+/** Letters that a name can't have. The API refuses them, so they never get into the field. */
+const NOT_IN_NAMES = /[।.!?<>[\]{}]/g;
+export const LONGEST_NAME = 40;
+
+export const asName = (typed: string) => typed.replace(NOT_IN_NAMES, "").slice(0, LONGEST_NAME);

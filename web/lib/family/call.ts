@@ -225,7 +225,7 @@ export function prepare() {
         handlers.onEnd(endOf(reason, leaving));
       });
 
-    async function useMicrophone(track: LocalAudioTrack | NoMic) {
+    async function speakInto(track: LocalAudioTrack | NoMic) {
       noMic = typeof track === "string" ? track : null;
       if (typeof track !== "string") {
         await room.localParticipant.publishTrack(track, { source: Track.Source.Microphone, dtx: true });
@@ -248,7 +248,7 @@ export function prepare() {
     const own = await mic;
     try {
       await room.connect(access.url, access.token, { autoSubscribe: false });
-      await useMicrophone(own);
+      await speakInto(own);
     } catch (error) {
       room.removeAllListeners();
       await giveUp();
@@ -275,7 +275,7 @@ export function prepare() {
       },
       /** Asks for the microphone once more. Says why there is still none. */
       async askForMic() {
-        return useMicrophone(await microphone());
+        return speakInto(await microphone());
       },
       async allowSound() {
         await room.startAudio().catch(() => null);

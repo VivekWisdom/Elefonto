@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FamilyCallLine } from "@/components/family-call-line";
 import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -29,6 +30,7 @@ export function PeopleScreen() {
   return (
     <>
       <h1 className={title}>{t.people.title}</h1>
+      <FamilyCallLine />
       <ul aria-label={t.circles.yours} className="-my-4 flex flex-col divide-y divide-foreground/10">
         {inOrder(data).map((person) => (
           <li key={person.id}>

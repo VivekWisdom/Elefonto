@@ -8,7 +8,7 @@ const button = "rounded-full px-5 py-2 text-center text-lg font-semibold";
 const main = `${button} bg-accent text-white`;
 const other = `${button} border-2 border-foreground/20`;
 
-export type Of = "add" | "call" | "busy" | "remind" | "secret" | "help" | "voice";
+export type Of = "add" | "call" | "busy" | "family" | "remind" | "secret" | "help" | "voice";
 
 /**
  * A small screen of the app, drawn with the app's own words, so that it is in every language and
@@ -58,6 +58,13 @@ function Inside({ of, them }: { of: Of; them: string }) {
           <Line width="w-2/3" />
           <p className={hint}>{t.recap.nextTime}</p>
           <Line width="w-4/5" />
+        </>
+      );
+    case "family":
+      return (
+        <>
+          <p className="text-lg">{t.familyCall.nobodyRung}</p>
+          <p className={main}>{t.familyCall.make}</p>
         </>
       );
     case "remind":

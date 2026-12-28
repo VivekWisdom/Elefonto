@@ -109,6 +109,8 @@ export type Me = {
   tell_speaks: boolean;
   /** One chat for each person, on their page. */
   can_chat: boolean;
+  /** One link brings up to 12 people into a call, each in their own language. */
+  can_family_call: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */
   paused?: ("own_voice" | "chat" | "words" | "shared_line")[];
   /** For this browser's notifications. Null: there are none. */

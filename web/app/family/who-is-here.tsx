@@ -1,0 +1,62 @@
+import { Avatar } from "@/components/avatar";
+import type { Place, Someone } from "@/lib/family/room";
+import type { FamilyWords } from "@/lib/family/words";
+
+/** Always the same colour for the same person, on everybody's screen. */
+export const colourOf = (identity: string) =>
+  [...identity].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 997, 7);
+
+/** Everyone in a place that stays theirs. Nothing here can be pressed: the list is under "More". */
+export function WhoIsHere({ words: t, me, places }: { words: FamilyWords; me: Someone; places: Place[] }) {
+  const all: Place[] = [{ ...me, here: true }, ...places];
+  return (
+    <ul
+      aria-label={t.who}
+      className="grid grid-cols-[repeat(auto-fill,minmax(4.6rem,1fr))] gap-x-1 gap-y-1.5 md:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] md:gap-y-4"
+    >
+      {all.map((one, at) => (
+        <li
+          key={at === 0 ? "me" : `${at}`}
+          className={`flex min-w-0 flex-col items-center ${one.here ? "" : "opacity-45"}`}
+        >
+          <span
+            className={`relative rounded-full transition-shadow motion-reduce:transition-none ${one.speaking ? "ring-4 ring-accent ring-offset-2 ring-offset-background" : ""}`}
+          >
+            <Avatar id={colourOf(one.identity)} name={one.name} />
+            {one.here && one.muted && (
+              <span className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-background">
+                <MicOff className="size-5 text-muted" />
+              </span>
+            )}
+          </span>
+          <span
+            className={`mt-1 w-full truncate text-center text-base leading-tight ${one.speaking ? "font-semibold text-accent" : ""}`}
+          >
+            {at === 0 ? t.you : one.name}
+          </span>
+          <span className="sr-only">
+            {!one.here ? t.gone : one.speaking ? t.speaking : one.muted ? t.micOff : ""}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function MicOff({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={`fill-none stroke-current stroke-2 ${className}`} strokeLinecap="round">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18" />
+    </svg>
+  );
+}
+
+export function MicOn({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={`fill-none stroke-current stroke-2 ${className}`} strokeLinecap="round">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  );
+}

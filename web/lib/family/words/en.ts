@@ -17,6 +17,7 @@ export const en = {
   notKept: "The app records and keeps nothing of it.",
   aiFull:
     "The AI that translates isn’t free right now. You can still come in, and then you hear each other directly.",
+  goodToKnow: "Good to know",
   mistakes: "The AI can make mistakes. If something sounds odd, ask for it again.",
   headphones: "Headphones help. Without them others may hear an echo.",
   safety: "If it sounds as if somebody needs help, everyone here is shown the number 112.",

@@ -1,0 +1,175 @@
+"use client";
+
+import { type RefObject, useEffect, useState } from "react";
+import { LogoMark } from "@/components/logo/logo-mark";
+import type { FamilyRoom, Snapshot } from "@/lib/family/call";
+import type { Hosting } from "@/lib/family/kept";
+import { aiIs, lastSpeaker, type Line, type Place } from "@/lib/family/room";
+import type { FamilyWords } from "@/lib/family/words";
+import type { Language } from "@/lib/languages";
+import { Captions, type Size } from "./captions";
+import { More } from "./more";
+import { MicOff, MicOn, WhoIsHere } from "./who-is-here";
+
+type Props = {
+  words: FamilyWords;
+  language: Language;
+  now: Snapshot;
+  places: Place[];
+  lines: Line[];
+  /** Somebody, or the AI, wants to hear the last thing again. */
+  askedBy: { name: string | null } | null;
+  host: Hosting | null;
+  room: RefObject<FamilyRoom | null>;
+  onSpeak: (language: Language) => Promise<void>;
+  onNewLink: (code: string) => void;
+  onEnded: () => void;
+  /** They have begun to say it again. */
+  onAnswered: () => void;
+};
+
+const button =
+  "flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-1 text-center text-lg leading-tight font-semibold disabled:opacity-50 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
+const plain = `${button} border-2 border-foreground/25 bg-white`;
+
+/** The call itself. Who is here never moves, and what was said last is the largest thing on it. */
+export function InCall(props: Props) {
+  const { words: t, language, now, places, lines, askedBy, host, room, onSpeak, onNewLink, onEnded, onAnswered } = props;
+  const [size, setSize] = useState<Size>("normal");
+  const [more, setMore] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const { me, status, ai } = now;
+
+  useEffect(() => {
+    if (!asked) return;
+    const timer = setTimeout(() => setAsked(null), 5000);
+    return () => clearTimeout(timer);
+  }, [asked]);
+
+  useEffect(() => {
+    if (askedBy && me.speaking) onAnswered();
+  }, [askedBy, me.speaking, onAnswered]);
+
+  const theAi = aiIs(status, ai);
+  const last = lastSpeaker(lines, now.spoke, me.identity, places);
+  const alone = !places.some((one) => one.here);
+  const label = { here: t.aiHere, coming: t.aiComing, away: t.aiAway }[theAi];
+  const why = theAi === "away" ? (status?.why ? t.why[status.why] : t.aiAwayAbout) : null;
+
+  async function micPressed() {
+    if (now.mic !== "none") return room.current?.mute(now.mic === "on");
+    setBlocked((await room.current?.askForMic()) === "blocked");
+  }
+
+  // One line for whatever matters most right now, in one place.
+  const notice = now.comingBack
+    ? t.comingBack
+    : askedBy
+      ? askedBy.name
+        ? t.asksAgain(askedBy.name)
+        : t.aiAsksAgain
+      : asked
+        ? t.askedAgain(asked)
+        : blocked && now.mic === "none"
+          ? t.micBlocked
+          : now.mic === "none"
+            ? t.noMic
+            : now.mic === "off"
+              ? t.muted
+              : status?.onlyWritten && theAi === "here"
+                ? t.onlyWritten
+                : why && !alone
+                  ? why
+                  : null;
+
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-2 px-3 pt-2 md:max-w-5xl md:gap-4 md:px-8 md:pt-6">
+      <div className="flex items-center gap-2">
+        <LogoMark state={theAi === "away" ? "together" : "company"} className="size-11" />
+        <h1
+          role="status"
+          className={`min-w-0 rounded-2xl px-3 py-1.5 text-lg leading-tight font-semibold ${theAi === "away" ? "bg-foreground/10" : "bg-[#f2b134]"}`}
+        >
+          {label}
+        </h1>
+      </div>
+      <div className="flex flex-1 flex-col gap-2 md:grid md:grid-cols-[20rem_1fr] md:gap-8">
+        <WhoIsHere words={t} me={me} places={places} />
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          {now.silent && (
+            <button type="button" onClick={() => void room.current?.allowSound()} className={`${button} flex-none bg-accent text-white`}>
+              {t.sound}
+            </button>
+          )}
+          <p
+            role="status"
+            className={`rounded-2xl px-3 py-2 text-lg leading-snug font-semibold empty:hidden ${askedBy ? "bg-accent text-white" : "bg-foreground/10"}`}
+          >
+            {notice}
+          </p>
+          <Captions words={t} me={me.identity} language={language} lines={lines} size={size}>
+            {alone ? (
+              <>
+                <p className="text-2xl font-semibold text-foreground">{t.nobodyElse}</p>
+                <p>{t.nobodyElseAbout}</p>
+              </>
+            ) : theAi === "away" ? null : (
+              <p>{t.saidHere}</p>
+            )}
+          </Captions>
+        </div>
+      </div>
+      <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2 bg-background px-3 pt-1 pb-3 md:mx-0 md:flex-row md:px-0 md:pb-6">
+        <div className="flex flex-1 gap-2">
+          <button
+            type="button"
+            disabled={!last || now.comingBack}
+            className={plain}
+            onClick={() => {
+              if (!last) return;
+              setAsked(last.name);
+              void room.current?.sayAgain(last.identity).catch(() => setAsked(null));
+            }}
+          >
+            {t.again}
+          </button>
+          <button type="button" className={plain} onClick={() => setMore(true)}>
+            {t.more}
+          </button>
+        </div>
+        <div className="flex flex-1 gap-2">
+          <button
+            type="button"
+            onClick={() => void micPressed()?.catch(() => null)}
+            className={`${now.mic === "on" ? plain : `${button} bg-accent text-white`}`}
+          >
+            {now.mic === "on" ? <MicOn className="size-7 shrink-0" /> : <MicOff className="size-7 shrink-0" />}
+            <span className="min-w-0">{now.mic === "none" ? t.useMic : now.mic === "on" ? t.mute : t.unmute}</span>
+          </button>
+          <button type="button" onClick={() => void room.current?.leave()} className={`${button} bg-danger text-white`}>
+            {t.leave}
+          </button>
+        </div>
+      </div>
+      {more && (
+        <More
+          words={t}
+          language={language}
+          myName={me.name}
+          places={places}
+          status={status}
+          ai={ai}
+          size={size}
+          onSize={setSize}
+          host={host}
+          room={room}
+          onSpeak={onSpeak}
+          onNewLink={onNewLink}
+          onEnded={onEnded}
+          onClose={() => setMore(false)}
+        />
+      )}
+    </main>
+  );
+}

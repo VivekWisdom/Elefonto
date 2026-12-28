@@ -61,6 +61,13 @@ export function GuideScreen() {
           <p className="text-xl">{t.busyText}</p>
           {me && <Open to="/people">{words.nav.people}</Open>}
         </Fold>
+        {me?.can_family_call && (
+          <Fold title={t.family}>
+            <Picture of="family" them={them} />
+            <p className="text-xl">{t.familyText}</p>
+            {me && <Open to="/people/family">{words.familyCall.title}</Open>}
+          </Fold>
+        )}
         <Fold title={t.remind}>
           <Picture of="remind" them={them} />
           <p className="text-xl">{me?.tell_speaks ? <>{t.remindSpoken}</> : <>{t.remindText}</>}</p>

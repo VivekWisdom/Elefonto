@@ -44,7 +44,7 @@ export function tellApp(message: ToApp) {
 /** What a line on the phone may open. The same list as in `mobile/src/logic/links.ts`. */
 const PAGE = /^(\/live#[0-9a-f-]{36}|\/people\/\d{1,12})$/;
 /** A call may be going on there, or someone may need help, so a press elsewhere leaves them alone. */
-const STAYS = /^\/(ring|talk|call|help)(\/|$)/;
+const STAYS = /^\/(ring|talk|call|help|family)(\/|$)/;
 
 /** Whether the page may go there now. */
 export function mayGo(page: string, pathname: string) {
