@@ -1008,6 +1008,7 @@ Asked for on 27 December. The plan is in [admin-app.md](admin-app.md). The first
 Asked for on 28 December. **First, he speaks.** You send him a voice message, and he answers with one, saying what he did.
 
 - **What he says is fixed,** in 11 languages, with only names, days and times filled in, at most ten words: "Done. Sunday at six, call Mammi." No model writes it, so he can't claim something that didn't happen. He speaks after the server has answered, never before.
+- **His voice is the one on the phone number,** Roopa, who also speaks on calls in the app (`COMPANION_VOICE` in `sarvam/voice.py`). The user chose this on 28 December.
 - **Reminders and "not today"** are done at once when he is certain, with Undo on the screen. If he isn't certain, he asks: "Which Asha?"
 - **A call still needs a yes,** because a wrong name would ring a real person. He asks "Call Mammi now?", and saying "yes" is as good as a press.
 - **"We talked" keeps its question,** because it can't be taken back.
