@@ -137,7 +137,7 @@ export function prepare() {
   async function enter(access: { url: string; token: string }, first: Language, handlers: Handlers) {
     let language = first;
     let leaving = false;
-    let comingBack = false;
+    let reconnecting = false;
     let mic: Snapshot["mic"] = "none";
     let refused = false;
     let spoke: string | null = null;
@@ -147,6 +147,8 @@ export function prepare() {
     let voices = new Set<string>();
     let quiet: ReturnType<typeof setTimeout> | undefined;
 
+    // The browser often knows that the network has gone long before LiveKit does.
+    const comingBack = () => reconnecting || !navigator.onLine;
     const people = () => [...room.remoteParticipants.values()].filter((one) => !one.isAgent);
     const languageOf = (one: Participant) =>
       isLanguage(one.attributes.language) ? one.attributes.language : null;
@@ -166,7 +168,7 @@ export function prepare() {
       const micOn = room.localParticipant.isMicrophoneEnabled;
       const own = room.localParticipant.getTrackPublication(Track.Source.Microphone);
       // While it comes back, LiveKit publishes it anew. To them nothing about it has changed.
-      if (!comingBack) mic = micOn ? "on" : own ? "off" : "none";
+      if (!comingBack()) mic = micOn ? "on" : own ? "off" : "none";
       handlers.onChange({
         me: { ...shown(room.localParticipant), language },
         others: people().map(shown),
@@ -174,7 +176,7 @@ export function prepare() {
         ai: ai(),
         mic,
         silent: refused || !room.canPlaybackAudio,
-        comingBack,
+        comingBack: comingBack(),
         spoke,
       });
     }
@@ -261,13 +263,15 @@ export function prepare() {
         if (news) handlers.onNews(news);
       })
       .on(RoomEvent.ConnectionStateChanged, (state) => {
-        comingBack = state === ConnectionState.Reconnecting || state === ConnectionState.SignalReconnecting;
+        reconnecting = state === ConnectionState.Reconnecting || state === ConnectionState.SignalReconnecting;
         change();
       })
       .on(RoomEvent.Reconnected, both)
       .on(RoomEvent.Disconnected, (reason) => {
         clearTimeout(quiet);
         document.removeEventListener("visibilitychange", seen);
+        window.removeEventListener("online", change);
+        window.removeEventListener("offline", change);
         for (const track of [...elements.keys()]) putAway(track);
         handlers.onEnd(endOf(reason, leaving));
       });
@@ -302,6 +306,8 @@ export function prepare() {
       throw error;
     }
     document.addEventListener("visibilitychange", seen);
+    window.addEventListener("online", change);
+    window.addEventListener("offline", change);
     both();
 
     const send = (message: object, to?: string) =>

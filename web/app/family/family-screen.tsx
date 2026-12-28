@@ -89,6 +89,8 @@ export function FamilyScreen() {
 
   const open = useCallback(async () => {
     const own = hosting();
+    // An alert opens this page without the code, because we don't have it: only their browser does.
+    if (!code() && own) window.history.replaceState(null, "", `#${own.code}`);
     const mine = own?.code === code() ? own : null;
     const seat = keptSeat(code());
     setHost(mine);
@@ -323,7 +325,6 @@ export function FamilyScreen() {
         onSpeak={speak}
         onNewLink={newLink}
         onEnded={() => keepHosting(null)}
-        onAnswered={() => setAsked(null)}
       />
     ) : stage.at === "opening" ? (
       <p className="m-auto text-2xl text-muted">{words.opening}</p>

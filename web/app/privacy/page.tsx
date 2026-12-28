@@ -105,6 +105,10 @@ const KEPT: [string, string][] = [
     "The kind of failure and its time, such as “a recap”, for 90 days. The maker of this app sees how many there were, and how many calls ended in which way, only as numbers. Neither says whom it was about.",
   ],
   [
+    "Family calls",
+    "Off for now. If they’re switched on: one link brings up to 12 people into a call, and an AI hears everyone and translates. We keep which account made the link, the first name it shows, the code in it in a scrambled form, how often the link was changed, when the call was made, and when the AI was last sent for. If someone is taken out, we also keep the random name they had in that call, so that they stay out. All of it goes when you end the call, or in the daily clean-up once it’s a day old. Never who else was in it, which languages they spoke, or a word of what was said. If it sounds as if someone needs help, everyone in the call is shown the number 112, and the one who made the link gets an alert with that person’s name. In your browser: the link and its key, for whoever made it, until the call is over. For whoever comes in, their name, their language and the key to their place, only in that tab and until it’s closed.",
+  ],
+  [
     "The made-up call that anyone can try",
     "Nothing. It runs in your browser, without the microphone and without an account. What you press there isn’t sent to anyone. Only its words and sounds are fetched from this site.",
   ],
@@ -141,7 +145,7 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call to a phone number that the AI answers: Sarvam records it and keeps it for a day, and says so at the start. The app never fetches that recording.",
   "The words of a call, unless you switched that on for your chats with the AI. Otherwise they stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are always dropped in the same way.",
-  "What you say to each other on a call. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. If a made-up Mammi answers your practice call, an AI plays her, so it hears you too, and nothing of your talk with her is kept. Only a caller put through from the phone number would be different, as described above. That is off for now.",
+  "What you say to each other on a call. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. On a family call with several languages it hears everyone, and nothing of that is kept either. If a made-up Mammi answers your practice call, an AI plays her, so it hears you too, and nothing of your talk with her is kept. Only a caller put through from the phone number would be different, as described above. That is off for now.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
@@ -158,7 +162,7 @@ const HANDLERS: [string, string, string][] = [
   ],
   [
     "LiveKit",
-    "Carries the sound between browsers, and runs the program that holds the call and writes the recap.",
+    "Carries the sound between browsers, and runs the program that holds the call and writes the recap. If family calls are switched on, it also gets the names that people type there.",
     "https://livekit.com/legal/privacy-policy",
   ],
   [

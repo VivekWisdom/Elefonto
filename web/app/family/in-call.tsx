@@ -8,7 +8,7 @@ import { aiIs, lastSpeaker, type Line, type Place } from "@/lib/family/room";
 import type { FamilyWords } from "@/lib/family/words";
 import type { Language } from "@/lib/languages";
 import { Captions, type Size } from "./captions";
-import { More } from "./more";
+import { More, Question } from "./more";
 import { MicOff, MicOn, WhoIsHere } from "./who-is-here";
 
 type Props = {
@@ -26,21 +26,37 @@ type Props = {
   onSpeak: (language: Language) => Promise<void>;
   onNewLink: (code: string) => void;
   onEnded: () => void;
-  /** They have begun to say it again. */
-  onAnswered: () => void;
 };
 
 const button =
   "flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-1 text-center text-lg leading-tight font-semibold disabled:opacity-50 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 const plain = `${button} border-2 border-foreground/25 bg-white`;
 
+/** How long the AI may be on its way. After that the page says that it isn't here, which is true. */
+const COMING_MS = 25_000;
+
+function useLate(coming: boolean) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!coming) return;
+    const timer = setTimeout(() => setLate(true), COMING_MS);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
+  }, [coming]);
+  return late;
+}
+
 /** The call itself. Who is here never moves, and what was said last is the largest thing on it. */
 export function InCall(props: Props) {
-  const { words: t, language, now, places, lines, aloud, askedBy, host, room, onSpeak, onNewLink, onEnded, onAnswered } = props;
+  const { words: t, language, now, places, lines, aloud, askedBy, host, room, onSpeak, onNewLink, onEnded } = props;
   const [size, setSize] = useState<Size>("normal");
   const [more, setMore] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [sending, setSending] = useState<"no" | "asking" | "sent">("no");
+  const late = useLate(aiIs(now.status, now.ai) === "coming");
   const { me, status, ai } = now;
 
   useEffect(() => {
@@ -49,11 +65,8 @@ export function InCall(props: Props) {
     return () => clearTimeout(timer);
   }, [asked]);
 
-  useEffect(() => {
-    if (askedBy && me.speaking) onAnswered();
-  }, [askedBy, me.speaking, onAnswered]);
-
-  const theAi = aiIs(status, ai);
+  const found = aiIs(status, ai);
+  const theAi = found === "coming" && late ? "away" : found;
   const last = lastSpeaker(lines, now.spoke, me.identity, places);
   const alone = !places.some((one) => one.here);
   const label = { here: t.aiHere, coming: t.aiComing, away: t.aiAway }[theAi];
@@ -95,7 +108,31 @@ export function InCall(props: Props) {
         >
           {label}
         </h1>
+        {/* It says itself, as soon as it is there, that there is this button. */}
+        {theAi === "here" && (
+          <button
+            type="button"
+            disabled={sending === "sent"}
+            onClick={() => setSending("asking")}
+            className="ml-auto min-h-12 min-w-0 rounded-full border-2 border-foreground/25 bg-white px-3 text-base leading-tight font-semibold disabled:opacity-50"
+          >
+            {t.withoutAi}
+          </button>
+        )}
       </div>
+      {theAi === "here" && sending === "asking" && (
+        <Question
+          words={t}
+          ask={t.sendAiAsk}
+          yes={t.sendAiYes}
+          onNo={() => setSending("no")}
+          onYes={() => {
+            setSending("sent");
+            void room.current?.sendAiAway().catch(() => setSending("no"));
+            setTimeout(() => setSending("no"), 8000); // it is gone by then, or they may press again
+          }}
+        />
+      )}
       <div className="flex flex-1 flex-col gap-2 md:grid md:grid-cols-[20rem_1fr] md:gap-8">
         <WhoIsHere words={t} me={me} places={places} aloud={aloud?.from ?? null} />
         <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -161,12 +198,9 @@ export function InCall(props: Props) {
           language={language}
           myName={me.name}
           places={places}
-          status={status}
-          ai={ai}
           size={size}
           onSize={setSize}
           host={host}
-          room={room}
           onSpeak={onSpeak}
           onNewLink={onNewLink}
           onEnded={onEnded}

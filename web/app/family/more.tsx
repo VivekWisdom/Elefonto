@@ -1,10 +1,9 @@
 "use client";
 
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
-import type { FamilyRoom } from "@/lib/family/call";
 import { familyLink, type Hosting } from "@/lib/family/kept";
-import { aiIs, type Place, type Status } from "@/lib/family/room";
+import type { Place } from "@/lib/family/room";
 import type { FamilyWords } from "@/lib/family/words";
 import { type Language, LANGUAGES } from "@/lib/languages";
 import { inPhoneApp, tellApp } from "@/lib/phone-app";
@@ -18,24 +17,21 @@ type Props = {
   language: Language;
   myName: string;
   places: Place[];
-  status: Status | null;
-  ai: boolean;
   size: Size;
   onSize: (size: Size) => void;
   /** Only for whoever made the link. */
   host: Hosting | null;
-  room: RefObject<FamilyRoom | null>;
   onSpeak: (language: Language) => Promise<void>;
   onNewLink: (code: string) => void;
   onEnded: () => void;
   onClose: () => void;
 };
 
-type Asking = "ai" | "end" | { out: Place } | null;
+type Asking = "end" | { out: Place } | null;
 
 /** Everything that isn't needed every minute, on a page of its own over the call. */
 export function More(props: Props) {
-  const { words: t, language, myName, places, status, ai, size, onSize, host, room, onSpeak, onNewLink, onEnded, onClose } = props;
+  const { words: t, language, myName, places, size, onSize, host, onSpeak, onNewLink, onEnded, onClose } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const [asking, setAsking] = useState<Asking>(null);
   const [busy, setBusy] = useState(false);
@@ -92,22 +88,10 @@ export function More(props: Props) {
   }
 
   const question = (ask: string, yes: string, work: () => Promise<unknown>) => (
-    <div role="group" aria-label={ask} className="flex w-full flex-col gap-3 rounded-2xl border-2 border-danger p-4">
-      <p role="status" className="text-xl font-semibold">
-        {ask}
-      </p>
-      {/* The safe one comes first, so that a double tap can't do anything. */}
-      <button type="button" disabled={busy} className={secondary} onClick={() => setAsking(null)}>
-        {t.no}
-      </button>
-      <button type="button" disabled={busy} className={danger} onClick={() => void run(work)}>
-        {yes}
-      </button>
-    </div>
+    <Question words={t} ask={ask} yes={yes} busy={busy} onNo={() => setAsking(null)} onYes={() => void run(work)} />
   );
 
   const present = places.filter((one) => one.here);
-  const aiAround = aiIs(status, ai) !== "away";
   return (
     <dialog
       ref={dialog}
@@ -196,14 +180,6 @@ export function More(props: Props) {
             </button>
           </div>
         )}
-        {aiAround &&
-          (asking === "ai" ? (
-            question(t.sendAiAsk, t.sendAiYes, () => room.current?.sendAiAway() ?? Promise.reject())
-          ) : (
-            <button type="button" className={secondary} onClick={() => setAsking("ai")}>
-              {t.sendAiAway}
-            </button>
-          ))}
         {host &&
           (asking === "end" ? (
             question(t.endAsk, t.endYes, end)
@@ -214,6 +190,37 @@ export function More(props: Props) {
           ))}
       </div>
     </dialog>
+  );
+}
+
+/** Asks once more. The safe answer comes first, so that a double tap can't do anything. */
+export function Question({
+  words: t,
+  ask,
+  yes,
+  busy,
+  onNo,
+  onYes,
+}: {
+  words: FamilyWords;
+  ask: string;
+  yes: string;
+  busy?: boolean;
+  onNo: () => void;
+  onYes: () => void;
+}) {
+  return (
+    <div role="group" aria-label={ask} className="flex w-full flex-col gap-3 rounded-2xl border-2 border-danger bg-background p-4">
+      <p role="status" className="text-xl font-semibold">
+        {ask}
+      </p>
+      <button type="button" disabled={busy} className={secondary} onClick={onNo}>
+        {t.no}
+      </button>
+      <button type="button" disabled={busy} className={danger} onClick={onYes}>
+        {yes}
+      </button>
+    </div>
   );
 }
 

@@ -68,6 +68,7 @@ export function AtTheDoor({ words: t, look, busy, host, language, onLanguage, na
               <li>{t.headphones}</li>
               <li>{t.mistakes}</li>
               <li>{t.mayStop}</li>
+              <li>{t.halfHour}</li>
               <li>{t.safety}</li>
               <li>
                 <a href="/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-4">

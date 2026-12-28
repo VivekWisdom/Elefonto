@@ -74,6 +74,15 @@ test("the number of people is the one that the call takes", () => {
   }
 });
 
+test("the AI is said to translate for as long as it does, and its button is called what it says", () => {
+  const code = readFileSync(new URL("../../../../backend/src/elefonto/core/family.py", import.meta.url), "utf8");
+  const minutes = /^MINUTES = (\d+)/m.exec(code)?.[1];
+  for (const [language, words] of inEach) {
+    assert.ok(minutes && words.halfHour.includes(minutes), language);
+    assert.ok(words.mayStop.includes(`“${words.withoutAi}”`), language);
+  }
+});
+
 test("nobody's page has to fetch the words of every language, and the app has one name", () => {
   const index = readFileSync(new URL("index.ts", import.meta.url), "utf8");
   assert.doesNotMatch(index, /^import (?!type).*"\.\/(?!en\b)\w+\.ts";$/m);

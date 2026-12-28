@@ -38,7 +38,7 @@ export function WhoIsHere({
           >
             <Avatar small id={colourOf(one.identity)} name={one.name} />
             {one.here && one.muted && (
-              <span className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-background">
+              <span className="absolute -right-2 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-background">
                 <MicOff className="size-5 text-muted" />
               </span>
             )}
