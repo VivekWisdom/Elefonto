@@ -39,14 +39,16 @@ export function DeleteEverything() {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-5">
-      <h2 className="flex items-center gap-3 text-2xl font-semibold text-danger">
+    <section
+      aria-label={t.forgetMe}
+      className="flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-5"
+    >
+      <p className="flex items-center gap-3 text-xl font-semibold text-danger">
         <svg viewBox="0 0 24 24" aria-hidden className="size-8 shrink-0 fill-none stroke-current stroke-2">
           <path d="M12 3 22 20H2Z M12 10v4 M12 17v.01" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span className="min-w-0 wrap-anywhere">{t.forgetMe}</span>
-      </h2>
-      <p className="text-lg">{t.forgetMeWarning}</p>
+        <span className="min-w-0 wrap-anywhere">{t.forgetMeWarning}</span>
+      </p>
       {me?.has_line && <p className="text-lg font-semibold">{t.forgetMeLine}</p>}
       {asking ? (
         <>

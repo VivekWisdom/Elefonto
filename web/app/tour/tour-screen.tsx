@@ -7,6 +7,7 @@ import { CalendarScreen } from "@/app/(app)/calendar/calendar-screen";
 import { PersonScreen } from "@/app/(app)/people/[id]/person-screen";
 import { SettingsScreen } from "@/app/(app)/settings/settings-screen";
 import { TodayScreen } from "@/app/(app)/today-screen";
+import { page as inPage } from "@/components/columns";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { Nav } from "@/components/nav";
 import { BelongsTo, useAsked, useMe, useWords } from "@/components/screens";
@@ -53,6 +54,21 @@ const PAGE: Record<Screen, string> = {
 const narrow = "max-[400px]:[&:lang(ta)]:text-base! max-[400px]:[&:lang(ml)]:text-base!";
 const small = `min-h-12! w-auto! px-3.5! text-lg! focus-visible:outline-offset-2! ${narrow}`;
 const never = () => () => {};
+
+/** The chat on a person's page scrolls by itself, and a recap may be longer than what it shows. */
+const chatOf = (one: Element) => one.closest('[role="log"]');
+
+function toItsTop(one: Element) {
+  const chat = chatOf(one);
+  if (chat) chat.scrollTop += one.getBoundingClientRect().top - chat.getBoundingClientRect().top - ROUND;
+}
+
+function seen(one: Element) {
+  const [box, chat] = [one.getBoundingClientRect(), chatOf(one)?.getBoundingClientRect()];
+  if (!chat) return box;
+  const [top, bottom] = [Math.max(box.top, chat.top), Math.min(box.bottom, chat.bottom)];
+  return new DOMRect(box.left, top, box.width, Math.max(0, bottom - top));
+}
 
 /** What this browser remembers decides how it begins, so nothing is drawn before React is there. */
 export function TourScreen() {
@@ -176,7 +192,8 @@ function Tour() {
         width: wide ? width : undefined,
       };
       const tall = group.current.offsetHeight;
-      const boxes = () => find().map((one) => one.getBoundingClientRect());
+      find().forEach(toItsTop);
+      const boxes = () => find().map(seen);
       const first = thatFit(boxes(), view, tall);
       if (!first.length) {
         const left = wide ? (width - GROUP) / 2 : 0;
@@ -219,7 +236,7 @@ function Tour() {
         <BelongsTo me={madeUpMe(words)}>
           {/* On long pages there is room below, so that what is meant can go to the top. */}
           <main
-            className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 pt-6 wide:max-w-xl wide:pt-8 ${ABOUT[screen] ? "pb-[70dvh]" : "pb-10"}`}
+            className={`${inPage} flex flex-1 flex-col gap-8 ${ABOUT[screen] ? "pb-[70dvh]" : "pb-10"}`}
           >
             <Shown key={screen} screen={screen} />
           </main>

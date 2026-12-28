@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Chevron } from "@/components/chevron";
-import { Column, Columns, folds, sheet } from "@/components/columns";
+import { above, Column, Columns, folds, sheet } from "@/components/columns";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { LetterFromHome } from "@/components/letter-from-home";
@@ -16,7 +16,7 @@ import { DID } from "@/lib/at-once";
 import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
 import type { Person } from "@/lib/people";
 import { dateIn, ownZone } from "@/lib/times";
-import { heading, hint, primary, quiet, secondary } from "@/lib/ui";
+import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PlannedCard, Suggested, TalkedCard, TheirCard } from "./cards";
 import { Days } from "./days";
 import { ReminderForm } from "./reminder-form";
@@ -40,6 +40,7 @@ export function CalendarScreen({ openOn, added }: Props) {
   const { data: people, failed: noPeople, reload: again } = useLoad<Person[]>("/api/people");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [chosen, setDay] = useState(openOn);
+  const [whole, setWhole] = useState(false);
   const [letters, setLetters] = useState(0);
 
   useEffect(() => {
@@ -75,6 +76,7 @@ export function CalendarScreen({ openOn, added }: Props) {
   if (draft) {
     return (
       <ReminderForm
+        page
         draft={draft}
         people={people.filter((person) => !person.stopped)}
         onDone={close}
@@ -108,20 +110,29 @@ export function CalendarScreen({ openOn, added }: Props) {
     };
   }
 
+  const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, day));
+
   const [entries, before, calls] = [planned(day), talks(day), theirs(day)];
-  const later = ahead.filter((entry) => !entry.reminder && !entries.includes(entry));
+
   return (
-    <Columns>
-      <Column className={sheet}>
+    <Columns className="wide:gap-y-6">
+      <h1 className={`${title} ${above}`}>{words.nav.calendar}</h1>
+      <Column>
         {added.yours + added.others > 0 && (
           <p role="status" className="text-xl">
             {words.family.added(added.yours, added.others)}
           </p>
         )}
-        <Days day={day} today={today} marks={marks} onDay={setDay} />
-      </Column>
-
-      <Column>
+        <Column className={sheet}>
+          <Days
+            day={day}
+            today={today}
+            marks={marks}
+            onDay={setDay}
+            whole={whole}
+            onWhole={setWhole}
+          />
+        </Column>
         <section className="flex flex-col gap-3">
           <header className="flex items-center justify-between gap-4">
             <h2 className={heading}>{dayHeading(day, words)}</h2>
@@ -155,7 +166,15 @@ export function CalendarScreen({ openOn, added }: Props) {
             ))}
           </ul>
         </section>
+        {later.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className={heading}>{t.suggestions}</h2>
+            <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
+          </section>
+        )}
+      </Column>
 
+      <Column>
         {/* One button, by voice or by hand. */}
         <Foot aboveTabs>
           <details data-tour="add" className="group">
@@ -192,11 +211,9 @@ export function CalendarScreen({ openOn, added }: Props) {
         </Foot>
 
         <div className={folds}>
-          {later.length > 0 && (
-            <Fold title={t.suggestions}>
-              <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
-            </Fold>
-          )}
+          <Fold open title={words.letter.title}>
+            <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
+          </Fold>
           <Link
             href="/calendar/week"
             className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
@@ -208,10 +225,7 @@ export function CalendarScreen({ openOn, added }: Props) {
               <Chevron />
             </span>
           </Link>
-          <Fold title={words.letter.title}>
-            <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
-          </Fold>
-          <Fold title={words.month.title}>
+          <Fold open title={words.month.title}>
             <ThisMonth key={letters} />
           </Fold>
         </div>

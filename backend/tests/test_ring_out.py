@@ -13,9 +13,10 @@ from elefonto import phone_line, store
 from elefonto.api import ring_out as api
 from elefonto.config import ROOT
 from elefonto.core import incoming, limits, rules
+from elefonto.core import ring_out as core
 from elefonto.core.flow import Event
 from elefonto.core.language import Language
-from elefonto.core.ring_out import OPENING, NoRing, opening, why_not_ring
+from elefonto.core.ring_out import OPENING, NoRing, opening
 from elefonto.core.rules import Refusal
 from elefonto.sarvam import ring_out
 from elefonto.stores import ring_out as rings
@@ -37,16 +38,24 @@ SETTINGS = {
     "RING_OUT_NUMBER": "+915550000001",
 }
 PATH = "/api/people/1/phone-ring"
+YES = f"{PATH}/yes"
+SAID_YES = {"json": {"agreed": True}}
+TOLD = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)  # with the yes that `person` has
+
+
+def why_not_ring(who, now, *, told_at=TOLD, unclear_at=None):
+    return core.why_not_ring(who, now, told_at=told_at, unclear_at=unclear_at)
 
 
 @pytest.fixture
 def out(monkeypatch, line, database):  # noqa: F811
-    """Everything is switched on, she said yes, and it is a good time to call."""
+    """Everything is switched on, she said yes knowing of these calls, and it is a good time to call."""
     for name, value in SETTINGS.items():
         monkeypatch.setenv(name, value)
     database["person"] = person(phone_ending="1234")
     monkeypatch.setattr(rules, "in_calling_hours", lambda *_: True)
     line |= {"placed": [], "days": set(), "ended": [], "given_back": 0, "full": None, "kinds": []}
+    line |= {"told": rings.Told(TOLD), "checked": [], "was_checked": True}
 
     async def place(_using, *args):
         line["placed"].append(args)
@@ -78,7 +87,18 @@ def out(monkeypatch, line, database):  # noqa: F811
         if ring_id != line.get("ring"):
             return None
         who = database["person"]
-        return rings.Rung(ring_id, NOW, "ringing", line.get("attempt"), who, database["user"])
+        checked = NOW if ring_id in line["checked"] else None
+        what = (ring_id, NOW, "ringing", line.get("attempt"), who, database["user"])
+        return rings.Rung(*what, checked_at=checked)
+
+    async def told(_person_id):
+        return line["told"]
+
+    async def checked(ring_id):
+        line["checked"].append(ring_id)
+
+    async def was_checked(_call_id):
+        return line["was_checked"]
 
     async def they_answered(call_id, person_id, _at):
         new = call_id not in line["known"]
@@ -91,7 +111,8 @@ def out(monkeypatch, line, database):  # noqa: F811
 
     monkeypatch.setattr(ring_out, "place", place)
     monkeypatch.setattr(store, "use", use)
-    for fake in (claim, give_back, placed, end, latest, find, they_answered):
+    ours = (claim, give_back, placed, end, latest, find, they_answered)
+    for fake in (*ours, told, checked, was_checked):
         monkeypatch.setattr(rings, fake.__name__, fake)
     return line
 
@@ -108,7 +129,8 @@ def test_without_every_setting_no_phone_rings(out, client, monkeypatch, name):  
     monkeypatch.delenv(name)
     assert ring_out.settings() is None
     assert press(client).status_code == 404
-    assert client.get(PATH).json() == {"on": False, "cannot": None, "state": None}
+    assert client.get(PATH).json() == {"on": False, "asks": False, "cannot": None, "state": None}
+    assert client.post(YES, **SAID_YES).status_code == 404
     assert not out["placed"]
 
 
@@ -220,7 +242,7 @@ def test_an_unheard_outcome_is_not_called_ringing_for_ever(out, client):  # noqa
     assert client.get(PATH).json()["state"] == "ringing"
     late = person(timezone="UTC"), now.replace(hour=12, minute=0)
     out["latest"] = rings.Ring(uuid4(), late[1] - timedelta(minutes=11), "ringing", None)
-    assert asyncio.run(api.today_with(*late)).state == "unknown"
+    assert asyncio.run(api.today_with(late[0], out["told"], late[1])).state == "unknown"
 
 
 # --- what Sarvam is sent
@@ -325,6 +347,8 @@ def test_the_opening_discloses_the_ai_and_the_recording_before_anything_else(lan
     recorded = min(says.find(word) for word in ("record", "रिकॉर्ड") if word in says)
     assert says.index("AI") < recorded < says.index("Asha", recorded) and says.index("AI") < 40
     assert "Rao" not in opening("Asha Rao", language)
+    assert len(says) <= 170  # as little as possible, and the way out is still in it
+    assert ("just say so" if language is Language.ENGLISH else "बता दीजिए") in says
     assert ring_out.LANGUAGES.keys() == OPENING.keys()
 
 

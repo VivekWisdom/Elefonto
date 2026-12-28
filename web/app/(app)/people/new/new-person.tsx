@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Back } from "@/components/back";
+import { above, Column, Columns, sheet } from "@/components/columns";
 import { FromContacts } from "@/components/from-contacts";
 import { InviteAdded } from "@/components/invite-added";
 import { useWords } from "@/components/screens";
@@ -49,26 +50,33 @@ export function NewPerson() {
     );
   }
   return (
-    <>
+    <Columns className="wide:gap-y-6">
       {!picking && (
-        <header className="flex flex-col gap-3">
+        <header className={`flex flex-col gap-3 ${above}`}>
           <Back to="/people">{t.backToPeople}</Back>
           <h1 className={title}>{t.addSomeone}</h1>
         </header>
       )}
-      <FromContacts
-        aboveTabs
-        onOpen={setPicking}
-        onDone={(people) =>
-          router.push(people.length === 1 ? `/people/${people[0].id}` : "/people")
-        }
-      />
-      {!picking && <PersonForm busy={busy} submit={t.addThem} onSubmit={add} />}
+      {/* First on a phone. The list of contacts then takes the whole width. */}
+      <Column className={picking ? `${above} ${sheet}` : "wide:order-last"}>
+        <FromContacts
+          aboveTabs
+          onOpen={setPicking}
+          onDone={(people) =>
+            router.push(people.length === 1 ? `/people/${people[0].id}` : "/people")
+          }
+        />
+      </Column>
+      {!picking && (
+        <Column className={sheet}>
+          <PersonForm pairs busy={busy} submit={t.addThem} onSubmit={add} />
+        </Column>
+      )}
       {failed !== null && (
         <p role="alert" className="text-xl text-danger">
           {explain(failed, t.nameDidntSave, t)}
         </p>
       )}
-    </>
+    </Columns>
   );
 }

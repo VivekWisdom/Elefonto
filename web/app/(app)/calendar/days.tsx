@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useWords } from "@/components/screens";
 import { useWide } from "@/components/wide";
 import {
@@ -31,19 +30,19 @@ type Props = {
   today: string;
   marks: (day: string) => Marks;
   onDay: (day: string) => void;
+  /** All of the month, or only a week. */
+  whole: boolean;
+  onWhole: (whole: boolean) => void;
 };
 
 const ROW = 3.25; // the height of a week in the month, in rem
 const WIDE_ROW = 5.25; // with names in the days
 
-/** A week from today on, to swipe through. The name of the month opens all of it, and on a wide
- * screen it is open from the start. */
-export function Days({ day, today, marks, onDay }: Props) {
+/** A week from today on, to swipe through. The name of the month opens all of it. */
+export function Days({ day, today, marks, onDay, whole, onWhole }: Props) {
   const words = useWords();
   const wide = useWide();
   const row = wide ? WIDE_ROW : ROW;
-  const [chosen, setWhole] = useState<boolean | null>(null);
-  const whole = chosen ?? wide;
   const names = dayNames(words);
   // Malayalam has the longest names, which would touch each other.
   const small = words.language === "ml" ? "text-xs" : "text-sm";
@@ -63,15 +62,15 @@ export function Days({ day, today, marks, onDay }: Props) {
     chosen: date === day,
     isToday: date === today,
     onChoose: () => onDay(date),
-    named: wide && whole,
+    named: wide && whole, // a week has them right below it
   });
 
   const month = (
-    <h1 className={heading}>
+    <h2 className={heading}>
       <button
         type="button"
         aria-expanded={whole}
-        onClick={() => setWhole(!whole)}
+        onClick={() => onWhole(!whole)}
         className="flex min-h-12 items-center gap-2 rounded-lg text-left focus-visible:outline-4 focus-visible:outline-foreground"
       >
         <span aria-live="polite">{monthText(day.slice(0, 7), words)}</span>
@@ -84,7 +83,7 @@ export function Days({ day, today, marks, onDay }: Props) {
           <polyline points="5 9 12 16 19 9" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-    </h1>
+    </h2>
   );
 
   if (!whole) {

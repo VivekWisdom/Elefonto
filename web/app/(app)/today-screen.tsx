@@ -19,7 +19,7 @@ import { TourOffer } from "@/components/tour-offer";
 import { api, useLoad } from "@/lib/api";
 import { DID, keepLate } from "@/lib/at-once";
 import { whenText } from "@/lib/calendar";
-import { closeElephant, openElephant } from "@/lib/elephant-open";
+import { closeElephant } from "@/lib/elephant-open";
 import { langOf } from "@/lib/languages";
 import { because, type Today } from "@/lib/today";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
@@ -51,7 +51,7 @@ export function TodayScreen() {
   const [noted, setNoted] = useState<string>(); // what the elephant was told, and about whom
   const [chat, setChat] = useState<Exchange[]>([]); // with him. Nowhere else, so it goes with the page
   const router = useRouter();
-  const stays = useMe()?.tell_stays; // then he opens over the page
+  const stays = useMe()?.tell_stays; // then he has one button on every page, and none here
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
   useEffect(() => {
@@ -99,11 +99,14 @@ export function TodayScreen() {
   const hello = (
     <>
       <Hello
-        onTell={() => {
-          keepLate(null);
-          if (stays) openElephant();
-          else setTelling("now");
-        }}
+        onTell={
+          stays
+            ? undefined
+            : () => {
+                keepLate(null);
+                setTelling("now");
+              }
+        }
         again={telling !== "no"}
       />
       <LateDone
@@ -143,7 +146,7 @@ export function TodayScreen() {
   );
   if (!suggestion) {
     return (
-      <div className="flex flex-1 flex-col justify-center gap-4 wide:block">
+      <div className="flex flex-col gap-4 wide:block">
         <OnTheLineSaid {...onTheLine} />
         <OtherCalls>
           {({ urgent, rang, others }) => (

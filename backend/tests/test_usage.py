@@ -771,7 +771,7 @@ def test_a_phone_that_the_ai_rang_is_counted_once(monkeypatch):
     async def end(_ring, _status):
         return ended.pop(0)
 
-    async def nothing(*_given):
+    async def nothing(*_given, **_more):
         return None
 
     async def behind(*_given):

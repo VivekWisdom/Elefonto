@@ -49,6 +49,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Its badge would cover a part of the menu. Errors still show.
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

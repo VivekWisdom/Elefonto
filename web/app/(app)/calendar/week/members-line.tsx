@@ -15,7 +15,7 @@ export function MembersLine({ people, onEdit }: { people: Person[]; onEdit: () =
   return (
     <ul
       aria-label={t.whoFamily}
-      className="-mx-6 flex snap-x scroll-px-6 gap-2 overflow-x-auto px-6 [scrollbar-width:none]"
+      className="-mx-6 flex snap-x scroll-px-6 gap-2 overflow-x-auto px-6 [scrollbar-width:none] wide:mx-0 wide:flex-wrap wide:gap-y-4 wide:overflow-visible wide:px-0"
     >
       <li className="w-[27%] shrink-0 snap-start">
         <button type="button" onClick={onEdit} className={item}>

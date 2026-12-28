@@ -35,40 +35,40 @@ export function SettingsScreen() {
     return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   }
   return (
-    <Columns className="wide:grid-rows-[auto_1fr]">
-      <h1 className={`${title} wide:col-span-2 wide:pb-6`}>{words.nav.settings}</h1>
-      <Column className={`${sheet} wide:gap-8`}>
+    <Columns className="wide:grid-rows-[auto_auto_1fr] wide:gap-y-6">
+      <h1 className={`${title} wide:col-span-2`}>{words.nav.settings}</h1>
+      {/* First on a phone. On a wide screen it is at the top of the narrow column. */}
+      <Column className={`${sheet} wide:col-start-2`}>
         <section data-tour="language" className="flex flex-col gap-3">
           <LanguageChoice />
           <p className={hint}>{t.appHint}</p>
         </section>
 
         {me.notify_key && <NotificationSettings publicKey={me.notify_key} />}
-
-        <div data-tour="hours">
-          <OwnHoursSettings />
-        </div>
-
-        {me.tell_speaks && <SpokenAnswers />}
-
-        {me.can_keep_words && <KeepWords paused={me.paused?.includes("words")} />}
-        {me.can_keep_words && <AboutMe />}
-
-        <PhoneLine />
       </Column>
 
-      <Column>
+      <Column className="wide:col-start-1 wide:row-span-2 wide:row-start-2">
+        <Page href="/voice" name={words.voice.title} />
+        {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
+
+        <div className={`contents wide:flex wide:flex-col wide:gap-8 ${sheet}`}>
+          <div data-tour="hours">
+            <OwnHoursSettings />
+          </div>
+
+          {me.tell_speaks && <SpokenAnswers />}
+
+          {me.can_keep_words && <KeepWords paused={me.paused?.includes("words")} />}
+          {me.can_keep_words && <AboutMe />}
+
+          <PhoneLine />
+        </div>
+      </Column>
+
+      <Column className="wide:col-start-2">
         <div className={`contents wide:block wide:empty:hidden ${sheet}`}>
           <KeepSpace me={me} />
         </div>
-
-        <Page
-          href="/voice"
-          name={words.voice.title}
-          about={me.can_send_messages ? words.family.voiceAbout : words.voice.about}
-        />
-
-        {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
 
         <ShareApp />
 
@@ -102,7 +102,7 @@ export function SettingsScreen() {
 }
 
 /** A page inside Settings. */
-function Page({ href, name, about }: { href: string; name: string; about: string }) {
+function Page({ href, name, about }: { href: string; name: string; about?: string }) {
   return (
     <Link
       href={href}
@@ -110,7 +110,7 @@ function Page({ href, name, about }: { href: string; name: string; about: string
     >
       <span className="flex flex-1 flex-col gap-1">
         <span className={heading}>{name}</span>
-        <span className={hint}>{about}</span>
+        {about && <span className={hint}>{about}</span>}
       </span>
       <Chevron />
     </Link>

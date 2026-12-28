@@ -123,7 +123,7 @@ test("asked who is meant, he says a name only where it helps", () => {
 test("he never reads out a recap, and says where it is only once there is one", () => {
   assert.equal(lineFor(card({ task: "last_time", person: nani }), null), null);
   assert.match(screen, /\{last && \( <> \{speaks && <Say line="on_screen" \/>\}/);
-  assert.match(screen, /<LastTime person=\{person\} speaks=\{speaks && card\.checked\}>/);
+  assert.match(screen, /<LastTime person=\{person\} speaks=\{speaks && card\.checked\} listen=\{listen\}>/);
 });
 
 test("the rest of the cards", () => {
@@ -353,7 +353,7 @@ test("if saving fails nothing is said to be done", async () => {
 // --- off, and the claims
 
 test("while it is off nothing speaks, saves by itself or mentions it", () => {
-  assert.match(screen, /const speaks = useMe\(\)\?\.tell_speaks \?\? false;/);
+  assert.match(screen, /const speaks = \(useMe\(\)\?\.tell_speaks \?\? false\) && !types;/);
   assert.match(screen, /const doing = speaks && whatToDo\(/);
   assert.match(screen, /onStart=\{speaks \? unlock : undefined\}/);
   assert.match(read("app/(app)/settings/settings-screen.tsx"), /\{me\.tell_speaks && <SpokenAnswers \/>\}/);

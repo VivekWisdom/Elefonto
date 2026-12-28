@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { above, wideForm } from "@/components/columns";
 import { useWords } from "@/components/screens";
 import { api, limitReached } from "@/lib/api";
 import type { Draft, Repeat } from "@/lib/calendar";
+import { goOnHere } from "@/lib/focus";
 import type { Person } from "@/lib/people";
 import { dateIn, laterDate, ownZone } from "@/lib/times";
 import { chip, field, hint, label, primary, quiet, title } from "@/lib/ui";
@@ -11,10 +13,17 @@ import { chip, field, hint, label, primary, quiet, title } from "@/lib/ui";
 const LAST_DAY = 366; // as in core/reminders.py
 const OFTEN: (Repeat | null)[] = [null, "daily", "weekly"];
 
-type Props = { draft: Draft; people: Person[]; onDone: (day?: string) => void; onCancel: () => void };
+type Props = {
+  draft: Draft;
+  people: Person[];
+  /** It has the page to itself, and isn't in the elephant's narrow box. */
+  page?: boolean;
+  onDone: (day?: string) => void;
+  onCancel: () => void;
+};
 
 /** Everything is checked here by the user. Speech only fills it in. */
-export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
+export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   const words = useWords();
   const t = words.calendar;
   const [who, setWho] = useState(draft.person_id);
@@ -23,6 +32,9 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
   const [repeat, setRepeat] = useState(draft.repeat);
   const [note, setNote] = useState(draft.note ?? "");
   const [tried, setTried] = useState(false);
+  // In his box Save lies over the end of the form, so what gets the keyboard has to stop above it.
+  const reached = page ? field : `${field} scroll-mb-28`;
+  const [whoField, dayField] = [useRef<HTMLSelectElement>(null), useRef<HTMLInputElement>(null)];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const today = dateIn(ownZone());
@@ -43,7 +55,9 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
   function save(event: React.FormEvent) {
     event.preventDefault();
     setTried(true);
-    if (who === null || !day) return;
+    // What is missing may be out of sight, and then Save would seem to do nothing.
+    if (who === null) return whoField.current?.focus();
+    if (!day) return dayField.current?.focus();
     const json = {
       person_id: who,
       date: day,
@@ -57,10 +71,17 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
 
   const missing = draft.said !== undefined || tried;
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-6">
-      <h1 className={title}>{t.remind}</h1>
+    <form onSubmit={save} noValidate className={`flex flex-col gap-6 ${page ? wideForm : ""}`}>
+      {/* The page may have been scrolled down when it opened. */}
+      <h1
+        ref={page ? goOnHere : undefined}
+        tabIndex={-1}
+        className={`${title} ${above} scroll-mt-14 outline-none`}
+      >
+        {t.remind}
+      </h1>
       {draft.said !== undefined && (
-        <div className="flex flex-col gap-2">
+        <div className={`flex flex-col gap-2 ${above}`}>
           <p className="border-l-4 border-accent pl-4 text-xl">{t.said(draft.said)}</p>
           <p className={hint}>{t.check}</p>
         </div>
@@ -68,7 +89,8 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
       <label className="flex flex-col gap-2">
         <span className={label}>{t.who}</span>
         <select
-          className={field}
+          ref={whoField}
+          className={reached}
           value={who ?? ""}
           onChange={(event) => setWho(event.target.value ? Number(event.target.value) : null)}
         >
@@ -84,8 +106,9 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
       <label className="flex flex-col gap-2">
         <span className={label}>{t.day}</span>
         <input
+          ref={dayField}
           type="date"
-          className={field}
+          className={reached}
           value={day}
           min={today}
           max={laterDate(today, LAST_DAY)}
@@ -120,7 +143,7 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
           ))}
         </div>
       </fieldset>
-      <label className="flex flex-col gap-2">
+      <label className={`flex flex-col gap-2 ${above}`}>
         <span className={label}>{t.note}</span>
         <textarea
           className={`${field} py-3`}
@@ -130,15 +153,20 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
           onChange={(event) => setNote(event.target.value)}
         />
       </label>
-      {error && (
-        <p role="alert" className="text-xl text-danger">
-          {error}
-        </p>
-      )}
-      <div className="flex flex-col gap-3">
-        <button type="submit" disabled={busy} className={primary}>
-          {words.save}
-        </button>
+      {/* In his box, which is low, the button to save stays in sight, and so does what went wrong. */}
+      <div className={page ? `flex flex-col gap-3 ${above}` : "contents"}>
+        <div
+          className={`flex flex-col gap-3 ${page ? "" : "sticky bottom-0 shrink-0 bg-background"}`}
+        >
+          {error && (
+            <p role="alert" className="text-xl text-danger">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={busy} className={primary}>
+            {words.save}
+          </button>
+        </div>
         <p className={hint}>{t.never}</p>
         {saved && (
           <a href={`${saved}/file`} className={`${quiet} flex items-center justify-center`}>

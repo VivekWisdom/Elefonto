@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { goOnHere } from "@/lib/focus";
 import { greeted, greeting } from "@/lib/greeting";
 import type { Me } from "@/lib/people";
-import { heading, hint } from "@/lib/ui";
+import { hint, title } from "@/lib/ui";
 import { LogoMark } from "./logo/logo-mark";
 import { Petals } from "./petals";
 import { useMe, useWords } from "./screens";
@@ -12,13 +12,13 @@ import { useMe, useWords } from "./screens";
 /**
  * Whose space this is, at the top of Today. The elephant waves when the app is opened, and petals fall
  * after a sign-in. A page that says someone may need help hides it (`data-urgent`). With `onTell` he is
- * also the button to tell him what to do. `again` when the user comes back from there.
+ * also the button to tell him what to do. Where he has a button on every page, only the words are here. `again` when the user comes back from there.
  */
 export function Hello({ onTell, again }: { onTell?: () => void; again?: boolean }) {
   const me = useMe();
   // It keeps its place, so nothing jumps under a finger when the name is known.
   return (
-    <div className="hello min-h-16">
+    <div className={`hello ${me?.tell_stays ? "min-h-12 wide:min-h-15" : "min-h-16"}`}>
       {me && <Greet me={me} again={again} onTell={me.can_tell ? onTell : undefined} />}
     </div>
   );
@@ -33,7 +33,7 @@ function Greet({ me, onTell, again }: Greeting) {
   useEffect(greeted, []);
   const waves = now !== "still";
   const hello = me.name_is_made_up ? t.helloThere : t.hello(me.name);
-  const big = `${heading} min-w-0 origin-left break-words ${waves ? "hello-words" : ""}`;
+  const big = `${title} wide:text-5xl min-w-0 origin-left break-words ${waves ? "hello-words" : ""}`;
 
   return (
     <div className="relative flex items-center gap-4">
@@ -64,7 +64,9 @@ function Greet({ me, onTell, again }: Greeting) {
         </>
       ) : (
         <>
-          <LogoMark state="welcome" moves={waves} className={`size-16 ${waves ? "pop" : ""}`} />
+          {!me.tell_stays && (
+            <LogoMark state="welcome" moves={waves} className={`size-16 ${waves ? "pop" : ""}`} />
+          )}
           <p className={big}>{hello}</p>
         </>
       )}

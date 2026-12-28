@@ -674,7 +674,7 @@ Asked for on 26 December, to come before other work. Steps 1 and 2 are online. S
 
 **To test:** whether the agent calls the address every time, in several languages, and how long it takes. A few text chats at Sarvam. **Watch out:** handing the call over to the user's phone is possible at Sarvam, but their phone forwards calls to the AI when busy, so the call could come straight back.
 
-## M31: one app, both ways (online; the Android app 0.4.2 can be installed, the iPhone app isn't built)
+## M31: one app, both ways (online; the Android app 0.4.3 can be installed, the iPhone app isn't built)
 
 Asked for on 26 December. In `mobile/`: the website's screens inside the app, sign-in through the phone's browser, rings from another account and for help, and the contact picker. The user tried it on an Android phone on 26 and 27 December. It replaces the split in which one person rings from the website and the other is only rung.
 
@@ -1034,7 +1034,7 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **4. Moving or deleting a reminder, and two tasks in one sentence. Online since 28 December with step 6.** The user asked for it before there were counts.
 
-**5. One elephant everywhere, who listens again. Online since 28 December (`TELL_STAYS=1`).** A button in the menu opens him over the page. After each answer he listens again by himself, until he is closed or nobody has spoken for 8 seconds.
+**5. One elephant everywhere, who listens again. Online since 28 December (`TELL_STAYS=1`).** One button opens him over the page: in the middle of the tabs on a phone, at the bottom right on a computer. After each answer he listens again by himself, until he is closed or nobody has spoken for 8 seconds.
 
 **6. A conversation. Online since 28 December (`TELL_TALKS=1`).**
 - They may speak up while he does, and he stops. Only where the browser takes his own voice out of the microphone.

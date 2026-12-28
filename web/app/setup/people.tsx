@@ -65,6 +65,7 @@ export function People({ me, reload: reloadMe, next }: StepProps) {
       <div className="flex flex-1 flex-col gap-5">
         <h1 className={title}>{t.askFirst(ask.name)}</h1>
         <AskFirst
+          key={`${ask.language} ${ask.is_adult}`}
           person={ask}
           onDone={() => {
             setAsking(null);

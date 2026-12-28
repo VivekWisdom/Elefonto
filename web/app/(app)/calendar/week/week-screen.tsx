@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Back } from "@/components/back";
+import { above, Column, Columns, sheet } from "@/components/columns";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
@@ -11,7 +12,7 @@ import { useLoad } from "@/lib/api";
 import { WEEK, weekOfGroup } from "@/lib/circles";
 import { inOrder } from "@/lib/order";
 import type { Person } from "@/lib/people";
-import { hint, primary, secondary, title } from "@/lib/ui";
+import { heading, hint, primary, secondary, title } from "@/lib/ui";
 import { type Circle, kindName, mayBeInOne, peopleIn, someoneIsSkipped } from "@/lib/week";
 import { GroupCards } from "../../people/groups";
 import { CircleForm } from "./circle-form";
@@ -61,8 +62,8 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
       ? { name: part === "people" ? words.circles.editPeople : t.editCircle, about: circle?.name }
       : { name: circle?.name ?? t.weekTitle, about: circle && kindName(circle.kind, words) };
   return (
-    <>
-      <header className="flex flex-col gap-2">
+    <Columns className="wide:gap-y-6">
+      <header className={`flex flex-col gap-2 ${above}`}>
         <Back to="/people">{words.backToPeople}</Back>
         <h1 className={`${title} wrap-anywhere`}>{page.name}</h1>
         {page.about && <p className={`${hint} wrap-anywhere`}>{page.about}</p>}
@@ -71,12 +72,12 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
         )}
       </header>
       {isNew && !mine.length ? (
-        <>
+        <Column>
           <p className="text-xl">{words.circles.nobody}</p>
           <Link href="/people/new" className={primary}>
             {words.addSomeone}
           </Link>
-        </>
+        </Column>
       ) : isNew || part ? (
         <CircleForm
           key={part ?? "new"}
@@ -91,23 +92,41 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
         />
       ) : circle ? (
         <>
-          <MembersLine people={peopleIn(circle, mine)} onEdit={() => setEditing("people")} />
-          <CirclePlan
-            key={circle.id}
-            circle={circle}
-            people={mine}
-            skips={someoneIsSkipped(circle, mine)}
-            onEdit={() => setEditing("rest")}
-          />
+          <Column className="wide:order-last">
+            <section className={`contents wide:flex wide:flex-col wide:gap-4 ${sheet}`}>
+              <h2 className={`${heading} hidden wide:block`}>{words.circles.whoFamily}</h2>
+              <MembersLine people={peopleIn(circle, mine)} onEdit={() => setEditing("people")} />
+            </section>
+            <button
+              type="button"
+              className={`${secondary} hidden! wide:flex!`}
+              onClick={() => setEditing("rest")}
+            >
+              {t.editCircle}
+            </button>
+          </Column>
+          <Column>
+            <CirclePlan
+              key={circle.id}
+              circle={circle}
+              people={mine}
+              skips={someoneIsSkipped(circle, mine)}
+              onEdit={() => setEditing("rest")}
+            />
+          </Column>
         </>
       ) : (
         <>
-          <GroupCards circles={circles} />
-          <button type="button" className={secondary} onClick={() => setEditing("new")}>
-            {t.newCircle}
-          </button>
+          <Column>
+            <GroupCards circles={circles} />
+          </Column>
+          <Column>
+            <button type="button" className={secondary} onClick={() => setEditing("new")}>
+              {t.newCircle}
+            </button>
+          </Column>
         </>
       )}
-    </>
+    </Columns>
   );
 }

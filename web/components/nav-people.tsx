@@ -30,7 +30,7 @@ export function NavPeople({ at: here }: { at: string }) {
   if (!wide || !data?.length) return null;
   return (
     <section className="flex min-h-0 flex-col gap-1 border-t border-foreground/10 pt-4">
-      <h2 className="px-3 text-lg font-semibold text-muted">{words.circles.yours}</h2>
+      <h2 className="px-3 text-xl font-semibold text-muted">{words.circles.yours}</h2>
       <ul className="-mx-1 flex min-h-0 flex-col overflow-y-auto px-1 pb-1">
         {inOrder(data).map((person) => {
           const open = here === `/people/${person.id}`;
@@ -39,7 +39,7 @@ export function NavPeople({ at: here }: { at: string }) {
               <Link
                 href={`/people/${person.id}`}
                 aria-current={open ? "page" : undefined}
-                className={`flex min-h-12 items-center gap-3 rounded-xl px-2 py-1 text-lg leading-tight font-semibold focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${
+                className={`flex min-h-12 items-center gap-3 rounded-xl px-2 py-1 text-xl leading-tight font-semibold focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${
                   open ? "bg-accent/10 text-accent" : "hover:bg-foreground/5"
                 }`}
               >

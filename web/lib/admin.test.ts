@@ -276,7 +276,7 @@ test("the numbers come first, the rest is folded, and the log is last", async ()
   const shown = await page();
   // Without the accounts, which are folds in a fold.
   const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
-  assert.deepEqual(folds, [t.costs, t.dailyLimit, t.featuresOff(1), t.accounts, t.going, elephant.title, t.health, t.wrote, t.changes]);
+  assert.deepEqual(folds, [t.accounts, t.costs, t.dailyLimit, t.going, t.wrote, elephant.title, t.featuresOff(1), t.health, t.changes]);
   assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.search));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });

@@ -17,3 +17,33 @@ test("only the pages with tabs get wider, also in the tour: never a call or the 
     path.join("app", "tour", "tour-screen.tsx"),
   ]);
 });
+
+test("each of these pages uses the width: none stands there as narrow as on a phone", () => {
+  for (const page of [
+    "today-screen",
+    "calendar/calendar-screen",
+    "calendar/week/week-screen",
+    "people/people-screen",
+    "people/new/new-person",
+    "people/[id]/person-screen",
+    "settings/settings-screen",
+    "voice/voice-screen",
+    "admin/admin-screen",
+  ]) {
+    const code = readFileSync(path.join(web, `app/(app)/${page}.tsx`), "utf8");
+    assert.match(code, /<Columns/, page);
+    // Each starts with its title. On Today that is the greeting.
+    assert.match(code, page === "today-screen" ? /<Hello/ : /<h1 className=\{`?(\$\{)?title/, page);
+  }
+  const form = readFileSync(path.join(web, "app/(app)/calendar/reminder-form.tsx"), "utf8");
+  assert.match(form, /page \? wideForm : ""/);
+  // In the elephant's narrow box the same form would be cut off.
+  const box = readFileSync(path.join(web, "app/(app)/tell-screen.tsx"), "utf8");
+  assert.doesNotMatch(box, /<ReminderForm\s+page/);
+});
+
+test("in the calendar the days stand first, then their people and the suggestions", () => {
+  const code = readFileSync(path.join(web, "app/(app)/calendar/calendar-screen.tsx"), "utf8");
+  const [days, people, suggested] = ["<Days", "{dayHeading(day", "<Suggested"].map((part) => code.indexOf(part));
+  assert.ok(days > 0 && days < people && people < suggested);
+});

@@ -107,12 +107,14 @@ type Props = {
   onAgain: () => void;
   /** Pressed, so there is nothing left to take back. */
   onUndone?: () => void;
+  /** They type, so he says nothing aloud. */
+  silent?: boolean;
   /** In the place of "Say something else": he listens already. */
   children?: React.ReactNode;
 };
 
 /** What he did by himself, in the words he says, with Undo. */
-export function DoneScreen({ done, onAgain, onUndone, children }: Props) {
+export function DoneScreen({ done, onAgain, onUndone, silent, children }: Props) {
   const words = useWords();
   const t = words.tell;
   const { state, undo } = useUndo(done, onUndone);
@@ -120,7 +122,7 @@ export function DoneScreen({ done, onAgain, onUndone, children }: Props) {
 
   return (
     <>
-      <Say {...done.spoken} />
+      {!silent && <Say {...done.spoken} />}
       <div className="flex flex-1 flex-col justify-center gap-4">
         <h1
           key={state === "undone" ? "undone" : "done"}

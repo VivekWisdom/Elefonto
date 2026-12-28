@@ -3,6 +3,7 @@
 import { notFound } from "next/navigation";
 import { useState } from "react";
 import { Back } from "@/components/back";
+import { Column, Columns, folds, sheet } from "@/components/columns";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -39,46 +40,54 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
   if (failed && failed !== true && failed.status === 404) notFound();
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   return (
-    <div lang="en" className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <Back to="/settings">{t.settings}</Back>
-        <h1 className={title}>{t.title}</h1>
-        <p className={hint}>{t.about}</p>
-        {!data.ready && <p className="border-l-4 border-danger pl-4 text-lg">{t.notReady}</p>}
-      </header>
-      <Numbers of={data} />
-      <PhoneNumbers
-        lines={data.lines}
-        canLink={data.ready}
-        firstSpace={data.first_space}
-        onChange={reload}
-      />
-      <div>
-        <Opens title={t.costs}>
-          <AllCosts />
-        </Opens>
-        <Opens title={t.dailyLimit}>
-          <DailyLimit onChange={reload} />
-        </Opens>
-        <Features all={data.features} canSwitch={data.ready} onChange={reload} />
-        <Accounts canSearch={data.ready} onChange={reload} />
-        <Fold title={t.going} open={counts}>
-          <Counts />
-        </Fold>
-        <Opens title={elephant.title}>
-          <Elephant />
-        </Opens>
-        <Opens title={t.health}>
-          <HowItIs />
-        </Opens>
-        <Fold title={t.wrote}>
-          <Wrote onChange={reload} />
-        </Fold>
-        {/* `data` is new after each change on this page, and then so is the log. */}
-        <Fold title={t.changes}>
-          <Changes of={data} />
-        </Fold>
-      </div>
+    <div lang="en" className="flex flex-col gap-8 wide:block">
+      <Columns className="wide:grid-rows-[auto_auto_auto_1fr] wide:gap-y-6">
+        <header className="flex flex-col gap-3 wide:col-span-2">
+          <Back to="/settings">{t.settings}</Back>
+          <h1 className={title}>{t.title}</h1>
+          <p className={hint}>{t.about}</p>
+          {!data.ready && <p className="border-l-4 border-danger pl-4 text-lg">{t.notReady}</p>}
+        </header>
+        <Column className={`${sheet} wide:col-span-2 wide:empty:hidden`}>
+          <Numbers of={data} />
+        </Column>
+        <Column className={`${sheet} wide:col-start-2`}>
+          <PhoneNumbers
+            lines={data.lines}
+            canLink={data.ready}
+            firstSpace={data.first_space}
+            onChange={reload}
+          />
+        </Column>
+        <div className={`${folds} wide:col-start-1 wide:row-span-2 wide:row-start-3`}>
+          <Accounts shut={counts} canSearch={data.ready} onChange={reload} />
+          <Opens title={t.costs}>
+            <AllCosts />
+          </Opens>
+          <Opens title={t.dailyLimit}>
+            <DailyLimit onChange={reload} />
+          </Opens>
+          <Fold title={t.going} open={counts}>
+            <Counts />
+          </Fold>
+          <Fold title={t.wrote}>
+            <Wrote onChange={reload} />
+          </Fold>
+          <Opens title={elephant.title}>
+            <Elephant />
+          </Opens>
+        </div>
+        <div className={`${folds} -mt-8 wide:col-start-2 wide:mt-0`}>
+          <Features all={data.features} canSwitch={data.ready} onChange={reload} />
+          <Opens title={t.health}>
+            <HowItIs />
+          </Opens>
+          {/* `data` is new after each change on this page, and then so is the log. */}
+          <Fold title={t.changes}>
+            <Changes of={data} />
+          </Fold>
+        </div>
+      </Columns>
     </div>
   );
 }

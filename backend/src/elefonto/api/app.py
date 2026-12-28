@@ -504,6 +504,7 @@ class Me(BaseModel):
     tell_stays: bool  # and stays open over every page, listening for the next thing
     tell_talks: bool  # and understands "no, make it seven", or two things at once
     can_chat: bool  # one chat for each person, on their page
+    rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
@@ -1047,14 +1048,19 @@ async def forget_person(person: MyPerson, user: MyUser) -> None:
     await store.forget_person(person.id)
 
 
-@app.post("/api/people/{person_id}/consent", status_code=204)
-async def record_consent(user: MyUser, person: MyPerson, _said_yes: Agreed) -> None:
+def check_yes(person: Person) -> None:
+    """What holds for every yes that the user notes."""
     if person.stopped_at:
         raise HTTPException(409, Refusal.STOPPED)
     if person.linked_user_id and not person.stop_heard_at:
         raise HTTPException(409, "connected")  # they said yes themselves, in their account
     if details.missing(person):
         raise HTTPException(409, DETAILS_MISSING)
+
+
+@app.post("/api/people/{person_id}/consent", status_code=204)
+async def record_consent(user: MyUser, person: MyPerson, _said_yes: Agreed) -> None:
+    check_yes(person)
     await linked.confirm(user.id, person)
 
 
@@ -1836,6 +1842,7 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_stays=telling.stays() and switches.allows(Feature.TELL),
         tell_talks=telling.talks() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
+        rings_phones=ring_out.may_use(user) is not None,
         paused=paused_for(user),
         notify_key=notify.public_key(),
     )

@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } 
 import { apiHere, explain, useLoad } from "@/lib/api";
 import {
   addTicked,
+  calledOf,
   canPickContacts,
   type FromPhone,
   hasName,
@@ -16,8 +17,9 @@ import { type Added, canInvite } from "@/lib/invitation";
 import { likelyCallLanguage, type Me, type Person } from "@/lib/people";
 import { askVersion, type Picked } from "@/lib/phone-app";
 import { ownZone } from "@/lib/times";
-import { field, heading, hint, label, primary, quiet, secondary } from "@/lib/ui";
+import { back, field, heading, hint, label, primary, quiet, secondary } from "@/lib/ui";
 import { readContactFile } from "@/lib/vcf";
+import { Chevron } from "./chevron";
 import { Fold } from "./fold";
 import { Foot } from "./foot";
 import { InviteAdded } from "./invite-added";
@@ -49,6 +51,8 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
   const picker = useSyncExternalStore(never, canPickContacts, () => null);
   const [rows, setRows] = useState<Row[]>([]);
   const [wanted, setWanted] = useState("");
+  /** They are ticked, and now the user says what each of them is called. */
+  const [naming, setNaming] = useState(false);
   const [adults, setAdults] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
@@ -87,6 +91,10 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
     });
   }
 
+  function call(row: Row, called: string) {
+    setRows((now) => now.map((one) => (one === row ? { ...one, called } : one)));
+  }
+
   function pick() {
     setStep("start");
     stop.current();
@@ -123,6 +131,7 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
   /** Some may be saved already when the user cancels the rest. */
   function next(saved: Added[]) {
     setRows([]);
+    setNaming(false);
     setAdults(false);
     if (!saved.length) return;
     setAdded(saved);
@@ -174,9 +183,79 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
       </div>
     );
   }
-  const ticked = rows.filter((row) => row.ticked).length;
+  const chosen = rows.filter((row) => row.ticked);
+  const ticked = chosen.length;
+  if (naming) {
+    return (
+      <form onSubmit={add} className="flex flex-col gap-5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setNaming(false);
+            setAdults(false); // it was said about these people
+          }}
+          className={`${back} self-start`}
+        >
+          <Chevron back />
+          {words.back}
+        </button>
+        <h2 ref={goOnHere} tabIndex={-1} className={`${heading} outline-none`}>
+          {t.names}
+        </h2>
+        <div className="flex flex-col gap-5 wide:grid wide:grid-cols-2 wide:gap-x-8">
+          {chosen.map((row) => (
+            <label key={`${row.name} ${row.phone}`} className="flex flex-col gap-2">
+              {/* As in their contacts, so it is clear who is meant. */}
+              <span className={`${hint} wrap-anywhere`}>{[row.name, row.phone].filter(Boolean).join(" · ")}</span>
+              <input
+                type="text"
+                required
+                maxLength={40}
+                readOnly={busy} // what is being saved is what stands here
+                value={row.called ?? row.name}
+                onChange={(event) => call(row, event.target.value)}
+                autoComplete="off"
+                className={field}
+              />
+            </label>
+          ))}
+        </div>
+        <Foot aboveTabs={aboveTabs}>
+          {failed !== null && (
+            <p role="alert" className="text-xl text-danger">
+              {explain(failed, words.nameDidntSave, words)}
+            </p>
+          )}
+          <label className="flex min-h-12 cursor-pointer items-center gap-4 text-lg">
+            <input
+              type="checkbox"
+              checked={adults}
+              disabled={busy}
+              onChange={(event) => setAdults(event.target.checked)}
+              className="size-7 shrink-0 accent-accent"
+            />
+            {t.everyoneAdult}
+          </label>
+          <button
+            type="submit"
+            disabled={busy || !adults || !chosen.every(calledOf)}
+            className={primary}
+          >
+            {busy ? words.oneMoment : `${me?.signed_in ? t.addInvite : words.addThem} · ${ticked}`}
+          </button>
+        </Foot>
+      </form>
+    );
+  }
   return (
-    <form onSubmit={add} className="flex flex-col gap-5">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        setNaming(true);
+      }}
+      className="flex flex-col gap-5"
+    >
       <h2 ref={goOnHere} tabIndex={-1} className={`${heading} outline-none`}>
         {t.tick}
       </h2>
@@ -214,22 +293,8 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
       </button>
       {ticked > 0 && (
         <Foot aboveTabs={aboveTabs}>
-          {failed !== null && (
-            <p role="alert" className="text-xl text-danger">
-              {explain(failed, words.nameDidntSave, words)}
-            </p>
-          )}
-          <label className="flex min-h-12 cursor-pointer items-center gap-4 text-lg">
-            <input
-              type="checkbox"
-              checked={adults}
-              onChange={(event) => setAdults(event.target.checked)}
-              className="size-7 shrink-0 accent-accent"
-            />
-            {t.everyoneAdult}
-          </label>
-          <button type="submit" disabled={busy || !adults} className={primary}>
-            {busy ? words.oneMoment : `${me?.signed_in ? t.addInvite : words.addThem} · ${ticked}`}
+          <button type="submit" className={primary}>
+            {`${words.next} · ${ticked}`}
           </button>
         </Foot>
       )}

@@ -386,10 +386,9 @@ export const en = {
     removeWarning: "This deletes the voice here and at Sarvam. It can’t be undone.",
     removeFailed: "That voice couldn’t be deleted. Try again in a moment.",
     forgetMe: "Delete everything about me",
-    forgetMeWarning:
-      "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
-    forgetMeLine: "People who ring the AI’s number will then no longer reach you.",
-    forgetMeSure: "Are you sure? Nothing can be brought back.",
+    forgetMeWarning: "Your voices, people, calls and memories. Gone for good.",
+    forgetMeLine: "People who ring the AI’s number won’t reach you.",
+    forgetMeSure: "Are you sure?",
     forgetMeConfirm: "Delete everything",
     forgotten: "Everything was deleted.",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
@@ -532,10 +531,10 @@ export const en = {
   /** Notifications. The last six show on a locked phone, below the person's name. */
   notify: {
     title: "Notifications",
-    about: "Hear at once when someone rings you, or may need help. Only their name shows, never what they said.",
+    about: "See who rings you, or may need help. Not an emergency service: an alert can fail.",
     turnOn: "Turn on notifications",
     turning: "Turning on… The first time can take a minute.",
-    on: "Notifications are on in this browser.",
+    on: "On in this browser.",
     test: "Send a test",
     sent: "Sent. It should appear in a moment.",
     turnOff: "Turn off",
@@ -1036,6 +1035,8 @@ export const en = {
     contacts: "Choose from your contacts",
     tick: "Who do you want to add?",
     tickAbout: "Only their names are saved, never their numbers.",
+    /** The next step: what stands in the contacts, such as "Ravi Office", is only a first guess. */
+    names: "What are their names?",
     calling: (name: string) => `Calling ${name}…`,
     noAi: "No AI is in this call, and nothing is recorded.",
     noAnswer: (name: string) => `${name} isn’t answering`,
@@ -1175,6 +1176,11 @@ export const en = {
     adults_only: "The AI only rings the phones of adults.",
     other_language: "The AI can only ring a phone in Hindi or English so far.",
     no_number: "Save their number first. Then the AI can ring it.",
+    /** What to tell them beside what they hear about links (`askFirst.adult`). */
+    tell: "Tell them that an AI may also ring their ordinary phone, that you get a summary of the call, and that Sarvam records it.",
+    not_told: "They haven’t said yes to this yet.",
+    /** The outcome never came, or what was said couldn’t be checked. Never say that they said stop. */
+    not_checked: "We don’t know how the last call to their phone went, so the AI won’t ring it again for now. Ask them first if such calls are still all right.",
   },
   /** Names for the lines that open with a tap. */
   declutter: {
@@ -1285,7 +1291,7 @@ export const en = {
     step: (nth: number, of: number) => `${nth} of ${of}`,
     today: "This is who to call today, and why.",
     call: "Call from your own phone, or send a link.",
-    tell: "I’m always here in the menu. Press me, and tell me what to do.",
+    tell: "I’m always here. Press me, and tell me what to do.",
     recap: "If you can’t talk, the AI does. Then you get a recap like this.",
     write: "You can write to them here too. It all stays in one place.",
     calendar: "Say it or type it: who to call, and when.",
@@ -1339,9 +1345,11 @@ export const en = {
     undo: "Undo",
     undone: "Taken back",
     listening: "I’m listening. Say yes, or press the button.",
-    /** The same while he stays open, and what leaves the browser then. */
-    hearing: "I’m listening. Close me when you’re done.",
-    silence: "Nothing is sent while nobody speaks.",
+    /** The same while he stays open. Beside it is room for one line. */
+    hears: "I’m listening",
+    /** For whoever can’t speak just now, and the way back. */
+    type: "Type instead",
+    speak: "Speak instead",
     noYes: "I didn’t hear a clear yes. Nobody was called.",
     aloud: "Spoken answers",
     aloudAbout: "When you tell me something, I answer aloud. I never read out a recap.",

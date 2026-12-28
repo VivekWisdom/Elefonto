@@ -12,6 +12,7 @@ and in them only this counts: most sound like a reminder or like "not today" and
 
 Usage: uv run --project backend scripts/eval_tell.py --pretend   (calls nothing)
        uv run --project backend scripts/eval_tell.py --language ta --half tune
+       uv run --project backend scripts/eval_tell.py --typed --talks   (speaks nothing)
 All four halves have been seen and used for the rules. To prove anything, someone who doesn't know the
 lists in `core/certain.py` and `core/at_once.py` has to write new sentences.
 Not during live calls: Sarvam limits requests. The sound is kept in private/, so a second run only
@@ -176,9 +177,17 @@ def filled_in(case: Case) -> dict:
 
 
 TALKS = False  # with the form of a conversation, which has a few keys more
+TYPED = False  # as if they had typed it: 105B fills in the form, and nothing is spoken
 
 
 WAITS = (5, 15, 30)  # seconds. Sarvam allows only so many requests a minute
+
+
+class NoForm(httpx.HTTPError):
+    """105B didn't answer, as when there were too many requests."""
+
+    def __init__(self) -> None:
+        super().__init__("no form")
 
 
 async def patiently(ask):
@@ -186,6 +195,8 @@ async def patiently(ask):
     for seconds in WAITS:
         try:
             return await ask()
+        except NoForm:
+            pass
         except (httpx.HTTPStatusError, ApiError) as error:
             answer = getattr(error, "response", error)
             if answer.status_code != 429:
@@ -196,6 +207,11 @@ async def patiently(ask):
 
 async def really(case: Case) -> listener.Answer:
     sarvam = voice.client()
+    if TYPED:
+        found = await listener.read(sarvam, case.said, PEOPLE, NOW, case.language, talks=TALKS)
+        if found.form is None and found.found.outcome is Outcome.MISSED:
+            raise NoForm  # the app says that he didn't understand. Here it would count as his mistake
+        return found
     clip = await voice.companion_clip(sarvam, case.said, case.language, 1.0)
     return await listener.listen(
         sarvam, clip.path.read_bytes(), PEOPLE, NOW, case.language, alone=True, talks=TALKS
@@ -255,15 +271,20 @@ if __name__ == "__main__":
     parser.add_argument("--language", type=Language, choices=list(Language))
     parser.add_argument("--half", choices=HALVES)
     parser.add_argument("--talks", action="store_true", help="with the form of a conversation")
+    parser.add_argument("--typed", action="store_true", help="typed, not spoken")
     parser.add_argument("--show", action="store_true", help="print every sentence")
     parser.add_argument("--pretend", action="store_true", help="call nothing")
     args = parser.parse_args()
     logging.basicConfig(level=logging.ERROR)
     wanted = cases([args.language] if args.language else list(Language), args.half)
-    TALKS = args.talks
-    if TALKS:  # two things at once are in `eval_talk.py`
+    TALKS, TYPED = args.talks, args.typed
+    if TALKS and not TYPED:  # two things at once are in `eval_talk.py`
         wanted = [one for one in wanted if one.wants["outcome"] != Outcome.ONE_THING]
-    costs = "Each is spoken once, then costs one Dictate and one Prism request"
+    costs = (
+        "Each costs one 105B and one Prism request"
+        if TYPED
+        else "Each is spoken once, then costs one Dictate and one Prism request"
+    )
     print(f"{len(wanted)} sentences. {'Nothing is called' if args.pretend else costs}")
     ok = asyncio.run(main(wanted, pretend if args.pretend else really, args.show))
     sys.exit(0 if ok else 1)

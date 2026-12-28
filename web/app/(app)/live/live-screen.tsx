@@ -100,7 +100,7 @@ function Call({ id }: { id: string }) {
 
   if (!live || gone || live.state === "over") {
     return (
-      <div className="flex flex-1 flex-col justify-center gap-8" aria-live="polite">
+      <div className="flex flex-1 flex-col justify-center gap-8 wide:justify-start" aria-live="polite">
         {/* Without a call of theirs there is no summary to promise. */}
         <h1 className={title}>{live && !gone ? t.over : words.ring.ended}</h1>
         {live && (
@@ -122,7 +122,7 @@ function Call({ id }: { id: string }) {
           : t.ringBack;
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-8">
+    <div className="flex flex-1 flex-col justify-center gap-8 wide:justify-start">
       <div className="flex flex-col gap-4">
         <h1 className={title}>{t.title(live.name)}</h1>
         {/* Always there, so that a screen reader notices when it gets its text. */}

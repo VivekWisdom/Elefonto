@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
+import { above, Column, sheet } from "@/components/columns";
 import { Confirm } from "@/components/confirm";
 import { Foot } from "@/components/foot";
 import { useWords } from "@/components/screens";
@@ -95,103 +96,107 @@ export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
 
   return (
     <>
-      <form onSubmit={save} className="flex flex-col gap-6">
-        {!circle && (
-          <fieldset className="flex flex-col gap-3">
-            <legend className={`${label} mb-2`}>{t.which}</legend>
-            <div className="flex flex-wrap gap-3">
-              {KINDS.map((one) => (
-                <label key={one} className={chip}>
-                  <input
-                    type="radio"
-                    name="kind"
-                    className="sr-only"
-                    checked={kind === one}
-                    onChange={() => {
-                      setKind(one);
-                      setPicked(null); // a family may have more people than the others
-                    }}
-                  />
-                  {kindName(one, words)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
-        {part !== "people" && (
-          <>
-            <label className="flex flex-col gap-2">
-              <span className={label}>{t.circleName}</span>
-              <input
-                required
-                maxLength={40}
-                autoComplete="off"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className={field}
-              />
-            </label>
-            <label className="flex flex-col gap-2">
-              <span className={label}>{words.circles.about}</span>
-              <span className={hint}>{words.circles.aboutHint}</span>
-              <textarea
-                rows={2}
-                maxLength={LONGEST_ABOUT}
-                autoComplete="off"
-                value={about}
-                onChange={(event) => setAbout(event.target.value)}
-                className={`${field} py-3`}
-              />
-            </label>
-          </>
-        )}
-
-        {asksWho && (
-          <Members kind={kind} people={people} chosen={members.map(({ id }) => id)} onChange={setPicked} />
-        )}
-
-        {kind === "club" && part !== "people" && (
-          <section className="flex flex-col gap-3">
-            <h2 className={heading}>{words.circles.busy}</h2>
-            <p className={hint}>{words.circles.busyHint}</p>
-            {/* With as many as there may be, the editor's own button for one more is gone. */}
-            <div
-              data-busy
-              className={`flex flex-col gap-3 ${matches.length >= MOST_BUSY ? "[&>button]:hidden" : ""}`}
-            >
-              <UsualTimes anyHour value={matches} onChange={setMatches} />
-            </div>
-          </section>
-        )}
-
-        {asksWho && (members.length > 0 || callers.length > 0) && (
-          <Callers ref={theirs} people={members} callers={callers} onChange={setCallers} />
-        )}
-
-        <Foot aboveTabs>
-          {error && (
-            <p role="alert" className="text-xl text-danger">
-              {error}
-            </p>
+      <Column className={circle && part !== "people" ? sheet : `${above} ${sheet}`}>
+        <form onSubmit={save} className="flex flex-col gap-6">
+          {!circle && (
+            <fieldset className="flex flex-col gap-3">
+              <legend className={`${label} mb-2`}>{t.which}</legend>
+              <div className="flex flex-wrap gap-3">
+                {KINDS.map((one) => (
+                  <label key={one} className={chip}>
+                    <input
+                      type="radio"
+                      name="kind"
+                      className="sr-only"
+                      checked={kind === one}
+                      onChange={() => {
+                        setKind(one);
+                        setPicked(null); // a family may have more people than the others
+                      }}
+                    />
+                    {kindName(one, words)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           )}
-          <button type="submit" disabled={busy} className={primary}>
-            {words.save}
-          </button>
-        </Foot>
-        {onCancel && (
-          <button type="button" disabled={busy} className={quiet} onClick={onCancel}>
-            {words.cancel}
-          </button>
-        )}
-      </form>
+          {part !== "people" && (
+            <>
+              <label className="flex flex-col gap-2">
+                <span className={label}>{t.circleName}</span>
+                <input
+                  required
+                  maxLength={40}
+                  autoComplete="off"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  className={field}
+                />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className={label}>{words.circles.about}</span>
+                <span className={hint}>{words.circles.aboutHint}</span>
+                <textarea
+                  rows={2}
+                  maxLength={LONGEST_ABOUT}
+                  autoComplete="off"
+                  value={about}
+                  onChange={(event) => setAbout(event.target.value)}
+                  className={`${field} py-3`}
+                />
+              </label>
+            </>
+          )}
+
+          {asksWho && (
+            <Members kind={kind} people={people} chosen={members.map(({ id }) => id)} onChange={setPicked} />
+          )}
+
+          {kind === "club" && part !== "people" && (
+            <section className="flex flex-col gap-3">
+              <h2 className={heading}>{words.circles.busy}</h2>
+              <p className={hint}>{words.circles.busyHint}</p>
+              {/* With as many as there may be, the editor's own button for one more is gone. */}
+              <div
+                data-busy
+                className={`flex flex-col gap-3 ${matches.length >= MOST_BUSY ? "[&>button]:hidden" : ""}`}
+              >
+                <UsualTimes anyHour value={matches} onChange={setMatches} />
+              </div>
+            </section>
+          )}
+
+          {asksWho && (members.length > 0 || callers.length > 0) && (
+            <Callers ref={theirs} people={members} callers={callers} onChange={setCallers} />
+          )}
+
+          <Foot aboveTabs>
+            {error && (
+              <p role="alert" className="text-xl text-danger">
+                {error}
+              </p>
+            )}
+            <button type="submit" disabled={busy} className={primary}>
+              {words.save}
+            </button>
+          </Foot>
+          {onCancel && (
+            <button type="button" disabled={busy} className={quiet} onClick={onCancel}>
+              {words.cancel}
+            </button>
+          )}
+        </form>
+      </Column>
       {circle && part !== "people" && (
-        <Confirm
-          ask={t.deleteCircle}
-          warning={t.deleteWarning}
-          confirm={t.deleteCircle}
-          busy={busy}
-          onConfirm={() => run(() => api(`/api/circles/${circle.id}`, { method: "DELETE" }))}
-        />
+        <Column>
+          <Confirm
+            ask={t.deleteCircle}
+            warning={t.deleteWarning}
+            confirm={t.deleteCircle}
+            busy={busy}
+            onConfirm={() => run(() => api(`/api/circles/${circle.id}`, { method: "DELETE" }))}
+          />
+        </Column>
       )}
     </>
   );

@@ -47,9 +47,10 @@ body {
   font-family: var(--font-mukta), var(--font-scripts), sans-serif;
 }
 
-/* How wide two columns are together: beside the menu, with some room around them. */
+/* How wide the menu is, and two columns together: beside the menu, with some room around them. */
 [data-wide] {
-  --wide: min(72rem, 100vw - 20.5rem);
+  --menu: clamp(17.5rem, 23vw, 21rem);
+  --wide: min(80rem, 100vw - var(--menu) - 4.5rem);
 }
 
 /* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */
@@ -114,9 +115,52 @@ body:has(> [data-urgent]) :is(.hello, .tour-offer),
   display: none;
 }
 
-/* He is not beside anything that says someone may need help. */
-.elephant-panel:has([data-urgent], [href="tel:112"]) > header > svg {
+/* His button stands right below him, but never below anything that says someone may need help. */
+.group\/tabs:has(.elephant-panel :is([data-urgent], [href="tel:112"])) [data-tour="elephant"] svg {
   visibility: hidden;
+}
+/* He covers as little of the page as he can. What says that someone may need help stays large. */
+/* All of the button for 112 has to be seen, and all of a sentence that may be sent. */
+.elephant-panel:has([href="tel:112"], #may-send) {
+  max-height: calc(100dvh - 5rem);
+  @media (width >= 64rem) {
+    max-height: calc(100dvh - 10rem);
+  }
+}
+.elephant-panel .told {
+  gap: 0.5rem;
+  & h1:not([data-urgent] *) {
+    font-size: 1.25rem;
+    line-height: 1.35;
+  }
+  & div {
+    gap: 0.5rem;
+  }
+  & p:not([data-urgent] *, .tabular-nums) {
+    font-size: 1.125rem;
+  }
+  & :is(a, button).rounded-full:not([href="tel:112"]) {
+    min-height: 3rem;
+    font-size: 1.125rem;
+  }
+  & button.underline {
+    min-height: 2.5rem;
+  }
+}
+/* While his microphone is on, his button glows. It is light behind it, so nothing moves on the page. */
+[data-tour="elephant"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 1rem 0.375rem color-mix(in srgb, var(--accent) 70%, transparent);
+  opacity: 0;
+}
+.group\/tabs:has(.elephant-panel .listens):not(:has(.elephant-panel :is([data-urgent], [href="tel:112"])))
+  [data-tour="elephant"]::before {
+  opacity: 0.55;
 }
 .listens::before {
   content: "";
@@ -133,6 +177,15 @@ body:has(> [data-urgent]) :is(.hello, .tour-offer),
   }
   .listens::before {
     animation: listens 1.4s ease-in-out 21; /* he never listens for longer than this */
+  }
+  .group\/tabs:has(.elephant-panel .listens) [data-tour="elephant"]::before {
+    animation: elephant-glows 1.4s ease-in-out 21;
+  }
+}
+@keyframes elephant-glows {
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
   }
 }
 @keyframes elephant-comes {
