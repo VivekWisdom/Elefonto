@@ -707,7 +707,7 @@ The AI opening the call in the user's cloned voice stays, for relatives who have
 
 ## M32: a phone number for everyone (built, in part online)
 
-**Built on 26 December, on our server and the screens.** All of it is off without its own settings. **On 28 December** "Only my people" went online for the owner's number, and a second agent for the shared number was made at Sarvam. The user tried the first with a real call that day. The second has had none. **Added on 27 December, switched off:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
+**Built on 26 December, on our server and the screens.** All of it is off without its own settings. **On 28 December** "Only my people" went online for the owner's number, and a second agent for the shared number was made at Sarvam. The user tried the first with a real call that day. The second answers its own number since that afternoon and has had none. **Added on 27 December, switched off:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
 
 - One shared number, "Only my people" (M28, step 2) and the AI ringing an ordinary phone on a press (M14, route B).
 - Not built: a number for each user, M28's steps 3 and 4, and forwarding a call to the user.
