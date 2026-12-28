@@ -45,13 +45,17 @@ PARENTS = {
     ("feedback", "users"): ("user_id", "id"),
     ("messages", "people"): ("person_id", "id"),
     ("messages", "voices"): ("voice_id", "voice_id"),
+    ("direct_texts", "people"): ("person_id", "id"),
     ("word_keys", "users"): ("user_id", "id"),
     ("saved_words", "users"): ("user_id", "id"),
     ("saved_words", "people"): ("person_id", "id"),
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
 }
-STAYS = {("service_settings", "users")}  # "on delete set null", and not "cascade"
+STAYS = {
+    ("service_settings", "users"),
+    ("messages", "voices"),
+}  # "on delete set null", and not "cascade"
 
 DEFAULTS = {
     "users": lambda: {
@@ -98,6 +102,7 @@ DEFAULTS = {
         "phone_key": None,
         "words_refused_at": None,
         "words_deleted_at": None,
+        "texts_agreed_at": None,
         "created_at": now(),
     },
     "calls": lambda: {
@@ -143,8 +148,10 @@ DEFAULTS = {
     "asks": lambda: {"texts": {}, "created_at": now(), "used_at": None},
     "messages": lambda: {
         "id": str(uuid4()),
-        "voice_id": None,  # a text
-        "approved": None,
+        "voice_id": None,
+        "approved": None,  # a text
+        **dict.fromkeys(("wrote", "says", "nonce", "ciphertext")),
+        **dict.fromkeys(("answer_nonce", "answer_ciphertext")),
         "created_at": now(),
         "opens": 0,
         "opened_at": None,
@@ -156,6 +163,8 @@ DEFAULTS = {
         "urgent": False,
         "urgent_at": None,
     },
+    "direct_texts": lambda: {"created_at": now(), "seen_at": None},
+    "account_invites": lambda: {"created_at": now(), "tells_of_texts": False},
     "word_keys": dict,
     "saved_words": dict,
     "feedback": lambda: {
@@ -285,10 +294,12 @@ class FakeDb(Costs, Elephant):
             ]
         embeds = params.pop("select", "*")
         order, limit = params.pop("order", None), params.pop("limit", None)
+        offset = int(params.pop("offset", 0))
         found = [row for row in self.rows(table) if self._fits(table, row, embeds, params)]
         for part in reversed(order.split(",") if order else []):
             column, _, way = part.partition(".")
             found.sort(key=lambda row: row[column], reverse=way == "desc")
+        found = found[offset:]
         found = found[: int(limit)] if limit else found
         if method == "PATCH":
             for row in found:
@@ -427,6 +438,10 @@ class FakeDb(Costs, Elephant):
             deeper = {k: v for k, v in wanted.items() if "." in k}
             wanted = {k: v for k, v in wanted.items() if "." not in k}
             found = [one for one in found if _is(one, wanted)]
+            column, _, way = params.get(f"{name}.order", "").partition(".")
+            if column:
+                found.sort(key=lambda one: one[column], reverse=way == "desc")
+            found = found[: int(params.get(f"{name}.limit", len(found)))]
             inside = [self._show(other, one, columns, deeper) for one in found]
             shown[name] = (inside[0] if inside else None) if single else inside
         return shown

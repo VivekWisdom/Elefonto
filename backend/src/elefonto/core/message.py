@@ -16,8 +16,7 @@ from .lines import clean_name
 from .words import CALL_WORDS
 
 LONGEST = 300  # letters; about 25 seconds
-LINK_LASTS = timedelta(days=7)
-KEPT = timedelta(days=30)  # then the daily clean-up takes it, with its answer
+LINK_LASTS = timedelta(days=7)  # what was written stays until its owner deletes it
 APPROVAL_LASTS = timedelta(hours=1)
 OPENS = 5  # each one is spoken anew, because the sound is never kept
 TEXT_OPENS = 50  # showing a text costs nothing

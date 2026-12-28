@@ -39,7 +39,7 @@ const WHAT_IF: [string, string][] = [
   ],
   [
     `What if I leave ${app.name}?`,
-    "Press “Delete everything about me” in Settings. Your people, recaps, written chats and copied voices go. What Sarvam has kept of the calls isn’t in our hands.",
+    "Press “Delete everything about me” in Settings. Your people, recaps, written chats and copied voices go. What you wrote to someone with an account stays with them. What Sarvam has kept of the calls isn’t in our hands.",
   ],
 ];
 

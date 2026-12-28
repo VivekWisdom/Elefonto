@@ -44,9 +44,12 @@ export function NeedsHelp({ person, turn }: Props) {
   return (
     <section data-urgent className="flex flex-col gap-2 rounded-2xl border-2 border-danger px-5 py-4">
       <h2 className={`${heading} text-danger`}>{words.family.sayUrgent}</h2>
-      <p lang={langOf(said)} className="text-xl whitespace-pre-wrap wrap-anywhere">
-        {said}
-      </p>
+      {/* Empty if it couldn't be unlocked. That they may need help is shown all the same. */}
+      {said && (
+        <p lang={langOf(said)} className="text-xl whitespace-pre-wrap wrap-anywhere">
+          {said}
+        </p>
+      )}
       <p className={hint}>{dayAndMonth(new Date(answer.at), words)}</p>
     </section>
   );

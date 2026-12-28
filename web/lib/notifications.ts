@@ -1,12 +1,13 @@
 import type { Words } from "./words/index.ts";
 
 /** What a notification says, by its kind in `notify.py`. */
-export function saysOf({ notify, numbers, account, family }: Words) {
-  const { emergency, rang, onLine, chatted, asked, ready, works } = notify;
+export function saysOf({ notify, numbers, account, family, texts }: Words) {
+  const { emergency, rang, onLine, chatted, asked, ready, wrote, works } = notify;
   return {
-    ...{ emergency, rang, on_line: onLine, chatted, asked, ready, test: works },
+    ...{ emergency, rang, on_line: onLine, chatted, asked, ready, wrote, test: works },
     ...{ direct: account.callsYou, broken: numbers.broken, answered: family.answered },
     ...{ nearly_spent: numbers.nearlySpent, spent: numbers.allSpent },
+    ready_texts: texts.ready,
   };
 }
 
@@ -15,7 +16,7 @@ export const worker = `function () {
   self.addEventListener("install", () => self.skipWaiting());
 
   self.addEventListener("push", (event) => {
-    const { kind, name, language, open, tag } = event.data.json();
+    const { kind, name, language, open, tag, texts } = event.data.json();
     const { lang, someone, says } = TEXTS[language] ?? TEXTS.en;
     const title = kind === "test" ? APP : (name ?? someone);
     // Browsers keep the script they got when notifications were turned on. This fetches today's texts.
@@ -38,7 +39,7 @@ export const worker = `function () {
     }
     event.waitUntil(
       self.registration.showNotification(title, {
-        body: says[kind] ?? "",
+        body: says[texts ? kind + "_texts" : kind] ?? says[kind] ?? "",
         lang,
         icon: "/icon-192.png?v=2",
         badge: "/badge-96.png",

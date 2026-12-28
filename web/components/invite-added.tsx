@@ -7,13 +7,13 @@ import { api, explain } from "@/lib/api";
 import { whatsAppDigits } from "@/lib/contacts";
 import { goOnHere } from "@/lib/focus";
 import { type Added, type Invitation, makeInvitation, mayBeInvited } from "@/lib/invitation";
-import type { Me } from "@/lib/people";
+import { canWrite, type Me } from "@/lib/people";
 import { inPhoneApp } from "@/lib/phone-app";
 import { ownZone } from "@/lib/times";
 import { heading, hint, primary } from "@/lib/ui";
 import { Foot } from "./foot";
 import { GoogleSignIn } from "./keep-space";
-import { useWords } from "./screens";
+import { useMe, useWords } from "./screens";
 
 type Props = {
   me: Me;
@@ -70,6 +70,7 @@ const small =
 function InviteOne({ one, adult }: { one: Added; adult: boolean }) {
   const words = useWords();
   const t = words.account;
+  const texts = canWrite(useMe());
   const { person, phone } = one;
   const name = words.contactFile.invite(person.name);
   const [made, setMade] = useState<Invitation | null>(null);
@@ -87,7 +88,7 @@ function InviteOne({ one, adult }: { one: Added; adult: boolean }) {
     try {
       const { chat, ...rest } = await makeInvitation(
         one,
-        { adult, timezone: ownZone() },
+        { adult, timezone: ownZone(), texts },
         (path, json) => api(path, { method: "POST", json }),
         window.location.href,
         words.language,

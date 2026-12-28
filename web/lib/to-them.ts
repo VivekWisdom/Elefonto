@@ -632,6 +632,32 @@ const TO_CONNECT: Record<CallLanguage, (name: string) => string> = {
     `ନମସ୍କାର ${name}! ଆମେ ପରସ୍ପରକୁ ସିଧା କଲ୍ କରିପାରିବା ପାଇଁ ଏହି ଲିଙ୍କ ଖୋଲନ୍ତୁ, ସାଇନ୍ ଇନ୍ କରନ୍ତୁ ଓ ରାଜି ହୁଅନ୍ତୁ। ଏହି ଲିଙ୍କ 7 ଦିନ କାମ କରିବ।`,
 };
 
+/** The same where the two can also write to each other in the app. */
+const TO_WRITE: Record<CallLanguage, (name: string) => string> = {
+  hi: (name) =>
+    `नमस्ते ${name}! हम दोनों एक-दूसरे को सीधे कॉल कर सकें और लिख सकें, इसके लिए यह लिंक खोलिए, साइन इन कीजिए और मंज़ूरी दीजिए। यह लिंक 7 दिन चलेगा।`,
+  en: (name) =>
+    `Hello ${name}! I’d like us to be able to ring and write to each other. Please open this link, sign in and agree. It works for 7 days.`,
+  bn: (name) =>
+    `নমস্কার ${name}! আমরা যাতে একে অপরকে সরাসরি কল করতে আর লিখতে পারি, তার জন্য এই লিংকটা খুলুন, সাইন ইন করুন আর রাজি হলে জানান। লিংকটা ৭ দিন কাজ করবে।`,
+  ta: (name) =>
+    `வணக்கம் ${name}! நாம ஒருத்தரை ஒருத்தர் நேரடியா அழைக்க, எழுத, இந்த லிங்கை திறந்து, சைன் இன் பண்ணி, சம்மதம் சொல்லுங்க. இது 7 நாள் வேலை செய்யும்.`,
+  te: (name) =>
+    `నమస్కారం ${name}! మనం ఒకరికొకరు నేరుగా కాల్ చేసుకోవడానికి, రాసుకోవడానికి, ఈ లింక్ తెరిచి, సైన్ ఇన్ చేసి, సమ్మతి తెలపండి. ఇది 7 రోజులు పనిచేస్తుంది.`,
+  kn: (name) =>
+    `ನಮಸ್ಕಾರ ${name}! ನಾವು ಒಬ್ಬರಿಗೊಬ್ಬರು ನೇರವಾಗಿ ಕರೆ ಮಾಡಲು, ಬರೆಯಲು, ಈ ಲಿಂಕ್ ತೆರೆದು, ಸೈನ್ ಇನ್ ಮಾಡಿ, ಒಪ್ಪಿಗೆ ಕೊಡಿ. ಇದು 7 ದಿನ ಕೆಲಸ ಮಾಡುತ್ತದೆ.`,
+  ml: (name) =>
+    `നമസ്കാരം ${name}! നമുക്ക് പരസ്പരം നേരിട്ട് വിളിക്കാനും എഴുതാനും, ഈ ലിങ്ക് തുറന്ന്, സൈൻ ഇൻ ചെയ്ത്, സമ്മതം തരൂ. ഇത് 7 ദിവസം പ്രവർത്തിക്കും.`,
+  mr: (name) =>
+    `नमस्कार ${name}! आपल्याला एकमेकांना थेट कॉल करता यावा आणि लिहिता यावं, म्हणून ही लिंक उघडा, साइन इन करा आणि संमती द्या. ही लिंक 7 दिवस चालेल.`,
+  gu: (name) =>
+    `નમસ્તે ${name}! આપણે એકબીજાને સીધો કૉલ કરી શકીએ અને લખી શકીએ, એ માટે આ લિંક ખોલો, સાઇન ઇન કરો અને મંજૂરી આપો. આ લિંક 7 દિવસ ચાલશે.`,
+  pa: (name) =>
+    `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${name}! ਅਸੀਂ ਇੱਕ-ਦੂਜੇ ਨੂੰ ਸਿੱਧੀ ਕਾਲ ਕਰ ਸਕੀਏ ਅਤੇ ਲਿਖ ਸਕੀਏ, ਇਸ ਲਈ ਇਹ ਲਿੰਕ ਖੋਲ੍ਹੋ, ਸਾਈਨ ਇਨ ਕਰੋ ਅਤੇ ਮਨਜ਼ੂਰੀ ਦਿਓ। ਇਹ ਲਿੰਕ 7 ਦਿਨ ਚੱਲੇਗਾ।`,
+  od: (name) =>
+    `ନମସ୍କାର ${name}! ଆମେ ପରସ୍ପରକୁ ସିଧା କଲ୍ କରିପାରିବା ଓ ଲେଖିପାରିବା ପାଇଁ ଏହି ଲିଙ୍କ ଖୋଲନ୍ତୁ, ସାଇନ୍ ଇନ୍ କରନ୍ତୁ ଓ ରାଜି ହୁଅନ୍ତୁ। ଏହି ଲିଙ୍କ 7 ଦିନ କାମ କରିବ।`,
+};
+
 /** The same once there is an app to get. The link itself comes after it, on a line of its own. */
 const TO_CONNECT_IN_APP: Record<CallLanguage, (name: string, app: string) => string> = {
   hi: (name, app) =>
@@ -658,9 +684,42 @@ const TO_CONNECT_IN_APP: Record<CallLanguage, (name: string, app: string) => str
     `ନମସ୍କାର ${name}! ଆସନ୍ତୁ, ପରସ୍ପରକୁ କଲ୍ କରିବା। Android ଫୋନରେ ପ୍ରଥମେ ଆପ୍ ନିଅନ୍ତୁ: ${app}\nତା'ପରେ ଏହି ଲିଙ୍କ ଖୋଲନ୍ତୁ। ଏହା 7 ଦିନ କାମ କରିବ।`,
 };
 
-/** `app`: where to download it. Null until there is one, and then no app is spoken of. */
-export function messageToConnect(language: CallLanguage, name: string, app: string | null) {
-  return app ? TO_CONNECT_IN_APP[language](name, app) : TO_CONNECT[language](name);
+/** The same, with texts. */
+const TO_WRITE_IN_APP: Record<CallLanguage, (name: string, app: string) => string> = {
+  hi: (name, app) =>
+    `नमस्ते ${name}! चलिए, एक-दूसरे को कॉल करें और लिखें। Android फ़ोन पर पहले ऐप लीजिए: ${app}\nफिर यह लिंक खोलिए। यह 7 दिन चलेगा।`,
+  en: (name, app) =>
+    `Hello ${name}! Let’s call and write to each other. On Android, first get the app: ${app}\nThen open this link. It works for 7 days.`,
+  bn: (name, app) =>
+    `নমস্কার ${name}! চলুন, একে অপরকে কল করি আর লিখি। Android ফোনে আগে অ্যাপটা নিন: ${app}\nতারপর এই লিংকটা খুলুন। লিংকটা ৭ দিন কাজ করবে।`,
+  ta: (name, app) =>
+    `வணக்கம் ${name}! நாம ஒருத்தரை ஒருத்தர் அழைக்கலாம், எழுதலாம். Android போன்ல முதல்ல ஆப்பை எடுத்துக்கோங்க: ${app}\nஅப்புறம் இந்த லிங்கைத் திறங்க. இது 7 நாள் வேலை செய்யும்.`,
+  te: (name, app) =>
+    `నమస్కారం ${name}! మనం ఒకరికొకరు కాల్ చేసుకుందాం, రాసుకుందాం. Android ఫోన్‌లో ముందు యాప్ తీసుకోండి: ${app}\nతర్వాత ఈ లింక్ తెరవండి. ఇది 7 రోజులు పనిచేస్తుంది.`,
+  kn: (name, app) =>
+    `ನಮಸ್ಕಾರ ${name}! ನಾವು ಒಬ್ಬರಿಗೊಬ್ಬರು ಕರೆ ಮಾಡೋಣ, ಬರೆಯೋಣ. Android ಫೋನ್‌ನಲ್ಲಿ ಮೊದಲು ಆ್ಯಪ್ ಪಡೆಯಿರಿ: ${app}\nನಂತರ ಈ ಲಿಂಕ್ ತೆರೆಯಿರಿ. ಇದು 7 ದಿನ ಕೆಲಸ ಮಾಡುತ್ತದೆ.`,
+  ml: (name, app) =>
+    `നമസ്കാരം ${name}! നമുക്ക് പരസ്പരം വിളിക്കാം, എഴുതാം. Android ഫോണിൽ ആദ്യം ആപ്പ് എടുക്കൂ: ${app}\nഎന്നിട്ട് ഈ ലിങ്ക് തുറക്കൂ. ഇത് 7 ദിവസം പ്രവർത്തിക്കും.`,
+  mr: (name, app) =>
+    `नमस्कार ${name}! चला, एकमेकांना कॉल करूया आणि लिहूया. Android फोनवर आधी अ‍ॅप घ्या: ${app}\nमग ही लिंक उघडा. ती 7 दिवस चालेल.`,
+  gu: (name, app) =>
+    `નમસ્તે ${name}! ચાલો, એકબીજાને કૉલ કરીએ અને લખીએ. Android ફોન પર પહેલાં એપ લો: ${app}\nપછી આ લિંક ખોલો. એ 7 દિવસ ચાલશે.`,
+  pa: (name, app) =>
+    `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${name}! ਆਓ, ਇੱਕ-ਦੂਜੇ ਨੂੰ ਕਾਲ ਕਰੀਏ ਅਤੇ ਲਿਖੀਏ। Android ਫ਼ੋਨ ਉੱਤੇ ਪਹਿਲਾਂ ਐਪ ਲਓ: ${app}\nਫਿਰ ਇਹ ਲਿੰਕ ਖੋਲ੍ਹੋ। ਇਹ 7 ਦਿਨ ਚੱਲੇਗਾ।`,
+  od: (name, app) =>
+    `ନମସ୍କାର ${name}! ଆସନ୍ତୁ, ପରସ୍ପରକୁ କଲ୍ କରିବା ଓ ଲେଖିବା। Android ଫୋନରେ ପ୍ରଥମେ ଆପ୍ ନିଅନ୍ତୁ: ${app}\nତା'ପରେ ଏହି ଲିଙ୍କ ଖୋଲନ୍ତୁ। ଏହା 7 ଦିନ କାମ କରିବ।`,
+};
+
+/** `app`: where to download it. Null until there is one, and then no app is spoken of. `texts`: the
+ * two can write to each other there too. */
+export function messageToConnect(
+  language: CallLanguage,
+  name: string,
+  app: string | null,
+  texts = false,
+) {
+  if (app) return (texts ? TO_WRITE_IN_APP : TO_CONNECT_IN_APP)[language](name, app);
+  return (texts ? TO_WRITE : TO_CONNECT)[language](name);
 }
 
 type MessagePage = {
@@ -694,7 +753,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "संदेश चल रहा है…",
     again: "फिर से सुनें",
     answer: "बोलकर जवाब दें",
-    answerAbout: (user) => `एक AI आपकी बात को लिखेगा, और वह ${user} को मिल जाएगी। आवाज़ सेव नहीं होगी।`,
+    answerAbout: (user) => `एक AI आपकी बात को लिखेगा, और वह ${user} को मिल जाएगी। आपका जवाब ${user} के मिटाने तक उनके पास रहेगा। आवाज़ सेव नहीं होगी।`,
     speaking: "बोलिए, हम सुन रहे हैं",
     done: "बोल लिया",
     sending: "भेज रहे हैं…",
@@ -712,7 +771,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "Playing the message…",
     again: "Listen again",
     answer: "Answer by talking",
-    answerAbout: (user) => `An AI writes down what you say, and ${user} gets it. The sound isn’t kept.`,
+    answerAbout: (user) => `An AI writes down what you say, and ${user} gets it. It stays with ${user} until they delete it. The sound isn’t kept.`,
     speaking: "Go ahead, we’re listening",
     done: "I’m done",
     sending: "Sending…",
@@ -730,7 +789,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "মেসেজটা চলছে…",
     again: "আবার শুনুন",
     answer: "মুখে বলে উত্তর দিন",
-    answerAbout: (user) => `আপনার কথা একটা AI লিখে নেবে, আর ${user} সেটা পাবেন। আওয়াজ রাখা হবে না।`,
+    answerAbout: (user) => `আপনার কথা একটা AI লিখে নেবে, আর ${user} সেটা পাবেন। ${user} না মোছা পর্যন্ত সেটা ওঁর কাছে থাকবে। আওয়াজ রাখা হবে না।`,
     speaking: "বলুন, আমরা শুনছি",
     done: "বলা হয়ে গেছে",
     sending: "পাঠানো হচ্ছে…",
@@ -748,7 +807,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "செய்தி ஓடுது…",
     again: "மறுபடியும் கேளுங்க",
     answer: "பேசி பதில் சொல்லுங்க",
-    answerAbout: (user) => `நீங்க சொல்றதை ஒரு AI எழுதிக்கும், அது ${user} கிட்ட போய்ச் சேரும். குரல் சேமிக்கப்படாது.`,
+    answerAbout: (user) => `நீங்க சொல்றதை ஒரு AI எழுதிக்கும், அது ${user} கிட்ட போய்ச் சேரும். ${user} அழிக்கிற வரைக்கும் அது அவங்ககிட்ட இருக்கும். குரல் சேமிக்கப்படாது.`,
     speaking: "பேசுங்க, நாங்க கேக்கறோம்",
     done: "சொல்லி முடிச்சாச்சு",
     sending: "அனுப்பறோம்…",
@@ -766,7 +825,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "సందేశం వినిపిస్తోంది…",
     again: "మళ్ళీ వినండి",
     answer: "మాట్లాడి జవాబివ్వండి",
-    answerAbout: (user) => `మీరు చెప్పింది ఒక AI రాసుకుంటుంది, అది ${user} కి చేరుతుంది. మీ గొంతు సేవ్ అవ్వదు.`,
+    answerAbout: (user) => `మీరు చెప్పింది ఒక AI రాసుకుంటుంది, అది ${user} కి చేరుతుంది. ${user} తీసేసే వరకు అది వాళ్ళ దగ్గర ఉంటుంది. మీ గొంతు సేవ్ అవ్వదు.`,
     speaking: "మాట్లాడండి, మేము వింటున్నాం",
     done: "చెప్పడం అయిపోయింది",
     sending: "పంపుతున్నాం…",
@@ -784,7 +843,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "ಸಂದೇಶ ಕೇಳಿಸುತ್ತಿದೆ…",
     again: "ಮತ್ತೆ ಕೇಳಿ",
     answer: "ಮಾತಾಡಿ ಉತ್ತರ ಕೊಡಿ",
-    answerAbout: (user) => `ನೀವು ಹೇಳಿದ್ದನ್ನು ಒಂದು AI ಬರೆದುಕೊಳ್ಳುತ್ತದೆ, ಅದು ${user} ಅವರಿಗೆ ತಲುಪುತ್ತದೆ. ಧ್ವನಿ ಉಳಿಸುವುದಿಲ್ಲ.`,
+    answerAbout: (user) => `ನೀವು ಹೇಳಿದ್ದನ್ನು ಒಂದು AI ಬರೆದುಕೊಳ್ಳುತ್ತದೆ, ಅದು ${user} ಅವರಿಗೆ ತಲುಪುತ್ತದೆ. ${user} ಅಳಿಸುವವರೆಗೂ ಅದು ಅವರ ಬಳಿ ಇರುತ್ತದೆ. ಧ್ವನಿ ಉಳಿಸುವುದಿಲ್ಲ.`,
     speaking: "ಮಾತಾಡಿ, ನಾವು ಕೇಳುತ್ತಿದ್ದೇವೆ",
     done: "ಹೇಳಿ ಆಯ್ತು",
     sending: "ಕಳಿಸುತ್ತಿದ್ದೇವೆ…",
@@ -802,7 +861,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "സന്ദേശം കേൾപ്പിക്കുന്നു…",
     again: "വീണ്ടും കേൾക്കൂ",
     answer: "സംസാരിച്ച് മറുപടി പറയൂ",
-    answerAbout: (user) => `നിങ്ങൾ പറയുന്നത് ഒരു AI എഴുതിയെടുക്കും, അത് ${user}-ന് കിട്ടും. ശബ്ദം സൂക്ഷിക്കില്ല.`,
+    answerAbout: (user) => `നിങ്ങൾ പറയുന്നത് ഒരു AI എഴുതിയെടുക്കും, അത് ${user}-ന് കിട്ടും. ${user} മായ്ക്കുന്നതുവരെ അത് അവരുടെ പക്കൽ ഉണ്ടാകും. ശബ്ദം സൂക്ഷിക്കില്ല.`,
     speaking: "പറഞ്ഞോളൂ, ഞങ്ങൾ കേൾക്കുന്നുണ്ട്",
     done: "പറഞ്ഞു കഴിഞ്ഞു",
     sending: "അയയ്ക്കുന്നു…",
@@ -820,7 +879,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "निरोप ऐकू येत आहे…",
     again: "पुन्हा ऐका",
     answer: "बोलून उत्तर द्या",
-    answerAbout: (user) => `तुमचं बोलणं एक AI लिहून घेईल, आणि ते ${user} यांना मिळेल. आवाज सेव्ह होणार नाही.`,
+    answerAbout: (user) => `तुमचं बोलणं एक AI लिहून घेईल, आणि ते ${user} यांना मिळेल. ${user} पुसेपर्यंत ते त्यांच्याकडे राहील. आवाज सेव्ह होणार नाही.`,
     speaking: "बोला, आम्ही ऐकत आहोत",
     done: "बोलून झालं",
     sending: "पाठवत आहोत…",
@@ -838,7 +897,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "સંદેશો વાગે છે…",
     again: "ફરી સાંભળો",
     answer: "બોલીને જવાબ આપો",
-    answerAbout: (user) => `તમે જે બોલશો એ એક AI લખી લેશે, અને એ ${user}ને મળશે. અવાજ સચવાશે નહીં.`,
+    answerAbout: (user) => `તમે જે બોલશો એ એક AI લખી લેશે, અને એ ${user}ને મળશે. ${user} કાઢી ન નાખે ત્યાં સુધી એ એમની પાસે રહેશે. અવાજ સચવાશે નહીં.`,
     speaking: "બોલો, અમે સાંભળીએ છીએ",
     done: "બોલી લીધું",
     sending: "મોકલીએ છીએ…",
@@ -856,7 +915,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "ਸੁਨੇਹਾ ਚੱਲ ਰਿਹਾ ਹੈ…",
     again: "ਫਿਰ ਸੁਣੋ",
     answer: "ਬੋਲ ਕੇ ਜਵਾਬ ਦਿਓ",
-    answerAbout: (user) => `ਤੁਹਾਡੀ ਗੱਲ ਇੱਕ AI ਲਿਖ ਲਵੇਗਾ, ਅਤੇ ਉਹ ${user} ਨੂੰ ਮਿਲ ਜਾਵੇਗੀ। ਆਵਾਜ਼ ਸੇਵ ਨਹੀਂ ਹੋਵੇਗੀ।`,
+    answerAbout: (user) => `ਤੁਹਾਡੀ ਗੱਲ ਇੱਕ AI ਲਿਖ ਲਵੇਗਾ, ਅਤੇ ਉਹ ${user} ਨੂੰ ਮਿਲ ਜਾਵੇਗੀ। ${user} ਦੇ ਮਿਟਾਉਣ ਤੱਕ ਉਹ ਉਹਨਾਂ ਕੋਲ ਰਹੇਗਾ। ਆਵਾਜ਼ ਸੇਵ ਨਹੀਂ ਹੋਵੇਗੀ।`,
     speaking: "ਬੋਲੋ, ਅਸੀਂ ਸੁਣ ਰਹੇ ਹਾਂ",
     done: "ਬੋਲ ਲਿਆ",
     sending: "ਭੇਜ ਰਹੇ ਹਾਂ…",
@@ -874,7 +933,7 @@ export const MESSAGE_PAGE: Record<CallLanguage, MessagePage> = {
     listening: "ବାର୍ତ୍ତା ଚାଲିଛି…",
     again: "ପୁଣି ଶୁଣନ୍ତୁ",
     answer: "କଥା କହି ଉତ୍ତର ଦିଅନ୍ତୁ",
-    answerAbout: (user) => `ଆପଣ ଯାହା କହିବେ, ଗୋଟିଏ AI ତାହା ଲେଖିବ, ଆଉ ତାହା ${user}ଙ୍କୁ ମିଳିବ। ସ୍ୱର ସେଭ୍ ହେବ ନାହିଁ।`,
+    answerAbout: (user) => `ଆପଣ ଯାହା କହିବେ, ଗୋଟିଏ AI ତାହା ଲେଖିବ, ଆଉ ତାହା ${user}ଙ୍କୁ ମିଳିବ। ${user} ଲିଭାଇବା ପର୍ଯ୍ୟନ୍ତ ତାହା ତାଙ୍କ ପାଖରେ ରହିବ। ସ୍ୱର ସେଭ୍ ହେବ ନାହିଁ।`,
     speaking: "କୁହନ୍ତୁ, ଆମେ ଶୁଣୁଛୁ",
     done: "କହିସାରିଲି",
     sending: "ପଠାଉଛୁ…",
@@ -899,67 +958,67 @@ type TextPage = {
 /** For someone who opens a text. The rest of that page is in `MESSAGE_PAGE`. */
 export const TEXT_PAGE: Record<CallLanguage, TextPage> = {
   hi: {
-    about: (user) => `एक AI आपका जवाब जाँचेगा, फिर वह ${user} को मिल जाएगा। आवाज़ सेव नहीं होगी।`,
+    about: (user) => `एक AI आपका जवाब जाँचेगा, फिर वह ${user} को मिल जाएगा। वह ${user} के मिटाने तक उनके पास रहेगा। आवाज़ सेव नहीं होगी।`,
     write: "आपका जवाब",
     send: "भेजें",
     invite: (name) => `नमस्ते ${name}! मैंने आपके लिए एक संदेश लिखा है। यह लिंक खोलकर पढ़िए और जवाब दीजिए। लिंक 7 दिन चलेगा।`,
   },
   en: {
-    about: (user) => `An AI checks your answer, then ${user} gets it. The sound isn’t kept.`,
+    about: (user) => `An AI checks your answer, then ${user} gets it. It stays with ${user} until they delete it. The sound isn’t kept.`,
     write: "Your answer",
     send: "Send",
     invite: (name) => `Hello ${name}! I wrote you a message. Open this link to read it and answer. The link works for 7 days.`,
   },
   bn: {
-    about: (user) => `একটা AI আপনার উত্তর দেখে নেবে, তারপর ${user} সেটা পাবেন। আওয়াজ রাখা হবে না।`,
+    about: (user) => `একটা AI আপনার উত্তর দেখে নেবে, তারপর ${user} সেটা পাবেন। ${user} না মোছা পর্যন্ত সেটা ওঁর কাছে থাকবে। আওয়াজ রাখা হবে না।`,
     write: "আপনার উত্তর",
     send: "পাঠান",
     invite: (name) => `নমস্কার ${name}! আপনাকে একটা মেসেজ লিখেছি। এই লিংকটা খুলে পড়ুন আর উত্তর দিন। লিংকটা 7 দিন চলবে।`,
   },
   ta: {
-    about: (user) => `உங்க பதிலை ஒரு AI சரிபார்க்கும், அப்புறம் அது ${user} கிட்ட போய்ச் சேரும். குரல் சேமிக்கப்படாது.`,
+    about: (user) => `உங்க பதிலை ஒரு AI சரிபார்க்கும், அப்புறம் அது ${user} கிட்ட போய்ச் சேரும். ${user} அழிக்கிற வரைக்கும் அது அவங்ககிட்ட இருக்கும். குரல் சேமிக்கப்படாது.`,
     write: "உங்க பதில்",
     send: "அனுப்புங்க",
     invite: (name) => `வணக்கம் ${name}! உங்களுக்கு ஒரு செய்தி எழுதியிருக்கேன். இந்த லிங்கைத் திறந்து படிச்சு, பதில் சொல்லுங்க. லிங்க் 7 நாள் வேலை செய்யும்.`,
   },
   te: {
-    about: (user) => `మీ జవాబుని ఒక AI చూస్తుంది, తర్వాత అది ${user} కి చేరుతుంది. మీ గొంతు సేవ్ అవ్వదు.`,
+    about: (user) => `మీ జవాబుని ఒక AI చూస్తుంది, తర్వాత అది ${user} కి చేరుతుంది. ${user} తీసేసే వరకు అది వాళ్ళ దగ్గర ఉంటుంది. మీ గొంతు సేవ్ అవ్వదు.`,
     write: "మీ జవాబు",
     send: "పంపండి",
     invite: (name) => `నమస్కారం ${name}! మీకు ఒక సందేశం రాశాను. ఈ లింక్ తెరిచి చదివి, జవాబివ్వండి. లింక్ 7 రోజులు పనిచేస్తుంది.`,
   },
   kn: {
-    about: (user) => `ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಒಂದು AI ಪರಿಶೀಲಿಸುತ್ತದೆ, ಆಮೇಲೆ ಅದು ${user} ಅವರಿಗೆ ತಲುಪುತ್ತದೆ. ಧ್ವನಿ ಉಳಿಸುವುದಿಲ್ಲ.`,
+    about: (user) => `ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಒಂದು AI ಪರಿಶೀಲಿಸುತ್ತದೆ, ಆಮೇಲೆ ಅದು ${user} ಅವರಿಗೆ ತಲುಪುತ್ತದೆ. ${user} ಅಳಿಸುವವರೆಗೂ ಅದು ಅವರ ಬಳಿ ಇರುತ್ತದೆ. ಧ್ವನಿ ಉಳಿಸುವುದಿಲ್ಲ.`,
     write: "ನಿಮ್ಮ ಉತ್ತರ",
     send: "ಕಳಿಸಿ",
     invite: (name) => `ನಮಸ್ಕಾರ ${name}! ನಿಮಗೆ ಒಂದು ಸಂದೇಶ ಬರೆದಿದ್ದೇನೆ. ಈ ಲಿಂಕ್ ತೆರೆದು ಓದಿ, ಉತ್ತರ ಕೊಡಿ. ಲಿಂಕ್ 7 ದಿನ ಕೆಲಸ ಮಾಡುತ್ತದೆ.`,
   },
   ml: {
-    about: (user) => `നിങ്ങളുടെ മറുപടി ഒരു AI പരിശോധിക്കും, പിന്നെ അത് ${user}-ന് കിട്ടും. ശബ്ദം സൂക്ഷിക്കില്ല.`,
+    about: (user) => `നിങ്ങളുടെ മറുപടി ഒരു AI പരിശോധിക്കും, പിന്നെ അത് ${user}-ന് കിട്ടും. ${user} മായ്ക്കുന്നതുവരെ അത് അവരുടെ പക്കൽ ഉണ്ടാകും. ശബ്ദം സൂക്ഷിക്കില്ല.`,
     write: "നിങ്ങളുടെ മറുപടി",
     send: "അയയ്ക്കൂ",
     invite: (name) => `നമസ്കാരം ${name}! ഞാൻ നിങ്ങൾക്ക് ഒരു സന്ദേശം എഴുതിയിട്ടുണ്ട്. ഈ ലിങ്ക് തുറന്ന് വായിച്ച് മറുപടി തരൂ. ലിങ്ക് 7 ദിവസം പ്രവർത്തിക്കും.`,
   },
   mr: {
-    about: (user) => `एक AI तुमचं उत्तर तपासेल, मग ते ${user} यांना मिळेल. आवाज सेव्ह होणार नाही.`,
+    about: (user) => `एक AI तुमचं उत्तर तपासेल, मग ते ${user} यांना मिळेल. ${user} पुसेपर्यंत ते त्यांच्याकडे राहील. आवाज सेव्ह होणार नाही.`,
     write: "तुमचं उत्तर",
     send: "पाठवा",
     invite: (name) => `नमस्कार ${name}! मी तुमच्यासाठी एक निरोप लिहिला आहे. ही लिंक उघडून वाचा आणि उत्तर द्या. लिंक 7 दिवस चालेल.`,
   },
   gu: {
-    about: (user) => `એક AI તમારો જવાબ તપાસશે, પછી એ ${user}ને મળશે. અવાજ સચવાશે નહીં.`,
+    about: (user) => `એક AI તમારો જવાબ તપાસશે, પછી એ ${user}ને મળશે. ${user} કાઢી ન નાખે ત્યાં સુધી એ એમની પાસે રહેશે. અવાજ સચવાશે નહીં.`,
     write: "તમારો જવાબ",
     send: "મોકલો",
     invite: (name) => `નમસ્તે ${name}! મેં તમારા માટે એક સંદેશો લખ્યો છે. આ લિંક ખોલીને વાંચો અને જવાબ આપો. લિંક 7 દિવસ ચાલશે.`,
   },
   pa: {
-    about: (user) => `ਇੱਕ AI ਤੁਹਾਡਾ ਜਵਾਬ ਜਾਂਚੇਗਾ, ਫਿਰ ਉਹ ${user} ਨੂੰ ਮਿਲ ਜਾਵੇਗਾ। ਆਵਾਜ਼ ਸੇਵ ਨਹੀਂ ਹੋਵੇਗੀ।`,
+    about: (user) => `ਇੱਕ AI ਤੁਹਾਡਾ ਜਵਾਬ ਜਾਂਚੇਗਾ, ਫਿਰ ਉਹ ${user} ਨੂੰ ਮਿਲ ਜਾਵੇਗਾ। ${user} ਦੇ ਮਿਟਾਉਣ ਤੱਕ ਉਹ ਉਹਨਾਂ ਕੋਲ ਰਹੇਗਾ। ਆਵਾਜ਼ ਸੇਵ ਨਹੀਂ ਹੋਵੇਗੀ।`,
     write: "ਤੁਹਾਡਾ ਜਵਾਬ",
     send: "ਭੇਜੋ",
     invite: (name) => `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${name}! ਮੈਂ ਤੁਹਾਡੇ ਲਈ ਇੱਕ ਸੁਨੇਹਾ ਲਿਖਿਆ ਹੈ। ਇਹ ਲਿੰਕ ਖੋਲ੍ਹ ਕੇ ਪੜ੍ਹੋ ਅਤੇ ਜਵਾਬ ਦਿਓ। ਲਿੰਕ 7 ਦਿਨ ਚੱਲੇਗਾ।`,
   },
   od: {
-    about: (user) => `ଗୋଟିଏ AI ଆପଣଙ୍କ ଉତ୍ତର ଯାଞ୍ଚ କରିବ, ତା'ପରେ ତାହା ${user}ଙ୍କୁ ମିଳିବ। ସ୍ୱର ସେଭ୍ ହେବ ନାହିଁ।`,
+    about: (user) => `ଗୋଟିଏ AI ଆପଣଙ୍କ ଉତ୍ତର ଯାଞ୍ଚ କରିବ, ତା'ପରେ ତାହା ${user}ଙ୍କୁ ମିଳିବ। ${user} ଲିଭାଇବା ପର୍ଯ୍ୟନ୍ତ ତାହା ତାଙ୍କ ପାଖରେ ରହିବ। ସ୍ୱର ସେଭ୍ ହେବ ନାହିଁ।`,
     write: "ଆପଣଙ୍କ ଉତ୍ତର",
     send: "ପଠାନ୍ତୁ",
     invite: (name) => `ନମସ୍କାର ${name}! ମୁଁ ଆପଣଙ୍କ ପାଇଁ ଗୋଟିଏ ବାର୍ତ୍ତା ଲେଖିଛି। ଏହି ଲିଙ୍କ ଖୋଲି ପଢ଼ନ୍ତୁ ଓ ଉତ୍ତର ଦିଅନ୍ତୁ। ଲିଙ୍କ 7 ଦିନ ଚାଲିବ।`,

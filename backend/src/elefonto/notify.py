@@ -58,6 +58,7 @@ class Kind(StrEnum):
     DIRECT = "direct"  # another account is ringing right now
     ASKED = "asked"  # they were busy and named a better time
     ANSWERED = "answered"  # they answered a message in the user's voice
+    WROTE = "wrote"  # another account wrote a text, which nobody but the two reads
     READY = "ready"  # they accepted an invitation, so the two can call each other
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
@@ -76,6 +77,7 @@ class Note:
     call_id: str = ""  # a later one about the same call replaces it
     replaces: str = ""  # a tag, if it takes the place of more than the ones about this call
     joinable: bool = True  # False when it wasn't said on a call, so there is no line to join
+    texts: bool = False  # of READY: the two can write to each other too
 
     def payload(self, language: str) -> bytes:
         """Everything a browser is told."""
@@ -86,7 +88,7 @@ class Note:
             "language": language,
             "open": self._page(),
             "tag": self._tag(),
-        }
+        } | ({"texts": True} if self.texts else {})
         return json.dumps(found, ensure_ascii=False).encode()
 
     def _tag(self) -> str:

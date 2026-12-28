@@ -44,7 +44,8 @@ export type Invitation = {
  */
 export async function makeInvitation(
   { person, phone }: Added,
-  sender: { adult: boolean; timezone: string },
+  /** `texts`: the page and the message speak of writing to each other too. */
+  sender: { adult: boolean; timezone: string; texts: boolean },
   send: (path: string, json: object) => Promise<{ code: string }>,
   site: string,
   language: Language,
@@ -53,7 +54,7 @@ export async function makeInvitation(
   const { code } = await send(`/api/people/${person.id}/connect`, sender);
   // After the # so that it never reaches a server log.
   const link = new URL(`/connect#${code}`, site).href;
-  const message = messageToConnect(language, person.name, android);
+  const message = messageToConnect(language, person.name, android, sender.texts);
   const digits = whatsAppDigits(phone, person.timezone);
   return { link, message, chat: digits && whatsAppLink(digits, `${message}\n${link}`) };
 }

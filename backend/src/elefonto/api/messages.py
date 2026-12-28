@@ -1,5 +1,5 @@
 """Messages for one person: in the user's own cloned voice (off unless OWN_VOICE_MESSAGES=1), and
-texts (off unless there is a chat, CHAT=1).
+texts (off unless there is a chat, CHAT=1). Both need WORDS_KEY, because their words are locked.
 
 The user types or says it, sees it in the other language, hears it, and only then can send it. The
 person opens a link, hears the AI and then the message as one clip, and answers by talking. No sound
@@ -23,7 +23,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request, 
 from pydantic import AfterValidator, BaseModel, Field
 
 from .. import faults, notify, store, switches, usage
-from ..core import decisions, incoming, limits, message, speaker
+from ..core import decisions, incoming, kept_words, limits, message, speaker
 from ..core.age import pace
 from ..core.chat import needs_help
 from ..core.flow import Event, State
@@ -33,6 +33,7 @@ from ..core.openings import pick_voice
 from ..core.prices import Feature as For
 from ..core.rules import Person, why_not_call, why_not_reach
 from ..sarvam import dictate, prism, translate, voice
+from ..stores import direct_texts
 from ..stores import messages as sent_ones
 from ..switches import Feature
 from . import chat
@@ -48,7 +49,7 @@ USED_UP = "link_used_up"  # the link, not somebody's day
 
 
 def is_on() -> bool:
-    return os.environ.get("OWN_VOICE_MESSAGES") == "1"
+    return os.environ.get("OWN_VOICE_MESSAGES") == "1" and kept_words.has_key()
 
 
 def only_if_on() -> None:
@@ -122,6 +123,7 @@ class Answered(BaseModel):
     person_id: int
     name: str
     urgent: bool
+    wrote: bool = False  # a text of their own, from their account, and no answer to a message
 
 
 class Code(BaseModel, extra="forbid"):
@@ -261,7 +263,7 @@ async def send(user: MyUser, person: MyPerson, wanted: ToSend) -> Link:
     if not message.was_heard(secret, found, wanted.approval, datetime.now(UTC)):
         raise HTTPException(409, "hear_again")
     code = secrets.token_urlsafe(32)
-    await sent_ones.add(found, fingerprint(code))
+    await sent_ones.add(user.id, found, fingerprint(code))
     return Link(code=code, language=found.language)
 
 
@@ -275,14 +277,14 @@ async def send_text(user: MyUser, person: MyPerson, typed: Written) -> Link:
     await allow(limits.Kind.TEXT, user)
     code = secrets.token_urlsafe(32)
     made = Message(person.id, typed.text, typed.text, person.language, voice_id=None)
-    await sent_ones.add(made, fingerprint(code))
+    await sent_ones.add(user.id, made, fingerprint(code))
     return Link(code=code, language=person.language)
 
 
 @router.get("/people/{person_id}/messages")
-async def read_sent(person: MyPerson) -> list[SentView]:
+async def read_sent(user: MyUser, person: MyPerson) -> list[SentView]:
     only_if_on()
-    return [SentView(**row) for row in await sent_ones.sent_to(person.id)]
+    return [SentView(**row) for row in await sent_ones.sent_to(user.id, person.id)]
 
 
 @router.delete("/people/{person_id}/messages/{message_id}", status_code=204)
@@ -291,9 +293,14 @@ async def take_back(person: MyPerson, message_id: UUID) -> None:
     await sent_ones.forget(person.id, message_id)
 
 
+@router.delete("/people/{person_id}/messages/{message_id}/answer", status_code=204)
+async def forget_answer(person: MyPerson, message_id: UUID) -> None:
+    await sent_ones.forget_answer(person.id, message_id)
+
+
 @router.get("/messages/answers")
 async def new_answers(user: MyUser) -> list[Answered]:
-    """For Today: who answered in the last two days."""
+    """For Today: who answered in the last two days, and whose texts the user hasn't seen."""
     if not is_on() and not chat.is_on():
         return []
     found: dict[int, Answered] = {}
@@ -303,6 +310,9 @@ async def new_answers(user: MyUser) -> list[Answered]:
             who["id"], Answered(person_id=who["id"], name=who["name"], urgent=False)
         )
         one.urgent = one.urgent or needs_help(row["urgent_at"], who["last_talked_at"])
+    for who in await direct_texts.unseen_from(user.id) if chat.is_on() else ():
+        wrote = Answered(person_id=who["id"], name=who["name"], urgent=False, wrote=True)
+        found.setdefault(who["id"], wrote)
     return list(found.values())
 
 
@@ -316,6 +326,7 @@ async def of_link(code: str) -> sent_ones.Sent:
     if (
         found is None
         or found.user.expired
+        or found.voice_is_gone
         or datetime.now(UTC) - found.created_at > message.LINK_LASTS
     ):
         raise HTTPException(404, "This link has expired")
@@ -341,7 +352,7 @@ async def open_it(sent: Code) -> Waiting:
     found = await waiting(sent.code)
     language, is_text = found.message.language, found.message.is_text
     if is_text:
-        can_open = await sent_ones.take_open(found)
+        can_open = bool(found.message.wrote) and await sent_ones.take_open(found)
     else:
         can_open = found.opens < found.message.opens
     return Waiting(
