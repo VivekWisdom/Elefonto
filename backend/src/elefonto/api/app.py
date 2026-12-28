@@ -35,7 +35,7 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 from starlette.background import BackgroundTask
 
-from .. import faults, notify, phone_line, push, sign_in, store
+from .. import faults, notify, phone_line, push, sign_in, store, switches
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
@@ -76,15 +76,18 @@ from ..sarvam import dictate, translate, voice
 from ..sarvam import letter as reader
 from ..sarvam import month as chooser
 from ..stores import accounts as linked
+from ..stores import admin as changes_made
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
 from ..stores import messages as own_messages
 from ..stores import trust as stops
 from ..stores import words as kept_chats
+from ..switches import Feature
 from . import access as phone_access
 from . import (
     accounts,
+    admin,
     answers,
     asks,
     circles,
@@ -95,6 +98,7 @@ from . import (
     phone,
     ring_out,
     trust,
+    who,
 )
 from . import chat as chats
 from . import feedback as thoughts
@@ -124,9 +128,22 @@ app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
-app.include_router(telling.router)
+app.include_router(admin.router)
+
+
+def only_if_told(_user: who.MyUser) -> None:
+    """The elephant's card asks for its own setting, and here for the switch of the admin page. The
+    user comes first, because the switches are read beside them."""
+    if not switches.allows(Feature.TELL):
+        raise HTTPException(404, "Off")
+
+
+app.include_router(telling.router, dependencies=[Depends(only_if_told)])
+# Not this one: it only goes on with what began on the card, and one of its answers may be a danger.
 app.include_router(answers.router)
 
+# What is there of these stays, so the screens go on showing it.
+CAN_PAUSE = (Feature.OWN_VOICE, Feature.CHAT, Feature.WORDS)
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
 REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
@@ -468,6 +485,7 @@ class Me(BaseModel):
     can_tell: bool  # tell the elephant on Today what to do
     tell_speaks: bool  # and he answers aloud
     can_chat: bool  # one chat for each person, on their page
+    paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -529,7 +547,7 @@ Key = Annotated[str, Depends(user_key)]
 
 
 async def my_user(key: Key) -> store.User:
-    user = await store.find_user(key)
+    user, _ = await asyncio.gather(store.find_user(key), switches.fresh())
     if user is None and key == OWNER:
         return await store.new_user(OWNER)
     if user is None:
@@ -1442,12 +1460,23 @@ async def sarvam_unreachable(_request: Request, _error: httpx.HTTPError) -> JSON
 
 
 async def has_line(user: store.User) -> bool:
+    """Also while the shared number is switched off: what came in on it before stays on Today, and
+    the numbers that they saved can be seen, changed and removed."""
     every = phone_line.every_line()
     if any(line.user_id == user.id and not line.shared for line in every):
         return True
     if not any(line.shared for line in every):
         return False
     return phone_line.is_named(user) and (await lines.switches(user.id)).line_on
+
+
+def paused_for(user: store.User) -> list[Feature]:
+    """The shared number only for whoever has no line of their own."""
+    paused = [each for each in CAN_PAUSE if not switches.allows(each)]
+    own = any(line.user_id == user.id for line in phone_line.every_line() if not line.shared)
+    if not own and not switches.allows(Feature.SHARED_LINE):
+        paused.append(Feature.SHARED_LINE)
+    return paused
 
 
 def the_lines() -> tuple[phone_line.Settings, ...]:
@@ -1513,16 +1542,22 @@ async def nobody_is_there(_request: Request, _error: NobodysLine) -> JSONRespons
     """The agent goes on without us, and tells someone who needs help to call 112. It doesn't wait
     until the owner of the app is told."""
     logger.error(
-        "the account in LINE_USER_ID doesn't exist, so nobody hears of calls to its number"
+        "the account of a phone line (LINE_USER_ID, or linked on /admin) is gone, so nobody hears "
+        "of calls to its number"
     )
     telling = BackgroundTask(faults.note, faults.Fault.LINE)
     return JSONResponse({"detail": "There is no phone line"}, 404, background=telling)
 
 
-async def owner_of(line: phone_line.Settings) -> store.User:
-    if user := await store.find_user_by_id(line.user_id):
-        return user
-    raise NobodysLine
+async def at_home(
+    phone: str, line: phone_line.Settings, *, waiting: bool = True
+) -> tuple[store.User, Person | None]:
+    """Whose line it is, and who rings. In doubt it fails (503). Then the agent goes by its own
+    settings: it only takes a message, and says 112 again to someone who needs help."""
+    user, person = await phone_line.reach(phone, line, waiting=waiting)
+    if user is None:
+        raise NobodysLine
+    return user, person
 
 
 @app.post("/api/line/start", response_model_exclude_none=True)
@@ -1545,12 +1580,11 @@ async def someone_is_ringing(
     if line.shared:
         found = await phone_line.answer_shared(ringing.phone, line)
     else:
-        who = phone_line.who_rang(ringing.phone, line)
-        user, person = await asyncio.gather(owner_of(line), who)
+        user, person = await at_home(ringing.phone, line)
         found = await phone_line.answer(user, person, line)
         if found.mode is incoming.Mode.CLOSED:
             tasks.add_task(phone_line.turned_away, user)
-    if line.alerts and found.reached:
+    if line.alerts and switches.allows(Feature.ALERTS) and found.reached:
         tasks.add_task(phone_line.on_the_phone, found.reached, line.via)
     caller = Caller(mode=found.mode, user_name=found.user_name)
     if found.says:
@@ -1560,14 +1594,14 @@ async def someone_is_ringing(
     return caller
 
 
-@app.post("/api/line/done", status_code=204)
+@app.post("/api/line/done", status_code=204, response_model=None)
 async def call_is_over(
     request: Request,
     every: Lines,
     tasks: BackgroundTasks,
     sarvam_signature: Annotated[str, Header()] = "",
     sarvam_timestamp: Annotated[str, Header()] = "",
-) -> None:
+) -> JSONResponse | None:
     """Sarvam sends the finished call. It is read once, and never logged or kept."""
     body, now = await body_of(request), datetime.now(UTC)
     line = phone_line.whose(
@@ -1588,7 +1622,12 @@ async def call_is_over(
         return await ring_out.they_spoke(ring, sent.interaction_id, turns_of(sent), tasks)
     at = sent.start_datetime
     at = at.replace(tzinfo=UTC) if at and not at.tzinfo else at
-    rest = await what_is_left(sent, at or now, line)
+    try:
+        rest = await what_is_left(sent, at, now, line)
+    except phone_line.WhoseLine:
+        # Nothing is saved, so that Sarvam can send it again. It is only counted.
+        lost = BackgroundTask(faults.note, faults.Fault.SAVE)
+        return JSONResponse({"detail": "The database didn't answer"}, 503, background=lost)
     if line.alerts:
         ended = partial(phone_line.hung_up, sent.user_phone_number, at, line, tell=rest is None)
         if rest:
@@ -1608,7 +1647,7 @@ def turns_of(sent: FinishedCall) -> list[tuple[bool, str]]:
 
 
 async def what_is_left(
-    sent: FinishedCall, at: datetime, line: phone_line.Settings
+    sent: FinishedCall, at: datetime | None, now: datetime, line: phone_line.Settings
 ) -> Callable[[], Awaitable[None]] | None:
     """What there is to check and write down. The call is saved by then."""
     turns = turns_of(sent)
@@ -1617,7 +1656,7 @@ async def what_is_left(
     call = incoming.Finished(
         id=incoming.id_for(sent.interaction_id, line.via),
         phone=sent.user_phone_number,
-        at=at,
+        at=at or now,
         turns=turns,
     )
     told = sent.final_agent_variables or {}
@@ -1625,7 +1664,11 @@ async def what_is_left(
         return await phone_line.take_shared(call, line, told)
     if line.closes and told.get("mode") == incoming.Mode.CLOSED:
         return None  # they heard that no message is taken
-    user, person = await asyncio.gather(owner_of(line), phone_line.who_rang(call.phone, line))
+    user, person = await at_home(call.phone, line, waiting=False)
+    began = at or now - timedelta(seconds=notify.CALL_SECONDS)  # at the earliest
+    others = await phone_line.meant_for_others(user, line, began, told)
+    if others is not None:
+        return await phone_line.after_a_link(call, line, others)
     if person:
         is_new = await store.they_rang(call.id, person.id, call.at)
     else:
@@ -1720,7 +1763,7 @@ def how_reported(user: store.User) -> str:
 
 
 @app.get("/api/me")
-async def me(user: MyUser) -> Me:
+async def me(user: MyUser, key: Key) -> Me:
     recorded = {saved.style for saved in user.voices}
     styles = [
         StyleView(
@@ -1747,12 +1790,13 @@ async def me(user: MyUser) -> Me:
         has_line=await has_line(user),
         can_translate=interpreter.ON,
         can_ring_phones=bool(push.services()),
-        sees_numbers=user.is_owner,
+        sees_numbers=phone_access.may_enter(user, key),
         can_send_messages=messages.is_on(),
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
-        can_tell=telling.is_on(),
-        tell_speaks=telling.speaks(),
+        can_tell=telling.is_on() and switches.allows(Feature.TELL),
+        tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
+        paused=paused_for(user),
         notify_key=notify.public_key(),
     )
 
@@ -2115,6 +2159,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         own_messages.forget_old,
         circles.tidy_up,
         stops.forget_old_faults,
+        changes_made.forget_old_changes,
     ):
         await by_itself(step)
     if lost := await by_itself(stops.give_up_on_lost_recaps):

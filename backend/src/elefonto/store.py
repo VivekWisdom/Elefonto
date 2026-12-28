@@ -2,7 +2,7 @@
 
 import hmac
 import os
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID, uuid4
@@ -30,6 +30,10 @@ OTHERS_KEPT = timedelta(days=30)  # calls from people who aren't on the user's l
 
 class StoreError(Exception):
     """The database didn't answer, or refused. Callers must not carry on as if it had."""
+
+
+class Missing(StoreError):
+    """It doesn't know this table or function: the code is online before its migration."""
 
 
 @dataclass(frozen=True)
@@ -120,6 +124,16 @@ def _past_call(row: dict) -> PastCall:
     )
 
 
+async def twice[T](read: Callable[[], Awaitable[T]]) -> T:
+    """Once more if it failed. Not if the table isn't there: that is an answer."""
+    try:
+        return await read()
+    except Missing:
+        raise
+    except StoreError:
+        return await read()
+
+
 async def _send(method: str, table: str, *, prefer: str = "", **request) -> list[dict]:
     headers = {
         "apikey": os.environ["SUPABASE_SECRET_KEY"],
@@ -133,7 +147,8 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
             return response.json()
     except httpx.HTTPStatusError as error:
         # The code only: the body can repeat what we sent.
-        raise StoreError(f"{method} {table}: HTTP {error.response.status_code}") from None
+        code = error.response.status_code
+        raise (Missing if code == 404 else StoreError)(f"{method} {table}: HTTP {code}") from None
     except httpx.HTTPError as error:
         raise StoreError(f"{method} {table}: {type(error).__name__}") from None
 

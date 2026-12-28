@@ -1,5 +1,6 @@
 import { Elephant } from "@/components/logo/elephant";
 import { still } from "@/lib/logo-motion";
+import { pauseOffScreen } from "@/lib/on-screen";
 import { usePage } from "./in-language";
 
 /** A drawn phone that rings while its owner is busy. Nothing on it can be pressed. */
@@ -22,7 +23,7 @@ function Phone() {
         <b className="mt-3 font-display text-3xl leading-tight font-semibold">{t.mammi}</b>
         <span className="mt-auto flex w-full justify-between">
           <span className="relative flex size-16 items-center justify-center">
-            <span className="press absolute inset-0 rounded-full border-4 border-white" />
+            <span ref={pauseOffScreen} className="press absolute inset-0 rounded-full border-4 border-white" />
             <span className="flex size-14 items-center justify-center rounded-full bg-danger">
               <Handset className="rotate-[135deg]" />
             </span>

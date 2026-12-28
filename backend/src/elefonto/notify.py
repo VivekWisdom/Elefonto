@@ -23,10 +23,11 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from . import rings, store
+from . import push, rings, store
 from .config import app_name, app_site
 from .core.rules import Person
 from .logs import quiet_http
+from .stores import own_phones
 
 logger = logging.getLogger("elefonto.notify")
 quiet_http()
@@ -236,6 +237,14 @@ async def send(user: store.User, note: Note, *, only: str | None = None) -> list
     async with httpx.AsyncClient(timeout=ANSWERS_WITHIN, follow_redirects=False) as http:
         sending = (_send(http, each, body, note.waits) for each in wanted)
         return list(await asyncio.gather(*sending))
+
+
+async def can_reach(user_id: int) -> bool:
+    """Whether an alert has anywhere to go: a browser with notifications, or a phone with the app."""
+    browsers, phones = await asyncio.gather(
+        store.browsers_of(user_id), own_phones.phones_of(user_id)
+    )
+    return bool((public_key() and browsers) or (push.services() and phones))
 
 
 async def tell(user: store.User, note: Note, *, only: str | None = None) -> bool:

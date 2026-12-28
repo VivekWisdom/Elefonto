@@ -14,13 +14,14 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import notify, phone_line, store
+from .. import notify, phone_line, store, switches
 from ..core import availability, incoming, limits
 from ..core.language import Language, in_language
 from ..core.ring_out import NoRing, day_of, opening, why_not_ring
 from ..core.rules import Person, Refusal
 from ..sarvam import ring_out
 from ..stores import ring_out as rings
+from ..switches import Feature
 from .help import MyUser
 
 logger = logging.getLogger("elefonto.ring_out")
@@ -75,6 +76,7 @@ def may_use(user: store.User) -> tuple[ring_out.Settings, phone_line.Settings] |
     for a space that ends by itself."""
     using, line = ring_out.settings(), phone_line.settings()
     allowed = phone_line.is_named(user) and user.expires_at is None
+    allowed = allowed and switches.allows(Feature.RING_OUT)
     return (using, line) if using and line and allowed else None
 
 

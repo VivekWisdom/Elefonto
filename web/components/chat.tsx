@@ -11,7 +11,7 @@ import { Chevron } from "./chevron";
 import { LoadFailed } from "./load-failed";
 import { type Recap, RecapBody } from "./recap-body";
 import { RemoveMessage } from "./remove-message";
-import { useWords } from "./screens";
+import { useMe, useWords } from "./screens";
 import { maySend, VoiceMessage } from "./voice-message";
 import { WriteText } from "./write-text";
 
@@ -67,6 +67,7 @@ export function ChatBelow({ on, ...props }: Props & { on?: boolean }) {
 function Chat({ person, version, onRemoved, children }: Props) {
   const words = useWords();
   const t = words.chat;
+  const paused = useMe()?.paused?.includes("chat");
   const path = `/api/people/${person.id}/chat?timezone=${encodeURIComponent(ownZone())}`;
   const { data, failed, reload } = useLoad<ChatPart>(path);
   /** What was asked for before the newest part, and whether there is still more. */
@@ -162,7 +163,7 @@ function Chat({ person, version, onRemoved, children }: Props) {
             </ol>
           </div>
         )}
-        {maySend(person) && <WriteText person={person} onSent={readAgain} />}
+        {maySend(person) && !paused && <WriteText person={person} onSent={readAgain} />}
         <VoiceMessage person={person} inChat onSent={readAgain} />
       </section>
     </>

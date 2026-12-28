@@ -9,10 +9,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from .. import store
+from .. import store, switches
 from ..core import interpreter, kept_words
 from ..core.kept_words import Chat, Keep, Locked, Unreadable
 from ..core.rules import Person
+from ..switches import Feature
 
 PAGE = 200
 
@@ -50,8 +51,12 @@ async def setting(user_id: int) -> Setting:
 
 
 async def does(user: store.User) -> bool:
-    """Whether this user keeps the words of chats at all."""
+    """Whether this user keeps the words of chats at all. Not while that is switched off for everyone:
+    then nothing is written down, and nobody may be told that it is."""
     if not kept_words.is_on() or not user.auth_user_id:
+        return False
+    await switches.fresh()
+    if not switches.allows(Feature.WORDS):
         return False
     return (await setting(user.id)).keep_words is not None
 
@@ -98,7 +103,11 @@ async def may_write(call: store.Call, person: Person) -> Keep | None:
 
 async def wanted(call: store.Call) -> Keep | None:
     """How long the words of this call may be kept. None: not at all."""
-    mine, them = await asyncio.gather(setting(call.user.id), theirs(call.person.id))
+    allowed, mine, them = await asyncio.gather(
+        switches.surely_allows(Feature.WORDS), setting(call.user.id), theirs(call.person.id)
+    )
+    if not allowed:
+        return None
     if not (mine.keep_words and mine.keep_words_since and them) or them.words_refused_at:
         return None
     if not them.is_adult:

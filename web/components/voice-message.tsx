@@ -58,8 +58,9 @@ export function VoiceMessage({ person, inChat, onSent }: Props) {
   const { data: me } = useLoad<Me>("/api/me");
   if (!me?.can_send_messages) return null;
   const hasVoice = me.styles.some((style) => style.recorded);
-  if (!inChat) return <Section person={person} hasVoice={hasVoice} />;
-  if (!maySend(person)) return null;
+  const canMake = maySend(person) && !me.paused?.includes("own_voice");
+  if (!inChat) return <Section person={person} hasVoice={hasVoice} canMake={canMake} />;
+  if (!canMake) return null;
   return (
     <Fold title={words.family.sayTitle}>
       <Make person={person} hasVoice={hasVoice} onSent={onSent} />
@@ -80,17 +81,17 @@ function Make({ person, hasVoice, onSent }: Props & { hasVoice: boolean }) {
   );
 }
 
-function Section({ person, hasVoice }: Props & { hasVoice: boolean }) {
+function Section({ person, hasVoice, canMake }: Props & { hasVoice: boolean; canMake: boolean }) {
   const words = useWords();
   const t = words.family;
   const path = `/api/people/${person.id}/messages`;
   const { data: sent, reload } = useLoad<Sent[]>(path);
   // Nothing more goes to someone who can't be called. What they answered stays.
-  if (!maySend(person) && !sent?.length) return null;
+  if (!canMake && !sent?.length) return null;
   return (
     // Open by itself once they answered: an answer may ask for help.
     <Fold title={t.sayTitle} open={sent?.some((one) => one.answer || one.urgent)}>
-      {maySend(person) && <Make person={person} hasVoice={hasVoice} onSent={reload} />}
+      {canMake && <Make person={person} hasVoice={hasVoice} onSent={reload} />}
       {sent && sent.length > 0 && <SentOnes sent={sent} path={path} onChange={reload} />}
     </Fold>
   );

@@ -9,21 +9,23 @@ import logging
 import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import partial
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from . import faults, notify, rings, store
+from . import faults, notify, rings, store, switches
 from .core import decisions, incoming, limits
 from .core.flow import Event, Outcome, State
 from .core.incoming import Finished, Via
 from .core.rules import Person
 from .sarvam import prism, recap, voice
+from .stores import admin, live
 from .stores import help as alerts
 from .stores import line as lines
-from .stores import live
+from .stores.admin import Home
 from .stores.line import Reached
+from .switches import Feature
 
 logger = logging.getLogger("elefonto.phone")
 
@@ -37,7 +39,7 @@ NOBODY = 0  # no user has this ID
 
 @dataclass(frozen=True)
 class Settings:
-    user_id: int  # whose line it is
+    user_id: int  # whose line it is, as far as we know without asking: see `reach`
     hook_secret: str  # the agent shows it when it asks who is calling
     webhook_secret: str  # Sarvam signs finished calls with it
     phone_secret: str  # turns numbers into keys
@@ -51,33 +53,62 @@ class Settings:
     joins: bool = False
     number: str | None = None  # what Settings shows to those it is meant for
     via: Via = Via.FIRST
+    on_server: int = NOBODY  # `LINE_USER_ID`, whatever the line was linked to since
+
+    def puts_through(self, user_id: int) -> bool:
+        """Whether Join is there for this account. The phone that it rings is set at Sarvam and
+        belongs to the account on the server, so it can't follow the line to another one."""
+        return self.joins and user_id == self.on_server
 
 
-def _secret(name: str) -> str:
-    """Whoever copies one easily takes a space or a line break along, which no request has."""
-    return (os.environ.get(name) or "").strip()
+FIRST_NEEDS = ("LINE_USER_ID", "LINE_HOOK_SECRET", "LINE_WEBHOOK_SECRET", "PHONE_KEY_SECRET")
+SECOND_NEEDS = ("SHARED_LINE_HOOK_SECRET", "SHARED_LINE_WEBHOOK_SECRET", "SHARED_LINE_NUMBER")
+# The key for numbers stays exactly as it is set, also with a space. Any change to it would forget
+# every number that was saved.
+AS_IT_IS = ("LINE_USER_ID", "PHONE_KEY_SECRET")
+
+
+def _value(name: str) -> str:
+    """Whoever copies a secret easily takes a space or a line break along, which no request has."""
+    value = os.environ.get(name) or ""
+    return value if name in AS_IT_IS else value.strip()
+
+
+def missing(via: Via) -> list[str]:
+    """The settings that keep this number off: not there, too short, or a secret used twice. Only
+    their names."""
+    if via is Via.FIRST:
+        user, *secrets = FIRST_NEEDS
+        wrong = [] if _value(user).isdecimal() else [user]
+        return wrong + [name for name in secrets if len(_value(name)) < SECRET_LENGTH]
+    *secrets, number = SECOND_NEEDS
+    # A request shows only its secret, so with the same one nobody could tell which number it is
+    # about.
+    firsts = {_value(name).strip() for name in FIRST_NEEDS}
+    wrong = [n for n in secrets if len(_value(n)) < SECRET_LENGTH or _value(n) in firsts]
+    if not _value(number):
+        wrong.append(number)
+    return wrong if os.environ.get("SHARED_LINE_ON") == "1" else [*wrong, "SHARED_LINE_ON"]
 
 
 def settings() -> Settings | None:
     """The first number: the owner's own. Nothing works without it, because it brings the key that
     turns numbers into keys, and there must be only one."""
-    # The key for numbers stays exactly as it is set, also with a space. Any change to it would forget
-    # every number that was saved.
-    user, key = (os.environ.get(name) or "" for name in ("LINE_USER_ID", "PHONE_KEY_SECRET"))
-    secrets = _secret("LINE_HOOK_SECRET"), _secret("LINE_WEBHOOK_SECRET"), key
-    if not user.isdecimal() or any(len(secret) < SECRET_LENGTH for secret in secrets):
+    if missing(Via.FIRST):
         return None
-    switches = ("LINE_CLOSES", "LINE_SHARED", "LINE_ALERTS", "LINE_JOINS")
-    closes, shared, alerts, joins = (os.environ.get(name) == "1" for name in switches)
+    user, *secrets = (_value(name) for name in FIRST_NEEDS)
+    may = ("LINE_CLOSES", "LINE_SHARED", "LINE_ALERTS", "LINE_JOINS")
+    closes, shared, alerts, joins = (os.environ.get(name) == "1" for name in may)
     shared = closes and shared
     return Settings(
-        int(user),
+        switches.account_of(Via.FIRST, int(user)),
         *secrets,
         closes=closes,
         shared=shared,
         alerts=alerts,
         joins=joins and not shared,
         number=os.environ.get("LINE_NUMBER") or None,
+        on_server=int(user),
     )
 
 
@@ -91,15 +122,10 @@ def every_line() -> tuple[Settings, ...]:
 
 
 def _beside(first: Settings) -> Settings | None:
-    """The second number. Off unless all of it is set, and nothing it has is the first one's: a
-    request shows only its secret, so with the same one nobody could tell which number it is about."""
-    hook, webhook = _secret("SHARED_LINE_HOOK_SECRET"), _secret("SHARED_LINE_WEBHOOK_SECRET")
-    number = (os.environ.get("SHARED_LINE_NUMBER") or "").strip()
-    if os.environ.get("SHARED_LINE_ON") != "1" or first.shared or not number:
+    """The second number. Off unless all of it is set, and nothing it has is the first one's."""
+    if first.shared or missing(Via.SECOND):
         return None
-    theirs = {first.hook_secret, first.webhook_secret, first.phone_secret.strip()}
-    if min(len(hook), len(webhook)) < SECRET_LENGTH or theirs & {hook, webhook}:
-        return None
+    hook, webhook, number = (_value(name) for name in SECOND_NEEDS)
     return Settings(
         NOBODY,
         hook,
@@ -137,6 +163,105 @@ async def who_rang(phone: str, line: Settings) -> Person | None:
     return await store.find_by_phone(line.user_id, key) if key else None
 
 
+class WhoseLine(store.StoreError):
+    """The database has the link of a line, but it can't be read, and this server never knew it."""
+
+
+async def reach(
+    phone: str, line: Settings, *, waiting: bool = True
+) -> tuple[store.User | None, Person | None]:
+    """Whose this line is, and who rings. No user: that account is gone.
+
+    A server that has just woken up doesn't know yet what the line is linked to, and the agent waits
+    5 seconds. So everything is asked at once, also for the account in the server's settings, and
+    that answer counts only if the line was never linked, or if that is what this server knew last.
+    When it never knew, it fails: nothing about a call may go to an account that is only likely. Once
+    the link has answered, nobody waits for the rest.
+
+    `waiting` is False once the call is over: then there is time for a slow database."""
+    otherwise = asyncio.gather(store.find_user_by_id(line.user_id), who_rang(phone, line))
+    try:
+        home = await switches.home_of(line.via, _key(phone, line), waiting=waiting)
+        if isinstance(home, Home):
+            return home.user, home.person
+        if not switches.known():
+            raise WhoseLine("nobody knows whose line this is")
+        user, person = await otherwise
+        return user, person
+    finally:
+        otherwise.cancel()
+        await asyncio.gather(otherwise, return_exceptions=True)
+
+
+# --- a line that was linked while someone was on it
+
+
+async def _still_there(user_ids: Sequence[int]) -> list[store.User]:
+    found = await asyncio.gather(*(store.find_user_by_id(each) for each in user_ids))
+    return [each for each in found if each]
+
+
+async def meant_for_others(
+    user: store.User, line: Settings, began: datetime, told: Mapping[str, object]
+) -> list[store.User] | None:
+    """None: this call is for the account that has the line now. Otherwise whom it may have been for,
+    and then nothing of it may be saved for this one.
+
+    When the line was linked decides. A call that began later is for this account, unless the caller
+    heard the name of an earlier one: the agent says its own when we don't answer, or a server knew
+    an older link. Any other name loses nothing: a neutral one, or theirs before they changed it. A
+    call that seems to have begun before is for this account only if the caller heard its name, and
+    no earlier one has the same."""
+    linked = switches.linked_at(line.via)
+    if linked is None:
+        return None  # never linked on the page, so it had no other account
+    name = str(told.get("user_name") or "").strip()
+    is_theirs, later = incoming.same_name(user.name, name), linked <= began
+    if later and (not name or is_theirs):
+        return None
+    since = None if later else began - live.LASTS
+    had_it = await store.twice(partial(admin.had_line, line.via, since, began))
+    # And the account on the server, whose name the agent may still have.
+    ids = [each for each in dict.fromkeys([*had_it, line.on_server]) if each != user.id]
+    others = await _still_there(ids)
+    fitting = [each for each in others if incoming.same_name(each.name, name)]
+    if later or is_theirs:
+        return fitting or None
+    # With a name that is nobody's, a stop or an emergency counts for each of them.
+    return fitting or others
+
+
+async def just_had_it(line: Settings, user: store.User) -> list[store.User]:
+    """During a call. Whose line it was until a moment ago: the call may have begun before. Nearly
+    always nobody, without asking.
+
+    Nobody waits for this, and it may be about a call for help. So it asks twice, and if that fails
+    too, it is taken to be the account on the server. An alert needs no more than its ID."""
+    linked, since = switches.linked_at(line.via), datetime.now(UTC) - live.LASTS
+    if line.shared or linked is None or linked < since:
+        return []
+    try:
+        ids = await store.twice(partial(admin.had_line, line.via, since, datetime.now(UTC)))
+    except store.StoreError as error:
+        logger.warning("who had a line before wasn't found (%s)", type(error).__name__)
+        ids = [line.on_server]
+    try:
+        return await store.twice(partial(_still_there, [each for each in ids if each != user.id]))
+    except store.StoreError as error:
+        logger.warning("an earlier account of a line wasn't found (%s)", type(error).__name__)
+        ids = dict.fromkeys([*ids, line.on_server])
+        return [store.User(each, "") for each in ids if each != user.id]
+
+
+async def for_each(users: Sequence[store.User], phone: str, line: Settings) -> list[Reached]:
+    """Who rings, on the list of each of them."""
+    key = _key(phone, line)
+    if key is None:
+        return [Reached(user, None) for user in users]
+    people = await asyncio.gather(*(store.find_by_phone(user.id, key) for user in users))
+    return [Reached(user, who) for user, who in zip(users, people, strict=True)]
+
+
 # --- before the agent speaks
 
 
@@ -152,7 +277,8 @@ class Answer:
 
 
 async def on_lists(phone: str, line: Settings) -> list[Reached]:
-    """The shared number: everyone who has this caller on their list and switched it on."""
+    """The shared number: everyone who has this caller on their list and switched it on. Also while
+    the owner has switched the number off: a stop and an emergency still count."""
     key = _key(phone, line)
     return await lines.on_lists(key) if key else []
 
@@ -162,14 +288,20 @@ async def answer(user: store.User, person: Person | None, line: Settings) -> Ans
     reached = Reached(user, person) if person else None
     if not line.closes:
         return Answer(incoming.mode_for(person), user.name, reached=reached)
-    if person is None and (await lines.switches(user.id)).only_my_people:
+    if person is None and await only_my_people(user):
         return Answer(incoming.Mode.CLOSED, user.name, incoming.SAVED_ONLY)
     return Answer(incoming.mode_for(person), user.name, incoming.ONE, (user.name,), reached)
 
 
+async def only_my_people(user: store.User) -> bool:
+    return (await lines.switches(user.id)).only_my_people
+
+
 async def answer_shared(phone: str, line: Settings) -> Answer:
     """On the shared number. Someone on no list is told so, and nothing is kept."""
-    found = await on_lists(phone, line)
+    found, _ = await asyncio.gather(on_lists(phone, line), switches.fresh())
+    if not switches.allows(Feature.SHARED_LINE):
+        return Answer(incoming.Mode.CLOSED, "", incoming.OFF)
     if not found:
         return Answer(incoming.Mode.CLOSED, "", incoming.ON_NO_LIST)
     names = [each.user.name for each in found]
@@ -226,10 +358,11 @@ async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool
         if line.shared:
             found = await on_lists(phone, line)
         else:
-            who, user = await asyncio.gather(
-                who_rang(phone, line), store.find_user_by_id(line.user_id)
-            )
+            user, who = await reach(phone, line, waiting=False)
             found = [Reached(user, who)] if who and user else []
+            if user:
+                before = await for_each(await just_had_it(line, user), phone, line)
+                found += [each for each in before if each.person]
         if not found:
             return
         ended = await live.end([each.person.id for each in found], at, line.via)
@@ -300,18 +433,33 @@ async def alert(call_id: UUID, user: store.User, person: Person | None, ending: 
     await _send_alert(call_id, user, person)
 
 
-def alert_id(call_id: UUID, user: store.User, line: Settings) -> UUID:
-    """One call to the shared number can alert several users, each once."""
-    each = uuid5(call_id, str(user.id)) if line.shared else call_id
+def alert_id(call_id: UUID, user: store.User, line: Settings, *, before: bool = False) -> UUID:
+    """One call to the shared number can alert several users, each once. So can one to a line that was
+    just linked: `before` is for whoever had it until then."""
+    each = uuid5(call_id, str(user.id)) if line.shared or before else call_id
     return incoming.marked(each, line.via)
 
 
-async def alert_each(call_id: UUID, ending: str, found: Sequence[Reached], line: Settings) -> None:
-    """During a call to the shared number. Everyone it may be for is told: a false alarm costs less
-    than a miss."""
+async def alert_each(
+    call_id: UUID, ending: str, found: Sequence[Reached], line: Settings, *, before: bool = False
+) -> None:
+    """During a call to the shared number, or to a line that was just linked. Everyone it may be for
+    is told: a false alarm costs less than a miss."""
+    ids = [alert_id(call_id, each.user, line, before=before) for each in found]
     await asyncio.gather(
-        *(alert(alert_id(call_id, e.user, line), e.user, e.person, ending) for e in found)
+        *(alert(id_, e.user, e.person, ending) for id_, e in zip(ids, found, strict=True))
     )
+
+
+async def alert_who_had_it(call_id: UUID, phone: str, line: Settings, user: store.User) -> None:
+    """The line was linked to `user` a moment ago, and this call may have begun before that."""
+    before = await just_had_it(line, user)
+    try:
+        found = await for_each(before, phone, line)
+    except store.StoreError as error:
+        logger.warning("who needs help couldn't be looked up (%s)", type(error).__name__)
+        found = [Reached(each, None) for each in before]
+    await alert_each(call_id, incoming.ending(phone), found, line, before=True)
 
 
 async def _send_alert(call_id: UUID, user: store.User, person: Person | None) -> None:
@@ -352,7 +500,9 @@ async def take_shared(
     return partial(take, call, user, person, alert_id(call.id, user, line))
 
 
-async def only_safety(call: Finished, found: Sequence[Reached], line: Settings) -> None:
+async def only_safety(
+    call: Finished, found: Sequence[Reached], line: Settings, *, before: bool = False
+) -> None:
     """Nobody can be sure whom the call was for, so nobody gets a message. A stop and an emergency
     still count, for everyone it may have been for."""
     said = " ".join(text for by_caller, text in call.turns if by_caller)
@@ -361,13 +511,29 @@ async def only_safety(call: Finished, found: Sequence[Reached], line: Settings) 
     try:
         events = await _said(voice.client(), talk)
         for each in found:
-            if Event.STOP in events:
-                await store.may_have_stopped(each.person.id, call.at)
             if Event.EMERGENCY in events:
-                alert = alert_id(call.id, each.user, line)
+                alert = alert_id(call.id, each.user, line, before=before)
                 await _alert_after(call, each.user, each.person, alert)
+        for each in found:
+            if Event.STOP in events and each.person:
+                await store.may_have_stopped(each.person.id, call.at)
     except (Unchecked, store.StoreError) as error:
         logger.error("a phone call wasn't checked (%s)", type(error).__name__)
+
+
+async def after_a_link(
+    call: Finished, line: Settings, others: Sequence[store.User]
+) -> Callable[[], Awaitable[None]]:
+    """What is left to do after a call that was answered for an account that no longer has the line:
+    whoever has it now gets nothing of it, not even that someone rang. Its message is lost, so it is
+    counted as a fault, with nothing about the call."""
+    found = await for_each(others, call.phone, line)
+
+    async def rest() -> None:
+        await only_safety(call, found, line, before=True)
+        await faults.note(faults.Fault.LINE)
+
+    return rest
 
 
 async def take(
