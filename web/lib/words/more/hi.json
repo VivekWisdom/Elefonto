@@ -259,6 +259,7 @@
   "voice.forgetMeLine": "इसके बाद AI के नंबर पर फ़ोन करने वाले आप तक नहीं पहुँच पाएँगे।",
   "voice.forgetMeSure": "पक्का मिटाना है? कुछ भी वापस नहीं आएगा।",
   "voice.forgetMeConfirm": "सब कुछ मिटाएँ",
+  "voice.forgotten": "सब कुछ मिटा दिया गया है।",
   "voice.forgetMeFailed": "सब कुछ नहीं मिट पाया। थोड़ी देर में फिर कोशिश करें।",
   "voice.howItWorks": "यह कैसे काम करता है",
   "voice.privacy": "निजता (अंग्रेज़ी में)",

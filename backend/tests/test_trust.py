@@ -131,6 +131,18 @@ def test_telling_the_owner_is_claimed_for_an_hour_in_one_step(monkeypatch):
     assert set(values) == {"fault_told_at"}
 
 
+def test_of_two_owners_the_one_who_signed_in_is_told(monkeypatch):
+    async def send(*_given, **_more):
+        return [{"id": 1, "auth_user_id": None}, {"id": 7, "auth_user_id": "a"}]
+
+    async def find(user_id):
+        return store.User(user_id, "Meera", is_owner=True)
+
+    monkeypatch.setattr(store, "_send", send)
+    monkeypatch.setattr(store, "find_user_by_id", find)
+    assert asyncio.run(trust.owner_to_tell(faults.TELL_EVERY)).id == 7
+
+
 def test_a_failed_notification_is_counted_and_never_loops(noted, sent):  # noqa: F811
     """The one that tells the owner fails too, and that one is not counted."""
     sent["status"] = 500

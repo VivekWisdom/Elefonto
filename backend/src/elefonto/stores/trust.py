@@ -34,14 +34,16 @@ async def forget_old_faults() -> None:
 
 async def owner_to_tell(at_most_every: timedelta) -> store.User | None:
     """The owner, if nothing was sent to them for that long. Marks it as sent in the same step, so
-    two faults at once can't both tell them."""
+    two faults at once can't both tell them. The first space, which only a code opens, is an owner's
+    too: whoever signed in is told rather than that one, which may have no browser any more."""
     before = (datetime.now(UTC) - at_most_every).isoformat()
     params = {
         "is_owner": "is.true",
         "or": f'(fault_told_at.is.null,fault_told_at.lt."{before}")',
-        "select": "id",
+        "select": "id,auth_user_id",
     }
     rows = await store._send("PATCH", "users", params=params, json={"fault_told_at": store._now()})
+    rows.sort(key=lambda row: row["auth_user_id"] is None)
     return await store.find_user_by_id(rows[0]["id"]) if rows else None
 
 

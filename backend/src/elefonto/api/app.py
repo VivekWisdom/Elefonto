@@ -1788,7 +1788,9 @@ async def forget_everything(user: store.User) -> None:
 async def forget_me(user: MyUser, response: Response) -> None:
     """Everything about the user goes."""
     await forget_everything(user)
-    if user.is_visitor:
+    if (
+        user.is_visitor or user.auth_user_id
+    ):  # the owner's code opens a new space, a sign-in doesn't
         response.delete_cookie(COOKIE)
 
 

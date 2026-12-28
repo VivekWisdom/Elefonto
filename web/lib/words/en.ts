@@ -347,6 +347,7 @@ export const en = {
     forgetMeLine: "People who ring the AI’s number will then no longer reach you.",
     forgetMeSure: "Are you sure? Nothing can be brought back.",
     forgetMeConfirm: "Delete everything",
+    forgotten: "Everything was deleted.",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
     howItWorks: "How it works",
     /** These three pages are in English, so the other languages say so. */

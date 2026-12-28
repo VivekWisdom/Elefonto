@@ -364,6 +364,7 @@ export const bn: Words = {
     forgetMeLine: "এর পরে AI-এর নম্বরে ফোন করে কেউ আর আপনার কাছে পৌঁছাতে পারবেন না।",
     forgetMeSure: "সত্যিই মুছতে চান? কিছুই আর ফেরত আসবে না।",
     forgetMeConfirm: "সব মুছুন",
+    forgotten: "সব কিছু মুছে ফেলা হয়েছে।",
     forgetMeFailed: "সব কিছু মোছা যায়নি। একটু পরে আবার চেষ্টা করুন।",
     howItWorks: "কীভাবে কাজ করে",
     privacy: "গোপনীয়তা (ইংরেজিতে)",
