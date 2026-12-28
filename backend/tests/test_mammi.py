@@ -250,7 +250,7 @@ def test_a_reply_that_never_came_is_none():
 
 @pytest.mark.parametrize(
     ("switch", "practice", "may"),
-    [("1", True, True), ("1", False, False), ("", True, False), ("0", True, False)],
+    [("1", True, True), ("1", False, False), ("", True, True), ("0", True, False)],
 )
 def test_only_the_practice_person_and_only_with_the_switch(monkeypatch, switch, practice, may):
     from elefonto.worker import agent
@@ -285,7 +285,7 @@ def test_the_server_opens_the_room_and_nobody_can_take_her_place(world, actor):
     call = answer.json()
     [sent] = world.livekit.sent_for
     assert (sent.room, sent.metadata) == (f"call-{call['id']}", ACTOR)
-    assert sum(row["kind"] == "call" for row in world.db.rows("usage")) == 1
+    assert sum(row["kind"] == "trial_call" for row in world.db.rows("usage")) == 1
     assert world.browser().post(f"/api/calls/{call['id']}/answer").status_code == 404
     seen = client.get(f"/api/calls/{call['id']}", headers={"X-Host-Key": call["host_key"]})
     assert seen.json()["state"] == "waiting"
@@ -312,8 +312,8 @@ def test_an_ordinary_practice_call_stays_as_it_was(world, actor):
     client, _ = visit(world)
     call = client.post("/api/calls").json()
     assert world.livekit.rooms == {}
-    assert world.browser().post(f"/api/calls/{call['id']}/answer").status_code == 200
-    assert [sent.metadata for sent in world.livekit.sent_for] == [""]
+    assert client.post(f"/api/calls/{call['id']}/answer").status_code == 200
+    assert [sent.metadata for sent in world.livekit.sent_for] == ["trial"]
 
 
 @pytest.mark.parametrize("trouble", ["busy", "everyone_limit", "dispatch"])
@@ -342,16 +342,15 @@ def test_whoever_is_refused_loses_nothing_and_leaves_nothing(world, actor, monke
     else:
         assert (answer.status_code, answer.json()["detail"]) == (429, trouble)
     assert (calls_of(world), world.livekit.rooms) == ([], rooms)
-    assert not [row for row in world.db.rows("usage") if row["kind"] == "call"]
+    assert not [row for row in world.db.rows("usage") if row["kind"] != "visit"]
 
 
 def test_her_calls_count_against_the_same_daily_limit(world, actor, monkeypatch):
     client, _ = visit(world)
-    monkeypatch.setenv("VISITOR_CALLS_A_DAY", "4")
-    codes = [ring(client).status_code for _ in range(5)]
-    # The four rooms are also the four places, so free them for the last one.
-    world.livekit.rooms.clear()
-    assert codes[:4] == [200] * 4
+    monkeypatch.setenv("VISITOR_CALLS_A_DAY", "4")  # of which two are to try the app
+    codes = [ring(client).status_code for _ in range(2)]
+    world.livekit.rooms.clear()  # the two rooms are also the two places
+    assert codes == [200] * 2
     assert ring(client).json()["detail"] == "everyone_limit"
 
 

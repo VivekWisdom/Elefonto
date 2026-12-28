@@ -18,10 +18,11 @@ import { AskThem, TheirAnswer, useOwnQuestion } from "@/components/one-question"
 import { OurTime } from "@/components/our-time";
 import { MoreWays } from "@/components/practice/more-ways";
 import { PracticeCall } from "@/components/practice/practice-call";
+import { useInPhoneApp } from "@/components/phone-app";
 import { useWords } from "@/components/screens";
 import { TryLink } from "@/components/try-link";
 import { api, ApiError, useLoad, whyFull } from "@/lib/api";
-import type { Full } from "@/lib/practice/instead";
+import type { NoLive } from "@/lib/practice/instead";
 import { askAgainAfter } from "@/lib/asking";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
@@ -29,6 +30,7 @@ import { htmlLang, langOf } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { type Me, openingFor, type Person, type Refusal, type Style } from "@/lib/people";
 import { type Asked, moved, questionNow } from "@/lib/questions";
+import { openFromApp } from "@/lib/their-side";
 import { messageWithLink } from "@/lib/to-them";
 import { clockIn, dateIn, dayIn, ownZone, sameClock, slotIn } from "@/lib/times";
 import { chip, danger, hint, primary, quiet, secondary } from "@/lib/ui";
@@ -54,6 +56,11 @@ const RING_MS = 60_000;
 // Something said during the AI's goodbye can still change the outcome. In an emergency the line opens
 // for the user only after the words about 112.
 const LAST_WORDS_MS = 40_000;
+// The website may be online before the worker that plays the made-up Mammi, and that one can be older,
+// down or without its key. One that knows her says so within about three seconds. Then it can still take
+// ten and more to make her first lines in this language.
+const SOMEONE_THERE_MS = 10_000;
+const MAMMI_MS = 30_000;
 const WAITING: CallStatus = { state: "waiting" };
 const OUTSIDE_THEIR_TIMES = "outside_their_times";
 
@@ -168,6 +175,7 @@ export function RingScreen({
 }) {
   const router = useRouter();
   const words = useWords();
+  const inApp = useInPhoneApp();
   const t = words.ring;
   const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
   const { data: me, reload: reloadMe } = useLoad<Me>("/api/me");
@@ -175,7 +183,7 @@ export function RingScreen({
     personId ? String(one.id) === personId : one.is_practice,
   );
   const [chosenWay, setWay] = useState(firstWay);
-  const [full, setFull] = useState<Full | null>(null); // there is no live call right now
+  const [full, setFull] = useState<NoLive | null>(null); // there is no live call right now
   const way = !person?.is_practice || (chosenWay === "live" && !me?.mammi_can_answer) ? "both" : chosenWay;
   const [picked, setPicked] = useState<Style | null>(null);
   const reloadAll = useCallback(() => {
@@ -186,10 +194,10 @@ export function RingScreen({
   const [status, setStatus] = useState<CallStatus>(WAITING);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(false);
   const [rangOut, setRangOut] = useState(false);
   const [aiHere, setAiHere] = useState(true);
+  const [seenMammi, setSeenMammi] = useState(false); // in this call
   const [caption, setCaption] = useState<string | null>(null);
   const [refused, setRefused] = useState<Refusal | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -219,6 +227,31 @@ export function RingScreen({
   const { question = null, own = null } =
     asked && person ? questionNow(asked, ready, person, today, words) : {};
 
+  const goTo = useCallback((next: Way, why: NoLive | null = null) => {
+    setWay(next);
+    setFull(why);
+    setCall(null);
+    setError(null);
+    setRefused(null);
+    window.scrollTo(0, 0);
+  }, []);
+
+  // She never picked up: an older worker rings as if a person were to answer, and one without its key
+  // gives up at once. The call goes, so that its place is free and nobody plays it later.
+  const { state: now, outcome: how, acted } = status;
+  const noMammi = Boolean(call?.actor) && !seenMammi && now !== "waiting" && (!acted || how === "failed");
+  const waitsForMammi = Boolean(call?.actor) && now === "waiting";
+  useEffect(() => {
+    if (!call || !(noMammi || waitsForMammi)) return;
+    const giveUp = () => {
+      const headers = { "X-Host-Key": call.host_key };
+      fetch(`/api/calls/${call.id}`, { method: "DELETE", headers }).catch(() => null);
+      goTo("recorded", "away");
+    };
+    const timer = setTimeout(giveUp, noMammi ? 0 : acted ? MAMMI_MS : SOMEONE_THERE_MS);
+    return () => clearTimeout(timer);
+  }, [call, noMammi, waitsForMammi, acted, goTo]);
+
   useEffect(() => {
     if (!call || done) return;
     let active = true;
@@ -239,6 +272,7 @@ export function RingScreen({
         const next: CallStatus = await response.json();
         if (!active) return;
         pause = askAgainAfter(next.state);
+        if (next.acted && next.state !== "ended" && next.state !== "waiting") setSeenMammi(true);
         setStatus((previous) => {
           if (next.state !== "waiting" || previous.state === "waiting") return next;
           // The room is gone, but we had seen the call: it's over.
@@ -292,14 +326,6 @@ export function RingScreen({
     recorded.find((one) => one.style === (picked ?? person?.opening_style)) ?? recorded[0];
   const introducing = !me ? t.introducing : style ? t.introducingInYours : t.introducingInAi;
 
-  function goTo(next: Way, why: Full | null = null) {
-    setWay(next);
-    setFull(why);
-    setCall(null);
-    setError(null);
-    setRefused(null);
-    window.scrollTo(0, 0);
-  }
 
   async function ring(confirmed = false) {
     if (!person) return;
@@ -324,9 +350,9 @@ export function RingScreen({
       setConfirming(false);
       if (status.outcome === "connected") setAsked(null); // it was for the last call
       setStatus(WAITING);
+      setSeenMammi(false);
       setSettled(false);
       setCaption(null);
-      setCopied(false);
       setSent(false);
       setRangOut(false);
       setAsked((now) => now && moved(now, ready)); // it stays for the whole call
@@ -343,6 +369,7 @@ export function RingScreen({
       }
       const why = whyFull(reason);
       if (why && person.is_practice) return goTo("recorded", why);
+      if (way === "live") return goTo("recorded", "away");
       if (why) return setFull(why);
       setError(isMicrophoneDenied(reason) ? t.allowMicrophone : t.didntStart);
     } finally {
@@ -350,6 +377,14 @@ export function RingScreen({
     }
   }
 
+  /** The phone app opens it in a browser that doesn't know the user. No link to copy, on purpose: only
+   * the user may answer a practice call. */
+  async function openTheirSide() {
+    if (!call) return;
+    setBusy(true);
+    setError((await openFromApp(call, link)) ? null : t.didntGoThrough);
+    setBusy(false);
+  }
 
   async function sendAway() {
     if (!call) return;
@@ -411,6 +446,10 @@ export function RingScreen({
     }
   }
 
+  const link = call
+    ? new URL(`/call?in=${call.language}${person?.is_practice ? "&practice=1" : ""}#${call.id}`, window.location.href).href
+    : "";
+
   if (!people || !person) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-6 py-14">
@@ -430,6 +469,7 @@ export function RingScreen({
     );
   }
 
+  const limit = full === "away" ? null : full; // only the recorded call speaks of the other
   const cannot = refused ?? person.cannot_ring;
   const wayBack = inSetup ? (
     <Back to="/setup" center>
@@ -521,7 +561,6 @@ export function RingScreen({
         : aiHere
           ? t.aiLeaving
           : t.aiLeft;
-  const link = call ? new URL(`/call?in=${call.language}${person.is_practice ? "&practice=1" : ""}#${call.id}`, window.location.href).href : "";
 
   const ringThem = (
     <button
@@ -581,8 +620,8 @@ export function RingScreen({
           </p>
         )}
         {error && <p className="text-xl text-danger">{error}</p>}
-        {full && <p className="text-xl">{words.limits[full]}</p>}
-        {(error || full) && !call && !person.is_practice && <TryLink full={full} />}
+        {limit && <p className="text-xl">{words.limits[limit]}</p>}
+        {(error || limit) && !call && !person.is_practice && <TryLink full={limit} />}
       </div>
       {call && ended && status.outcome === "companion" && (
         <RecapView key={call.id} callId={call.id} hostKey={call.host_key} person={call.person} />
@@ -715,19 +754,15 @@ export function RingScreen({
             <p className="text-lg text-muted">
               <AnswerHint person={name} language={call.language} /> {t.headphones}
             </p>
-            <a href={link} target="_blank" rel="noreferrer" className={secondary}>
-              {t.openTheirSide}
-            </a>
-            <button
-              type="button"
-              className={secondary}
-              onClick={async () => {
-                await navigator.clipboard.writeText(link);
-                setCopied(true);
-              }}
-            >
-              {copied ? words.copied : words.copyLink}
-            </button>
+            {inApp ? (
+              <button type="button" onClick={openTheirSide} disabled={busy} className={secondary}>
+                {t.openTheirSide}
+              </button>
+            ) : (
+              <a href={link} target="_blank" rel="noreferrer" className={secondary}>
+                {t.openTheirSide}
+              </a>
+            )}
           </>
         )}
         {(asking || status.state === "companion") && (

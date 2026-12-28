@@ -102,6 +102,7 @@ from . import (
     own_phone,
     phone,
     places,
+    practice,
     ring_out,
     trust,
     who,
@@ -119,6 +120,7 @@ logger = logging.getLogger("elefonto.api")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(phone.router)
+app.include_router(practice.router)
 app.include_router(helping.router)
 app.include_router(trust.router)
 app.include_router(own_phone.router)
@@ -196,6 +198,7 @@ class Status(BaseModel):
     outcome: str | None = None
     note: str | None = None
     seconds_left: float | None = None
+    acted: bool = False  # a worker that knows the made-up Mammi has the call
 
 
 class SharedNote(BaseModel):
@@ -683,7 +686,7 @@ async def read_status(livekit: api.LiveKitAPI | None, call_id: UUID) -> CallStat
 async def active_calls(livekit: api.LiveKitAPI) -> int:
     """Only those with the AI in them, or on its way."""
     rooms = (await livekit.room.list_rooms(api.ListRoomsRequest())).rooms
-    return sum(places.has_ai(room) for room in rooms)
+    return places.taken(rooms)[0]
 
 
 @app.post("/api/calls")
@@ -692,7 +695,7 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
         person = await my_person(ring.person_id, user)
     else:
         person = await store.practice_person(user)
-    if ring and ring.actor and not mammi.may_answer(person):
+    if ring and ring.actor and not (mammi_is_on() and mammi.may_answer(person)):
         raise HTTPException(422, "Nobody real can be played by an AI")
     if hides_hours(person, reason := why_not_call(person, datetime.now(UTC))):
         reason = None  # a link rings nobody, and answering it is still refused then
@@ -702,7 +705,8 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     if availability.suits_now(person, datetime.now(UTC)) is False and not confirmed:
         raise HTTPException(409, OUTSIDE_THEIR_TIMES)
     # Said now, because otherwise only the person who opens the link would find out.
-    if user.is_visitor and (reason := await store.used_up(limits.Kind.CALL, user)):
+    kind = places.counts_as(places.is_trial(user, person))
+    if user.is_visitor and (reason := await store.used_up(kind, user)):
         raise HTTPException(429, reason)
     if ring and ring.actor:
         return await call_mammi(user, person)
@@ -717,6 +721,10 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     )
 
 
+def mammi_is_on() -> bool:
+    return mammi.is_on() and switches.allows(Feature.LIVE_MAMMI)
+
+
 async def call_mammi(user: store.User, person: Person) -> NewCall:
     """A call that nobody has to answer: she joins it from the worker. Whoever is refused has lost
     nothing, and there was no call."""
@@ -724,7 +732,7 @@ async def call_mammi(user: store.User, person: Person) -> NewCall:
     opened = False
     try:
         opened = await places.open_room(call_id, actor=True)
-        await allow(limits.Kind.CALL, user)
+        await allow(limits.Kind.TRIAL_CALL, user)
     except Exception:
         if opened:
             await places.close(call_id)
@@ -741,7 +749,9 @@ async def call_mammi(user: store.User, person: Person) -> NewCall:
 
 
 @app.post("/api/calls/{call_id}/answer")
-async def answer(call_id: UUID) -> Access:
+async def answer(
+    call_id: UUID, asks: practice.Asks, side: Annotated[str | None, Cookie()] = None
+) -> Access:
     """The relative picks up. This is what brings the AI into the room."""
     call = await store.find_call(call_id)
     if (
@@ -752,10 +762,12 @@ async def answer(call_id: UUID) -> Access:
         or call.answers >= limits.ANSWERS
     ):
         raise HTTPException(404, "This link has expired")
+    practice.refuse_anyone_else(call, asks, side)
     refuse_if_not_allowed(call.person)
     if not await places.bring_in(call, call.user):
         raise HTTPException(404, "This link has just been answered")
-    return access(call_id, RELATIVE, places.room_for_ai())
+    trial = places.is_trial(call.user, call.person)
+    return access(call_id, RELATIVE, places.room_for_ai(trial=trial))
 
 
 @app.get("/api/calls/{call_id}")
@@ -774,7 +786,22 @@ async def status(call_id: Host) -> Status:
         # When to call back, in the person's own words.
         row = {"id": str(call_id), "better_time": note, "translations": {}}
         note = (await in_their_language(call.user, call.person, [row]))[0]["better_time"]
-    return Status(state=found.state, outcome=found.outcome, note=note, seconds_left=left)
+    return Status(
+        state=found.state, outcome=found.outcome, note=note, seconds_left=left, acted=found.acted
+    )
+
+
+@app.delete("/api/calls/{call_id}", status_code=204)
+async def nobody_picks_up(call_id: Host) -> None:
+    """The made-up Mammi didn't answer in time: no worker is there, or one that doesn't know her. The
+    place is free again, and a worker that comes too late finds no call."""
+    call = await store.find_call(call_id)
+    if call is None:
+        return
+    if not call.person.is_practice:
+        raise HTTPException(409, "Someone real may be on this call")
+    await store.forget_call(call_id)
+    await places.close(call_id)
 
 
 async def tell_the_ai(call_id: UUID, message: bytes) -> None:
@@ -1830,9 +1857,9 @@ async def me(user: MyUser, key: Key) -> Me:
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         can_tell=telling.is_on() and switches.allows(Feature.TELL),
         tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
-        mammi_can_answer=mammi.is_on(),
+        mammi_can_answer=mammi_is_on(),
         can_chat=chats.is_on(),
-        can_family_call=family.is_on() and families.may_host(user),
+        can_family_call=families.is_open() and user.is_kept,
         paused=paused_for(user),
         notify_key=notify.public_key(),
     )

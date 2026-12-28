@@ -13,6 +13,8 @@ from elefonto.core import family, limits
 from elefonto.rooms import FamilyNote, FamilyStatus, family_room
 from elefonto.stores import family as calls
 
+from .test_switches import off
+
 YES = {"agreed": True, "adult": True}
 
 
@@ -87,6 +89,17 @@ def test_only_someone_who_signed_in_can_start_one(home):
     answer = visitor.post("/api/family", json={"language": "hi"})
     assert (answer.status_code, answer.json()["detail"]) == (403, "sign_in_first")
     assert home.host.get("/api/me").json()["can_family_call"] is True
+
+
+def test_switched_off_on_the_admin_page_there_is_nothing_new(home):
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+    off(home.db, "family_call")
+    assert home.host.get("/api/me").json()["can_family_call"] is False
+    assert home.host.post("/api/family", json={"language": "hi"}).status_code == 404
+    # Who has the link can still talk, but no AI comes any more.
+    assert joins(home, call)["ai"] is False
+    assert home.livekit.sent_for == []
 
 
 def test_the_limit_of_the_day_is_told_when_the_link_is_made(home, monkeypatch):
@@ -356,6 +369,15 @@ def test_without_a_free_place_they_talk_without_it(home):
     assert joins(home, call, "Meena", "te")["ai"] is True
 
 
+def test_people_who_try_the_app_never_stand_in_its_way(home, monkeypatch):
+    monkeypatch.setenv("TRIAL_PERCENT_OF_PLACES", "50")
+    for n in range(limits.trial_places()):
+        home.livekit.put(f"call-{n}", "companion", trial=True)
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+    assert joins(home, call)["ai"] is True
+
+
 def test_its_place_counts_for_every_other_call(home):
     call = starts(home)
     joins(home, call, "Asha", "hi")
@@ -363,7 +385,7 @@ def test_its_place_counts_for_every_other_call(home):
     room = home.livekit.rooms[family_room(call["id"])]
     from elefonto.api import places
 
-    assert places.has_ai(room)
+    assert places.has_ai(room) and places.taken([room]) == (1, 0)
     room.metadata = FamilyStatus(note=FamilyNote.REST).dump()
     assert not places.has_ai(room)
     # If the AI breaks down and says nothing, its place is free again after a while.

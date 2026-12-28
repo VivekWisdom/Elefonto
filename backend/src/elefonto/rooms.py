@@ -6,7 +6,7 @@ page can read it, so it never holds anything private from them. Results go to th
 
 import json
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from enum import StrEnum
 
 RELATIVE = "relative"
@@ -15,7 +15,9 @@ ANSWER_TOPIC = "host-answer"
 DECLINE = b"decline"
 NO_TRANSLATION = b"no-translation"  # either of them can send this
 WAITING = "waiting"  # the state before the AI is there. The flow knows the others
-ACTOR = "actor"  # sent along with the AI when another one plays the person who is called
+# What is sent along with the AI. A worker that doesn't know TRIAL takes the call like any other.
+ACTOR = "actor"  # another AI plays the person who is called, which is always a call to try the app
+TRIAL = "trial"  # a call to try the app
 CAPTION_TOPIC = "caption"  # from the interpreter, to one person: what the other one said
 
 
@@ -34,16 +36,21 @@ class CallStatus:
     note: str | None = None  # when they asked to be called back, in their own words
     join_by: float | None = None  # Unix time the join prompt closes
     acted: bool = False  # the AI plays the person who was called too, so it stays with the user
+    trial: bool = False  # only to try the app, so it takes only some of the AI's places
 
     def dump(self) -> str:
         values = asdict(self)
-        if not self.acted:  # a server that doesn't know this field yet couldn't read it
-            del values["acted"]
+        for late in ("acted", "trial"):  # a server from before these fields couldn't read them
+            if not values[late]:
+                del values[late]
         return json.dumps(values, ensure_ascii=False)
 
     @classmethod
     def load(cls, metadata: str) -> "CallStatus | None":
-        return cls(**json.loads(metadata)) if metadata else None
+        if not metadata:
+            return None
+        known = {field.name for field in fields(cls)}  # a newer server may have written more
+        return cls(**{name: value for name, value in json.loads(metadata).items() if name in known})
 
 
 # --- a family call: up to twelve people, each in their own language
@@ -100,9 +107,8 @@ class FamilyStatus:
     note: FamilyNote | None = None
     help: str | None = None  # who may need it
     until: float = 0  # Unix time. If the AI breaks down, its place is free again then
-    direct: tuple[
-        str, ...
-    ] = ()  # who isn't translated right now, so everyone hears their own voice
+    # Who isn't translated right now, so everyone hears their own voice.
+    direct: tuple[str, ...] = ()
 
     @property
     def has_ai(self) -> bool:

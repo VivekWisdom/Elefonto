@@ -26,20 +26,20 @@ def rooms(world, monkeypatch):
 
 
 def links(world, how_many: int) -> list[str]:
-    """Each from a visitor of their own."""
-    found = []
+    """Practice calls, each of a visitor of their own, who alone can answer it."""
+    world.whose = {}
     for n in range(how_many):
         client, _ = visit(world, f"49.37.{n}.4")
-        found.append(client.post("/api/calls").json()["id"])
-    return found
+        world.whose[client.post("/api/calls").json()["id"]] = client
+    return list(world.whose)
 
 
 def answer(world, call_id: str):
-    return world.browser().post(f"/api/calls/{call_id}/answer")
+    return world.whose[call_id].post(f"/api/calls/{call_id}/answer")
 
 
 def used(world) -> int:
-    return sum(row["kind"] == "call" for row in world.db.rows("usage"))
+    return sum(row["kind"] in ("call", "trial_call") for row in world.db.rows("usage"))
 
 
 def answers(world, call_id: str) -> int:
@@ -62,7 +62,7 @@ def test_people_who_talk_without_the_ai_take_no_place(world, rooms):
     [call_id] = links(world, 1)
     assert answer(world, call_id).status_code == 200
     [sent] = rooms.sent_for
-    assert (sent.agent_name, sent.room, sent.metadata) == (agent_name(), f"call-{call_id}", "")
+    assert (sent.agent_name, sent.room, sent.metadata) == (agent_name(), f"call-{call_id}", "trial")
 
 
 @pytest.mark.parametrize("places_there_are", [None, "1", "6"])
@@ -136,18 +136,20 @@ def test_a_burst_gets_no_more_than_the_places(world, rooms, apart):
 
             async def one(n, call_id):
                 await asyncio.sleep(n * apart / speed)
-                got = await http.post(f"/api/calls/{call_id}/answer")
+                space = {"Cookie": f"space={world.whose[call_id].cookies['space']}"}
+                got = await http.post(f"/api/calls/{call_id}/answer", headers=space)
                 if got.status_code == 200:
                     await asyncio.sleep(1.5 / speed)
-                    rooms.put(f"call-{call_id}", "opening", people=1)
+                    rooms.put(f"call-{call_id}", "opening", people=1, trial=True)
                 return got.status_code
 
             return await asyncio.gather(*(one(n, call_id) for n, call_id in enumerate(ids)))
 
     got = asyncio.run(go())
-    assert 1 <= got.count(200) <= 4 and got.count(200) + got.count(429) == 30
+    most = limits.trial_places()  # they all only try the app
+    assert 1 <= got.count(200) <= most and got.count(200) + got.count(429) == 30
     if apart:
-        assert got.count(200) == 4
+        assert got.count(200) == most == 2
     assert len(rooms.sent_for) == len(rooms.rooms) == got.count(200) == used(world)
     assert sum(answers(world, call_id) for call_id in ids) == got.count(200)
 
