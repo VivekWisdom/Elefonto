@@ -98,6 +98,7 @@ def nothing_real(monkeypatch):
         "KEEP_WORDS",
         "CHAT",
         "WORDS_KEY",
+        "GUARD",
     ):
         monkeypatch.delenv(key, raising=False)
 

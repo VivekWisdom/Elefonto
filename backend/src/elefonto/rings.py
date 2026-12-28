@@ -89,6 +89,76 @@ WROTE = {
     Language.ODIA: "ଆପଣଙ୍କ ପାଇଁ ନୂଆ ବାର୍ତ୍ତା।",
 }
 
+# Who rings when the guard lets a stranger through. The same as `guard.stranger` there.
+STRANGER = {
+    Language.HINDI: "एक अनजान कॉलर",
+    Language.ENGLISH: "An unknown caller",
+    Language.BENGALI: "একজন অচেনা কলার",
+    Language.TAMIL: "தெரியாத ஒருத்தர்",
+    Language.TELUGU: "తెలియని కాలర్",
+    Language.KANNADA: "ಗೊತ್ತಿಲ್ಲದ ಕಾಲರ್",
+    Language.MALAYALAM: "പരിചയമില്ലാത്ത ഒരാൾ",
+    Language.MARATHI: "एक अनोळखी कॉलर",
+    Language.GUJARATI: "એક અજાણ્યો કૉલર",
+    Language.PUNJABI: "ਇੱਕ ਅਣਜਾਣ ਕਾਲਰ",
+    Language.ODIA: "ଜଣେ ଅଜଣା କଲର",
+}
+# What the guard did, by the kind in `notify.py`. The same as `guard.says` there.
+GUARD = {
+    "guard_away": {
+        Language.HINDI: "AI ने एक कॉल लौटा दी, जो धोखाधड़ी लग रही थी।",
+        Language.ENGLISH: "The AI turned away a call that looked like fraud.",
+        Language.BENGALI: "একটা কল প্রতারণা বলে মনে হওয়ায় AI ফিরিয়ে দিয়েছে।",
+        Language.TAMIL: "மோசடி மாதிரி இருந்த ஒரு அழைப்பை AI திருப்பி அனுப்பிடுச்சு.",
+        Language.TELUGU: "మోసంలా అనిపించిన ఒక కాల్‌ని AI తిప్పి పంపింది.",
+        Language.KANNADA: "ಮೋಸದಂತೆ ಕಂಡ ಒಂದು ಕರೆಯನ್ನು AI ವಾಪಸ್ ಕಳಿಸಿತು.",
+        Language.MALAYALAM: "തട്ടിപ്പാണെന്ന് തോന്നിയ ഒരു കോൾ AI മടക്കി അയച്ചു.",
+        Language.MARATHI: "फसवणूक वाटणारा एक कॉल AI ने परत पाठवला.",
+        Language.GUJARATI: "છેતરપિંડી જેવો લાગતો એક કૉલ AI એ પાછો મોકલ્યો.",
+        Language.PUNJABI: "ਧੋਖਾਧੜੀ ਲੱਗਦੀ ਇੱਕ ਕਾਲ AI ਨੇ ਮੋੜ ਦਿੱਤੀ।",
+        Language.ODIA: "ଠକେଇ ଭଳି ଲାଗୁଥିବା ଗୋଟିଏ କଲ୍ AI ଫେରାଇଦେଲା।",
+    },
+    "guard_worry": {
+        Language.HINDI: "एक अनजान कॉल, जो धोखाधड़ी हो सकती है। देख लीजिए।",
+        Language.ENGLISH: "A stranger’s call that may be fraud. Please look at it.",
+        Language.BENGALI: "অচেনা কারও কল, প্রতারণা হতে পারে। একবার দেখে নিন।",
+        Language.TAMIL: "தெரியாதவங்க அழைப்பு, மோசடியா இருக்கலாம். பாருங்க.",
+        Language.TELUGU: "తెలియని వాళ్ళ కాల్, మోసం కావచ్చు. ఒకసారి చూడండి.",
+        Language.KANNADA: "ಗೊತ್ತಿಲ್ಲದವರ ಕರೆ, ಮೋಸ ಇರಬಹುದು. ಒಮ್ಮೆ ನೋಡಿ.",
+        Language.MALAYALAM: "പരിചയമില്ലാത്ത ഒരാളുടെ കോൾ, തട്ടിപ്പാകാം. ഒന്ന് നോക്കൂ.",
+        Language.MARATHI: "अनोळखी कॉल, फसवणूक असू शकते. एकदा बघा.",
+        Language.GUJARATI: "અજાણ્યો કૉલ, છેતરપિંડી હોઈ શકે. એક વાર જોઈ લો.",
+        Language.PUNJABI: "ਇੱਕ ਅਣਜਾਣ ਕਾਲ, ਧੋਖਾਧੜੀ ਹੋ ਸਕਦੀ ਹੈ। ਇੱਕ ਵਾਰ ਵੇਖ ਲਓ।",
+        Language.ODIA: "ଅଜଣା ଲୋକଙ୍କ କଲ୍, ଠକେଇ ହୋଇପାରେ। ଥରେ ଦେଖନ୍ତୁ।",
+    },
+    "guard_message": {
+        Language.HINDI: "एक अनजान कॉलर ने AI को संदेश दिया है।",
+        Language.ENGLISH: "A stranger left a message with the AI.",
+        Language.BENGALI: "অচেনা কেউ AI-কে একটা বার্তা দিয়েছেন।",
+        Language.TAMIL: "தெரியாத ஒருத்தர் AI-கிட்ட ஒரு தகவல் சொல்லியிருக்காங்க.",
+        Language.TELUGU: "తెలియని వాళ్ళు AIకి ఒక సందేశం ఇచ్చారు.",
+        Language.KANNADA: "ಗೊತ್ತಿಲ್ಲದವರೊಬ್ಬರು AI ಗೆ ಸಂದೇಶ ಕೊಟ್ಟಿದ್ದಾರೆ.",
+        Language.MALAYALAM: "പരിചയമില്ലാത്ത ഒരാൾ AI-യോട് ഒരു സന്ദേശം പറഞ്ഞിട്ടുണ്ട്.",
+        Language.MARATHI: "एका अनोळखी कॉलरने AI कडे निरोप ठेवला आहे.",
+        Language.GUJARATI: "એક અજાણ્યા કૉલરે AI ને સંદેશો આપ્યો છે.",
+        Language.PUNJABI: "ਇੱਕ ਅਣਜਾਣ ਕਾਲਰ ਨੇ AI ਨੂੰ ਸੁਨੇਹਾ ਦਿੱਤਾ ਹੈ।",
+        Language.ODIA: "ଜଣେ ଅଜଣା ଲୋକ AI କୁ ଗୋଟିଏ ବାର୍ତ୍ତା ଦେଇଛନ୍ତି।",
+    },
+    "guard_danger": {
+        Language.HINDI: "एक अनजान कॉल पर कहा गया कि कोई ख़तरे में हो सकता है। अभी पता कीजिए।",
+        Language.ENGLISH: "A stranger says that someone may be in danger. Please check now.",
+        Language.BENGALI: "অচেনা কেউ বলছেন, কেউ বিপদে থাকতে পারেন। এখনই খোঁজ নিন।",
+        Language.TAMIL: "யாரோ ஆபத்துல இருக்கலாம்னு தெரியாத ஒருத்தர் சொல்றாங்க. உடனே விசாரிங்க.",
+        Language.TELUGU: "ఎవరో ప్రమాదంలో ఉండవచ్చని తెలియని వాళ్ళు చెప్తున్నారు. వెంటనే కనుక్కోండి.",
+        Language.KANNADA: "ಯಾರೋ ಅಪಾಯದಲ್ಲಿರಬಹುದು ಅಂತ ಗೊತ್ತಿಲ್ಲದವರು ಹೇಳ್ತಿದ್ದಾರೆ. ಈಗಲೇ ವಿಚಾರಿಸಿ.",
+        Language.MALAYALAM: "ആരോ അപകടത്തിലായിരിക്കാമെന്ന് പരിചയമില്ലാത്ത ഒരാൾ പറയുന്നു. ഉടനെ അന്വേഷിക്കൂ.",
+        Language.MARATHI: "एका अनोळखी कॉलवर सांगितलं गेलं, की कोणीतरी धोक्यात असू शकतं. आत्ताच चौकशी करा.",
+        Language.GUJARATI: "એક અજાણ્યા કૉલ પર કહેવાયું કે કોઈ જોખમમાં હોઈ શકે. હમણાં જ તપાસ કરો.",
+        Language.PUNJABI: "ਇੱਕ ਅਣਜਾਣ ਕਾਲ ਉੱਤੇ ਕਿਹਾ ਗਿਆ ਕਿ ਕੋਈ ਖ਼ਤਰੇ ਵਿੱਚ ਹੋ ਸਕਦਾ ਹੈ। ਹੁਣੇ ਪਤਾ ਕਰੋ।",
+        Language.ODIA: "କେହି ବିପଦରେ ଥାଇପାରନ୍ତି ବୋଲି ଜଣେ ଅଜଣା ଲୋକ କହୁଛନ୍ତି। ଏବେ ହିଁ ଖବର ନିଅନ୍ତୁ।",
+    },
+}
+
 
 async def ring(user_id: int, call: push.Ring) -> bool:
     """Whether at least one phone was sent it. Never raises: what it is about goes on without."""
@@ -136,6 +206,15 @@ async def say_rang(user: store.User, person: Person, about: str) -> bool:
     """That call is over: takes the place of `say_on_line` on the screen."""
     text, page = RANG[Language(user.language)], f"/people/{person.id}"
     return await _show(user, push.Notice(person.name, text, about, opens=page))
+
+
+async def say_guard(user: store.User, person: Person | None, kind: str, about: str) -> bool:
+    """What the guard did with a stranger's call. `person` is whose phone it was, and None for the
+    user's own. Never a ring: a stranger mustn't be able to wake anyone."""
+    language = Language(user.language)
+    title = person.name if person else STRANGER[language]
+    notice = push.Notice(title, GUARD[kind][language], f"guard:{about}", urgent=True)
+    return await _show(user, notice)
 
 
 async def _show(user: store.User, notice: push.Notice) -> bool:

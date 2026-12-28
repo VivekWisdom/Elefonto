@@ -80,6 +80,7 @@ from ..stores import accounts as linked
 from ..stores import admin as changes_made
 from ..stores import costs as costs_kept
 from ..stores import elephant as told_him
+from ..stores import guard as guarded_calls
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
@@ -110,6 +111,7 @@ from . import (
 from . import budget as money
 from . import chat as chats
 from . import feedback as thoughts
+from . import guard as guards
 from . import help as helping
 from . import line as line_switches
 from . import live as going_on
@@ -138,6 +140,7 @@ app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
+app.include_router(guards.router)
 app.include_router(costs.router)
 app.include_router(money.router)
 app.include_router(overview.router)
@@ -504,6 +507,8 @@ class Me(BaseModel):
     tell_stays: bool  # and stays open over every page, listening for the next thing
     tell_talks: bool  # and understands "no, make it seven", or two things at once
     can_chat: bool  # one chat for each person, on their page
+    can_guard: bool  # have strangers answered by the guard, and try it
+    sees_guard: bool  # and be told of its calls, also those of others
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
@@ -1570,6 +1575,7 @@ class OtherCall(BaseModel):
     name: str | None = None
     may_have_stopped: bool = False
     connected: bool = False  # they have an account, and can be rung back
+    warning: guards.guard.Caution | None = None  # what a stranger said may be fraud, or wasn't read
 
 
 class NobodysLine(Exception):
@@ -1839,6 +1845,8 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_stays=telling.stays() and switches.allows(Feature.TELL),
         tell_talks=telling.talks() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
+        can_guard=guards.may_try(user),
+        sees_guard=guards.guard.is_on() and (user.is_owner or user.auth_user_id is not None),
         rings_phones=ring_out.may_use(user) is not None,
         paused=paused_for(user),
         notify_key=notify.public_key(),
@@ -2209,6 +2217,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         changes_made.forget_old_changes,
         costs_kept.forget_old,
         told_him.forget_old,
+        guarded_calls.forget_old,
     ):
         await by_itself(step)
     if lost := await by_itself(stops.give_up_on_lost_recaps):

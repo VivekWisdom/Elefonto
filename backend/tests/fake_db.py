@@ -52,6 +52,8 @@ PARENTS = {
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
     ("phone_rings", "people"): ("person_id", "id"),
+    ("guard_calls", "users"): ("user_id", "id"),
+    ("guard_calls", "people"): ("person_id", "id"),
 }
 STAYS = {
     ("service_settings", "users"),
@@ -105,6 +107,7 @@ DEFAULTS = {
         "words_deleted_at": None,
         "texts_agreed_at": None,
         "phone_told_at": None,
+        "guard_told_at": None,
         "created_at": now(),
     },
     "calls": lambda: {
@@ -174,6 +177,27 @@ DEFAULTS = {
         "attempt_id": None,
         "state": "ringing",
         "checked_at": None,
+    },
+    "guard_calls": lambda: {
+        "id": str(uuid4()),
+        "person_id": None,
+        "created_at": now(),
+        "finds_language": False,
+        "state": "waiting",
+        "outcome": None,
+        "signs": [],
+        "worrying": False,
+        "unchecked": False,
+        "message": None,
+        "steps": [],
+        **dict.fromkeys(("rings_until", "answered_at", "ended_at")),
+    },
+    "other_calls": lambda: {
+        "created_at": now(),
+        "urgent": False,
+        "recap": "writing",
+        "notes": [],
+        "warning": None,
     },
     "feedback": lambda: {
         "version": "",

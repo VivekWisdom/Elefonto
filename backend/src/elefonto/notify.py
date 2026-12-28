@@ -60,6 +60,12 @@ class Kind(StrEnum):
     ANSWERED = "answered"  # they answered a message in the user's voice
     WROTE = "wrote"  # another account wrote a text, which nobody but the two reads
     READY = "ready"  # they accepted an invitation, so the two can call each other
+    # The guard (`guarding.py`). The name is that of whoever's phone it was, or nobody's.
+    GUARD_RINGS = "guard_rings"  # it lets a stranger through, if the user answers now
+    GUARD_AWAY = "guard_away"  # it turned away a call that looked like fraud
+    GUARD_WORRY = "guard_worry"  # a stranger left a message, or rang, and it may be fraud
+    GUARD_MESSAGE = "guard_message"  # a stranger left a message
+    GUARD_DANGER = "guard_danger"  # a stranger says that someone may be in danger
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
     # Only for the owner too: 80 and 100 percent of the day's money (budget.py).
@@ -68,6 +74,8 @@ class Kind(StrEnum):
 
 
 ABOUT_US = {Kind.BROKEN: "/numbers", Kind.NEARLY_SPENT: "/admin", Kind.SPENT: "/admin"}
+
+FROM_GUARD = (Kind.GUARD_AWAY, Kind.GUARD_WORRY, Kind.GUARD_MESSAGE, Kind.GUARD_DANGER)
 
 
 @dataclass(frozen=True)
@@ -99,7 +107,7 @@ class Note:
 
     def _page(self) -> str:
         # After the #, so that a call's ID reaches no server log.
-        if self.kind is Kind.DIRECT:
+        if self.kind in (Kind.DIRECT, Kind.GUARD_RINGS):
             return f"/talk#{self.call_id}"
         if self.kind is Kind.ON_LINE:
             return f"/live#{self.call_id}"
@@ -107,12 +115,18 @@ class Note:
             return f"/help#{self.call_id}"
         if self.kind in ABOUT_US:
             return ABOUT_US[self.kind]
+        if self.kind in FROM_GUARD:
+            return "/guard"
         return f"/people/{self.person.id}" if self.person else "/"
 
     @property
     def waits(self) -> int:
         """Seconds. Being rung is no news once it is over, and neither is a call that goes on."""
-        short = {Kind.DIRECT: RINGS_SECONDS, Kind.ON_LINE: CALL_SECONDS}
+        short = {
+            Kind.DIRECT: RINGS_SECONDS,
+            Kind.GUARD_RINGS: RINGS_SECONDS,
+            Kind.ON_LINE: CALL_SECONDS,
+        }
         return short.get(self.kind, WAITS_SECONDS)
 
 

@@ -47,6 +47,7 @@ from ..stores import direct
 from ..stores import words as saved_words
 from .clips import Clips, NoClip
 from .costs import count
+from .guard import StrangerCall, for_guard
 from .interpreter import Interpreter, Side
 from .words import Words, for_call
 from .words import forget as forget_words
@@ -976,7 +977,7 @@ class Call:
                 self.dispatch(Event.NO_TRANSLATION)
 
 
-running: dict[str, Call] = {}  # by job ID
+running: dict[str, Call | StrangerCall] = {}  # by job ID
 
 
 async def after_call(ctx: JobContext) -> None:
@@ -1010,6 +1011,10 @@ async def call(ctx: JobContext) -> None:
     protect_logs()
     try:
         record = await store.find_call(UUID(call_id(ctx.job.room.name)))
+        if not record and (stranger := await for_guard(ctx, UUID(call_id(ctx.job.room.name)))):
+            running[ctx.job.id] = stranger
+            await stranger.run()
+            return
         memories, kept = [], []
         if record:
             memories, kept = await asyncio.gather(
