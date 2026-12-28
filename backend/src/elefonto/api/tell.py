@@ -8,6 +8,7 @@ to the page that sent them, with a ticket in case the user wants the maker to re
 (`api/elephant.py`).
 """
 
+import asyncio
 import os
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
@@ -30,6 +31,8 @@ from .circles import TimeZone
 from .who import MyUser
 
 router = APIRouter(prefix="/api")
+
+NAMES_SECONDS = 1.0  # for taking them out of a sentence
 
 
 def is_on() -> bool:
@@ -123,15 +126,23 @@ def card_for(found: tell.Understood, said: str, *, checked: bool, at_once: bool 
     )
 
 
-def told(answer: listener.Answer, everyone: list[Person], user: store.User) -> Told | None:
+async def told(answer: listener.Answer, everyone: list[Person], user: store.User) -> Told | None:
+    """Without a ticket the page doesn't ask whether the sentence may be sent. The card matters more, so
+    it never waits long for one, and never fails with it."""
     found, language = answer.found, answer.language
     if found.outcome is Outcome.DANGER or not answer.checked:
         return None
-    said = elephant.without_names(answer.said, everyone, user.name, found.word)
-    sentence = elephant.Sentence(said, language, found.outcome, found.task)
-    secret = os.environ["SUPABASE_SECRET_KEY"]
-    ticket = elephant.ticket_for(sentence, user.id, datetime.now(UTC), secret)
-    return Told(text=answer.said, language=language, to_send=ticket and said, ticket=ticket)
+    shown = Told(text=answer.said, language=language)
+    # In a thread: many people and a long sentence can take a second, and others are waiting too.
+    hide = asyncio.to_thread(elephant.without_names, answer.said, everyone, user.name, found.word)
+    try:
+        said = await asyncio.wait_for(hide, NAMES_SECONDS)
+        sentence = elephant.Sentence(said, language, found.outcome, found.task)
+        secret = os.environ["SUPABASE_SECRET_KEY"]
+        ticket = elephant.ticket_for(sentence, user.id, datetime.now(UTC), secret)
+    except Exception:  # noqa: BLE001
+        return shown
+    return shown.model_copy(update={"to_send": ticket and said, "ticket": ticket})
 
 
 @router.post("/tell", response_model=Card, response_model_exclude_none=True)
@@ -157,5 +168,5 @@ async def tell_the_elephant(
     if what := elephant.what_came(answer.found, checked=answer.checked):
         after.add_task(count, what, answer.language, answer.found.task)
     card = card_for(answer.found, answer.said, checked=answer.checked, at_once=answer.at_once)
-    card.told = told(answer, everyone, user)
+    card.told = await told(answer, everyone, user)
     return card

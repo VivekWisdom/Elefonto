@@ -131,9 +131,10 @@ async function heard(page: { settle: () => Promise<void> }) {
   await page.settle();
 }
 
-const status = (page: Awaited<ReturnType<typeof screen>>) =>
+type Page = Awaited<ReturnType<typeof screen>>;
+const status = (page: Page) =>
   page.all("p").filter(({ props }) => props.role === "status");
-const has112 = (page: Awaited<ReturnType<typeof screen>>) =>
+const has112 = (page: Page) =>
   page.all("a").some(({ props }) => props.href === "tel:112");
 
 test("an answer that nobody could check shows 112, says it, and calls nobody", async () => {
@@ -328,6 +329,97 @@ test("Undo never brings back more than was there before", async () => {
   };
   assert.deepEqual(await undo(false), [en.tell.undo, en.tell.again]);
   assert.deepEqual(await undo(true), [en.tell.again]); // an earlier press had put her aside
+});
+
+// --- "That's wrong" while he listens for a yes
+
+const told = { text: "Call Nani", language: "en" as const, to_send: "Call …", ticket: "t1" };
+const asksToCall: Card = { ...call, told };
+const LONG = [0.002, 0.002, ...Array(60).fill(0.05)]; // somebody is still speaking
+
+async function until(page: Page, text: string) {
+  for (let tries = 0; tries < 200; tries += 1) {
+    if (status(page).some((one) => one.text === text)) return;
+    await wait(2);
+    await page.settle();
+  }
+  assert.fail(`never: ${text}`);
+}
+
+/** He has asked "Call Nani?" and listens, with `loud` in the room. */
+async function listening(loud: number[]) {
+  const page = await telling();
+  await tell(page, async () => {
+    Object.assign(sound, { loud: [...loud] });
+    return Response.json(asksToCall);
+  });
+  await until(page, en.tell.listening);
+  return page;
+}
+
+test("after That's wrong a spoken yes calls nobody, and danger still shows 112", async () => {
+  for (const when of ["while he listens", "while it is checked"]) {
+    for (const [name, answer, says] of heardLate) {
+      let let_go: () => void = () => {};
+      answers["POST /api/tell/yes"] = () =>
+        new Promise((resolve) => (let_go = () => resolve(answer())));
+      asked = [];
+      const about = `${name}, ${when}`;
+      const page = await listening(when === "while he listens" ? LONG : WORDS);
+      if (when === "while he listens") await wait(30); // some words were said by now
+      else await until(page, en.oneMoment);
+      await page.press(en.tell.wrong);
+      assert.ok(page.text().includes(en.tell.maySend), about);
+      assert.ok(status(page).every(({ text }) => text === ""), about); // he no longer listens
+      await wait(150);
+      assert.equal(sent("/api/tell/yes").length, 1, about); // it may have been a call for help
+      let_go();
+      await wait(30);
+      await page.settle();
+      assert.deepEqual(page.went, [], about);
+      assert.equal(has112(page), says !== null, about);
+      assert.equal(page.text().includes(en.tell.maySend), says === null, about);
+      assert.ok(!spoken().includes("no_yes"), about);
+      assert.equal(sound.open, 0, about);
+      page.leave();
+    }
+  }
+});
+
+test("That's wrong ends the listening at once when nobody has said anything", async () => {
+  const page = await listening([0.002]);
+  await page.press(en.tell.wrong);
+  await wait(15); // three steps, where he would listen for fifty
+  assert.equal(sound.open, 0);
+  Object.assign(sound, { loud: [...WORDS] }); // a yes to the new question
+  await wait(200);
+  await page.settle();
+  assert.equal(sent("/api/tell/yes").length, 0);
+  assert.deepEqual(page.went, []);
+  page.leave();
+});
+
+test("That's wrong while he still asks stops him, and he never listens", async () => {
+  let speak: (sound: Response) => void = () => {};
+  answers["POST /api/tell/speak"] = () => new Promise((resolve) => (speak = resolve));
+  answers["POST /api/tell/yes"] = () => Response.json({ answer: "yes", checked: true });
+  const page = await telling();
+  await tell(page, asksToCall);
+  const opened = sound.opened;
+  await page.press(en.tell.wrong);
+  speak(new Response("sound"));
+  await heard(page);
+  assert.equal(sound.opened, opened);
+  assert.deepEqual([sent("/api/tell/yes").length, page.went], [0, []]);
+  // The next sentence is a new one: he asks and listens again.
+  delete answers["POST /api/tell/speak"];
+  await page.press(en.tell.again);
+  Object.assign(sound, { loud: [...WORDS] });
+  await tell(page, asksToCall);
+  await heard(page);
+  assert.equal(sent("/api/tell/yes").length, 1);
+  assert.equal(page.went.length, 1);
+  page.leave();
 });
 
 // --- they had gone on to something else before anyone had checked for danger

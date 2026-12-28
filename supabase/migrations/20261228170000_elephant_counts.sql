@@ -52,7 +52,8 @@ revoke execute on function public.count_elephant(text, text, text)
 grant execute on function public.count_elephant(text, text, text) to service_role;
 
 -- This week and the three before it. A language or a task with fewer than 5 sentences in that time is
--- added to 'other', so that one person who speaks it can't be told from the page.
+-- added to 'other'. That makes it harder to guess who it was, and no more: the five are sentences, not
+-- people, so with few users they can all be one person's.
 create function public.read_elephant()
 returns jsonb
 language sql
@@ -129,7 +130,8 @@ grant execute on function public.read_elephant() to service_role;
 -- --- sentences
 
 -- Only after "That's wrong" and a yes to this very text. The names we know are taken out first, and
--- nothing says who sent it: no account, no time, and a number that is random. It goes after 30 days
+-- it isn't saved who sent it: no account, no time, and a number that is random. With few users the
+-- words, the language and the day can still let someone guess. It goes after 30 days
 -- (`forget_old` in `stores/elephant.py`), or as soon as it is deleted on the admin page.
 create table public.elephant_sentences (
   id uuid primary key,

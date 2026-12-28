@@ -1026,7 +1026,7 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **2. Counts from real use, for the owner only. Built.** How often he understood at once, asked who was meant, asked for something else, said "I can't do that" or heard nothing, and how often the card was pressed or closed. By language and task, never by user. Never the words, a name or the recording. Language and task are added up apart, and one with fewer than five sentences in four weeks shows as "Others".
 
-**3. "That's wrong" on a card. Built.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default. The names we know are taken out before it is shown. It is saved without saying who sent it, and goes after 30 days.
+**3. "That's wrong" on a card. Built.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default. The names we know are taken out before it is shown. It isn't saved who sent it, though with few users the owner may be able to guess, and it goes after 30 days.
 
 **4. Then better, by what the counts show. Not yet: it waits for them.** The likely first ones, from the "Later" table of M36: move or delete a reminder, and two tasks in one sentence. Each change has to pass `eval_tell.py` again: no wrong person offered as certain, no danger missed.
 

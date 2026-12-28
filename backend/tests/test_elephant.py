@@ -3,19 +3,23 @@
 What matters most here: no word, name or account reaches a log, a count or the database, except the one
 sentence that somebody chose to send. All people and emails are made up."""
 
+import asyncio
 import json
 import logging
 import re
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 
 from elefonto import store, usage
+from elefonto.api import app
 from elefonto.api import elephant as module
 from elefonto.config import ROOT
-from elefonto.core import at_once, certain, elephant, tell, why
+from elefonto.core import at_once, certain, elephant, limits, tell, why
 from elefonto.core.elephant import LEFT_OUT, What
 from elefonto.core.language import Language
 from elefonto.core.prices import Service, Unit
@@ -29,6 +33,7 @@ from .scripts import script
 from .test_rules import person
 from .test_tell import MAMMI, NANI, NOW, PEOPLE, STOP, form
 from .test_voice import wav
+from .world import SITE
 
 evals = script("eval_tell")
 CASES = evals.cases(list(Language))
@@ -239,16 +244,76 @@ def test_before_the_migration_all_goes_on(home):
 
 
 def test_the_count_comes_after_the_answer(home, monkeypatch):
-    """`BackgroundTask` runs once the answer is out. Nothing may wait for it before that."""
+    """The last byte of the answer is out before anything is counted, whoever counts."""
     order = []
 
     async def count(what, _language, _task):
         order.append(what)
 
+    async def watched(scope, receive, send):
+        async def sends(message):
+            await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                order.append("answered")
+
+        await app.app(scope, receive, sends)
+
     monkeypatch.setattr("elefonto.api.tell.count", count)
-    monkeypatch.setattr("elefonto.api.tell.told", lambda *_given: order.append("card") and None)
-    say(home)
-    assert order == ["card", What.UNDERSTOOD]
+    monkeypatch.setattr("elefonto.stores.elephant.count", count)
+    client = TestClient(watched, base_url=SITE, cookies=home.tara.cookies)
+    say(home, client=client)
+    say(home, "", client=client)
+    assert did(home, "wrong", client=client).status_code == 204
+    assert order == [
+        *("answered", What.UNDERSTOOD),
+        *("answered", What.SILENT),
+        *("answered", What.WRONG),
+    ]
+
+
+@pytest.mark.parametrize("signed_in", [True, False])
+def test_nobody_can_make_up_the_counts(home, signed_in):
+    client = home.tara if signed_in else home.browser()
+    if not signed_in:
+        assert client.post("/api/visit").status_code == 204
+    each, _ = limits.a_day(limits.Kind.CARD)
+    home.db.rows("elephant_counts").clear()
+    answers = [did(home, "wrong", client) for _ in range(each + 1)]
+    assert {one.status_code for one in answers[:-1]} == {204}
+    assert answers[-1].status_code == 429
+    assert counted(home) == {"wrong": each}
+    used = [row for row in home.db.rows("usage") if row["kind"] == "card"]
+    assert len(used) == each and "wrong" not in json.dumps(used, default=str)
+    assert say(home, client=client).status_code == 200  # he still listens
+
+
+@pytest.mark.parametrize("fault", ["fails", "takes long"])
+def test_taking_names_out_never_costs_the_card(home, monkeypatch, fault):
+    whole = say(home).json()
+
+    def without_names(*_given):
+        if fault == "fails":
+            raise RuntimeError(SECRET)
+        time.sleep(0.5)
+        return "Call"
+
+    monkeypatch.setattr(elephant, "without_names", without_names)
+    monkeypatch.setattr("elefonto.api.tell.NAMES_SECONDS", 0.05)
+    found = say(home)
+    assert found.status_code == 200
+    # Nothing can be sent then, and all else is as it was.
+    told = whole.pop("told")
+    assert found.json() == whole | {"told": {"text": told["text"], "language": told["language"]}}
+
+
+def test_names_are_taken_out_beside_the_other_requests(home, monkeypatch):
+    def without_names(said, *_given):
+        with pytest.raises(RuntimeError):
+            asyncio.get_running_loop()
+        return said
+
+    monkeypatch.setattr(elephant, "without_names", without_names)
+    assert say(home).json()["told"]["ticket"]  # there is none after any failure
 
 
 # --- what the owner sees of them

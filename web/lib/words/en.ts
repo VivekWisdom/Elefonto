@@ -1295,9 +1295,9 @@ export const en = {
     aloudOff: "Only on the screen",
     /** “That’s wrong”, and then whether that one sentence may be sent. */
     wrong: "That’s wrong",
-    counted: "Thank you. That’s been counted.",
+    counted: "Thank you.",
     maySend: "May the maker of this app read this sentence, to make me better?",
-    sendHint: "Only these words go, with their language and what I made of them, and not who said them. Names I recognise are left out. It’s deleted after 30 days.",
+    sendHint: "Only these words go, with their language, the day and what I made of them, and not who said them. Names I recognise are left out. It’s deleted after 30 days.",
     sendNo: "No",
     sendYes: "Yes, send it",
     before: "What we said before",

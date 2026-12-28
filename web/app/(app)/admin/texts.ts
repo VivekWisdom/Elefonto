@@ -184,6 +184,7 @@ export const t = {
     feedback: "feedback",
     tell: "telling the elephant",
     speak: "the elephant’s spoken answers",
+    card: "pressing or closing the elephant’s card",
     ask: "questions from recaps",
   },
   first50: "Not more than 50 are shown. Search for the others by email.",
@@ -264,7 +265,8 @@ export const elephant = {
   byLanguage: "By language",
   byTask: "By task",
   few: "Others",
-  fewHint: "One with fewer than five sentences is only in “Others”.",
+  fewHint:
+    "One with fewer than five sentences is only in “Others”. Five can still all be from one person.",
   tasks: {
     call: "Call",
     remind: "Reminder",
@@ -289,7 +291,7 @@ export const elephant = {
 
   sent: (count: number) => `Sentences sent to you (${count})`,
   sentAbout:
-    "Someone said that he was wrong, and chose to send this one sentence. Nobody can tell who. Each goes by itself after 30 days.",
+    "Someone said that he was wrong, and chose to send this one sentence. It isn’t saved who it was. With few users you may still be able to guess. Each goes by itself after 30 days.",
   askDelete: "Delete this sentence?",
   delete: "Delete",
   deleted: "A sentence sent about the elephant: deleted",

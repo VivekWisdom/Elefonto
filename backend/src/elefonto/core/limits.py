@@ -39,6 +39,7 @@ class Kind(StrEnum):
     FEEDBACK = "feedback"  # what the user thinks of the app, written to its maker
     TELL = "tell"  # something said to the elephant on Today
     SPEAK = "speak"  # one of his answers, spoken
+    CARD = "card"  # what became of his card, for the counts. Never which
     ASK = "ask"  # questions made from a recap, or put into another language
 
 
@@ -72,6 +73,7 @@ _A_DAY = {
     Kind.FEEDBACK: (5, 100),
     Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
+    Kind.CARD: (60, 600),  # two for each sentence. Costs nothing, but nobody may make up the counts
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
 }
 

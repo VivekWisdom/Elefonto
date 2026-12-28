@@ -80,6 +80,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
   const [done, setDone] = useState<Done | null>(null); // without a press
   const [failed, setFailed] = useState(false); // that
   const [aside, setAside] = useState<"listening" | "checking" | "noYes" | null>(null);
+  const saidWrong = useRef(false); // then a yes is about something else, until the next sentence
 
   useEffect(() => {
     here.current = true;
@@ -97,12 +98,17 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
     if (!speaks || !card) return;
     let here = true;
     async function answer(card: Card) {
+      if (saidWrong.current && mayListen(card)) return;
       const line = failed ? ({ line: "didnt_save" } as const) : lineFor(card, seen && asSomeone(seen.person));
       const heard = line !== null && (await say(line));
       // Without the question, a yes would answer nothing.
       if (!here || !heard || failed || !mayListen(card) || !card.person) return;
       // It fails only before anything was heard, as when the microphone is refused.
-      const found = await hearYes(card.person.id, (step) => here && setAside(step)).catch(() => null);
+      const found = await hearYes(
+        card.person.id,
+        (step) => here && !saidWrong.current && setAside(step),
+        () => saidWrong.current,
+      ).catch(() => null);
       // They have gone on to something else, here or on another page. 112 still shows.
       if (!here) return found ? lateHelp(found.answer === "danger", found.checked) : undefined;
       setAside(null);
@@ -112,9 +118,10 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
         pressed();
         return router.push(callPath(card.person));
       }
-      setAside("noYes");
+      if (!saidWrong.current) setAside("noYes");
       // Then 112 is shown, and said. A new card, so nothing listens again.
       if (!found.checked) return setCard({ ...card, checked: false });
+      if (saidWrong.current) return;
       void say({ line: "no_yes" });
     }
     void answer(card);
@@ -165,8 +172,17 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
     }
   }
 
+  /** "That's wrong": a yes from now on answers another question. */
+  function notThat() {
+    saidWrong.current = true;
+    setAside(null);
+    // Once he listens, `hearYes` ends it: a call for help may have been said already.
+    if (aside !== "listening" && aside !== "checking") hush();
+  }
+
   async function send(clip: Blob) {
     setUnsure(false);
+    saidWrong.current = false;
     try {
       const path = `/api/tell?timezone=${encodeURIComponent(ownZone())}`;
       const found = await api<Card>(path, { method: "POST", body: clip });
@@ -198,7 +214,8 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
     setCard(null);
   }
 
-  const checked = card ? card.checked : !unsure;
+  // The card of an earlier sentence says nothing about one that nobody could check.
+  const checked = !unsure && (card?.checked ?? true);
   // Where someone may need help, nothing else is said or asked.
   const calm = checked && card?.outcome !== "danger";
   return (
@@ -251,7 +268,9 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
           />
         </>
       )}
-      {calm && found && <Wrong key={found.told?.ticket ?? found.told?.text} card={found} />}
+      {calm && found && (
+        <Wrong key={found.told?.ticket ?? found.told?.text} card={found} onPress={notThat} />
+      )}
     </div>
   );
 }
@@ -302,7 +321,8 @@ function Ask({ card }: { card: Card | null }) {
           {words.nav.people}
         </Link>
       ) : (
-        <Examples say={[t.sayCall, t.sayRemind, t.sayLast]} />
+        // The longest one only at first: after a try, "That's wrong" needs the room.
+        <Examples say={card ? [t.sayCall, t.sayLast] : [t.sayCall, t.sayRemind, t.sayLast]} />
       )}
     </div>
   );

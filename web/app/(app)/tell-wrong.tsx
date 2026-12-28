@@ -12,9 +12,10 @@ import { hint, quiet, secondary } from "@/lib/ui";
 /**
  * "That's wrong", below whatever he understood. The press only counts. Then a second question asks
  * whether this one sentence may go to the maker, and shows exactly what would. Nothing goes without
- * that yes. `card` is as the server sent it: the proof fits only that.
+ * that yes. `card` is as the server sent it: the proof fits only that. `onPress` ends his listening for
+ * a spoken yes, which would otherwise answer the question that stood here before.
  */
-export function Wrong({ card }: { card: Card }) {
+export function Wrong({ card, onPress }: { card: Card; onPress: () => void }) {
   const words = useWords();
   const t = words.tell;
   const { told, outcome, task } = card;
@@ -23,6 +24,7 @@ export function Wrong({ card }: { card: Card }) {
   const { to_send, ticket, language } = told;
 
   function press() {
+    onPress();
     wrong(card);
     setStep(to_send && ticket ? "ask" : "counted");
   }

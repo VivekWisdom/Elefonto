@@ -19,7 +19,7 @@ from pydantic import BaseModel, StringConstraints
 from starlette.background import BackgroundTasks
 
 from .. import store, usage
-from ..core import elephant, incoming, tell, why
+from ..core import elephant, incoming, limits, tell, why
 from ..core.decisions import EMERGENCY
 from ..core.language import Language
 from ..core.prices import Feature as For
@@ -70,11 +70,15 @@ def only_if_on() -> None:
 
 
 @router.post("/count", status_code=204)
-async def count(_user: MyUser, did: Did, after: BackgroundTasks) -> None:
-    """Pressed, closed, or "That's wrong". Whose card it was is asked nowhere, and nobody waits."""
+async def count(user: MyUser, did: Did, after: BackgroundTasks) -> None:
+    """Pressed, closed, or "That's wrong". The limit knows that this user's card came to an end, never
+    how. The page doesn't wait for the answer."""
+    from .app import allow
+
     only_if_on()
     if did.what not in elephant.BY_THE_USER:
         raise HTTPException(422, "The server counts that itself")
+    await allow(limits.Kind.CARD, user)
     after.add_task(kept.count, did.what, did.language, did.task)
 
 

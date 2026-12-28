@@ -28,12 +28,25 @@ export function goOn(levels: (number | null)[]): "on" | "send" | "drop" {
   if (levels.includes(null)) return "drop";
   const over = levels.length >= LONGEST;
   const all = levels as number[];
-  const room = Math.min(...all.filter((level) => level > 0)); // 0 is before the first sound arrives
-  const loud = all.map((level) => level > Math.max(QUIETEST, room * 3));
-  const last = loud.lastIndexOf(true);
+  const last = lastWord(all);
   if (last < 0) return over ? "drop" : "on"; // nobody spoke, so nothing leaves the browser
   const paused = all.length >= SHORTEST && all.length - 1 - last >= PAUSE;
   return over || paused ? "send" : "on";
+}
+
+/** The last step in which somebody spoke, or -1. */
+function lastWord(levels: number[]) {
+  const room = Math.min(...levels.filter((level) => level > 0)); // 0 is before the first sound arrives
+  return levels.map((level) => level > Math.max(QUIETEST, room * 3)).lastIndexOf(true);
+}
+
+/**
+ * The same once no yes is wanted any more. Without a word so far it ends at once. With one it is sent
+ * as soon as it is long enough for the server, because it may have been a call for help.
+ */
+export function goOnUnwanted(levels: (number | null)[]): "on" | "send" | "drop" {
+  if (levels.includes(null) || lastWord(levels as number[]) < 0) return "drop";
+  return levels.length >= SHORTEST ? "send" : "on";
 }
 
 /** How loud it is now, from 0 to 1. null while it doesn't run: Safari may want a press for that. */
@@ -59,11 +72,12 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /**
  * null if nothing was sent: nobody said anything, it was stopped, or this browser can't tell how loud
  * it is, and then the microphone isn't even asked for. `onStep` once it is on, and once it is off
- * again and the answer is being checked.
+ * again and the answer is being checked. After `unwanted` a yes counts for nothing, and danger does.
  */
 export async function hearYes(
   person_id: number,
   onStep: (step: "listening" | "checking") => void,
+  unwanted: () => boolean = () => false,
 ): Promise<Heard | null> {
   const before = untilHushed();
   const room = loudness();
@@ -83,14 +97,14 @@ export async function hearYes(
       await wait(STEP_MS);
       if (!goesOn()) return null;
       levels.push(room.now());
-      next = goOn(levels);
+      next = unwanted() ? goOnUnwanted(levels) : goOn(levels);
     }
     if (next === "drop") return null;
     recording.stop();
     onStep("checking");
     const heard = await check(person_id, recording);
     // Danger counts whatever has happened since. A yes only if nothing has.
-    return heard.answer === "yes" && !goesOn() ? null : heard;
+    return heard.answer === "yes" && (unwanted() || !goesOn()) ? null : heard;
   } finally {
     room.close();
     recording?.cancel();
