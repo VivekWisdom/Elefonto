@@ -214,6 +214,17 @@ test("an answer that wasn't a clear yes doesn't make him ask who", async () => {
   assert.ok(page.text().includes(en.tell.call("Nani")), "he forgot whom he asked about");
 });
 
+test("what couldn't be checked after his question still shows 112", async () => {
+  says = [call, card({ outcome: "who", task: "call", person: undefined, could_be: [], checked: false })];
+  yes = { answer: "unclear", checked: true };
+  const page = await staying();
+  await until(page, () => hears(page), "he doesn't listen");
+  speak();
+  await until(page, () => page.text().includes(en.tell.listening), "he doesn't wait for a yes");
+  speak();
+  await until(page, () => has112(page), "112 was lost");
+});
+
 test("instead of a yes they may say the next thing", async () => {
   says = [call, page_of_nani];
   yes = { answer: "unclear", checked: true };

@@ -16,6 +16,7 @@ from functools import cache
 
 from . import certain, incoming, numbers, which_day
 from .language import Language
+from .reminders import TOMORROW
 from .rules import Person
 from .tell import Outcome, Task, Understood, _read
 
@@ -28,12 +29,7 @@ _TODAY = certain.composed(
     ಇಂದು ಇವತ್ತು ಇವತ್ತೇ ഇന്ന് ഇന്നുതന്നെ આજે આજ ਅੱਜ ଆଜି
     """
 )
-_TOMORROW = certain.composed(
-    """
-    tomorrow कल उद्या उद्याच কাল কালকে কালই আগামীকাল நாளை நாளைக்கு நாளைக்கே రేపు రేపే ನಾಳೆ ನಾಳೆಯೇ
-    നാളെ કાલે કાલ ਕੱਲ ਕੱਲ੍ਹ ਭਲਕੇ କାଲି ଆସନ୍ତାକାଲି
-    """
-)
+_TOMORROW = certain.composed(TOMORROW)
 _WEEKDAYS = certain.composed(
     """
     monday tuesday wednesday thursday friday saturday sunday

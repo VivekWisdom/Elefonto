@@ -190,19 +190,17 @@ export function lineFor(card: Card, today: Someone | null): Spoken | null {
   }
 }
 
-/** Whom a spoken yes may be about: only a call, to whom his question names. `today` is the suggestion. */
-export function askedAbout({ outcome, task, person, checked }: Card, today: Someone | null = null) {
-  const one = task === "call" ? person : task === "suggest" ? today : null;
-  return outcome === "card" && checked && one && !one.cannot_ring ? one : null;
+/**
+ * Whom a spoken yes may be about: only a call, to the one his question names. That is someone certain,
+ * the only one it may be ("Call Nani?" is the same question), or `today`, the suggestion.
+ */
+export function askedAbout({ outcome, task, person, could_be, checked }: Card, today: Someone | null = null) {
+  const maybe = could_be?.length === 1 ? could_be[0] : null;
+  const call = outcome === "card" ? person : outcome === "who" ? maybe : null;
+  const one = task === "call" ? call : task === "suggest" && outcome === "card" ? today : null;
+  return checked && one && !one.cannot_ring ? one : null;
 }
 export const mayListen = (card: Card, today: Someone | null = null) => askedAbout(card, today) !== null;
-
-/** "Call Nani?" to someone who isn't certain is the same question, so a yes answers it too. */
-export function oneToCall(card: Card): Card {
-  const [one, ...more] = card.could_be ?? [];
-  const asks = card.outcome === "who" && card.task === "call" && one && more.length === 0;
-  return asks && !one.cannot_ring ? chosen(card, one) : card;
-}
 
 /** What he answered, in one line, as the heading of his card says it. null where 112 comes first. */
 export function hisAnswer(card: Card, today: Someone | null, words: Words): string | null {

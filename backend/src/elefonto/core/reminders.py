@@ -225,6 +225,12 @@ def form_rules(people: Sequence[Person], now: datetime) -> str:
     return f"{FORM_STARTS}\n{{\n{keys}\n}}"
 
 
+def am_or_pm(texts: Sequence[str]) -> set[str]:
+    """ "7 AM", "7am" and "7 a.m.", and not "I am"."""
+    found = (re.findall(r"(?<!i )(?<![^\W\d_])([ap])\.? ?m\b", one.casefold()) for one in texts)
+    return {f"{half}m" for each in found for half in each}
+
+
 def _clock(said: object, part: object, texts: Sequence[str] = ()) -> time | None:
     """The time they said, or a usual one for "in the evening"."""
     usual = PARTS.get(part) if isinstance(part, str) else None
@@ -233,11 +239,10 @@ def _clock(said: object, part: object, texts: Sequence[str] = ()) -> time | None
     at = time.fromisoformat(said)
     # "Six in the evening" is never 6 AM, and nobody plans a call for seven in the morning, unless
     # they say so.
-    said_am = any(re.search(r"(?<!i )\ba\.? ?m\b", text.casefold()) for text in texts)
     in_the_morning = part == "morning" or (part == "night" and at.hour < 5)
     if at.hour < 12 and part in ("afternoon", "evening", "night") and not in_the_morning:
         return at.replace(hour=at.hour + 12)
-    if part is None and 1 <= at.hour < 8 and not said_am:
+    if part is None and 1 <= at.hour < 8 and "am" not in am_or_pm(texts):
         return at.replace(hour=at.hour + 12)
     return at
 
@@ -249,6 +254,10 @@ _EITHER_WAY = {
     2: "परसों parso parson परवा পরশু ਪਰਸੋਂ પરમદિવસે ପଅରଦିନ",
 }
 
+TOMORROW = """
+tomorrow कल उद्या उद्याच কাল কালকে কালই আগামীকাল நாளை நாளைக்கு நாளைக்கே రేపు రేపే ನಾಳೆ ನಾಳೆಯೇ
+നാളെ કાલે કાલ ਕੱਲ ਕੱਲ੍ਹ ਭਲਕੇ କାଲି ଆସନ୍ତାକାଲି
+"""
 _TODAY = "today tonight आज aaj আজ আজকে ਅੱਜ આજે આજ ଆଜି"
 
 
@@ -298,6 +307,7 @@ def read_form(
         day = None
     # "At six" alone is the next six o'clock. Beside a day that we couldn't read it isn't.
     named = isinstance(said_day, str) or bool(_either_way(texts))
+    named = named or any(_words(TOMORROW) & _words(text) - {""} for text in texts)
     if day and day < today:
         day = _to_come(day, today, texts)
     elif day == today and _either_way(texts) and not any(_words(_TODAY) & _words(t) for t in texts):
@@ -306,7 +316,7 @@ def read_form(
         day = None
     if day is None and at and repeat is not Repeat.WEEKLY and not named:
         day = today if at > now.time() else today + timedelta(days=1)  # the next time it is
-    elif day is None and repeat is Repeat.DAILY:
+    elif day is None and repeat is Repeat.DAILY and not named:
         day = today
     note = said.get("note")
     return Draft(

@@ -5,6 +5,7 @@ import json
 import logging
 import re
 from asyncio import run
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -205,6 +206,27 @@ def test_anything_else_is_no_yes(said):
     for language in Language:
         assert not answers.is_yes([said], MAMMI, language), language
         assert not answers.is_yes(["Yes", said] if said else [], MAMMI, language)
+
+
+@pytest.mark.parametrize(
+    ("name", "said"),
+    [
+        ("Matt", "मत करो"),
+        ("Matt", "phone mat karo"),
+        ("Kal", "कल करो"),
+        ("Kal", "ठीक है, कल"),
+        ("Kali", "କାଲି କର"),
+        ("Kale", "ઠીક છે, કાલે"),
+        ("मम्मी", "मम्मी जी"),
+        ("Papa", "Papa ji"),
+        ("मम्मी", "ಫೋನ್ ಮಾಡಿ ಆಯ್ತು"),
+        ("मम्मी", "വിളിച്ചോ"),
+    ],
+)
+def test_a_name_never_turns_a_refusal_into_a_yes(name, said):
+    person = replace(MAMMI, name=name, relation="")
+    for language in Language:
+        assert not answers.is_yes([said, f"{said}।"], person, language), language
 
 
 # --- what is done without a press

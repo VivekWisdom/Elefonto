@@ -55,8 +55,8 @@ export function goOn(levels: (number | null)[], limits = YES): "on" | "send" | "
 function wordsIn(levels: number[]) {
   const room = Math.min(...levels.filter((level) => level > 0)); // 0 is before the first sound arrives
   const heard = levels.filter((level) => level > Math.max(QUIETEST, room * 3));
-  // The third loudest: a door or a cough is short.
-  const theirs = heard.sort((one, other) => other - one)[2] ?? 0;
+  // The fourth loudest: a door or a cough is short.
+  const theirs = heard.sort((one, other) => other - one)[3] ?? 0;
   return levels.map((level) => level > Math.max(QUIETEST, room * 3, theirs * OTHERS));
 }
 

@@ -30,7 +30,6 @@ import {
   hisAnswer,
   lineFor,
   mayListen,
-  oneToCall,
   pathOf,
   SAVED_AT,
   saveAt,
@@ -97,7 +96,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   const his = useRef<string | null>(null); // what he said last
   const [done, setDone] = useState<Done | null>(null); // without a press
   const [failed, setFailed] = useState(false); // that
-  const [aside, setAside] = useState<"listening" | "checking" | "noYes" | null>(null);
+  const [aside, setAside] = useState<"listening" | "checking" | "noYes" | "unasked" | null>(null);
   const [missed, setMissed] = useState(0); // in a row
   const [beside, setBeside] = useState(false); // "I didn't understand" while a form stays open
   const saidWrong = useRef(false); // then a yes is about something else, until the next sentence
@@ -135,7 +134,8 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
           : lineFor(card, today);
       const heard = line !== null && (await say(line));
       // Without the question, a yes would answer nothing.
-      if (!here || !heard || failed || !asked) return;
+      if (!here || failed || !asked) return;
+      if (!heard) return setAside("unasked");
       // It fails only before anything was heard, as when the microphone is refused.
       const found = await hearYes(
         asked.id,
@@ -158,7 +158,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
         if (!here) return next ? lateHelp(next.outcome === "danger", next.checked) : undefined;
         setAside(null);
         // A call without a name was an answer to him, not a new wish.
-        const isAnswer = next?.outcome === "who" && next.task === "call" && !next.could_be?.length;
+        const isAnswer = next?.checked && next.outcome === "who" && next.task === "call" && !next.could_be?.length;
         if (next && next.outcome !== "missed" && !isAnswer) return take.current?.(next);
       }
       if (!saidWrong.current) setAside("noYes");
@@ -181,7 +181,6 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   }
 
   function show(found: Card) {
-    if (stays && speaks) found = oneToCall(found);
     remember(found, hisAnswer(found, seen && asSomeone(seen.person), words));
     setTurn((now) => now + 1);
     setAside(null);
@@ -364,7 +363,9 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   const goesOn =
     stays &&
     (calm || unsure) &&
-    (!card || (asksToCall ? aside === "noYes" : goesOnAfter(card, talks)));
+    (!card || (asksToCall
+        ? aside === "noYes" || (aside === "unasked" && goesOnAfter(card, talks))
+        : goesOnAfter(card, talks)));
   const listen =
     goesOn &&
     (next && !isForm(card) ? (
@@ -421,7 +422,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
           card={card}
           suggestion={seen}
           speaks={speaks}
-          aside={aside && (aside === "checking" ? words.oneMoment : t[aside])}
+          aside={!aside || aside === "unasked" ? null : (aside === "checking" ? words.oneMoment : t[aside])}
           onWho={(person) => show(chosen(card, person))}
           onAgain={again}
           onClose={finish}
@@ -560,12 +561,7 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
     );
   }
 
-  // There from the start, or a screen reader wouldn't say what appears in it.
-  const heard = speaks && (
-    <p role="status" className={`${aside === t.listening ? "listens" : ""} min-h-7 text-xl`}>
-      {aside}
-    </p>
-  );
+  const heard = speaks && <Heard aside={aside} />;
 
   const suggested = () =>
     suggestion && today
@@ -594,7 +590,7 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
 
   if (card.outcome === "who") {
     return (
-      <Who card={card} onShow={onWho} onSaved={onClose} stays={stays}>
+      <Who card={card} onShow={onWho} onSaved={onClose} stays={stays} heard={heard}>
         {again}
       </Who>
     );
@@ -713,6 +709,16 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
   }
 }
 
+/** Beside his question. There from the start, or a screen reader wouldn't say what appears in it. */
+function Heard({ aside }: { aside: string | null }) {
+  const { tell: t } = useWords();
+  return (
+    <p role="status" className={`${aside === t.listening ? "listens" : ""} min-h-7 text-xl`}>
+      {aside}
+    </p>
+  );
+}
+
 /** Takes a reminder away, by the calendar's own route. */
 function Remove({ card, onSaved }: { card: Card; onSaved: () => void }) {
   const words = useWords();
@@ -814,6 +820,8 @@ type WhoProps = {
   onShow: (person: Someone) => void;
   onSaved: (noted: string) => void;
   stays?: boolean;
+  /** Whether he listens for a yes, or heard none. */
+  heard: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -822,7 +830,7 @@ type WhoProps = {
  * card, unless it can't be taken back. One person is asked about with the task in the question, and
  * never looks certain.
  */
-function Who({ card, onShow, onSaved, stays, children }: WhoProps) {
+function Who({ card, onShow, onSaved, stays, heard, children }: WhoProps) {
   const words = useWords();
   const t = words.tell;
   const router = useRouter();
@@ -863,6 +871,7 @@ function Who({ card, onShow, onSaved, stays, children }: WhoProps) {
         <div className="flex flex-1 flex-col justify-center gap-4">
           {about && <p className="text-xl font-semibold text-muted">{about}</p>}
           <Heading>{heading}</Heading>
+          {key === "one" && mayListen(card) && heard}
         </div>
         <div className="flex flex-col gap-3">
           {failed && <DidntSave />}
@@ -1031,18 +1040,17 @@ function Remind({ card, onCancel, onSaved, children }: RemindProps) {
     router.push(day ? `/calendar?day=${day}` : "/calendar");
     onSaved?.(day ? `${words.tell.done} · ${dayHeading(day, words)}` : words.tell.undone);
   }
-  if (short) {
-    return (
-      <>
-        {children}
-        <ReminderLine card={card} onDone={done} onChange={() => setShort(false)} />
-      </>
-    );
-  }
   return (
-    <WholeForm card={card} onCancel={onCancel} onDone={done}>
+    <>
+      {/* Above the form, so they can see that the microphone is on. In one place, or he would begin
+          to listen anew with Change. */}
       {children}
-    </WholeForm>
+      {short ? (
+        <ReminderLine card={card} onDone={done} onChange={() => setShort(false)} />
+      ) : (
+        <WholeForm card={card} onCancel={onCancel} onDone={done} />
+      )}
+    </>
   );
 }
 
@@ -1103,9 +1111,9 @@ function ReminderLine({ card, onDone, onChange }: LineProps) {
   );
 }
 
-type WholeProps = Pick<RemindProps, "card" | "onCancel" | "children"> & { onDone: (day?: string) => void };
+type WholeProps = Pick<RemindProps, "card" | "onCancel"> & { onDone: (day?: string) => void };
 
-function WholeForm({ card, onCancel, onDone, children }: WholeProps) {
+function WholeForm({ card, onCancel, onDone }: WholeProps) {
   const words = useWords();
   const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
   if (!people) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
@@ -1116,8 +1124,6 @@ function WholeForm({ card, onCancel, onDone, children }: WholeProps) {
           {words.tell.unknown(card.word)}
         </p>
       )}
-      {/* Above the form, so they can see that the microphone is on. */}
-      {children}
       <ReminderForm
         draft={{ ...EMPTY, ...card.draft, said: card.said }}
         people={people.filter((person) => !person.stopped)}

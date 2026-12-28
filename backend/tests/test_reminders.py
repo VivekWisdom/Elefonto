@@ -195,8 +195,15 @@ def test_a_day_that_was_said_never_becomes_today(said, day, expected):
     assert heard(texts=(said, ""), date=day, part_of_day="evening").on_date == expected
 
 
+def test_every_day_from_a_day_that_was_said_isnt_from_today():
+    for said, day in (("every day from 15 January", "2007-01-15"), ("कल से रोज़ शाम छह बजे", None)):
+        assert heard(texts=(said,), date=day, repeat="daily").on_date is None, said
+    for said in ("Tomorrow at six", "उद्या सहा वाजता", "நாளை ஆறு மணிக்கு"):
+        assert heard(texts=(said,), date=None).on_date is None, said
+
+
 def test_seven_am_stays_in_the_morning():
-    for said in ("Call Mammi at 7 AM", "Call Mammi at 7 a.m."):
+    for said in ("Call Mammi at 7 AM", "Call Mammi at 7 a.m.", "Call Mammi at 7am"):
         assert heard(texts=(said,), time="07:00").at_time == time(7)
     assert heard(texts=("I am free at 7",), time="07:00").at_time == time(19)
 

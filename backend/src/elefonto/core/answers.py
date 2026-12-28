@@ -78,6 +78,18 @@ def text(
 # --- a spoken yes
 
 
+# Some names sound like a refusal: "मत करो" isn't "Matt, do it". So these are looked for first.
+_REFUSES = certain.composed(
+    """
+    no not don never later tomorrow मत mat ना na नहीं नही nahi nahin कल kal परसों parso
+    नको नका नाही उद्या না নয় নেই কাল কালকে পরশু ના નહીં નહિ નથી કાલે કાલ ਨਾ ਨਹੀਂ ਮਤ ਕੱਲ ਕੱਲ੍ਹ ਭਲਕੇ
+    வேண்டாம் இல்ல இல்லை நாளை நாளைக்கு వద్దు లేదు కాదు రేపు ಬೇಡ ಇಲ್ಲ ನಾಳೆ വേണ്ട ഇല്ല നാളെ
+    ନା ନାହିଁ ନୁହେଁ କାଲି
+    """
+)
+_JI = certain.composed("जी ji ਜੀ જી")  # a yes alone, and nothing but polite after a name
+
+
 def is_yes(texts: Sequence[str], person: Person, language: Language) -> bool:
     """Only if every word is a yes, their name, or one that goes with a yes: "yes, call her now".
     "Okay" and "go ahead" are one too, because he has just asked, and it only opens the call page.
@@ -91,8 +103,14 @@ def is_yes(texts: Sequence[str], person: Person, language: Language) -> bool:
     beside = beside.union(*do_it)
 
     def is_clear(text: str) -> bool:
-        found = set(certain.others(text, [person]))
-        agrees = bool(found & yes) or any(each <= found for each in do_it)
+        every, left = certain.tokens(text), certain.others(text, [person])
+        if _REFUSES & {certain.as_written(word) for word in every}:
+            return False
+        found = set(left)
+        named = len(left) < len(every)
+        agrees = bool(found & yes) or any(
+            each <= found and not (named and each <= _JI) for each in do_it
+        )
         return agrees and found <= yes | beside
 
     return bool(said) and all(map(is_clear, said))

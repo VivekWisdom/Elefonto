@@ -17,7 +17,7 @@ from enum import StrEnum
 from . import certain, incoming, which_day
 from .at_once import _ASKS, _CLOCK, _HOURS, _TODAY, _TOMORROW, _WEEKDAYS, FIRST_HOUR, _any, _plain
 from .language import Language
-from .reminders import Reminder
+from .reminders import Reminder, am_or_pm
 from .tell import Outcome, Task, Understood, _read
 
 
@@ -163,7 +163,8 @@ def as_one(form: str | None) -> str:
 
 def in_order(found: Sequence) -> list:
     """A call comes last: its yes opens another page, and the other thing would be lost."""
-    return sorted(found, key=lambda one: one.found.task is Task.CALL)
+    late = {Task.SUGGEST: 1, Task.CALL: 2}  # a suggestion is asked about in the same way
+    return sorted(found, key=lambda one: late.get(one.found.task, 0))
 
 
 # --- which reminder, and what becomes of it
@@ -203,11 +204,13 @@ def new_time(
         return said or old
     words = {certain.as_written(word) for text in texts for word in certain.tokens(text)}
     # "7am", "7:30pm", and "19:00" by its hour.
+    words |= am_or_pm(texts)
     words |= {part for word in words for part in re.findall(r"\d+|[ap]m$", word)}
     on_24 = any(int(word) > 12 for word in words if word.isdecimal() and int(word) == said.hour)
     if words & _HOURS.keys() or on_24:
         return said
-    return said.replace(hour=said.hour % 12 + (12 if old.hour >= 12 else 0))
+    same_half = said.replace(hour=said.hour % 12 + (12 if old.hour >= 12 else 0))
+    return said if same_half.hour < 7 else same_half  # after ten in the morning, two is 2 PM
 
 
 # --- without a press
