@@ -1,6 +1,6 @@
 """Each time the user had the AI ring someone's ordinary phone. The number is never in here."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
@@ -14,6 +14,13 @@ class Ring:
     created_at: datetime
     state: str  # ringing, connected, no_answer, busy or failed
     attempt_id: str | None
+    # When what they said had been looked at, or there was nothing to look at.
+    checked_at: datetime | None = field(default=None, kw_only=True)
+
+
+@dataclass(frozen=True)
+class Told:
+    at: datetime | None  # they said yes to a message that spoke of these calls
 
 
 @dataclass(frozen=True)
@@ -22,13 +29,32 @@ class Rung(Ring):
     user: store.User
 
 
+def _time(text: str | None) -> datetime | None:
+    return datetime.fromisoformat(text) if text else None
+
+
 def _ring(row: dict) -> dict:
     return {
         "id": UUID(row["id"]),
         "created_at": datetime.fromisoformat(row["created_at"]),
         "state": row["state"],
         "attempt_id": row["attempt_id"],
+        "checked_at": _time(row.get("checked_at")),
     }
+
+
+async def told(person_id: int) -> Told | None:
+    """None: the migration isn't there yet, or the person is gone. Then no phone may ring."""
+    rows = await store._send("GET", "people", params={"id": f"eq.{person_id}"})
+    if not rows or "phone_told_at" not in rows[0]:
+        return None
+    return Told(_time(rows[0]["phone_told_at"]))
+
+
+async def they_agreed(person_id: int) -> None:
+    """Both in one write and with one time: an older `phone_told_at` doesn't count."""
+    now = store._now()
+    await store.record_consent(person_id, consent_at=now, phone_told_at=now)
 
 
 async def claim(person_id: int, on_day: date) -> UUID | None:
@@ -54,6 +80,19 @@ async def end(ring_id: UUID, state: str) -> bool:
     """False if we knew before: an ending counts once."""
     params = {"id": f"eq.{ring_id}", "state": "eq.ringing"}
     return bool(await store._send("PATCH", "phone_rings", params=params, json={"state": state}))
+
+
+async def checked(ring_id: UUID) -> None:
+    params = {"id": f"eq.{ring_id}"}
+    await store._send("PATCH", "phone_rings", params=params, json={"checked_at": store._now()})
+
+
+async def was_checked(call_id: UUID) -> bool:
+    """`phone_line.take` looks for a stop before anything else, and marks the call as failed when it
+    can't. A recap that failed later looks the same, and then we ask once too often."""
+    params = {"id": f"eq.{call_id}", "select": "recap"}
+    rows = await store._send("GET", "calls", params=params)
+    return bool(rows) and rows[0]["recap"] in ("ready", "none")
 
 
 async def latest(person_id: int) -> Ring | None:

@@ -1176,6 +1176,11 @@ export const en = {
     adults_only: "The AI only rings the phones of adults.",
     other_language: "The AI can only ring a phone in Hindi or English so far.",
     no_number: "Save their number first. Then the AI can ring it.",
+    /** What to tell them beside what they hear about links (`askFirst.adult`). */
+    tell: "Tell them that an AI may also ring their ordinary phone, that you get a summary of the call, and that Sarvam records it.",
+    not_told: "They haven’t said yes to this yet.",
+    /** The outcome never came, or what was said couldn’t be checked. Never say that they said stop. */
+    not_checked: "We don’t know how the last call to their phone went, so the AI won’t ring it again for now. Ask them first if such calls are still all right.",
   },
   /** Names for the lines that open with a tap. */
   declutter: {

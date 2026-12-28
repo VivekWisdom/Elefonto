@@ -427,15 +427,39 @@ export function messageWithLink(language: CallLanguage, name: string, cloned: bo
   return WITH_LINK[language](name, CALL_PAGE[language].talk, cloned);
 }
 
-/** `written`: the user keeps the words of chats, so the message says that too. */
+/**
+ * In that message, only from a user who can have the AI ring an ordinary phone, and only for an adult: a
+ * yes counts for such a call only if they have read this. The call itself says that it is recorded, too.
+ */
+const RINGS_PHONE: Record<CallLanguage, string> = {
+  hi: "कभी-कभी एक AI आपके आम फ़ोन पर भी कॉल कर सकती है, यह पूछने के लिए कि हम कब बात करें। उस कॉल का सार मुझे मिलेगा, और Sarvam नाम की कंपनी उसे रिकॉर्ड करती है।",
+  en: "An AI may also ring your ordinary phone sometimes, to ask when we can talk. I get a summary of that call, and a company called Sarvam records it.",
+  bn: "কখনও কখনও একটা AI আপনার সাধারণ ফোনেও কল করতে পারে, আমরা কখন কথা বলতে পারি তা জানতে। সেই কলের সারাংশ আমি পাব, আর Sarvam নামের একটা কোম্পানি সেটা রেকর্ড করে।",
+  ta: "சில சமயம் ஒரு AI உங்க சாதாரண போனுக்கும் கூப்பிடலாம், நாம எப்போ பேசலாம்னு கேட்க. அந்த அழைப்போட சுருக்கம் எனக்கு வரும், அதை Sarvam-ங்கற நிறுவனம் பதிவு பண்ணும்.",
+  te: "అప్పుడప్పుడు ఒక AI మీ మామూలు ఫోన్‌కి కూడా కాల్ చేయవచ్చు, మనం ఎప్పుడు మాట్లాడుకోవచ్చో అడగడానికి. ఆ కాల్ సారాంశం నాకు వస్తుంది, దాన్ని Sarvam అనే కంపెనీ రికార్డ్ చేస్తుంది.",
+  kn: "ಕೆಲವೊಮ್ಮೆ ಒಂದು AI ನಿಮ್ಮ ಸಾಮಾನ್ಯ ಫೋನ್‌ಗೂ ಕರೆ ಮಾಡಬಹುದು, ನಾವು ಯಾವಾಗ ಮಾತಾಡಬಹುದು ಎಂದು ಕೇಳಲು. ಆ ಕರೆಯ ಸಾರಾಂಶ ನನಗೆ ಸಿಗುತ್ತದೆ, ಅದನ್ನು Sarvam ಎಂಬ ಕಂಪನಿ ರೆಕಾರ್ಡ್ ಮಾಡುತ್ತದೆ.",
+  ml: "ചിലപ്പോൾ ഒരു AI നിങ്ങളുടെ സാധാരണ ഫോണിലേക്കും വിളിച്ചേക്കാം, നമുക്ക് എപ്പോൾ സംസാരിക്കാമെന്ന് ചോദിക്കാൻ. ആ കോളിന്റെ ചുരുക്കം എനിക്ക് കിട്ടും, അത് Sarvam എന്ന കമ്പനി റെക്കോർഡ് ചെയ്യും.",
+  mr: "कधीकधी एक AI तुमच्या साध्या फोनवरही कॉल करू शकते, आपलं बोलणं कधी होऊ शकेल ते विचारायला. त्या कॉलचा सारांश मला मिळेल, आणि Sarvam नावाची कंपनी तो कॉल रेकॉर्ड करते.",
+  gu: "ક્યારેક એક AI તમારા સાદા ફોન પર પણ કૉલ કરી શકે છે, આપણે ક્યારે વાત કરી શકીએ એ પૂછવા. એ કૉલનો સાર મને મળશે, અને Sarvam નામની કંપની એને રેકોર્ડ કરે છે.",
+  pa: "ਕਦੇ-ਕਦੇ ਇੱਕ AI ਤੁਹਾਡੇ ਆਮ ਫ਼ੋਨ ਉੱਤੇ ਵੀ ਕਾਲ ਕਰ ਸਕਦੀ ਹੈ, ਇਹ ਪੁੱਛਣ ਲਈ ਕਿ ਸਾਡੀ ਗੱਲ ਕਦੋਂ ਹੋ ਸਕਦੀ ਹੈ। ਉਸ ਕਾਲ ਦਾ ਸਾਰ ਮੈਨੂੰ ਮਿਲੇਗਾ, ਅਤੇ Sarvam ਨਾਂ ਦੀ ਕੰਪਨੀ ਉਸਨੂੰ ਰਿਕਾਰਡ ਕਰਦੀ ਹੈ।",
+  od: "ବେଳେବେଳେ ଗୋଟିଏ AI ଆପଣଙ୍କ ସାଧାରଣ ଫୋନ୍‌କୁ ମଧ୍ୟ କଲ୍ କରିପାରେ, ଆମେ କେବେ କଥା ହୋଇପାରିବା ବୋଲି ପଚାରିବାକୁ। ସେହି କଲ୍‌ର ସାରାଂଶ ମୋତେ ମିଳିବ, ଆଉ Sarvam ନାମକ ଏକ କମ୍ପାନୀ ତାହାକୁ ରେକର୍ଡ କରେ।",
+};
+
+/**
+ * `written`: the user keeps the words of chats, so the message says that too. `phone`: the AI may also
+ * ring their ordinary phone. Their yes then has to be saved as one that knows of it (`/phone-ring/yes`).
+ */
 export function messageAsking(
   language: CallLanguage,
   name: string,
   adult: boolean,
   ai: string,
   written = false,
+  phone = false,
 ) {
-  const more = written ? ` ${WRITTEN_DOWN[language].asking}` : "";
+  const more =
+    (written ? ` ${WRITTEN_DOWN[language].asking}` : "") +
+    (phone ? ` ${RINGS_PHONE[language]}` : "");
   return ASKING[language](name, CALL_PAGE[language].talk, adult, more, ai);
 }
 
