@@ -58,7 +58,7 @@ If Sarvam's assistant writes the tool instead, check the body afterwards: an ext
 
 ## Not on the live agent yet, and switched off
 
-- [shared-line.md](shared-line.md): "Only my people", and one number for everyone.
+- [shared-line.md](shared-line.md): "Only my people", and one number for everyone, also as a second number beside the owner's.
 - [ring-out.md](ring-out.md): Elefonto rings an ordinary phone when the user presses for it.
 - [join.md](join.md): the user presses a button during the call, and the agent puts the caller through.
 
@@ -66,12 +66,18 @@ If Sarvam's assistant writes the tool instead, check the body afterwards: an ext
 
 In `.env` and on Vercel, never here: `LINE_USER_ID` (whose line it is), `LINE_HOOK_SECRET` (the agent's bearer token), `LINE_WEBHOOK_SECRET` (shown once by Sarvam when the webhook is saved) and `PHONE_KEY_SECRET` (turns numbers into keys; changing it forgets every saved number). Each secret needs at least 24 characters.
 
+**If the account in `LINE_USER_ID` is deleted with "Delete everything" and made again, it has a new ID, so link the line again:** put the new ID into `LINE_USER_ID` on Vercel and deploy, then add your people and their numbers again. The ID is in Supabase, in the Table Editor: table `users`, the row with your email, column `id`. Until then callers hear the agent's own greeting, and nobody gets their message or an alert. `/numbers` then counts "The phone line, whose account is gone", and the owner of the app is told if they have notifications on.
+
+**The new account isn't the app's admin by itself either.** Without that it has no page `/numbers`, isn't told when something breaks, has the daily limits of everyone else, and can't use the shared number or let the AI ring a phone unless an admin names it. The line itself works without it. To make it the admin, set `is_owner` to `true` in the same row of `users`. Do that only for your own account.
+
 These two are off unless they are `1`:
 
 | Setting | What it does |
 |---|---|
 | `LINE_ALERTS` | When someone on the user's list rings, the user is told at once, and `/live` shows the call. The agent needs no change. First push the migration `20261228090000_accounts_live_line_club.sql` |
 | `LINE_JOINS` | The button on `/live` that puts the caller through. Needs `LINE_ALERTS` and an agent with [join.md](join.md). Only on the owner's own line |
+
+**A second number** has its own settings, which all start with `SHARED_LINE_`. Without them there is only the first one, and nothing changes. What they are and how to set them up: "A second number" in [shared-line.md](shared-line.md). Our server tells the two apart only by the secret or the signature that comes with a request.
 
 The shared number and the AI ringing an ordinary phone work only for the owner and for accounts that the owner named (`users.phone_access`). Everyone else sees nothing of them, and no caller is ever matched to them.
 

@@ -5,8 +5,10 @@
 | Setting | What it allows |
 |---|---|
 | `LINE_CLOSES=1` | The agent below is live, so it can turn someone away. "Only my people" appears in the owner's Settings, switched off |
-| `LINE_SHARED=1` | One number for the owner and the accounts that the owner named. Needs `LINE_CLOSES`. Each of them, the owner too, first switches it on in their own Settings |
-| `LINE_NUMBER` | The number that Settings shows to those who switched it on |
+| `LINE_SHARED=1` | Turns the first number into one for the owner and the accounts that the owner named. Needs `LINE_CLOSES`. Each of them, the owner too, first switches it on in their own Settings. **Leave it out if you have a second number** |
+| `LINE_NUMBER` | The number that Settings shows to those who switched it on. With a second number: your own, shown only to you |
+
+**With two numbers** you keep the first for yourself and share the second. Go to "A second number" below, and use the rest of this page for its agent.
 
 **It isn't open to everyone.** Sarvam keeps every call for at least a day, and we can't switch that off. Until we can, it works only for accounts that the owner named (`users.phone_access`). Others see no switch, and a caller whom only they have saved counts as saved by nobody.
 
@@ -63,3 +65,62 @@ Use [instructions.md](instructions.md), and add this before "Steps in mode messa
 1. In Sarvam's text chat, with made-up names: one name, two names, an unclear answer, closed, full, and an emergency in each.
 2. One real call from the owner's phone in each mode.
 3. Put the server online with its migration (`20261227094000_shared_line.sql`), then the agent, then `LINE_CLOSES`. `LINE_SHARED` comes last.
+
+## A second number
+
+**Built on our server and tested there with made-up calls. Never tried with a real second number.** It needs no change of the database.
+
+| | Your own number (the first) | The shared number (the second) |
+|---|---|---|
+| Who it answers for | Only you | You and the accounts you named, once each has switched it on |
+| Settings start with | `LINE_` | `SHARED_LINE_` |
+| Someone nobody has saved | Leaves a message, or is turned away if "Only my people" is on | Is always turned away |
+| Alert at the start | `LINE_ALERTS=1` | `SHARED_LINE_ALERTS=1` |
+| Join | `LINE_JOINS=1` | Never |
+| Who sees it in Settings | Only you | Those who switched it on |
+
+A call to one number never shows, ends, joins or alerts as a call to the other, even if the same person rings both at once. "Stop calling me" and an emergency still count for everyone the call may be for.
+
+### Set it up
+
+Do these in order. Until step 7 nothing changes for anyone.
+
+1. **The number.** Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/deploy/telephony/manage-numbers.md), so the second needs its own agent.
+2. **A new secret for the agent.** On your computer, open the app Terminal, type `openssl rand -hex 32` and press Enter. Copy the line it shows. This will be `SHARED_LINE_HOOK_SECRET`. Never use a secret of the first number again: our server couldn't tell the two apart, and the second would stay off.
+3. **The agent.** Make a second one at Sarvam with every field from the [README](README.md), and the variables, greeting and instructions from sections 1 to 3 above. Take the column "Default on the shared line". Save the secret from step 2 in Sarvam's secret store under a **new** name, and pick that one as the bearer token of both tools, the on-start tool and `alert_someone`. The addresses of the tools stay the same. Leave out `can_connect` and call forwarding.
+4. **The webhook.** Save a **new** one for this agent, with the same address, `https://www.elefonto.com/api/line/done`. Sarvam shows its secret once. Copy it: this will be `SHARED_LINE_WEBHOOK_SECRET`. If Sarvam refuses the same address twice, put `?line=2` behind it. Our server ignores that, it only makes the address look different.
+5. **Try the agent** in Sarvam's text chat, as in section 4.
+6. **The settings.** On Vercel, open the project, then **Settings → Environment Variables**, and add for Production:
+
+   | Name | Value |
+   |---|---|
+   | `SHARED_LINE_HOOK_SECRET` | The secret from step 2 |
+   | `SHARED_LINE_WEBHOOK_SECRET` | The secret from step 4 |
+   | `SHARED_LINE_NUMBER` | The second number, as people should read it |
+   | `LINE_NUMBER` | Your own number. Only you see it |
+
+   Check that `LINE_SHARED` is **not** there. With it the first number is the shared one, and the second stays off. Leave `PHONE_KEY_SECRET` as it is: it counts for both numbers, and a new one would forget every number that was saved.
+7. **Switch it on:** add `SHARED_LINE_ON` with the value `1`, and deploy. New settings count only after that.
+8. **Look.** In the app, open Settings. Under "The number that the AI answers" you now see your own number, and the switch "My people can ring the AI's number". Switch it on, and the second number appears. If nothing has changed, a setting is missing, a secret is shorter than 24 characters, or it is one of the first number's.
+9. **Give the number to the agent** at Sarvam. Ring it from a phone that is saved on a person's page: the greeting has to say your first name. Ring it from a phone that nobody saved: it has to say that no message can be taken.
+10. **Three tests,** before anyone else gets the number. Our server knows the secrets since step 7.
+    - **Test `alert_someone`:** in Sarvam's console, open the tool on the new agent and press **Test**. It should answer `{"ok": true}`. "Not allowed" means that the tool has the wrong secret. The test alerts nobody, unless the phone number in it is one that you saved.
+    - **A made-up emergency:** ring from a saved phone and say, for example, that you fell. The AI has to say to hang up and call 112 before anything else, and you get the alert while the call is still on. **Don't ring 112 for the test.**
+    - **A message:** ring from the same phone and leave one. After the call it is on that person's page. If the alert came but the message doesn't, the webhook from step 4 is wrong.
+11. **The alert at the start,** if you want it: `SHARED_LINE_ALERTS` with the value `1`, and deploy again.
+12. **Name the accounts** on `/numbers`. Each of them switches the number on in their own Settings.
+
+**To switch it off,** take the number away from its agent at Sarvam first, or callers hear a greeting and nobody gets their message. Then take `SHARED_LINE_ON` out and deploy. Your own number goes on as before.
+
+### If something is wrong
+
+| What you see | What it can be |
+|---|---|
+| Someone you saved hears that no message can be taken | You haven't switched the number on in Settings, or its agent has the wrong secret. Then it knows only its defaults |
+| Nothing appears in the app after a call to it | Its agent doesn't have the new webhook, or `SHARED_LINE_WEBHOOK_SECRET` isn't that webhook's secret |
+| Calls to the second number look like calls to your own | Its agent has the first one's secret or webhook. Our server knows a line only by those |
+
+### Not proven
+
+- Whether Sarvam lets you save two webhooks with the same address (step 4).
+- Everything that needs a real call to the second number.
