@@ -1250,9 +1250,9 @@ export const en = {
     title: "Guide",
     about: "How to do the main things.",
     add: "Add someone, and ask them first",
-    addText: "Tell them that an AI speaks first. You can call them from here once they’ve said yes.",
+    addText: "Sign in and send them an invitation. Once they accept, you can call each other. If they have no account, tell them that an AI speaks first. You can call them from here once they’ve said yes.",
     call: "Call them",
-    callText: "Send them the link. When they tap it, the AI says hello and asks if they’re free.",
+    callText: "If they accepted your invitation, the app calls them directly, with no AI in the call. Otherwise send them the link. When they tap it, the AI says hello and asks if they’re free.",
     /** Only while there is a chat (`can_chat`). */
     write: "Write to them",
     writeText: "Write on their page. If you two can call each other here, it’s in their app at once. Otherwise you send them a link. It stays in your chat until you delete it.",

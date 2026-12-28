@@ -60,6 +60,17 @@ export function GuideScreen() {
             {me && <Open to="/people">{words.nav.people}</Open>}
           </Fold>
         )}
+        {me?.tell_stays && (
+          <Fold title={words.tell.open}>
+            <Picture of="tell" them={them} />
+            <p className="text-xl">{words.tell.you}</p>
+            <ul className="flex list-disc flex-col gap-2 pl-6 text-xl">
+              <li>{words.tell.sayRemind}</li>
+              <li>{words.tell.sayLast}</li>
+              <li>{words.tell.saySuggest}</li>
+            </ul>
+          </Fold>
+        )}
         <Fold title={t.busy}>
           <Picture of="busy" them={them} />
           <p className="text-xl">{t.busyText}</p>
@@ -83,6 +94,7 @@ export function GuideScreen() {
         <Fold title={t.voice}>
           <Picture of="voice" them={them} />
           <p className="text-xl">{t.voiceText}</p>
+          {me?.can_send_messages && <p className="text-xl">{words.family.voiceAbout}</p>}
           {me && <Open to="/voice">{words.voice.title}</Open>}
         </Fold>
       </div>
