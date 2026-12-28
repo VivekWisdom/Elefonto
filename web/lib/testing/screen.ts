@@ -18,13 +18,20 @@ const instead: Record<string, string> = {
     export const useRef = (first) => at().useState(() => ({ current: first }))[0];
     export const Fragment = (props) => props.children;
     export const createContext = () => null;
+    // As in a browser: only what holds there, and it never changes under a test.
+    export const useSyncExternalStore = (_listen, now) => now();
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
-    export { missing as useContext, missing as useSyncExternalStore, missing as useMemo };`),
+    export { missing as useContext, missing as useMemo };`),
   "next/navigation": fake("export const useRouter = () => globalThis.testHooks.router;"),
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
-    export const Small = () => null;`),
+    export const Small = () => null;
+    export const remembered = () => globalThis.testHooks.words.language;
+    export const useChosenLanguage = remembered;
+    export const useMe = () => null;`),
+  // A drawing that moves, which is tested by itself.
+  "@/components/logo/logo-mark": fake("export const LogoMark = () => null;"),
   // Only for someone without a space, and it brings half the app with it.
   "./welcome": fake("export const Welcome = () => null;"),
 };
@@ -52,6 +59,11 @@ registerHooks({
     return next(name, context);
   },
   load(url, context, next) {
+    // Next reads a JSON file without being told that it is one. Node wants to be told.
+    if (/^file:[^?]*\.json$/.test(url) && !url.includes("/node_modules/") && !context.importAttributes?.type) {
+      const source = `export default ${readFileSync(new URL(url), "utf8")}`;
+      return { format: "module", source, shortCircuit: true };
+    }
     if (!ours(url) || !/\.tsx?$/.test(url)) return next(url, context);
     const compilerOptions = {
       jsx: ts.JsxEmit.ReactJSX,
