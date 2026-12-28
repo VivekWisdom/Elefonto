@@ -138,6 +138,13 @@ def test_danger_heard_while_the_phone_rings_stops_it():
     assert call.parent_joined() is None
 
 
+def test_what_cant_be_checked_while_the_phone_rings_stops_it_too():
+    call = begun()
+    say(call, rest=ERRAND)
+    assert say(call, "Something else.", checked=False).state is State.MESSAGE
+    assert call.parent_joined() is None
+
+
 def test_small_talk_while_the_phone_rings_changes_nothing():
     call = begun()
     say(call, rest=ERRAND)
