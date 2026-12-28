@@ -1,7 +1,17 @@
 """Bengali calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="এলেফোন্টো",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="মন, মুড, মন খারাপ, কেমন আছি",
         listening='হ্যাঁ, আচ্ছা, হুম, ঠিক আছে, ঠিকই, but not "আচ্ছা শোনো"',
         stop=' Yes for "এসব ফোন বন্ধ করো" or "আর ফোন কোরো না". No for "দিদি আর ফোন করবে না", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "হয়ে গেছে। {day} {time}, {person}-কে ফোন।",
+            Answer.PUT_ASIDE: "হয়ে গেছে। আজ {person}-কে ফোন নয়।",
+            Answer.DIDNT_SAVE: "এটা সেভ হয়নি। আবার চেষ্টা করুন।",
+            Answer.CALL: "এখন {person}-কে কল করবেন?",
+            Answer.TALKED: "আজ {person:-এর|র} সঙ্গে কথা হলো?",
+            Answer.NOT_TODAY: "আজ {person}-কে ফোন করবেন না?",
+            Answer.SUGGEST: "আজ {person}-কে ফোন করবেন?",
+            Answer.WHICH: "{person} নামে একাধিক জন আছেন। কার কথা বলছেন?",
+            Answer.WHO: "কার কথা বলছেন?",
+            Answer.IS_IT: "{person:-এর|র} কথা বলছেন?",
+            Answer.WHICH_DAY: "কোন দিন?",
+            Answer.WHAT_TIME: "কটার সময়?",
+            Answer.CHECK: "সেভ করার আগে এটা দেখে নিন।",
+            Answer.CANNOT_CALL: "এখন {person}-কে কল করা যাবে না।",
+            Answer.ON_SCREEN: "এটা আপনার স্ক্রিনে আছে।",
+            Answer.BY_HAND: "এটা এখানে করা যায়।",
+            Answer.NOT_HERE: "এটা এখানে করা যায় না।",
+            Answer.UNKNOWN: "এই নামে আপনার সার্কেলে কেউ নেই।",
+            Answer.ONE_THING: "একবারে একটা কথাই বলুন।",
+            Answer.MISSED: "কথাটা বোঝা গেল না। আবার বলুন।",
+            Answer.NO_YES: "স্পষ্ট হ্যাঁ শোনা যায়নি। কাউকে কল করা হয়নি।",
+            Answer.DANGER: "কেউ বিপদে থাকলে এখনই এক এক দুই নম্বরে ফোন করুন।",
+        },
+        today="আজ",
+        tomorrow="আগামীকাল",
+        days="সোমবার মঙ্গলবার বুধবার বৃহস্পতিবার শুক্রবার শনিবার রবিবার",
+        months="জানুয়ারি ফেব্রুয়ারি মার্চ এপ্রিল মে জুন জুলাই আগস্ট সেপ্টেম্বর অক্টোবর নভেম্বর ডিসেম্বর",
+        date="{number} {month}",
+        parts={4: "ভোর", 6: "সকাল", 12: "দুপুর", 16: "বিকেল", 18: "সন্ধ্যা", 20: "রাত"},
+        hour="{part} {clock}টায়",
+        minutes="{part} {clock}-টায়",
+        yes="হ্যাঁ হাঁ হ্যা",
+        beside_yes="কল ফোন কে করো করুন করে দাও দিন এখন এখনই অবশ্যই ঠিক আছে লাগাও ওকে প্লিজ",
     ),
 )

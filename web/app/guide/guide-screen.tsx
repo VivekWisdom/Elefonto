@@ -61,7 +61,7 @@ export function GuideScreen() {
         </Fold>
         <Fold title={t.remind}>
           <Picture of="remind" them={them} />
-          <p className="text-xl">{t.remindText}</p>
+          <p className="text-xl">{me?.tell_speaks ? <>{t.remindSpoken}</> : <>{t.remindText}</>}</p>
           {me && <Open to="/calendar">{words.nav.calendar}</Open>}
         </Fold>
         <Fold title={t.secret}>

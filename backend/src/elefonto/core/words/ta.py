@@ -1,7 +1,17 @@
 """Tamil calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="எலெஃபோன்டோ",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="மனசு, மூட், சோகம், எப்படி இருக்கேன்",
         listening="ஆமா, சரி, ம்ம், ஓகே, அப்படியா",
         stop=' Yes for "இந்த போனெல்லாம் நிறுத்துங்க" or "இனிமே போன் பண்ணாதீங்க". No for "அக்கா இனிமே போன் பண்ண மாட்டா", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "குறிச்சாச்சு. {day} {time}, {person}-க்கு போன்.",
+            Answer.PUT_ASIDE: "குறிச்சாச்சு. இன்னைக்கு {person}-க்கு போன் வேண்டாம்.",
+            Answer.DIDNT_SAVE: "இது சேமிக்க முடியல. மறுபடியும் முயற்சி பண்ணுங்க.",
+            Answer.CALL: "இப்போ {person}-க்கு கால் பண்ணலாமா?",
+            Answer.TALKED: "இன்னைக்கு {person}-கிட்ட பேசினீங்களா?",
+            Answer.NOT_TODAY: "இன்னைக்கு {person}-க்கு போன் வேண்டாமா?",
+            Answer.SUGGEST: "இன்னைக்கு {person}-க்கு போன் பண்ணலாமா?",
+            Answer.WHICH: "{person}-ன்னு ஒருத்தருக்கு மேல இருக்காங்க. யாரைச் சொல்றீங்க?",
+            Answer.WHO: "யாரைச் சொல்றீங்க?",
+            Answer.IS_IT: "{person}-ஐத்தான் சொல்றீங்களா?",
+            Answer.WHICH_DAY: "எந்த நாள்?",
+            Answer.WHAT_TIME: "எத்தனை மணிக்கு?",
+            Answer.CHECK: "சேமிக்கறதுக்கு முன்னாடி இதைப் பாருங்க.",
+            Answer.CANNOT_CALL: "இப்போ {person}-க்கு கால் பண்ண முடியாது.",
+            Answer.ON_SCREEN: "இது உங்க ஸ்க்ரீன்ல இருக்கு.",
+            Answer.BY_HAND: "இதை இங்கே செய்யலாம்.",
+            Answer.NOT_HERE: "இதை இங்கே செய்ய முடியாது.",
+            Answer.UNKNOWN: "இந்தப் பேர் உங்க வட்டங்கள்ல இல்ல.",
+            Answer.ONE_THING: "ஒரு நேரத்துல ஒரு விஷயம் மட்டும் சொல்லுங்க.",
+            Answer.MISSED: "அது புரியல. மறுபடியும் சொல்லுங்க.",
+            Answer.NO_YES: "தெளிவா ஆமான்னு கேக்கல. யாருக்கும் கால் போகல.",
+            Answer.DANGER: "யாராவது ஆபத்துல இருந்தா, உடனே ஒன்று ஒன்று இரண்டுக்கு போன் பண்ணுங்க.",
+        },
+        today="இன்னைக்கு",
+        tomorrow="நாளைக்கு",
+        days="திங்கட்கிழமை செவ்வாய்க்கிழமை புதன்கிழமை வியாழக்கிழமை வெள்ளிக்கிழமை சனிக்கிழமை ஞாயிற்றுக்கிழமை",
+        months="ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்",
+        date="{month} {number}",
+        parts={4: "காலை", 12: "மதியம்", 16: "மாலை", 20: "இரவு"},
+        hour="{part} {clock} மணிக்கு",
+        minutes="{part} {clock} மணிக்கு",
+        yes="ஆமா ஆமாம் ஆம்",
+        beside_yes="கால் போன் ஃபோன் க்கு பண்ணு பண்ணுங்க பண்ணலாம் இப்போ இப்பவே சரி ஓகே ப்ளீஸ்",
     ),
 )

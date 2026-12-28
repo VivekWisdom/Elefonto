@@ -14,13 +14,20 @@ const instead: Record<string, string> = {
   react: fake(`const at = () => globalThis.testHooks;
     export const useState = (first) => at().useState(first);
     export const useEffect = (run, on) => at().useEffect(run, on);
-    export const useCallback = (made) => made;
+    export const useCallback = (made, on) => {
+      const [kept] = at().useState(() => ({ made, on }));
+      if (on.some((one, i) => !Object.is(one, kept.on[i]))) Object.assign(kept, { made, on });
+      return kept.made;
+    };
     export const useRef = (first) => at().useState(() => ({ current: first }))[0];
     export const Fragment = (props) => props.children;
     export const createContext = () => null;
-    // As in a browser: only what holds there, and it never changes under a test.
-    export const useSyncExternalStore = (_listen, now) => now();
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
+    export const useSyncExternalStore = (watch, get) => {
+      const [, changed] = at().useState(0);
+      at().useEffect(() => watch(() => changed((now) => now + 1)), [watch]);
+      return get();
+    };
     export { missing as useContext, missing as useMemo };`),
   "next/navigation": fake("export const useRouter = () => globalThis.testHooks.router;"),
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
@@ -29,9 +36,10 @@ const instead: Record<string, string> = {
     export const Small = () => null;
     export const remembered = () => globalThis.testHooks.words.language;
     export const useChosenLanguage = remembered;
-    export const useMe = () => null;`),
+    export const useMe = () => globalThis.testHooks.me;`),
   // A drawing that moves, which is tested by itself.
   "@/components/logo/logo-mark": fake("export const LogoMark = () => null;"),
+  "@/components/hello": fake("export const Hello = () => null;"),
   // Only for someone without a space, and it brings half the app with it.
   "./welcome": fake("export const Welcome = () => null;"),
 };
@@ -80,7 +88,7 @@ type Props = Record<string, unknown> & { children?: unknown };
 type Element = { type: unknown; props: Props; key?: string | null };
 export type Shown = { tag: string; props: Props; text: string };
 
-export async function screen(component: unknown, props: Props, words: unknown) {
+export async function screen(component: unknown, props: Props, words: unknown, me: unknown = null) {
   const state = new Map<string, unknown>();
   const effects = new Map<string, { on: unknown[]; run: Effect; end?: Effect }>();
   const went: string[] = [];
@@ -95,6 +103,7 @@ export async function screen(component: unknown, props: Props, words: unknown) {
 
   const hooks = {
     words,
+    me,
     router: {
       push: (path: string) => went.push(path),
       replace: (path: string) => went.push(path),
@@ -187,6 +196,13 @@ export async function screen(component: unknown, props: Props, words: unknown) {
       for (const key of effects.keys()) start(key);
       await settle();
     },
+    /** They went to another page, and this one is gone. */
+    leave() {
+      for (const effect of effects.values()) effect.end?.();
+      effects.clear();
+    },
+    /** What has come in since. */
+    settle,
     all: (tag: string) => shown.filter((one) => one.tag === tag),
     async submit() {
       const form = shown.find((one) => one.tag === "form");

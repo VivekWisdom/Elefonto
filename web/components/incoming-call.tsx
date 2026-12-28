@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { whileRinging } from "@/lib/elephant-voice";
 import { ASK_MS, leave, type Rings, whoRings } from "@/lib/direct";
 import type { Me } from "@/lib/people";
 import { primary, secondary } from "@/lib/ui";
@@ -51,7 +52,13 @@ export function IncomingCall() {
     };
   }, []);
 
-  if (!call || call.id === gone) return null;
+  const rings = call !== null && call.id !== gone;
+  useEffect(() => {
+    whileRinging(rings);
+    return () => whileRinging(false);
+  }, [rings]);
+
+  if (!call || !rings) return null;
   return (
     <div
       role="alertdialog"

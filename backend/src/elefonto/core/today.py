@@ -94,6 +94,12 @@ def end_of_day(person: Person, now: datetime) -> datetime:
     return midnight + timedelta(days=1)
 
 
+def is_put_aside(person: Person, now: datetime) -> bool:
+    """After "not today"."""
+    until = _time(person.snoozed_until)
+    return until is not None and now < until
+
+
 def why_call(person: Person, calls: Sequence[PastCall], now: datetime) -> Suggestion | None:
     """Why the user should call this person today, or None. `calls` are newest first."""
     talked = talked_at(person)
@@ -110,8 +116,7 @@ def why_call(person: Person, calls: Sequence[PastCall], now: datetime) -> Sugges
         for call in calls
     ):
         return because(Reason.EMERGENCY)
-    snoozed = _time(person.snoozed_until)
-    if snoozed and now < snoozed:
+    if is_put_aside(person, now):
         return None
     if should_call_today([call.mood for call in calls if call.mood]):
         return because(Reason.LOW)

@@ -12,6 +12,7 @@ import {
   Noto_Sans_Oriya,
 } from "next/font/google";
 import app from "../../app.config.json";
+import { LateHelp } from "@/components/late-help";
 import { PhoneApp } from "@/components/phone-app";
 import "./globals.css";
 
@@ -102,6 +103,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${fonts.map((font) => font.variable).join(" ")} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
+        <LateHelp />
         {children}
         <PhoneApp />
       </body>

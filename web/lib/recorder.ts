@@ -1,3 +1,5 @@
+import { hush } from "./elephant-voice.ts";
+
 const SAMPLE_RATE = 24_000;
 
 /** 16-bit mono WAV, the format Sarvam recommends for cloning. */
@@ -36,10 +38,16 @@ async function convert(recorded: Blob) {
   return toWav(mixed);
 }
 
-export type Recording = { stop: () => void; cancel: () => void; done: Promise<Blob | null> };
+export type Recording = {
+  stop: () => void;
+  cancel: () => void;
+  done: Promise<Blob | null>;
+  stream: MediaStream;
+};
 
 /** Start recording. `done` gives a WAV once stopped, or null if cancelled. */
 export async function startRecording(): Promise<Recording> {
+  hush(); // before the microphone is on, or it would record him
   // The browser's voice processing would end up in the clone. Sarvam removes noise itself.
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -63,5 +71,6 @@ export async function startRecording(): Promise<Recording> {
       stop();
     },
     done: stopped.then(() => (cancelled ? null : convert(new Blob(parts)))),
+    stream,
   };
 }
