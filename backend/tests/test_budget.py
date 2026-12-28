@@ -42,7 +42,7 @@ MIGRATION = (ROOT / "supabase/migrations/20261228160000_daily_limit.sql").read_t
 STOPS = {
     *(Kind.CALL, Kind.CLONE, Kind.LISTEN, Kind.TRANSLATE, Kind.DICTATE, Kind.MONTH, Kind.LETTER),
     *(Kind.NOTE, Kind.MESSAGE, Kind.CHANGE, Kind.LINE, Kind.RING_OUT, Kind.TELL, Kind.SPEAK),
-    Kind.ASK,
+    *(Kind.ASK, Kind.GUARD, Kind.GUARD_TURN),
 }
 DAY = (429, "day_limit")
 

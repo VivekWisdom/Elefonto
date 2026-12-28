@@ -255,10 +255,14 @@ class StrangerCall:
         """One answer for everything they say in one go."""
         await self.told_ai.wait()
         gives_up = time.monotonic() + GOES_ON_SECONDS
-        while self.speaking and time.monotonic() < gives_up:
+        while self.goes_on() and time.monotonic() < gives_up:
             await asyncio.sleep(0.05)
         self.deciding = None  # from here on it isn't cancelled any more
         await self.act()
+
+    def goes_on(self) -> bool:
+        """They are speaking again, or have said more than was checked."""
+        return self.speaking or bool(self.last_check and not self.last_check.done())
 
     async def act(self) -> None:
         await self.told_ai.wait()

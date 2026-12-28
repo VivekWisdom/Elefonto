@@ -158,7 +158,7 @@ async def call(user: MyAccount, wanted: Wanted) -> NewDirect:
     return NewDirect(id=call_id, name=person.name, silent=silent)
 
 
-@router.get("")
+@router.get("", response_model_exclude_unset=True)
 async def who_rings(user: Anyone) -> Incoming:
     """For an open page."""
     if guards.is_on() and (stranger := await guarded.ringing_for(user.id)):
