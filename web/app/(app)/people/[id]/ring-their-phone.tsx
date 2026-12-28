@@ -8,11 +8,13 @@ import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import type { Person, Refusal } from "@/lib/people";
 import { field, hint, label, secondary } from "@/lib/ui";
 
-type OnlyHere = "adults_only" | "other_language" | "no_number" | "not_told" | "not_checked";
+type OnlyHere = "has_account" | "adults_only" | "other_language" | "no_number" | "not_told" | "not_checked";
 type State = "ringing" | "connected" | "no_answer" | "busy" | "failed" | "unknown";
 type Ring = { on: boolean; cannot: Refusal | OnlyHere | null; state: State | null };
 
-const ONLY_HERE: string[] = ["adults_only", "other_language", "no_number", "not_told", "not_checked"];
+const ONLY_HERE: string[] = [
+  "has_account", "adults_only", "other_language", "no_number", "not_told", "not_checked",
+];
 
 /** The AI rings an ordinary phone, once, for this one press. Hidden until the server allows it. */
 export function RingTheirPhone({ person }: { person: Person }) {
@@ -23,8 +25,10 @@ export function RingTheirPhone({ person }: { person: Person }) {
   const [busy, setBusy] = useState(false);
   const [late, setLate] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // The other reasons are on this page already.
-  if (!ring?.on || (ring.cannot && !ONLY_HERE.includes(ring.cannot) && !ring.state)) return null;
+  // Someone who hasn't said yes sees why nothing can be pressed here. The other reasons are on this
+  // page already.
+  const noYet = ring?.cannot === "no_consent" && !person.is_practice;
+  if (!ring?.on || (ring.cannot && !noYet && !ONLY_HERE.includes(ring.cannot) && !ring.state)) return null;
 
   function why(error: unknown) {
     const limit = limitReached(error, words);
@@ -59,7 +63,7 @@ export function RingTheirPhone({ person }: { person: Person }) {
   // today's try is gone.
   const unchecked = ring.cannot === "not_checked";
   const asks = unchecked || (ring.cannot === "not_told" && !ring.state);
-  const said = ring.state ?? (ring.cannot as OnlyHere | null);
+  const said = ring.state ?? (ring.cannot as OnlyHere | "no_consent" | null);
   return (
     <Fold title={t.ringTitle} open={unchecked || Boolean(ring.state)}>
       {asks ? (
@@ -70,7 +74,7 @@ export function RingTheirPhone({ person }: { person: Person }) {
         </>
       ) : said ? (
         <p role="status" className="text-xl">
-          {t[said]}
+          {said === "no_consent" ? words.whyNot.no_consent : t[said]}
         </p>
       ) : (
         <form onSubmit={send} className="flex flex-col gap-4">

@@ -20,7 +20,7 @@ class NoRing(StrEnum):
     ADULTS_ONLY = "adults_only"
     OTHER_LANGUAGE = "other_language"
     NO_NUMBER = "no_number"  # the user must save it first, so that a wrong one is noticed
-    HAS_ACCOUNT = "has_account"  # they agreed to calls in the app. The screen then shows nothing
+    HAS_ACCOUNT = "has_account"  # they agreed to calls in the app, and the screen says so
     NOT_TOLD = "not_told"  # their yes was to a message that spoke only of a link
     # Nobody knows whether they asked us to stop on the last one. It says nothing about them, so it
     # is no `MAY_HAVE_STOPPED`, and only these calls wait until the user has asked them.

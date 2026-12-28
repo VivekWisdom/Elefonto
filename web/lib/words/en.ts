@@ -1171,6 +1171,7 @@ export const en = {
     unknown: "We don’t know how today’s call went. The AI won’t try again before tomorrow.",
     other_number: "That isn’t the number you saved for them.",
     other_country: "The AI can only ring numbers in India.",
+    has_account: "They have an account, so you ring them in the app. The AI rings only people without one.",
     adults_only: "The AI only rings the phones of adults.",
     other_language: "The AI can only ring a phone in Hindi or English so far.",
     no_number: "Save their number first. Then the AI can ring it.",
