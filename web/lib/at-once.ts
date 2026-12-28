@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from "react";
 import { api } from "./api.ts";
 import type { Spoken } from "./elephant-voice.ts";
+import { kept } from "./late.ts";
 import { type Card, saveAt, type Someone } from "./tell.ts";
 import { ownZone } from "./times.ts";
 
@@ -13,7 +13,7 @@ export type Done = {
   text: string | null;
   who: Someone;
   /** What was saved, if it was a reminder. */
-  reminder: { date: string; time: string; note: string | null } | null;
+  reminder: { date: string; time: string } | null;
 };
 
 type Doing = Pick<Done, "who" | "reminder"> & { path: string; json?: unknown };
@@ -32,26 +32,27 @@ export function whatToDo(card: Card, today: Someone | null): Doing | null {
     return { path: saveAt("not_today", who), who, reminder: null };
   }
   if (task !== "remind" || !person || draft?.person_id !== person.id) return null;
-  if (!draft.date || !draft.time || draft.repeat) return null;
-  const { person_id, date, time, note = null } = draft;
-  const json = { person_id, date, time, timezone: ownZone(), note, repeat: null };
-  return { path: "/api/reminders", json, who: person, reminder: { date, time, note } };
+  if (!draft.date || !draft.time || draft.repeat || draft.note) return null;
+  const { person_id, date, time } = draft;
+  const json = { person_id, date, time, timezone: ownZone(), note: null, repeat: null };
+  return { path: "/api/reminders", json, who: person, reminder: { date, time } };
 }
 
 /** Saves by the ordinary route. A failure is thrown, and then nothing is said to be done. */
 export async function doIt({ path, json, who, reminder }: Doing): Promise<Done> {
-  const made = await api<{ id: number } | { already: boolean }>(path, {
+  const made = await api<{ id: number } | { already: boolean } | undefined>(path, {
     method: "POST",
     json,
   });
-  const saved = "id" in made;
+  // "Not today" was answered with nothing until the server could say whether they were put aside.
+  const saved = made && "id" in made;
   const spoken: Spoken = saved
     ? { line: "saved", reminder_id: made.id }
     : { line: "put_aside", person_id: who.id };
   const said = await api<{ text: string }>("/api/tell/line", { method: "POST", json: spoken }).catch(
     () => null, // it is saved all the same
   );
-  const undo = saved ? `${path}/${made.id}` : made.already ? null : path;
+  const undo = saved ? `${path}/${made.id}` : made?.already ? null : path;
   return { spoken, undo, text: said?.text ?? null, who, reminder };
 }
 
@@ -61,18 +62,4 @@ export async function takeBack({ undo }: Done) {
 
 // --- saved after they had left the screen. Today shows it, with Undo, also if they come back later
 
-let late: Done | null = null;
-const watching = new Set<() => void>();
-
-export function keepLate(done: Done | null) {
-  if (late === done) return;
-  late = done;
-  watching.forEach((changed) => changed());
-}
-
-function watch(changed: () => void) {
-  watching.add(changed);
-  return () => void watching.delete(changed);
-}
-
-export const useLate = () => useSyncExternalStore(watch, () => late, () => null);
+export const [keepLate, useLate] = kept<Done>();

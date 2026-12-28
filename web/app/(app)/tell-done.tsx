@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useMe, useWords } from "@/components/screens";
-import { type Done, takeBack, useLate } from "@/lib/at-once";
+import { type Done, keepLate, takeBack, useLate } from "@/lib/at-once";
 import { dayHeading } from "@/lib/calendar";
 import { hush, say, type Spoken } from "@/lib/elephant-voice";
 import { goOnHere } from "@/lib/focus";
@@ -27,7 +27,7 @@ function inOurWords({ who, reminder }: Done, words: Words) {
   return [t.done, ...when, who.name].join(" · ");
 }
 
-function useUndo(done: Done) {
+function useUndo(done: Done, onUndone?: () => void) {
   const [state, setState] = useState<"done" | "busy" | "failed" | "undone">("done");
 
   async function undo() {
@@ -36,6 +36,7 @@ function useUndo(done: Done) {
     try {
       await takeBack(done);
       setState("undone");
+      onUndone?.();
     } catch {
       setState("failed");
     }
@@ -63,33 +64,38 @@ function UndoButton({ done, state, undo, look }: UndoProps) {
   );
 }
 
-type LateProps = { onChange: () => void };
+type LateProps = {
+  /** Today may look different now. */
+  onChange: () => void;
+  /** The same, and nothing is kept any more: Today itself says so. */
+  onUndone: () => void;
+};
 
 /**
  * On Today: what was saved while they were already leaving. It isn't said aloud, so it stays there,
- * with Undo, until something else is pressed. `onChange` when Today may look different now.
+ * with Undo, until something else is pressed.
  */
-export function LateDone({ onChange }: LateProps) {
+export function LateDone(props: LateProps) {
   const late = useLate();
   const speaks = useMe()?.tell_speaks; // not on the tour, which belongs to someone else
   if (!speaks) return null;
   return (
     <div role="status" className={late ? "" : "sr-only"}>
-      {late && <Late key={late.undo} done={late} onChange={onChange} />}
+      {late && <Late key={late.undo} done={late} {...props} />}
     </div>
   );
 }
 
-function Late({ done, onChange }: LateProps & { done: Done }) {
+function Late({ done, onChange, onUndone }: LateProps & { done: Done }) {
   const words = useWords();
-  const { state, undo } = useUndo(done);
-  const undone = state === "undone";
-  useEffect(() => onChange(), [undone, onChange]);
+  const { state, undo } = useUndo(done, () => {
+    keepLate(null); // also if they have left meanwhile, or it would be back at the next visit
+    onUndone();
+  });
+  useEffect(() => onChange(), [onChange]);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xl wrap-anywhere">
-        {undone ? words.tell.undone : (done.text ?? inOurWords(done, words))}
-      </p>
+      <p className="text-xl wrap-anywhere">{done.text ?? inOurWords(done, words)}</p>
       <UndoButton done={done} state={state} undo={undo} look={secondary} />
     </div>
   );
@@ -102,7 +108,6 @@ export function DoneScreen({ done, onAgain }: Props) {
   const words = useWords();
   const t = words.tell;
   const { state, undo } = useUndo(done);
-  const { reminder } = done;
   const text = done.text ?? inOurWords(done, words);
 
   return (
@@ -117,9 +122,6 @@ export function DoneScreen({ done, onAgain }: Props) {
         >
           {state === "undone" ? t.undone : text}
         </h1>
-        {state !== "undone" && reminder?.note && (
-          <p className="text-2xl wrap-anywhere">{reminder.note}</p>
-        )}
       </div>
       <div className="flex flex-col gap-3">
         <UndoButton done={done} state={state} undo={undo} look={primary} />

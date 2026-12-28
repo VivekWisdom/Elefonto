@@ -113,7 +113,13 @@ export function TodayScreen() {
         }}
         again={telling !== "no"}
       />
-      <LateDone onChange={reload} />
+      <LateDone
+        onChange={reload}
+        onUndone={() => {
+          setNoted(words.tell.undone);
+          reload();
+        }}
+      />
       {noted && (
         <p role="status" className="text-xl wrap-anywhere">
           {noted}

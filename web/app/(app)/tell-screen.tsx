@@ -15,6 +15,7 @@ import { EMPTY } from "@/lib/calendar";
 import { hush, say, unlock } from "@/lib/elephant-voice";
 import { goOnHere } from "@/lib/focus";
 import { hearYes } from "@/lib/hear-yes";
+import { lateHelp } from "@/lib/late";
 import { lastTalked, type Person, relationName } from "@/lib/people";
 import {
   apart,
@@ -90,7 +91,8 @@ export function TellScreen({ suggestion, onClose }: Props) {
       if (!here || !heard || failed || !mayListen(card) || !card.person) return;
       // It fails only before anything was heard, as when the microphone is refused.
       const found = await hearYes(card.person.id, (step) => here && setAside(step)).catch(() => null);
-      if (!here) return;
+      // They have gone on to something else, here or on another page. 112 still shows.
+      if (!here) return found ? lateHelp(found.answer === "danger", found.checked) : undefined;
       setAside(null);
       if (!found) return;
       if (found.answer === "danger") return setCard({ outcome: "danger", checked: true });
@@ -147,12 +149,18 @@ export function TellScreen({ suggestion, onClose }: Props) {
     try {
       const path = `/api/tell?timezone=${encodeURIComponent(ownZone())}`;
       const found = await api<Card>(path, { method: "POST", body: clip });
-      if (!here.current) return;
+      if (!here.current) {
+        if (speaks) lateHelp(found.outcome === "danger", found.checked);
+        return;
+      }
       const doing = speaks && whatToDo(found, canWait ? asSomeone(seen.person) : null);
       if (doing) await doNow(doing, found);
       else show(found);
     } catch (reason) {
-      if (!here.current) return;
+      if (!here.current) {
+        if (speaks) lateHelp(false, false);
+        return;
+      }
       setUnsure(true);
       // `Record` has words for a limit and for a clip that can't be used.
       if (reason instanceof ApiError && [422, 429].includes(reason.status)) throw reason;

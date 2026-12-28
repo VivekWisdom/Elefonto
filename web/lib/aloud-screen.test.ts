@@ -14,6 +14,7 @@ withSound();
 const { doIt, keepLate, whatToDo } = await import("./at-once.ts");
 const { hush } = await import("./elephant-voice.ts");
 const { hearYes } = await import("./hear-yes.ts");
+const { keepHelp, lateHelp } = await import("./late.ts");
 
 type Asked = { path: string; method: string; json?: { line?: string } };
 let asked: Asked[] = [];
@@ -32,6 +33,7 @@ globalThis.fetch = (async (path: string, { method = "GET", body }: RequestInit =
 beforeEach(() => {
   hush();
   keepLate(null);
+  keepHelp(null);
   Object.assign(sound, { loud: [...WORDS], runs: true, refused: false, broken: false, opened: 0 });
   asked = [];
   answers = {};
@@ -254,24 +256,61 @@ test("Undo is there on Today, also when they had left while it was saving", asyn
 
   const { LateDone } = await import("../app/(app)/tell-done.tsx");
   let loads = 0;
-  const back = await screen(LateDone, { onChange: () => (loads += 1) }, en, me);
+  const props = { onChange: () => (loads += 1), onUndone: () => {} };
+  const back = await screen(LateDone, props, en, me);
   assert.match(back.text(), /Done\. Not Nani today\./);
   assert.equal(loads, 1); // Today still suggests her until it is loaded again
   assert.deepEqual(spoken(), []); // not aloud: they are somewhere else by now
-  await back.press(en.tell.undo);
-  assert.equal(sent("/api/people/3/not-today").at(-1)?.method, "DELETE");
-  assert.equal(back.text(), en.tell.undone);
-  assert.equal(loads, 2);
-  assert.equal(back.all("button").length, 0);
 
-  const tour = await screen(LateDone, { onChange: () => {} }, en, { tell_speaks: false });
+  const tour = await screen(LateDone, props, en, { tell_speaks: false });
   assert.equal(tour.text(), ""); // the tour belongs to someone made up
+});
+
+test("taken back on Today, it says so there, and it isn't back at the next visit", async (test) => {
+  const suggestion = { person: { ...ravi, last_talked_at: null }, reason: "never" };
+  answers["GET /api/today"] = () =>
+    // "paused": without the offers that stand there once the setup is done
+    Response.json({ setup: "paused", suggestion, next_up: null, reminders: [], ready: [] });
+  const { TodayScreen } = await import("../app/(app)/today-screen.tsx");
+  const text = "Done. Not Nani today.";
+  async function visit() {
+    const page = await screen(TodayScreen, {}, en, me);
+    test.after(page.leave); // it asks again every half minute
+    return page;
+  }
+  keepLate({ spoken: { line: "put_aside", person_id: 3 }, undo: "/api/people/3/not-today", text, who: { id: 3, name: "Nani" }, reminder: null });
+
+  answers["DELETE /api/people/3/not-today"] = () => new Response("{}", { status: 503 });
+  const today = await visit();
+  await today.press(en.tell.undo);
+  assert.ok(today.text().includes(text) && today.text().includes(en.didntSave)); // still there to try again
+  answers["DELETE /api/people/3/not-today"] = () => new Response(null, { status: 204 });
+  const loads = sent("/api/today").length;
+  await today.press(en.tell.undo);
+  assert.ok(today.text().includes(en.tell.undone));
+  assert.ok(!today.text().includes(text));
+  assert.equal(sent("/api/today").length, loads + 1);
+  today.leave();
+  const next = await visit();
+  assert.ok(!next.text().includes(text) && !next.text().includes(en.tell.undone));
+  assert.ok(next.all("button").every((one) => one.text !== en.tell.undo));
 });
 
 test("Today has it, and it goes with the next thing that is pressed", () => {
   const source = readFileSync(new URL("../app/(app)/today-screen.tsx", import.meta.url), "utf8");
-  assert.match(source, /<LateDone onChange=\{reload\} \/>/);
+  assert.match(source, /<LateDone\b/);
   assert.equal([...source.matchAll(/keepLate\(null\)/g)].length, 2);
+});
+
+test("an older server that answers with nothing has put them aside all the same", async () => {
+  answers["POST /api/people/3/not-today"] = () => new Response(null, { status: 204 });
+  answers["POST /api/tell/line"] = () => Response.json({ text: "Done. Not Nani today." });
+  const page = await telling();
+  await tell(page, { outcome: "card", checked: true, task: "not_today", at_once: true });
+  assert.match(page.text(), /Done\. Not Nani today\./);
+  assert.ok(!page.text().includes(en.didntSave));
+  assert.ok(page.all("button").some((one) => one.text === en.tell.undo));
+  page.leave();
 });
 
 test("Undo never brings back more than was there before", async () => {
@@ -287,4 +326,82 @@ test("Undo never brings back more than was there before", async () => {
   };
   assert.deepEqual(await undo(false), [en.tell.undo, en.tell.again]);
   assert.deepEqual(await undo(true), [en.tell.again]); // an earlier press had put her aside
+});
+
+// --- they had gone on to something else before anyone had checked for danger
+
+type Late = [name: string, answer: () => Response | Promise<Response>, says: string | null];
+const heardLate: Late[] = [
+  ["danger", () => Response.json({ answer: "danger", checked: true }), en.tell.danger],
+  ["not checked", () => Response.json({ answer: "silent", checked: false }), en.tell.inDanger],
+  ...failing.map(([name, answer]): Late => [name, answer, en.tell.inDanger]),
+  ["yes", () => Response.json({ answer: "yes", checked: true }), null],
+  ["unclear", () => Response.json({ answer: "unclear", checked: true }), null],
+];
+
+async function above() {
+  const { LateHelp } = await import("../components/late-help.tsx");
+  return screen(LateHelp, {}, en, me);
+}
+
+async function shows(says: string | null, name: string) {
+  const top = await above();
+  assert.equal(has112(top), says !== null, name);
+  assert.equal(says === null ? top.text() : top.text().includes(says), says === null ? "" : true, name);
+  if (says === null) return;
+  await top.press(en.tell.close);
+  assert.equal(top.text(), "", name); // and only then
+}
+
+for (const goes of ["says something else", "leaves the page"]) {
+  test(`112 still shows when the user ${goes} while the yes is being checked`, async () => {
+    for (const [name, answer, says] of heardLate) {
+      Object.assign(sound, { loud: [...WORDS] });
+      asked = [];
+      let let_go: () => void = () => {};
+      answers["POST /api/tell/yes"] = () =>
+        new Promise((resolve) => (let_go = () => resolve(answer())));
+      const page = await telling();
+      await tell(page, call);
+      await heard(page);
+      assert.equal(sent("/api/tell/yes").length, 1, name);
+      if (goes === "leaves the page") page.leave();
+      else await page.press(en.tell.again);
+      let_go();
+      await wait(30);
+      await shows(says, name);
+      assert.deepEqual(page.went, [], name);
+      page.leave();
+    }
+  });
+}
+
+test("the same for the first sentence, and only while he answers aloud", async () => {
+  const { TellScreen } = await import("../app/(app)/tell-screen.tsx");
+  const cases: Late[] = [
+    ["danger", () => Response.json({ outcome: "danger", checked: true }), en.tell.danger],
+    ["not checked", () => Response.json({ ...call, checked: false }), en.tell.inDanger],
+    ...failing.map(([name, answer]): Late => [name, answer, en.tell.inDanger]),
+    ["a call", () => Response.json(call), null],
+  ];
+  for (const tell_speaks of [true, false]) {
+    for (const [name, answer, says] of cases) {
+      let let_go: () => void = () => {};
+      const page = await screen(TellScreen, { suggestion: null, onClose: () => {} }, en, { ...me, tell_speaks });
+      await tell(page, () => new Promise((resolve) => (let_go = () => resolve(answer()))));
+      page.leave();
+      let_go();
+      await wait(30);
+      await shows(tell_speaks ? says : null, `${name}, ${tell_speaks}`);
+    }
+  }
+});
+
+test("danger isn't replaced by not knowing, and 112 stands above every page", async () => {
+  lateHelp(true, true);
+  lateHelp(false, false);
+  await shows(en.tell.danger, "danger first");
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  assert.match(read("app/layout.tsx"), /<body[^>]*>\s*<LateHelp \/>\s*\{children\}/);
+  assert.match(read("components/late-help.tsx"), /sticky top-0/);
 });

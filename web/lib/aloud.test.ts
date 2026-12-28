@@ -281,7 +281,7 @@ const complete = card({
   task: "remind",
   at_once: true,
   person: nani,
-  draft: { person_id: 3, date: "2026-12-27", time: "18:00", note: "her knee" },
+  draft: { person_id: 3, date: "2026-12-27", time: "18:00" },
 });
 
 test("only what the server is certain of is done without a press", () => {
@@ -295,6 +295,8 @@ test("only what the server is certain of is done without a press", () => {
     assert.equal(whatToDo({ ...complete, draft: { ...complete.draft, ...missing } }, null), null);
   }
   assert.equal(whatToDo({ ...complete, draft: { ...complete.draft, repeat: "weekly" } }, null), null);
+  // It could be any words, so it is always looked at first.
+  assert.equal(whatToDo({ ...complete, draft: { ...complete.draft, note: "her knee" } }, null), null);
   assert.equal(whatToDo(card({ task: "not_today", at_once: true }), null), null);
 });
 
@@ -313,7 +315,7 @@ test("it is said only once it is saved, and undo undoes", async () => {
   };
   const done = await doIt(whatToDo(complete, null)!);
   assert.deepEqual(asked.map(({ path }) => path), ["/api/reminders", "/api/tell/line"]);
-  assert.equal((asked[0].body as { note: string }).note, "her knee");
+  assert.equal((asked[0].body as { note: null }).note, null);
   assert.deepEqual(done.spoken, { line: "saved", reminder_id: 7 });
   assert.equal(done.text, "Done. Tomorrow at 6 PM, call Nani.");
   await takeBack(done);

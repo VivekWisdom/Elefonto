@@ -14,7 +14,11 @@ const instead: Record<string, string> = {
   react: fake(`const at = () => globalThis.testHooks;
     export const useState = (first) => at().useState(first);
     export const useEffect = (run, on) => at().useEffect(run, on);
-    export const useCallback = (made) => made;
+    export const useCallback = (made, on) => {
+      const [kept] = at().useState(() => ({ made, on }));
+      if (on.some((one, i) => !Object.is(one, kept.on[i]))) Object.assign(kept, { made, on });
+      return kept.made;
+    };
     export const useRef = (first) => at().useState(() => ({ current: first }))[0];
     export const Fragment = (props) => props.children;
     export const createContext = () => null;
@@ -35,6 +39,7 @@ const instead: Record<string, string> = {
     export const useMe = () => globalThis.testHooks.me;`),
   // A drawing that moves, which is tested by itself.
   "@/components/logo/logo-mark": fake("export const LogoMark = () => null;"),
+  "@/components/hello": fake("export const Hello = () => null;"),
   // Only for someone without a space, and it brings half the app with it.
   "./welcome": fake("export const Welcome = () => null;"),
 };
