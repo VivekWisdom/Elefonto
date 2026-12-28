@@ -36,12 +36,13 @@ class _Name(str):
 
 def day_text(day: date, today: date, language: Language) -> str:
     words = CALL_WORDS[language].answers
+    weekday = words.days.split()[day.weekday()]
     if day == today:
         return words.today
     if day == today + timedelta(days=1):
-        return words.tomorrow
+        return words.tomorrow.format(day=weekday)
     if today < day < today + timedelta(days=_THIS_WEEK):
-        return words.days.split()[day.weekday()]
+        return weekday
     return words.date.format(number=day.day, month=words.months.split()[day.month - 1])
 
 
@@ -53,7 +54,8 @@ def time_text(at: time, language: Language) -> str:
     clock = str(at.hour % 12 or 12)
     if at.minute:
         return words.minutes.format(part=part, clock=f"{clock}:{at.minute:02}")
-    return words.hour.format(part=part, clock=clock)
+    said = words.one_o_clock if clock == "1" and words.one_o_clock else words.hour
+    return said.format(part=part, clock=clock)
 
 
 def text(

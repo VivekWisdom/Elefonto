@@ -29,10 +29,17 @@ class Answer:
 
 
 async def listen(
-    sarvam: AsyncSarvamAI, clip: bytes, people: Sequence[Person], now: datetime, usual: Language
+    sarvam: AsyncSarvamAI,
+    clip: bytes,
+    people: Sequence[Person],
+    now: datetime,
+    usual: Language,
+    *,
+    alone: bool = False,
 ) -> Answer:
     """`people` are from `who_may_be_meant`, `now` is the user's local time, and `usual` is the
-    language of their screens. They may speak any other: Dictate finds out which."""
+    language of their screens. They may speak any other: Dictate finds out which. `alone` is whether
+    he may do anything without a press."""
     offered = tell.offered(people)
     names = [person.name for person in offered]
     written = await dictate.write_down(clip, names, tell.form_rules(offered, now))
@@ -47,7 +54,7 @@ async def listen(
     form, said, heard = written.form, written.text, written.heard
     found = tell.understand(form, said, heard, people, now)
     checked = danger is not None
-    plain = checked and at_once.may_do(found, form, said, heard, people, now)
+    plain = alone and checked and at_once.may_do(found, form, said, heard, now)
     return Answer(written.text, found, checked=checked, at_once=plain)
 
 

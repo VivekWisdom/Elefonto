@@ -6,7 +6,7 @@ the form.
 
 import itertools
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -80,11 +80,8 @@ def weekdays_in(text: str) -> set[int]:
     return more.union(*(numbers.days_in(text, language) for language in Language))
 
 
-def is_the_only_day(
-    text: str, besides: str, people: Sequence[Person], but: Collection[str] = ()
-) -> bool:
-    """Nothing in the text speaks of another day than the weekday in it, and there is no word we
-    don't know. The words in `but` are fine too."""
+def _is_the_next_one(text: str, besides: str, people: Sequence[Person]) -> bool:
+    """Nothing else in the text speaks of a day, and there is no word we don't know."""
     if re.search(r"\d ?[/-] ?\d", text):
         return False  # a date
     words = [as_written(word) for word in tokens(text)]
@@ -93,8 +90,6 @@ def is_the_only_day(
             return False  # "in 2 Sundays"
     left_out = {as_written(word) for word in tokens(besides)}
     for word in others(text, people):
-        if word in but:
-            continue
         if word in _ANOTHER or re.fullmatch(r"\d+(?:st|nd|rd|th)", word):
             return False
         if not (word in left_out or weekdays_in(word) or is_known(word) or word in _TIMES):
@@ -122,6 +117,6 @@ def as_said(
         and draft.repeat is not Repeat.DAILY
         and not weekdays_in(note)
         and weekdays_in(heard) in (set(), days)
-        and is_the_only_day(said, f"{note} {name}", people)
+        and _is_the_next_one(said, f"{note} {name}", people)
     )
     return replace(draft, on_date=now.date() + timedelta(days=ahead) if is_plain else None)

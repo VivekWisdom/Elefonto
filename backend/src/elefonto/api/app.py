@@ -1026,10 +1026,17 @@ async def we_talked(person: MyPerson) -> None:
     await store.they_talked(person.id)
 
 
-@app.post("/api/people/{person_id}/not-today", status_code=204)
-async def not_today(person: MyPerson) -> None:
-    until = today.end_of_day(person, datetime.now(UTC))
+class PutAside(BaseModel):
+    already: bool  # they were, before this. Then there is nothing to undo
+
+
+@app.post("/api/people/{person_id}/not-today")
+async def not_today(person: MyPerson) -> PutAside:
+    now = datetime.now(UTC)
+    already = today.is_put_aside(person, now)
+    until = today.end_of_day(person, now)
     await store.change_person(person.id, snoozed_until=until.isoformat())
+    return PutAside(already=already)
 
 
 @app.delete(

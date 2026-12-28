@@ -117,7 +117,7 @@ async def tell_the_elephant(request: Request, user: MyUser, timezone: TimeZone) 
     people = tell.who_may_be_meant([person for person, _ in await store.people_of(user.id)])
     await allow(limits.Kind.TELL, user)
     now, usual = datetime.now(ZoneInfo(timezone)), Language(user.language)
-    answer = await listener.listen(voice.client(), clip, people, now, usual)
+    answer = await listener.listen(voice.client(), clip, people, now, usual, alone=speaks())
     if not answer.said:
         raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
     return card_for(answer.found, answer.said, checked=answer.checked, at_once=answer.at_once)

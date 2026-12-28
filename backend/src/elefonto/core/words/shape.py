@@ -108,7 +108,7 @@ class Answers:
 
     lines: Mapping[Answer, str]
     today: str
-    tomorrow: str
+    tomorrow: str  # with "{day}" where the word also means yesterday: "कल रविवार"
     days: str  # Monday to Sunday, as in "on Sunday, call Mammi"
     months: str
     date: str
@@ -117,6 +117,7 @@ class Answers:
     minutes: str  # "6:30 PM"
     yes: str  # each of these is a clear yes by itself. "Okay" isn't
     beside_yes: str  # may stand beside one: "yes, call her now"
+    one_o_clock: str = ""  # only if it isn't `hour`: "1 గంటకు" is one, "2 గంటలకు" are two
 
 
 @dataclass(frozen=True)

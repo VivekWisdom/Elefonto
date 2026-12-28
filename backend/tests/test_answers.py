@@ -1,6 +1,7 @@
 """The elephant answers aloud: only fixed lines, only what is so, and a call needs a clear yes."""
 
 import base64
+import json
 import logging
 import re
 from asyncio import run
@@ -66,7 +67,7 @@ def test_a_reminder_is_said_with_its_day_and_time(language):
     words = CALL_WORDS[language].answers
     sunday = says(Answer.SAVED, language, when=datetime(2026, 12, 27, 18, 0))
     assert (
-        words.tomorrow in sunday
+        words.tomorrow.format(day=words.days.split()[6]) in sunday
         and "6" in sunday
         and words.parts[max(hour for hour in words.parts if hour <= 18)] in sunday
     )
@@ -85,6 +86,33 @@ def test_the_words_in_english():
     assert answers.time_text(time(0, 5), Language.ENGLISH) == "12:05 AM"
     assert answers.time_text(time(2), Language.HINDI) == "रात 2 बजे"
     assert says(Answer.CALL) == "Call Mammi now?"
+
+
+@pytest.mark.parametrize("language", [Language.HINDI, Language.PUNJABI])
+def test_tomorrow_is_never_taken_for_yesterday(language):
+    """ "कल" and "ਕੱਲ੍ਹ" are both, so the weekday stands beside them. Still at most ten words."""
+    words = CALL_WORDS[language].answers
+    for days in range(1, 8):  # each weekday
+        when = datetime(2026, 12, 26, 18, 30) + timedelta(days=days)
+        text = answers.text(Answer.SAVED, language, MAMMI, when, when.date() - timedelta(days=1))
+        assert f"{words.tomorrow.split()[0]} {words.days.split()[when.weekday()]} " in text
+        named = answers.clean_name(answers.in_language(MAMMI.name, language))
+        assert len(re.findall(r"[^\s,।]+", text.replace(named, ""))) <= 10
+
+
+def test_one_o_clock_is_one_hour_in_telugu():
+    assert answers.time_text(time(13), Language.TELUGU) == "మధ్యాహ్నం 1 గంటకు"
+    assert answers.time_text(time(14), Language.TELUGU) == "మధ్యాహ్నం 2 గంటలకు"
+    assert answers.time_text(time(13, 30), Language.TELUGU) == "మధ్యాహ్నం 1:30 గంటలకు"
+
+
+def test_112_is_to_be_called_now_in_every_language():
+    now = {
+        "en": "now", "hi": "अभी", "bn": "এখনই", "ta": "உடனே", "te": "వెంటనే", "kn": "ಈಗಲೇ",
+        "ml": "ഇപ്പോൾ", "mr": "आत्ताच", "gu": "હમણાં", "pa": "ਹੁਣੇ", "od": "ଏବେ",
+    }  # fmt: skip
+    for language in Language:
+        assert now[language] in CALL_WORDS[language].answers.lines[Answer.DANGER]
 
 
 def test_an_ending_fits_the_name():
@@ -159,7 +187,7 @@ IN_EVENING = EVENING | {"part_of_day": "evening"}
 
 def may(said, heard="", people=PEOPLE, **filled):
     found = tell.understand(form(**filled), said, heard, people, NOW)
-    return at_once.may_do(found, form(**filled), said, heard, people, NOW)
+    return at_once.may_do(found, form(**filled), said, heard, NOW)
 
 
 @pytest.mark.parametrize(
@@ -211,6 +239,135 @@ def test_whatever_is_open_or_unclear_in_a_reminder_is_asked(said, filled):
     assert not may(said, said, **EVENING | filled)
 
 
+@pytest.mark.parametrize(
+    ("said", "at"),
+    [
+        ("Remind me to call Mammi tomorrow night at 12", "00:00"),
+        ("Remind me to call Mammi on Sunday night at 12:30", "00:30"),
+        ("Remind me to call Mammi tomorrow night at 1", "01:00"),
+        ("Remind me to call Mammi tomorrow at 3 AM", "03:00"),
+        ("Remind me to call Mammi tomorrow at 3 in the morning", "03:00"),
+        ("कल रात 12 बजे मम्मी को फ़ोन करना याद दिलाना", "00:00"),
+        ("रविवार रात 1 बजे मम्मी को फ़ोन करना याद दिलाना", "01:00"),
+    ],
+)
+def test_the_hours_after_midnight_are_always_asked(said, at):
+    """Whoever says it means the night after that day. A calendar puts it a day early."""
+    assert not may(said, said, **EVENING | {"time": at})
+    # Nor on the day they may have meant.
+    assert not may(said, said, **EVENING | {"time": at, "date": "2026-12-28"})
+
+
+def test_nothing_is_done_by_itself_when_it_is_said_after_midnight():
+    """Then "tomorrow" may be the day that has just begun."""
+    said = "Remind me to call Mammi tomorrow at 6 in the evening"
+    for hour, sure in ((1, False), (3, False), (4, True)):
+        now, filled = NOW.replace(hour=hour), form(**EVENING)
+        found = tell.understand(filled, said, said, PEOPLE, now)
+        assert at_once.may_do(found, filled, said, said, now) is sure
+
+
+@pytest.mark.parametrize(
+    ("said", "at"),
+    [
+        ("रविवार रात 9 बजे मम्मी को फ़ोन करना याद दिलाना", "21:00"),
+        ("कल रात नौ बजे मम्मी को फ़ोन करना याद दिलाना", "21:00"),
+        ("ਕੱਲ੍ਹ ਰਾਤ 9 ਵਜੇ ਮੰਮੀ ਨੂੰ ਫ਼ੋਨ ਕਰਨਾ ਯਾਦ ਕਰਾਉਣਾ", "21:00"),
+        ("ਐਤਵਾਰ ਰਾਤ ਨੌਂ ਵਜੇ ਮੰਮੀ ਨੂੰ ਫ਼ੋਨ ਕਰਨਾ ਯਾਦ ਕਰਾਉਣਾ", "21:00"),
+        ("Remind me to call Mammi tomorrow at 9 at night", "21:00"),
+        ("Remind me tomorrow at 9 PM to call Mammi", "21:00"),
+        ("Remind me to call Mammi tomorrow at half past 6 in the evening", "18:30"),
+    ],
+)
+def test_a_time_at_night_or_with_a_half_is_understood(said, at):
+    assert may(said, said, **EVENING | {"time": at})
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "कल शाम साढ़े 6 बजे मम्मी को फ़ोन करना याद दिलाना",
+        "कल शाम सवा 6 बजे मम्मी को फ़ोन करना याद दिलाना",
+        "कल शाम पौने 6 बजे मम्मी को फ़ोन करना याद दिलाना",
+        "আগামীকাল সন্ধ্যা সাড়ে 6টায় মাম্মিকে ফোন করার কথা মনে করিয়ে দিও",
+        "আগামীকাল সন্ধ্যা সোয়া 6টায় মাম্মিকে ফোন করার কথা মনে করিয়ে দিও",
+        "நாளைக்கு மாலை 6 அரை மணிக்கு மம்மிக்கு போன் பண்ண ஞாபகப்படுத்து",
+        "நாளைக்கு மாலை ஆறரை மணிக்கு மம்மிக்கு போன் பண்ண ஞாபகப்படுத்து",
+        "రేపు సాయంత్రం 6 న్నర గంటలకి మమ్మీకి ఫోన్ చేయమని గుర్తు చెయ్యి",
+        "రేపు సాయంత్రం ఆరున్నరకి మమ్మీకి ఫోన్ చేయమని గుర్తు చెయ్యి",
+        "ನಾಳೆ ಸಂಜೆ 6 ವರೆ ಗಂಟೆಗೆ ಮಮ್ಮಿಗೆ ಫೋನ್ ಮಾಡಲು ನೆನಪಿಸು",
+        "ನಾಳೆ ಸಂಜೆ ಆರೂವರೆಗೆ ಮಮ್ಮಿಗೆ ಫೋನ್ ಮಾಡಲು ನೆನಪಿಸು",
+        "നാളെ വൈകുന്നേരം 6 അര മണിക്ക് മമ്മിയെ വിളിക്കാൻ ഓർമ്മിപ്പിക്കൂ",
+        "നാളെ വൈകുന്നേരം ആറരയ്ക്ക് മമ്മിയെ വിളിക്കാൻ ഓർമ്മിപ്പിക്കൂ",
+        "उद्या संध्याकाळी साडे 6 वाजता मम्मीला फोन करायची आठवण कर",
+        "उद्या संध्याकाळी साडेसहा वाजता मम्मीला फोन करायची आठवण कर",
+        "કાલે સાંજે સાડા 6 વાગ્યે મમ્મીને ફોન કરવાનું યાદ કરાવજે",
+        "કાલે સાંજે પોણા 6 વાગ્યે મમ્મીને ફોન કરવાનું યાદ કરાવજે",
+        "ਕੱਲ੍ਹ ਸ਼ਾਮ ਸਾਢੇ 6 ਵਜੇ ਮੰਮੀ ਨੂੰ ਫ਼ੋਨ ਕਰਨਾ ਯਾਦ ਕਰਾਉਣਾ",
+        "ਕੱਲ੍ਹ ਸ਼ਾਮ ਸਵਾ 6 ਵਜੇ ਮੰਮੀ ਨੂੰ ਫ਼ੋਨ ਕਰਨਾ ਯਾਦ ਕਰਾਉਣਾ",
+        "କାଲି ସନ୍ଧ୍ୟା ସାଢ଼େ 6ଟାରେ ମମ୍ମୀଙ୍କୁ ଫୋନ୍ କରିବାକୁ ମନେ ପକାଇଦିଅ",
+        "Remind me to call Mammi tomorrow at half 6 in the evening",
+        "Remind me to call Mammi tomorrow evening at 6 and a half",
+        "Remind me to call Mammi tomorrow at quarter past 6 in the evening",
+        "Remind me to call Mammi tomorrow at 6½ in the evening",
+    ],
+)
+def test_a_half_that_the_form_has_lost_is_asked(said):
+    """The form says 18:00."""
+    assert not may(said, said, **EVENING)
+    # Also if only what was heard still has it.
+    assert not may("Remind me to call Mammi tomorrow at 6 PM", said, **EVENING)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Is there a reminder for Mammi tomorrow at 6 PM",
+        "Did you remind me to call Mammi tomorrow at 6 PM",
+        "Remind me to call Mammi tomorrow at 6 PM?",
+        "When do I call Mammi tomorrow at 6 PM",
+        "Should I call Mammi tomorrow at 6 PM",
+        "I can't call Mammi tomorrow at 6 PM",
+        "I talk to Mammi tomorrow at 6 PM",
+        "Call Mammi tomorrow at 6 PM",
+        "Mammi will call me tomorrow at 6 PM",
+        "Remind Mammi to call me tomorrow at 6 PM",
+        "Remind me that Mammi will call me tomorrow at 6 PM",
+        "Remind me to call Mammi tomorrow at 6 PM, no 7",
+        "Remind me to call Mammi tomorrow at 6 PM instead of Sunday",
+        "Remind me to call Mammi tomorrow at 6 PM for 5 minutes",
+        "Remind me to call Mammi tomorrow after 6 PM",
+        "Remind me to call Mammi's doctor tomorrow at 6 PM",
+        "क्या कल शाम 6 बजे मम्मी को फ़ोन करना है",
+        "कल शाम 6 बजे मम्मी को फ़ोन किया",
+        "कल शाम 6 बजे मम्मी से बात हुई",
+        "मम्मी कल शाम 6 बजे फ़ोन करेंगी",
+        "कल शाम 6 बजे मम्मी को याद दिलाना कि मुझे फ़ोन करें",
+        "कल शाम 6 बजे मम्मी को फ़ोन करना याद दिलाना?",
+    ],
+)
+def test_only_a_request_for_a_reminder_is_one(said):
+    assert not may(said, said, **EVENING)
+
+
+def test_a_call_that_was_made_is_no_reminder():
+    today = EVENING | {"date": "2026-12-26"}
+    for said in ("I called Mammi today at 6 PM", "आज शाम 6 बजे मम्मी को फ़ोन किया"):
+        assert not may(said, said, **today)
+    said = "Remind me to call Mammi today at 6 PM"
+    assert may(said, said, **today)
+
+
+def test_a_note_is_saved_only_as_it_was_said():
+    said = "Remind me to call Mammi tomorrow at 6 PM and ask about her knee"
+    assert may(said, said, **EVENING | {"note": "her knee"})
+    assert may(said, said, **EVENING | {"note": "Ask about her knee"})
+    assert not may(said, said, **EVENING)  # the form has lost it
+    assert not may(said, said, **EVENING | {"note": "her knees"})
+    two = "Remind me to call Mammi tomorrow at 6 PM and Papa"
+    assert not may(two, two, **EVENING | {"note": "Papa"})
+
+
 def test_what_was_heard_has_to_agree():
     said = "Remind me to call Mammi tomorrow at 6 PM"
     assert may(said, said, **EVENING)
@@ -231,10 +388,34 @@ def test_not_today_is_done_at_once(said):
 @pytest.mark.parametrize(
     "said",
     ["Not tomorrow", "Not today, my head hurts", "Not today but tomorrow", "Today", "Not now"]
-    + ["Not Sunita today", "Never call Mammi", "Not today or tomorrow"],
+    + ["Not Sunita today", "Never call Mammi", "Not today or tomorrow", "Why not today"]
+    + ["Not today?", "Don't forget today", "Not today, Papa", "I can't today", "Not only today"]
+    + ["आज क्यों नहीं", "आज फ़ोन करना मत भूलना", "आज फ़ोन नहीं"],
 )
 def test_other_words_beside_not_today_are_asked_about(said):
     assert not may(said, said, task="not_today", name="Sunita" if "Sunita" in said else None)
+
+
+@pytest.mark.parametrize(
+    ("said", "sure"),
+    [
+        ("Not Mammi today", True),
+        ("Don't call Mammi today", True),
+        ("आज मम्मी को नहीं", True),
+        ("आज मम्मी को फ़ोन मत करना", True),
+        ("Don't forget to call Mammi today", False),
+        ("Don't let me forget Mammi today", False),
+        ("Not Mammi today, Papa", False),
+        ("I did not call Mammi today", False),
+        ("Mammi isn't well today", False),
+        ("आज मम्मी को फ़ोन करना मत भूलना", False),
+        ("आज मम्मी को फ़ोन नहीं किया", False),
+        ("आज मम्मी को फ़ोन नहीं", False),
+        ("आज मम्मी का फ़ोन नहीं आया", False),
+    ],
+)
+def test_not_today_with_a_name(said, sure):
+    assert may(said, said, task="not_today", person=1, name="Mammi") is sure
 
 
 @pytest.mark.parametrize(
@@ -305,6 +486,39 @@ def test_a_certain_card_may_be_done_at_once(aloud):
     assert say(aloud, CERTAIN, **filled).json()["at_once"] is True
     assert say(aloud, "Not today", task="not_today").json()["at_once"] is True
     assert "at_once" not in say(aloud, "Call Nani", task="call", person=2).json()
+
+
+PRACTICE = Path(__file__).with_name("practice_answer.json")  # `lib/aloud.test.ts` reads it too
+
+
+def test_the_practice_person_is_never_put_aside_by_itself(aloud, monkeypatch):
+    """The browser isn't told that someone certain is for practice, so it is decided here."""
+    practice = person(id=21, name="Mammi", relation="mother", is_practice=True)
+
+    async def people_of(_user_id):
+        return [(practice, [])]
+
+    monkeypatch.setattr(store, "people_of", people_of)
+    asked = {"task": "not_today", "person": 1, "name": "Mammi"}
+    answer = say(aloud, "Not Mammi today", **asked).json()
+    assert answer == json.loads(PRACTICE.read_text(encoding="utf-8"))
+    real = person(id=21, name="Mammi", relation="mother")
+    monkeypatch.setattr(store, "people_of", lambda _user_id: _found([(real, [])]))
+    assert say(aloud, "Not Mammi today", **asked).json() == answer | {"at_once": True}
+
+
+async def _found(people):
+    return people
+
+
+def test_while_it_is_off_nobody_even_looks(elephant, monkeypatch):  # noqa: F811
+    looked = []
+    monkeypatch.setattr(at_once, "may_do", lambda *_given: looked.append(1) or True)
+    filled = tomorrow() | {"part_of_day": "evening"}
+    monkeypatch.setenv("TELL_SPEAKS", "")
+    assert "at_once" not in say(elephant, CERTAIN, **filled).json() and not looked
+    monkeypatch.setenv("TELL_SPEAKS", "1")
+    assert say(elephant, CERTAIN, **filled).json()["at_once"] is True and looked
 
 
 @pytest.mark.parametrize("danger", [None, {"emergency": {"noul": 0.9}}])
@@ -457,7 +671,11 @@ def test_only_a_clear_yes_is_a_yes(aloud):
     assert reply(aloud, "No") == {"answer": "unclear", "checked": True}
     assert reply(aloud, "Okay") == {"answer": "unclear", "checked": True}
     assert reply(aloud, "Yes", "yes but later") == {"answer": "unclear", "checked": True}
-    assert reply(aloud, "") == {"answer": "silent", "checked": True}
+
+
+def test_a_clip_in_which_nobody_was_understood_is_not_checked(aloud):
+    """Something was loud, or the browser would have sent nothing. So 112 is shown."""
+    assert reply(aloud, "") == {"answer": "silent", "checked": False}
 
 
 def test_danger_in_the_answer_comes_before_a_yes(aloud):
@@ -550,9 +768,18 @@ def test_undo_brings_them_back(both):
     where = f"/api/people/{both.mine['id']}/not-today"
     said = {"line": "put_aside", "person_id": both.mine["id"]}
     assert both.one.post("/api/tell/line", json=said).status_code == 409
-    assert both.one.post(where).status_code == 204
+    assert both.one.post(where).json() == {"already": False}
     assert both.mine["snoozed_until"]
     assert both.one.post("/api/tell/line", json=said).json() == {"text": "Done. Not Nani today."}
     assert both.one.delete(where).status_code == 204
     assert both.mine["snoozed_until"] is None
     assert both.one.post("/api/tell/line", json=said).status_code == 409
+
+
+def test_someone_put_aside_already_is_known(both):
+    """Then the browser offers no Undo: it would bring back more than was there before."""
+    where = f"/api/people/{both.mine['id']}/not-today"
+    assert both.one.post(where).json() == {"already": False}
+    assert both.one.post(where).json() == {"already": True}
+    both.mine["snoozed_until"] = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    assert both.one.post(where).json() == {"already": False}  # that was yesterday

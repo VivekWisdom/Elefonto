@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from .. import store
-from ..core import answers, limits
+from ..core import answers, limits, today
 from ..core.language import Language
 from ..core.rules import Person, why_not_call
 from ..core.words.shape import Answer
@@ -53,8 +53,7 @@ def _is_true(line: Answer, person: Person, now: datetime) -> bool:
     from .app import hides_hours
 
     if line is Answer.PUT_ASIDE:
-        until = person.snoozed_until and datetime.fromisoformat(person.snoozed_until)
-        return bool(until and until > now)
+        return today.is_put_aside(person, now)
     if line is Answer.CANNOT_CALL:
         reason = why_not_call(person, now)
         return reason is not None and not hides_hours(person, reason)
@@ -75,8 +74,8 @@ async def sentence(user: MyUser, wanted: ToSay) -> str:
         if mine.at_time is None or mine.repeat:
             raise HTTPException(409, "He only says those with one day and a time")
         when = datetime.combine(mine.on_date, mine.at_time)
-        today = now.astimezone(ZoneInfo(mine.timezone)).date()
-        return answers.text(line, language, person, when, today)
+        this_day = now.astimezone(ZoneInfo(mine.timezone)).date()
+        return answers.text(line, language, person, when, this_day)
     if wanted.person_id is None:
         return answers.text(line, language)
     person = await store.find_person(user.id, wanted.person_id)
@@ -119,7 +118,8 @@ async def hear_yes(request: Request, user: MyUser, person: MyPerson) -> Heard:
     await allow(limits.Kind.TELL, user)
     heard = await listener.hear_yes(voice.client(), clip, person, Language(user.language))
     if not heard.said:
-        return Heard(answer="silent", checked=True)
+        # The browser sends nothing unless something was loud, so somebody may have called for help.
+        return Heard(answer="silent", checked=False)
     if heard.danger:
         return Heard(answer="danger", checked=True)
     return Heard(answer="yes" if heard.yes else "unclear", checked=heard.danger is not None)
