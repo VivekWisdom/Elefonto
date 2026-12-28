@@ -2,8 +2,8 @@ import "./testing/screen.ts"; // reads our components, which are TypeScript with
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { beforeEach, test } from "node:test";
-import { type LogoState, type Pose, still } from "./logo-motion.ts";
+import { beforeEach, mock, test } from "node:test";
+import { type LogoState, type Pose, pose, still } from "./logo-motion.ts";
 import { pauseOffScreen } from "./on-screen.ts";
 
 /** Only the hooks that the logo uses. An effect starts again when what it depends on has changed. */
@@ -33,17 +33,24 @@ registerHooks({
       ? { url: `data:text/javascript,${encodeURIComponent(react)}`, shortCircuit: true }
       : next(name, context),
 });
+const { useLogoMotion } = await import(new URL("../components/logo/use-logo-motion.ts", import.meta.url).href);
 const { LogoMark } = await import(new URL("../components/logo/logo-mark.tsx", import.meta.url).href);
 const { OpeningWordmark } = await import(new URL("../components/logo/opening-wordmark.tsx", import.meta.url).href);
 
 /** A browser with 60 frames a second, in which nothing happens by itself. */
 let clock = 0;
+let passed = 0; // frames
+let late = 1; // timers are looked at only every so many frames
 let frames = new Map<number, (now: number) => void>();
 let watches: { box: unknown; tell: (on: boolean) => void; ended: boolean }[] = [];
 let less = { matches: false, changed: new Set<() => void>() };
 
 beforeEach(() => {
   clock = 1000;
+  late = 1;
+  mock.reset();
+  mock.timers.enable({ apis: ["setTimeout"] });
+  mock.method(performance, "now", () => clock);
   frames = new Map();
   watches = [];
   less = { matches: false, changed: new Set() };
@@ -82,6 +89,7 @@ function pass(seconds: number) {
   let drawn = 0;
   for (let n = 0; n < Math.round(seconds * 60); n++) {
     clock += 1000 / 60;
+    if (++passed % late === 0) mock.timers.tick((late * 1000) / 60);
     const now = [...frames.values()];
     frames.clear();
     drawn += now.length;
@@ -161,6 +169,7 @@ test("back on the screen it goes on from the same pose, however long it was away
   const went = show(LogoMark, { state: "ringing" });
   pass(1);
   const waiting = copy(went.parts);
+  clock += 10; // the browser tells it between two frames
   seen(false);
   pass(7.3);
   seen(true);
@@ -262,6 +271,102 @@ test("a new state off the screen waits as well, and the time to join glides on",
   pass(3);
   const last = Number(logo.parts.earLevel.y);
   assert.ok(full < first && first < last && last - first > 10, `${full} ${first} ${last}`);
+});
+
+const STATES: LogoState[] = ["calm", "ringing", "hello", "join", "company", "together", "goodbye", "welcome"];
+
+test("a calm logo shows what it would at the full rate, and rests between two blinks", () => {
+  for (const before of STATES) {
+    for (late of [1, 3]) {
+      const seconds = late === 3 && (before === "calm" || before === "together") ? 65 : 6;
+      const logo = show(LogoMark, { state: before });
+      if (before !== "calm") pass(1); // it is calm already, so nothing begins again
+      logo.draw({ state: "calm" });
+      pass(1 / 60);
+      const start = clock;
+      let drawn = 0;
+      for (let n = 0; n < seconds * 60; n++) {
+        drawn += pass(1 / 60);
+        const now = pose("calm", before, (clock - start) / 1000);
+        assert.deepEqual(logo.parts, text(now), `${before}, frame ${n}`);
+      }
+      // 12 frames for each blink, a few before it, and all of them while he comes back.
+      const blinks = Math.floor(seconds / 2.7);
+      const [least, most] = [12 * blinks, 20 * (blinks + 1) + (before === "together" ? 120 : 0)];
+      assert.ok(drawn >= least && drawn <= most, `${drawn} frames in ${seconds} seconds after ${before}`);
+      logo.gone();
+    }
+  }
+});
+
+test("off the screen and after it is gone nobody wakes a resting logo", () => {
+  const logo = show(LogoMark);
+  pass(1);
+  assert.equal(frames.size, 0, "it rests");
+  seen(false);
+  assert.equal(pass(10), 0);
+  seen(true);
+  pass(1);
+  assert.equal(frames.size, 0, "it rests again");
+  logo.gone();
+  assert.equal(pass(10), 0);
+});
+
+test("a rest that is cut short off the screen has the next blink at its usual time", () => {
+  const logo = show(LogoMark);
+  pass(2);
+  seen(false);
+  pass(7);
+  seen(true);
+  let waited = 0;
+  for (; logo.parts.eye.ry === "3.2" && waited < 200; waited++) pass(1 / 60);
+  assert.ok(waited >= 29 && waited <= 33, `${waited} frames for the half second that was left`);
+});
+
+test("in the middle of a blink it waits with the eye as it is", () => {
+  const logo = show(LogoMark);
+  pass(2.55); // it is closing
+  const waiting = copy(logo.parts);
+  assert.notDeepEqual(waiting, text(still("calm")));
+  clock += 10;
+  seen(false);
+  pass(3);
+  seen(true);
+  pass(1 / 60);
+  assert.deepEqual(logo.parts, waiting);
+});
+
+test("a new state or less motion ends a rest at once", () => {
+  const logo = show(LogoMark);
+  pass(1);
+  logo.draw({ state: "ringing" });
+  assert.equal(pass(1), 60);
+  logo.draw({ state: "calm" });
+  pass(1);
+  less.matches = true;
+  less.changed.forEach((run) => run());
+  assert.equal(pass(10), 0);
+  assert.deepEqual(logo.parts, text(still("calm")));
+});
+
+test("a rest isn't the end: playing it again then starts nothing", () => {
+  const seconds: number[] = [];
+  const frame = (_: unknown, now: number) => (seconds.push(now), now < 1 ? 1 - now : false);
+  const rest = () => {};
+  const root = { current: null };
+  let play: (from: number) => void;
+  show(() => {
+    play = useLogoMotion(root, frame, rest);
+    return { props: { ref: root } };
+  });
+  pass(0.5);
+  play!(0.2);
+  assert.equal(frames.size, 0);
+  pass(1);
+  assert.ok(seconds.at(-1)! >= 1 && !seconds.includes(0.2));
+  play!(0.2);
+  pass(1 / 60);
+  assert.equal(seconds.at(-1), 0.2, "once it has ended it plays again");
 });
 
 test("a logo that leaves the page leaves nothing behind", () => {
