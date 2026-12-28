@@ -17,6 +17,8 @@ type Props = {
   now: Snapshot;
   places: Place[];
   lines: Line[];
+  /** Which line the AI says right now, and whose it is. */
+  aloud: { from: string; id: string } | null;
   /** Somebody, or the AI, wants to hear the last thing again. */
   askedBy: { name: string | null } | null;
   host: Hosting | null;
@@ -34,7 +36,7 @@ const plain = `${button} border-2 border-foreground/25 bg-white`;
 
 /** The call itself. Who is here never moves, and what was said last is the largest thing on it. */
 export function InCall(props: Props) {
-  const { words: t, language, now, places, lines, askedBy, host, room, onSpeak, onNewLink, onEnded, onAnswered } = props;
+  const { words: t, language, now, places, lines, aloud, askedBy, host, room, onSpeak, onNewLink, onEnded, onAnswered } = props;
   const [size, setSize] = useState<Size>("normal");
   const [more, setMore] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function InCall(props: Props) {
         </h1>
       </div>
       <div className="flex flex-1 flex-col gap-2 md:grid md:grid-cols-[20rem_1fr] md:gap-8">
-        <WhoIsHere words={t} me={me} places={places} />
+        <WhoIsHere words={t} me={me} places={places} aloud={aloud?.from ?? null} />
         <div className="flex min-h-0 flex-1 flex-col gap-2">
           {now.silent && (
             <button type="button" onClick={() => void room.current?.allowSound()} className={`${button} flex-none bg-accent text-white`}>
@@ -108,7 +110,7 @@ export function InCall(props: Props) {
           >
             {notice}
           </p>
-          <Captions words={t} me={me.identity} language={language} lines={lines} size={size}>
+          <Captions words={t} me={me.identity} language={language} lines={lines} aloud={aloud?.id ?? null} size={size}>
             {alone ? (
               <>
                 <p className="text-2xl font-semibold text-foreground">{t.nobodyElse}</p>
@@ -141,6 +143,7 @@ export function InCall(props: Props) {
         <div className="flex flex-1 gap-2">
           <button
             type="button"
+            disabled={now.comingBack}
             onClick={() => void micPressed()?.catch(() => null)}
             className={`${now.mic === "on" ? plain : `${button} bg-accent text-white`}`}
           >

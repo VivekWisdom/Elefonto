@@ -118,7 +118,7 @@ export function More(props: Props) {
       <div className="mx-auto flex w-full max-w-md flex-col gap-7 px-5 pb-10">
         <div className="sticky top-0 z-10 -mx-5 flex items-center justify-between gap-3 bg-background px-5 py-3">
           <h2 id="more-title" className={`${heading} min-w-0`}>
-            {t.everyone(present.length + 1)}
+            {t.more}
           </h2>
           <button
             type="button"
@@ -133,27 +133,6 @@ export function More(props: Props) {
             {problem}
           </p>
         )}
-
-        <ul className="flex flex-col gap-4">
-          <Row name={`${myName} (${t.you})`} colour={-1} language={language} />
-          {present.map((one) => (
-            <li key={one.identity} className="flex flex-col gap-2">
-              <Row as="div" name={one.name} colour={colourOf(one.identity)} language={one.language} muted={one.muted ? t.micOff : undefined} />
-              {host &&
-                (typeof asking === "object" && asking?.out.identity === one.identity ? (
-                  question(t.takeOutAsk(one.name), t.takeOut(one.name), () => takeOut(one))
-                ) : (
-                  <button
-                    type="button"
-                    className="min-h-12 self-start rounded-full border-2 border-foreground/20 px-4 text-lg"
-                    onClick={() => setAsking({ out: one })}
-                  >
-                    {t.takeOut(one.name)}
-                  </button>
-                ))}
-            </li>
-          ))}
-        </ul>
 
         <fieldset className="flex flex-col gap-2">
           <legend className={`${label} mb-2`}>{t.size}</legend>
@@ -181,6 +160,30 @@ export function More(props: Props) {
         />
         <p className="text-lg text-muted">{t.headphones}</p>
 
+        <section className="flex flex-col gap-4">
+          <h3 className={heading}>{t.everyone(present.length + 1)}</h3>
+          <ul className="flex flex-col gap-4">
+            <Row name={`${myName} (${t.you})`} colour={-1} language={language} />
+            {present.map((one) => (
+              <li key={one.identity} className="flex flex-col gap-2">
+                <Row as="div" name={one.name} colour={colourOf(one.identity)} language={one.language} muted={one.muted ? t.micOff : undefined} />
+                {host &&
+                  (typeof asking === "object" && asking?.out.identity === one.identity ? (
+                    question(t.takeOutAsk(one.name), t.takeOut(one.name), () => takeOut(one))
+                  ) : (
+                    <button
+                      type="button"
+                      className="min-h-12 self-start rounded-full border-2 border-foreground/20 px-4 text-lg"
+                      onClick={() => setAsking({ out: one })}
+                    >
+                      {t.takeOut(one.name)}
+                    </button>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {host && (
           <div className="flex flex-col gap-3">
             {isNew && (
@@ -189,7 +192,7 @@ export function More(props: Props) {
               </p>
             )}
             <button type="button" className={secondary} onClick={() => void run(shareLink)}>
-              {copied ? t.copied : t.copyLink}
+              {copied ? t.copied : t.sendLink}
             </button>
           </div>
         )}

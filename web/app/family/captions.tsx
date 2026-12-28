@@ -22,6 +22,8 @@ type Props = {
   me: string;
   language: Language;
   lines: Line[];
+  /** The one the AI says aloud right now. */
+  aloud: string | null;
   size: Size;
   /** What stands here while nobody has said anything. */
   children: React.ReactNode;
@@ -32,7 +34,7 @@ type Props = {
  * never while they look something up. Whoever listens hears the same words, so a screen reader can
  * read them here but doesn't call them out over the voices.
  */
-export function Captions({ words: t, me, language, lines, size, children }: Props) {
+export function Captions({ words: t, me, language, lines, aloud, size, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const along = useRef(true);
   const [behind, setBehind] = useState(false);
@@ -76,9 +78,9 @@ export function Captions({ words: t, me, language, lines, size, children }: Prop
               return (
                 <li
                   key={line.id}
-                  className={`max-w-[94%] rounded-2xl px-3 py-2 ${own ? "self-end bg-foreground/5" : "self-start bg-[#dbe8df]"}`}
+                  className={`max-w-[94%] rounded-2xl px-3 py-2 ${own ? "self-end bg-foreground/5" : "self-start bg-[#dbe8df]"} ${line.id === aloud ? "ring-3 ring-accent" : ""}`}
                 >
-                  <span className="block text-lg leading-snug font-semibold text-accent">{own ? t.you : line.name}</span>
+                  <span className="block truncate text-lg leading-snug font-semibold text-accent">{own ? t.you : line.name}</span>
                   {line.text === null ? (
                     <>
                       <span className="block text-lg text-muted">{t.notTranslated}</span>
@@ -102,11 +104,11 @@ export function Captions({ words: t, me, language, lines, size, children }: Prop
                           <span lang={theirs}>{line.original}</span>
                         </span>
                       ) : (
-                        <span className="mt-0.5 flex items-center gap-1 text-base font-normal text-muted">
+                        <span className="mt-0.5 flex min-h-5 items-center gap-1 text-base font-normal text-muted">
                           <svg viewBox="0 0 24 24" aria-hidden className="size-4 fill-none stroke-current stroke-3" strokeLinecap="round" strokeLinejoin="round">
                             <path d="m6 9 6 6 6-6" />
                           </svg>
-                          {t.inTheirWords}
+                          <span className={line.id === last ? "" : "sr-only"}>{t.inTheirWords}</span>
                         </span>
                       )}
                     </button>

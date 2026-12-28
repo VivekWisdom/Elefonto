@@ -98,6 +98,7 @@ export const en = {
   comingBack: "The internet is weak. Coming back…",
   takeOut: (name: string) => `Take ${name} out`,
   takeOutAsk: (name: string) => `Take ${name} out of the call? This link won’t let them in again.`,
+  sendLink: "Send the link",
   newLink: "There is a new link now. Send this one to whoever is still missing: the old one lets nobody else in.",
   endAll: "End the call for everyone",
   endAsk: "End it for everyone? Then the link stops working too.",

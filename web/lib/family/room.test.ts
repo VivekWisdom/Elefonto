@@ -31,58 +31,60 @@ const someone = (identity: string, more: Partial<Someone> = {}): Someone => ({
   identity, name: identity, language: "hi", host: false, speaking: false, muted: false, ...more,
 });
 
-// Two who speak Tamil, one Hindi, one English. The AI translates each into the other languages.
+// Two who speak Tamil, one Hindi, one English. The AI has a track for each language.
 const LANGUAGES = new Map<string, Language | null>([["amma", "ta"], ["appa", "ta"], ["papa", "hi"], ["ria", "en"]]);
-const SOUNDS = [
-  ...[...LANGUAGES.keys()].map(voice),
-  ...[...LANGUAGES].flatMap(([who, own]) =>
-    ["ta", "hi", "en"].filter((one) => one !== own).map((one) => agent(`t:${who}:${one}`)),
-  ),
-  ...[...LANGUAGES.keys()].map((who) => agent(`a:${who}`)),
-];
-const heardBy = (identity: string, sounds = SOUNDS, together = false) =>
+const VOICES = [...LANGUAGES.keys()].map(voice);
+const SOUNDS = [...VOICES, agent("t:ta"), agent("t:hi"), agent("t:en")];
+const metadata = (more: object = {}) => readStatus(JSON.stringify({ state: "talking", ai: true, note: null, help: null, ...more }));
+const heardBy = (identity: string, sounds = SOUNDS, status = metadata()) =>
   sounds
     .filter((one) => one.from !== identity)
-    .filter((one) => plays(one, { identity, language: LANGUAGES.get(identity)! }, LANGUAGES, sounds, together))
+    .filter((one) => plays(one, { identity, language: LANGUAGES.get(identity)! }, LANGUAGES, sounds, status))
     .map((one) => (one.isAgent ? one.name : one.from))
     .sort();
 
-test("everyone hears each of the others once: their own voice in a shared language, else the translation", () => {
-  assert.deepEqual(heardBy("amma"), ["a:amma", "appa", "t:papa:ta", "t:ria:ta"]);
-  assert.deepEqual(heardBy("papa"), ["a:papa", "t:amma:hi", "t:appa:hi", "t:ria:hi"]);
-  assert.deepEqual(heardBy("ria"), ["a:ria", "t:amma:en", "t:appa:en", "t:papa:en"]);
+test("a shared language is heard in their own voice, and everyone else from the AI, never both", () => {
+  assert.deepEqual(heardBy("amma"), ["appa", "t:ta"]);
+  assert.deepEqual(heardBy("papa"), ["t:hi"]);
+  assert.deepEqual(heardBy("ria"), ["t:en"]);
 });
 
-test("whoever has no translation is heard in their own voice, and never both", () => {
-  const without = SOUNDS.filter(({ name }) => name !== "t:papa:ta");
-  assert.deepEqual(heardBy("amma", without), ["a:amma", "appa", "papa", "t:ria:ta"]);
+test("whoever isn't translated at the moment is heard in their own voice", () => {
+  assert.deepEqual(heardBy("amma", SOUNDS, metadata({ direct: ["papa"] })), ["appa", "papa", "t:ta"]);
+  assert.deepEqual(heardBy("ria", SOUNDS, metadata({ direct: ["papa", 3, null] })), ["papa", "t:en"]);
 });
 
-test("when nobody translates everyone is heard as they are, whatever tracks are still there", () => {
-  assert.deepEqual(heardBy("amma", SOUNDS, true), ["a:amma", "appa", "papa", "ria"]);
-  assert.deepEqual(heardBy("amma", SOUNDS.filter((one) => !one.isAgent)), ["appa", "papa", "ria"]);
+test("when nobody translates everyone is heard as they are, and the AI's own lines too", () => {
+  assert.deepEqual(heardBy("amma", SOUNDS, metadata({ state: "together_only" })), ["appa", "papa", "ria", "t:ta"]);
+  assert.deepEqual(heardBy("amma", SOUNDS, null), ["appa", "papa", "ria", "t:ta"]);
 });
 
-test("nobody hears their own words back, or what the AI says to somebody else", () => {
-  for (const who of LANGUAGES.keys()) {
-    for (const one of heardBy(who)) assert.doesNotMatch(one, new RegExp(`^t:${who}:`));
-    assert.deepEqual(heardBy(who).filter((one) => one.startsWith("a:")), [`a:${who}`]);
-  }
+test("nobody is silent when the AI has gone without a word, or has no track for this language", () => {
+  assert.deepEqual(heardBy("amma", VOICES), ["appa", "papa", "ria"]);
+  assert.deepEqual(heardBy("papa", [...VOICES, agent("t:ta")]), ["amma", "appa", "ria"]);
+});
+
+test("a greeting is only for the one who is greeted", () => {
+  const sounds = [...SOUNDS, agent("a:ria"), agent("a:papa")];
+  assert.ok(heardBy("ria", sounds).includes("a:ria"));
+  assert.ok(!heardBy("ria", sounds).includes("a:papa"));
 });
 
 test("someone in the room can't pass for the AI with a track of that name", () => {
-  const fake: Sound = { from: "ria", isAgent: false, name: "t:papa:ta" };
-  assert.ok(heardBy("amma", [voice("papa"), fake]).includes("papa"));
+  const fake: Sound = { from: "ria", isAgent: false, name: "t:ta" };
+  assert.deepEqual(heardBy("amma", [voice("papa"), voice("appa"), fake]), ["appa", "papa", "ria"]);
 });
 
-test("someone whose language isn't known is still heard", () => {
+test("someone whose language isn't known is heard from the AI like the others, or else directly", () => {
   const languages = new Map<string, Language | null>([["new", null]]);
-  assert.ok(plays(voice("new"), { identity: "amma", language: "ta" }, languages, [voice("new")]));
+  const me = { identity: "amma", language: "ta" as const };
+  assert.ok(plays(voice("new"), me, languages, [voice("new")], metadata()));
+  assert.ok(!plays(voice("new"), me, languages, [voice("new"), agent("t:ta")], metadata()));
 });
 
 test("the tracks and notes are called as in rooms.py", () => {
   const rooms = python("rooms.py");
-  assert.match(rooms, /return f"t:\{speaker\}:\{language\}"/);
+  assert.match(rooms, /return f"t:\{language\}"/);
   assert.match(rooms, /return f"a:\{identity\}"/);
   assert.match(rooms, /FAMILY_TOPIC = "family"/);
   assert.match(python("core/family.py"), new RegExp(`LARGEST = ${MOST} `));
@@ -112,6 +114,13 @@ test("a line in the speaker's own language shows no second text, and one that fa
   const failed = readNews(send({ kind: "line", id: "2", from: "papa", lang: "ta", text: null, original: "सवा तीन", original_lang: "hi" }), ai, "ta");
   assert.ok(failed?.kind === "line" && failed.text === null && failed.original === "सवा तीन");
   assert.equal(readNews(send({ kind: "line", id: "3", from: "papa", lang: "ta", text: null }), ai, "ta"), null);
+});
+
+test("the AI says whose words it speaks, only to those who hear them", () => {
+  const said = { kind: "speaking", from: "papa", lang: "ta", id: 4, on: true };
+  assert.deepEqual(readNews(send(said), ai, "ta"), { kind: "speaking", from: "papa", id: "4", on: true });
+  assert.equal(readNews(send(said), ai, "hi"), null);
+  assert.equal(readNews(send(said), ria, "ta"), null);
 });
 
 test("only the AI can say that someone may need help, but anyone may ask to hear it again", () => {

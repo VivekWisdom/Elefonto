@@ -7,12 +7,26 @@ export const colourOf = (identity: string) =>
   [...identity].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 997, 7);
 
 /** Everyone in a place that stays theirs. Nothing here can be pressed: the list is under "More". */
-export function WhoIsHere({ words: t, me, places }: { words: FamilyWords; me: Someone; places: Place[] }) {
-  const all: Place[] = [{ ...me, here: true }, ...places];
+export function WhoIsHere({
+  words: t,
+  me,
+  places,
+  aloud,
+}: {
+  words: FamilyWords;
+  me: Someone;
+  places: Place[];
+  /** Whose words the AI says right now. To the reader it is they who speak. */
+  aloud: string | null;
+}) {
+  const all: Place[] = [{ ...me, here: true }, ...places].map((one) => ({
+    ...one,
+    speaking: one.speaking || (one.here && one.identity === aloud),
+  }));
   return (
     <ul
       aria-label={t.who}
-      className="grid grid-cols-[repeat(auto-fill,minmax(4.6rem,1fr))] gap-x-1 gap-y-1.5 md:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] md:gap-y-4"
+      className="grid grid-cols-[repeat(auto-fill,minmax(4.6rem,1fr))] content-start gap-x-1 gap-y-1.5 pt-1.5 md:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] md:gap-y-4"
     >
       {all.map((one, at) => (
         <li
@@ -20,9 +34,9 @@ export function WhoIsHere({ words: t, me, places }: { words: FamilyWords; me: So
           className={`flex min-w-0 flex-col items-center ${one.here ? "" : "opacity-45"}`}
         >
           <span
-            className={`relative rounded-full transition-shadow motion-reduce:transition-none ${one.speaking ? "ring-4 ring-accent ring-offset-2 ring-offset-background" : ""}`}
+            className={`relative rounded-full transition-shadow motion-reduce:transition-none ${one.speaking ? "ring-3 ring-accent ring-offset-2 ring-offset-background" : ""}`}
           >
-            <Avatar id={colourOf(one.identity)} name={one.name} />
+            <Avatar small id={colourOf(one.identity)} name={one.name} />
             {one.here && one.muted && (
               <span className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-background">
                 <MicOff className="size-5 text-muted" />
@@ -30,7 +44,7 @@ export function WhoIsHere({ words: t, me, places }: { words: FamilyWords; me: So
             )}
           </span>
           <span
-            className={`mt-1 w-full truncate text-center text-base leading-tight ${one.speaking ? "font-semibold text-accent" : ""}`}
+            className={`mt-1.5 w-full truncate text-center text-base leading-tight ${one.speaking ? "font-semibold text-accent" : ""}`}
           >
             {at === 0 ? t.you : one.name}
           </span>

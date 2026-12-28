@@ -37,6 +37,8 @@ type Stage =
 const TRIES = [0, 1, 2, 4, 8, 15, 30];
 /** How long "please say that again" stands there. */
 const ASKED_MS = 12_000;
+/** No sentence takes longer to say. */
+const LONGEST_MS = 40_000;
 
 const code = () => window.location.hash.slice(1);
 
@@ -75,6 +77,8 @@ export function FamilyScreen() {
   const [now, setNow] = useState<Snapshot | null>(null);
   const [everyone, setEveryone] = useState<Place[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
+  /** What the AI says aloud right now, and whose words they are. */
+  const [spokenNow, setSpokenNow] = useState<{ from: string; id: string } | null>(null);
   const [asked, setAsked] = useState<{ name: string | null } | null>(null);
   const [help, setHelp] = useState<{ who: string; name: string; open: boolean } | null>(null);
   const [again, setAgain] = useState(false);
@@ -130,6 +134,9 @@ export function FamilyScreen() {
     if (news.kind === "line") {
       const name = nameOf(news.from);
       setLines((before) => addLine(before, { ...news, name }));
+    } else if (news.kind === "speaking") {
+      const { from, id } = news;
+      setSpokenNow((before) => (news.on ? { from, id } : before?.id === id ? null : before));
     } else if (news.kind === "help") {
       setHelp({ who: news.from, name: nameOf(news.from), open: true });
     } else {
@@ -140,7 +147,7 @@ export function FamilyScreen() {
   /** Comes in. Throws with the reason if that isn't possible. */
   async function comeIn(speaks: Language, called: string) {
     const door = prepare(); // in the press itself
-    await door.mic;
+    await door.asked;
     const current = hosting();
     const own = current?.code === code() ? current : null;
     let joined: Joined;
@@ -265,6 +272,13 @@ export function FamilyScreen() {
     };
   }, [inside]);
 
+  // If the word that it has ended gets lost.
+  useEffect(() => {
+    if (!spokenNow) return;
+    const timer = setTimeout(() => setSpokenNow(null), LONGEST_MS);
+    return () => clearTimeout(timer);
+  }, [spokenNow]);
+
   useEffect(() => {
     if (!asked) return;
     const timer = setTimeout(() => setAsked(null), ASKED_MS);
@@ -302,6 +316,7 @@ export function FamilyScreen() {
         now={again ? { ...now, comingBack: true } : now}
         places={everyone}
         lines={lines}
+        aloud={spokenNow}
         askedBy={asked}
         host={host}
         room={room}

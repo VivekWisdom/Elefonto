@@ -42,6 +42,8 @@ export type Status = {
   onlyWritten: boolean;
   /** Who may need help. */
   help: string | null;
+  /** Who isn't translated at the moment, so that their own voice has to be heard. */
+  direct: string[];
 };
 
 const text = (value: unknown): value is string => typeof value === "string" && value !== "";
@@ -59,7 +61,7 @@ function parsed(json: string): Record<string, unknown> | null {
 export function readStatus(metadata: string | undefined): Status | null {
   const found = metadata ? parsed(metadata) : null;
   if (!found) return null;
-  const { state, ai, note, help } = found;
+  const { state, ai, note, help, direct } = found;
   if (state !== "talking" && state !== "together_only" && state !== "over") return null;
   return {
     state,
@@ -67,6 +69,7 @@ export function readStatus(metadata: string | undefined): Status | null {
     why: WHY.find((one) => one === note) ?? null,
     onlyWritten: note === "captions",
     help: text(help) ? help : null,
+    direct: Array.isArray(direct) ? direct.filter(text) : [],
   };
 }
 
@@ -74,7 +77,9 @@ export type News =
   | (Omit<Line, "name"> & { kind: "line" })
   /** `to` should say it again. `from` asks, or the AI does. */
   | { kind: "again"; from: string | null; to: string }
-  | { kind: "help"; from: string };
+  | { kind: "help"; from: string }
+  /** The AI begins or ends saying one of the lines aloud. */
+  | { kind: "speaking"; from: string; id: string; on: boolean };
 
 /**
  * A message in the room. Only the AI may say what somebody said, or that somebody needs help: anyone
@@ -93,14 +98,17 @@ export function readNews(
   }
   if (!sender.isAgent || !text(from)) return null;
   if (kind === "help") return { kind, from };
-  if (kind !== "line" || found.lang !== reads) return null;
+  if (found.lang !== reads) return null;
+  const id = text(found.id) || typeof found.id === "number" ? String(found.id) : null;
+  if (kind === "speaking") return { kind, from, id: id ?? "", on: found.on === true };
+  if (kind !== "line") return null;
   const translated = text(found.text) ? found.text : null;
   const original = text(found.original) && found.original !== translated ? found.original : null;
   const words = translated ?? original;
   if (!words) return null;
   return {
     kind,
-    id: text(found.id) || typeof found.id === "number" ? String(found.id) : `${from}:${words}`,
+    id: id ?? `${from}:${words}`,
     from,
     text: translated,
     original,
@@ -120,37 +128,24 @@ export function addLine(lines: Line[], line: Line): Line[] {
 /** A sound that somebody in the room sends. */
 export type Sound = { from: string; isAgent: boolean; name: string };
 
-/** The AI's track for one speaker and one listener's language. */
-function translationOf(name: string) {
-  const found = /^t:(.+):([a-z]{2})$/.exec(name);
-  return found && { speaker: found[1], language: found[2] };
-}
-
 /**
- * Whether to play a sound. Someone is heard in one voice only: their own if they share the listener's
- * language, else the translated one. While there is none for them, or nobody translates (`together`), it
- * is their own again, so that nobody is silent when the AI isn't there, can't do it, or has gone. What
- * the AI itself says comes to each on a track of their own.
+ * Whether to play a sound. The AI has one track for each language, with what everyone else said and
+ * its own fixed lines, and for a moment one for somebody it greets. While it translates, whoever
+ * speaks another language is heard on that track and not in their own voice, or both would be heard
+ * at once. In doubt it is their own voice, so that nobody is ever silent: when the AI isn't there or
+ * has no track for this language, and for whom it doesn't translate right now (`direct`).
  */
 export function plays(
   sound: Sound,
   me: { identity: string; language: Language },
   languages: ReadonlyMap<string, Language | null>,
   sounds: readonly Sound[],
-  together = false,
+  status: Status | null,
 ): boolean {
-  if (sound.isAgent) {
-    if (sound.name === `a:${me.identity}`) return true;
-    const one = translationOf(sound.name);
-    if (!one || together) return false;
-    if (one.speaker === me.identity || one.language !== me.language) return false;
-    return languages.get(one.speaker) !== me.language;
-  }
-  if (together || languages.get(sound.from) === me.language) return true;
-  return !sounds.some(({ isAgent, name }) => {
-    const one = isAgent ? translationOf(name) : null;
-    return one?.speaker === sound.from && one.language === me.language;
-  });
+  const mine = `t:${me.language}`;
+  if (sound.isAgent) return sound.name === mine || sound.name === `a:${me.identity}`;
+  const translated = status?.state === "talking" && sounds.some(({ isAgent, name }) => isAgent && name === mine);
+  return !translated || languages.get(sound.from) === me.language || status.direct.includes(sound.from);
 }
 
 /** Someone's place on the screen. It stays where it is, also once they have gone. */
