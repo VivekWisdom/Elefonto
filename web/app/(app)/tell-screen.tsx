@@ -150,7 +150,7 @@ export function TellScreen({ suggestion, onClose }: Props) {
       const path = `/api/tell?timezone=${encodeURIComponent(ownZone())}`;
       const found = await api<Card>(path, { method: "POST", body: clip });
       if (!here.current) {
-        if (speaks) lateHelp(found.outcome === "danger", found.checked);
+        lateHelp(found.outcome === "danger", found.checked);
         return;
       }
       const doing = speaks && whatToDo(found, canWait ? asSomeone(seen.person) : null);
@@ -158,7 +158,7 @@ export function TellScreen({ suggestion, onClose }: Props) {
       else show(found);
     } catch (reason) {
       if (!here.current) {
-        if (speaks) lateHelp(false, false);
+        lateHelp(false, false);
         return;
       }
       setUnsure(true);

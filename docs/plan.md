@@ -1003,7 +1003,9 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 Asked for on 27 December. The plan is in [admin-app.md](admin-app.md). The first small step is built: the owner names accounts for the phone line on `/numbers`.
 
-## M39: the elephant answers aloud, and we see how he understands (planned)
+## M39: the elephant answers aloud, and we see how he understands (first part built, switched off)
+
+**State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there. Steps 1 to 4 below aren't built.
 
 Asked for on 28 December. **First, he speaks.** You send him a voice message, and he answers with one, saying what he did.
 

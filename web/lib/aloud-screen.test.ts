@@ -376,7 +376,7 @@ for (const goes of ["says something else", "leaves the page"]) {
   });
 }
 
-test("the same for the first sentence, and only while he answers aloud", async () => {
+test("the same for the first sentence, also while he is silent", async () => {
   const { TellScreen } = await import("../app/(app)/tell-screen.tsx");
   const cases: Late[] = [
     ["danger", () => Response.json({ outcome: "danger", checked: true }), en.tell.danger],
@@ -392,7 +392,7 @@ test("the same for the first sentence, and only while he answers aloud", async (
       page.leave();
       let_go();
       await wait(30);
-      await shows(tell_speaks ? says : null, `${name}, ${tell_speaks}`);
+      await shows(says, `${name}, ${tell_speaks}`);
     }
   }
 });
