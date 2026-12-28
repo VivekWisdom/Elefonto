@@ -34,7 +34,7 @@ class CallStatus:
     note: str | None = None  # when they asked to be called back, in their own words
     join_by: float | None = None  # Unix time the join prompt closes
     acted: bool = False  # the AI plays the person who was called too, so it stays with the user
-    trial: bool = False  # only to try the app, so it may take only some of the AI's places
+    trial: bool = False  # only to try the app, so it takes only some of the AI's places
 
     def dump(self) -> str:
         values = asdict(self)

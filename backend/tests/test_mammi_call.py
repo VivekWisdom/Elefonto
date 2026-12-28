@@ -787,3 +787,5 @@ def test_she_does_not_pick_up_for_a_page_that_gave_up(acted, monkeypatch, found)
     monkeypatch.setattr(acted, "give_up", give_up)
     run(acted.run())
     assert (joined, closed) == (([], [True]) if found == "none" else ([True], []))
+    # So that the page knows at once that she is on her way.
+    assert acted.published[0] == CallStatus("waiting", acted=True)

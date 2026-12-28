@@ -28,7 +28,7 @@ from ..core.flow import Line, Outcome, State
 from ..core.language import code, live_code
 from ..core.mammi import Heard
 from ..core.words.mammi import MAMMI
-from ..rooms import HOST, RELATIVE, CallStatus
+from ..rooms import HOST, RELATIVE, WAITING, CallStatus
 from ..sarvam import mammi as model
 from ..sarvam import voice
 from .agent import SPOKEN_FIRST, Call
@@ -529,6 +529,9 @@ class ActedCall(Call):
 
     async def prepare_lines(self) -> None:
         """She picks up once the AI can speak."""
+        # The first call in a language takes ten seconds and more until its lines are made. The page
+        # waits that long only once it knows that someone is here who can play her.
+        await self.publish(CallStatus(WAITING))
         await super().prepare_lines()
         if not await self.is_waited_for():
             raise NobodyWaits

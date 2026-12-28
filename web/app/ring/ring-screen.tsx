@@ -56,9 +56,11 @@ const RING_MS = 60_000;
 // Something said during the AI's goodbye can still change the outcome. In an emergency the line opens
 // for the user only after the words about 112.
 const LAST_WORDS_MS = 40_000;
-// Until the made-up Mammi has to pick up. The website may be online before the worker that plays her,
-// and that one can be older, down or without its key. Nobody waits for her longer than this.
-const MAMMI_MS = 15_000;
+// The website may be online before the worker that plays the made-up Mammi, and that one can be older,
+// down or without its key. One that knows her says so within about three seconds. Then it can still take
+// ten and more to make her first lines in this language.
+const SOMEONE_THERE_MS = 10_000;
+const MAMMI_MS = 30_000;
 const WAITING: CallStatus = { state: "waiting" };
 const OUTSIDE_THEIR_TIMES = "outside_their_times";
 
@@ -246,9 +248,9 @@ export function RingScreen({
       fetch(`/api/calls/${call.id}`, { method: "DELETE", headers }).catch(() => null);
       goTo("recorded", "away");
     };
-    const timer = setTimeout(giveUp, noMammi ? 0 : MAMMI_MS);
+    const timer = setTimeout(giveUp, noMammi ? 0 : acted ? MAMMI_MS : SOMEONE_THERE_MS);
     return () => clearTimeout(timer);
-  }, [call, noMammi, waitsForMammi, goTo]);
+  }, [call, noMammi, waitsForMammi, acted, goTo]);
 
   useEffect(() => {
     if (!call || done) return;
@@ -270,7 +272,7 @@ export function RingScreen({
         const next: CallStatus = await response.json();
         if (!active) return;
         pause = askAgainAfter(next.state);
-        if (next.acted && next.state !== "ended") setSeenMammi(true);
+        if (next.acted && next.state !== "ended" && next.state !== "waiting") setSeenMammi(true);
         setStatus((previous) => {
           if (next.state !== "waiting" || previous.state === "waiting") return next;
           // The room is gone, but we had seen the call: it's over.

@@ -195,7 +195,7 @@ class Call:
     words: Words | None = None  # set when this chat may be written down for the user
     alerted = False  # the user knows that they may need help
     said_stop = False  # or may have
-    trial = False  # only to try the app: see `api/places.py`
+    trial = False  # only to try the app: see `api/places.py`. With a made-up Mammi, `acted` says it
     nobody_read = False  # so there is no recap, and the user has to ask them how it was
 
     def __init__(
@@ -1159,7 +1159,7 @@ async def call(ctx: JobContext) -> None:
         await close_room(ctx)
         ctx.shutdown(reason="this call is not allowed")
         return
-    made.trial = ctx.job.metadata in (TRIAL, ACTOR)
+    made.trial = ctx.job.metadata == TRIAL
     if ctx.job.metadata != ACTOR:  # nothing a made-up Mammi says is written down
         made.words = await for_call(made.record, made.person, made.memories)
     running[ctx.job.id] = made

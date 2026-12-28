@@ -136,11 +136,12 @@ async function ringsMammi(status: () => object) {
 for (const [why, status] of [
   ["no worker is there", { state: "waiting" }],
   ["an older worker rings as if a person were to answer", { state: "opening" }],
+  ["she can't get her lines", { state: "waiting", acted: true }],
   ["the worker has no key", { state: "ended", outcome: "failed", acted: true }],
 ] as const) {
   test(`when ${why}, the recorded Mammi takes over within seconds`, async () => {
     const page = await ringsMammi(() => status);
-    await goesOn(page, 250);
+    await goesOn(page, 450);
     assert.ok(page.text().includes(en.practice.away("Mammi")), page.text());
     assert.ok(asked.includes("DELETE /api/calls/abc"));
     page.leave();
@@ -148,8 +149,10 @@ for (const [why, status] of [
 }
 
 test("a Mammi who picks up stays, also when the call breaks later", async () => {
-  let now: object = { state: "opening", acted: true };
+  let now: object = { state: "waiting", acted: true };
   const page = await ringsMammi(() => now);
+  await goesOn(page, 200); // longer than the page waits for a worker to be there at all
+  now = { state: "opening", acted: true };
   await goesOn(page, 250);
   now = { state: "ended", outcome: "failed", acted: true };
   await goesOn(page, 100);
