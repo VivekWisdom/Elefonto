@@ -253,6 +253,55 @@ def test_a_slow_connection_does_not_keep_the_ai_on_the_call(monkeypatch):
     assert unpublished == ["for-them"]
 
 
+def test_a_translation_is_heard_as_soon_as_its_sound_begins():
+    """Waiting for the whole sentence cost up to half a second."""
+    order = []
+
+    class Voice:
+        """Bulbul's live connection."""
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        def push_text(self, text):
+            self.text = text
+
+        def end_input(self):
+            order.append(f"asked for {self.text}")
+
+        async def __aiter__(self):
+            for part in ("first", "last"):
+                order.append(f"made {part}")
+                yield SimpleNamespace(frame=part)
+
+    class Speaker:
+        async def capture_frame(self, frame):
+            order.append(f"heard {frame}")
+
+        async def wait_for_playout(self):
+            pass
+
+    async def scenario():
+        one = worker.Interpreter(None, None, (), "mother", None, None)
+        one.quiet = False
+        listener = SimpleNamespace(
+            speaking=asyncio.Lock(),
+            source=Speaker(),
+            played=[],
+            tts=SimpleNamespace(stream=Voice),
+        )
+        await one._speak(listener, "I'll come at nine.", 0.0, 0.0)
+
+    asyncio.run(scenario())
+    assert order == [
+        "asked for I'll come at nine.",
+        *("made first", "heard first", "made last", "heard last"),
+    ]
+
+
 # --- during the call
 
 

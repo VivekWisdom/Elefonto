@@ -40,6 +40,7 @@ def nothing_real(monkeypatch):
         "OWN_QUESTIONS",
         "OWN_VOICE_MESSAGES",
         "PLAN_AGENT_ID",
+        "QUICK_REPLIES",
         "TELL",
         "TELL_SPEAKS",
         "KEEP_WORDS",
