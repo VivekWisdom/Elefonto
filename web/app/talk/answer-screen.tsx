@@ -134,7 +134,7 @@ export function AnswerScreen() {
       <>
         <Now
           logo="together"
-          what={ring.talking(call.name)}
+          what={stranger ? call.name : ring.talking(call.name)}
           more={stranger ? words.guard.nobodyChecked : t.noAi}
         />
         <button type="button" className={danger} onClick={hangUp}>
@@ -147,8 +147,15 @@ export function AnswerScreen() {
     <>
       <Now
         logo="together"
-        what={phase === "talked" ? ring.youTalked(call.name) : t.missed(call.name)}
+        what={
+          stranger
+            ? ring.ended
+            : phase === "talked"
+              ? ring.youTalked(call.name)
+              : t.missed(call.name)
+        }
       />
+      {/* What came of a stranger's call is on the guard's page. */}
       {call.person_id === null ? null : phase === "talked" ? (
         <div className="text-left">
           <OurTime person={{ id: call.person_id }} />

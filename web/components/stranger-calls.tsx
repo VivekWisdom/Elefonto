@@ -35,14 +35,14 @@ export function WhatHappened({
 }) {
   const t = useWords().guard;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex w-full min-w-0 flex-col gap-3 wrap-anywhere">
       {outcome === "emergency" && (
         <p className="text-xl font-semibold text-danger">{t.danger}</p>
       )}
       {message && (
         <div>
           <p className={hint}>{t.said}</p>
-          <p className="text-xl wrap-anywhere">“{message}”</p>
+          <p className="text-xl">“{message}”</p>
         </div>
       )}
       {worrying && <FraudWarning caution="fraud" />}

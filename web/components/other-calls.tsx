@@ -132,7 +132,9 @@ export function OtherCalls({ children }: Around) {
             <span className="block text-danger">{words.whyNot.may_have_stopped}</span>
           )}
           {call.warning === "fraud" && (
-            <span className="block text-danger">{words.guard.mayBeFraud}</span>
+            <span className="block text-danger [[open]>summary>&]:hidden">
+              {words.guard.mayBeFraud}
+            </span>
           )}
         </summary>
         <div className="flex flex-col items-start gap-2 pb-2">

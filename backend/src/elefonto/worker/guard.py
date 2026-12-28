@@ -48,6 +48,7 @@ HOLD_AGAIN_SECONDS = 12
 LAST_WORDS_SECONDS = 6
 LAST_QUIET_SECONDS = 0.5
 LINE_SECONDS = 25
+BREATH_SECONDS = 0.25  # between two lines
 SAVE_TRIES = 4
 PUBLISH_SECONDS = 1.5
 SWITCHES = 2  # of the language, in one call
@@ -335,6 +336,8 @@ class StrangerCall:
             if line != self.line:
                 return
             await self.source.capture_frame(frame)
+        breath = int(BREATH_SECONDS * SAMPLE_RATE)
+        await self.source.capture_frame(rtc.AudioFrame.create(SAMPLE_RATE, 1, breath))
         await self.source.wait_for_playout()
         self.played.append((clip.text, time.monotonic()))
 
