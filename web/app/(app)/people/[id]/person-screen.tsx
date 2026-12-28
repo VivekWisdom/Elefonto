@@ -7,6 +7,7 @@ import { Back } from "@/components/back";
 import { AskFirst } from "@/components/ask-first";
 import { CallsWith } from "@/components/calls-with";
 import { ChatBelow } from "@/components/chat";
+import { Column, Columns } from "@/components/columns";
 import { Confirm } from "@/components/confirm";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
@@ -117,264 +118,268 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
   );
 
   return (
-    <>
-      <header className="flex flex-col gap-1">
-        <Back to="/people">{words.backToPeople}</Back>
-        <h1 className={title}>{person.name}</h1>
-        <p className="text-xl text-muted">
-          {person.is_practice
-            ? t.practice(talked)
-            : person.relation
-              ? t.yours(relationInside(person.relation, words), talked)
-              : talked}
-        </p>
-      </header>
-      {error && (
-        <p role="alert" className="text-xl text-danger">
-          {words.didntSave}
-        </p>
-      )}
+    <Columns>
+      <Column>
+        <header className="flex flex-col gap-1">
+          <Back to="/people">{words.backToPeople}</Back>
+          <h1 className={title}>{person.name}</h1>
+          <p className="text-xl text-muted">
+            {person.is_practice
+              ? t.practice(talked)
+              : person.relation
+                ? t.yours(relationInside(person.relation, words), talked)
+                : talked}
+          </p>
+        </header>
+        {error && (
+          <p role="alert" className="text-xl text-danger">
+            {words.didntSave}
+          </p>
+        )}
 
-      <ChatBelow
-        on={inChat}
-        person={person}
-        version={String(person.days_since)}
-        onRemoved={onChange}
-      >
-        {person.may_have_stopped && (
-          <section className="flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4">
-            <h2 className={heading}>{t.didTheyStop}</h2>
-            <p className="text-xl">{t.didTheyStopText}</p>
-            <AskFirst person={person} again={person.consent_at !== null} onDone={reload} />
-            <Confirm
-              red
-              ask={t.noMoreCalls}
-              warning={t.noMoreCallsWarning(person.name)}
-              confirm={t.noMoreCallsYes}
-              busy={busy}
-              onConfirm={() => send(() => api(`${path}/stopped`, { method: "POST" }), reload)}
-            />
+        <ChatBelow
+          on={inChat}
+          person={person}
+          version={String(person.days_since)}
+          onRemoved={onChange}
+        >
+          {person.may_have_stopped && (
+            <section className="flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4">
+              <h2 className={heading}>{t.didTheyStop}</h2>
+              <p className="text-xl">{t.didTheyStopText}</p>
+              <AskFirst person={person} again={person.consent_at !== null} onDone={reload} />
+              <Confirm
+                red
+                ask={t.noMoreCalls}
+                warning={t.noMoreCallsWarning(person.name)}
+                confirm={t.noMoreCallsYes}
+                busy={busy}
+                onConfirm={() => send(() => api(`${path}/stopped`, { method: "POST" }), reload)}
+              />
+            </section>
+          )}
+          {!person.is_practice &&
+            !person.stopped &&
+            !person.may_have_stopped &&
+            !person.consent_at &&
+            me &&
+            (invitesFirst(person, me) ? (
+              <div data-tour="yes" className="flex flex-col gap-4">
+                <InviteFirst person={person} me={me} />
+                {/* A call by link is for someone without an account, and still needs a yes. */}
+                <Fold title={t.withoutAccount}>
+                  <AskFirst person={person} onDone={reload} />
+                </Fold>
+              </div>
+            ) : (
+              <section data-tour="yes" className="flex flex-col gap-4">
+                <h2 className={heading}>{t.askFirst}</h2>
+                <AskFirst person={person} onDone={reload} />
+              </section>
+            ))}
+
+          <div className="flex flex-col gap-3">
+            {person.cannot_ring ? (
+              person.cannot_ring !== "no_consent" &&
+              person.cannot_ring !== "may_have_stopped" &&
+              person.connection !== "ended" && (
+                <p className="text-xl">{words.whyNot[person.cannot_ring]}</p>
+              )
+            ) : (
+              <Link href={`/ring?person=${person.id}`} className={primary}>
+                {person.is_practice
+                  ? words.practiceCall
+                  : person.connection === "on"
+                    ? words.ring.call(person.name)
+                    : words.sendLink}
+              </Link>
+            )}
+            {person.days_since !== 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                className={secondary}
+                onClick={() =>
+                  send(
+                    () => api(`${path}/talked`, { method: "POST" }),
+                    () => {
+                      reload();
+                      onChange();
+                    },
+                  )
+                }
+              >
+                {t.talkedToday}
+              </button>
+            )}
+          </div>
+        </ChatBelow>
+      </Column>
+
+      <Column>
+        {newest && (
+          <section data-tour="recap" className="flex flex-col gap-3">
+            <h2 className={heading}>
+              {day(newest.created_at)}
+              {marks(newest)}
+            </h2>
+            <RecapBody recap={newest} person={person.name} past callId={newest.id} />
           </section>
         )}
-        {!person.is_practice &&
-          !person.stopped &&
-          !person.may_have_stopped &&
-          !person.consent_at &&
-          me &&
-          (invitesFirst(person, me) ? (
-            <div data-tour="yes" className="flex flex-col gap-4">
-              <InviteFirst person={person} me={me} />
-              {/* A call by link is for someone without an account, and still needs a yes. */}
-              <Fold title={t.withoutAccount}>
-                <AskFirst person={person} onDone={reload} />
-              </Fold>
-            </div>
-          ) : (
-            <section data-tour="yes" className="flex flex-col gap-4">
-              <h2 className={heading}>{t.askFirst}</h2>
-              <AskFirst person={person} onDone={reload} />
-            </section>
-          ))}
 
-        <div className="flex flex-col gap-3">
-          {person.cannot_ring ? (
-            person.cannot_ring !== "no_consent" &&
-            person.cannot_ring !== "may_have_stopped" &&
-            person.connection !== "ended" && (
-              <p className="text-xl">{words.whyNot[person.cannot_ring]}</p>
-            )
-          ) : (
-            <Link href={`/ring?person=${person.id}`} className={primary}>
-              {person.is_practice
-                ? words.practiceCall
-                : person.connection === "on"
-                  ? words.ring.call(person.name)
-                  : words.sendLink}
-            </Link>
-          )}
-          {person.days_since !== 0 && (
-            <button
-              type="button"
-              disabled={busy}
-              className={secondary}
-              onClick={() =>
-                send(
-                  () => api(`${path}/talked`, { method: "POST" }),
-                  () => {
-                    reload();
-                    onChange();
-                  },
-                )
-              }
-            >
-              {t.talkedToday}
-            </button>
-          )}
-        </div>
-      </ChatBelow>
+        <div>
+          {!inChat && <VoiceMessage person={person} />}
 
-      {newest && (
-        <section data-tour="recap" className="flex flex-col gap-3">
-          <h2 className={heading}>
-            {day(newest.created_at)}
-            {marks(newest)}
-          </h2>
-          <RecapBody recap={newest} person={person.name} past callId={newest.id} />
-        </section>
-      )}
+          <Thread
+            person={person}
+            version={`${person.days_since} ${changes}`}
+            samples={person.recaps
+              .filter((recap) => recap.is_sample)
+              .flatMap((recap) => recap.notes.map((note) => note.text))}
+          />
 
-      <div>
-        {!inChat && <VoiceMessage person={person} />}
-
-        <Thread
-          person={person}
-          version={`${person.days_since} ${changes}`}
-          samples={person.recaps
-            .filter((recap) => recap.is_sample)
-            .flatMap((recap) => recap.notes.map((note) => note.text))}
-        />
-
-        {!person.is_practice && !person.stopped && (
-          <div data-tour="times">
-            <TheirTimes
-              person={person}
-              better={person.better_time}
-              busy={busy}
-              onSave={(availability, then) =>
-                send(
-                  () => api(path, { method: "PATCH", json: { availability } }),
-                  () => {
-                    then?.();
-                    reload();
-                  },
-                )
-              }
-            />
-          </div>
-        )}
-
-        <Connection person={person} onDone={reload} />
-        <RingTheirPhone key={person.phone_ending} person={person} />
-
-        <Fold title={words.moment.title}>
-          <Moments person={person} onChange={() => setChanges((now) => now + 1)} />
-        </Fold>
-
-        {person.recaps.some((recap) => recap.has_words) && <SearchWords person={person} />}
-
-        {inChat && person.trend.length > 0 && (
-          <Fold title={t.moodLately}>{moods}</Fold>
-        )}
-
-        {!inChat && (older.length > 0 || stories.length > 0 || person.trend.length > 0) && (
-          <Fold title={t.chats}>
-            {sampled && <p className={hint}>{t.samples}</p>}
-            {person.trend.length > 0 && (
-              <section className="flex flex-col gap-1">
-                <h2 className={heading}>{t.moodLately}</h2>
-                {moods}
-              </section>
-            )}
-
-            {stories.length > 0 && (
-              <section className="flex flex-col gap-3">
-                <h2 className={heading}>{t.stories}</h2>
-                <ul className="flex flex-col gap-3 text-xl">
-                  {stories.map(({ text, when }) => (
-                    <li key={text}>
-                      <span lang={langOf(text)}>{text}</span>{" "}
-                      <span className={hint}>{day(when)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {older.length > 0 && (
-              <section className="flex flex-col gap-2">
-                {older.map((recap) => (
-                  <details key={recap.id} className="border-t border-foreground/10 py-3">
-                    <summary className="min-h-12 cursor-pointer text-xl font-semibold">
-                      {day(recap.created_at)}
-                      {marks(recap)}
-                    </summary>
-                    <div className="pt-3 pb-2">
-                      <RecapBody recap={recap} person={person.name} past callId={recap.id} />
-                    </div>
-                  </details>
-                ))}
-              </section>
-            )}
-          </Fold>
-        )}
-
-        <Fold title={words.declutter.theirSettings(person.name)}>
-          <TheirNumber person={person} onDone={reload} />
-
-          {!person.stopped && person.connection === "none" && <AppInvite person={person} />}
-
-          {me && !editing && (
-            <section className="flex flex-col gap-3">
-              <h2 className={heading}>{words.settings.calls}</h2>
-              <p className={hint}>{words.settings.callsHint}</p>
-              <CallsWith person={person} offered={me.call_languages} onSaved={reload} />
-              {!person.is_practice && <p className={hint}>{words.settings.theirName}</p>}
-            </section>
-          )}
-
-          {editing ? (
-            <>
-              <h2 className={heading}>{t.details}</h2>
-              <PersonForm
+          {!person.is_practice && !person.stopped && (
+            <div data-tour="times">
+              <TheirTimes
                 person={person}
+                better={person.better_time}
                 busy={busy}
-                submit={words.save}
-                onSubmit={(values) =>
+                onSave={(availability, then) =>
                   send(
-                    () => api(path, { method: "PATCH", json: values }),
+                    () => api(path, { method: "PATCH", json: { availability } }),
                     () => {
-                      setEditing(false);
+                      then?.();
                       reload();
                     },
                   )
                 }
               />
-              <button type="button" onClick={() => setEditing(false)} className={quiet}>
-                {words.cancel}
+            </div>
+          )}
+
+          <Connection person={person} onDone={reload} />
+          <RingTheirPhone key={person.phone_ending} person={person} />
+
+          <Fold title={words.moment.title}>
+            <Moments person={person} onChange={() => setChanges((now) => now + 1)} />
+          </Fold>
+
+          {person.recaps.some((recap) => recap.has_words) && <SearchWords person={person} />}
+
+          {inChat && person.trend.length > 0 && (
+            <Fold title={t.moodLately}>{moods}</Fold>
+          )}
+
+          {!inChat && (older.length > 0 || stories.length > 0 || person.trend.length > 0) && (
+            <Fold title={t.chats}>
+              {sampled && <p className={hint}>{t.samples}</p>}
+              {person.trend.length > 0 && (
+                <section className="flex flex-col gap-1">
+                  <h2 className={heading}>{t.moodLately}</h2>
+                  {moods}
+                </section>
+              )}
+
+              {stories.length > 0 && (
+                <section className="flex flex-col gap-3">
+                  <h2 className={heading}>{t.stories}</h2>
+                  <ul className="flex flex-col gap-3 text-xl">
+                    {stories.map(({ text, when }) => (
+                      <li key={text}>
+                        <span lang={langOf(text)}>{text}</span>{" "}
+                        <span className={hint}>{day(when)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {older.length > 0 && (
+                <section className="flex flex-col gap-2">
+                  {older.map((recap) => (
+                    <details key={recap.id} className="border-t border-foreground/10 py-3">
+                      <summary className="min-h-12 cursor-pointer text-xl font-semibold">
+                        {day(recap.created_at)}
+                        {marks(recap)}
+                      </summary>
+                      <div className="pt-3 pb-2">
+                        <RecapBody recap={recap} person={person.name} past callId={recap.id} />
+                      </div>
+                    </details>
+                  ))}
+                </section>
+              )}
+            </Fold>
+          )}
+
+          <Fold title={words.declutter.theirSettings(person.name)}>
+            <TheirNumber person={person} onDone={reload} />
+
+            {!person.stopped && person.connection === "none" && <AppInvite person={person} />}
+
+            {me && !editing && (
+              <section className="flex flex-col gap-3">
+                <h2 className={heading}>{words.settings.calls}</h2>
+                <p className={hint}>{words.settings.callsHint}</p>
+                <CallsWith person={person} offered={me.call_languages} onSaved={reload} />
+                {!person.is_practice && <p className={hint}>{words.settings.theirName}</p>}
+              </section>
+            )}
+
+            {editing ? (
+              <>
+                <h2 className={heading}>{t.details}</h2>
+                <PersonForm
+                  person={person}
+                  busy={busy}
+                  submit={words.save}
+                  onSubmit={(values) =>
+                    send(
+                      () => api(path, { method: "PATCH", json: values }),
+                      () => {
+                        setEditing(false);
+                        reload();
+                      },
+                    )
+                  }
+                />
+                <button type="button" onClick={() => setEditing(false)} className={quiet}>
+                  {words.cancel}
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setEditing(true)} className={secondary}>
+                {t.edit}
               </button>
-            </>
-          ) : (
-            <button type="button" onClick={() => setEditing(true)} className={secondary}>
-              {t.edit}
-            </button>
-          )}
-          {!person.is_practice &&
-            person.connection === "none" &&
-            person.consent_at &&
-            !person.stopped &&
-            !person.may_have_stopped && (
+            )}
+            {!person.is_practice &&
+              person.connection === "none" &&
+              person.consent_at &&
+              !person.stopped &&
+              !person.may_have_stopped && (
+              <Confirm
+                ask={t.noLongerAgrees}
+                warning={t.noLongerAgreesWarning(person.name)}
+                confirm={t.takeBackYes}
+                busy={busy}
+                onConfirm={() => send(() => api(`${path}/consent`, { method: "DELETE" }))}
+              />
+            )}
             <Confirm
-              ask={t.noLongerAgrees}
-              warning={t.noLongerAgreesWarning(person.name)}
-              confirm={t.takeBackYes}
+              ask={person.is_practice ? t.startOver : t.remove(person.name)}
+              warning={person.is_practice ? t.startOverWarning : t.removeWarning(person.name)}
+              confirm={t.deleteEverything}
               busy={busy}
-              onConfirm={() => send(() => api(`${path}/consent`, { method: "DELETE" }))}
+              onConfirm={() =>
+                send(
+                  () => api(path, { method: "DELETE" }),
+                  () => router.push("/people"),
+                )
+              }
             />
-          )}
-          <Confirm
-            ask={person.is_practice ? t.startOver : t.remove(person.name)}
-            warning={person.is_practice ? t.startOverWarning : t.removeWarning(person.name)}
-            confirm={t.deleteEverything}
-            busy={busy}
-            onConfirm={() =>
-              send(
-                () => api(path, { method: "DELETE" }),
-                () => router.push("/people"),
-              )
-            }
-          />
-        </Fold>
-      </div>
-    </>
+          </Fold>
+        </div>
+      </Column>
+    </Columns>
   );
 }

@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* A computer's window, and only on the app's own pages with tabs. Never on a phone, on the tour, in
+   a call or in the setup: they have no `data-wide`. */
+@custom-variant wide {
+  @media (width >= 64rem) {
+    &:is([data-wide], [data-wide] *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   /* For the scripts that the first font in a list lacks. */
   --font-scripts:
@@ -35,6 +45,11 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-mukta), var(--font-scripts), sans-serif;
+}
+
+/* How wide two columns are together: beside the menu, with some room around them. */
+[data-wide] {
+  --wide: min(62rem, 100vw - 20rem);
 }
 
 /* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { About } from "@/components/about";
 import { Chevron } from "@/components/chevron";
+import { Column, Columns } from "@/components/columns";
 import { DeleteEverything } from "@/components/delete-everything";
 import { Fold } from "@/components/fold";
 import { KeepSpace } from "@/components/keep-space";
@@ -34,63 +35,67 @@ export function SettingsScreen() {
     return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   }
   return (
-    <>
-      <h1 className={title}>{words.nav.settings}</h1>
-      <section data-tour="language" className="flex flex-col gap-3">
-        <LanguageChoice />
-        <p className={hint}>{t.appHint}</p>
-      </section>
+    <Columns>
+      <Column>
+        <h1 className={title}>{words.nav.settings}</h1>
+        <section data-tour="language" className="flex flex-col gap-3">
+          <LanguageChoice />
+          <p className={hint}>{t.appHint}</p>
+        </section>
 
-      {me.notify_key && <NotificationSettings publicKey={me.notify_key} />}
+        {me.notify_key && <NotificationSettings publicKey={me.notify_key} />}
 
-      <div data-tour="hours">
-        <OwnHoursSettings />
-      </div>
+        <div data-tour="hours">
+          <OwnHoursSettings />
+        </div>
 
-      {me.tell_speaks && <SpokenAnswers />}
+        {me.tell_speaks && <SpokenAnswers />}
 
-      {me.can_keep_words && <KeepWords paused={me.paused?.includes("words")} />}
-      {me.can_keep_words && <AboutMe />}
+        {me.can_keep_words && <KeepWords paused={me.paused?.includes("words")} />}
+        {me.can_keep_words && <AboutMe />}
 
-      <PhoneLine />
+        <PhoneLine />
 
-      <KeepSpace me={me} />
+        <KeepSpace me={me} />
+      </Column>
 
-      <Page
-        href="/voice"
-        name={words.voice.title}
-        about={me.can_send_messages ? words.family.voiceAbout : words.voice.about}
-      />
+      <Column>
+        <Page
+          href="/voice"
+          name={words.voice.title}
+          about={me.can_send_messages ? words.family.voiceAbout : words.voice.about}
+        />
 
-      {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
+        {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
 
-      <ShareApp />
+        <ShareApp />
 
-      <Fold title={words.declutter.help}>
-        <TourLink from="settings">{words.tour.title}</TourLink>
-        <Link href="/guide" className={secondary}>
-          {words.guide.title}
-        </Link>
-        <Link href="/setup" className={secondary}>
-          {t.setupAgain}
-        </Link>
-        <p className="flex flex-wrap justify-center gap-x-8">
-          <Link href="/how-it-works" className={`${quiet} flex items-center`}>
-            {words.voice.howItWorks}
+        <Fold title={words.declutter.help}>
+          <TourLink from="settings">{words.tour.title}</TourLink>
+          <Link href="/guide" className={secondary}>
+            {words.guide.title}
           </Link>
-          <Link href="/privacy" className={`${quiet} flex items-center`}>
-            {words.voice.privacy}
+          <Link href="/setup" className={secondary}>
+            {t.setupAgain}
           </Link>
-          <Link href="/terms" className={`${quiet} flex items-center`}>
-            {words.voice.terms}
-          </Link>
-        </p>
-      </Fold>
+          <p className="flex flex-wrap justify-center gap-x-8">
+            <Link href="/how-it-works" className={`${quiet} flex items-center`}>
+              {words.voice.howItWorks}
+            </Link>
+            <Link href="/privacy" className={`${quiet} flex items-center`}>
+              {words.voice.privacy}
+            </Link>
+            <Link href="/terms" className={`${quiet} flex items-center`}>
+              {words.voice.terms}
+            </Link>
+          </p>
+        </Fold>
 
-      <About />
+        <About />
 
-      <DeleteEverything />
-    </>
+        <DeleteEverything />
+      </Column>
+    </Columns>
   );
 }
 

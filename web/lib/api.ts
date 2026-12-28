@@ -108,12 +108,14 @@ export function limitReached(error: unknown, t: Words) {
   return limits[String(error.detail)] ?? t.limits.busy;
 }
 
-export function useLoad<T>(path: string) {
+/** Without a path nothing is asked for. */
+export function useLoad<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState<ApiError | true | null>(null);
   const [turn, setTurn] = useState(0);
 
   useEffect(() => {
+    if (path === null) return;
     let active = true;
     api<T>(path).then(
       (found) => {

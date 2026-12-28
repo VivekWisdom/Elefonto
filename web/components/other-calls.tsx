@@ -27,26 +27,29 @@ type OtherCall = {
 
 const REFRESH_MS = 30_000; // an emergency shows up here too
 
+type Parts = {
+  /** Emergencies, and whatever failed. */
+  urgent: React.ReactNode;
+  /** Who rang from the user's people. */
+  rang: React.ReactNode;
+  /** Calls from other numbers. */
+  others: React.ReactNode;
+};
 type Around = {
-  /** Who to call. It goes between the people who rang and the calls from other numbers. */
-  children: React.ReactNode;
-  /** Who to call is someone who may need help, so it comes before the other calls. */
-  urgentChild?: boolean;
+  /** Says where each part goes. */
+  children: (parts: Parts) => React.ReactNode;
 };
 
 /**
  * Calls that the AI took on the phone. Emergencies first and open, then who rang from the user's
  * people, a line each, and the calls from other numbers as one line at the end.
  */
-export function OtherCalls(props: Around) {
+export function OtherCalls({ children }: Around) {
   const { data: me } = useLoad<Me>("/api/me");
-  return me?.has_line || me?.signed_in ? <List {...props} /> : props.children;
-}
-
-function List({ children, urgentChild }: Around) {
+  const may = me?.has_line || me?.signed_in;
   const words = useWords();
   const t = words.line;
-  const { data: calls, failed, reload } = useLoad<OtherCall[]>("/api/line/calls");
+  const { data: calls, failed, reload } = useLoad<OtherCall[]>(may ? "/api/line/calls" : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
@@ -163,21 +166,21 @@ function List({ children, urgentChild }: Around) {
       {known.map(show)}
     </section>
   );
-  return (
-    <>
-      {!calls && failed && <p className="text-xl text-danger">{words.loadFailed}</p>}
-      {urgent.length > 0 && (
-        <section data-urgent className="rounded-2xl border-2 border-danger px-5 py-2">{urgent.map(show)}</section>
-      )}
-      {failure}
-      {urgentChild && children}
-      {rang}
-      {!urgentChild && children}
-      {others.length > 0 && (
-        <Fold title={`${t.others} (${others.length})`}>
-          <div>{others.map(show)}</div>
-        </Fold>
-      )}
-    </>
-  );
+  return children({
+    urgent: (
+      <>
+        {!calls && failed && <p className="text-xl text-danger">{words.loadFailed}</p>}
+        {urgent.length > 0 && (
+          <section data-urgent className="rounded-2xl border-2 border-danger px-5 py-2">{urgent.map(show)}</section>
+        )}
+        {failure}
+      </>
+    ),
+    rang,
+    others: others.length > 0 && (
+      <Fold title={`${t.others} (${others.length})`}>
+        <div>{others.map(show)}</div>
+      </Fold>
+    ),
+  });
 }

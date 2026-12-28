@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Column, Columns } from "@/components/columns";
 import { LoadFailed } from "@/components/load-failed";
 import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
@@ -39,6 +40,15 @@ type Today = {
   ready: Ready[];
   setup: "open" | "paused" | "done";
 };
+
+// On a wide screen the greeting and emergencies go over both columns, and who to call is on the left.
+// What is written before it, and what comes after it, are on the right. The last row takes what is
+// left over.
+const ROWS = "wide:grid-rows-[auto_auto_auto_1fr]";
+const FIRST = "wide:col-span-2 wide:row-start-1 wide:not-empty:pb-8";
+const WHO = "wide:col-start-1 wide:row-span-3 wide:row-start-2";
+const BESIDE = "wide:col-start-2 wide:row-start-2 wide:not-empty:pb-8";
+const BELOW = "wide:col-start-2 wide:row-start-3";
 
 const REFRESH_MS = 30_000; // an emergency on a call shows up here too
 
@@ -158,16 +168,23 @@ export function TodayScreen() {
         {hello}
         {data.setup === "done" && <TourOffer />}
         <OtherCalls>
-          <ReadyToTalk people={data.ready} />
-          <Answers />
-          <h1 className={title}>{t.caughtUp}</h1>
-          {next_up && (
-            <p className="text-xl text-muted">{t.nextUp(next_up.name, next_up.in_days)}</p>
+          {({ urgent, rang, others }) => (
+            <>
+              {urgent}
+              {rang}
+              <ReadyToTalk people={data.ready} />
+              <Answers />
+              <h1 className={title}>{t.caughtUp}</h1>
+              {next_up && (
+                <p className="text-xl text-muted">{t.nextUp(next_up.name, next_up.in_days)}</p>
+              )}
+              <Link href="/people" className={quiet}>
+                {t.callAnyway}
+              </Link>
+              {planned}
+              {others}
+            </>
           )}
-          <Link href="/people" className={quiet}>
-            {t.callAnyway}
-          </Link>
-          {planned}
         </OtherCalls>
         {data.setup === "done" && <NotificationOffer />}
         {unfinished}
@@ -296,20 +313,32 @@ export function TodayScreen() {
   );
 
   return (
-    <>
-      {!urgent && hello}
-      {!urgent && !calling && data.setup === "done" && <TourOffer />}
-      <OtherCalls urgentChild={urgent}>
-        {/* Someone who may need help comes before what others answered. */}
-        {!urgent && <ReadyToTalk people={data.ready} />}
-        {!urgent && <Answers />}
-        {who}
-        {urgent && <Answers />}
-        {urgent && <ReadyToTalk people={data.ready} />}
-      </OtherCalls>
-      {!urgent && planned}
-      {!urgent && data.setup === "done" && <NotificationOffer />}
-      {!urgent && unfinished}
-    </>
+    <OtherCalls>
+      {({ urgent: help, rang, others }) => (
+        <Columns className={ROWS}>
+          <Column className={FIRST}>
+            {!urgent && hello}
+            {help}
+          </Column>
+          <Column className={BESIDE}>
+            {!urgent && !calling && data.setup === "done" && <TourOffer />}
+            {/* Someone who may need help comes before what others answered. */}
+            {!urgent && rang}
+            {!urgent && <ReadyToTalk people={data.ready} />}
+            {!urgent && <Answers />}
+          </Column>
+          <Column className={WHO}>{who}</Column>
+          <Column className={BELOW}>
+            {urgent && <Answers />}
+            {urgent && <ReadyToTalk people={data.ready} />}
+            {urgent && rang}
+            {others}
+            {!urgent && planned}
+            {!urgent && data.setup === "done" && <NotificationOffer />}
+            {!urgent && unfinished}
+          </Column>
+        </Columns>
+      )}
+    </OtherCalls>
   );
 }
