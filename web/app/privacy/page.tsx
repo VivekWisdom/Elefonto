@@ -141,8 +141,8 @@ const KEPT: [string, string][] = [
     "That Today has offered to show you around, and the stop where you left the tour. They never leave your browser. They stay until you clear its data for this site; the stop goes when you finish the tour.",
   ],
   [
-    "If you tell the elephant on Today what to do",
-    "We count how it went: whether he understood, asked or heard nothing, and whether you then pressed his card, closed it or said “That’s wrong”. The counts are added up for everyone together, by day, and for each week by language and by kind of task. They never hold what you said, a name or whose it was, and they go after 90 days. Where someone may be in danger, nothing is counted. What you said and what he answered stand on Today only while that page is open. After “That’s wrong” he asks whether the maker of this app may read that one sentence, and shows exactly what would go. Only if you say yes, we keep those words, their language, the day and what he understood. Names he recognises are left out, but he can miss one, so look at it before you send it. We don’t save who sent it, though while few people use the app the maker may be able to guess. So it also stays when you delete everything, and we can’t find it again for you. It’s deleted after 30 days, in the daily clean-up, or sooner by the maker.",
+    "If you tell the elephant what to do",
+    "We count how it went: whether he understood, asked or heard nothing, and whether you then pressed his card, closed it or said “That’s wrong”. The counts are added up for everyone together, by day, and for each week by language and by kind of task. They never hold what you said, a name or whose it was, and they go after 90 days. Where someone may be in danger, nothing is counted. What you said and what he answered stay on the screen only while he is open there. After “That’s wrong” he asks whether the maker of this app may read that one sentence, and shows exactly what would go. Only if you say yes, we keep those words, their language, the day and what he understood. Names he recognises are left out, but he can miss one, so look at it before you send it. We don’t save who sent it, though while few people use the app the maker may be able to guess. So it also stays when you delete everything, and we can’t find it again for you. It’s deleted after 30 days, in the daily clean-up, or sooner by the maker.",
   ],
   [
     "If the elephant answers you aloud",
@@ -150,7 +150,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If the elephant stays open and listens again",
-    "Only if there is a button for him beside the menu. From your press on it until you close him, or nobody has spoken for about eight seconds, your microphone may be on, also while he speaks, and the screen says so. Your browser notices when somebody speaks, and only then does that sentence go to Sarvam, as described above. So it could also be somebody else in the room. If you then say “No, make it seven” or “Undo that”, he changes or takes back the reminder he has just saved at once, and you can undo a change. Any other reminder is changed or removed only when you press.",
+    "This is about the button for him in the menu. From your press on it until you close him, or nobody has spoken for about eight seconds, your microphone may be on, also while he speaks, and the screen says so. Your browser notices when somebody speaks, and only then does that sentence go to Sarvam, as described above. So it could also be somebody else in the room. If you then say “No, make it seven” or “Undo that”, he changes or takes back the reminder he has just saved at once, and you can undo a change. Any other reminder is changed or removed only when you press.",
   ],
 ];
 
