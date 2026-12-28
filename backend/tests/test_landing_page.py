@@ -98,7 +98,7 @@ def test_privacy_says_what_the_app_keeps():
     page = " ".join((ROOT / "web/app/privacy/page.tsx").read_text(encoding="utf-8").split())
     for claim in (
         "full name and email address of that account, until you delete everything",
-        "how messages in your voice speak of you",
+        "How messages in your voice speak of you, as a man or as a woman, only if you choose it",
         "for the maker of this app, or for one other account that the maker has linked it to",
         "All of this is off for now. One number for accounts that the maker named",
         "who it is and when it began and ended, until the daily clean-up once it’s a day old",
@@ -118,6 +118,11 @@ def test_privacy_says_what_the_app_keeps():
     ):
         assert claim in page, claim
     assert "only your first name" not in page
+    # Online since the switches are on, so the page may not call them off.
+    assert "off for now" not in page.split("How messages in your voice")[0][-80:].lower()
+    assert page.index("With “Only my people” switched on") < page.index(
+        "All of this is off for now. One"
+    )
 
 
 def test_privacy_lists_the_alert_during_a_phone_call_with_what_is_on():
