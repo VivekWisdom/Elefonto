@@ -14,6 +14,8 @@ from uuid import uuid4
 from elefonto import store
 from elefonto.core.rules import Person
 
+from .fake_costs import FUNCTIONS, Costs
+
 # Many to one: the column of a table, and what it points to. As in the migrations.
 PARENTS = {
     ("people", "users"): ("user_id", "id"),
@@ -76,6 +78,7 @@ DEFAULTS = {
         "adult_said_at": None,
         "keep_words": None,
         "keep_words_since": None,
+        "last_used_on": None,
         "created_at": now(),
     },
     "people": lambda: {
@@ -155,7 +158,16 @@ DEFAULTS = {
     },
     "word_keys": dict,
     "saved_words": dict,
-    "feedback": lambda: {"version": "", "created_at": now()},
+    "feedback": lambda: {
+        "version": "",
+        "created_at": now(),
+        "named": False,
+        "done_at": None,
+        "reply": None,
+        "replied_at": None,
+        "reply_read_at": None,
+    },
+    "last_runs": dict,
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
     "family_calls": lambda: {"links": 0, "taken_out": [], "ai_since": None, "created_at": now()},
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
@@ -232,7 +244,7 @@ def _is(row: dict, wanted: dict) -> bool:
     return all(_any(row, w) if c == "or" else _compare(row[c], w) for c, w in wanted.items())
 
 
-class FakeDb:
+class FakeDb(Costs):
     def __init__(self) -> None:
         self.tables: dict[str, list[dict]] = {}
         self.ids = count(1)
@@ -249,6 +261,8 @@ class FakeDb:
         if table in self.missing:
             raise store.Missing(f"{method} {table}: HTTP 404")
         params = dict(params or {})
+        if table in FUNCTIONS:
+            return getattr(self, FUNCTIONS[table])(**(json or {}))
         if table == "rpc/set_phone_access":
             return self._set_phone_access(**json)
         if table == "rpc/find_accounts":
@@ -355,6 +369,8 @@ class FakeDb:
         return row
 
     def _remove(self, table: str, gone: list[dict]) -> None:
+        if table == "users":
+            self.costs_outlive({row["id"] for row in gone})
         self.tables[table] = [row for row in self.rows(table) if row not in gone]
         for (child, parent), (column, key) in PARENTS.items():
             if parent == table and gone:

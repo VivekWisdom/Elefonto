@@ -12,9 +12,10 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from .. import store
+from .. import store, usage
 from ..core import answers, limits, today
 from ..core.language import Language
+from ..core.prices import Feature as For
 from ..core.rules import Person, why_not_call
 from ..core.words.shape import Answer
 from ..sarvam import tell as listener
@@ -99,6 +100,7 @@ async def write(says: Sentence) -> Said:
 async def speak(user: MyUser, wanted: ToSay, says: Sentence) -> Response:
     from .app import allow
 
+    usage.doing(For.ELEPHANT)
     language, sarvam = Language(user.language), voice.client()
     if wanted.line is not Answer.DANGER:  # made once and then kept, so it costs next to nothing
         await allow(limits.Kind.SPEAK, user)
@@ -116,6 +118,7 @@ async def hear_yes(request: Request, user: MyUser, person: MyPerson) -> Heard:
 
     clip = await spoken(request)
     await allow(limits.Kind.TELL, user)
+    usage.doing(For.ELEPHANT)
     heard = await listener.hear_yes(voice.client(), clip, person, Language(user.language))
     if not heard.said:
         # The browser sends nothing unless something was loud, so somebody may have called for help.

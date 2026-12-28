@@ -22,7 +22,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, Field
 
-from .. import faults, notify, store, switches
+from .. import faults, notify, store, switches, usage
 from ..core import decisions, incoming, limits, message, speaker
 from ..core.age import pace
 from ..core.chat import needs_help
@@ -30,6 +30,7 @@ from ..core.flow import Event, State
 from ..core.language import Language, in_language
 from ..core.message import Message
 from ..core.openings import pick_voice
+from ..core.prices import Feature as For
 from ..core.rules import Person, why_not_call, why_not_reach
 from ..sarvam import dictate, prism, safety, translate, voice
 from ..stores import messages as sent_ones
@@ -178,6 +179,7 @@ async def spoken(user: store.User, person: Person, wanted: Message) -> bytes:
     """The AI's fixed line and the message as one clip, so the line can't be left out."""
     name = in_language(user.name, wanted.language)
     speed = pace(person.speak_slower)
+    usage.doing(For.MESSAGES)
     sarvam = voice.client()
     first = await voice.companion_clip(
         sarvam, message.before(name, wanted.language), wanted.language, speed
@@ -201,7 +203,7 @@ async def write_it_down(request: Request, user: MyUser, person: MyPerson) -> Typ
 
     only_if_open()
     refuse_if_not_allowed(person)
-    found = await written_down(user, await said(request), [person.name])
+    found = await written_down(user, await said(request), [person.name], doing=For.MESSAGES)
     return Typed(text=message.clean(found.text)[: message.LONGEST])
 
 
@@ -220,6 +222,7 @@ async def draft(user: MyUser, person: MyPerson, typed: Typed) -> Draft:
     if written is theirs and not unsure:
         return as_it_is
     await allow(limits.Kind.TRANSLATE, user)
+    usage.doing(For.MESSAGES)
     sarvam = voice.client()
     if unsure and not await translate.is_english(sarvam, typed.text):
         raise HTTPException(422, "not_translated")
@@ -370,6 +373,7 @@ async def listen(sent: Code) -> Response:
     except Exception:
         await _quietly(sent_ones.give_back_open(found))
         raise
+    usage.count_for(found.user)  # whoever sent it, never the one who listens
     return sound(await spoken(found.user, found.person, found.message))
 
 
@@ -398,6 +402,7 @@ async def one_answer(found: sent_ones.Sent) -> AsyncIterator[None]:
     from .app import allow
 
     # The link first, so that a used-up one can't take the day of the user's other links.
+    usage.count_for(found.user)  # whoever sent the message, never the one who answers
     if not await sent_ones.take_answer(found):
         raise HTTPException(429, USED_UP)
     allowed = False
@@ -420,6 +425,7 @@ async def answer(
     found = await waiting(x_code)
     clip = await said(request)
     async with one_answer(found):
+        usage.doing(For.MESSAGES)
         written = await dictate.write_down(clip, [found.person.name, found.user.name])
         if not written.text:
             raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
@@ -502,6 +508,8 @@ async def _translate(found: sent_ones.Sent, saved: sent_ones.Saved, language: La
     if found.message.is_text or theirs is language:
         return
 
+    usage.doing(For.MESSAGES)
+
     async def shown() -> None:
         if text := await translate.message(voice.client(), language, theirs, saved.answer):
             await sent_ones.save_translation(found, saved, text)
@@ -513,6 +521,7 @@ async def _safety(text: str, language: Language, asked: str) -> tuple[safety.Fou
     """Whether they may need help, and whether they asked us to stop. Both can be true. And whether
     Prism read it, because only then is a stop final. If nobody could read it and no word is
     alarming, nothing is passed on and they are asked to say it again."""
+    usage.doing(For.MESSAGES)
     answers = await prism.ask_safely(
         CHECK_SECONDS,
         voice.client(),

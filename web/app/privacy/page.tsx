@@ -90,7 +90,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "What that phone number could do later",
-    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
+    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away and the mark that its length was counted. A shared number would keep nothing of it at all, except the mark that its length was counted. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
@@ -118,7 +118,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "Your Google account, if you sign in",
-    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line. The maker of this app sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line. The maker uses it only to say who may, and whose the phone number is. Nothing from inside your space is there: no person, call, note or message. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
+    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line, and the last day you used the app. The maker of this app sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line. For each they also see the last day it was used, never a time, how many calls it started this month, and which daily limits it reached. The maker uses it to run the app: to say who may, whose the phone number is, and to see what each account costs. Nothing from inside your space is there: no person, note or message, and nothing about a single call. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
+  ],
+  [
+    "How much you use, and what it costs",
+    "For each day, how much your account used at Sarvam and LiveKit, and for what: such as seconds of speech, characters read aloud or minutes of a call, for a recap or a letter. Never what was said, whom you called or a time of day. What someone does on your call or with your message counts for you, never for them. The maker of this app sees these amounts for each account, with its name and email address, and what they cost, to know what the app costs. They’re deleted after 13 months, in the daily clean-up. When you delete everything, they stay in the sums without saying whose they were. So that no call to the phone number is counted twice, we keep a mark for each for about a week: a code made from the call’s ID, which can’t be turned back, with the time it was made. It has no number, no name and no length. If you haven’t signed in, they’re never kept as yours.",
   ],
   [
     "If the maker of this app changes something for your account",
@@ -126,7 +130,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "What you write to the maker of this app",
-    "Your words, the version of the app, your language and when you sent it. The maker reads it without your name or email address. It goes when you delete everything.",
+    "Your words, the version of the app, your language and when you sent it. The maker reads it with your name and email address, and can answer it. You find the answer at the same place in Settings, and we keep when you opened it. No AI reads or writes any of this. What you wrote before the page told you so is shown to them without your name or email address. All of it goes when you delete everything.",
   ],
   [
     "Two notes in your browser about your language",
@@ -307,12 +311,12 @@ export default function PrivacyPage() {
           stays until you delete it. Signing out only closes it in that browser.
         </p>
         <p>
-          Three things can last longer. Daily limits need a count of what is used, such as visits, calls,
+          Four things can last longer. Daily limits need a count of what is used, such as visits, calls,
           recordings, feedback and questions made from recaps. So the kind and time of each stays
           for 90 days, without your name. The AI voice’s fixed lines, some of
           which say your names, can stay on our servers’ temporary disks until those restart.
           If the maker of this app changed something for your account, a line with its internal number
-          stays for a year.
+          stays for a year. How much was used stays for 13 months, without saying by whom.
         </p>
       </Section>
 

@@ -8,15 +8,16 @@ import hashlib
 import hmac
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import notify, phone_line, store, switches
+from .. import notify, phone_line, store, switches, usage
 from ..core import availability, incoming, limits
 from ..core.language import Language, in_language
+from ..core.prices import Feature as For
 from ..core.ring_out import NoRing, day_of, opening, why_not_ring
 from ..core.rules import Person, Refusal
 from ..sarvam import ring_out
@@ -58,6 +59,7 @@ class Rang(BaseModel):
     attempt_id: str
     status: Literal["connected", "no_answer", "busy", "failed"]
     interaction_id: str | None = None
+    duration: Any = None  # in seconds. Only for the costs, so nothing in it may refuse a call
     webhook_config: Webhook | None = None
     interaction_transcript: list[Said] | None = None
 
@@ -201,7 +203,11 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
     if sent.status == "connected":
         # Before the ring is marked: if this fails, Sarvam's next delivery can still bring it.
         await they_spoke(ring, sent.interaction_id or sent.attempt_id, turns, tasks)
-    await rings.end(ring.id, sent.status)
+    new = await rings.end(ring.id, sent.status)
+    if new and sent.status == "connected":
+        usage.count_for(ring.user)
+        usage.doing(For.RING_OUT)
+        usage.on_the_phone(sent.duration)
 
 
 async def they_spoke(

@@ -1,7 +1,7 @@
 import pytest
 from livekit import api as livekit
 
-from elefonto import switches
+from elefonto import switches, usage
 from elefonto.stores.admin import Kept
 
 from .fake_livekit import Rooms, livekit_api
@@ -37,6 +37,7 @@ def nothing_real(monkeypatch):
     # As if the database had just said that nothing is switched off. Not what an earlier test did.
     switches.forget_everything()
     switches._heard(Kept())
+    usage._Seen.day = None  # nobody was here yet
     for key in ("LINE_ALERTS", "LINE_JOINS"):
         monkeypatch.delenv(key, raising=False)
     off = ("LINE_CLOSES", "LINE_SHARED", "LINE_NUMBER", "SHARED_LINE_ON", "RING_OUT")

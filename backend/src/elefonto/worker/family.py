@@ -25,12 +25,13 @@ from livekit.agents import APIError, AutoSubscribe, JobContext, stt
 from livekit.agents.utils.audio import audio_frames_from_file
 from livekit.plugins import sarvam as models
 
-from .. import faults, notify, store
+from .. import faults, notify, store, usage
 from ..core import family, interpreter
 from ..core.family import Budget
 from ..core.flow import Event, State
 from ..core.language import Language, live_code
 from ..core.lines import clean_name
+from ..core.prices import Feature, Service, Unit
 from ..core.words.family import FIRST, Says, lines
 from ..rooms import (
     FAMILY_TOPIC,
@@ -45,6 +46,7 @@ from ..sarvam import family as translator
 from ..sarvam import prism, safety, voice
 from ..stores import family as calls
 from .clips import Clips, NoClip
+from .costs import count
 from .family_sound import Gate, Levels, is_from, loudness
 from .unread import Turn, Unread
 
@@ -178,6 +180,8 @@ class FamilyCall:
 
     def __init__(self, ctx: JobContext, record: calls.FamilyCall) -> None:
         self.ctx, self.record = ctx, record
+        self.meter = usage.begin(Feature.FAMILY_CALL)  # before anything that asks Sarvam
+        self.meter.count_for(record.host)
         self.sarvam = voice.client()
         self.members: dict[str, Member] = {}  # also those who have gone, in case they come back
         self.removed: set[str] = set()  # by the host
@@ -357,7 +361,16 @@ class FamilyCall:
         self.clips.stop()
 
     async def finish(self) -> None:
-        """What nobody has read yet may be an emergency, and then the host hears of it."""
+        """What nobody has read yet may be an emergency, and then the host hears of it. What the call
+        cost comes last."""
+        minutes = (time.monotonic() - self.began) / 60
+        self.meter.add(Service.LIVEKIT, {Unit.MINUTES: minutes})
+        try:
+            await self._finish()
+        finally:
+            await usage.save(self.meter)
+
+    async def _finish(self) -> None:
         if self.unread.turns:
             await self.unread.read_the_rest(*AFTER_THE_CALL)
             if any(turn.leaves_doubt for turn in self.unread.turns):
@@ -702,6 +715,7 @@ class FamilyCall:
                 stream_type="fast",
                 vad_min_silence_ms=interpreter.END_OF_TURN_MS,
             )
+            count(self.meter, hearing)
             try:
                 await self._hear(member, hearing, track)
                 return

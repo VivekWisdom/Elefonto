@@ -26,11 +26,12 @@ from livekit.agents import (
 from livekit.agents.utils.audio import audio_frames_from_file
 from livekit.plugins import sarvam
 
-from .. import faults, notify, store
+from .. import faults, notify, store, usage
 from ..config import agent_name
 from ..core import age, companion, details, interpreter, limits, lines, mammi, patience
 from ..core.flow import Event, Flow, Line, Move, Outcome, State
 from ..core.language import Language, code, in_language, live_code
+from ..core.prices import Feature, Service, Unit
 from ..core.rules import Person, may_leave_message, why_not_call
 from ..logs import protect_logs
 from ..rooms import (
@@ -53,6 +54,7 @@ from ..stores import direct
 from ..stores import words as saved_words
 from . import warm
 from .clips import Clips, NoClip
+from .costs import count
 from .interpreter import Interpreter, Side
 from .patience import Patience
 from .unread import Turn, Unread
@@ -141,7 +143,7 @@ def build_session(
     """`quick`: `Patience` decides when a turn is over, and the voice may begin before that. LiveKit
     plays nothing until Prism has read the turn."""
     early = {"preemptive_tts": True, "max_speech_duration": 60.0, "max_retries": REPLIES_BEGUN}
-    return AgentSession(
+    session = AgentSession(
         stt=sarvam.STTRealtime(
             model="saaras:v4",
             language=live_code(language),
@@ -171,6 +173,8 @@ def build_session(
         aec_warmup_duration=None,  # this also mutes the caller, at the start of the call
         user_away_timeout=None,  # Call.watch_silence does this
     )
+    count(usage.current(), session.stt, session.llm, session.tts)
+    return session
 
 
 async def without_a_silent_start(
@@ -247,6 +251,7 @@ class Call:
     patience: Patience | None = None  # None: the old waits
     early: tuple[tuple, asyncio.Task[prism.Reading]] | None = None  # of a turn that may go on
     nobody_read = False  # so there is no recap, and the user has to ask them how it was
+    joined: float | None = None  # when the AI came into the room
 
     def __init__(
         self,
@@ -269,6 +274,8 @@ class Call:
         self.mood_wanted = self.person.mood_allowed and self.person.knows_of_mood
         self.talk: list[recap.Turn] = []  # the companion chat, kept only until the recap is written
         self.saves: set[asyncio.Task] = set()
+        self.meter = usage.begin(Feature.CALL)  # before anything that asks Sarvam
+        self.meter.count_for(self.payer)
         self.sarvam = voice.client()
         self.translates = interpreter.wanted(self.person, self.user.language)
         self.flow = Flow(may_chat=self.person.may_chat, translate=self.translates)
@@ -318,6 +325,7 @@ class Call:
         room.on("data_received", self.on_data)
         # Subscribe to nothing by default, so the AI never receives the user's microphone.
         await self.ctx.connect(auto_subscribe=AutoSubscribe.SUBSCRIBE_NONE)
+        self.joined = time.monotonic()
         try:
             async with asyncio.timeout(THEY_COME_WITHIN):
                 relative = await self.ctx.wait_for_participant(identity=RELATIVE)
@@ -585,6 +593,8 @@ class Call:
             self.interpreter_clips.setdefault(line, {})[who] = await self.clips.get((who, line))
         them = Side(RELATIVE, self.language, False, self.pace, self.waits.end_of_turn_ms)
         me = Side(HOST, Language(self.user.language), True)
+        for side in (them, me):
+            count(self.meter, side.stt, side.tts)
         self.interpreter = Interpreter(
             self.ctx.room,
             self.sarvam,
@@ -752,8 +762,24 @@ class Call:
     def stop_making_lines(self) -> None:
         self.clips.stop()
 
+    @property
+    def payer(self) -> store.User:
+        """Whose call it is. What they talk to the AI costs is counted for them alone."""
+        return self.record.user
+
     async def finish(self) -> None:
-        """After the AI has left the call: save how it went, then write the recap."""
+        """After the AI has left the call. What it cost comes last, so that nothing waits for it."""
+        if self.joined is not None:
+            minutes = (time.monotonic() - self.joined) / 60
+            self.meter.add(Service.LIVEKIT, {Unit.MINUTES: minutes})
+        self.meter.feature = Feature.RECAP
+        try:
+            await self.write_down()
+        finally:
+            await usage.save(self.meter)
+
+    async def write_down(self) -> None:
+        """Save how it went, then write the recap."""
         await self.finish_checks()  # the last thing they said may be what must not be told
         # First, whatever this round was: they may have talked on the same link before.
         gone = await forget_words(self.record)
@@ -1220,7 +1246,7 @@ async def message_call(ctx: JobContext, record: store.Call) -> Call | None:
     if rang is None or not may_leave_message(record.person, datetime.now().astimezone()):
         return None
     person = on_the_line(rang.caller.user, rang.caller.person, record.person)
-    return MessageCall(ctx, record, person)
+    return MessageCall(ctx, record, person, rang.caller.user)
 
 
 def acted_call(ctx: JobContext, record: store.Call) -> Call | None:

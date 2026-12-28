@@ -27,12 +27,14 @@ from ..core import interpreter, mammi
 from ..core.flow import Line, Outcome, State
 from ..core.language import code, live_code
 from ..core.mammi import Heard
+from ..core.prices import Feature
 from ..core.words.mammi import MAMMI
 from ..rooms import HOST, RELATIVE, WAITING, CallStatus
 from ..sarvam import mammi as model
 from ..sarvam import voice
 from .agent import SPOKEN_FIRST, Call
 from .clips import Clips, NoClip
+from .costs import count
 from .interpreter import hear
 
 logger = logging.getLogger("elefonto.mammi")
@@ -372,6 +374,7 @@ class Mammi:
             speaker=voice.MAMMI_VOICE[self.language],
             speech_sample_rate=SAMPLE_RATE,
         )
+        count(self.call.meter, self.stt, self.tts)
         self.room.on("track_subscribed", self._on_track)
         visitor = self.room.remote_participants[HOST]
         for publication in visitor.track_publications.values():
@@ -563,9 +566,11 @@ class ActedCall(Call):
     def stop_making_lines(self) -> None:
         """Not yet: she may still be talking."""
 
-    async def finish(self) -> None:
+    async def write_down(self) -> None:
+        """What it cost is saved after this, so that her own words are in it."""
         try:
-            await super().finish()
+            await super().write_down()
         finally:
+            self.meter.feature = Feature.CALL  # no longer the recap
             await self.mammi.finished()
             self.clips.stop()

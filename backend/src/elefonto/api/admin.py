@@ -1,34 +1,39 @@
 """The admin page: whose a phone line is, which features are on, and who has an account.
 
 An admin runs the service and doesn't read anybody's life. What is answered here is an account's
-name, email, date and switches, and nothing from inside a space: no recap, mood, kept line, letter,
+name, email, dates and switches, how much it uses, and nothing from inside a space: no recap, mood, kept line, letter,
 message or voice, nobody's name on a list, and no phone number, not even the app's own. A test holds
 the list of fields. Nobody can make anyone an admin here.
 
-Every change is written down before it is made, and once more if it then fails. Counts, access and feedback have their own files.
+Every change is written down before it is made, and once more if it then fails. Counts, costs, access
+and feedback have their own files.
 """
 
 import asyncio
-from collections.abc import Coroutine
-from datetime import datetime
-from typing import Literal
+from collections.abc import Awaitable, Callable, Coroutine
+from datetime import date, datetime
+from functools import partial
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, model_validator
+from fastapi import APIRouter, HTTPException, Path, Query, Request
+from pydantic import BaseModel, Field, model_validator
 
 from .. import notify, phone_line, store, switches
-from ..core import family, kept_words, mammi
+from ..core import family, kept_words, limits, mammi
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
-from ..stores import admin
+from ..stores import admin, costs
 from ..stores import line as lines
 from ..switches import Feature
 from . import asks, chat, messages, tell
+from . import costs as costs_page
 from .access import PHONE_ACCESS, Email, TheOwner, sent_as
 
 router = APIRouter(prefix="/api/admin")
 
 NOT_READY = HTTPException(409, "not_ready")  # the migration of this page isn't there yet
+Sort = Literal["newest", "active", "cost"]  # as in `list_accounts` in the database
+LAST_PAGE = 100_000
 OWN_LINE = Via.FIRST  # the only one that belongs to one account
 
 
@@ -65,10 +70,25 @@ class Overview(BaseModel):
 
 
 class AccountView(Who):
+    id: int
     since: datetime
     phone_access: bool
     is_admin: bool
     has_line: bool  # the first line answers for them, whatever `phone_access` says
+    # None before the migration for costs, and for a day also while they haven't been here since.
+    last_used_on: date | None = None  # a day, and never a time
+    rupees: float | None = None  # what they cost in the last 28 days
+
+
+class AccountsPage(BaseModel):
+    total: int | None  # None before that migration: then there is one page, the newest
+    accounts: list[AccountView]
+
+
+class OneAccount(AccountView):
+    calls_month: int  # that they started. How many, and nothing else about any
+    limits_reached: list[limits.Kind]  # today's
+    costs: costs_page.Costs
 
 
 class Found(Who):
@@ -90,6 +110,7 @@ class ChangeView(BaseModel):
 
 class Search(BaseModel, extra="forbid"):
     email: Email
+    page: Annotated[int, Field(ge=0, le=LAST_PAGE)] = 0
 
 
 class Whose(BaseModel, extra="forbid"):
@@ -307,34 +328,69 @@ async def switch(owner: TheOwner, request: Request) -> None:
 # --- accounts
 
 
-def _shown(found: list[admin.Account]) -> list[AccountView]:
+def _shown(one: admin.Account) -> dict:
     own = _own()
-    return [
-        AccountView(
-            name=one.name,
-            email=one.email,
-            since=one.created_at,
-            phone_access=one.phone_access,
-            is_admin=one.is_owner,
-            has_line=own is not None and own.user_id == one.id,
-        )
-        for one in found
-    ]
+    return {
+        "id": one.id,
+        "name": one.name,
+        "email": one.email,
+        "since": one.created_at,
+        "phone_access": one.phone_access,
+        "is_admin": one.is_owner,
+        "has_line": own is not None and own.user_id == one.id,
+        "last_used_on": getattr(one, "last_used_on", None),
+        "rupees": getattr(one, "rupees", None),
+    }
+
+
+async def _page(
+    sorted_by: str, page: int, wanted: str | None, before: Callable[[], Awaitable[list]]
+) -> AccountsPage:
+    """`before` finds them as long as the migration for costs isn't there."""
+    try:
+        found = await admin.page_of_accounts(sorted_by, page, wanted)
+        total, accounts = found.total, found.accounts
+    except store.Missing:
+        total, accounts = None, await before()
+    return AccountsPage(total=total, accounts=[AccountView(**_shown(one)) for one in accounts])
 
 
 @router.get("/accounts")
-async def read_accounts(_owner: TheOwner) -> list[AccountView]:
-    return _shown(await admin.accounts())
+async def read_accounts(
+    _owner: TheOwner, sort: Sort = "newest", page: Annotated[int, Query(ge=0, le=LAST_PAGE)] = 0
+) -> AccountsPage:
+    return await _page(sort, page, None, admin.accounts)
 
 
 @router.post("/accounts")
-async def find_accounts(_owner: TheOwner, request: Request) -> list[AccountView]:
+async def find_accounts(_owner: TheOwner, request: Request) -> AccountsPage:
     """The email is in the body, so that it stays out of every log."""
     sent = await sent_as(Search, request)
     try:
-        return _shown(await admin.with_email(sent.email))
+        return await _page("newest", sent.page, sent.email, partial(admin.with_email, sent.email))
     except store.Missing:
         raise NOT_READY from None
+
+
+@router.get("/accounts/{user_id}")
+async def read_account(
+    _owner: TheOwner, user_id: Annotated[int, Path(ge=1, le=2**53)]
+) -> OneAccount:
+    """How much one account uses, and nothing of what is in its space."""
+    try:
+        found, spent, reached = await asyncio.gather(
+            admin.one(user_id), costs.read(user_id), store.limits_reached(user_id)
+        )
+    except store.Missing:
+        raise NOT_READY from None
+    if found is None:
+        raise HTTPException(404, "Not Found")
+    return OneAccount(
+        **_shown(found) | {"rupees": spent["rupees_lately"]},
+        calls_month=found.calls_month,
+        limits_reached=reached,
+        costs=costs_page.Costs(**costs_page.view(spent)),
+    )
 
 
 # --- who changed what

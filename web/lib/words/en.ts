@@ -1173,9 +1173,12 @@ export const en = {
     version: (version: string) => `Version ${version}`,
     phone: (version: string) => `Phone app ${version}`,
     title: "Tell us what you think",
-    hint: "The maker of this app reads it. Leave out names and private things.",
+    hint: "The maker of this app reads it, with your name and email address. If there’s an answer, you find it here. Leave out other people’s names and private things.",
     send: "Send",
     thanks: "Thank you. It’s been sent.",
+    newAnswer: "New answer",
+    answer: "Answer from the maker of this app",
+    youWrote: "You wrote",
   },
   speaks: {
     title: "How should messages in your voice speak of you?",

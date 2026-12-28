@@ -14,8 +14,9 @@ import pytest
 from fastapi.routing import APIRoute
 
 from elefonto import phone_line, sign_in, store, switches
-from elefonto.api import access, admin, trust
+from elefonto.api import access, admin, costs, health, trust
 from elefonto.api import app as module
+from elefonto.api import overview as first_numbers
 from elefonto.config import ROOT
 from elefonto.stores import admin as kept
 from elefonto.stores import feedback
@@ -28,24 +29,39 @@ from .test_two_lines import FIRST, HOOK_2, SECOND, SHARED, both, rung  # noqa: F
 MEERA, TARA = "meera@example.test", "tara@example.test"
 # Of this page's migration.
 TABLES = {"service_settings", "admin_log", "rpc/find_accounts", "rpc/forget_old_changes"}
+# Of the one for costs, which is later. Without the first the second isn't there either.
+LATER = {
+    *("rpc/read_costs", "rpc/list_accounts", "rpc/read_account", "rpc/used_today"),
+    "rpc/read_overview",
+    *("rpc/read_feedback", "rpc/write_feedback", "rpc/answer_feedback"),
+    *("rpc/my_replies", "rpc/read_replies"),
+    "last_runs",
+}
 MIGRATION = (ROOT / "supabase/migrations/20261228130000_admin.sql").read_text(encoding="utf-8")
 CODE = "c" * 32
 
 LOOKS = [
     ("GET", "", None),
     ("GET", "/accounts", None),
+    ("GET", "/accounts?sort=cost&page=1", None),
+    ("GET", "/accounts/2", None),
     ("GET", "/log", None),
+    ("GET", "/costs", None),
+    ("GET", "/overview", None),
+    ("GET", "/health", None),
     ("POST", "/accounts", {"email": TARA}),
     ("POST", "/line/look", {"email": TARA}),
 ]
 CHANGES = [
     ("PUT", "/line", {"email": TARA, "id": 2}),
     ("PUT", "/feature", {"feature": "chat", "on": False}),
+    ("PUT", "/feedback/1", {"done": True, "reply": "Thank you"}),
 ]
 NOTHING = [
     ("PUT", "/line", None),
     ("PUT", "/line", "{broken"),
     ("PUT", "/feature", {}),
+    ("GET", "/feedback/1", None),
     ("GET", "/line", None),
     ("DELETE", "/log", None),
     ("PATCH", "/accounts", {"is_owner": True}),
@@ -152,8 +168,25 @@ def test_nobody_can_make_anyone_an_admin_here(home):
 # --- what it may show
 
 
-ACCOUNT = {"name", "email", "since", "phone_access", "is_admin", "has_line"}
+ACCOUNT = {
+    *("id", "name", "email", "since", "phone_access", "is_admin", "has_line"),
+    *("last_used_on", "rupees"),
+}
+ACCOUNTS = {"total", *(f"accounts.{name}" for name in ACCOUNT)}
+COSTS = {
+    *("since", "today", "month", "lately", "days.day", "days.rupees"),
+    *(
+        f"{which}.{name}"
+        for which in ("services", "features")
+        for name in ("name", "rupees", "requests", "used.unit", "used.amount")
+    ),
+}
 FIELDS = {
+    ("GET", "/api/admin/costs"): {
+        *COSTS,
+        *("ready", "prices_of", "nobodys"),
+        *("most.id", "most.name", "most.email", "most.rupees"),
+    },
     ("GET", "/api/admin"): {
         "ready",
         "lines.line",
@@ -173,8 +206,23 @@ FIELDS = {
         "features.feature",
         "features.state",
     },
-    ("GET", "/api/admin/accounts"): ACCOUNT,
-    ("POST", "/api/admin/accounts"): ACCOUNT,
+    ("GET", "/api/admin/overview"): {
+        *("numbers.accounts", "numbers.new_week", "numbers.calls_today"),
+        *("numbers.active_today", "numbers.active_7", "numbers.active_28"),
+        *("numbers.rupees_today", "numbers.rupees_month"),
+        *("numbers.open_feedback", "numbers.faults_today"),
+    },
+    ("GET", "/api/admin/health"): {
+        *("database_ms", "faults", "cleaned_at", "clean_up_late"),
+        *("settings.group", "settings.settings.name", "settings.settings.there"),
+    },
+    ("GET", "/api/admin/accounts"): ACCOUNTS,
+    ("POST", "/api/admin/accounts"): ACCOUNTS,
+    ("GET", "/api/admin/accounts/{user_id}"): {
+        *ACCOUNT,
+        *("calls_month", "limits_reached"),
+        *(f"costs.{name}" for name in COSTS),
+    },
     ("GET", "/api/admin/log"): {"at", "by", "what", "about", "old", "new"},
     ("POST", "/api/admin/line/look"): {"id", "name", "email", "reaches", "join"},
     ("PUT", "/api/admin/line"): set(),
@@ -190,7 +238,13 @@ FIELDS = {
             for name in ("talked", "answered", "ended.outcome", "ended.calls")
         ),
     },
-    ("GET", "/api/feedback"): {"id", "wrote", "version", "language", "created_at"},
+    ("PUT", "/api/admin/feedback/{which}"): set(),
+    ("GET", "/api/feedback"): {
+        "ready",
+        *("written.id", "written.wrote", "written.version", "written.language"),
+        *("written.created_at", "written.name", "written.email", "written.done"),
+        *("written.reply", "written.replied_at", "written.was_read"),
+    },
 }
 
 
@@ -211,12 +265,22 @@ def test_every_answer_has_only_the_fields_on_this_list():
     never about what somebody said, whom they know, or how to reach them."""
     found = {
         (method, route.path): fields_of(route.response_model)
-        for router in (admin.router, access.router, trust.router, module.thoughts.router)
+        for router in (
+            admin.router,
+            costs.router,
+            first_numbers.router,
+            health.router,
+            access.router,
+            trust.router,
+            module.thoughts.router,
+        )
         for route in router.routes
         if isinstance(route, APIRoute) and route.endpoint.__name__ != "nothing_else"
         for method in route.methods
     }
-    found.pop(("POST", "/api/feedback"))  # for everyone, and answers nothing
+    # For everyone. The replies are to what they wrote themselves.
+    for theirs in (("POST", ""), ("GET", "/replies"), ("POST", "/replies/read")):
+        found.pop((theirs[0], f"/api/feedback{theirs[1]}"))
     assert found == FIELDS
 
 
@@ -226,7 +290,9 @@ def test_only_the_columns_of_an_account_are_asked_for():
     assert re.findall(r"(\w+) (?:bigint|text|timestamptz|boolean)", given) == kept.ACCOUNT.split(
         ","
     )
-    assert set(feedback.Written.__dataclass_fields__) == FIELDS["GET", "/api/feedback"]
+    assert {f"written.{name}" for name in feedback.Told.__dataclass_fields__} == FIELDS[
+        "GET", "/api/feedback"
+    ] - {"ready"}
 
 
 def test_nothing_from_inside_a_space_gets_out(home, monkeypatch):
@@ -331,7 +397,7 @@ def test_a_server_that_just_woke_up_asks_everything_at_once(
     if linked:
         link(home)
     if not migrated:
-        home.db.missing |= TABLES
+        home.db.missing |= TABLES | LATER
     wakes_up()
     rounds |= {"deepest": 0, "done": 0, "asked": []}
     name = ask(home.sarvam, NUMBER).json()["user_name"]
@@ -457,7 +523,7 @@ def test_a_call_for_help_never_goes_to_an_account_that_may_be_the_wrong_one(home
 
 
 def test_before_the_migration_a_call_for_help_goes_where_the_server_says(home):
-    home.db.missing |= TABLES
+    home.db.missing |= TABLES | LATER
     wakes_up()
     assert need_help(home.sarvam).json() == {"ok": True}
     assert [name for name, *_ in home.told] == ["Meera"]
@@ -718,22 +784,22 @@ def test_the_log_keeps_no_name_or_email_so_a_deleted_account_is_gone_from_it(hom
 
 def test_accounts_are_found_by_a_part_of_their_email(home):
     home.browser().post("/api/visit")  # a visitor has no account
-    everyone = send(home.owner, "GET", "/accounts").json()
+    everyone = send(home.owner, "GET", "/accounts").json()["accounts"]
     assert {one["name"] for one in everyone} == {"Meera", "Tara"}
     for part in ("tara", " TARA@example.test "):
-        [found] = send(home.owner, "POST", "/accounts", {"email": part}).json()
+        [found] = send(home.owner, "POST", "/accounts", {"email": part}).json()["accounts"]
         assert (found["name"], found["email"], found["is_admin"]) == ("Tara", TARA, False)
-    assert send(home.owner, "POST", "/accounts", {"email": "%%%"}).json() == []
+    assert send(home.owner, "POST", "/accounts", {"email": "%%%"}).json()["accounts"] == []
     home.owner.put("/api/access", json={"email": TARA, "allowed": True})
-    listed = send(home.owner, "GET", "/accounts").json()
-    assert (listed[0]["name"], listed[0]["phone_access"]) == ("Tara", True)
+    listed = send(home.owner, "GET", "/accounts").json()["accounts"]
+    assert {one["name"]: one["phone_access"] for one in listed}["Tara"] is True
 
 
 # --- before the migration
 
 
 def test_without_the_new_tables_everything_runs_as_today(home, monkeypatch, caplog):
-    home.db.missing |= TABLES
+    home.db.missing |= TABLES | LATER
     wakes_up()
     assert ask(home.sarvam, NUMBER).json() == {"mode": "chat", "user_name": "Meera"}
     page = home.told[-1][1]["open"].removeprefix("/live#")
@@ -753,10 +819,10 @@ def test_without_the_new_tables_everything_runs_as_today(home, monkeypatch, capl
 
 
 def test_the_page_says_when_its_tables_arent_there(home):
-    home.db.missing |= TABLES
+    home.db.missing |= TABLES | LATER
     found = overview(home)
     assert found["ready"] is False and found["lines"][0]["account"]["name"] == "Meera"
-    assert len(send(home.owner, "GET", "/accounts").json()) == 2
+    assert len(send(home.owner, "GET", "/accounts").json()["accounts"]) == 2
     assert send(home.owner, "GET", "/log").json() == []
     for change in (
         ("POST", "/line/look", {"email": TARA}),

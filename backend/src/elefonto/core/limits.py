@@ -21,9 +21,7 @@ OFFICE = 250  # people behind one address, such as an office or a college, who s
 class Kind(StrEnum):
     VISIT = "visit"  # opening a space
     CALL = "call"  # a call being answered, which is when the AI starts
-    TRIAL_CALL = (
-        "trial_call"  # the same, to try the app. It is a part of the calls, see `counted_as`
-    )
+    TRIAL_CALL = "trial_call"  # the same, to try the app. A part of them, see `counted_as`
     CLONE = "clone"
     LISTEN = "listen"  # checking the consent sentence, or making an opening to hear
     TRANSLATE = "translate"  # new lines put into the user's language, once each

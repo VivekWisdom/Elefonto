@@ -14,7 +14,7 @@ from livekit.agents import AgentSession, StopResponse, llm, stt
 from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
 from livekit.agents.voice import io
 
-from elefonto import store
+from elefonto import store, usage
 from elefonto.core import age
 from elefonto.core.flow import Event, Flow, Line, Outcome, State
 from elefonto.core.language import Language
@@ -64,6 +64,7 @@ def call(saved):
     made.took_back, made.companion = False, None
     made.saves, made.checks = set(), set()
     made.mood_wanted = True
+    made.meter = usage.Meter()
 
     async def perform(_move):
         pass

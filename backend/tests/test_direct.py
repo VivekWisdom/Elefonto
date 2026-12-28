@@ -324,7 +324,7 @@ def message(world, two):
         record = await store.find_call(row["id"])
         rang = await direct.for_message(record.id)
         person = on_the_line(rang.caller.user, rang.caller.person, record.person)
-        return MessageCall(SimpleNamespace(), record, person)
+        return MessageCall(SimpleNamespace(), record, person, record.user)
 
     return asyncio.run(make())
 
@@ -379,7 +379,7 @@ def test_a_mood_is_noted_for_a_caller_too(message, changes, noted):
     them = replace(message.person, **changes)
 
     async def make():
-        return MessageCall(SimpleNamespace(), message.record, them)
+        return MessageCall(SimpleNamespace(), message.record, them, message.record.user)
 
     assert asyncio.run(make()).mood_wanted is noted
 

@@ -8,6 +8,7 @@ import logging
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 
 from elefonto import notify, phone_line, push, sign_in, store
@@ -27,6 +28,7 @@ from .test_live import KEY, OTHER, TAKE, ago, house, look, press, rows  # noqa: 
 from .test_phone_line import HOOK, NUMBER, SIGNING, ask, deliver, finished
 from .test_ring_out import SETTINGS
 
+SEND = store._send  # the real one: the tests put another in its place
 HOOK_2, SIGNING_2 = "k" * 32, "whsec_" + "z" * 32
 OWN_NUMBER, SHARED_NUMBER = "made-up number one", "made-up number two"
 SECOND = {
@@ -766,3 +768,16 @@ def test_the_steps_have_the_tests_before_anyone_gets_the_number():
     places = [text.index(step) for step in (*steps, "**Name the accounts**")]
     assert places == sorted(places)
     assert "`is_owner`" in (ROOT / "voice-agents/README.md").read_text(encoding="utf-8")
+
+
+def test_a_database_that_answers_with_nothing_is_down_for_a_call_for_help(both, monkeypatch):
+    """Taken as "on nobody's list", it said `ok` to the agent and told nobody."""
+
+    async def request(_self, method, url, **_more):
+        return httpx.Response(200, request=httpx.Request(method, url))
+
+    monkeypatch.setenv("SUPABASE_URL", "http://database")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "made-up")
+    monkeypatch.setattr(httpx.AsyncClient, "request", request)
+    monkeypatch.setattr(store, "_send", SEND)
+    assert need_help(both.sarvam, HOOK_2).status_code == 503
