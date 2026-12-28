@@ -399,8 +399,6 @@ def test_when_the_link_cant_be_read_the_last_one_known_counts(home, monkeypatch)
 
     monkeypatch.setattr(store, "_send", broken)
     assert ask(home.sarvam, NUMBER).json()["user_name"] == "Tara"
-    wakes_up()  # and one that never knew it goes by the server's settings
-    assert ask(home.sarvam, NUMBER).json()["user_name"] == "Meera"
 
 
 # --- a call for help. The agent hears "ok" only if we know whom to alert, or else it says 112 again
@@ -460,6 +458,81 @@ def test_before_the_migration_a_call_for_help_goes_where_the_server_says(home):
     assert [name for name, *_ in home.told] == ["Meera"]
 
 
+@pytest.fixture
+def in_doubt(home, monkeypatch):
+    """The line is linked to Tara, but a server that just woke up can't read that. Meera has the
+    line in the server's settings, and Kamla on her list."""
+    link(home)
+    wakes_up()
+    home.db.log.clear()
+    breaks(home, monkeypatch, "service_settings")
+    return home
+
+
+def written(home) -> list[str]:
+    return [table for method, table in home.db.log if method != "GET"]
+
+
+@pytest.mark.parametrize("phone", [NUMBER, "+915550009999", ""])
+def test_in_doubt_whose_line_it_is_the_start_of_a_call_fails_and_alerts_nobody(in_doubt, phone):
+    """The agent then goes by its own settings, and only takes a message."""
+    answer = ask(in_doubt.sarvam, phone)
+    assert answer.status_code == 503 and "Meera" not in answer.text
+    assert not in_doubt.told and not written(in_doubt)
+
+
+@pytest.mark.parametrize("phone", [NUMBER, "+915550009999"])
+def test_in_doubt_whose_line_it_is_a_finished_call_is_saved_nowhere(in_doubt, caplog, phone):
+    """Only counted, so that Sarvam can deliver it again."""
+    caplog.set_level(logging.DEBUG)
+    call = finished() | {"user_phone_number": phone}
+    assert deliver(in_doubt.sarvam, call) == 503
+    assert written(in_doubt) == ["faults"] and not in_doubt.taken
+    [fault] = in_doubt.db.rows("faults")
+    assert fault["kind"] == "save" and phone[-4:] not in str(fault)
+    assert phone not in caplog.text
+    assert all(sent["kind"] == "broken" for _, sent, _ in in_doubt.told)
+
+
+def test_a_finished_call_that_is_sent_again_is_saved_for_the_linked_account(home, monkeypatch):
+    link(home)
+    home.person(home.other, "Aai", phone_key=KEY, phone_ending="1234")
+    wakes_up()
+    with monkeypatch.context() as broken:
+        breaks(home, broken, "service_settings")
+        assert deliver(home.sarvam, finished()) == 503
+    assert deliver(home.sarvam, finished()) == 204
+    assert home.taken == [("Tara", "Aai")]
+
+
+def test_a_finished_call_goes_to_the_last_account_known(home, monkeypatch):
+    link(home)
+    home.person(home.other, "Aai", phone_key=KEY, phone_ending="1234")
+    ask(home.sarvam, NUMBER)
+    breaks(home, monkeypatch, "service_settings")
+    assert deliver(home.sarvam, finished()) == 204
+    assert home.taken == [("Tara", "Aai")]
+
+
+def test_in_doubt_whose_line_it_is_nobody_is_put_through(home, monkeypatch):
+    page = on_the_phone(home)
+    assert press(home.owner, page) == 204
+    link(home)
+    wakes_up()
+    breaks(home, monkeypatch, "service_settings")
+    assert says(home) == "no"
+
+
+def test_in_doubt_whose_line_it_is_the_end_of_a_call_is_told_to_nobody(home, monkeypatch):
+    on_the_phone(home)  # Meera saw it begin, before the line was linked anew
+    link(home)
+    wakes_up()
+    home.told.clear()
+    breaks(home, monkeypatch, "service_settings")
+    asyncio.run(phone_line.hung_up(NUMBER, None, phone_line.settings(), tell=True))
+    assert not home.told
+
+
 def everything_off(home) -> None:
     for feature in switches.Feature:
         home.db._add("service_settings", {"key": f"feature:{feature}", "is_on": False}, "", {})
@@ -502,8 +575,9 @@ def test_a_link_that_takes_too_long_is_not_waited_for(home, monkeypatch):
 
     monkeypatch.setattr(store, "_send", slow)
     monkeypatch.setattr(switches, "READ_WITHIN", 0.05)
-    wakes_up()
     assert ask(home.sarvam, NUMBER).json()["user_name"] == "Meera"
+    wakes_up()
+    assert ask(home.sarvam, NUMBER).status_code == 503
     assert switches.READ_WITHIN < 5
 
 
@@ -657,6 +731,7 @@ def test_without_the_new_tables_everything_runs_as_today(home, monkeypatch, capl
     assert press(home.owner, page) == 204 and says(home) == "yes"
     need_help(home.sarvam)
     assert home.told[-1][1]["kind"] == "emergency"
+    wakes_up()  # also on a server that hears of the call only now
     assert deliver(home.sarvam, finished()) == 204
     assert home.taken == [("Meera", "Kamla")]
     me = home.owner.get("/api/me").json()

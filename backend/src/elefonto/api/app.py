@@ -1523,11 +1523,10 @@ async def nobody_is_there(_request: Request, _error: NobodysLine) -> JSONRespons
     return JSONResponse({"detail": "There is no phone line"}, 404, background=telling)
 
 
-async def at_home(
-    phone: str, line: phone_line.Settings, *, surely: bool = False
-) -> tuple[store.User, Person | None]:
-    """Whose line it is, and who rings. `surely`: in doubt it fails."""
-    user, person = await phone_line.reach(phone, line, surely=surely)
+async def at_home(phone: str, line: phone_line.Settings) -> tuple[store.User, Person | None]:
+    """Whose line it is, and who rings. In doubt it fails (503). Then the agent goes by its own
+    settings: it only takes a message, and says 112 again to someone who needs help."""
+    user, person = await phone_line.reach(phone, line)
     if user is None:
         raise NobodysLine
     return user, person
@@ -1567,14 +1566,14 @@ async def someone_is_ringing(
     return caller
 
 
-@app.post("/api/line/done", status_code=204)
+@app.post("/api/line/done", status_code=204, response_model=None)
 async def call_is_over(
     request: Request,
     every: Lines,
     tasks: BackgroundTasks,
     sarvam_signature: Annotated[str, Header()] = "",
     sarvam_timestamp: Annotated[str, Header()] = "",
-) -> None:
+) -> JSONResponse | None:
     """Sarvam sends the finished call. It is read once, and never logged or kept."""
     body, now = await body_of(request), datetime.now(UTC)
     line = phone_line.whose(
@@ -1595,7 +1594,12 @@ async def call_is_over(
         return await ring_out.they_spoke(ring, sent.interaction_id, turns_of(sent), tasks)
     at = sent.start_datetime
     at = at.replace(tzinfo=UTC) if at and not at.tzinfo else at
-    rest = await what_is_left(sent, at or now, line)
+    try:
+        rest = await what_is_left(sent, at or now, line)
+    except phone_line.WhoseLine:
+        # Nothing is saved, so that Sarvam can send it again. It is only counted.
+        lost = BackgroundTask(faults.note, faults.Fault.SAVE)
+        return JSONResponse({"detail": "The database didn't answer"}, 503, background=lost)
     if line.alerts:
         ended = partial(phone_line.hung_up, sent.user_phone_number, at, line, tell=rest is None)
         if rest:

@@ -18,7 +18,7 @@ Asked for on 27 December 2026. The first part was built on 28 December: "What is
 
 **Off stops what is new.** What is there can still be read, answered, downloaded and deleted. A stop and a call for help always count. Someone who had chosen to save the words of chats reads in Settings that it is paused.
 
-How the switches are read (`backend/src/elefonto/switches.py`): beside the user or beside the look-up of a phone call, never after it, and kept for 5 seconds. If they can't be read, the last known answer counts, and a server that has none goes by its settings. Two things need a sure answer: writing down the words of chats, and whom to alert when a caller needs help. Without one nothing is written down, and the agent gets a 503 and says 112 again. Before the migration `20261228130000_admin.sql` everything is as the server's settings say, and the page changes nothing but who may use the phone line.
+How the switches are read (`backend/src/elefonto/switches.py`): beside the user or beside the look-up of a phone call, never after it, and kept for 5 seconds. If they can't be read, the last known answer counts, and a server that has none goes by its settings. Two things need a sure answer. **Writing down the words of chats:** without one nothing is written down. **Whose a phone line is:** a server that can't read the link and never knew it answers 503, and nothing about the call goes to the account in `LINE_USER_ID`. The agent then only takes a message, or says 112 again, and a finished call is counted as a fault and saved nowhere until Sarvam sends it again. Before the migration `20261228130000_admin.sql` everything is as the server's settings say, and the page changes nothing but who may use the phone line.
 
 ## The rule for everything here
 

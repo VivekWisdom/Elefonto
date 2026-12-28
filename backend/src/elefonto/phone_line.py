@@ -156,16 +156,17 @@ async def who_rang(phone: str, line: Settings) -> Person | None:
     return await store.find_by_phone(line.user_id, key) if key else None
 
 
-async def reach(
-    phone: str, line: Settings, *, surely: bool = False
-) -> tuple[store.User | None, Person | None]:
+class WhoseLine(store.StoreError):
+    """The database has the link of a line, but it can't be read, and this server never knew it."""
+
+
+async def reach(phone: str, line: Settings) -> tuple[store.User | None, Person | None]:
     """Whose this line is, and who rings. No user: that account is gone.
 
     A server that has just woken up doesn't know yet what the line is linked to, and the agent waits
     5 seconds. So everything is asked at once, also for the account in the server's settings, and
-    that answer counts only if the line was never linked or the link can't be read. `surely`: not
-    even then, if this server never knew it. An alert must not go to a wrong account as if it were
-    the right one."""
+    that answer counts only if the line was never linked, or if that is what this server knew last.
+    When it never knew, it fails: nothing about a call may go to an account that is only likely."""
     home, *otherwise = await asyncio.gather(
         switches.home_of(line.via, _key(phone, line)),
         store.find_user_by_id(line.user_id),
@@ -177,8 +178,8 @@ async def reach(
     for error in (home, *otherwise):
         if isinstance(error, BaseException):
             raise error
-    if surely and not switches.known():
-        raise store.StoreError("nobody knows whose line this is")
+    if not switches.known():
+        raise WhoseLine("nobody knows whose line this is")
     user, person = otherwise
     return user, person
 

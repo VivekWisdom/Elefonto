@@ -11,8 +11,9 @@ no switch.
 The answers are kept in memory for a few seconds, and read beside something that is read anyway
 (`my_user`, `phone_line.reach`), so nothing waits longer for them. If they can't be read, the last
 ones that this server knows still count. A server that never read any goes by its settings: then the
-database doesn't answer for the user either, so hardly anything is started. Only writing down what
-people say is stricter (`surely_allows`): in doubt, no.
+database doesn't answer for the user either, so hardly anything is started. Two things are stricter.
+Writing down what people say (`surely_allows`): in doubt, no. And whose a line is (`known`): in doubt
+it fails, because nothing about a call may reach the wrong account.
 """
 
 import asyncio

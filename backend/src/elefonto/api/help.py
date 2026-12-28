@@ -76,7 +76,7 @@ async def someone_needs_help(
             tasks.add_task(phone_line.alert_each, call_id, ending, found, line)
             return Alerted()
     else:
-        user, person = await at_home(phone, line, surely=True)
+        user, person = await at_home(phone, line)
         if not await told_nothing_is_kept(user, person, line):
             tasks.add_task(phone_line.alert, call_id, user, person, incoming.ending(phone))
             return Alerted()
