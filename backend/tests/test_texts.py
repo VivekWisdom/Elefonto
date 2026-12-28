@@ -16,11 +16,12 @@ from elefonto.core.rules import Refusal
 from elefonto.sarvam import dictate, prism, translate, voice
 from elefonto.stores import messages as kept
 
-from .test_chat import AGREED, NOW, ago, home, read, recap  # noqa: F401
+from .test_chat import AGREED, NOW, ago, home, needs_help, read, recap  # noqa: F401
 from .test_voice import wav
 from .world import world  # noqa: F401
 
 TEXT = "  कल <b>लड्डू</b> [2]\nwww.example.com  "
+THEIRS = {"user_name", "language", "in_voice", "can_open", "can_answer", "text"}
 SAFE = {"stop": 0.0, "emergency": 0.0, "stop_in_hindi": 0.0, "in_hindi": 0.0}
 
 
@@ -94,7 +95,7 @@ def test_a_text_arrives_exactly_as_it_was_typed_and_so_does_the_answer(texts):
     assert made.status_code == 201 and made.json()["language"] == "hi"
     found = opened(texts, made.json()["code"]).json()
     assert found["text"] == TEXT
-    assert set(found) == {"user_name", "language", "can_answer", "text"}
+    assert set(found) == THEIRS
     back = " ठीक है!\n<i>जल्दी</i> आना "
     said = answer(texts, made.json()["code"], back).json()
     assert said == {"text": back, "emergency": False, "stopped": False}
@@ -214,9 +215,14 @@ def test_the_code_is_only_kept_as_a_fingerprint(texts):
     assert code not in json.dumps(texts.db.tables, default=str)
 
 
-def test_a_link_ends_after_a_week_and_opens_five_times(texts):
+def test_a_link_ends_after_a_week_and_shows_the_text_fifty_times(texts):
     code = send(texts).json()["code"]
-    assert [opened(texts, code).status_code for _ in range(6)] == [200] * 5 + [429]
+    assert [opened(texts, code).json().get("text") for _ in range(50)] == [TEXT] * 50
+    shut = opened(texts, code).json()
+    assert "text" not in shut and (shut["can_open"], shut["can_answer"]) == (False, True)
+    texts.scores["stop"] = 0.99
+    assert answer(texts, code, "stop").json()["stopped"] is True  # also then
+    texts.mother["stopped_at"] = None
     row(texts).update(opens=0, created_at=ago(days=7, minutes=1))
     assert opened(texts, code).status_code == answer(texts, code).status_code == 404
     assert opened(texts, "made-up").status_code == 404
@@ -247,7 +253,7 @@ def test_their_page_has_that_one_text_and_nothing_else_of_the_chat(texts):
     code = send(texts, "The new one").json()["code"]
     row(texts)["answer"] = "What they said before"
     shown = opened(texts, code)
-    assert set(shown.json()) == {"user_name", "language", "can_answer", "text"}
+    assert set(shown.json()) == THEIRS
     for hidden in ("older", "before", "low", "lonely", "tulsi", "roof", "wedding"):
         assert hidden not in shown.text
 
@@ -265,7 +271,7 @@ def test_a_typed_emergency_is_told_before_anything_is_saved(texts, monkeypatch):
 
     async def save_answer(*given, **more):
         steps.append(("saved", more["urgent"]))
-        await save(*given, **more)
+        return await save(*given, **more)
 
     monkeypatch.setattr(notify, "tell", tell)
     monkeypatch.setattr(kept, "save_answer", save_answer)
@@ -273,7 +279,7 @@ def test_a_typed_emergency_is_told_before_anything_is_saved(texts, monkeypatch):
     found = answer(texts, send(texts).json()["code"], "मैं गिर गई").json()
     assert found["emergency"] is True
     assert steps == [("told", "emergency"), ("saved", True)]
-    assert read(texts).json()["help"]["text"] == "मैं गिर गई"
+    assert needs_help(texts)["text"] == "मैं गिर गई"
 
 
 def test_a_typed_stop_is_final_also_beside_an_emergency(texts):

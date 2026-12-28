@@ -20,7 +20,9 @@ LINK_LASTS = timedelta(days=7)
 KEPT = timedelta(days=30)  # then the daily clean-up takes it, with its answer
 APPROVAL_LASTS = timedelta(hours=1)
 OPENS = 5  # each one is spoken anew, because the sound is never kept
-ANSWERS = 3
+TEXT_OPENS = 50  # showing a text costs nothing
+ANSWERS = 3  # that were passed on
+TRIES = 10  # with those that couldn't be checked or heard. It bounds what one link can cost
 _MARKUP = str.maketrans("", "", "<>[]{}")  # a voice could take these as instructions
 
 
@@ -37,6 +39,11 @@ class Message:
     @property
     def is_text(self) -> bool:
         return self.voice_id is None
+
+    @property
+    def opens(self) -> int:
+        """How often its link shows or speaks it."""
+        return TEXT_OPENS if self.is_text else OPENS
 
 
 def clean(text: str) -> str:

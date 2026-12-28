@@ -9,8 +9,8 @@ from ..core import chat
 from ..core.chat import Entry, Kind
 from ..core.rules import Person
 
-_SENT = "id,wrote,says,language,voice_id,created_at,opened_at"
-_ANSWER = "id,answer,answer_shown,answered_at,urgent"
+_SENT = "id,wrote,says,language,voice_id,created_at,opened_at,urgent"
+_ANSWER = "id,answer,answer_shown,answered_at,urgent_at"
 
 
 async def _messages(
@@ -51,11 +51,9 @@ async def read(
 
 
 async def asked_for_help(person: Person) -> dict | None:
-    """The newest answer in which they may need help, unless the two have talked since."""
-    rows = await _messages(person.id, _ANSWER, "answered_at", None, urgent="is.true", limit=1)
-    if not rows:
-        return None
-    talked = person.last_talked_at and datetime.fromisoformat(person.last_talked_at)
-    if talked and talked > datetime.fromisoformat(rows[0]["answered_at"]):
+    """The newest answer in which they may need help, unless the two have talked since. What they
+    answered after it changes nothing."""
+    rows = await _messages(person.id, _ANSWER, "urgent_at", None, limit=1)
+    if not rows or not chat.needs_help(rows[0]["urgent_at"], person.last_talked_at):
         return None
     return rows[0]

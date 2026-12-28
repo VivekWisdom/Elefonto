@@ -7,10 +7,12 @@ from itertools import product
 import pytest
 from fastapi.testclient import TestClient
 
+from elefonto import store
 from elefonto.api import app as module
 from elefonto.api.phone import fingerprint
 from elefonto.core import chat
 from elefonto.sarvam import translate
+from elefonto.store import StoreError
 
 from .world import SITE, ZONE, world  # noqa: F401
 
@@ -46,12 +48,22 @@ def read(world, client=None, **query):  # noqa: F811
     return (client or world.me).get(path, params={"timezone": ZONE} | query)
 
 
+def help_of(world) -> str:  # noqa: F811
+    return f"/api/people/{world.mother['id']}/chat/help"
+
+
+def needs_help(world) -> dict | None:  # noqa: F811
+    return world.me.get(help_of(world)).json()
+
+
 def add(world, table, **values):  # noqa: F811
     return world.db._add(table, {"person_id": world.mother["id"]} | values, "", {})
 
 
 def message(world, wrote="Laddoos tomorrow", code="code", **values):  # noqa: F811
     row = {"voice_id": "voice-1", "language": "hi", "says": wrote, "approved": "x"}
+    if values.get("urgent"):
+        row["urgent_at"] = values["answered_at"]
     return add(world, "messages", wrote=wrote, code_key=fingerprint(code), **row | values)
 
 
@@ -85,7 +97,7 @@ def test_without_the_switch_there_is_no_chat_and_nothing_is_asked(home, monkeypa
     for value in ("", "0", None):
         monkeypatch.setenv("CHAT", value) if value is not None else monkeypatch.delenv("CHAT")
         home.db.log.clear()
-        assert read(home).status_code == 404
+        assert read(home).status_code == home.me.get(help_of(home)).status_code == 404
         assert ("GET", "messages") not in home.db.log
         assert home.me.get("/api/me").json()["can_chat"] is False
         off = home.me.get(page).json()
@@ -106,7 +118,7 @@ def test_it_has_all_four_kinds_oldest_first(home):
     assert (sent["text"], sent["says"], sent["opened"]) == ("Laddoos tomorrow", None, True)
     assert (answer["text"], answer["shown"], answer["urgent"]) == ("Yes!", "Oh yes!", False)
     assert answer["id"] == sent["id"]
-    assert found["more"] is False and found["help"] is None
+    assert found["more"] is False and needs_help(home) is None
 
 
 def test_a_subject_to_avoid_is_not_even_shown_to_the_user(home):
@@ -172,11 +184,56 @@ def test_someone_who_may_need_help_stands_above_it_until_the_two_have_talked(hom
         message(home, code=f"c{n}", created_at=ago(minutes=n))
     found = read(home).json()
     assert "answer" not in [one["kind"] for one in found["entries"]]
-    assert (found["help"]["text"], found["help"]["urgent"]) == ("I fell", True)
+    assert (needs_help(home)["text"], needs_help(home)["urgent"]) == ("I fell", True)
     home.mother["last_talked_at"] = ago(hours=3)
-    assert read(home).json()["help"]
+    assert needs_help(home)
     home.mother["last_talked_at"] = ago(hours=1)
-    assert read(home).json()["help"] is None
+    assert needs_help(home) is None
+
+
+def test_the_red_words_in_the_chat_go_with_it_but_deleting_is_still_asked_twice(home):
+    message(home, created_at=ago(days=2), answer="I fell", answered_at=ago(hours=2), urgent=True)
+    for talked, red in ((None, True), (ago(hours=3), True), (ago(hours=1), False)):
+        home.mother["last_talked_at"] = talked
+        sent, answer = read(home).json()["entries"]
+        assert (sent["urgent"], answer["urgent"]) == (True, red)
+
+
+def test_the_call_for_help_waits_for_nothing_else_and_outlives_it(home, monkeypatch):
+    recap(home)
+    message(home, answer="I fell", answered_at=ago(hours=2), urgent=True)
+    home.me.patch("/api/me", json={"language": "ta"})
+
+    async def broken(*_given, **_more):
+        raise StoreError("x")
+
+    async def not_asked(*_given):
+        raise AssertionError("it may not wait for a translation")
+
+    monkeypatch.setattr(store, "past_recaps", broken)
+    monkeypatch.setattr(store, "every_talk_of", broken)
+    monkeypatch.setattr(translate, "into", not_asked)
+    assert read(home).status_code == 503
+    assert needs_help(home)["text"] == "I fell"
+    assert home.browser().get(help_of(home)).status_code == 401
+    assert home.account("Someone else").get(help_of(home)).status_code == 404
+
+
+def test_one_page_asks_for_the_translations_once(home, monkeypatch):
+    recap(home)
+    home.me.patch("/api/me", json={"language": "ta"})
+    asked = []
+
+    async def into(_sarvam, _language, _person, lines, _said):
+        asked.append(lines)
+        return {}
+
+    monkeypatch.setattr(translate, "into", into)
+    page = f"/api/people/{home.mother['id']}"
+    assert home.me.get(page).is_success and asked == []
+    assert read(home).is_success and len(asked) == 1
+    monkeypatch.delenv("CHAT")
+    assert home.me.get(page).is_success and len(asked) == 2  # there it is the only place
 
 
 def test_the_page_stores_nothing(home):

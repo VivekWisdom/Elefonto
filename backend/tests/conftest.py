@@ -28,6 +28,7 @@ def nothing_real(monkeypatch):
         "PLAN_AGENT_ID",
         "TELL",
         "KEEP_WORDS",
+        "CHAT",
         "WORDS_KEY",
     ):
         monkeypatch.delenv(key, raising=False)

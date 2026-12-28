@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, AwareDatetime, BaseModel
 
-from ..core.chat import Entry, Kind
+from ..core.chat import Entry, Kind, needs_help
 from ..core.language import Language
 from ..stores import chat as chats
 from .my_hours import _known as known_timezone
@@ -40,6 +40,7 @@ class SentOne(BaseModel):
     language: Language  # of `says`
     in_voice: bool  # or else as text
     opened: bool
+    urgent: bool  # an answer to it was a call for help, so deleting it is asked once more
 
 
 class AnswerOne(BaseModel):
@@ -48,7 +49,7 @@ class AnswerOne(BaseModel):
     id: UUID  # of the message it belongs to
     text: str  # as they said it
     shown: str | None  # in the language of the user's screens
-    urgent: bool
+    urgent: bool  # they may need help, and the two haven't talked since
 
 
 class RecapOne(BaseModel):
@@ -65,16 +66,15 @@ class TalkedOne(BaseModel):
 class ChatView(BaseModel):
     entries: list[SentOne | AnswerOne | RecapOne | TalkedOne]  # oldest first
     more: bool  # there is something before them
-    help: AnswerOne | None  # they may need help. It stands above the chat, never only in it
 
 
-def _answer(row: dict) -> AnswerOne:
+def _answer(row: dict, *, at: str, urgent: bool) -> AnswerOne:
     return AnswerOne(
-        at=row["answered_at"],
+        at=at,
         id=row["id"],
         text=row["answer"],
         shown=row["answer_shown"],
-        urgent=row["urgent"],
+        urgent=urgent,
     )
 
 
@@ -87,6 +87,7 @@ def _sent(row: dict) -> SentOne:
         language=row["language"],
         in_voice=row["voice_id"] is not None,
         opened=row["opened_at"] is not None,
+        urgent=row["urgent"],
     )
 
 
@@ -109,13 +110,20 @@ async def read_chat(
             case Kind.MESSAGE:
                 return _sent(one.row)
             case Kind.ANSWER:
-                return _answer(one.row)
+                urgent = needs_help(one.row["urgent_at"], person.last_talked_at)
+                return _answer(one.row, at=one.row["answered_at"], urgent=urgent)
             case Kind.RECAP:
                 return RecapOne(at=one.at, recap=next(recaps).model_dump(mode="json"))
             case Kind.TALKED:
                 return TalkedOne(at=one.at)
 
+    return ChatView(entries=[shown(one) for one in entries], more=more)
+
+
+@router.get("/people/{person_id}/chat/help")
+async def read_help(person: MyPerson) -> AnswerOne | None:
+    """They may need help. It stands above the page, and is asked for by itself: so no translation
+    and nothing else in the chat can hold it up, or hide it by failing."""
+    only_if_on()
     found = await chats.asked_for_help(person)
-    return ChatView(
-        entries=[shown(one) for one in entries], more=more, help=found and _answer(found)
-    )
+    return found and _answer(found, at=found["urgent_at"], urgent=True)

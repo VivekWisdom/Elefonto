@@ -535,11 +535,13 @@ async def allow(kind: limits.Kind, user: store.User) -> None:
         raise HTTPException(429, reason)
 
 
-async def in_their_language(user: store.User, person: Person, rows: list[dict]) -> list[dict]:
+async def in_their_language(
+    user: store.User, person: Person, rows: list[dict], *, ask: bool = True
+) -> list[dict]:
     """The calls' rows with what the user reads in the language of their screens.
 
     Each line is translated once and kept with its call. One that can't be translated stays as it
-    was, so a recap is never held up or lost.
+    was, so a recap is never held up or lost. Without `ask` only what is known already is used.
     """
     language, spoken = Language(user.language), Language(person.language)
     known = [SAMPLES.get(language, {}) | row["translations"].get(language, {}) for row in rows]
@@ -549,7 +551,7 @@ async def in_their_language(user: store.User, person: Person, rows: list[dict]) 
         said |= dict.fromkeys(
             x for x in translation.said_in(row, language, spoken) if x not in words
         )
-    if (lines or said) and await may_translate(user):
+    if ask and (lines or said) and await may_translate(user):
         found = await translate.into(voice.client(), language, person, lines, said)
         for row, words in zip(rows, known, strict=True):
             mine = translation.lines_in(row, language) + translation.said_in(row, language, spoken)
@@ -906,9 +908,11 @@ async def add_person(user: MyUser, new: NewPerson) -> PersonView:
     return PersonView(**view(added))
 
 
-async def as_past_recaps(user: store.User, person: Person, rows: list[dict]) -> list[PastRecap]:
+async def as_past_recaps(
+    user: store.User, person: Person, rows: list[dict], *, ask: bool = True
+) -> list[PastRecap]:
     """In the language of the user's screens. Only for the user, never for the person."""
-    rows = await in_their_language(user, person, rows)
+    rows = await in_their_language(user, person, rows, ask=ask)
     written_down = await with_words(user, rows)
     return [
         PastRecap(
@@ -924,7 +928,8 @@ async def as_past_recaps(user: store.User, person: Person, rows: list[dict]) -> 
 async def read_person(person: MyPerson, user: MyUser) -> PersonDetail:
     rows = await store.past_recaps(person.id)
     moods = [recap.Mood(row["mood"]) for row in rows if row["mood"]]
-    recaps = await as_past_recaps(user, person, rows)
+    # With a chat the recaps are read there, which has them translated.
+    recaps = await as_past_recaps(user, person, rows, ask=not chats.is_on())
     calls = await store.latest_calls(person.id)
     better = today.better_time(person, calls, datetime.now(UTC))
     if better and better.said:

@@ -4,4 +4,10 @@
 alter table public.messages
   alter column voice_id drop not null,
   alter column approved drop not null,
-  add constraint messages_heard_if_spoken check ((voice_id is null) = (approved is null));
+  add constraint messages_heard_if_spoken check ((voice_id is null) = (approved is null)),
+  -- Every try to answer, also one that couldn't be checked and doesn't count in `answers`.
+  add column tries smallint not null default 0,
+  -- When they last seemed to need help. A later answer doesn't change it.
+  add column urgent_at timestamptz;
+update public.messages set tries = answers;
+update public.messages set urgent_at = answered_at where urgent;

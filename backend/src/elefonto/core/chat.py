@@ -23,6 +23,13 @@ class Entry:
     row: dict  # what the database has of it. Empty for a talk
 
 
+def needs_help(asked_at: str | None, talked_at: str | None) -> bool:
+    """They seemed to need it, and the two haven't talked since."""
+    if not asked_at:
+        return False
+    return not talked_at or datetime.fromisoformat(talked_at) <= datetime.fromisoformat(asked_at)
+
+
 def talks(found: Iterable[datetime], zone: ZoneInfo) -> list[Entry]:
     """One for each day on the user's clock, where the last talk of that day was."""
     last: dict[date, datetime] = {when.astimezone(zone).date(): when for when in sorted(found)}
