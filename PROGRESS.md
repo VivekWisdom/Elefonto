@@ -6,7 +6,7 @@
 
 **Online since the night of 27 December:** everything under "The open milestones, finished" below, except what is switched off. The Android app 0.4.1 can be installed since 28 December.
 
-**Built but not in use:** messages in your own voice, questions made from recaps, the alert and Join during a phone call, and the phone line for more accounts (M32) are switched off. The user tried the app on 26 and 27 December and was satisfied; which steps of the list in `mobile/README.md` were covered isn't written down.
+**Built but not in use:** messages in your own voice, questions made from recaps, Join during a phone call, the chat (M40), and the phone line for more accounts (M32) are switched off. The alert during a phone call has been on since 28 December, but no real call has shown one yet: the number still belonged to an account that had been deleted. The user tried the app on 26 and 27 December and was satisfied; which steps of the list in `mobile/README.md` were covered isn't written down.
 
 ## 28 December
 
