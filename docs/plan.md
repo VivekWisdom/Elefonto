@@ -327,7 +327,7 @@ The current design and the comparison with LiveKit are in [phone-line.md](phone-
 
 They speak Bengali, and the user reads and hears Hindi or English.
 
-**Settings.** There is one language for the user, the one their screens are in, chosen in setup or Settings. Recaps follow it too, so there is no second "language I understand" to set. Each person has a language for calls. When the two differ, the app offers to translate live, with a switch on the person's page. It is off at first, because many people read English screens and still talk Hindi at home.
+**Settings.** There is one language for the user, the one their screens are in, chosen in setup or Settings. Recaps follow it too, so there is no second "language I understand" to set. Each person has a language for calls. When the two differ, the app offers to translate live, with a switch on the person's page. It was off at first, because many people read English screens and still talk Hindi at home. Since 29 December it is on for people added from then on, as the user asked, with the switch in sight before every call.
 
 **Part 1: everything written (built).** Recaps, messages, mood reasons, suggested questions and "call me at seven" arrive in the user's language. The notes are kept in English, and translated after the privacy checks, so a translation can never bring back something private. Sarvam 105B translates them, because it knows from the relation how to speak about someone. Sarvam Translate does what the person said themselves. Prism and plain code check every line, and one that fails stays in English.
 
@@ -607,7 +607,7 @@ Asked for on 26 December. Step 2 is online since 28 December as "Only my people"
 - "Saved" means someone in the app with a phone number. Someone who said "stop calling me" can still ring and leave a message.
 - The AI still says first that it is an AI and that the call is recorded. Sarvam keeps the recording for a day even when we save nothing.
 - If the lookup fails or is too slow, the caller can leave a message, as now. Family must never be turned away by our mistake.
-- A hidden number, or family on someone else's phone, counts as a stranger. The switch says so. It is off until the user turns it on.
+- A hidden number, or family on someone else's phone, counts as a stranger. The switch says so. It is on until the user turns it off, since 29 December.
 - We keep only a count of refused calls for the day, no numbers.
 
 **Before it goes online:** ring from a saved phone, an unsaved one and a hidden number. Check what each heard, what was saved and what Sarvam billed.

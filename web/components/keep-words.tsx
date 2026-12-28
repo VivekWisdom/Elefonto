@@ -16,7 +16,7 @@ import { useWords } from "./screens";
 type Choice = { keep: Keep | null; any_saved: boolean; endless: boolean };
 const PATH = "/api/words";
 
-/** For Settings: closed, and off until they choose how long. */
+/** For Settings: closed. A new account has 30 days, see `words-kept.tsx`. */
 export function KeepWords({ paused }: { paused?: boolean }) {
   const t = useWords().kept;
   const [opened, setOpened] = useState(false);

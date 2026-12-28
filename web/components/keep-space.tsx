@@ -112,7 +112,6 @@ export function KeepSpace({ me }: { me: Me }) {
       <p className="text-xl">{t.text}</p>
       <GoogleSignIn />
       <p className={hint}>{t.what}</p>
-      {me.will_keep_words && <p className={hint}>{words.kept.words}</p>}
     </section>
   );
 }

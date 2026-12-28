@@ -897,6 +897,7 @@ export const en = {
     where: "Only you can see this. The AI won’t use it unless you allow that later, on their page.",
     ai: "The AI may bring this up",
     aiHint: "It may then say it aloud to them on a call. Leave it off for anything private or a surprise.",
+    aiHintOn: "It may then say it aloud to them on a call. Take the tick away for anything private or a surprise.",
     aiNote: "What the AI will know",
     aiCheck: "The AI gets only this, not the letter. Correct it if you like.",
     told: (date: string) =>
@@ -1384,9 +1385,10 @@ export const en = {
     nothing: "Nothing found.",
     mine: "What was written down when I talked to the AI",
     mineWarning: "It’s deleted for everyone who has it. Nobody is told.",
-    /** Both in `setupKept`, for someone who has an account. The second also under the sign-in button. */
+    /** The first in `setupKept`, for someone who has an account. The next two in `words-kept.tsx`. */
     recordings: "Recordings of calls",
     words: "What people tell the AI is kept as text for 30 days. You can change that in Settings.",
+    dont: "Don’t keep them",
     invite: (name: string) => `The AI writes chats down for ${name}. You can say no.`,
   },
 };

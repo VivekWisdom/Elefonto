@@ -31,6 +31,7 @@ def test_it_stays_only_if_the_user_asked_for_it():
 
 def test_it_never_stays_for_one_language_or_for_a_child(monkeypatch):
     asked = {"language": "bn", "translate_calls": True}
+    assert not interpreter.wanted(person(**asked, is_practice=True), ENGLISH)
     assert not interpreter.wanted(person(**asked), "bn")  # as it comes from the database
     assert not interpreter.wanted(person(**asked, is_adult=False), ENGLISH)
     monkeypatch.setattr(interpreter, "ON", False)

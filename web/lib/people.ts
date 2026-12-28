@@ -101,8 +101,6 @@ export type Me = {
   can_send_messages: boolean;
   /** The words of chats can be written down for them, once they switch it on. */
   can_keep_words: boolean;
-  /** Signing in would switch that on, so the button says it. */
-  will_keep_words: boolean;
   /** The elephant on Today can be told what to do. */
   can_tell: boolean;
   /** And he answers aloud. */

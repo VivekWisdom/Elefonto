@@ -14,7 +14,7 @@ export function MayBringUp({ on, onChange }: { on: boolean; onChange: (on: boole
       />
       <span>
         {t.ai}
-        <span className={`block ${hint}`}>{t.aiHint}</span>
+        <span className={`block ${hint}`}>{t.aiHintOn}</span>
       </span>
     </label>
   );

@@ -17,6 +17,7 @@ import { KeepMoment } from "@/components/keep-moment";
 import { AskThem, TheirAnswer, useOwnQuestion } from "@/components/one-question";
 import { OurTime } from "@/components/our-time";
 import { useWords } from "@/components/screens";
+import { mayTranslate, TranslateTick } from "@/components/translate-tick";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
@@ -316,8 +317,12 @@ export function RingScreen({
       await talkWithoutAi(call.id);
       // It is on by itself, so their own press ends it for this person. The other one's doesn't.
       const json = { translate_calls: false };
-      if (person) await api(`/api/people/${person.id}`, { method: "PATCH", json });
-      setStaysOff(true);
+      if (person) {
+        await api(`/api/people/${person.id}`, { method: "PATCH", json }).then(
+          () => setStaysOff(true),
+          () => setError(words.didntSave), // the AI has left all the same
+        );
+      }
     } catch {
       setError(t.didntGoThrough);
     }
@@ -515,6 +520,10 @@ export function RingScreen({
         <PracticeLanguage practice={practice} offered={me.call_languages} disabled={busy} />
       )}
 
+      {/* In sight before every call, because the AI would stay between the two. */}
+      {!call && !cannot && !confirming && me?.can_translate && mayTranslate(person, me) && (
+        <TranslateTick key={person.id} person={person} />
+      )}
       {/* Who, and one button. How to open and what to ask are a tap away. */}
       {!call && !cannot && !confirming && me && (
         <div>

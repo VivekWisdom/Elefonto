@@ -11,7 +11,7 @@ from datetime import datetime
 from uuid import UUID
 
 from .. import store, switches
-from ..core import interpreter, kept_words
+from ..core import kept_words
 from ..core.kept_words import Chat, Keep, Locked, Unreadable
 from ..core.rules import Person
 from ..switches import Feature
@@ -23,6 +23,12 @@ PAGE = 200
 class Setting:
     keep_words: Keep | None = None
     keep_words_since: str | None = None
+
+    @property
+    def undecided(self) -> bool:
+        """A new account that hasn't read about it. The app says it once, and with that switches it on.
+        Whoever switched it off, or had an account before that, has neither."""
+        return self.keep_words is None and self.keep_words_since is not None
 
 
 @dataclass(frozen=True)
@@ -96,8 +102,6 @@ async def allow_again(person_id: int) -> None:
 async def may_write(call: store.Call, person: Person) -> Keep | None:
     """Whether a chat on this call may be written down at all. `person` is who is on the line."""
     if not kept_words.is_on() or not call.user.auth_user_id or not person.may_chat:
-        return None
-    if interpreter.wanted(person, call.user.language):
         return None
     return await wanted(call)
 

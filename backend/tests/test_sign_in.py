@@ -152,40 +152,6 @@ def test_signing_in_keeps_the_space_they_have(world):
     assert copied.get("/api/me").status_code == 401
 
 
-@pytest.fixture
-def chosen(monkeypatch):
-    """Whose words of chats are kept from now on, with the service that locks them switched on."""
-    found = []
-
-    async def choose(user_id, keep):
-        if "fails" in found:
-            raise store.StoreError("down")
-        found.append((user_id, keep))
-
-    monkeypatch.setattr(module, "switched_on_for_new_accounts", lambda: "off" not in found)
-    monkeypatch.setattr(module.kept_chats, "choose", choose)
-    return found
-
-
-def test_a_new_account_keeps_the_words_of_chats_until_it_says_no(world, chosen):
-    visitor, account = browser(), uuid4()
-    visitor.post("/api/visit", json={})
-    assert chosen == []  # not for a visitor
-    signs_in(world, visitor, account)
-    assert chosen == [(space_of(world, visitor).id, "30_days")]
-    # Once only: whoever switched it off since doesn't find it on again.
-    signs_in(world, browser(), account)
-    signs_in(world, visitor, account)
-    assert len(chosen) == 1
-
-
-@pytest.mark.parametrize("trouble", ["off", "fails"])
-def test_signing_in_works_when_words_cannot_be_kept(world, chosen, trouble):
-    chosen.append(trouble)
-    signs_in(world, browser(), uuid4())
-    assert chosen == [trouble]
-
-
 def test_the_same_account_opens_the_same_space_on_another_phone(world):
     laptop, phone = browser(), browser()
     signs_in(world, laptop, ASHA)

@@ -501,7 +501,6 @@ class Me(BaseModel):
     sees_numbers: bool  # only the owner: how many calls ended in a real talk, and what broke
     can_send_messages: bool  # in their own cloned voice
     can_keep_words: bool  # whether the words of chats can be written down for them
-    will_keep_words: bool  # whether signing in switches that on, so the button has to say it
     can_tell: bool  # tell the elephant on Today what to do
     tell_speaks: bool  # and he answers aloud
     tell_stays: bool  # and stays open over every page, listening for the next thing
@@ -1842,7 +1841,6 @@ async def me(user: MyUser, key: Key) -> Me:
         sees_numbers=phone_access.may_enter(user, key),
         can_send_messages=messages.is_on(),
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
-        will_keep_words=user.auth_user_id is None and switched_on_for_new_accounts(),
         can_tell=telling.is_on() and switches.allows(Feature.TELL),
         tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
         tell_stays=telling.stays() and switches.allows(Feature.TELL),
@@ -2090,23 +2088,6 @@ async def start_sign_in(
     return response
 
 
-def switched_on_for_new_accounts() -> bool:
-    return kept_words.is_on() and switches.allows(Feature.WORDS)
-
-
-async def keep_words_from_now_on(user: store.User) -> None:
-    """For a new account the words of chats are kept, for the shortest time, until they switch it off.
-    Setup or the button said so. An account from before keeps its own choice. No failure stops a
-    sign-in: then it is off."""
-    await switches.fresh()
-    if not switched_on_for_new_accounts():
-        return
-    try:
-        await kept_chats.choose(user.id, kept_words.Keep.MONTH)
-    except store.StoreError as error:
-        logger.warning("keeping words wasn't switched on (%s)", type(error).__name__)
-
-
 async def open_kept_space(account: UUID, user: store.User | None, chosen: str) -> str:
     """The space this account kept, or else the one they have now. Returns the browser's key."""
     kept = await store.find_signed_in(account)
@@ -2118,7 +2099,6 @@ async def open_kept_space(account: UUID, user: store.User | None, chosen: str) -
             if chosen in Language and chosen != Language.ENGLISH:
                 await set_language(user, Language(chosen))
         await store.keep_space(user, account)
-        await keep_words_from_now_on(user)
         kept = user
     await keep_what_google_says(kept, await sign_in.who_they_are(account))
     token = SIGNED_IN + secrets.token_urlsafe(32)

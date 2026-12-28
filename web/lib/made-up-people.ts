@@ -33,7 +33,6 @@ const ON = {
   can_chat: true,
   can_send_messages: true,
   can_keep_words: true,
-  will_keep_words: false,
 };
 
 export function madeUpMe({ language }: Words): Me {
@@ -174,7 +173,7 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     [`/api/people/${NOT_YET}/thread`]: [],
     [`/api/people/${AGREED}/moments`]: [],
     [`/api/people/${NOT_YET}/moments`]: [],
-    "/api/words": { keep: null, any_saved: false, endless: false },
+    "/api/words": { keep: null, undecided: false, any_saved: false, endless: false },
     "/api/words/about-me": { any: false },
     "/api/calendar": calendar,
   };

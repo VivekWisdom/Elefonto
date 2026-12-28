@@ -96,7 +96,7 @@ export function KeepMoment({ person, onKept }: Props) {
         />
       </label>
       {rough && <p className="text-lg font-semibold">{t.rough}</p>}
-      <p className={hint}>{words.question.onlyYou}</p>
+      <p className={hint}>{words.chat.onlyYou}</p>
       {/* The AI never chats with anyone under 18. */}
       {person.is_adult && <MayBringUp on={forAi} onChange={setForAi} />}
       {error && (

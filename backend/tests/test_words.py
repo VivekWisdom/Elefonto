@@ -655,7 +655,6 @@ def test_a_stop_or_an_emergency_counts_whatever_the_call_ended_with(home, finish
     ("whose", "values"),
     [
         ("person", {"is_adult": False}),
-        ("person", {"translate_calls": True, "language": "ta"}),
         ("person", {"words_refused_at": "2026-12-01T10:00:00+00:00"}),
         ("user", {"keep_words": None}),
         ("user", {"keep_words_since": "2100-01-01T00:00:00+00:00"}),  # switched on after the call
@@ -668,6 +667,33 @@ def test_who_is_never_written_down(home, finish, whose, values):
     finish()
     assert not home.told  # so the AI doesn't say that it writes it down either
     assert kept(home) == []
+
+
+def test_a_chat_is_kept_also_where_the_ai_would_translate_once_the_user_joins(home, finish):
+    home.person |= {"translate_calls": True, "language": "ta"}
+    finish()
+    assert len(kept(home)) == 1
+
+
+def test_a_new_account_keeps_nothing_before_it_was_told(home, finish):
+    """However they signed in. The app tells them once, and switches it on with that."""
+    user = home.world.user(home.user)
+    new = home.world.user(home.world.account("Tara"))
+    user |= {key: new[key] for key in ("keep_words", "keep_words_since")}
+    assert home.user.get("/api/words").json()["undecided"] is True
+    finish()
+    assert not home.told and kept(home) == []
+    home.user.put("/api/words", json={"keep": "30_days"})
+    assert home.user.get("/api/words").json()["undecided"] is False
+    finish()
+    assert len(kept(home)) == 1
+
+
+def test_who_said_no_or_was_there_before_is_never_told_again(home):
+    home.user.put("/api/words", json={"keep": None})
+    assert home.user.get("/api/words").json()["undecided"] is False
+    home.world.user(home.user).update(keep_words=None, keep_words_since=None)
+    assert home.user.get("/api/words").json()["undecided"] is False
 
 
 def test_without_the_switch_nothing_is_there(home, finish, monkeypatch):
@@ -818,6 +844,7 @@ def test_switching_off_stops_it_and_keeps_what_is_there(home):
     home.user.put("/api/words", json={"keep": None})
     assert home.user.get("/api/words").json() == {
         "keep": None,
+        "undecided": False,
         "any_saved": True,
         "endless": False,
     }
@@ -901,10 +928,7 @@ def test_another_account_gets_nothing(home):
 def test_a_visitor_has_no_such_thing(home):
     visitor = home.world.browser()
     visitor.post("/api/visit", json={})
-    me = visitor.get("/api/me").json()
-    # But signing in would switch it on, so the button says so.
-    assert (me["can_keep_words"], me["will_keep_words"]) == (False, True)
-    assert home.user.get("/api/me").json()["will_keep_words"] is False
+    assert visitor.get("/api/me").json()["can_keep_words"] is False
     for path in ("/api/words", "/api/words/file?timezone=Asia/Kolkata"):
         assert visitor.get(path).status_code == 403
     assert visitor.put("/api/words", json={"keep": "year"}).status_code == 403

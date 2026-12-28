@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import httpx
 
 from .config import VISITOR_NAMES, demo_names
-from .core import limits, samples
+from .core import kept_words, limits, samples
 from .core.companion import Memory
 from .core.month import LASTS, Choice
 from .core.openings import Style, Voice
@@ -215,6 +215,9 @@ async def keep_space(user: User, auth_user_id: UUID) -> None:
     Many people can share one connection, so someone with an account no longer counts for it."""
     values = {"auth_user_id": str(auth_user_id), "expires_at": None, "key": f"kept:{uuid4()}"}
     values["network"] = None
+    if kept_words.is_on():
+        # With no choice beside it: they haven't been told yet. See `stores/words.Setting`.
+        values["keep_words_since"] = _now()
     params = {"id": f"eq.{user.id}", "auth_user_id": "is.null", "is_owner": "is.false"}
     if not await _send("PATCH", "users", params=params, json=values):
         raise StoreError("the space was kept by someone else first")

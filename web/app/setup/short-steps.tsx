@@ -6,6 +6,7 @@ import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { KeepSpace } from "@/components/keep-space";
+import { WordsKept } from "@/components/words-kept";
 import { useMayHaveWords } from "@/components/keep-words";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -32,9 +33,9 @@ export function Kept({ me, next }: StepProps) {
           <ul className="flex list-disc flex-col gap-2 pl-6 text-xl">
             <li>{t.details}</li>
             <li>{t.notes}</li>
-            {mayHaveWords && <li>{words.kept.words}</li>}
             <li>{t.voice}</li>
           </ul>
+          <WordsKept me={me} always />
         </section>
         <section className="flex flex-col gap-2">
           <h2 className={heading}>{t.notKept}</h2>
