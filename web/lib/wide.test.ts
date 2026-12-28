@@ -36,7 +36,10 @@ test("each of these pages uses the width: none stands there as narrow as on a ph
     assert.match(code, page === "today-screen" ? /<Hello/ : /<h1 className=\{`?(\$\{)?title/, page);
   }
   const form = readFileSync(path.join(web, "app/(app)/calendar/reminder-form.tsx"), "utf8");
-  assert.match(form, /wideForm/);
+  assert.match(form, /page \? wideForm : ""/);
+  // In the elephant's narrow box the same form would be cut off.
+  const box = readFileSync(path.join(web, "app/(app)/tell-screen.tsx"), "utf8");
+  assert.doesNotMatch(box, /<ReminderForm\s+page/);
 });
 
 test("in the calendar the days stand first, then their people and the suggestions", () => {
@@ -44,6 +47,14 @@ test("in the calendar the days stand first, then their people and the suggestion
   const [month, over, people, suggested] = ["<Days", "<OverMonth", "{onDay(shown)}", "<Suggested"].map((part) => code.indexOf(part));
   assert.ok(month > 0 && month < over && over < people && people < suggested);
   // A pressed day lies over the month only where there is room for it.
-  assert.match(code, /onPress=\{month \? /);
+  assert.match(code, /if \(!month\) return;\n\s+if \(canLieOver\(\)\) setOver/);
   assert.match(code, /month = wide && whole;\n  const shown = month \? today : day;/);
+});
+
+test("nothing may lie above an incoming call or 112", () => {
+  for (const file of ["incoming-call", "late-help"]) {
+    const code = readFileSync(path.join(web, `components/${file}.tsx`), "utf8");
+    assert.match(code, /ON_TOP\}|ON_TOP\)\}/, file);
+    assert.match(code, /closeOver\(\)/, file);
+  }
 });

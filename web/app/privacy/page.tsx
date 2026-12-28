@@ -150,7 +150,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If the elephant stays open and listens again",
-    "This is about the button for him in the menu. From your press on it until you close him, or nobody has spoken for about eight seconds, your microphone may be on, also while he speaks, and the screen says so. Your browser notices when somebody speaks, and only then does that sentence go to Sarvam, as described above. So it could also be somebody else in the room. If you then say “No, make it seven” or “Undo that”, he changes or takes back the reminder he has just saved at once, and you can undo a change. Any other reminder is changed or removed only when you press.",
+    "This is about his round button at the bottom of the screen. From your press on it until you close him, or nobody has spoken for about eight seconds, your microphone may be on, also while he speaks, and the screen says so. Your browser notices when somebody speaks, and only then does that sentence go to Sarvam, as described above. So it could also be somebody else in the room. If you then say “No, make it seven” or “Undo that”, he changes or takes back the reminder he has just saved at once, and you can undo a change. Any other reminder is changed or removed only when you press.",
   ],
 ];
 

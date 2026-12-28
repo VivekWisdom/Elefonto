@@ -34,7 +34,7 @@ type Props = {
   whole: boolean;
   onWhole: (whole: boolean) => void;
   /** A day was pressed, not only passed by while swiping. */
-  onPress?: (cell: HTMLElement) => void;
+  onPress?: (cell: HTMLElement, day: string) => void;
 };
 
 const ROW = 3.25; // the height of a week in the month, in rem
@@ -65,9 +65,9 @@ export function Days({ day, today, marks, onDay, whole, onWhole, onPress }: Prop
     isToday: date === today,
     onChoose: (cell: HTMLElement) => {
       onDay(date);
-      onPress?.(cell);
+      onPress?.(cell, date);
     },
-    named: wide, // the week has no place for them, and needs none
+    named: wide && whole, // a week has them right below it
   });
 
   const month = (

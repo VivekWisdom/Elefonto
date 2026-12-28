@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { htmlLang } from "@/lib/languages";
 import { keepHelp, useHelp } from "@/lib/late";
+import { closeOver, ON_TOP } from "@/lib/over-page";
 import { danger, quiet, secondary } from "@/lib/ui";
 import { wordsIn } from "@/lib/words";
 import { en } from "@/lib/words/en";
@@ -16,10 +18,14 @@ export function LateHelp() {
   const language = useChosenLanguage(); // outside `Screens`, whose words would be English here
   const words = wordsIn(language);
   const t = (words ?? en).tell;
+  useEffect(() => {
+    if (help) closeOver();
+  }, [help]);
   return (
     <div
       role="alert"
       data-urgent={help ? "" : undefined}
+      {...(help && ON_TOP)}
       lang={words ? htmlLang(language) : "en"}
       className="sticky top-0 z-40 border-b-4 border-danger bg-white shadow-lg empty:hidden"
     >

@@ -191,7 +191,10 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
         <button
           type="button"
           disabled={busy}
-          onClick={() => setNaming(false)}
+          onClick={() => {
+            setNaming(false);
+            setAdults(false); // it was said about these people
+          }}
           className={`${back} self-start`}
         >
           <Chevron back />
@@ -209,6 +212,7 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
                 type="text"
                 required
                 maxLength={40}
+                readOnly={busy} // what is being saved is what stands here
                 value={row.called ?? row.name}
                 onChange={(event) => call(row, event.target.value)}
                 autoComplete="off"
@@ -227,6 +231,7 @@ export function FromContacts({ onAdded, onDone, onOpen, aboveTabs }: Props) {
             <input
               type="checkbox"
               checked={adults}
+              disabled={busy}
               onChange={(event) => setAdults(event.target.checked)}
               className="size-7 shrink-0 accent-accent"
             />

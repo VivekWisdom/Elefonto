@@ -15,6 +15,7 @@ import { useWide } from "@/components/wide";
 import { api, useLoad } from "@/lib/api";
 import { DID } from "@/lib/at-once";
 import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
+import { canLieOver } from "@/lib/over-page";
 import type { Person } from "@/lib/people";
 import { dateIn, ownZone } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
@@ -43,7 +44,7 @@ export function CalendarScreen({ openOn, added }: Props) {
   const { data: people, failed: noPeople, reload: again } = useLoad<Person[]>("/api/people");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [chosen, setDay] = useState(openOn);
-  /** A day that an address or a saved reminder opened, and nobody pressed. */
+  /** A day to show below the month: an address or a saved reminder opened it. */
   const [asked, setAsked] = useState(openOn);
   const [whole, setWhole] = useState(false);
   /** Where the pressed day lies over the month, on a wide screen. */
@@ -54,6 +55,11 @@ export function CalendarScreen({ openOn, added }: Props) {
     window.addEventListener(DID, reload);
     return () => window.removeEventListener(DID, reload);
   }, [reload]);
+  useEffect(() => {
+    const close = () => setOver(null); // its day has moved
+    window.addEventListener("resize", close);
+    return () => window.removeEventListener("resize", close);
+  }, []);
 
   if (!data || !people) {
     const error = failed ?? noPeople;
@@ -86,6 +92,7 @@ export function CalendarScreen({ openOn, added }: Props) {
   if (draft) {
     return (
       <ReminderForm
+        page
         draft={draft}
         people={people.filter((person) => !person.stopped)}
         onDone={close}
@@ -123,15 +130,15 @@ export function CalendarScreen({ openOn, added }: Props) {
   const shown = month ? today : day;
   const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, shown));
 
-  /** Everything on one day, under its name. `shut` closes it where it lies over the month. */
-  function onDay(date: string, shut?: () => void) {
+  /** Everything on one day, under its name. `lies` over the month, or stands below it. */
+  function onDay(date: string, lies = false) {
     const [entries, before, calls] = [planned(date), talks(date), theirs(date)];
     return (
       <section className="flex flex-col gap-3">
         <header className="flex items-center justify-between gap-4">
           <h2 className={heading}>{dayHeading(date, words)}</h2>
-          {shut ? (
-            <Close onPress={shut} />
+          {lies ? (
+            <Close />
           ) : (
             date !== today && (
               <button
@@ -155,7 +162,7 @@ export function CalendarScreen({ openOn, added }: Props) {
                 entry={entry}
                 isToday={date === today}
                 onChange={(changed) => {
-                  shut?.();
+                  setOver(null);
                   setDraft(changed);
                 }}
                 onDone={refresh}
@@ -194,13 +201,18 @@ export function CalendarScreen({ openOn, added }: Props) {
             onDay={(date) => {
               setDay(date);
               setAsked(null);
+              setOver(null); // also when another month was opened
             }}
             whole={whole}
             onWhole={(open) => {
               setWhole(open);
               setOver(null);
             }}
-            onPress={month ? (cell) => setOver(beside(cell)) : undefined}
+            onPress={(cell, date) => {
+              if (!month) return;
+              if (canLieOver()) setOver(beside(cell));
+              else setAsked(date);
+            }}
           />
         </Column>
         {/* A week has its people right below it. Below a whole month they would be out of sight on a
@@ -213,7 +225,7 @@ export function CalendarScreen({ openOn, added }: Props) {
             // By then another day may have been pressed, which stays.
             onClose={() => setOver((now) => (now === over ? null : now))}
           >
-            {onDay(day, () => setOver(null))}
+            {onDay(day, true)}
           </OverMonth>
         )}
         {month && asked && asked !== today && onDay(asked)}

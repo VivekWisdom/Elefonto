@@ -12,10 +12,17 @@ import { chip, field, hint, label, primary, quiet, title } from "@/lib/ui";
 const LAST_DAY = 366; // as in core/reminders.py
 const OFTEN: (Repeat | null)[] = [null, "daily", "weekly"];
 
-type Props = { draft: Draft; people: Person[]; onDone: (day?: string) => void; onCancel: () => void };
+type Props = {
+  draft: Draft;
+  people: Person[];
+  /** It has the page to itself, and isn't in the elephant's narrow box. */
+  page?: boolean;
+  onDone: (day?: string) => void;
+  onCancel: () => void;
+};
 
 /** Everything is checked here by the user. Speech only fills it in. */
-export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
+export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   const words = useWords();
   const t = words.calendar;
   const [who, setWho] = useState(draft.person_id);
@@ -58,7 +65,7 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
 
   const missing = draft.said !== undefined || tried;
   return (
-    <form onSubmit={save} noValidate className={`flex flex-col gap-6 ${wideForm}`}>
+    <form onSubmit={save} noValidate className={`flex flex-col gap-6 ${page ? wideForm : ""}`}>
       <h1 className={`${title} ${above}`}>{t.remind}</h1>
       {draft.said !== undefined && (
         <div className={`flex flex-col gap-2 ${above}`}>
@@ -136,8 +143,13 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
           {error}
         </p>
       )}
-      <div className={`flex flex-col gap-3 ${above}`}>
-        <button type="submit" disabled={busy} className={primary}>
+      {/* In his box, which is low on a phone, the button to save stays in sight. */}
+      <div className={page ? `flex flex-col gap-3 ${above}` : "contents"}>
+        <button
+          type="submit"
+          disabled={busy}
+          className={`${primary} ${page ? "" : "sticky bottom-0 shrink-0"}`}
+        >
           {words.save}
         </button>
         <p className={hint}>{t.never}</p>

@@ -60,7 +60,7 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
           />
         </Column>
         <div className={`${folds} wide:col-start-1 wide:row-span-2 wide:row-start-3`}>
-          <Accounts canSearch={data.ready} onChange={reload} />
+          <Accounts shut={counts} canSearch={data.ready} onChange={reload} />
           <Opens title={t.costs}>
             <AllCosts />
           </Opens>

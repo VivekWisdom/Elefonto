@@ -59,13 +59,14 @@ export function OverMonth({
   );
 }
 
-export function Close({ onPress }: { onPress: () => void }) {
+export function Close() {
   const words = useWords();
   return (
     <button
       type="button"
       aria-label={words.tell.close}
-      onClick={onPress}
+      // As Escape does it, so that the keyboard goes back to the day.
+      onClick={(event) => event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}
       className="flex size-12 shrink-0 items-center justify-center rounded-full focus-visible:outline-4 focus-visible:outline-foreground"
     >
       <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-none stroke-current stroke-3">
