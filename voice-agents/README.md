@@ -68,6 +68,8 @@ In `.env` and on Vercel, never here: `LINE_USER_ID` (whose line it is), `LINE_HO
 
 **If the account in `LINE_USER_ID` is deleted with "Delete everything" and made again, it has a new ID, so link the line again:** put the new ID into `LINE_USER_ID` on Vercel and deploy, then add your people and their numbers again. The ID is in Supabase, in the Table Editor: table `users`, the row with your email, column `id`. Until then callers hear the agent's own greeting, and nobody gets their message or an alert. `/numbers` then counts "The phone line, whose account is gone", and the owner of the app is told if they have notifications on.
 
+**The new account isn't the app's admin by itself either.** Without that it has no page `/numbers`, isn't told when something breaks, has the daily limits of everyone else, and can't use the shared number or let the AI ring a phone unless an admin names it. The line itself works without it. To make it the admin, set `is_owner` to `true` in the same row of `users`. Do that only for your own account.
+
 These two are off unless they are `1`:
 
 | Setting | What it does |

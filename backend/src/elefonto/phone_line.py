@@ -53,11 +53,18 @@ class Settings:
     via: Via = Via.FIRST
 
 
+def _secret(name: str) -> str:
+    """Whoever copies one easily takes a space or a line break along, which no request has."""
+    return (os.environ.get(name) or "").strip()
+
+
 def settings() -> Settings | None:
     """The first number: the owner's own. Nothing works without it, because it brings the key that
     turns numbers into keys, and there must be only one."""
-    names = ("LINE_USER_ID", "LINE_HOOK_SECRET", "LINE_WEBHOOK_SECRET", "PHONE_KEY_SECRET")
-    user, *secrets = (os.environ.get(name) or "" for name in names)
+    # The key for numbers stays exactly as it is set, also with a space. Any change to it would forget
+    # every number that was saved.
+    user, key = (os.environ.get(name) or "" for name in ("LINE_USER_ID", "PHONE_KEY_SECRET"))
+    secrets = _secret("LINE_HOOK_SECRET"), _secret("LINE_WEBHOOK_SECRET"), key
     if not user.isdecimal() or any(len(secret) < SECRET_LENGTH for secret in secrets):
         return None
     switches = ("LINE_CLOSES", "LINE_SHARED", "LINE_ALERTS", "LINE_JOINS")
@@ -86,11 +93,11 @@ def every_line() -> tuple[Settings, ...]:
 def _beside(first: Settings) -> Settings | None:
     """The second number. Off unless all of it is set, and nothing it has is the first one's: a
     request shows only its secret, so with the same one nobody could tell which number it is about."""
-    names = ("HOOK_SECRET", "WEBHOOK_SECRET", "NUMBER")
-    hook, webhook, number = (os.environ.get(f"SHARED_LINE_{name}") or "" for name in names)
+    hook, webhook = _secret("SHARED_LINE_HOOK_SECRET"), _secret("SHARED_LINE_WEBHOOK_SECRET")
+    number = (os.environ.get("SHARED_LINE_NUMBER") or "").strip()
     if os.environ.get("SHARED_LINE_ON") != "1" or first.shared or not number:
         return None
-    theirs = {first.hook_secret, first.webhook_secret, first.phone_secret}
+    theirs = {first.hook_secret, first.webhook_secret, first.phone_secret.strip()}
     if min(len(hook), len(webhook)) < SECRET_LENGTH or theirs & {hook, webhook}:
         return None
     return Settings(
@@ -299,11 +306,9 @@ def alert_id(call_id: UUID, user: store.User, line: Settings) -> UUID:
     return incoming.marked(each, line.via)
 
 
-async def alert_whoever(call_id: UUID, phone: str, line: Settings) -> None:
+async def alert_each(call_id: UUID, ending: str, found: Sequence[Reached], line: Settings) -> None:
     """During a call to the shared number. Everyone it may be for is told: a false alarm costs less
     than a miss."""
-    ending = incoming.ending(phone)
-    found = await on_lists(phone, line)
     await asyncio.gather(
         *(alert(alert_id(call_id, e.user, line), e.user, e.person, ending) for e in found)
     )

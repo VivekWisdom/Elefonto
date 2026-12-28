@@ -103,8 +103,12 @@ Do these in order. Until step 7 nothing changes for anyone.
 7. **Switch it on:** add `SHARED_LINE_ON` with the value `1`, and deploy. New settings count only after that.
 8. **Look.** In the app, open Settings. Under "The number that the AI answers" you now see your own number, and the switch "My people can ring the AI's number". Switch it on, and the second number appears. If nothing has changed, a setting is missing, a secret is shorter than 24 characters, or it is one of the first number's.
 9. **Give the number to the agent** at Sarvam. Ring it from a phone that is saved on a person's page: the greeting has to say your first name. Ring it from a phone that nobody saved: it has to say that no message can be taken.
-10. **The alert,** if you want it: `SHARED_LINE_ALERTS` with the value `1`, and deploy again.
-11. **Name the accounts** on `/numbers`. Each of them switches the number on in their own Settings.
+10. **Three tests,** before anyone else gets the number. Our server knows the secrets since step 7.
+    - **Test `alert_someone`:** in Sarvam's console, open the tool on the new agent and press **Test**. It should answer `{"ok": true}`. "Not allowed" means that the tool has the wrong secret. The test alerts nobody, unless the phone number in it is one that you saved.
+    - **A made-up emergency:** ring from a saved phone and say, for example, that you fell. The AI has to say to hang up and call 112 before anything else, and you get the alert while the call is still on. **Don't ring 112 for the test.**
+    - **A message:** ring from the same phone and leave one. After the call it is on that person's page. If the alert came but the message doesn't, the webhook from step 4 is wrong.
+11. **The alert at the start,** if you want it: `SHARED_LINE_ALERTS` with the value `1`, and deploy again.
+12. **Name the accounts** on `/numbers`. Each of them switches the number on in their own Settings.
 
 **To switch it off,** take the number away from its agent at Sarvam first, or callers hear a greeting and nobody gets their message. Then take `SHARED_LINE_ON` out and deploy. Your own number goes on as before.
 

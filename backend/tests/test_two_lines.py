@@ -654,3 +654,115 @@ def test_only_someone_with_a_line_is_warned_before_deleting(both):
 def test_every_setting_of_the_second_line_is_explained(name):
     assert f"\n{name}=\n" in (ROOT / ".env.example").read_text(encoding="utf-8")
     assert f"`{name}" in (ROOT / "voice-agents/shared-line.md").read_text(encoding="utf-8")
+
+
+# --- a call for help is never answered "ok" when nobody can be alerted
+
+
+def test_when_it_cannot_be_looked_up_whom_to_alert_the_agent_hears_of_it(both, monkeypatch):
+    """Then it says 112 again, as when we don't answer at all."""
+
+    async def fails(*_):
+        raise store.StoreError("no")
+
+    monkeypatch.setattr(lines, "on_lists", fails)
+    assert need_help(both.sarvam, HOOK_2).status_code == 503
+    assert not both.told
+
+
+def test_it_is_looked_up_once_and_everyone_is_alerted_after_the_answer(both, monkeypatch):
+    both.user(both.other)["line_on"] = True
+    added = []
+    monkeypatch.setattr(module.BackgroundTasks, "add_task", lambda _, *task: added.append(task))
+    both.db.log.clear()
+    assert need_help(both.sarvam, HOOK_2).status_code == 200
+    assert both.db.log == [("GET", "people")] and not both.told
+    ((task, _, ending, found, _),) = added
+    assert task is phone_line.alert_each and ending == NUMBER[-4:]
+    assert [each.user.name for each in found] == ["Meera", "Tara"]
+
+
+@pytest.mark.parametrize("line", BOTH)
+def test_an_unknown_ring_does_not_swallow_the_alert(rung, line):
+    """Such as an empty variable that the agent sends by its name."""
+    for at, ring in enumerate(("{{ring}}", "none", f"{rung.ring_id}.{'0' * 64}")):
+        rung.told.clear()
+        answer = need_help(rung.sarvam, line[0], interaction=f"call-{at}", ring=ring)
+        assert answer.json() == {"ok": True}
+        assert [(name, sent["name"]) for name, sent, _ in rung.told] == [("Meera", "Kamla")]
+
+
+def test_if_nobody_is_behind_a_ring_the_agent_hears_of_it(rung, caplog):
+    gone = ringing_out.ticket_for(uuid4(), phone_line.settings())  # ours, but deleted since
+    answers = [
+        need_help(rung.sarvam, line[0], phone=phone, ring=ring).status_code
+        for line, phone, ring in (
+            (FIRST, NUMBER, gone),
+            (SHARED, NUMBER, gone),
+            (SHARED, None, "{{ring}}"),
+        )
+    ]
+    assert answers == [404] * 3 and not rung.told
+    assert "nobody could be alerted" in caplog.text and NUMBER not in caplog.text
+
+
+def test_a_stranger_who_heard_that_no_message_is_taken_still_alerts_nobody(both):
+    assert need_help(both.sarvam, HOOK_2, phone=OTHER).json() == {"ok": True}
+    assert not both.told
+
+
+# --- secrets that were copied with a space or a line break
+
+SECRETS = {
+    "LINE_HOOK_SECRET": HOOK,
+    "LINE_WEBHOOK_SECRET": SIGNING,
+    "SHARED_LINE_HOOK_SECRET": HOOK_2,
+    "SHARED_LINE_WEBHOOK_SECRET": SIGNING_2,
+}
+
+
+@pytest.mark.parametrize("around", [" {}", "{}\n", "\t{} \r\n"])
+def test_spaces_around_a_secret_change_nothing(both, monkeypatch, around):
+    before = phone_line.every_line()
+    for name, value in SECRETS.items():
+        monkeypatch.setenv(name, around.format(value))
+    assert phone_line.every_line() == before
+    for line in BOTH:
+        ring(both, line)
+        hang_up(both, line)
+    assert len(both.taken) == 2
+
+
+@pytest.mark.parametrize("name", SECRETS)
+def test_spaces_do_not_make_a_short_secret_long(both, monkeypatch, name):
+    monkeypatch.setenv(name, "short" + " " * 30)
+    assert len(phone_line.every_line()) == (1 if name.startswith("SHARED") else 0)
+
+
+@pytest.mark.parametrize("name", ["SHARED_LINE_HOOK_SECRET", "SHARED_LINE_WEBHOOK_SECRET"])
+@pytest.mark.parametrize("first", ["LINE_HOOK_SECRET", "LINE_WEBHOOK_SECRET", "PHONE_KEY_SECRET"])
+@pytest.mark.parametrize("spaced", [True, False])
+def test_an_equal_secret_with_a_space_is_still_equal(both, monkeypatch, name, first, spaced):
+    monkeypatch.setenv(first, "s" * 32 + ("" if spaced else "\n"))
+    monkeypatch.setenv(name, "s" * 32 + (" " if spaced else ""))
+    assert phone_line.every_line() == (phone_line.settings(),)
+
+
+def test_the_key_for_numbers_is_never_changed(both, monkeypatch):
+    """Every saved number was hashed with it as it is, also with a space that nobody noticed."""
+    key = "p" * 32 + "\n"
+    monkeypatch.setenv("PHONE_KEY_SECRET", key)
+    assert [line.phone_secret for line in phone_line.every_line()] == [key, key]
+
+
+def test_a_number_of_only_spaces_is_none(both, monkeypatch):
+    monkeypatch.setenv("SHARED_LINE_NUMBER", " ")
+    assert len(phone_line.every_line()) == 1
+
+
+def test_the_steps_have_the_tests_before_anyone_gets_the_number():
+    text = (ROOT / "voice-agents/shared-line.md").read_text(encoding="utf-8")
+    steps = ("`SHARED_LINE_ON` with", "Test `alert_someone`", "A made-up emergency", "A message:")
+    places = [text.index(step) for step in (*steps, "**Name the accounts**")]
+    assert places == sorted(places)
+    assert "`is_owner`" in (ROOT / "voice-agents/README.md").read_text(encoding="utf-8")
