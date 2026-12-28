@@ -214,7 +214,7 @@ test("the microphone never records him: every recording hushes him first", () =>
 });
 
 test("he stops when the screen goes, and when a call rings", () => {
-  assert.match(screen, /return \(\) => \{ here = false; setAside\(null\); hush\(\); \};/);
+  assert.match(screen, /return \(\) => \{ here = false; setAside\([^;]*\); [^;]*hush\(\); \};/);
   assert.match(read("app/(app)/tell-done.tsx"), /void say\([^)]*\); return hush;/);
   assert.match(read("components/incoming-call.tsx"), /whileRinging\(rings\)/);
   // Someone who may need help takes the place of the whole screen.
@@ -251,9 +251,8 @@ test("a yes opens the page that the press opens, and danger comes first", () => 
     assert.ok(after.includes(text), text);
     return after.indexOf(text);
   };
-  const yes = at('if (found?.answer === "yes") return router.push(callPath(card.person));');
+  const yes = at('if (found.checked && found.answer === "yes") return router.push(callPath(card.person));');
   assert.ok(at('answer === "danger") return setCard({ outcome: "danger", checked: true })') < yes);
-  assert.ok(at("!found.checked) return setCard({ ...card, checked: false })") < yes);
   assert.ok(at(".catch(() => null)") < yes);
   assert.equal([...after.matchAll(/router\.push/g)].length, 1);
   // He listens only if his question was heard to its end.
@@ -271,9 +270,9 @@ test("silence never leaves the browser, and words are sent after a pause", () =>
   assert.equal(goOn([...quiet(5), ...words(4), ...quiet(9)]), "send");
   assert.equal(goOn([...words(3), ...quiet(9)]), "on"); // the server wants a full second
   assert.equal(goOn([...quiet(5), ...words(45)]), "send");
-  // A browser that doesn't say how loud it is: the server finds out whether anyone spoke.
-  assert.equal(goOn(Array(49).fill(null)), "on");
-  assert.equal(goOn(Array(50).fill(null)), "send");
+  // A browser that no longer says how loud it is could send a silence.
+  assert.equal(goOn([null]), "drop");
+  assert.equal(goOn([...quiet(5), ...words(4), null]), "drop");
 });
 
 // --- without a press
@@ -322,8 +321,10 @@ test("it is said only once it is saved, and undo undoes", async () => {
 });
 
 test("not today is taken back where it was saved", async () => {
-  answers = ({ path }) =>
-    path === "/api/tell/line" ? new Response("{}", { status: 502 }) : new Response(null, { status: 204 });
+  answers = ({ path, method }) => {
+    if (path === "/api/tell/line") return new Response("{}", { status: 502 });
+    return method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ already: false });
+  };
   const done = await doIt(whatToDo(card({ task: "not_today", at_once: true }), ravi)!);
   assert.deepEqual(done.spoken, { line: "put_aside", person_id: 4 });
   assert.equal(done.text, null); // then the app's own words stand there
@@ -347,9 +348,23 @@ test("while it is off nothing speaks, saves by itself or mentions it", () => {
   assert.match(screen, /onStart=\{speaks \? unlock : undefined\}/);
   assert.match(read("app/(app)/settings/settings-screen.tsx"), /\{me\.tell_speaks && <SpokenAnswers \/>\}/);
   assert.match(read("app/guide/guide-screen.tsx"), /me\?\.tell_speaks \? <>\{t\.remindSpoken\}<\/> : <>\{t\.remindText\}<\/>/);
-  assert.match(read("app/privacy/spoken.tsx"), /if \(!me\?\.tell_speaks\) return null;/);
-  assert.doesNotMatch(read("app/privacy/page.tsx"), /aloud, your microphone/);
   assert.match(read("lib/made-up-people.ts"), /tell_speaks: false/); // the tour is silent
+});
+
+test("the privacy page asks the server nothing, and is true with the switch on or off", () => {
+  const page = read("app/privacy/page.tsx");
+  assert.match(page, /"If the elephant answers you aloud", "Then Sarvam speaks his answers/);
+  assert.match(page, /your browser can’t tell, nothing is sent/);
+  const parts = [...page.matchAll(/from "\.\/(\w+)"/g)].map((found) => found[1]);
+  assert.deepEqual(parts, ["promises"]);
+  for (const source of [page, read("app/privacy/promises.tsx")]) {
+    assert.doesNotMatch(source, /use client|useLoad|useMe|fetch\(|@\/lib\/api/);
+  }
+});
+
+test("in Telugu he speaks of himself as elsewhere", () => {
+  const { "tell.aloudAbout": about } = JSON.parse(read("lib/words/more/te.json"));
+  assert.match(about, /వినిపించం\.$/);
 });
 
 test("a long name breaks, and an old note goes with the next button", () => {

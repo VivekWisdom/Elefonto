@@ -5,7 +5,6 @@ import { Footer } from "@/components/footer";
 import { en } from "@/lib/words/en";
 import app from "../../../app.config.json";
 import { Promises } from "./promises";
-import { SpokenAnswers } from "./spoken";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -120,6 +119,10 @@ const KEPT: [string, string][] = [
   [
     "Notes in your browser about the tour",
     "That Today has offered to show you around, and the stop where you left the tour. They never leave your browser. They stay until you clear its data for this site; the stop goes when you finish the tour.",
+  ],
+  [
+    "If the elephant answers you aloud",
+    "Then Sarvam speaks his answers, so it gets the line with the name, day and time in it. The sound of a line with a name is never saved here. If you ask for a reminder and all of it is clear, or say “Not today”, it’s saved at once, and you can undo it. After he asks “Call Mammi now?” aloud, your microphone may be on for up to five seconds. If you speak, that recording goes to Sarvam, which writes it down and checks the words for danger. We keep neither. If nobody speaks, or your browser can’t tell, nothing is sent. If you switch his voice off in Settings, only your browser keeps a note of that.",
   ],
 ];
 
@@ -265,7 +268,6 @@ export default function PrivacyPage() {
               <dd className="text-muted">{text}</dd>
             </div>
           ))}
-          <SpokenAnswers />
         </dl>
       </Section>
 

@@ -19,11 +19,17 @@ const instead: Record<string, string> = {
     export const Fragment = (props) => props.children;
     export const createContext = () => null;
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
-    export { missing as useContext, missing as useSyncExternalStore, missing as useMemo };`),
+    export const useSyncExternalStore = (watch, get) => {
+      const [, changed] = at().useState(0);
+      at().useEffect(() => watch(() => changed((now) => now + 1)), [watch]);
+      return get();
+    };
+    export { missing as useContext, missing as useMemo };`),
   "next/navigation": fake("export const useRouter = () => globalThis.testHooks.router;"),
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
+    export const useMe = () => globalThis.testHooks.me;
     export const Small = () => null;`),
   // Only for someone without a space, and it brings half the app with it.
   "./welcome": fake("export const Welcome = () => null;"),
@@ -52,6 +58,10 @@ registerHooks({
     return next(name, context);
   },
   load(url, context, next) {
+    if (/\/app\.config\.json$/.test(url)) {
+      const source = `export default ${readFileSync(new URL(url), "utf8")}`; // Next needs no attribute
+      return { format: "module", source, shortCircuit: true };
+    }
     if (!ours(url) || !/\.tsx?$/.test(url)) return next(url, context);
     const compilerOptions = {
       jsx: ts.JsxEmit.ReactJSX,
@@ -68,7 +78,7 @@ type Props = Record<string, unknown> & { children?: unknown };
 type Element = { type: unknown; props: Props; key?: string | null };
 export type Shown = { tag: string; props: Props; text: string };
 
-export async function screen(component: unknown, props: Props, words: unknown) {
+export async function screen(component: unknown, props: Props, words: unknown, me: unknown = null) {
   const state = new Map<string, unknown>();
   const effects = new Map<string, { on: unknown[]; run: Effect; end?: Effect }>();
   const went: string[] = [];
@@ -83,6 +93,7 @@ export async function screen(component: unknown, props: Props, words: unknown) {
 
   const hooks = {
     words,
+    me,
     router: {
       push: (path: string) => went.push(path),
       replace: (path: string) => went.push(path),
@@ -175,6 +186,13 @@ export async function screen(component: unknown, props: Props, words: unknown) {
       for (const key of effects.keys()) start(key);
       await settle();
     },
+    /** They went to another page, and this one is gone. */
+    leave() {
+      for (const effect of effects.values()) effect.end?.();
+      effects.clear();
+    },
+    /** What has come in since. */
+    settle,
     all: (tag: string) => shown.filter((one) => one.tag === tag),
     async submit() {
       const form = shown.find((one) => one.tag === "form");

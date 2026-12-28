@@ -14,11 +14,13 @@ import { Answers } from "@/components/voice-message";
 import { useWords } from "@/components/screens";
 import { TourOffer } from "@/components/tour-offer";
 import { api, useLoad } from "@/lib/api";
+import { keepLate } from "@/lib/at-once";
 import { type Entry, whenText } from "@/lib/calendar";
 import { langOf } from "@/lib/languages";
 import type { Person } from "@/lib/people";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
+import { LateDone } from "./tell-done";
 import { TellScreen } from "./tell-screen";
 
 type Suggestion = {
@@ -99,16 +101,19 @@ export function TodayScreen() {
           setCalling(false);
           reload();
         }}
-        onLate={(saved) => {
-          setNoted(saved);
-          reload();
-        }}
       />
     );
   }
   const hello = (
     <>
-      <Hello onTell={() => setTelling("now")} again={telling !== "no"} />
+      <Hello
+        onTell={() => {
+          keepLate(null);
+          setTelling("now");
+        }}
+        again={telling !== "no"}
+      />
+      <LateDone onChange={reload} />
       {noted && (
         <p role="status" className="text-xl wrap-anywhere">
           {noted}
@@ -169,6 +174,7 @@ export function TodayScreen() {
     setError(false);
     setTelling("no");
     setNoted(undefined); // it was about something else
+    keepLate(null);
     try {
       await api(`/api/people/${person.id}/${action}`, { method: "POST" });
       setCalling(false);

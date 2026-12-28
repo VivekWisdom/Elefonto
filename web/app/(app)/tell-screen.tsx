@@ -10,7 +10,7 @@ import { type Recap, RecapBody } from "@/components/recap-body";
 import { Record } from "@/components/record";
 import { useMe, useWords } from "@/components/screens";
 import { ApiError, api, useLoad } from "@/lib/api";
-import { type Done, doIt, whatToDo } from "@/lib/at-once";
+import { type Done, doIt, keepLate, whatToDo } from "@/lib/at-once";
 import { EMPTY } from "@/lib/calendar";
 import { hush, say, unlock } from "@/lib/elephant-voice";
 import { goOnHere } from "@/lib/focus";
@@ -33,17 +33,16 @@ import { dayAndMonth, ownZone } from "@/lib/times";
 import { back, danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { ReminderForm } from "./calendar/reminder-form";
-import { DoneScreen, inOurWords, Say } from "./tell-done";
+import { DoneScreen, Say } from "./tell-done";
 
 const SECONDS = 20; // one sentence. The server takes 30
 
+type Suggested = { person: Person; why: string };
 type Props = {
   /** Who to call today, and why. */
-  suggestion: { person: Person; why: string } | null;
+  suggestion: Suggested | null;
   /** Back to Today. `noted` says what was saved, and about whom. */
   onClose: (noted?: string) => void;
-  /** Something was done without a press, and they left before it could be shown here. */
-  onLate: (noted: string) => void;
 };
 
 /**
@@ -56,7 +55,7 @@ type Props = {
  * with Undo, and "Call Mammi now?" can be answered with a spoken yes, which opens the page that the
  * press opens. He only speaks about what is on the screen already.
  */
-export function TellScreen({ suggestion, onClose, onLate }: Props) {
+export function TellScreen({ suggestion, onClose }: Props) {
   const words = useWords();
   const t = words.tell;
   const router = useRouter();
@@ -64,16 +63,14 @@ export function TellScreen({ suggestion, onClose, onLate }: Props) {
   const [turn, setTurn] = useState(0); // each answer is read aloud, also the same one twice
   const [unsure, setUnsure] = useState(false); // nobody listened, so danger may have been missed
   const here = useRef(true);
-  const canWait = suggestion && !suggestion.person.is_practice;
+  // Whom "not today" is about: the page asks for Today again every half minute, and by then it may
+  // suggest someone the user hasn't seen.
+  const [seen, setSeen] = useState<Suggested | null>(suggestion);
+  const canWait = seen && !seen.person.is_practice;
   const speaks = useMe()?.tell_speaks ?? false;
   const [done, setDone] = useState<Done | null>(null); // without a press
   const [failed, setFailed] = useState(false); // that
-  const [aside, setAside] = useState<"listening" | "noYes" | null>(null);
-  const today = suggestion && asSomeone(suggestion.person);
-  const latest = useRef(today); // the page asks for Today again every half minute
-  useEffect(() => {
-    latest.current = today;
-  });
+  const [aside, setAside] = useState<"listening" | "checking" | "noYes" | null>(null);
 
   useEffect(() => {
     here.current = true;
@@ -87,31 +84,34 @@ export function TellScreen({ suggestion, onClose, onLate }: Props) {
     if (!speaks || !card) return;
     let here = true;
     async function answer(card: Card) {
-      const line = failed ? ({ line: "didnt_save" } as const) : lineFor(card, latest.current);
+      const line = failed ? ({ line: "didnt_save" } as const) : lineFor(card, seen && asSomeone(seen.person));
       const heard = line !== null && (await say(line));
       // Without the question, a yes would answer nothing.
       if (!here || !heard || failed || !mayListen(card) || !card.person) return;
-      const found = await hearYes(card.person.id, () => setAside("listening")).catch(() => null);
+      // It fails only before anything was heard, as when the microphone is refused.
+      const found = await hearYes(card.person.id, (step) => here && setAside(step)).catch(() => null);
       if (!here) return;
       setAside(null);
-      if (found?.answer === "danger") return setCard({ outcome: "danger", checked: true });
-      // Then 112 is shown, and said. A new card, so nothing listens again.
-      if (found && !found.checked) return setCard({ ...card, checked: false });
-      if (found?.answer === "yes") return router.push(callPath(card.person));
-      if (found?.answer !== "unclear") return;
+      if (!found) return;
+      if (found.answer === "danger") return setCard({ outcome: "danger", checked: true });
+      if (found.checked && found.answer === "yes") return router.push(callPath(card.person));
       setAside("noYes");
+      // Then 112 is shown, and said. A new card, so nothing listens again.
+      if (!found.checked) return setCard({ ...card, checked: false });
       void say({ line: "no_yes" });
     }
     void answer(card);
     return () => {
       here = false;
-      setAside(null);
+      setAside((now) => (now === "noYes" ? now : null)); // that stays, also beside 112
       hush();
     };
-  }, [speaks, card, failed, router]);
+  }, [speaks, card, seen, failed, router]);
 
   function show(found: Card) {
     setTurn((now) => now + 1);
+    setAside(null);
+    if (found.outcome === "card" && found.task === "suggest") setSeen(suggestion); // it is shown now
     // If danger couldn't be ruled out, the page doesn't open by itself: 112 has to be seen first.
     if (found.outcome === "card" && found.task === "open" && found.page && found.checked) {
       if (found.page === "today") onClose();
@@ -120,7 +120,7 @@ export function TellScreen({ suggestion, onClose, onLate }: Props) {
     }
     // "Not today" is about the suggestion. The practice person can't be put aside, so there is
     // nothing to change, and Today shows what there is.
-    const suggested = !found.person || found.person.id === suggestion?.person.id;
+    const suggested = !found.person || found.person.id === seen?.person.id;
     if (found.task === "not_today" && found.outcome === "card" && suggested && !canWait) {
       if (found.checked) return onClose();
       return setCard({ ...found, task: "open", page: "today" });
@@ -132,7 +132,7 @@ export function TellScreen({ suggestion, onClose, onLate }: Props) {
   async function doNow(doing: NonNullable<ReturnType<typeof whatToDo>>, found: Card) {
     try {
       const did = await doIt(doing);
-      if (!here.current) return onLate(did.text ?? inOurWords(did, words));
+      if (!here.current) return keepLate(did);
       setCard(null);
       setDone(did);
     } catch {
@@ -148,7 +148,7 @@ export function TellScreen({ suggestion, onClose, onLate }: Props) {
       const path = `/api/tell?timezone=${encodeURIComponent(ownZone())}`;
       const found = await api<Card>(path, { method: "POST", body: clip });
       if (!here.current) return;
-      const doing = speaks && whatToDo(found, canWait ? today : null);
+      const doing = speaks && whatToDo(found, canWait ? asSomeone(seen.person) : null);
       if (doing) await doNow(doing, found);
       else show(found);
     } catch (reason) {
@@ -188,9 +188,9 @@ export function TellScreen({ suggestion, onClose, onLate }: Props) {
         <Found
           key={turn}
           card={card}
-          suggestion={suggestion}
+          suggestion={seen}
           speaks={speaks}
-          aside={aside && t[aside]}
+          aside={aside && (aside === "checking" ? words.oneMoment : t[aside])}
           onWho={(person) => show(chosen(card, person))}
           onAgain={again}
           onClose={onClose}
@@ -265,10 +265,10 @@ function Ask({ card }: { card: Card | null }) {
   );
 }
 
-type FoundProps = Omit<Props, "onLate"> & {
+type FoundProps = Props & {
   card: Card;
   speaks: boolean;
-  /** Beside "Call Mammi?": that he listens, or that he heard no yes. */
+  /** Beside "Call Mammi?": that he listens, that it is being checked, or that he heard no yes. */
   aside: string | null;
   onWho: (person: Someone) => void;
   onAgain: () => void;
@@ -367,8 +367,9 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose }: Fou
           <CallThem person={person} />,
           <>
             {person.beside && <p className={hint}>{person.beside}</p>}
+            {/* There from the start, or a screen reader wouldn't say what appears in it. */}
             {speaks && (
-              <p role="status" className="text-xl empty:hidden">
+              <p role="status" className="min-h-7 text-xl">
                 {aside}
               </p>
             )}
