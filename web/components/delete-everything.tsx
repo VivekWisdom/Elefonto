@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { api, explain } from "@/lib/api";
+import { sayGoodbye } from "@/lib/farewell";
+import { forgetGreeting } from "@/lib/greeting";
 import { stopHere } from "@/lib/notify";
 import { danger, secondary } from "@/lib/ui";
 import { leavePhoneApp } from "./phone-app";
@@ -22,8 +24,11 @@ export function DeleteEverything() {
       await api("/api/me", { method: "DELETE" });
       await stopHere();
       leavePhoneApp();
+      forgetGreeting();
+      sayGoodbye(t.forgotten);
       remember("en");
-      window.location.reload(); // so that Back can't show pages kept from before
+      // The front page, loaded afresh and in place of this one, so that Back can't show it again.
+      window.location.replace("/");
     } catch (reason) {
       setFailed(reason);
     } finally {
