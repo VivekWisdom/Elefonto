@@ -1,6 +1,6 @@
 # Plan
 
-Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M37 and the first part of M38 are online since 28 December. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
+Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M37 and two parts of M38 are online since 28 December. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
 
 ## Transport
 
@@ -999,9 +999,9 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 **Done when** the called person was told and could refuse, a test shows that nothing private is stored in any language, and deleting really removes it.
 
-## M38: an admin app (first part online, second part built)
+## M38: an admin app (two parts online)
 
-Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet. The second part (costs, one account, health, answers to feedback) is built and not online. It needs the migration `20261228140000_costs.sql` first.
+Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet. The second part (costs, one account, health, answers to feedback) went online later that day, tested only with made-up people. The costs count from then on, and were never compared with a bill from Sarvam. What is still to come stands under "Later" there.
 
 ## M39: the elephant answers aloud, and we see how he understands (first part built, switched off)
 

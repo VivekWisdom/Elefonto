@@ -1,6 +1,6 @@
-# M38: an admin app (two parts built)
+# M38: an admin app (two parts online)
 
-Asked for on 27 December 2026. Both parts were built on 28 December: "What is there" below. The rest is a plan.
+Asked for on 27 December 2026. Both parts were built and went online on 28 December: "What is there" below. The rest is a plan.
 
 **Do we need one? Yes, once people other than the owner use what costs money or records calls.** Today every feature is on or off for everyone, through a setting on the server and a new deploy. Nobody can switch one off for one account, see what an account costs, or answer "please delete my data" without the database.
 
