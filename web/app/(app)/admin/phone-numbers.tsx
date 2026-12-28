@@ -149,6 +149,7 @@ function LinkIt({ line, firstSpace, onChange }: LinkProps) {
           onNo={stop}
         >
           <p className="text-lg">{t.stays}</p>
+          <p className="text-lg">{t.defaultName}</p>
           {!found.reaches && <Unheard name={found.name} />}
           {(line.join || line.join_elsewhere) && !found.join && <p className="text-lg">{t.noJoin}</p>}
         </AskFirst>

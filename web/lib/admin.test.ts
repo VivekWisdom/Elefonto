@@ -87,6 +87,7 @@ test("a number is linked only after the email and a question with the name, the 
   const question = asked(shown)!;
   assert.ok(question.text.startsWith(t.linkTo("Tara", TARA)));
   assert.ok(question.text.includes(t.stays) && !question.text.includes(t.noJoin));
+  assert.ok(question.text.includes(t.defaultName) && t.defaultName.includes("at Sarvam"));
   assert.ok(!question.text.includes(t.unheard("Tara")));
   assert.ok(question.text.indexOf(t.keep) < question.text.indexOf(t.linkYes("Tara")));
   await shown.press(t.keep);

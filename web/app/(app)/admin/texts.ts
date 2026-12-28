@@ -39,6 +39,8 @@ export const t = {
   again: "That email belongs to another account now. Find it again.",
   linkTo: (name: string, email: string | null) => `Link this number to ${whose(name, email)}?`,
   stays: "People and saved numbers don’t move. They stay in the account they are in.",
+  /** The agent says it when our server doesn't answer. */
+  defaultName: "Then change the default name at Sarvam to the first name of this account: a caller hears it when our server doesn’t answer in time.",
   noJoin: "Join is off for this account. It rings the phone number that is set at Sarvam, and that one belongs to another account.",
   linkYes: (name: string) => `Link it to ${name}`,
   linked: (name: string) => `The number belongs to ${name} now.`,
