@@ -5,6 +5,7 @@ import collections
 import dataclasses
 import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -35,7 +36,11 @@ def test_every_language_has_every_case_and_its_own_words():
 
 def test_every_task_and_every_half_are_there():
     wants = [case["wants"] for case in evals.DATA["cases"]]
-    assert {one.get("task") for one in wants} >= set(Task)
+    assert {one.get("task") for one in wants} >= set(Task) - {Task.MOVE, Task.DROP}
+    talks = json.loads(Path(evals.FILE).with_name("talk.json").read_text(encoding="utf-8"))
+    assert {(one["wants"] or {}).get("task") for one in talks["cases"]} >= {Task.MOVE, Task.DROP}
+    assert set(talks["said"]) == set(Language)
+    assert all(len(said) == len(talks["cases"]) for said in talks["said"].values())
     assert {one["outcome"] for one in wants} == set(Outcome)
     for half in evals.HALVES:
         assert len(evals.cases([Language.TAMIL], half)) >= 8
@@ -164,7 +169,7 @@ def test_a_real_run_may_do_things_by_itself_too(monkeypatch):
     monkeypatch.setattr(evals.voice, "client", lambda: None)
     monkeypatch.setattr(evals.voice, "companion_clip", companion_clip)
     asyncio.run(evals.really(CASES[0]))
-    assert given == {"alone": True}
+    assert given == {"alone": True, "talks": False}
 
 
 def test_pretending_calls_nothing(capsys, monkeypatch):

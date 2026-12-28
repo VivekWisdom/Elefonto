@@ -10,9 +10,9 @@ import { type Recap, RecapBody } from "@/components/recap-body";
 import { Record } from "@/components/record";
 import { useMe, useWords } from "@/components/screens";
 import { ApiError, api, useLoad } from "@/lib/api";
-import { type Done, doIt, keepLate, whatToDo } from "@/lib/at-once";
-import { EMPTY } from "@/lib/calendar";
-import { goesOnAfter } from "@/lib/elephant-open";
+import { type Done, doIt, isHisOwn, keepLate, takeBack, tellThePage, whatToDo } from "@/lib/at-once";
+import { dayHeading, EMPTY } from "@/lib/calendar";
+import { goesOnAfter, isForm } from "@/lib/elephant-open";
 import { hush, say, unlock } from "@/lib/elephant-voice";
 import { goOnHere } from "@/lib/focus";
 import { hearYes } from "@/lib/hear-yes";
@@ -22,6 +22,7 @@ import { closed, pressed, shows } from "@/lib/tally";
 import {
   apart,
   asSomeone,
+  type Before,
   type Card,
   callPath,
   chosen,
@@ -38,8 +39,8 @@ import { back, danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { ReminderForm } from "./calendar/reminder-form";
 import { Chat, type Exchange, withOne } from "./tell-chat";
-import { DoneScreen, inOurWords, Say } from "./tell-done";
-import { Listen } from "./tell-listen";
+import { DoneScreen, inOurWords, Late, Say } from "./tell-done";
+import { Listen, Then } from "./tell-listen";
 import { Wrong } from "./tell-wrong";
 
 const SECONDS = 20; // one sentence. The server takes 30
@@ -69,6 +70,10 @@ type Props = {
  *
  * With `stays` he is open over the other pages (`components/elephant-panel.tsx`). Then a page opens
  * behind him while he answers, and he goes on listening unless something waits for a press.
+ *
+ * With `tell_talks` it is a conversation: they may speak up while he does, "no, make it seven" is about
+ * what he has just done, a time alone fills in an open reminder, and of two things in one sentence the
+ * second comes after the first.
  */
 export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) {
   const words = useWords();
@@ -84,10 +89,15 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   const [seen, setSeen] = useState<Suggested | null>(suggestion);
   const canWait = seen && !seen.person.is_practice;
   const speaks = useMe()?.tell_speaks ?? false;
+  const talks = (useMe()?.tell_talks ?? false) && stays;
+  const [next, setNext] = useState<Card | null>(null); // the second thing in the same sentence
+  const [earlier, setEarlier] = useState<Done | null>(null); // the first one, with Undo
+  const his = useRef<string | null>(null); // what he said last
   const [done, setDone] = useState<Done | null>(null); // without a press
   const [failed, setFailed] = useState(false); // that
   const [aside, setAside] = useState<"listening" | "checking" | "noYes" | null>(null);
-  const missed = useRef(0); // in a row
+  const [missed, setMissed] = useState(0); // in a row
+  const [beside, setBeside] = useState(false); // "I didn't understand" while a form stays open
   const saidWrong = useRef(false); // then a yes is about something else, until the next sentence
 
   useEffect(() => {
@@ -102,6 +112,11 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   const nothingToPress = (card?.task === "suggest" && !seen) || (stays && isOpened(card));
   useEffect(() => shows(nothingToPress ? null : card), [card, nothingToPress]);
   useEffect(() => closed, []);
+
+  const take = useRef<((found: Card) => Promise<void>) | null>(null);
+  useEffect(() => {
+    take.current = understood;
+  });
 
   // After it is on the screen, so 112 is there before any sound is fetched.
   useEffect(() => {
@@ -138,7 +153,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
         const next = await ask(found.clip).catch(() => null);
         if (!here) return next ? lateHelp(next.outcome === "danger", next.checked) : undefined;
         setAside(null);
-        if (next && next.outcome !== "missed") return take.current(next);
+        if (next && next.outcome !== "missed") return take.current?.(next);
       }
       if (!saidWrong.current) setAside("noYes");
       // Then 112 is shown, and said. A new card, so nothing listens again.
@@ -155,6 +170,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   }, [speaks, card, seen, failed, router, stays]);
 
   function remember({ told }: Card, answer: string | null) {
+    his.current = answer;
     if (told && answer) onChat((before) => withOne(before, { told, answer }));
   }
 
@@ -206,38 +222,98 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
     if (aside !== "listening" && aside !== "checking") hush();
   }
 
-  async function understood(found: Card) {
-    missed.current = found.outcome === "missed" ? missed.current + 1 : 0;
+  async function understood(found: Card, over = false) {
+    setMissed((before) => (found.outcome === "missed" ? before + 1 : 0));
+    setBeside(false);
+    const calm = found.checked && found.outcome !== "danger";
+    if (over && calm && isHisOwn(found.told?.text ?? "", his.current)) {
+      return setTurn((now) => now + 1); // he heard himself, so nothing was said
+    }
+    setFound(found);
+    if (talks && calm && isForm(card)) {
+      // The form stays, whatever wasn't understood beside it.
+      if (found.outcome === "missed") {
+        remember(found, hisAnswer(found, null, words));
+        setTurn((now) => now + 1);
+        return setBeside(true);
+      }
+      if (found.task === "move" && !found.was) return show(filledIn(card!, found));
+    }
+    if (found.task === "drop" && !found.was && found.at_once) return takeLastBack(found);
+    setNext((calm && found.then) || null);
+    setEarlier(null);
     setFailed(false);
     setDone(null);
-    setFound(found);
     const doing = speaks && whatToDo(found, canWait ? asSomeone(seen.person) : null);
     if (doing) await doNow(doing, found);
     else show(found);
   }
-  const take = useRef(understood);
-  useEffect(() => {
-    take.current = understood;
-  });
+
+  /** Undo was said or pressed, and he goes on listening. */
+  function tookBack() {
+    his.current = t.undone;
+    setTurn((now) => now + 1);
+    setFailed(false);
+    setDone((now) => now && { ...now, undo: null, text: t.undone, spoken: { line: "taken_back" } });
+  }
+
+  /** "Undo that": what he has just done, or a form that isn't saved. */
+  async function takeLastBack(found: Card) {
+    if (!done) return again();
+    try {
+      await takeBack(done);
+      remember(found, t.undone);
+      tookBack();
+    } catch {
+      setFailed(true);
+      setTurn((now) => now + 1);
+      setDone({ ...done, spoken: { line: "didnt_save" } }); // it still stands, with Undo
+    }
+  }
+
+  /** The second thing, once the first is done. The first keeps its Undo. */
+  function goOnToNext() {
+    if (!next) return;
+    setEarlier(done);
+    setNext(null);
+    setDone(null);
+    setFailed(false);
+    const doing = speaks && whatToDo(next, canWait ? asSomeone(seen.person) : null);
+    if (doing) void doNow(doing, next);
+    else show(next);
+  }
+
+  /** Something was saved by a press. */
+  function finish(text?: string) {
+    if (next) goOnToNext();
+    else onClose(text);
+  }
+
+  /** What stands here while they speak. */
+  function before(): Before {
+    if (!talks) return {};
+    if (done?.undo) return { follows: "done", reminder_id: done.id };
+    return isForm(card) ? { follows: "form" } : {};
+  }
 
   /** What `Listen` has heard. */
-  async function heard(clip: Blob | null) {
+  async function heard(clip: Blob | null, over: boolean) {
     closed(); // whatever the card was, they have gone on
-    if (clip) return send(clip);
+    if (clip) return send(clip, over);
     setUnsure(true);
     show({ outcome: "missed", checked: false });
   }
 
-  async function send(clip: Blob) {
+  async function send(clip: Blob, over = false) {
     setUnsure(false);
     saidWrong.current = false;
     try {
-      const found = await ask(clip);
+      const found = await ask(clip, before());
       if (!here.current) {
         lateHelp(found.outcome === "danger", found.checked);
         return;
       }
-      await understood(found);
+      await understood(found, over);
     } catch (reason) {
       if (!here.current) {
         lateHelp(false, false);
@@ -252,8 +328,10 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
 
   function again() {
     closed();
+    if (next) return goOnToNext();
     setFound(null);
     setDone(null);
+    setEarlier(null);
     setFailed(false);
     setCard(null);
   }
@@ -275,10 +353,14 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   );
   // "Call Mammi now?" listens for its own answer first. A refused sentence, as at the daily limit, is
   // told by `Listen` too, beside 112.
-  const goesOn = stays && (calm || unsure) && (!card || goesOnAfter(card) || (mayListen(card) && aside === "noYes"));
-  const listen = goesOn && (
-    <Listen key={turn} onSaid={heard} waits={missed.current > 1} otherwise={record} />
-  );
+  const goesOn = stays && (calm || unsure) && (!card || goesOnAfter(card, talks) || (mayListen(card) && aside === "noYes"));
+  const listen =
+    goesOn &&
+    (next && !isForm(card) ? (
+      <Then key={turn} onNow={goOnToNext} />
+    ) : (
+      <Listen key={turn} onSaid={heard} waits={missed > 1} overHim={talks} otherwise={record} />
+    ));
   return (
     <div className="flex flex-1 flex-col gap-6">
       {!stays && (
@@ -304,8 +386,22 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
           shown={card?.said !== undefined}
         />
       )}
+      {calm && beside && found && (
+        <>
+          <Say key={turn} line="missed" />
+          <p className="text-xl">{hisAnswer(found, null, words)}</p>
+        </>
+      )}
+      {calm && earlier && (
+        <Late done={earlier} onChange={() => {}} onUndone={() => setEarlier(null)} />
+      )}
       {done ? (
-        <DoneScreen done={done} onAgain={again}>
+        <DoneScreen
+          key={turn}
+          done={done}
+          onUndone={talks ? tookBack : undefined}
+          onAgain={again}
+        >
           {listen || undefined}
         </DoneScreen>
       ) : card && !["missed", "one_thing", "unknown", "not_here"].includes(card.outcome) ? (
@@ -317,7 +413,8 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
           aside={aside && (aside === "checking" ? words.oneMoment : t[aside])}
           onWho={(person) => show(chosen(card, person))}
           onAgain={again}
-          onClose={onClose}
+          onClose={finish}
+          stays={stays}
           opened={stays && isOpened(card)}
           listen={listen}
         />
@@ -334,8 +431,23 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   );
 }
 
-const ask = (clip: Blob) =>
-  api<Card>(`/api/tell?timezone=${encodeURIComponent(ownZone())}`, { method: "POST", body: clip });
+function ask(clip: Blob, { follows, reminder_id }: Before = {}) {
+  const more = `${follows ? `&follows=${follows}` : ""}${reminder_id ? `&reminder_id=${reminder_id}` : ""}`;
+  return api<Card>(`/api/tell?timezone=${encodeURIComponent(ownZone())}${more}`, { method: "POST", body: clip });
+}
+
+/** The open reminder, with the name, the day or the time that they have just said. */
+function filledIn(card: Card, { person, draft, told, checked }: Card): Card {
+  const said = Object.fromEntries(Object.entries(draft ?? {}).filter(([, value]) => value !== null));
+  return {
+    ...card,
+    checked,
+    told,
+    person: person ?? card.person,
+    word: person ? undefined : card.word,
+    draft: { ...card.draft, ...said },
+  };
+}
 
 /** A page that opens by itself, without a press. */
 const isOpened = (card: Card | null) =>
@@ -401,13 +513,14 @@ type FoundProps = Pick<Props, "suggestion" | "onClose"> & {
   aside: string | null;
   onWho: (person: Someone) => void;
   onAgain: () => void;
+  stays?: boolean;
   /** The page is behind him already. */
   opened?: boolean;
   /** In the place of "Say something else": he listens already. */
   listen?: React.ReactNode;
 };
 
-function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, opened, listen }: FoundProps) {
+function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays, opened, listen }: FoundProps) {
   const words = useWords();
   const t = words.tell;
   const today = suggestion && asSomeone(suggestion.person);
@@ -456,7 +569,7 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, opene
 
   if (card.outcome === "who") {
     return (
-      <Who card={card} onShow={onWho} onSaved={onClose}>
+      <Who card={card} onShow={onWho} onSaved={onClose} stays={stays}>
         {again}
       </Who>
     );
@@ -499,7 +612,18 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, opene
 
   switch (card.task) {
     case "remind":
-      return <Remind card={card} onCancel={onAgain} />;
+    case "move":
+      return (
+        <Remind card={card} onCancel={onAgain} onSaved={stays ? onClose : undefined}>
+          {listen}
+        </Remind>
+      );
+    case "drop":
+      return page(
+        <Heading>{hisAnswer(card, null, words)}</Heading>,
+        card.was && <Remove card={card} onSaved={() => onClose(t.undone)} />,
+        card.was?.note && <p className="text-xl">{card.was.note}</p>,
+      );
     case "call":
       return (
         person &&
@@ -567,6 +691,32 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, opene
         />,
       );
   }
+}
+
+/** Takes a reminder away, by the calendar's own route. */
+function Remove({ card, onSaved }: { card: Card; onSaved: () => void }) {
+  const words = useWords();
+  const [state, setState] = useState<"no" | "busy" | "failed">("no");
+
+  async function remove() {
+    pressed();
+    setState("busy");
+    try {
+      await api(`/api/reminders/${card.was?.id}`, { method: "DELETE" });
+      tellThePage();
+      onSaved();
+    } catch {
+      setState("failed");
+    }
+  }
+  return (
+    <>
+      {state === "failed" && <DidntSave />}
+      <button type="button" disabled={state === "busy"} onClick={remove} className={primary}>
+        {words.calendar.remove}
+      </button>
+    </>
+  );
 }
 
 /** Opens the ordinary page for a call, or says why there is none. */
@@ -643,6 +793,7 @@ type WhoProps = {
   card: Card;
   onShow: (person: Someone) => void;
   onSaved: (noted: string) => void;
+  stays?: boolean;
   children: React.ReactNode;
 };
 
@@ -651,7 +802,7 @@ type WhoProps = {
  * card, unless it can't be taken back. One person is asked about with the task in the question, and
  * never looks certain.
  */
-function Who({ card, onShow, onSaved, children }: WhoProps) {
+function Who({ card, onShow, onSaved, stays, children }: WhoProps) {
   const words = useWords();
   const t = words.tell;
   const router = useRouter();
@@ -666,7 +817,7 @@ function Who({ card, onShow, onSaved, children }: WhoProps) {
     // The others are counted when they are saved, or on the card that comes next.
     if (task === "last_time" || task === "open" || (task === "call" && !person.cannot_ring)) pressed();
     if (task === "call" && !person.cannot_ring) return router.push(callPath(person));
-    if (task === "open") return router.push(pathOf("person", person));
+    if (task === "open" && !stays) return router.push(pathOf("person", person)); // else he shows it
     if (task === "not_today") return void save(task, person);
     onShow(person); // the filled form, the last recap, "Did you talk?", or why there can be no call
   }
@@ -680,6 +831,8 @@ function Who({ card, onShow, onSaved, children }: WhoProps) {
     not_today: words.today.notToday,
     suggest: null,
     help: null,
+    move: null,
+    drop: null,
   }[task ?? "help"];
   const list = (people: Someone[]) => <Names people={people} busy={busy} onPick={pick} />;
   const which = word ? words.family.tellWho(word) : words.family.tellWhoElse;
@@ -747,6 +900,8 @@ function Who({ card, onShow, onSaved, children }: WhoProps) {
     remind: [which, one.name],
     suggest: [which, one.name],
     help: [which, one.name],
+    move: [which, one.name],
+    drop: [which, one.name],
   }[task ?? "help"];
   return page(
     "one",
@@ -837,7 +992,15 @@ function People({ which, children }: PeopleProps) {
 }
 
 /** The calendar's own form, filled in. Saved, it opens the calendar on that day. */
-function Remind({ card, onCancel }: { card: Card; onCancel: () => void }) {
+type RemindProps = {
+  card: Card;
+  onCancel: () => void;
+  /** Where he stays open, he goes on. Otherwise the calendar takes his place. */
+  onSaved?: (noted: string) => void;
+  children?: React.ReactNode;
+};
+
+function Remind({ card, onCancel, onSaved, children }: RemindProps) {
   const words = useWords();
   const router = useRouter();
   const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
@@ -849,12 +1012,16 @@ function Remind({ card, onCancel }: { card: Card; onCancel: () => void }) {
           {words.tell.unknown(card.word)}
         </p>
       )}
+      {/* Above the form, so they can see that the microphone is on. */}
+      {children}
       <ReminderForm
         draft={{ ...EMPTY, ...card.draft, said: card.said }}
         people={people.filter((person) => !person.stopped)}
         onDone={(day) => {
           pressed();
+          tellThePage();
           router.push(day ? `/calendar?day=${day}` : "/calendar");
+          onSaved?.(day ? `${words.tell.done} · ${dayHeading(day, words)}` : words.tell.undone);
         }}
         onCancel={onCancel}
       />

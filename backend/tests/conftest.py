@@ -94,6 +94,7 @@ def nothing_real(monkeypatch):
         "TELL",
         "TELL_SPEAKS",
         "TELL_STAYS",
+        "TELL_TALKS",
         "KEEP_WORDS",
         "CHAT",
         "WORDS_KEY",

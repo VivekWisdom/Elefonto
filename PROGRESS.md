@@ -12,6 +12,13 @@
 
 ## 28 December
 
+**The elephant everywhere, and a conversation with him (M39, steps 4 to 6): built, switched off, on the branch `elephant-sessions`.** `TELL_STAYS=1` puts a button for him in the menu of every page with tabs, and he listens again after each answer. `TELL_TALKS=1` adds: speaking up while he does, "no, make it seven", "undo that", filling in an open reminder by voice, moving or deleting a reminder, and two things in one sentence.
+- **Tried with Sarvam's real services and a stock voice:** 10 sentences in each of 11 languages (`eval_talk.py`): 106 of 110 right, and in the other 4 he asked or didn't understand. Nothing done wrongly by himself, no call for help missed.
+- **That run found two faults the made-up tests couldn't:** "Remind me to call Mammi at six and ask Nani about her knee" was saved without its end, and "Call Nani and Ravi" became two calls. Now he asks.
+- **Tried in headless Chrome with a made-up microphone, voice and server:** a reminder saved, moved and taken back by voice, at 360×740 and 1366×768. He stopped when somebody spoke over him.
+- **Not tried:** a real person, a real microphone, a phone, the Android app, Safari, his own voice coming back from a loudspeaker.
+
+
 **All of this is online since the early morning of 28 December:** website, API, call worker and two database changes. Seen on the live site as a new visitor at 360×740: the landing page, the first step of setup, the main screens, the tour, and a practice call in Hindi up to the point where the AI had said its opening and listened. Calls were down for about three minutes, because the first new worker couldn't read its own files: `scripts/deploy.sh` now prevents that. Not tried online yet: keeping the words of a chat, telling the elephant something, and a chat with the AI to its end.
 - **A menu at the top of the landing page. Online since that night:** the logo on the left, "Guide" and the language on the right. "How it works" has no language list of its own any more: it is all in English with English, and otherwise in the chosen language with the English below. The pretend call can now be heard in English too (stock voice). Seen in Chrome at 360×740 in 11 languages and at 1440×900.
 - **The whole landing page in 11 languages. Online since that night** (M34). It follows the language chosen at the top. Someone new may be offered the language of their browser, or else the usual one of the state that Vercel names, which is never kept. One agent wrote the texts, others checked them and the code. No fluent speaker has read them. Not tried: a real phone, and whether the state is right on Indian mobile networks. Terms, privacy and the README stay in English.

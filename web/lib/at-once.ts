@@ -12,11 +12,15 @@ export type Done = {
   /** The same words for the screen. null if they couldn't be fetched. */
   text: string | null;
   who: Someone;
+  /** The reminder that was made or changed. */
+  id?: number;
   /** What was saved, if it was a reminder. */
   reminder: { date: string; time: string } | null;
+  /** Another day or time for one that was there: Undo writes this back. */
+  was?: object;
 };
 
-type Doing = Pick<Done, "who" | "reminder"> & { path: string; json?: unknown };
+type Doing = Pick<Done, "who" | "reminder" | "was"> & { path: string; json?: unknown };
 
 /**
  * Only a complete reminder and "not today", and only if the server is certain. null means that the
@@ -31,6 +35,18 @@ export function whatToDo(card: Card, today: Someone | null): Doing | null {
     if (!who) return null;
     return { path: saveAt("not_today", who), who, reminder: null };
   }
+  if (task === "move" && person && card.was && draft?.id && draft.date && draft.time) {
+    const { id, date, time } = draft;
+    const [was, json] = [card.was, draft].map((one) => ({
+      person_id: one.person_id,
+      date: one.date,
+      time: one.time ?? null,
+      note: one.note ?? null,
+      repeat: one.repeat ?? null,
+      timezone: ownZone(),
+    }));
+    return { path: `/api/reminders/${id}`, json, was, who: person, reminder: { date, time } };
+  }
   if (task !== "remind" || !person || draft?.person_id !== person.id) return null;
   if (!draft.date || !draft.time || draft.repeat || draft.note) return null;
   const { person_id, date, time } = draft;
@@ -40,14 +56,15 @@ export function whatToDo(card: Card, today: Someone | null): Doing | null {
 
 /** Told to the page behind him, so that it shows what has changed. */
 export const DID = "elephant-did";
-const tellThePage = () => void window.dispatchEvent(new Event(DID));
+export const tellThePage = () => void window.dispatchEvent(new Event(DID));
 
 /** Saves by the ordinary route. A failure is thrown, and then nothing is said to be done. */
-export async function doIt({ path, json, who, reminder }: Doing): Promise<Done> {
-  const made = await api<{ id: number } | { already: boolean } | undefined>(path, {
-    method: "POST",
+export async function doIt({ path, json, who, reminder, was }: Doing): Promise<Done> {
+  const answer = await api<{ id: number } | { already: boolean } | undefined>(path, {
+    method: was ? "PUT" : "POST",
     json,
   });
+  const made = was ? { id: Number(path.split("/").pop()) } : answer;
   tellThePage();
   // "Not today" was answered with nothing until the server could say whether they were put aside.
   const saved = made && "id" in made;
@@ -57,14 +74,22 @@ export async function doIt({ path, json, who, reminder }: Doing): Promise<Done> 
   const said = await api<{ text: string }>("/api/tell/line", { method: "POST", json: spoken }).catch(
     () => null, // it is saved all the same
   );
-  const undo = saved ? `${path}/${made.id}` : made?.already ? null : path;
-  return { spoken, undo, text: said?.text ?? null, who, reminder };
+  const undo = saved ? `/api/reminders/${made.id}` : made?.already ? null : path;
+  const id = saved ? made.id : undefined;
+  return { spoken, undo, text: said?.text ?? null, who, id, reminder, was };
 }
 
-export async function takeBack({ undo }: Done) {
+export async function takeBack({ undo, was }: Done) {
   if (!undo) return;
-  await api(undo, { method: "DELETE" });
+  await api(undo, was ? { method: "PUT", json: was } : { method: "DELETE" });
   tellThePage();
+}
+
+/** Whether what he heard over his own voice is only his own voice: nearly all of it is what he said. */
+export function isHisOwn(heard: string, his: string | null) {
+  const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  const [theirs, own] = [words(heard), new Set(words(his ?? ""))];
+  return theirs.length > 0 && theirs.filter((word) => own.has(word)).length >= theirs.length * 0.7;
 }
 
 // --- saved after they had left the screen. Today shows it, with Undo, also if they come back later

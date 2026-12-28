@@ -10,6 +10,10 @@ export const sound = {
   opened: 0,
   broken: false,
   open: 0,
+  /** How long one sound of his takes, in real milliseconds. */
+  plays: 0,
+  /** Whether the browser takes his own voice out of the microphone. */
+  cancels: true,
 };
 
 const FAST = 20;
@@ -48,14 +52,22 @@ class Reader {
   }
 }
 
-/** Plays every sound to its end at once. */
+/** Plays every sound to its end, at once unless `plays` says otherwise. */
 class Player {
   src = "";
+  paused = true;
   onended?: () => void;
   async play() {
-    real(() => this.onended?.());
+    this.paused = false;
+    real(() => {
+      if (this.paused) return;
+      this.paused = true;
+      this.onended?.();
+    }, sound.plays);
   }
-  pause() {}
+  pause() {
+    this.paused = true;
+  }
 }
 
 /** Time goes 20 times as fast from here on. */
@@ -78,7 +90,7 @@ export function withSound() {
   Object.defineProperty(globalThis.navigator, "mediaDevices", {
     configurable: true,
     value: {
-      async getUserMedia() {
+      async getUserMedia({ audio }: { audio: { echoCancellation: boolean } }) {
         sound.opened += 1;
         if (sound.refused) throw new DOMException("no", "NotAllowedError");
         sound.open += 1;
@@ -87,7 +99,8 @@ export function withSound() {
           if (on) sound.open -= 1;
           on = false;
         };
-        return { getTracks: () => [{ stop }] };
+        const track = { stop, getSettings: () => ({ echoCancellation: audio.echoCancellation && sound.cancels }) };
+        return { getTracks: () => [track], getAudioTracks: () => [track] };
       },
     },
   });

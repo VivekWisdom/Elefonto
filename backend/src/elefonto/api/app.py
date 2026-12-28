@@ -502,6 +502,7 @@ class Me(BaseModel):
     can_tell: bool  # tell the elephant on Today what to do
     tell_speaks: bool  # and he answers aloud
     tell_stays: bool  # and stays open over every page, listening for the next thing
+    tell_talks: bool  # and understands "no, make it seven", or two things at once
     can_chat: bool  # one chat for each person, on their page
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
@@ -1833,6 +1834,7 @@ async def me(user: MyUser, key: Key) -> Me:
         can_tell=telling.is_on() and switches.allows(Feature.TELL),
         tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
         tell_stays=telling.stays() and switches.allows(Feature.TELL),
+        tell_talks=telling.talks() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
         paused=paused_for(user),
         notify_key=notify.public_key(),

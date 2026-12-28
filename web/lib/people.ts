@@ -107,6 +107,8 @@ export type Me = {
   tell_speaks: boolean;
   /** And he can stay open over every page, listening for the next thing. */
   tell_stays: boolean;
+  /** And a sentence may be about the one before, or ask for two things. */
+  tell_talks: boolean;
   /** One chat for each person, on their page. */
   can_chat: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */

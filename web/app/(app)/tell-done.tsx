@@ -86,7 +86,8 @@ export function LateDone(props: LateProps) {
   );
 }
 
-function Late({ done, onChange, onUndone }: LateProps & { done: Done }) {
+/** One line with Undo. */
+export function Late({ done, onChange, onUndone }: LateProps & { done: Done }) {
   const words = useWords();
   const { state, undo } = useUndo(done, () => {
     keepLate(null); // also if they have left meanwhile, or it would be back at the next visit
@@ -104,15 +105,17 @@ function Late({ done, onChange, onUndone }: LateProps & { done: Done }) {
 type Props = {
   done: Done;
   onAgain: () => void;
+  /** Pressed, so there is nothing left to take back. */
+  onUndone?: () => void;
   /** In the place of "Say something else": he listens already. */
   children?: React.ReactNode;
 };
 
 /** What he did by himself, in the words he says, with Undo. */
-export function DoneScreen({ done, onAgain, children }: Props) {
+export function DoneScreen({ done, onAgain, onUndone, children }: Props) {
   const words = useWords();
   const t = words.tell;
-  const { state, undo } = useUndo(done);
+  const { state, undo } = useUndo(done, onUndone);
   const text = done.text ?? inOurWords(done, words);
 
   return (

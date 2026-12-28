@@ -165,8 +165,8 @@ test("he goes on only where nothing waits for a press, and never beside 112", ()
     card({ outcome: "danger" }),
     ...goes.map((one) => ({ ...one, checked: false })),
   ];
-  assert.ok(goes.every(goesOnAfter));
-  assert.ok(!waits.some(goesOnAfter));
+  assert.ok(goes.every((one) => goesOnAfter(one)));
+  assert.ok(!waits.some((one) => goesOnAfter(one)));
 });
 
 test("a call is only asked about, and without a yes nobody is called", async () => {

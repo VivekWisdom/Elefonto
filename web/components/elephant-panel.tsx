@@ -45,10 +45,11 @@ function Panel() {
           {words.tell.close}
         </button>
       </header>
+      {/* Outside what scrolls, so that "Done" is always seen. */}
+      <p role="status" className="px-5 pt-3 text-xl font-semibold wrap-anywhere empty:hidden">
+        {noted.text}
+      </p>
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-3 pb-5">
-        <p role="status" className="text-xl wrap-anywhere empty:hidden">
-          {noted.text}
-        </p>
         {data || failed ? (
           <TellScreen
             key={noted.turn}

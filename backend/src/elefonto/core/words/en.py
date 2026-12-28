@@ -85,6 +85,7 @@ WORDS = CallWords(
         lines={
             Answer.SAVED: "Done. {day} at {time}, call {person}.",
             Answer.PUT_ASIDE: "Done. Not {person} today.",
+            Answer.TAKEN_BACK: "Taken back.",
             Answer.DIDNT_SAVE: "That wasn't saved. Please try again.",
             Answer.CALL: "Call {person} now?",
             Answer.TALKED: "Did you talk to {person} today?",

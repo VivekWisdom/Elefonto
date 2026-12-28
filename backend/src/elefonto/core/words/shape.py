@@ -76,6 +76,7 @@ class Answer(StrEnum):
     # What was done. The server looks first whether it is so.
     SAVED = "saved"  # a reminder
     PUT_ASIDE = "put_aside"  # not today
+    TAKEN_BACK = "taken_back"  # what he had done, or a reminder
     DIDNT_SAVE = "didnt_save"
     # Questions. A press answers them, and a spoken yes only the one about a call.
     CALL = "call"

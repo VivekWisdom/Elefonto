@@ -1,5 +1,5 @@
 import { api } from "./api.ts";
-import { isSpeaking, untilHushed } from "./elephant-voice.ts";
+import { hush, isAudible, isSpeaking, untilHushed } from "./elephant-voice.ts";
 import { type Recording, startRecording } from "./recorder.ts";
 
 /**
@@ -158,36 +158,70 @@ async function check(person_id: number, { done }: Recording): Promise<Heard> {
  * something else stopped it, and "deaf" where the browser can't tell how loud it is: then only a
  * press can say when they are done. `said` is null if somebody spoke and it can't be read, so nobody
  * can tell whether it was a call for help. Nothing leaves the browser here.
+ *
+ * With `overHim` the microphone is on while he speaks, and he stops when somebody speaks up. `over`
+ * says that they did.
  */
-export type Said = { said: Blob | null } | "silent" | "hushed" | "deaf";
+export type Said = { said: Blob | null; over: boolean } | "silent" | "hushed" | "deaf";
 
-export async function hearSentence(onListening: () => void, gone: () => boolean): Promise<Said> {
-  const before = untilHushed();
+const OVER_HIM = 0.03; // what is left of his own voice in the microphone is quieter than this
+const SPEAKS_UP = 3; // steps in a row. A cough is shorter
+const BEFORE_S = 0.6; // of what was said until he noticed
+
+export async function hearSentence(
+  onListening: () => void,
+  gone: () => boolean,
+  overHim = false,
+): Promise<Said> {
+  let goesOn = untilHushed();
   const room = loudness();
+  const stopped = () => gone() || !goesOn() || document.visibilityState === "hidden";
   let recording: Recording | undefined;
   try {
     await wait(SETTLE_MS);
-    if (gone() || !before() || isSpeaking()) return "hushed";
+    if (stopped() || (isSpeaking() && !overHim)) return "hushed";
     if (!room.runs()) return "deaf";
-    const starting = startRecording();
-    const goesOn = untilHushed();
+    const starting = startRecording({ overHim });
+    goesOn = untilHushed();
     recording = await starting;
-    if (gone() || !goesOn()) return "hushed";
+    if (stopped()) return "hushed";
+    // Without this he would hear himself, and answer himself.
+    if (isSpeaking() && !takesHimOut(recording.stream)) return "hushed";
     room.listen(recording.stream);
     onListening();
+
+    let over = false;
     const levels: (number | null)[] = [];
+    for (let loud = 0; isSpeaking() && !over; ) {
+      await wait(STEP_MS);
+      if (stopped()) return "hushed";
+      const level = room.now();
+      if (level === null) return "deaf";
+      loud = level > (isAudible() ? OVER_HIM : QUIETEST * 3) ? loud + 1 : 0;
+      if (loud < SPEAKS_UP) continue;
+      over = true;
+      hush();
+      goesOn = untilHushed();
+      // A quiet step first, so that the meter knows what they are louder than.
+      levels.push(QUIETEST / 2, ...Array<number>(loud).fill(level));
+    }
+    if (overHim) recording.keepFrom(over ? BEFORE_S : 0);
+
     let next = goOn(levels, SENTENCE);
     while (next === "on") {
       await wait(STEP_MS);
-      if (gone() || !goesOn() || document.visibilityState === "hidden") return "hushed";
+      if (stopped()) return "hushed";
       levels.push(room.now());
       next = goOn(levels, SENTENCE);
     }
     if (next === "drop") return levels.includes(null) ? "deaf" : "silent";
     recording.stop();
-    return { said: await recording.done.catch(() => null) };
+    return { said: await recording.done.catch(() => null), over };
   } finally {
     room.close();
     recording?.cancel();
   }
 }
+
+const takesHimOut = (stream: MediaStream) =>
+  stream.getAudioTracks().every((track) => track.getSettings().echoCancellation === true);

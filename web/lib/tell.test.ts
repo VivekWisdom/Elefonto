@@ -48,7 +48,10 @@ test("whom the user chooses goes on the card and in the form", () => {
 test("only a press saves, and only by the ordinary routes", () => {
   const posts = [...screen.matchAll(/api(?:<\w+>)?\((`\/api\/tell\?[^`]*`|saveAt\(task, person\)), \{ method: "(\w+)"/g)];
   assert.equal(posts.length, 2); // the recording, and `useSave`
-  assert.equal([...screen.matchAll(/method: "/g)].length, 2);
+  // The third takes a reminder away, and has a button of its own.
+  assert.equal([...screen.matchAll(/method: "/g)].length, 3);
+  assert.match(screen, /\/api\/reminders\/\$\{card\.was\?\.id\}`, \{ method: "DELETE" \}/);
+  assert.equal([...screen.matchAll(/\bremove\(\)|\{remove\}/g)].length, 2); // itself, and that press
   const saves = [...screen.matchAll(/(\S+ \S+ \S+ \S+) save\(task, \w+\)/g)].map(([found]) => found);
   assert.equal(saves.length, 3); // `Note`, "Not today" beside a name, and "Yes, we talked"
   assert.equal([...screen.matchAll(/\bsave\(/g)].length, 4); // and `save` itself

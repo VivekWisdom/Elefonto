@@ -25,7 +25,7 @@ export const ABOUT: Partial<Record<Screen, number>> = { recap: AGREED, person: N
  * The switches that are on for them, by name, so that one may be here before `Me` has it. On the tour
  * nothing is spoken.
  */
-const ON = { can_tell: true, tell_speaks: false, tell_stays: false };
+const ON = { can_tell: true, tell_speaks: false, tell_stays: false, tell_talks: false };
 
 export function madeUpMe({ language }: Words): Me {
   return {

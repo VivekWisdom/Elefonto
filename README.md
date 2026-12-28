@@ -104,6 +104,7 @@ uv run --project backend scripts/live_calls.py            # 20 real calls with s
 uv run --project backend scripts/eval_prism.py            # Prism on labelled replies
 uv run --project backend scripts/eval_recap.py            # recaps: privacy, mood, notes
 uv run --project backend scripts/eval_tell.py             # what the elephant understands (--pretend calls nothing)
+uv run --project backend scripts/eval_talk.py             # a conversation with him: "no, make it seven" (--pretend too)
 ```
 
 All with made-up conversations and synthetic voices:
