@@ -4,7 +4,6 @@
 it has been said. Nothing here rings the person: only the user does, with their own phone.
 """
 
-import asyncio
 import hmac
 import logging
 from typing import Annotated, Literal
@@ -21,7 +20,6 @@ from ..core.flow import Outcome, State
 from ..core.rules import Person
 from ..rooms import HOST, RELATIVE, room_name
 from ..stores import help as alerts
-from ..stores import line as lines
 
 logger = logging.getLogger("elefonto.help")
 router = APIRouter()
@@ -49,7 +47,7 @@ async def someone_needs_help(
 ) -> Alerted:
     """The agent has just told a caller to call 112. It waits for our answer, so the notification
     goes out after it. The same call can ask again without a second alert."""
-    from .app import body_of, owner_of, the_lines
+    from .app import at_home, body_of, the_lines
 
     every = the_lines()
     line = phone_line.whose(
@@ -72,7 +70,7 @@ async def someone_needs_help(
     if line.shared:
         tasks.add_task(phone_line.alert_whoever, call_id, phone, line)
         return Alerted()
-    user, person = await asyncio.gather(owner_of(line), phone_line.who_rang(phone, line))
+    user, person = await at_home(phone, line)
     if not await told_nothing_is_kept(user, person, line):
         tasks.add_task(phone_line.alert, call_id, user, person, incoming.ending(phone))
     return Alerted()
@@ -85,7 +83,7 @@ async def told_nothing_is_kept(
     if person or not line.closes:
         return False
     try:
-        return (await lines.switches(user.id)).only_my_people
+        return await phone_line.only_my_people(user)
     except store.StoreError:
         return False
 

@@ -14,7 +14,7 @@ from functools import partial
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from . import faults, notify, rings, store
+from . import faults, notify, rings, store, switches
 from .core import decisions, incoming, limits
 from .core.flow import Event, Outcome, State
 from .core.incoming import Finished, Via
@@ -23,7 +23,9 @@ from .sarvam import prism, recap, voice
 from .stores import help as alerts
 from .stores import line as lines
 from .stores import live
+from .stores.admin import Home
 from .stores.line import Reached
+from .switches import Feature
 
 logger = logging.getLogger("elefonto.phone")
 
@@ -37,7 +39,7 @@ NOBODY = 0  # no user has this ID
 
 @dataclass(frozen=True)
 class Settings:
-    user_id: int  # whose line it is
+    user_id: int  # whose line it is, as far as we know without asking: see `reach`
     hook_secret: str  # the agent shows it when it asks who is calling
     webhook_secret: str  # Sarvam signs finished calls with it
     phone_secret: str  # turns numbers into keys
@@ -53,18 +55,42 @@ class Settings:
     via: Via = Via.FIRST
 
 
+FIRST_NEEDS = ("LINE_USER_ID", "LINE_HOOK_SECRET", "LINE_WEBHOOK_SECRET", "PHONE_KEY_SECRET")
+SECOND_NEEDS = ("SHARED_LINE_HOOK_SECRET", "SHARED_LINE_WEBHOOK_SECRET", "SHARED_LINE_NUMBER")
+
+
+def missing(via: Via) -> list[str]:
+    """The settings that keep this number off: not there, too short, or a secret used twice. Only
+    their names."""
+
+    def value(name: str) -> str:
+        return os.environ.get(name) or ""
+
+    if via is Via.FIRST:
+        user, *secrets = FIRST_NEEDS
+        wrong = [] if value(user).isdecimal() else [user]
+        return wrong + [name for name in secrets if len(value(name)) < SECRET_LENGTH]
+    *secrets, number = SECOND_NEEDS
+    # A request shows only its secret, so with the same one nobody could tell which number it is
+    # about.
+    firsts = {value(name) for name in FIRST_NEEDS}
+    wrong = [n for n in secrets if len(value(n)) < SECRET_LENGTH or value(n) in firsts]
+    if not value(number):
+        wrong.append(number)
+    return wrong if value("SHARED_LINE_ON") == "1" else [*wrong, "SHARED_LINE_ON"]
+
+
 def settings() -> Settings | None:
     """The first number: the owner's own. Nothing works without it, because it brings the key that
     turns numbers into keys, and there must be only one."""
-    names = ("LINE_USER_ID", "LINE_HOOK_SECRET", "LINE_WEBHOOK_SECRET", "PHONE_KEY_SECRET")
-    user, *secrets = (os.environ.get(name) or "" for name in names)
-    if not user.isdecimal() or any(len(secret) < SECRET_LENGTH for secret in secrets):
+    if missing(Via.FIRST):
         return None
-    switches = ("LINE_CLOSES", "LINE_SHARED", "LINE_ALERTS", "LINE_JOINS")
-    closes, shared, alerts, joins = (os.environ.get(name) == "1" for name in switches)
+    user, *secrets = (os.environ[name] for name in FIRST_NEEDS)
+    may = ("LINE_CLOSES", "LINE_SHARED", "LINE_ALERTS", "LINE_JOINS")
+    closes, shared, alerts, joins = (os.environ.get(name) == "1" for name in may)
     shared = closes and shared
     return Settings(
-        int(user),
+        switches.account_of(Via.FIRST, int(user)),
         *secrets,
         closes=closes,
         shared=shared,
@@ -84,15 +110,10 @@ def every_line() -> tuple[Settings, ...]:
 
 
 def _beside(first: Settings) -> Settings | None:
-    """The second number. Off unless all of it is set, and nothing it has is the first one's: a
-    request shows only its secret, so with the same one nobody could tell which number it is about."""
-    names = ("HOOK_SECRET", "WEBHOOK_SECRET", "NUMBER")
-    hook, webhook, number = (os.environ.get(f"SHARED_LINE_{name}") or "" for name in names)
-    if os.environ.get("SHARED_LINE_ON") != "1" or first.shared or not number:
+    """The second number. Off unless all of it is set, and nothing it has is the first one's."""
+    if first.shared or missing(Via.SECOND):
         return None
-    theirs = {first.hook_secret, first.webhook_secret, first.phone_secret}
-    if min(len(hook), len(webhook)) < SECRET_LENGTH or theirs & {hook, webhook}:
-        return None
+    hook, webhook, number = (os.environ[name] for name in SECOND_NEEDS)
     return Settings(
         NOBODY,
         hook,
@@ -130,6 +151,27 @@ async def who_rang(phone: str, line: Settings) -> Person | None:
     return await store.find_by_phone(line.user_id, key) if key else None
 
 
+async def reach(phone: str, line: Settings) -> tuple[store.User | None, Person | None]:
+    """Whose this line is, and who rings. No user: that account is gone.
+
+    A server that has just woken up doesn't know yet what the line is linked to, and the agent waits
+    5 seconds. So everything is asked at once, also for the account in the server's settings, and
+    that answer counts only if the line was never linked or the link can't be read."""
+    home, *otherwise = await asyncio.gather(
+        switches.home_of(line.via, _key(phone, line)),
+        store.find_user_by_id(line.user_id),
+        who_rang(phone, line),
+        return_exceptions=True,
+    )
+    if isinstance(home, Home):
+        return home.user, home.person
+    for error in (home, *otherwise):
+        if isinstance(error, BaseException):
+            raise error
+    user, person = otherwise
+    return user, person
+
+
 # --- before the agent speaks
 
 
@@ -145,7 +187,8 @@ class Answer:
 
 
 async def on_lists(phone: str, line: Settings) -> list[Reached]:
-    """The shared number: everyone who has this caller on their list and switched it on."""
+    """The shared number: everyone who has this caller on their list and switched it on. Also while
+    the owner has switched the number off: a stop and an emergency still count."""
     key = _key(phone, line)
     return await lines.on_lists(key) if key else []
 
@@ -155,14 +198,22 @@ async def answer(user: store.User, person: Person | None, line: Settings) -> Ans
     reached = Reached(user, person) if person else None
     if not line.closes:
         return Answer(incoming.mode_for(person), user.name, reached=reached)
-    if person is None and (await lines.switches(user.id)).only_my_people:
+    if person is None and await only_my_people(user):
         return Answer(incoming.Mode.CLOSED, user.name, incoming.SAVED_ONLY)
     return Answer(incoming.mode_for(person), user.name, incoming.ONE, (user.name,), reached)
 
 
+async def only_my_people(user: store.User) -> bool:
+    if not switches.allows(Feature.ONLY_MY_PEOPLE):
+        return False
+    return (await lines.switches(user.id)).only_my_people
+
+
 async def answer_shared(phone: str, line: Settings) -> Answer:
     """On the shared number. Someone on no list is told so, and nothing is kept."""
-    found = await on_lists(phone, line)
+    found, _ = await asyncio.gather(on_lists(phone, line), switches.fresh())
+    if not switches.allows(Feature.SHARED_LINE):
+        return Answer(incoming.Mode.CLOSED, "", incoming.OFF)
     if not found:
         return Answer(incoming.Mode.CLOSED, "", incoming.ON_NO_LIST)
     names = [each.user.name for each in found]
@@ -219,9 +270,7 @@ async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool
         if line.shared:
             found = await on_lists(phone, line)
         else:
-            who, user = await asyncio.gather(
-                who_rang(phone, line), store.find_user_by_id(line.user_id)
-            )
+            user, who = await reach(phone, line)
             found = [Reached(user, who)] if who and user else []
         if not found:
             return

@@ -35,7 +35,7 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 from starlette.background import BackgroundTask
 
-from .. import faults, notify, phone_line, push, sign_in, store
+from .. import faults, notify, phone_line, push, sign_in, store, switches
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
@@ -82,8 +82,22 @@ from ..stores import live, own_phones
 from ..stores import messages as own_messages
 from ..stores import trust as stops
 from ..stores import words as kept_chats
+from ..switches import Feature
 from . import access as phone_access
-from . import accounts, asks, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
+from . import (
+    accounts,
+    admin,
+    asks,
+    circles,
+    direct,
+    messages,
+    my_hours,
+    own_phone,
+    phone,
+    ring_out,
+    trust,
+    who,
+)
 from . import chat as chats
 from . import feedback as thoughts
 from . import help as helping
@@ -112,8 +126,20 @@ app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
-app.include_router(telling.router)
+app.include_router(admin.router)
 
+
+def only_if_told(_user: who.MyUser) -> None:
+    """The elephant's card asks for its own setting, and here for the switch of the admin page. The
+    user comes first, because the switches are read beside them."""
+    if not switches.allows(Feature.TELL):
+        raise HTTPException(404, "Off")
+
+
+app.include_router(telling.router, dependencies=[Depends(only_if_told)])
+
+# What is there of these stays, so the screens go on showing it.
+CAN_PAUSE = (Feature.OWN_VOICE, Feature.CHAT, Feature.WORDS)
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
 REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
@@ -454,6 +480,7 @@ class Me(BaseModel):
     can_keep_words: bool  # whether the words of chats can be written down for them
     can_tell: bool  # tell the elephant on Today what to do
     can_chat: bool  # one chat for each person, on their page
+    paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -515,7 +542,7 @@ Key = Annotated[str, Depends(user_key)]
 
 
 async def my_user(key: Key) -> store.User:
-    user = await store.find_user(key)
+    user, _ = await asyncio.gather(store.find_user(key), switches.fresh())
     if user is None and key == OWNER:
         return await store.new_user(OWNER)
     if user is None:
@@ -1482,16 +1509,19 @@ async def nobody_is_there(_request: Request, _error: NobodysLine) -> JSONRespons
     """The agent goes on without us, and tells someone who needs help to call 112. It doesn't wait
     until the owner of the app is told."""
     logger.error(
-        "the account in LINE_USER_ID doesn't exist, so nobody hears of calls to its number"
+        "the account of a phone line (LINE_USER_ID, or linked on /admin) is gone, so nobody hears "
+        "of calls to its number"
     )
     telling = BackgroundTask(faults.note, faults.Fault.LINE)
     return JSONResponse({"detail": "There is no phone line"}, 404, background=telling)
 
 
-async def owner_of(line: phone_line.Settings) -> store.User:
-    if user := await store.find_user_by_id(line.user_id):
-        return user
-    raise NobodysLine
+async def at_home(phone: str, line: phone_line.Settings) -> tuple[store.User, Person | None]:
+    """Whose line it is, and who rings."""
+    user, person = await phone_line.reach(phone, line)
+    if user is None:
+        raise NobodysLine
+    return user, person
 
 
 @app.post("/api/line/start", response_model_exclude_none=True)
@@ -1514,12 +1544,11 @@ async def someone_is_ringing(
     if line.shared:
         found = await phone_line.answer_shared(ringing.phone, line)
     else:
-        who = phone_line.who_rang(ringing.phone, line)
-        user, person = await asyncio.gather(owner_of(line), who)
+        user, person = await at_home(ringing.phone, line)
         found = await phone_line.answer(user, person, line)
         if found.mode is incoming.Mode.CLOSED:
             tasks.add_task(phone_line.turned_away, user)
-    if line.alerts and found.reached:
+    if line.alerts and switches.allows(Feature.ALERTS) and found.reached:
         tasks.add_task(phone_line.on_the_phone, found.reached, line.via)
     caller = Caller(mode=found.mode, user_name=found.user_name)
     if found.says:
@@ -1594,7 +1623,7 @@ async def what_is_left(
         return await phone_line.take_shared(call, line, told)
     if line.closes and told.get("mode") == incoming.Mode.CLOSED:
         return None  # they heard that no message is taken
-    user, person = await asyncio.gather(owner_of(line), phone_line.who_rang(call.phone, line))
+    user, person = await at_home(call.phone, line)
     if person:
         is_new = await store.they_rang(call.id, person.id, call.at)
     else:
@@ -1689,7 +1718,7 @@ def how_reported(user: store.User) -> str:
 
 
 @app.get("/api/me")
-async def me(user: MyUser) -> Me:
+async def me(user: MyUser, key: Key) -> Me:
     recorded = {saved.style for saved in user.voices}
     styles = [
         StyleView(
@@ -1716,11 +1745,12 @@ async def me(user: MyUser) -> Me:
         has_line=await has_line(user),
         can_translate=interpreter.ON,
         can_ring_phones=bool(push.services()),
-        sees_numbers=user.is_owner,
+        sees_numbers=phone_access.may_enter(user, key),
         can_send_messages=messages.is_on(),
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
-        can_tell=telling.is_on(),
+        can_tell=telling.is_on() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
+        paused=[each for each in CAN_PAUSE if not switches.allows(each)],
         notify_key=notify.public_key(),
     )
 

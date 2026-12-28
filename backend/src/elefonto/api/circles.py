@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, available_timezones
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from .. import store
+from .. import store, switches
 from ..core import limits, names, reminders, week
 from ..core.hours import RingHours
 from ..core.lines import clean_name
@@ -23,6 +23,7 @@ from ..sarvam import planner
 from ..stores import circles as kept
 from ..stores import my_hours
 from ..stores.circles import Circle, SavedPlan
+from ..switches import Feature
 from .who import MyUser
 
 logger = logging.getLogger("elefonto.circles")
@@ -477,7 +478,7 @@ async def read_plans(user: MyUser, circle: MyCircle) -> Plans:
     return Plans(
         in_use=plan_view(_current(plans, circle, in_use=True), circle, people),
         draft=plan_view(_current(plans, circle, in_use=False), circle, people),
-        can_say=planner.agent_id() is not None,
+        can_say=may_say(),
     )
 
 
@@ -582,6 +583,10 @@ async def plan_our_week(user: MyUser, circle: MyCircle, wanted: Wanted) -> PlanV
 # --- in the user's own words
 
 
+def may_say() -> bool:
+    return planner.agent_id() is not None and switches.allows(Feature.PLAN_AGENT)
+
+
 def _key(person_id: int | None, caller: str | None) -> str:
     """How the app's page names someone in a list with both kinds."""
     return caller or f"p{person_id}"
@@ -592,7 +597,7 @@ async def hear_change(user: MyUser, circle: MyCircle, request: Request) -> Heard
     """Only writes it down. The user reads it and sends it."""
     from .app import spoken, written_down
 
-    if not planner.agent_id():
+    if not may_say():
         raise HTTPException(404, "Off")
     clip = await spoken(request)
     people = in_it(circle, [person for person, _ in await store.people_of(user.id)])
@@ -606,7 +611,7 @@ async def say_a_change(user: MyUser, circle: MyCircle, said: Said) -> Answer:
     know. Nothing here keeps or logs the sentence."""
     from .app import allow
 
-    if not planner.agent_id():
+    if not may_say():
         raise HTTPException(404, "Off")
     desk = await _desk(user, circle, said.timezone)
     ends = desk.about.days()[-1]

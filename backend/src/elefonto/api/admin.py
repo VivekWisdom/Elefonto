@@ -1,0 +1,314 @@
+"""The admin page: whose a phone line is, which features are on, and who has an account.
+
+An admin runs the service and doesn't read anybody's life. What is answered here is an account's
+name, email, date and switches, and nothing from inside a space: no recap, mood, kept line, letter,
+message or voice, nobody's name on a list, and no phone number, not even the app's own. A test holds
+the list of fields. Nobody can make anyone an admin here.
+
+Every change is written down before it is made. Counts, access and feedback have their own files.
+"""
+
+import asyncio
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
+
+from .. import phone_line, store, switches
+from ..core import kept_words
+from ..core.incoming import Via
+from ..sarvam import planner, ring_out
+from ..stores import admin
+from ..stores import line as lines
+from ..switches import Feature
+from . import asks, chat, messages, tell
+from .access import PHONE_ACCESS, Email, TheOwner, sent_as
+
+router = APIRouter(prefix="/api/admin")
+
+NOT_READY = HTTPException(409, "not_ready")  # the migration of this page isn't there yet
+OWN_LINE = Via.FIRST  # the only one that belongs to one account
+
+
+class Who(BaseModel):
+    name: str
+    email: str | None
+
+
+class LineView(BaseModel):
+    line: Literal["first", "second"]
+    shared: bool  # for everyone who was named, so it belongs to no account
+    missing: list[str]  # the names of settings that keep it off. Never what is in them
+    account: Who | None = None
+    gone: bool = False  # its account was deleted: nobody hears of calls to it
+    linked_here: bool = False  # or else by the server's own setting
+    alerts: bool = False
+    join: bool = False
+    only_my_people: bool = False
+
+
+class FeatureView(BaseModel):
+    feature: Feature
+    state: Literal["not_set_up", "off", "on"]  # not_set_up: the server's settings don't have it
+
+
+class Overview(BaseModel):
+    ready: bool  # False before the migration: then nothing can be changed here
+    lines: list[LineView]
+    features: list[FeatureView]
+
+
+class AccountView(Who):
+    since: datetime
+    phone_access: bool
+    is_admin: bool
+
+
+class Found(Who):
+    id: int  # it comes back with the yes, so that nobody else is linked than the one who was shown
+
+
+class ChangeView(BaseModel):
+    """Accounts as they are called now. None: it was deleted."""
+
+    at: datetime
+    by: str | None
+    what: str
+    about: str | None = None
+    old: str | None
+    new: str | None
+
+
+class Search(BaseModel, extra="forbid"):
+    email: Email
+
+
+class Link(Search):
+    id: int
+
+
+class Switch(BaseModel, extra="forbid"):
+    feature: Feature
+    on: bool
+
+
+# --- how things are
+
+
+def on_the_server() -> dict[Feature, bool]:
+    """What the server's settings allow, whatever is switched here."""
+    every = phone_line.every_line()
+    own = next((line for line in every if not line.shared), None)
+    return {
+        Feature.ALERTS: any(line.alerts for line in every),
+        Feature.JOIN: any(line.joins for line in every),
+        Feature.ONLY_MY_PEOPLE: own is not None and own.closes,
+        Feature.SHARED_LINE: any(line.shared for line in every),
+        Feature.RING_OUT: bool(every) and ring_out.settings() is not None,
+        Feature.OWN_VOICE: messages.is_on(),
+        Feature.CHAT: chat.is_on(),
+        Feature.TELL: tell.is_on(),
+        Feature.WORDS: kept_words.is_on(),
+        Feature.QUESTIONS: asks.is_on(),
+        Feature.PLAN_AGENT: planner.agent_id() is not None,
+    }
+
+
+def state_of(feature: Feature, there: dict[Feature, bool], off: frozenset[str]) -> str:
+    if not there[feature]:
+        return "not_set_up"
+    return "off" if feature in off else "on"
+
+
+async def own_line(line: phone_line.Settings, kept: admin.Kept) -> LineView:
+    here = line.via in kept.lines
+    user = await store.find_user_by_id(_account_of(line, kept))
+    only = user is not None and line.closes and Feature.ONLY_MY_PEOPLE not in kept.off
+    return LineView(
+        line=line.via,
+        shared=False,
+        missing=[],
+        account=user and Who(name=user.name, email=user.email),
+        gone=user is None,
+        linked_here=here,
+        alerts=line.alerts and Feature.ALERTS not in kept.off,
+        join=line.joins and Feature.JOIN not in kept.off,
+        only_my_people=only and (await lines.switches(user.id)).only_my_people,
+    )
+
+
+def _account_of(line: phone_line.Settings, kept: admin.Kept) -> int:
+    return kept.lines[line.via] or phone_line.NOBODY if line.via in kept.lines else line.user_id
+
+
+async def every_line(kept: admin.Kept) -> list[LineView]:
+    there = {line.via: line for line in phone_line.every_line()}
+    first = there.get(Via.FIRST)
+    if first and first.shared:
+        alerts = first.alerts and Feature.ALERTS not in kept.off
+        return [LineView(line=Via.FIRST, shared=True, missing=[], alerts=alerts)]
+    if first:
+        shown = [await own_line(first, kept)]
+    else:
+        wrong = phone_line.missing(Via.FIRST)
+        shown = [LineView(line=Via.FIRST, shared=False, missing=wrong)]
+    second = there.get(Via.SECOND)
+    alerts = second is not None and second.alerts and Feature.ALERTS not in kept.off
+    # It can't be there without the first one, which has the key for numbers.
+    wrong = phone_line.missing(Via.SECOND) if second is None else []
+    return [*shown, LineView(line=Via.SECOND, shared=True, missing=wrong, alerts=alerts)]
+
+
+@router.get("")
+async def overview(_owner: TheOwner) -> Overview:
+    ready = True
+    try:
+        kept = await admin.read()
+    except store.Missing:
+        ready, kept = False, admin.Kept()
+    there = on_the_server()
+    return Overview(
+        ready=ready,
+        lines=await every_line(kept),
+        features=[
+            FeatureView(feature=each, state=state_of(each, there, kept.off)) for each in Feature
+        ],
+    )
+
+
+# --- changes. First the log, and if that fails there is no change
+
+
+async def _write_down(owner: store.User, what: str, old: object, new: object) -> None:
+    try:
+        await admin.write_down(owner.id, what, old, new)
+    except store.Missing:
+        raise NOT_READY from None
+
+
+async def _now() -> admin.Kept:
+    try:
+        return await admin.read()
+    except store.Missing:
+        raise NOT_READY from None
+
+
+async def _the_one_with(email: str) -> admin.Account:
+    try:
+        found = await admin.the_one_with(email)
+    except store.Missing:
+        raise NOT_READY from None
+    if found is None:
+        raise HTTPException(404, "unknown")
+    return found
+
+
+@router.post("/line/look")
+async def look(_owner: TheOwner, request: Request) -> Found:
+    """Whose email this is, for the question before the line is linked. It changes nothing."""
+    found = await _the_one_with((await sent_as(Search, request)).email)
+    return Found(id=found.id, name=found.name, email=found.email)
+
+
+@router.put("/line", status_code=204)
+async def link(owner: TheOwner, request: Request) -> None:
+    """The owner's own number answers for this account from now on. Nothing else moves: people and
+    their saved numbers stay in the space where they are."""
+    sent = await sent_as(Link, request)
+    own = next((line for line in phone_line.every_line() if line.via is OWN_LINE), None)
+    if own is None or own.shared:
+        raise HTTPException(409, "not_set_up")
+    kept, found = await asyncio.gather(_now(), _the_one_with(sent.email))
+    if found.id != sent.id:
+        raise HTTPException(409, "look_again")  # somebody else has this email now
+    await _write_down(owner, admin.LINE + OWN_LINE, _account_of(own, kept) or None, found.id)
+    await admin.link(OWN_LINE, found.id)
+    switches.forget()
+
+
+@router.put("/feature", status_code=204)
+async def switch(owner: TheOwner, request: Request) -> None:
+    """The page can only take away what the server's settings allow, and give that back."""
+    sent = await sent_as(Switch, request)
+    if not on_the_server()[sent.feature]:
+        raise HTTPException(409, "not_set_up")
+    was_on = sent.feature not in (await _now()).off
+    if was_on is sent.on:
+        return
+    old, new = ("on" if each else "off" for each in (was_on, sent.on))
+    await _write_down(owner, admin.FEATURE + sent.feature, old, new)
+    await admin.switch(sent.feature, on=sent.on)
+    switches.forget()
+
+
+# --- accounts
+
+
+def _shown(found: list[admin.Account]) -> list[AccountView]:
+    return [
+        AccountView(
+            name=one.name,
+            email=one.email,
+            since=one.created_at,
+            phone_access=one.phone_access,
+            is_admin=one.is_owner,
+        )
+        for one in found
+    ]
+
+
+@router.get("/accounts")
+async def read_accounts(_owner: TheOwner) -> list[AccountView]:
+    return _shown(await admin.accounts())
+
+
+@router.post("/accounts")
+async def find_accounts(_owner: TheOwner, request: Request) -> list[AccountView]:
+    """The email is in the body, so that it stays out of every log."""
+    sent = await sent_as(Search, request)
+    try:
+        return _shown(await admin.with_email(sent.email))
+    except store.Missing:
+        raise NOT_READY from None
+
+
+# --- who changed what
+
+
+@router.get("/log")
+async def read_log(_owner: TheOwner) -> list[ChangeView]:
+    try:
+        changes = await admin.newest_changes()
+    except store.Missing:
+        return []
+
+    def ids(one: admin.Change) -> list[int | None]:
+        values = (one.old_value, one.new_value) if one.what.startswith(admin.LINE) else ()
+        return [one.by_user, one.about_user, *(value and int(value) for value in values)]
+
+    there = await admin.by_id(each for one in changes for each in ids(one) if each)
+
+    def called(user_id: int | str | None) -> str | None:
+        account = there.get(int(user_id)) if user_id else None
+        return account and (account.email or account.name)
+
+    return [
+        ChangeView(
+            at=one.at,
+            by=called(one.by_user),
+            what=one.what,
+            about=called(one.about_user) if one.what == PHONE_ACCESS else None,
+            old=called(one.old_value) if one.what.startswith(admin.LINE) else one.old_value,
+            new=called(one.new_value) if one.what.startswith(admin.LINE) else one.new_value,
+        )
+        for one in changes
+    ]
+
+
+@router.api_route(
+    "{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+)
+async def nothing_else(rest: str) -> None:
+    """The last one here. "Method not allowed" would tell that there is something."""
+    raise HTTPException(404, "Not Found")

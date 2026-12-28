@@ -16,10 +16,11 @@ from uuid import UUID
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import phone_line, store
+from .. import phone_line, store, switches
 from ..core.incoming import via_of
 from ..stores import live
 from ..stores.live import Live
+from ..switches import Feature
 from .help import MyUser
 
 logger = logging.getLogger("elefonto.live")
@@ -41,7 +42,8 @@ class LiveView(BaseModel):
 def may_join(user: store.User, live_id: UUID) -> bool:
     """Only a call to the user's own number."""
     line = phone_line.settings()
-    own = line is not None and line.joins and line.user_id == user.id
+    on = line is not None and line.joins and switches.allows(Feature.JOIN)
+    own = on and line.user_id == user.id
     return own and via_of(live_id) is line.via
 
 
@@ -136,10 +138,12 @@ async def shall_i_connect(
 
 
 async def wants_them(phone: str, line: phone_line.Settings) -> bool:
-    person = await phone_line.who_rang(phone, line)
-    call = live.only_one(await live.recent(line.user_id, person.id, line.via)) if person else None
+    user, person = await phone_line.reach(phone, line)
+    if not user or not person or not switches.allows(Feature.JOIN):
+        return False
+    call = live.only_one(await live.recent(user.id, person.id, line.via))
     if call is None or call.join_pressed_at is None or call.told_agent_at:
         return False
-    if await live.needs_help(line.user_id, person.id, call.started_at, line.via):
+    if await live.needs_help(user.id, person.id, call.started_at, line.via):
         return False
     return await live.tell_agent(call.id)

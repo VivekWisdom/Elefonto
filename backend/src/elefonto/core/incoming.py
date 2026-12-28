@@ -35,13 +35,14 @@ def mode_for(person: Person | None) -> Mode:
 # What the greeting says after the AI's name and "This call is recorded." Fixed, so no model writes it.
 # The agent speaks these two languages. It names who gets the message before the caller says a word,
 # and everyone who is turned away hears the number for an emergency.
-ONE, CHOOSE, SAVED_ONLY, ON_NO_LIST, UNCLEAR, FULL = (
+ONE, CHOOSE, SAVED_ONLY, ON_NO_LIST, UNCLEAR, FULL, OFF = (
     "one",
     "choose",
     "saved_only",
     "on_no_list",
     "unclear",
     "full",
+    "off",  # the owner of the app switched the shared number off
 )
 SAYS = {
     Language.HINDI: {
@@ -51,6 +52,7 @@ SAYS = {
         ON_NO_LIST: "आपका नंबर यहाँ किसी की सूची में नहीं है, इसलिए संदेश नहीं लिया जा सकता।",
         UNCLEAR: "यह पता नहीं चल पा रहा कि यह फ़ोन किसके लिए है, इसलिए संदेश नहीं लिया जा सकता।",
         FULL: "आज और संदेश नहीं लिए जा सकते। कल फिर फ़ोन कीजिए।",
+        OFF: "इस नंबर पर अभी कोई संदेश नहीं लिया जा सकता।",
     },
     Language.ENGLISH: {
         ONE: "{names} can't talk right now. {names} gets a summary. What would you like to say?",
@@ -59,6 +61,7 @@ SAYS = {
         ON_NO_LIST: "Your number isn't on anyone's list here, so I can't take a message.",
         UNCLEAR: "I can't tell who this call is for, so I can't take a message.",
         FULL: "I can't take more messages today. Please try again tomorrow.",
+        OFF: "This number can't take any messages at the moment.",
     },
 }
 IN_AN_EMERGENCY = {

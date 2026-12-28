@@ -5,9 +5,10 @@ import asyncio
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import phone_line, store
+from .. import phone_line, store, switches
 from ..core import limits
 from ..stores import line as lines
+from ..switches import Feature
 from .help import MyUser
 
 router = APIRouter()
@@ -44,9 +45,10 @@ def what_is_there(user: store.User) -> LineView:
         # Only for accounts that the owner named, and never for a space that ends by itself: their
         # people would ring a number that forgot them.
         shared=any(line.shared for line in every)
+        and switches.allows(Feature.SHARED_LINE)
         and phone_line.is_named(user)
         and user.expires_at is None,
-        has_own=own and first.closes,
+        has_own=own and first.closes and switches.allows(Feature.ONLY_MY_PEOPLE),
         calls_a_day=limits.a_day(limits.Kind.LINE)[0],
     )
     if own and second:

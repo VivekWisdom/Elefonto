@@ -1,13 +1,13 @@
 """How the app is doing, as counts. Only the owner may see them."""
 
 import asyncio
-from typing import Annotated
 
-from fastapi import APIRouter, Cookie, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from ..core import success
 from ..stores import trust
+from .access import TheOwner
 
 router = APIRouter(prefix="/api")
 
@@ -32,11 +32,6 @@ async def period(days: int) -> Period:
 
 
 @router.get("/numbers")
-async def read_numbers(space: Annotated[str | None, Cookie()] = None) -> list[Period]:
-    """The newest period first. Anyone else is told that there is no such page."""
-    from .app import my_user, user_key  # they import this file
-
-    user = await my_user(user_key(space))
-    if not user.is_owner:
-        raise HTTPException(404, "Not Found")
+async def read_numbers(_owner: TheOwner) -> list[Period]:
+    """The newest period first."""
     return list(await asyncio.gather(*(period(days) for days in success.PERIODS)))
