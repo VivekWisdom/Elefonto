@@ -260,7 +260,10 @@ class Interpreter:
     async def _speak(self, listener: Side, text: str, started: float, translated: float) -> None:
         async with listener.speaking:
             first = None
-            async with listener.tts.synthesize(text) as speech:
+            # Heard as soon as it begins. `synthesize` would wait for the whole sentence.
+            async with listener.tts.stream() as speech:
+                speech.push_text(text)
+                speech.end_input()
                 async for event in speech:
                     if self.quiet:
                         return

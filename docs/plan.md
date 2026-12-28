@@ -35,6 +35,34 @@ web (Next.js, Vercel) --> api (FastAPI, Vercel) --> Supabase
 
 Most of the delay is Saaras deciding that someone has finished. It waits 1000 ms by default; we use 500 ms. It can go lower, but would cut off people who pause mid-sentence.
 
+### Quick replies (28 December, off without `QUICK_REPLIES=1`)
+
+One silence for everyone is slow for those who have finished, and too short for those who are looking for a word. So the silence and the wait are two things now:
+
+1. Saaras hands over the words after 0.25 s of silence. Prism, 105B and Bulbul begin at once, side by side.
+2. Prism says how likely it is that the sentence breaks off (`unfinished`) and that more is coming (`more`, a new question). The turn is over after 0.9 s of silence if they have clearly finished, 1.2 s if we aren't sure or they only said one word, 1.5 s if more is likely, 2.45 s if the sentence breaks off.
+3. If they go on before that, nobody hears the prepared reply. What they say next belongs to the same turn, and is read whole.
+
+A reply is heard only after Prism has read the whole turn. A stop or an emergency still needs half a second of silence, as before, and what follows such a pause is also read alone. Anyone with "wait longer" or "speak slower", and everyone of 60 and over, keeps the old waits. So does someone whom a quick reply has cut off twice. The waits before fixed lines stay as they were.
+
+**What was measured.** Whole calls on one computer with the real worker and LiveKit, a made-up person with Bulbul's voice, and pauses of 0.5 to 1.5 seconds put in by hand. Prism's answers were real. Saaras's live connection couldn't be reached there, so its words came after a fixed time, and the times of the models are set so that the old waits give the 1.41 s measured above:
+
+| | Before | Quick |
+|---|---|---|
+| Reply to someone who doesn't pause, Hindi | 1.41 s median, 1.52 slowest | **1.22 s**, 1.59 slowest |
+| The same, English | 1.43 s, 1.46 slowest | **1.17 s**, 1.20 slowest, until the AI has cut in twice (8 replies); then 1.43 s |
+| Cut off, Hindi (100 pauses) | 28 | **14** |
+| Cut off, English | 32 of 100 pauses | **16 of 84** (stopped early) |
+| Of these, at pauses up to 1.1 s | 1 of 120 | 2 of 116 |
+| With Sarvam's real speed from that computer, 0.39 s away for each request, Hindi, 12 replies | 1.94 s, 2.64 slowest | **1.58 s**, 1.63 slowest |
+| From "yes" to the next fixed line | 1.0 s | 1.0 s |
+
+`scripts/eval_pauses.py` works the same out from Prism's answers alone, in all 11 languages (141 pauses): median 1.41 s before and 1.15 s now. Nobody is cut off more often up to a pause of 1.1 s, 1% instead of 0% at 1.3 s, and 26% instead of 48% at 1.5 s. Longer pauses are as before. Eight of the languages were only checked, not used for setting the thresholds.
+
+**Not proven:** the same on a real call. It needs one with Saaras's live connection, before and after, with someone who takes their time.
+
+Two smaller gains came with it. Bulbul's first 50 to 80 ms are silence, which quick replies leave out. And live translation, with or without the setting, now plays a sentence as soon as its sound begins: from this computer that was after 0.42 to 0.49 s instead of 0.58 to 1.20 s.
+
 ## Memory and recap (M3)
 
 1. During the companion chat, what is said stays in the worker's memory only.
@@ -347,6 +375,8 @@ They speak Bengali, and the user reads and hears Hindi or English.
 - Off for under 18.
 
 **Measured on 26 December:** 105B translates a sentence in about 0.2 s, against 0.6 s for Sarvam Translate, which steps in when 105B fails. In test calls the translation was heard 1.5 to 1.9 s after the sentence ended. **Cost:** about ₹4 a minute (estimate), because both sides are heard, translated and spoken.
+
+**Times and amounts (28 December).** The check compared sets of digits, so it refused 528 of 720 clock times although they were right, and let 9:20 through for "20 minutes to 9". Now both sides are read as times, dates and amounts, in digits or in words, in all 11 languages (`core/said_numbers.py`). One fault is out of its reach: asked to write down "चार बजने में बीस मिनट" (3:40), Saaras itself sometimes writes 4:20.
 
 **Risks:** the echo of the interpreter being translated again, two people talking at once, and guesses about gender. In the test, Sarvam gave a speaker of unknown gender the feminine form in Hindi.
 

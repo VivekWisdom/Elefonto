@@ -30,6 +30,19 @@ class Reading(NamedTuple):
     stops: bool = False  # also when the event is an emergency, which comes first
     no_words: bool = False  # they don't want the chat written down
     failed: bool = False  # Prism didn't answer, so none of this is known
+    # How sure Prism is, from 0 to 1. None: it wasn't asked.
+    breaks_off: float | None = None
+    more: float | None = None  # they will go on by themselves
+
+
+def joined(whole: Reading, alone: Reading) -> Reading:
+    """What `whole` says, and a stop or an emergency also when only its last part shows it."""
+    event, stops = whole.event, whole.stops or alone.stops
+    if Event.EMERGENCY in (whole.event, alone.event):
+        event = Event.EMERGENCY
+    elif stops:
+        event = Event.STOP
+    return whole._replace(event=event, stops=stops)
 
 
 async def ask(sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]) -> dict:
@@ -70,10 +83,11 @@ async def understand(
     language: Language,
     written: bool = False,
     *,
+    quick: bool = False,
     seconds: float = TIMEOUT_SECONDS,
 ) -> Reading:
     """Never raises. An answer that makes no sense counts as none."""
-    questions = decisions.questions(state, language, written=written)
+    questions = decisions.questions(state, language, written=written, quick=quick)
     try:
         found = await ask_safely(seconds, sarvam, questions, turn(said, language, asked))
         return Reading(
@@ -83,6 +97,8 @@ async def understand(
             decisions.asks_to_stop(state, found, language, said),
             kept_words.refuses_words(found),
             found is None,
+            decisions.score(found, "unfinished"),
+            decisions.score(found, "more"),
         )
     except Exception as error:  # noqa: BLE001  whatever it was, the turn must be read again
         logger.warning("Prism's answer was no use (%s)", type(error).__name__)

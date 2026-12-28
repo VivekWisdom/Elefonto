@@ -169,7 +169,7 @@ export const en = {
   practice: {
     tryIt: "Try a made-up call first",
     /** Small, on the button to that call, below its title. */
-    noAccount: "Made up. No account needed.",
+    noAccount: "No account needed.",
     allBusy: (name: string) =>
       `Every line is busy with someone else’s call right now. But here ${name} always has time for you.`,
     doneToday: (name: string) =>
@@ -177,7 +177,8 @@ export const en = {
     /** She was rung live, and nobody was there to play her. */
     away: (name: string) =>
       `The live call didn’t connect just now. But here ${name} always has time for you.`,
-    title: (name: string) => `Try a call with ${name}`,
+    /** On that button and above the call. It has to say who she is: made up, and a mother. */
+    title: (name: string) => `Call ${name}, a made-up mum`,
     text: (you: string) =>
       `You’re ${you}, and you ring your mother. It’s all made up: nobody is called, and it needs no microphone and no account. It takes about two minutes.`,
     label: (name: string) => `Made up. ${name} is played by an AI.`,

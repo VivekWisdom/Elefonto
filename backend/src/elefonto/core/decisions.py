@@ -137,6 +137,18 @@ def _unfinished(examples: Examples) -> dict:
     }
 
 
+# Only while replies may be quick (core/patience.py). "Unfinished" sees a sentence that breaks off, and
+# this one also a story that has only begun.
+MORE = {
+    "more": {
+        "type": "noul",
+        "instructions": "Is the person likely to say more after a short pause, without being "
+        "asked? Yes if the words break off, if they are searching for a word, or if they have only "
+        "begun to tell something. No if they asked something or their answer is complete.",
+    },
+}
+
+
 def _no_mood(examples: Examples) -> dict:
     return {
         "no_mood": {
@@ -223,10 +235,15 @@ _REPLY_EVENTS = {
 }
 
 
-def questions(state: State, language: Language, *, written: bool = False) -> dict:
+def questions(
+    state: State, language: Language, *, written: bool = False, quick: bool = False
+) -> dict:
     """Safety is checked on every turn. The rest depends on where the call is. `written`: a chat with
     the AI would be kept for the user. They may say no to that at any time, also before it begins.
-    `read` never looks at that answer, so it can't change what the call does."""
+    `read` never looks at that answer, so it can't change what the call does. The same goes for
+    `quick`, which asks if there is more to come."""
+    if quick and state is State.COMPANION:
+        return questions(state, language, written=written) | MORE
     if written:
         return questions(state, language) | kept_words.NO_WORDS
     examples = CALL_WORDS[language].examples
@@ -285,6 +302,11 @@ def read(
 
 def is_unfinished(answers: Mapping[str, Mapping] | None) -> bool:
     return bool(answers) and "unfinished" in answers and answers["unfinished"]["noul"] >= UNFINISHED
+
+
+def score(answers: Mapping[str, Mapping] | None, question: str) -> float | None:
+    """None if it wasn't asked or answered."""
+    return answers[question]["noul"] if answers and question in answers else None
 
 
 def refuses_mood(answers: Mapping[str, Mapping] | None) -> bool:

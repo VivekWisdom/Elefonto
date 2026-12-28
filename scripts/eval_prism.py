@@ -1,6 +1,6 @@
 """Score Prism on labelled replies in one language, all made up.
 
-    uv run --project backend scripts/eval_prism.py [--language bn] [--all] [--not-written]
+    uv run --project backend scripts/eval_prism.py [--language bn] [--all] [--not-written] [--quick]
 
 Every reply on a call is asked as if the user keeps the words of chats, because that adds a question.
 `--not-written` leaves it out, to compare. `no_words_early.json` has replies that say no to it before
@@ -84,7 +84,9 @@ def early(language: Language) -> list[tuple[State, bool | None, str | None, str]
     ]
 
 
-async def main(language: Language, show_all: bool, groups: list[str], written: bool) -> None:
+async def main(
+    language: Language, show_all: bool, groups: list[str], written: bool, quick: bool = False
+) -> None:
     client, gate, times = voice.client(), asyncio.Semaphore(4), []
     taken = []  # replies about something else that count as a no to writing it down
     asked = last_said(language)
@@ -100,7 +102,7 @@ async def main(language: Language, show_all: bool, groups: list[str], written: b
             questions, seen = decisions.overlap_questions(language), prism.turn(said, language)
         else:
             state = state or State(group)
-            questions = decisions.questions(state, language, written=written)
+            questions = decisions.questions(state, language, written=written, quick=quick)
             seen = prism.turn(said, language, asked[state])
         async with gate:
             start = time.perf_counter()
@@ -182,6 +184,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--not-written", action="store_true", help="without the question about writing it down"
     )
+    parser.add_argument(
+        "--quick", action="store_true", help="as with QUICK_REPLIES=1, which adds a question"
+    )
     parser.add_argument("--group", action="append", help="only this one, such as knows_user")
     args = parser.parse_args()
-    asyncio.run(main(args.language, args.all, args.group or [], not args.not_written))
+    asyncio.run(main(args.language, args.all, args.group or [], not args.not_written, args.quick))

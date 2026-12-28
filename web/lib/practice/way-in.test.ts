@@ -52,7 +52,7 @@ test("the recorded call is the main button wherever a stranger can open a space,
   assert.equal(button.props.href, "/try");
   assert.match(String(button.props.className), /bg-accent/);
   assert.equal(button.text, `${en.practice.title("Mammi")}${en.practice.noAccount}`);
-  assert.match(en.practice.noAccount, /^Made up\. /); // it must never promise a real call
+  assert.equal(button.text, "Call Mammi, a made-up mumNo account needed."); // it must never promise a real call
 
   const start = (await opened(refuse("busy"))).all("button")[0];
   assert.doesNotMatch(String(start.props.className), /bg-accent/);
@@ -118,6 +118,19 @@ test("it always says that Mammi is played by an AI, also when she answers live",
   assert.match(bn.practice.label("মা"), /AI/);
   for (const language of ALL_LANGUAGES.filter((one) => one !== "en" && one !== "bn")) {
     assert.match(JSON.parse(read(`lib/words/more/${language}.json`))["practice.label"], /AI/, language);
+  }
+});
+
+test("the main button says in every language that a mother is meant and that she is made up", () => {
+  // "Try a call with Mammi" left people asking who Mammi is.
+  const says = {
+    hi: /काल्पनिक \{0\}/, mr: /काल्पनिक \{0\}/, gu: /કાલ્પનિક \{0\}/, pa: /ਕਾਲਪਨਿਕ \{0\}/, od: /କାଳ୍ପନିକ ମା/,
+    ta: /கற்பனை அம்மா/, te: /కల్పిత అమ్మ/, kn: /ಕಾಲ್ಪನಿಕ ಅಮ್ಮ/, ml: /സാങ്കൽപ്പിക അമ്മ/,
+  };
+  assert.equal(en.practice.title("Mammi"), "Call Mammi, a made-up mum");
+  assert.match(bn.practice.title("মাম্মি"), /^কাল্পনিক মা মাম্মি/);
+  for (const [language, made] of Object.entries(says)) {
+    assert.match(JSON.parse(read(`lib/words/more/${language}.json`))["practice.title"], made, language);
   }
 });
 

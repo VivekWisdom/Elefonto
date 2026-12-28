@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
 from dataclasses import replace
 from datetime import datetime
 from functools import cached_property, partial
@@ -11,6 +11,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import aiohttp
+import numpy as np
 from livekit import api, rtc
 from livekit.agents import (
     Agent,
@@ -27,7 +28,7 @@ from livekit.plugins import sarvam
 
 from .. import faults, notify, store
 from ..config import agent_name
-from ..core import age, companion, details, interpreter, limits, lines, mammi
+from ..core import age, companion, details, interpreter, limits, lines, mammi, patience
 from ..core.flow import Event, Flow, Line, Move, Outcome, State
 from ..core.language import Language, code, in_language, live_code
 from ..core.rules import Person, may_leave_message, why_not_call
@@ -53,6 +54,7 @@ from ..stores import words as saved_words
 from . import warm
 from .clips import Clips, NoClip
 from .interpreter import Interpreter, Side
+from .patience import Patience
 from .unread import Turn, Unread
 from .words import Words, for_call
 from .words import forget as forget_words
@@ -75,9 +77,11 @@ CHECKS_SECONDS = 6  # for turns still being read as the AI leaves. Longer than P
 UNREAD_SECONDS = 150  # which leaves room for the recap
 NOBODY_READ_SECONDS = 250  # while no model has read one: then there is no recap to write anyway
 SAVE_TRIES = 5
+REPLIES_BEGUN = 4  # in one turn, before it is over: 105B answers about 40 requests a minute
 PUBLISH_SECONDS = 1.5  # speech waits for this, so a slow answer is given up on
 PUBLISH_TRIES = 2
 SAMPLE_RATE = 24000
+SILENT_BELOW = 200  # of 32768
 # People switch to Hindi on a Bengali call. Without these, Saaras heard "don't phone" as nonsense.
 LISTEN_FOR = {
     Language.BENGALI: [
@@ -129,15 +133,21 @@ server.on("worker_started", lambda: warm.start(lambda: bool(server.active_jobs))
 
 
 def build_session(
-    language: Language, waits: age.Waits = age.USUAL_WAITS, pace: float = age.USUAL_PACE
+    language: Language,
+    waits: age.Waits = age.USUAL_WAITS,
+    pace: float = age.USUAL_PACE,
+    quick: bool = False,
 ) -> AgentSession:
+    """`quick`: `Patience` decides when a turn is over, and the voice may begin before that. LiveKit
+    plays nothing until Prism has read the turn."""
+    early = {"preemptive_tts": True, "max_speech_duration": 60.0, "max_retries": REPLIES_BEGUN}
     return AgentSession(
         stt=sarvam.STTRealtime(
             model="saaras:v4",
             language=live_code(language),
             mode="codemix",  # keeps the English words people mix in
             stream_type="fast",
-            vad_min_silence_ms=waits.end_of_turn_ms,
+            vad_min_silence_ms=patience.SHORT_MS if quick else waits.end_of_turn_ms,
             keyterms=LISTEN_FOR.get(language),
         ),
         # Reasoning off: with it on, the first word can take seconds.
@@ -151,7 +161,8 @@ def build_session(
         vad=None,  # Saaras detects speech itself
         turn_handling={
             "turn_detection": "stt",
-            "endpointing": {"min_delay": 0.2},
+            "endpointing": {"min_delay": 0.0 if quick else 0.2},
+            "preemptive_generation": early if quick else {},
             # "vad" keeps LiveKit's own interruption model off: Sarvam models only.
             # By default LiveKit mutes the caller during lines that can't be interrupted. We need to
             # hear "stop calling me" or an emergency at any time.
@@ -160,6 +171,27 @@ def build_session(
         aec_warmup_duration=None,  # this also mutes the caller, at the start of the call
         user_away_timeout=None,  # Call.watch_silence does this
     )
+
+
+async def without_a_silent_start(
+    frames: AsyncIterable[rtc.AudioFrame],
+) -> AsyncIterator[rtc.AudioFrame]:
+    begun = skipped = False
+    async for frame in frames:
+        if not begun:
+            samples = np.abs(np.frombuffer(frame.data, np.int16).astype(np.int32))
+            loud = np.flatnonzero(samples > SILENT_BELOW)
+            if not loud.size and not skipped:
+                skipped = True  # one frame at most, so that a quiet voice is never lost
+                continue
+            begun = True
+            first = int(loud[0]) // frame.num_channels if loud.size else 0
+            first = max(first - frame.sample_rate // 100, 0)  # keeps its soft start
+            if first:
+                kept = np.frombuffer(frame.data, np.int16)[first * frame.num_channels :]
+                left = frame.samples_per_channel - first
+                frame = rtc.AudioFrame(kept.tobytes(), frame.sample_rate, frame.num_channels, left)
+        yield frame
 
 
 class Companion(Agent):
@@ -187,10 +219,22 @@ class Companion(Agent):
 
     async def stt_node(self, audio, model_settings):
         """Leave out "हाँ" and "अच्छा" said while she talks, so that she carries on."""
-        async for event in Agent.default.stt_node(self, audio, model_settings):
-            if isinstance(event, stt.SpeechEvent) and await self._call.is_only_listening(event):
-                continue
+
+        async def speech():
+            async for event in Agent.default.stt_node(self, audio, model_settings):
+                if isinstance(event, stt.SpeechEvent) and await self._call.is_only_listening(event):
+                    continue
+                yield event
+
+        waits = self._call.patience
+        async for event in waits.hold(speech()) if waits else speech():
             yield event
+
+    async def tts_node(self, text, model_settings):
+        """Bulbul begins with a few hundredths of a second of silence."""
+        spoken = Agent.default.tts_node(self, text, model_settings)
+        async for frame in without_a_silent_start(spoken) if self._call.patience else spoken:
+            yield frame
 
 
 class Call:
@@ -199,6 +243,9 @@ class Call:
     alerted = False  # the user knows that they may need help
     said_stop = False  # or may have
     trial = False  # only to try the app: see `api/places.py`. With a made-up Mammi, `acted` says it
+    may_hurry = True  # when replies may be quick at all
+    patience: Patience | None = None  # None: the old waits
+    early: tuple[tuple, asyncio.Task[prism.Reading]] | None = None  # of a turn that may go on
     nobody_read = False  # so there is no recap, and the user has to ask them how it was
 
     def __init__(
@@ -230,7 +277,12 @@ class Call:
         self.interpreter_clips: dict[Line, dict[str, voice.Clip]] = {}  # by who hears it
         self.waits = age.waits(self.person.wait_longer)
         self.pace = age.pace(self.person.speak_slower)
-        self.session = build_session(self.language, self.waits, self.pace)
+        if self.may_hurry and patience.may_be_quick(self.person):
+            self.patience = Patience(
+                self.quiet_for, lambda: self.flow.state is State.COMPANION and not self.left
+            )
+        quick = self.patience is not None
+        self.session = build_session(self.language, self.waits, self.pace, quick)
         self.clips = Clips({})
         self.last_said = ""
         self.note: str | None = None
@@ -426,6 +478,8 @@ class Call:
         if move is None or self.left:
             return False
         logger.info("%s -> %s", event, move.state)
+        if self.patience:
+            self.patience.let_go()
         if move.state in (State.CONNECTED, State.HELP, State.TRANSLATING) and not self.interpreter:
             self.session.input.set_audio_enabled(False)  # stop listening at this moment
         for timer in self.timers:
@@ -629,6 +683,8 @@ class Call:
         if self.left:
             return
         self.left = True
+        if self.patience:
+            self.patience.let_go()
         if self.watcher:
             self.watcher.cancel()
         self.cancel_owed_reply()
@@ -870,6 +926,39 @@ class Call:
         task.add_done_callback(self.checks.discard)
         return task
 
+    def begin_reading(self, state: State, said: str, alone: str | None) -> asyncio.Task:
+        """Before the turn is over. `heard` uses it if nothing was added."""
+        asked, written = self.last_said, self.words is not None
+
+        async def read() -> prism.Reading:
+            whole = prism.understand(
+                self.sarvam, state, said, asked, self.language, written, quick=True
+            )
+            if alone is None:
+                return await whole
+            # It used to be a turn of its own. A long story before it must not hide a stop.
+            only_safety = State.TRANSLATING
+            return prism.joined(
+                *await asyncio.gather(
+                    whole, prism.understand(self.sarvam, only_safety, alone, "", self.language)
+                )
+            )
+
+        task = asyncio.create_task(read())
+        self.early = ((state, said.split(), asked, written), task)
+        return task
+
+    async def quiet_for(self, said: str, alone: str | None) -> float:
+        """How much silence ends this turn."""
+        state = self.flow.state
+        if state not in (State.CHECKING_THEM, State.COMPANION) or not self.disclosed.is_set():
+            return patience.quiet_for(state, said, None, None, None)
+        # Shielded: they may go on, but `heard` may need it.
+        found = await asyncio.shield(self.begin_reading(state, said, alone))
+        return patience.quiet_for(
+            state, said, found.event, found.breaks_off, found.more, hurried=self.patience.hurried
+        )
+
     async def heard(self, said: str, *, over_line: bool = False) -> bool:
         """Work out what a turn means. True if the chat model should stay quiet."""
         if not said.strip():
@@ -890,10 +979,14 @@ class Call:
         asked_in = State.ENDED if chat_over else state
         asked = self.last_said
         written = self.words is not None
-        reading, _ = await asyncio.gather(
-            prism.understand(self.sarvam, asked_in, said, asked, self.language, written),
-            self.take_back(said),
-        )
+        early, self.early = self.early, None
+        if waited := early is not None and early[0] == (asked_in, said.split(), asked, written):
+            understanding = early[1]
+        else:
+            understanding = prism.understand(
+                self.sarvam, asked_in, said, asked, self.language, written
+            )
+        reading, _ = await asyncio.gather(understanding, self.take_back(said))
         event, unfinished = reading.event, reading.unfinished
         logger.info("Prism %.2f s in %s: %s", time.perf_counter() - started, state, event)
         missed = None
@@ -925,7 +1018,7 @@ class Call:
             return True
         if over_line:
             self.owe_reply(AFTER_LINE_SECONDS)
-        elif unfinished or self.session.user_state == "speaking":
+        elif (unfinished and not waited) or self.session.user_state == "speaking":
             self.owe_reply(self.waits.mid_sentence)
             return True
         return False
