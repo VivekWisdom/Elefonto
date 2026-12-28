@@ -175,6 +175,7 @@ USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
     "voice_reports,voice_reported_at,network,speaks_as,phone_access,adult_said_at,email,voices(*)"
 )
+COUNTED_CALL = "counted_call"  # in `usage`, but it limits nothing
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
 
 
@@ -355,8 +356,10 @@ def _refused(
 
 
 async def forget_old_networks() -> None:
-    """The counts stay, but not which connection they came from."""
+    """The counts stay, but not which connection they came from. What stands there for a counted phone
+    call is about no connection, and goes by itself (`stores/line.py`)."""
     params = {
+        "kind": f"neq.{COUNTED_CALL}",
         "network": "not.is.null",
         "created_at": f"lt.{(datetime.now(UTC) - A_DAY).isoformat()}",
     }

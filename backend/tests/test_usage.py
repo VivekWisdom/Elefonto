@@ -27,21 +27,22 @@ from sarvamai.core.api_error import ApiError
 from elefonto import faults, phone_line, store, usage
 from elefonto.api import app as module
 from elefonto.config import ROOT
-from elefonto.core import prices
+from elefonto.core import incoming, prices
 from elefonto.core.language import Language
 from elefonto.core.prices import Feature, Service, Unit
 from elefonto.sarvam import dictate, letter, planner, prism, voice
+from elefonto.stores import line as lines
 from elefonto.worker import agent, costs
 
 from .fake_costs import today
 from .test_api import client, database  # noqa: F401
-from .test_live import house  # noqa: F401
+from .test_live import ago, house  # noqa: F401
 from .test_messages import link, listen, reply
 from .test_messages import world as sent_world  # noqa: F401
 from .test_phone_line import HOOK, NUMBER, ask, deliver, finished
 from .test_planner import Cowork, Home, cowork, says  # noqa: F401
 from .test_rules import person
-from .test_two_lines import SHARED, both  # noqa: F401
+from .test_two_lines import FIRST, SHARED, both  # noqa: F401
 from .test_worker import call, in_a_chat, saved  # noqa: F401
 
 SRC = ROOT / "backend/src/elefonto"
@@ -700,6 +701,53 @@ def test_a_call_that_sarvam_sends_again_is_counted_once(house, monkeypatch):  # 
     assert not house.db.rows("costs")
     assert deliver(house.sarvam, finished()) == 204
     assert len(house.db.rows("costs")) == 2
+
+
+@pytest.mark.parametrize("line", [FIRST, SHARED])
+@pytest.mark.parametrize("phone", [NUMBER, "+919999999999"])
+@pytest.mark.parametrize("said", ["I will ring again tomorrow", ""])
+def test_a_call_delivered_twice_is_counted_once(both, line, phone, said):  # noqa: F811
+    """Whoever rang, and also without a word, when nothing of the call is saved."""
+    for _ in range(3):
+        assert deliver(both.sarvam, finished(phone, said=said) | {"duration": 61}, line[1]) == 204
+    rows = both.db.rows("costs")
+    assert {row["service"]: (row["amount"], row["requests"]) for row in rows} == {
+        Service.PHONE_AGENT: (2, 1),
+        Service.TELEPHONY: (3, 1),
+    }
+    # Another call is another one.
+    again = finished(phone, "another", said) | {"duration": 61}
+    assert deliver(both.sarvam, again, line[1]) == 204
+    assert {row["requests"] for row in both.db.rows("costs")} == {2}
+
+
+@pytest.mark.parametrize("line", [FIRST, SHARED])
+def test_what_shows_that_a_call_was_counted_says_nothing_about_it(both, line, monkeypatch):  # noqa: F811
+    sent = finished()
+    assert deliver(both.sarvam, sent, line[1]) == 204
+    (row,) = (each for each in both.db.rows("usage") if each["kind"] == store.COUNTED_CALL)
+    assert set(row) == {"id", "created_at", "kind", "network"}
+    assert re.fullmatch("[0-9a-f]{64}", row["network"])
+    via = phone_line.every_line()[line is SHARED].via
+    assert incoming.id_for(sent["interaction_id"], via).hex not in row["network"]
+    mark = row["network"]
+    monkeypatch.setenv("CRON_SECRET", "made-up")
+    for days, stays in ((6, True), (8, False)):
+        row["created_at"] = ago(days=days)
+        clean = {"Authorization": "Bearer made-up"}
+        assert both.sarvam.get("/api/clean-up", headers=clean).status_code == 200
+        found = [each for each in both.db.rows("usage") if each["kind"] == store.COUNTED_CALL]
+        assert [each["network"] for each in found] == ([mark] if stays else [])
+
+
+def test_a_call_that_nobody_can_look_up_is_not_counted_but_known(house, monkeypatch):  # noqa: F811
+    async def down(_mark):
+        raise store.StoreError("the database is down")
+
+    monkeypatch.setattr(lines, "first_time", down)
+    assert deliver(house.sarvam, finished()) == 204
+    assert house.taken and not house.db.rows("costs")
+    assert [row["kind"] for row in house.db.rows("faults")] == [faults.Fault.COSTS]
 
 
 def test_the_shared_number_is_nobodys_until_a_call_is_somebodys(both):  # noqa: F811

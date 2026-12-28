@@ -90,7 +90,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "What that phone number could do later",
-    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
+    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all, except the mark that its length was counted. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
@@ -114,7 +114,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "How much you use, and what it costs",
-    "For each day, how much your account used at Sarvam and LiveKit, and for what: such as seconds of speech, characters read aloud or minutes of a call, for a recap or a letter. Never what was said, whom you called or a time of day. What someone does on your call or with your message counts for you, never for them. The maker of this app sees these amounts for each account, with its name and email address, and what they cost, to know what the app costs. They’re deleted after 13 months, in the daily clean-up. When you delete everything, they stay in the sums without saying whose they were. If you haven’t signed in, they’re never kept as yours.",
+    "For each day, how much your account used at Sarvam and LiveKit, and for what: such as seconds of speech, characters read aloud or minutes of a call, for a recap or a letter. Never what was said, whom you called or a time of day. What someone does on your call or with your message counts for you, never for them. The maker of this app sees these amounts for each account, with its name and email address, and what they cost, to know what the app costs. They’re deleted after 13 months, in the daily clean-up. When you delete everything, they stay in the sums without saying whose they were. So that no call to the phone number is counted twice, we keep a mark for each for about a week: a code made from the call’s ID, which can’t be turned back, with the time it was made. It has no number, no name and no length. If you haven’t signed in, they’re never kept as yours.",
   ],
   [
     "If the maker of this app changes something for your account",

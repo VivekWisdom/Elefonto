@@ -5,6 +5,7 @@ halfway. Its own instructions handle a stop and an emergency on the call, and th
 """
 
 import asyncio
+import hashlib
 import logging
 import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -380,13 +381,29 @@ async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool
         logger.warning("the end of a call wasn't noted (%s)", type(error).__name__)
 
 
-async def at_once(ending: Callable[[], Awaitable[None]], rest: Callable[[], Awaitable[None]]):
-    """`rest` has the check for an emergency, so it never waits for `ending`, nor fails with it."""
-    noting = asyncio.create_task(ending())
+async def at_once(
+    rest: Callable[[], Awaitable[None]] | None, *beside: Callable[[], Awaitable[None]]
+) -> None:
+    """`rest` has the check for an emergency, so it never waits for what is `beside` it, nor fails
+    with it."""
+    noting = [asyncio.create_task(each()) for each in beside]
     try:
-        await rest()
+        if rest:
+            await rest()
     finally:
-        await asyncio.gather(noting, return_exceptions=True)
+        await asyncio.gather(*noting, return_exceptions=True)
+
+
+async def count_length(call_id: UUID, seconds: object) -> None:
+    """Sarvam may deliver a call again, also one without a word or for nobody, which is saved nowhere.
+    If nobody can tell whether it was counted, it isn't, and that is a fault. Never raises."""
+    usage.doing(For.PHONE_LINE)
+    try:
+        if await lines.first_time(hashlib.sha256(call_id.bytes).hexdigest()):
+            usage.on_the_phone(seconds)
+    except Exception as error:  # noqa: BLE001
+        logger.warning("the length of a call wasn't counted (%s)", type(error).__name__)
+        usage.missed()
 
 
 # --- after the call

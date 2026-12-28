@@ -1653,16 +1653,13 @@ async def call_is_over(
         # Nothing is saved, so that Sarvam can send it again. It is only counted.
         lost = BackgroundTask(faults.note, faults.Fault.SAVE)
         return JSONResponse({"detail": "The database didn't answer"}, 503, background=lost)
-    usage.doing(For.PHONE_LINE)
-    usage.on_the_phone(sent.duration)
+    call_id = incoming.id_for(sent.interaction_id, line.via)
+    beside = [partial(phone_line.count_length, call_id, sent.duration)]
     if line.alerts:
-        ended = partial(phone_line.hung_up, sent.user_phone_number, at, line, tell=rest is None)
-        if rest:
-            tasks.add_task(phone_line.at_once, ended, rest)
-        else:
-            tasks.add_task(ended)
-    elif rest:
-        tasks.add_task(rest)
+        beside.append(
+            partial(phone_line.hung_up, sent.user_phone_number, at, line, tell=rest is None)
+        )
+    tasks.add_task(phone_line.at_once, rest, *beside)
 
 
 def turns_of(sent: FinishedCall) -> list[tuple[bool, str]]:
@@ -2183,6 +2180,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         store.forget_old_invites,
         store.forget_old_others,
         store.forget_old_networks,
+        lines.forget_counted,
         alerts.forget_old,
         live.forget_old,
         own_phones.forget_old_codes,
