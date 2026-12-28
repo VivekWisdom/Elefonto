@@ -267,6 +267,7 @@ def test_each_other_way_to_sarvam_notes_by_itself():
         "sarvam/ring_out.py": ["https://apps.sarvam.ai"],  # when it says how the call went
         "worker/agent.py": ["sarvam.LLM(", "sarvam.STTRealtime(", "sarvam.TTS("],
         "worker/interpreter.py": ["models.STTRealtime(", "models.TTS("],
+        "worker/family.py": ["models.STTRealtime("],
     }
 
 

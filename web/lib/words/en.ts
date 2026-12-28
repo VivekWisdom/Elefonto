@@ -1274,6 +1274,9 @@ export const en = {
     helpText: "The AI tells them to call 112, and tries to alert you. Turn on notifications in Settings, so that an alert can reach you.",
     voice: "Your own voice",
     voiceText: "A copy of your voice can say hello for you. It’s made only from the text you read aloud here. You can delete it at any time.",
+    family: "Talk with the whole family",
+    familyText:
+      "In Circles, open “Family call” and make a link. Up to 12 people come in, and each hears and reads the others in their own language. An AI translates, and it can get things wrong.",
     limits: "What doesn’t work yet",
     limitLink: "Their phone rings by itself only with our Android app. It isn’t in any store yet. Otherwise you send them a link.",
     limitWrong: "The AI can mishear, translate badly, or leave something out of a recap.",
@@ -1390,5 +1393,26 @@ export const en = {
     words: "What people tell the AI is kept as text for 30 days. You can change that in Settings.",
     dont: "Don’t keep them",
     invite: (name: string) => `The AI writes chats down for ${name}. You can say no.`,
+  },
+  /** A call for up to 12 people, each in their own language. Its own page has words in `lib/family`. */
+  familyCall: {
+    title: "Family call",
+    short: "Up to 12 people, each in their own language",
+    about:
+      "Everyone speaks their own language, up to 12 people together. An AI hears everyone, translates, and says it again in each one’s language. The app keeps nothing of it.",
+    nobodyRung: "Nobody is rung. You send one link, and whoever opens it can come in.",
+    language: "Which language do you speak?",
+    make: "Make the link",
+    /** What the user sends with the link. */
+    message:
+      "Let’s all talk together! Everyone speaks their own language, and an AI translates. Open this link:",
+    works: "The link works for 24 hours, for up to 12 people at once.",
+    here: "In the call now",
+    nobody: "Nobody is in the call yet.",
+    goIn: "Go into the call",
+    open: "Your family call is open",
+    end: "End the call",
+    endAsk: "End it for everyone? Then the link stops working too.",
+    endYes: "Yes, end it",
   },
 };

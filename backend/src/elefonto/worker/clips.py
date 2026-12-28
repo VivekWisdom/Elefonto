@@ -34,6 +34,11 @@ class Clips:
         self._background: list[asyncio.Task] = []
 
     @property
+    def known(self) -> set[Hashable]:
+        """Every line there is a way to make."""
+        return set(self._makers)
+
+    @property
     def new(self) -> int:
         """How many had to be spoken. The others were already saved."""
         return sum(clip.new for clip in self.ready.values())

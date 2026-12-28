@@ -333,6 +333,7 @@ def test_every_setting_that_we_describe_is_listed():
     listed = {name for names in health.SETTINGS.values() for name in names}
     # Only for our own scripts, for a test of the iPhone app, and values that have a default.
     ours = {"SUPABASE_DB_PASSWORD", "APNS_SANDBOX", "VISITOR_CALLS_A_DAY"}
+    ours |= {"FAMILY_CALLS_A_DAY"}
     assert described - listed == ours | {"DEMO_USER_NAME", "DEMO_PERSON_NAME"}
     assert listed <= described
 

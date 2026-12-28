@@ -1087,6 +1087,48 @@ Asked for on 28 December: messages should look like a chat that goes both ways, 
 
 **Decided on 28 December:** texts stay until their owner deletes them. A link still ends after 7 days.
 
+## M41: a family call (built, switched off)
+
+Asked for on 28 December. One link brings up to 12 people into a call, and each hears and reads the others in their own language.
+
+**The pages**
+
+1. **Starting it:** "Family call" in Circles, and one line on Today (`/people/family`). The user says which language they speak and gets one link to send. Nobody is rung. The page shows who has come. Under it is "Go into the call".
+2. **Coming in:** `/family#<code>`, without an account or the app. It starts in the browser's language. An English browser says nothing about what someone speaks, so there they have to choose. The page says who invites and what the AI does. Then come their name and one tick: 18 or over, and an AI hears and translates. Without the microphone they can still listen and read.
+3. **In the call:** a label the whole time that an AI translates, or that they talk directly and why. Everyone keeps their place on the screen. What is said stands in the reader's language, the newest line largest, and a tap shows the original. Buttons: say that again, mute, more, leave, and "Without the AI". Under "More" are the size of the letters, the language, and who is here. Only for whoever made the link: the link again, taking someone out, bringing the AI back after somebody has sent it away, and ending it for all.
+4. **112** covers everything until it is closed. Then a red line with the number stays.
+
+**Choices**
+
+- One of the 12 places is kept for whoever made the link, so 11 guests at most. If more press at the same moment, those who came last go out again, and their page says that every place is taken.
+- One language for speaking, hearing and reading. Two would be right for someone who speaks Hindi and reads only English, but it is one more question at the door for everyone else.
+- Whose own voice is played is worked out in one place, `plays` in `web/lib/family/room.ts`. In doubt it is the person's own voice, so that nobody is silent.
+- A screen reader doesn't call out the lines, because it would talk over the voices that say the same. They can be read at any time.
+- A press on "Come in" starts a silent player for every voice there can be. Some phones let a page play only what was started in a press, and people come in later.
+- The lines are only in the page. They go when the language is changed or the page is closed.
+
+### M41, the AI and the server
+
+**How it works.** One job in the worker for the whole call, because LiveKit's plan runs five. Saaras hears each person in their own language. Each sentence goes into all the other languages with one request to Sarvam 105B, plain code compares numbers and days, and Prism checks the meaning. Bulbul speaks it in each language, with a stock voice of its own for each speaker. People with the same language hear each other directly, and that costs nothing.
+
+**What Sarvam's limits allow** (for the whole account, a minute: 105B 40 requests, Prism 120, speech 150)
+
+| | Needs per sentence | So at most |
+|---|---|---|
+| 105B | 1, however many languages | about 30 sentences a minute |
+| Prism | 2: danger, and meaning | 45, more if only danger is checked |
+| Speech | 1 for each other language | 120 spoken: 60 sentences with 3 languages, 24 with 6, **12 with 11** |
+
+People who take turns say about 10 to 12 sentences a minute. So up to six languages have room to spare, and **twelve people in eleven languages are at the limit**: if they talk fast or over each other, some of it is only written. With several family calls at once, or other calls beside them, a larger plan is needed (200 or 1,000 speech requests a minute).
+
+**If it doesn't fit:** first a sentence is only written, then the AI says that it can't translate for a moment, and everyone hears everyone directly. It comes back by itself. Never a silence without a word.
+
+**Cost, an estimate at list prices:** half an hour of lively talk is about ₹90 with four people in three languages and ₹350 with twelve in eleven. So an account has two such calls a day and everyone together five (`FAMILY_CALLS_A_DAY`).
+
+**What was tried and dropped:** one track for each pair of speaker and language. Twelve people would be 120 tracks. In a test 63 of them failed, and the job stood still for 1.6 seconds at a time.
+
+**To do before it is switched on:** `supabase db push` (table `family_calls`), `FAMILY_CALL=1` for the API and the worker, and one call with real people. A twelfth live connection to Saaras has never been tried: here the live connections were bridged.
+
 ## Order
 
 **Before the deadline (29 December):**

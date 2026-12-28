@@ -65,6 +65,11 @@ class User:
         return not self.is_owner
 
     @property
+    def is_kept(self) -> bool:
+        """Theirs for good: an account, or the owner's. Everyone else's ends by itself."""
+        return self.is_owner or self.auth_user_id is not None
+
+    @property
     def expired(self) -> bool:
         ends = self.expires_at
         return ends is not None and datetime.fromisoformat(ends) <= datetime.now(UTC)

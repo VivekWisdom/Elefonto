@@ -40,6 +40,7 @@ from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
     details,
+    family,
     incoming,
     interpreter,
     kept_words,
@@ -71,6 +72,8 @@ from ..rooms import (
     NO_TRANSLATION,
     RELATIVE,
     CallStatus,
+    FamilyStatus,
+    family_call_id,
     room_name,
 )
 from ..sarvam import dictate, translate, voice
@@ -80,6 +83,7 @@ from ..stores import accounts as linked
 from ..stores import admin as changes_made
 from ..stores import costs as costs_kept
 from ..stores import elephant as told_him
+from ..stores import family as family_calls
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
@@ -109,6 +113,7 @@ from . import (
 )
 from . import budget as money
 from . import chat as chats
+from . import family as families
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
@@ -120,6 +125,7 @@ logger = logging.getLogger("elefonto.api")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(usage.Metered)
+app.include_router(families.router)
 app.include_router(phone.router)
 app.include_router(helping.router)
 app.include_router(trust.router)
@@ -504,6 +510,7 @@ class Me(BaseModel):
     tell_stays: bool  # and stays open over every page, listening for the next thing
     tell_talks: bool  # and understands "no, make it seven", or two things at once
     can_chat: bool  # one chat for each person, on their page
+    can_family_call: bool  # one call for up to twelve, each in their own language
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
@@ -687,9 +694,17 @@ async def read_status(livekit: api.LiveKitAPI, call_id: UUID) -> CallStatus | No
     return CallStatus.load(found.rooms[0].metadata) if found.rooms else None
 
 
-async def active_calls(livekit: api.LiveKitAPI) -> int:
+def takes_a_place(room: api.Room) -> bool:
+    """Of the few that LiveKit's plan has for the AI. A family may talk for hours without it."""
+    if family_call_id(room.name):
+        return FamilyStatus.load(room.metadata).has_ai
+    return room.num_participants > 0
+
+
+async def active_calls(livekit: api.LiveKitAPI, but: str = "") -> int:
+    """`but`: the room that wants a place now."""
     rooms = (await livekit.room.list_rooms(api.ListRoomsRequest())).rooms
-    return sum(room.num_participants > 0 for room in rooms)
+    return sum(room.name != but and takes_a_place(room) for room in rooms)
 
 
 @app.post("/api/calls")
@@ -1839,6 +1854,7 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_stays=telling.stays() and switches.allows(Feature.TELL),
         tell_talks=telling.talks() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
+        can_family_call=families.is_open() and user.is_kept,
         rings_phones=ring_out.may_use(user) is not None,
         paused=paused_for(user),
         notify_key=notify.public_key(),
@@ -2175,6 +2191,12 @@ async def forget_expired(at_most: int) -> int:
     return gone
 
 
+async def forget_old_family_calls() -> None:
+    """Without the switch their table may not be there yet."""
+    if family.is_on():
+        await family_calls.forget_old()
+
+
 async def by_itself(step: Callable[[], Awaitable[int | None]]) -> int:
     """One part of the clean-up. If it fails, the others still run, and the owner hears of it."""
     try:
@@ -2205,6 +2227,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         own_phones.forget_old_codes,
         linked.forget_old_invites,
         circles.tidy_up,
+        forget_old_family_calls,
         stops.forget_old_faults,
         changes_made.forget_old_changes,
         costs_kept.forget_old,

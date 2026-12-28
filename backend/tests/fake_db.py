@@ -51,6 +51,7 @@ PARENTS = {
     ("saved_words", "people"): ("person_id", "id"),
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
+    ("family_calls", "users"): ("user_id", "id"),
     ("phone_rings", "people"): ("person_id", "id"),
 }
 STAYS = {
@@ -187,6 +188,7 @@ DEFAULTS = {
     "last_runs": dict,
     "elephant_sentences": sentence,
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
+    "family_calls": lambda: {"links": 0, "taken_out": [], "ai_since": None, "created_at": now()},
     "daily_limits": lambda: {
         "changed_at": now(),
         "told_on": None,

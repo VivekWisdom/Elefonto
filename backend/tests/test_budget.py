@@ -42,7 +42,7 @@ MIGRATION = (ROOT / "supabase/migrations/20261228160000_daily_limit.sql").read_t
 STOPS = {
     *(Kind.CALL, Kind.CLONE, Kind.LISTEN, Kind.TRANSLATE, Kind.DICTATE, Kind.MONTH, Kind.LETTER),
     *(Kind.NOTE, Kind.MESSAGE, Kind.CHANGE, Kind.LINE, Kind.RING_OUT, Kind.TELL, Kind.SPEAK),
-    Kind.ASK,
+    *(Kind.ASK, Kind.FAMILY),
 }
 DAY = (429, "day_limit")
 
@@ -169,6 +169,7 @@ def test_only_one_place_decides():
     assert going_on == {
         ("app.py", "answer"),
         ("direct.py", "leave_a_message"),
+        ("family.py", "_bring"),  # the AI comes back to a talk that it was translating
         ("answers.py", "hear_yes"),
         ("phone_line.py", "answer_shared"),  # it looked at the money just before
     }

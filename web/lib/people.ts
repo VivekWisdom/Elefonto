@@ -111,6 +111,8 @@ export type Me = {
   tell_talks: boolean;
   /** One chat for each person, on their page. */
   can_chat: boolean;
+  /** One link brings up to 12 people into a call, each in their own language. */
+  can_family_call: boolean;
   /** The AI may ring ordinary phones for them, so whoever is asked for a yes has to know of it. */
   rings_phones: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */

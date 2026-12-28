@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { Column, Columns, sheet } from "@/components/columns";
+import { FamilyCallLine } from "@/components/family-call-line";
 import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -57,6 +58,7 @@ export function PeopleScreen() {
         ))}
       </ul>
       <Column className="wide:col-start-2 wide:row-start-2">
+        <FamilyCallLine />
         <Foot aboveTabs>
           <Link href="/people/new" className={primary}>
             {t.addSomeone}

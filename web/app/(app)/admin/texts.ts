@@ -136,6 +136,7 @@ export const t = {
     week_plan: "Week plans",
     phone_line: "The phone line",
     ring_out: "Ringing ordinary phones",
+    family_call: "Family calls",
     other: "Something else",
   },
 
@@ -222,6 +223,7 @@ export const t = {
     speak: "the elephant’s spoken answers",
     card: "pressing or closing the elephant’s card",
     ask: "questions from recaps",
+    family: "family calls",
   },
   first50: "Not more than 50 are shown. Search for the others by email.",
   two: "Two accounts have this email, so nobody can tell which one is meant. Taking it back works, and counts for both.",
@@ -420,7 +422,8 @@ export type FeatureName =
   | "tell"
   | "words"
   | "questions"
-  | "plan_agent";
+  | "plan_agent"
+  | "family_call";
 
 /** Its name, what stops when it is switched off, and what the server needs to have it at all. */
 export const FEATURES: Record<FeatureName, { name: string; stops: string; needs: string }> = {
@@ -473,6 +476,11 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Changing the week plan with a sentence",
     stops: "Plans are still made, but nobody can change one with a sentence.",
     needs: "PLAN_AGENT_ID",
+  },
+  family_call: {
+    name: "Family calls",
+    stops: "Nobody can start one, and the AI joins none. People with a link can still talk to each other.",
+    needs: "FAMILY_CALL and the migration `family_calls`",
   },
 };
 

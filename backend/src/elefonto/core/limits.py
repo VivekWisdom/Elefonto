@@ -42,6 +42,7 @@ class Kind(StrEnum):
     SPEAK = "speak"  # one of his answers, spoken
     CARD = "card"  # what became of his card, for the counts. Never which
     ASK = "ask"  # questions made from a recap, or put into another language
+    FAMILY = "family"  # the AI coming into a family call, to translate for half an hour
 
 
 # What goes on when the day's money is used up (`budget.py`). Everything else is new and costs
@@ -97,6 +98,9 @@ _A_DAY = {
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
     Kind.CARD: (60, 600),  # two for each sentence. Costs nothing, but nobody may make up the counts
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
+    # Estimate for half an hour of lively talk: ₹90 with four people in three languages, and ₹350 with
+    # twelve in eleven, because each sentence is then spoken ten times.
+    Kind.FAMILY: (2, 5),
 }
 
 
@@ -104,11 +108,14 @@ def people(signed_in: bool) -> int:
     return PEOPLE_OF_AN_ACCOUNT if signed_in else PEOPLE
 
 
+# These can be changed without a code change, as they decide the cost.
+_SETTINGS = {Kind.CALL: "VISITOR_CALLS_A_DAY", Kind.FAMILY: "FAMILY_CALLS_A_DAY"}
+
+
 def a_day(kind: Kind) -> tuple[int, int]:
-    """The shared call limit can be changed without a code change, as it decides the cost."""
     each, everyone = _A_DAY[kind]
-    if kind is Kind.CALL:
-        everyone = int(os.environ.get("VISITOR_CALLS_A_DAY") or everyone)
+    if setting := _SETTINGS.get(kind):
+        everyone = int(os.environ.get(setting) or everyone)
     return each, everyone
 
 

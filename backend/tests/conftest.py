@@ -91,6 +91,8 @@ def nothing_real(monkeypatch):
         "OWN_QUESTIONS",
         "OWN_VOICE_MESSAGES",
         "PLAN_AGENT_ID",
+        "FAMILY_CALL",
+        "FAMILY_CALLS_A_DAY",
         "TELL",
         "TELL_SPEAKS",
         "TELL_STAYS",

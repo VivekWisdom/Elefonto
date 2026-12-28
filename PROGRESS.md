@@ -16,6 +16,10 @@
 
 ## 28 December
 
+**A family call (M41): built on a branch of its own, off without `FAMILY_CALL=1`.** One link, up to 12 people, each hearing and reading the others in their own language. It needs the migration `20261229100000_family_calls.sql`. Never tried with real people, real phones, an iPhone or LiveKit's cloud.
+- **From the earlier branch, once with Sarvam's real models and made-up voices,** 12 people in 11 languages: all 30 translations right in the last run, heard about 6 s after a sentence ended, of which about one is the test's own. In earlier runs 1 of 16 was wrong. Half an hour costs an estimated ₹90 (4 people) to ₹350 (12).
+- **What changes for others with it switched off,** because they share the code that reads numbers: live translation between two and translated recaps refuse far fewer right clock times and let far fewer wrong ones through, and the elephant saves a reminder for "half past six" by himself in Tamil, Kannada, Malayalam and Marathi too, where he used to ask.
+
 **Wide screens and less text: online since the late evening of 28 December.**
 - Every page with tabs uses the width of a computer, forms and `/admin` too. The menu on the left is wider. In Settings, My voice and Admin stand in the main column, language and notifications at the right.
 - The calendar opens as one week, with that day's people below and suggestions as cards with Reminder and Call. The whole month opens by its name, also with the day's people below it. A letter from home and "This month" are open.

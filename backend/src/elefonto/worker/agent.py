@@ -39,7 +39,10 @@ from ..rooms import (
     NO_TRANSLATION,
     RELATIVE,
     CallStatus,
+    FamilyNote,
+    FamilyStatus,
     call_id,
+    family_call_id,
 )
 from ..sarvam import prism, recap, voice
 from ..store import StoreError
@@ -1005,9 +1008,30 @@ async def message_call(ctx: JobContext, record: store.Call) -> Call | None:
     return MessageCall(ctx, record, person, rang.caller.user)
 
 
+async def join_family(ctx: JobContext) -> None:
+    """A call for up to twelve. If the AI can't come, they go on talking without it."""
+    from .family import family_call
+
+    found = await family_call(ctx)
+    if found:
+        running[ctx.job.id] = found
+        await found.run()
+        return
+    status = FamilyStatus(note=FamilyNote.FAILED).dump()
+    wanted = api.UpdateRoomMetadataRequest(room=ctx.job.room.name, metadata=status)
+    try:
+        await ctx.api.room.update_room_metadata(wanted)
+    except (TimeoutError, aiohttp.ClientError, api.ServerError) as error:
+        logger.warning("a family's room hit %s", type(error).__name__)  # it may be gone
+    ctx.shutdown(reason="no such family call")
+
+
 @server.rtc_session(agent_name=agent_name(), on_session_end=after_call)
 async def call(ctx: JobContext) -> None:
     protect_logs()
+    if family_call_id(ctx.job.room.name):
+        await join_family(ctx)
+        return
     try:
         record = await store.find_call(UUID(call_id(ctx.job.room.name)))
         memories, kept = [], []

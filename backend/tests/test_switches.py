@@ -63,6 +63,7 @@ ALL = {
     "words",
     "questions",
     "plan_agent",
+    "family_call",
 }
 
 
@@ -111,6 +112,7 @@ def test_without_its_setting_on_the_server_a_feature_doesnt_exist(admin_home):  
 def test_every_setting_on_the_server_switches_its_feature_on(shared, monkeypatch):  # noqa: F811
     key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
     settings_ = SETTINGS | dict.fromkeys(("OWN_VOICE_MESSAGES", "CHAT", "TELL", "KEEP_WORDS"), "1")
+    settings_ |= {"FAMILY_CALL": "1"}
     settings_ |= {"OWN_QUESTIONS": "1", "PLAN_AGENT_ID": "a", "WORDS_KEY": key}
     for name, value in settings_.items():
         monkeypatch.setenv(name, value)

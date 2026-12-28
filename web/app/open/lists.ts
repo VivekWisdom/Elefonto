@@ -22,6 +22,7 @@ export const LIMITS: string[] = [
   "Their phone rings by itself only with our app (mobile/). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.",
   "The AI can also answer a real phone number when you can't pick up. The maker of this app has two such numbers. One is only the maker's, the other is for single accounts that the maker names. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.",
   "It hasn't been tested with many real people, real noisy rooms or strong accents.",
+  "A family call for up to 12 people, each in their own language, is built but switched off. It has never been tried with real people.",
   "We can't prove that a voice is yours. You read a new text aloud each time and the copy is made only from that, but nothing checks who is speaking.",
   "Someone who is deleted and added again keeps their \"stop calling me\" only if their phone number was saved both times. Without a number, nothing is left to know them by.",
   "An emergency reaches you while the app is open, or as a notification where you switched those on. If neither works, nobody is told. It is not a safety service.",

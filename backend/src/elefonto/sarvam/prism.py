@@ -60,6 +60,28 @@ async def ask_safely(
         return None
 
 
+async def ask_slowly(
+    timeout: float, sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]
+) -> dict | None:
+    """The same where nobody waits for it: after a refusal it tries less and less often, or we would
+    keep the refusal going ourselves."""
+
+    async def until_it_answers() -> dict:
+        wait = RETRY_SECONDS
+        while True:
+            try:
+                return await ask(sarvam, questions, state)
+            except TooManyRequestsError:
+                wait *= 2
+                await asyncio.sleep(wait)
+
+    try:
+        return await asyncio.wait_for(until_it_answers(), timeout)
+    except (ApiError, httpx.HTTPError, TimeoutError) as error:
+        logger.warning("Prism check failed (%s)", type(error).__name__)
+        return None
+
+
 async def understand(
     sarvam: AsyncSarvamAI,
     state: State,
@@ -67,9 +89,13 @@ async def understand(
     asked: str,
     language: Language,
     written: bool = False,
+    *,
+    seconds: float | None = None,
 ) -> Reading:
+    """With `seconds` nobody waits for the answer."""
     questions = decisions.questions(state, language, written=written)
-    found = await ask_safely(TIMEOUT_SECONDS, sarvam, questions, turn(said, language, asked))
+    ask_, seconds = (ask_slowly, seconds) if seconds else (ask_safely, TIMEOUT_SECONDS)
+    found = await ask_(seconds, sarvam, questions, turn(said, language, asked))
     return Reading(
         decisions.read(state, found, language, said),
         decisions.is_unfinished(found),

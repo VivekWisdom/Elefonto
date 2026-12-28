@@ -39,6 +39,23 @@ COMPANION_VOICE = dict.fromkeys(Language, _HINDI_VOICE) | {
     Language.ENGLISH: "roopa_en_conversational",
     Language.BENGALI: "roopa_bn_conversational",
 }
+# For a family call: one for each person who speaks, so that everyone knows who said what. Stock voices,
+# never a copy, and never the AI's own. We don't know who is a man or a woman, so they
+# are given out in this order. On 28 December 2026 Saaras understood each of them in all 11 languages.
+FAMILY_VOICES = (
+    "kavya_hi_conversational",
+    "aayan_hi_conversational",
+    "shreya_hi_conversational",
+    "amit_hi_conversational",
+    "ritu_hi_conversation",
+    "kabir_hi_conversational",
+    "simran_hi_conversation",
+    "rahul_hi_conversational",
+    "sarika_hi_conversation",
+    "sumit_hi_conversational",
+    "shalini_hi_companion",
+    "ashutosh_hi_conversational",
+)
 CLIPS = PRIVATE / "clips"
 SECONDS = 20  # for one request
 
@@ -121,6 +138,21 @@ async def _companion(sarvam: AsyncSarvamAI, text: str, language: Language, pace:
 async def companion_says(sarvam: AsyncSarvamAI, text: str, language: Language) -> bytes:
     """The same voice, for a line with someone's name in it. It is never written to a disk."""
     return base64.b64decode(await _companion(sarvam, text, language, USUAL_PACE))
+
+
+async def family_says(
+    sarvam: AsyncSarvamAI, text: str, language: Language, speaker: str, rate: int, pace: float
+) -> bytes:
+    """What one of a family said, in another language. It is never written to a disk."""
+    response = await sarvam.text_to_speech.convert(
+        text=text,
+        language_code=code(language),
+        model=COMPANION_MODEL,
+        speaker=speaker,
+        pace=pace,
+        speech_sample_rate=rate,
+    )
+    return base64.b64decode(response.audios[0])
 
 
 async def companion_clip(
