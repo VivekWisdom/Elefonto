@@ -135,6 +135,16 @@ async def twice[T](read: Callable[[], Awaitable[T]]) -> T:
         return await read()
 
 
+# These functions of the database give nothing back, so their answer has no body. An empty answer to
+# anything else is a failure: taken as "nothing found", a call for help would reach nobody.
+GIVE_NOTHING = {
+    "rpc/add_costs",
+    "rpc/used_today",
+    "rpc/write_feedback",
+    "rpc/read_replies",
+}
+
+
 async def _send(method: str, table: str, *, prefer: str = "", **request) -> list[dict]:
     headers = {
         "apikey": os.environ["SUPABASE_SECRET_KEY"],
@@ -145,14 +155,17 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
         async with httpx.AsyncClient(headers=headers, timeout=5) as http:
             response = await http.request(method, url, **request)
             response.raise_for_status()
-            # A function that gives nothing back answers with an empty body.
-            return response.json() if response.content else []
+            if table in GIVE_NOTHING and not response.content:
+                return []
+            return response.json()
     except httpx.HTTPStatusError as error:
         # The code only: the body can repeat what we sent.
         code = error.response.status_code
         raise (Missing if code == 404 else StoreError)(f"{method} {table}: HTTP {code}") from None
     except httpx.HTTPError as error:
         raise StoreError(f"{method} {table}: {type(error).__name__}") from None
+    except ValueError:  # empty, or no JSON. Whatever came is never repeated
+        raise StoreError(f"{method} {table}: no answer that can be read") from None
 
 
 # --- the user

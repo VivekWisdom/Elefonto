@@ -367,4 +367,31 @@ def test_a_function_that_gives_nothing_back_is_no_failure(monkeypatch):
     asyncio.run(costs.seen(1))
     asyncio.run(feedback.add(1, "Bigger", "", "en", named=True))
     asyncio.run(feedback.were_read(1, datetime.now(UTC)))
-    assert MIGRATION.count("returns void") == 4
+
+
+def test_the_functions_that_give_nothing_back_are_those_of_the_database():
+    made = {}
+    for path in sorted((ROOT / "supabase/migrations").glob("*.sql")):
+        sql = path.read_text(encoding="utf-8")
+        for name, gives in re.findall(
+            r"create (?:or replace )?function public\.(\w+)\(.*?\breturns (\w+)", sql, re.DOTALL
+        ):
+            made[f"rpc/{name}"] = gives
+    assert {name for name, gives in made.items() if gives == "void"} == store.GIVE_NOTHING
+
+
+@pytest.mark.parametrize(
+    ("method", "table"),
+    [("GET", "people"), ("POST", "calls"), ("PATCH", "users"), ("POST", "rpc/read_costs")],
+)
+@pytest.mark.parametrize("body", [b"", b"<html>busy</html>"])
+def test_an_empty_answer_to_anything_else_is_a_failure(monkeypatch, method, table, body):
+    async def request(_self, method, url, **_more):
+        return httpx.Response(200, content=body, request=httpx.Request(method, url))
+
+    monkeypatch.setenv("SUPABASE_URL", "http://database")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "made-up")
+    monkeypatch.setattr(httpx.AsyncClient, "request", request)
+    with pytest.raises(store.StoreError) as failed:
+        asyncio.run(store._send(method, table))
+    assert "busy" not in str(failed.value)
