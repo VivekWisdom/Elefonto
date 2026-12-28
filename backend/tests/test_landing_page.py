@@ -99,7 +99,7 @@ def test_privacy_says_what_the_app_keeps():
     for claim in (
         "full name and email address of that account, until you delete everything",
         "how messages in your voice speak of you",
-        "For now only the maker of this app has this",
+        "for the maker of this app, or for one other account that the maker has linked it to",
         "All of this is off for now. One number for accounts that the maker named",
         "who it is and when it began and ended, until the daily clean-up once it’s a day old",
         "you press it on that alert, which we would keep with it",

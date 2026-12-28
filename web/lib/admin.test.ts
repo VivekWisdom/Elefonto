@@ -149,6 +149,7 @@ test("a number whose account is gone is an alert, in no fold", async () => {
   const alert = shown.all("p").find((one) => one.props.role === "alert")!;
   assert.equal(alert.text, t.gone);
   assert.ok(!shown.all("details").some((one) => one.text.includes(t.gone)));
+  assert.ok(!shown.text().includes(t.alerts(true)));
 });
 
 test("a number that isn't fully set up says what is missing, and can't be linked", async () => {
@@ -382,4 +383,15 @@ test("the log says for how long it is kept, and which change didn't go through",
   assert.ok(shown.text().includes(t.keptFor));
   assert.equal(shown.all("p").filter((each) => each.text === t.didntGo(text)).length, 1);
   assert.equal(shown.all("p").filter((each) => each.text === text).length, 1);
+});
+
+test("/privacy says what the maker sees of every account, and what the log keeps", () => {
+  const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  assert.match(page, /sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line/);
+  assert.doesNotMatch(page, /sees only theirs/);
+  assert.match(page, /for the maker of this app, or for one other account that the maker has linked it to/);
+  assert.match(page, /the internal numbers of the accounts it was about, never a name or an email address\. That line is deleted after a year/);
+  const folder = new URL("../../supabase/migrations/", import.meta.url);
+  const file = readdirSync(folder).find((one) => one.endsWith("_admin.sql"))!;
+  assert.match(readFileSync(new URL(file, folder), "utf8"), /at < now\(\) - interval '1 year'/);
 });

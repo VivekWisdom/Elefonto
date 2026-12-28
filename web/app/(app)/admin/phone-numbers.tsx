@@ -52,7 +52,7 @@ function About({ line }: { line: Line }) {
       </>
     );
   }
-  const unheard = line.account && !line.reaches;
+  const unheard = !line.shared && (line.gone || !line.reaches);
   const on = [
     !unheard && t.alerts(line.alerts),
     !line.shared && !line.join_elsewhere && t.join(line.join),
