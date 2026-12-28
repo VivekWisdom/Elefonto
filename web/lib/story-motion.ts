@@ -24,6 +24,16 @@ function between(p: number): [from: number, to: number, how: number] {
   return [from, from + 1, smooth((now - from - HOLDS) / (1 - 2 * HOLDS))];
 }
 
+/**
+ * How far they have scrolled: `top` and `height` are of the whole way, `screen` is the height of the
+ * picture that stands still, and `last` how long the last scene stays, next to one of the others.
+ * Null when it can't be seen, as after a press that leads to another page: then nothing has a height.
+ */
+export function placeIn({ top, height }: { top: number; height: number }, screen: number, last: number) {
+  if (!screen || height <= screen) return null;
+  return min(SCENES - 1, max(0, -top / ((height - screen) / (SCENES - 1 + last))));
+}
+
 /** A value that is given for each scene, on its way from one to the next. */
 export function at(values: readonly number[], p: number) {
   const [from, to, how] = between(p);

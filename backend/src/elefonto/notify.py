@@ -77,6 +77,8 @@ class Note:
     call_id: str = ""  # a later one about the same call replaces it
     replaces: str = ""  # a tag, if it takes the place of more than the ones about this call
     joinable: bool = True  # False when it wasn't said on a call, so there is no line to join
+    name: str = ""  # of someone on a family call. They may not be on the user's list
+    page: str = ""  # to open, if it isn't the usual one
     texts: bool = False  # of READY: the two can write to each other too
 
     def payload(self, language: str) -> bytes:
@@ -84,12 +86,15 @@ class Note:
         about_us = self.kind in ABOUT_US
         found = {
             "kind": self.kind,
-            "name": app_name() if about_us else self.person.name if self.person else None,
+            "name": app_name() if about_us else self._name(),
             "language": language,
             "open": self._page(),
             "tag": self._tag(),
         } | ({"texts": True} if self.texts else {})
         return json.dumps(found, ensure_ascii=False).encode()
+
+    def _name(self) -> str | None:
+        return self.person.name if self.person else self.name or None
 
     def _tag(self) -> str:
         """An emergency stays, whatever else comes about the same call."""
@@ -98,6 +103,8 @@ class Note:
         return self.replaces or self.call_id
 
     def _page(self) -> str:
+        if self.page:
+            return self.page
         # After the #, so that a call's ID reaches no server log.
         if self.kind is Kind.DIRECT:
             return f"/talk#{self.call_id}"

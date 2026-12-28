@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { boxed, Column, Columns, sheet } from "@/components/columns";
+import { FamilyCallLine } from "@/components/family-call-line";
 import { LoadFailed } from "@/components/load-failed";
 import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
@@ -172,6 +173,7 @@ export function TodayScreen() {
               <Column className={BELOW}>
                 {planned}
                 {others}
+                <FamilyCallLine />
                 {data.setup === "done" && <NotificationOffer />}
                 {unfinished}
               </Column>
@@ -337,6 +339,7 @@ export function TodayScreen() {
               {urgent && rang}
               {others}
               {!urgent && planned}
+              {!urgent && !calling && <FamilyCallLine />}
               {!urgent && data.setup === "done" && <NotificationOffer />}
               {!urgent && unfinished}
             </Column>

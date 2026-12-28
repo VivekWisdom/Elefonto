@@ -35,6 +35,34 @@ web (Next.js, Vercel) --> api (FastAPI, Vercel) --> Supabase
 
 Most of the delay is Saaras deciding that someone has finished. It waits 1000 ms by default; we use 500 ms. It can go lower, but would cut off people who pause mid-sentence.
 
+### Quick replies (28 December, off without `QUICK_REPLIES=1`)
+
+One silence for everyone is slow for those who have finished, and too short for those who are looking for a word. So the silence and the wait are two things now:
+
+1. Saaras hands over the words after 0.25 s of silence. Prism, 105B and Bulbul begin at once, side by side.
+2. Prism says how likely it is that the sentence breaks off (`unfinished`) and that more is coming (`more`, a new question). The turn is over after 0.9 s of silence if they have clearly finished, 1.2 s if we aren't sure or they only said one word, 1.5 s if more is likely, 2.45 s if the sentence breaks off.
+3. If they go on before that, nobody hears the prepared reply. What they say next belongs to the same turn, and is read whole.
+
+A reply is heard only after Prism has read the whole turn. A stop or an emergency still needs half a second of silence, as before, and what follows such a pause is also read alone. Anyone with "wait longer" or "speak slower", and everyone of 60 and over, keeps the old waits. So does someone whom a quick reply has cut off twice. The waits before fixed lines stay as they were.
+
+**What was measured.** Whole calls on one computer with the real worker and LiveKit, a made-up person with Bulbul's voice, and pauses of 0.5 to 1.5 seconds put in by hand. Prism's answers were real. Saaras's live connection couldn't be reached there, so its words came after a fixed time, and the times of the models are set so that the old waits give the 1.41 s measured above:
+
+| | Before | Quick |
+|---|---|---|
+| Reply to someone who doesn't pause, Hindi | 1.41 s median, 1.52 slowest | **1.22 s**, 1.59 slowest |
+| The same, English | 1.43 s, 1.46 slowest | **1.17 s**, 1.20 slowest, until the AI has cut in twice (8 replies); then 1.43 s |
+| Cut off, Hindi (100 pauses) | 28 | **14** |
+| Cut off, English | 32 of 100 pauses | **16 of 84** (stopped early) |
+| Of these, at pauses up to 1.1 s | 1 of 120 | 2 of 116 |
+| With Sarvam's real speed from that computer, 0.39 s away for each request, Hindi, 12 replies | 1.94 s, 2.64 slowest | **1.58 s**, 1.63 slowest |
+| From "yes" to the next fixed line | 1.0 s | 1.0 s |
+
+`scripts/eval_pauses.py` works the same out from Prism's answers alone, in all 11 languages (141 pauses): median 1.41 s before and 1.15 s now. Nobody is cut off more often up to a pause of 1.1 s, 1% instead of 0% at 1.3 s, and 26% instead of 48% at 1.5 s. Longer pauses are as before. Eight of the languages were only checked, not used for setting the thresholds.
+
+**Not proven:** the same on a real call. It needs one with Saaras's live connection, before and after, with someone who takes their time.
+
+Two smaller gains came with it. Bulbul's first 50 to 80 ms are silence, which quick replies leave out. And live translation, with or without the setting, now plays a sentence as soon as its sound begins: from this computer that was after 0.42 to 0.49 s instead of 0.58 to 1.20 s.
+
 ## Memory and recap (M3)
 
 1. During the companion chat, what is said stays in the worker's memory only.
@@ -61,8 +89,13 @@ The clone copies the mood of its recording, and cloning has no emotion setting w
 
 - **A space per browser.** "Try it" sets an httpOnly cookie holding a random key. The database stores only its hash. Without the cookie the API shows nothing, so someone who opens a call link sees no recaps.
 - **The owner** is whoever runs it locally (`LOCAL_OWNER=1`, set by `scripts/dev.sh`), or whoever opens the public site with `OWNER_CODE`.
-- **Spaces last three days.** They are cleared when a new visitor arrives and by a daily timer, with cloned voices deleted at Sarvam first.
-- **Limits** are in `core/limits.py`: 10 calls a day each and 100 for everyone, 5-minute chats, 4 calls at once. A call counts when it is answered, because that is when the AI starts. The owner has no daily limit.
+- **Spaces last three days.** They are cleared when a new visitor arrives and by a daily timer, 300 at a time. Those with something at Sarvam, such as a cloned voice, go one by one, with that deleted first.
+- **Limits** are in `core/limits.py`: 10 calls a day each and 100 for everyone, 5-minute chats, 4 calls with the AI at once. A call counts when it is answered, because that is when the AI starts. The owner has no daily limit.
+- **Kept for families:** people who only try the app get at most 60 of these 100 calls and 2 of the 4 places, and the same part of what else is shared in a day. The rest is for signed-in people who call someone real. `TRIAL_PERCENT_OF_DAY` and `TRIAL_PERCENT_OF_PLACES` change it. What stays possible: anyone can have several Google accounts, and each of them has ten calls a day, so four of them can use up the 40.
+- **A practice call is only for the user.** Its link works in the browser that has their space, or for a minute and once in the browser that the phone app opens. Anyone else sees the way to the recorded call. So the AI can't be sent to someone who never agreed.
+- **New spaces** are limited only so that the database can't fill up: 25,000 a day, and 1,000 from one address (for IPv6, one /48). Signing in with Google always works. `VISITORS_A_DAY` changes it.
+- **Places for the AI** (`api/places.py`): the server opens the room, looks which rooms came first, and sends for the AI only if it has a place. Two people talking without the AI take none. `AI_CALLS_AT_ONCE` changes how many there are.
+- **A made-up Mammi** can answer a practice call (`PRACTICE_ACTOR=0` or the admin page switches her off), so that nobody needs a second browser. She is played by the AI inside the same worker job and says so to the visitor first. The call counts towards the same limits and takes one place until she has hung up: about a minute and a half if the visitor doesn't join, and up to about four when they do.
 - **Sample chats** are made up and labelled. The AI can use them, so even a first call shows its memory.
 
 ## Hosting
@@ -204,6 +237,7 @@ Asked for: English, two more Indian languages and Spanish, on top of Hindi.
 - **Bengali is the regional language,** chosen by the user, who understands some of it. The AI keeps the same voice speaker in Hindi, English and Bengali. Kannada was dropped because nobody could check it.
 - **Every fixed line needs a check by a fluent speaker.** Done, says the user on 27 December, except for texts added since. It covers the AI disclosure, consent, stop, the 112 line and the goodbye. A model never translates these during a call.
 - **Prism is tested in each language** before that language is switched on. A missed "stop calling me" or emergency blocks it.
+- **When Prism doesn't answer,** 105B and word lists in all 11 languages look at the turn for only those two things, one of them is enough, and Prism is asked again during and after the call. Only Prism makes a stop final: found by anything else, or if nobody could read a turn, it pauses our calls until the user has asked the person. An emergency counts at once.
 - English comes first. Judges who don't speak Hindi can then try a call.
 
 ### The other eight (built 26 December)
@@ -341,6 +375,8 @@ They speak Bengali, and the user reads and hears Hindi or English.
 - Off for under 18.
 
 **Measured on 26 December:** 105B translates a sentence in about 0.2 s, against 0.6 s for Sarvam Translate, which steps in when 105B fails. In test calls the translation was heard 1.5 to 1.9 s after the sentence ended. **Cost:** about ₹4 a minute (estimate), because both sides are heard, translated and spoken.
+
+**Times and amounts (28 December).** The check compared sets of digits, so it refused 528 of 720 clock times although they were right, and let 9:20 through for "20 minutes to 9". Now both sides are read as times, dates and amounts, in digits or in words, in all 11 languages (`core/said_numbers.py`). One fault is out of its reach: asked to write down "चार बजने में बीस मिनट" (3:40), Saaras itself sometimes writes 4:20.
 
 **Risks:** the echo of the interpreter being translated again, two people talking at once, and guesses about gender. In the test, Sarvam gave a speaker of unknown gender the feminine form in Hindi.
 
@@ -1086,6 +1122,48 @@ Asked for on 28 December: messages should look like a chat that goes both ways, 
 **Behind a switch, off by default.** Step 1 stores nothing new, so it is the safe one before the deadline.
 
 **Decided on 28 December:** texts stay until their owner deletes them. A link still ends after 7 days.
+
+## M41: a family call (built, switched off)
+
+Asked for on 28 December. One link brings up to 12 people into a call, and each hears and reads the others in their own language.
+
+**The pages**
+
+1. **Starting it:** "Family call" in Circles, and one line on Today (`/people/family`). The user says which language they speak and gets one link to send. Nobody is rung. The page shows who has come. Under it is "Go into the call".
+2. **Coming in:** `/family#<code>`, without an account or the app. It starts in the browser's language. An English browser says nothing about what someone speaks, so there they have to choose. The page says who invites and what the AI does. Then come their name and one tick: 18 or over, and an AI hears and translates. Without the microphone they can still listen and read.
+3. **In the call:** a label the whole time that an AI translates, or that they talk directly and why. Everyone keeps their place on the screen. What is said stands in the reader's language, the newest line largest, and a tap shows the original. Buttons: say that again, mute, more, leave, and "Without the AI". Under "More" are the size of the letters, the language, and who is here. Only for whoever made the link: the link again, taking someone out, bringing the AI back after somebody has sent it away, and ending it for all.
+4. **112** covers everything until it is closed. Then a red line with the number stays.
+
+**Choices**
+
+- One of the 12 places is kept for whoever made the link, so 11 guests at most. If more press at the same moment, those who came last go out again, and their page says that every place is taken.
+- One language for speaking, hearing and reading. Two would be right for someone who speaks Hindi and reads only English, but it is one more question at the door for everyone else.
+- Whose own voice is played is worked out in one place, `plays` in `web/lib/family/room.ts`. In doubt it is the person's own voice, so that nobody is silent.
+- A screen reader doesn't call out the lines, because it would talk over the voices that say the same. They can be read at any time.
+- A press on "Come in" starts a silent player for every voice there can be. Some phones let a page play only what was started in a press, and people come in later.
+- The lines are only in the page. They go when the language is changed or the page is closed.
+
+### M41, the AI and the server
+
+**How it works.** One job in the worker for the whole call, because LiveKit's plan runs five. Saaras hears each person in their own language. Each sentence goes into all the other languages with one request to Sarvam 105B, plain code compares numbers and days, and Prism checks the meaning. Bulbul speaks it in each language, with a stock voice of its own for each speaker. People with the same language hear each other directly, and that costs nothing.
+
+**What Sarvam's limits allow** (for the whole account, a minute: 105B 40 requests, Prism 120, speech 150)
+
+| | Needs per sentence | So at most |
+|---|---|---|
+| 105B | 1, however many languages | about 30 sentences a minute |
+| Prism | 2: danger, and meaning | 45, more if only danger is checked |
+| Speech | 1 for each other language | 120 spoken: 60 sentences with 3 languages, 24 with 6, **12 with 11** |
+
+People who take turns say about 10 to 12 sentences a minute. So up to six languages have room to spare, and **twelve people in eleven languages are at the limit**: if they talk fast or over each other, some of it is only written. With several family calls at once, or other calls beside them, a larger plan is needed (200 or 1,000 speech requests a minute).
+
+**If it doesn't fit:** first a sentence is only written, then the AI says that it can't translate for a moment, and everyone hears everyone directly. It comes back by itself. Never a silence without a word.
+
+**Cost, an estimate at list prices:** half an hour of lively talk is about ₹90 with four people in three languages and ₹350 with twelve in eleven. So an account has two such calls a day and everyone together five (`FAMILY_CALLS_A_DAY`).
+
+**What was tried and dropped:** one track for each pair of speaker and language. Twelve people would be 120 tracks. In a test 63 of them failed, and the job stood still for 1.6 seconds at a time.
+
+**To do before it is switched on:** `supabase db push` (table `family_calls`), `FAMILY_CALL=1` for the API and the worker, and one call with real people. A twelfth live connection to Saaras has never been tried: here the live connections were bridged.
 
 ## Order
 

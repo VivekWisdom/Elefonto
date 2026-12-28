@@ -1,8 +1,10 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { limitReached, ownApi } from "@/lib/api";
-import { primary } from "@/lib/ui";
+import { ownApi, whyFull } from "@/lib/api";
+import { type Full, insteadOfLive } from "@/lib/practice/instead";
+import { primary, secondary } from "@/lib/ui";
 import { remembered, useWords } from "./screens";
 
 const OWNER = "#code=";
@@ -14,10 +16,22 @@ export function enter(to?: string) {
 }
 
 /** Opens a private space, in the language last used here. Nothing is stored about anyone until they press this. */
-export function TryIt({ to, className = "" }: { to?: string; className?: string }) {
+export function TryIt({
+  to,
+  className = "",
+  main,
+}: {
+  to?: string;
+  className?: string;
+  /** Once they have seen the recorded call. Before that, `TryMammi` is the main button. */
+  main?: boolean;
+}) {
   const t = useWords();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [full, setFull] = useState<Full | null>(null);
+  const router = useRouter();
+  const alreadyThere = usePathname() === "/try";
 
   // The owner's private link. After the # so that it never reaches a server log.
   useEffect(() => {
@@ -33,13 +47,19 @@ export function TryIt({ to, className = "" }: { to?: string; className?: string 
   async function open() {
     setBusy(true);
     setError(null);
+    setFull(null);
     try {
       await ownApi("/api/visit", { method: "POST" });
       const language = remembered();
       if (language !== "en") await ownApi("/api/me", { method: "PATCH", json: { language } });
+      // Setup begins with that call, so it goes on after it.
+      if (main) await ownApi("/api/me/setup", { method: "PUT", json: { step: "kept" } }).catch(() => null);
       enter(to);
     } catch (reason) {
-      setError(limitReached(reason, t) ?? t.welcome.failed);
+      const why = whyFull(reason);
+      if (why && !alreadyThere) return router.push(insteadOfLive(why));
+      setFull(why);
+      if (!why) setError(t.welcome.failed);
       setBusy(false);
     }
   }
@@ -51,12 +71,17 @@ export function TryIt({ to, className = "" }: { to?: string; className?: string 
           {error}
         </p>
       )}
+      {full && (
+        <p role="status" className="text-xl">
+          {t.limits[full]}
+        </p>
+      )}
       <button
         type="button"
         onClick={open}
         disabled={busy}
         aria-busy={busy}
-        className={`${primary} tug`}
+        className={main ? primary : secondary}
       >
         {busy ? t.welcome.opening : t.welcome.open}
       </button>

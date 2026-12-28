@@ -10,7 +10,7 @@ import { api, useLoad } from "@/lib/api";
 import { type Me, STEPS, type Step } from "@/lib/people";
 import { back, hint, quiet } from "@/lib/ui";
 import { How } from "./how";
-import { Hours, Kept, Practice, Ready, Sound } from "./short-steps";
+import { Hours, Kept, Ready, Sound } from "./short-steps";
 import { Name } from "./name";
 import { People } from "./people";
 import { Voice } from "./voice";
@@ -26,9 +26,14 @@ const SCREENS: { [step in Step]: (props: StepProps) => React.ReactNode } = {
   hours: Hours,
   voice: Voice,
   people: People,
-  practice: Practice,
   ready: Ready,
 };
+
+/** Once finished, opening it again starts from the beginning. */
+function startAt(saved: Me["setup_step"]): Step {
+  if (saved === "done") return STEPS[0];
+  return saved === "practice" ? "ready" : saved;
+}
 
 export function SetupScreen() {
   const router = useRouter();
@@ -45,12 +50,13 @@ export function SetupScreen() {
     top.current?.focus();
   }, [moved]);
 
+  // They went to a call, which says itself that it was made. So it is the server's step that counts
+  // when they come back, also with the phone's own button.
+  useEffect(() => () => setMoved(null), []);
+
   if (!me) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
 
-  // Once finished, opening it again starts from the beginning.
-  // Back from a practice call with the phone's own button: the call has marked that step as done.
-  const practised = moved === "practice" && me.setup_step === "ready";
-  const step = practised ? "ready" : (moved ?? (me.setup_step === "done" ? STEPS[0] : me.setup_step));
+  const step = moved ?? startAt(me.setup_step);
   const at = STEPS.indexOf(step);
   const last = at === STEPS.length - 1;
   const Screen = SCREENS[step];
@@ -74,7 +80,7 @@ export function SetupScreen() {
     <>
       {at === 0 && <LanguageChoice />}
       <div ref={top} tabIndex={-1} className="flex flex-col gap-3 outline-none">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
           <p className={hint}>{t.setup.step(at + 1, STEPS.length)}</p>
           {!last && (
             <button type="button" onClick={() => void save(step, true)} className={quiet}>
@@ -97,7 +103,7 @@ export function SetupScreen() {
           {t.didntSave}
         </p>
       )}
-      <div className="flex justify-between">
+      <div className="flex flex-wrap justify-between gap-x-4">
         {at > 0 && !last ? (
           <button type="button" onClick={() => void save(STEPS[at - 1])} className={back}>
             <Chevron back />

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { madeUp, onTour } from "./made-up.ts";
+import { asFull, type Full } from "./practice/instead.ts";
 import type { Words } from "./words";
 
 export class ApiError extends Error {
@@ -103,9 +104,13 @@ export function explain(error: unknown, otherwise: string, t: Words) {
 
 /** The message when a limit was reached, or null for any other problem. */
 export function limitReached(error: unknown, t: Words) {
+  const full = whyFull(error);
+  return full && t.limits[full];
+}
+
+export function whyFull(error: unknown): Full | null {
   if (!(error instanceof ApiError) || error.status !== 429) return null;
-  const limits: Record<string, string> = t.limits;
-  return limits[String(error.detail)] ?? t.limits.busy;
+  return asFull(error.detail) ?? "busy";
 }
 
 /** Without a path nothing is asked for. */

@@ -325,7 +325,8 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         <Fold title={words.declutter.theirSettings(person.name)}>
           <TheirNumber person={person} onDone={reload} />
 
-          {!person.stopped && person.connection === "none" && <AppInvite person={person} />}
+          {/* A practice call never rings a phone: only the user can answer it. */}
+          {!person.is_practice && !person.stopped && person.connection === "none" && <AppInvite person={person} />}
 
           {me && !editing && (
             <section className="flex flex-col gap-3">

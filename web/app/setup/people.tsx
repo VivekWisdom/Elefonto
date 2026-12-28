@@ -104,7 +104,7 @@ export function People({ me, reload: reloadMe, next }: StepProps) {
             {real.length ? (
               <ul className="flex flex-col divide-y divide-foreground/10">
                 {real.map((one) => (
-                  <li key={one.id} className="flex items-center justify-between gap-4 py-4">
+                  <li key={one.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
                     <div>
                       <p className="text-2xl font-semibold">{one.name}</p>
                       <p className={hint}>

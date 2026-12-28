@@ -17,7 +17,8 @@ const ICONS: Record<(typeof TABS)[number]["name"], string> = {
 
 /**
  * Below the page. On a wide screen it is beside it, with the logo and the user's people, and
- * Settings at its end. `at` is the page it shows for, where the address doesn't say it.
+ * Settings at its end. Four names have to stand side by side on a phone, so with larger text they
+ * grow only as far as they fit. `at` is the page it shows for, where the address doesn't say it.
  */
 export function Nav({ at }: { at?: string }) {
   const here = usePathname();
@@ -43,7 +44,7 @@ export function Nav({ at }: { at?: string }) {
               <Link
                 href={href}
                 aria-current={open ? "page" : undefined}
-                className={`flex min-h-16 items-center justify-center border-t-4 px-1 text-center text-lg leading-tight font-semibold max-[400px]:[&:lang(ml)]:text-base max-[400px]:[ul:has(button)_&:lang(ta)]:text-base focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground wide:min-h-12 wide:justify-start wide:gap-3 wide:rounded-xl wide:border-t-0 wide:px-3 wide:text-left wide:text-xl ${
+                className={`flex min-h-16 items-center justify-center border-t-4 px-1 text-center text-[min(1.125rem,max(18px,4.7vw))] leading-tight font-semibold max-[400px]:[&:lang(ml)]:text-[min(1rem,16px)] max-[400px]:[ul:has(button)_&:lang(ta)]:text-[min(1rem,16px)] focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground wide:min-h-12 wide:justify-start wide:gap-3 wide:rounded-xl wide:border-t-0 wide:px-3 wide:text-left wide:text-xl ${
                   open
                     ? "border-accent text-accent wide:bg-accent/10"
                     : "border-transparent text-muted wide:hover:bg-foreground/5"

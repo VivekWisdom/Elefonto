@@ -61,9 +61,8 @@ async def turned_away_today(user_id: int) -> int:
         "kind": f"eq.{TURNED_AWAY}",
         "user_id": f"eq.{user_id}",
         "created_at": f"gte.{since}",
-        "select": "id",
     }
-    return len(await store._send("GET", "usage", params=params))
+    return await store._count("usage", params)
 
 
 async def first_time(mark: str) -> bool:

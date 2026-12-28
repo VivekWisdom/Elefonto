@@ -19,6 +19,7 @@ from elefonto.sarvam import prism, translate, voice
 from elefonto.stores import direct_texts as kept
 from elefonto.stores import my_hours
 
+from . import fake_db
 from .test_chat import ago
 from .world import ALWAYS, ANDROID, LOCK, NEVER, ZONE, accept, connect, invite
 
@@ -405,14 +406,10 @@ def test_a_few_accounts_cant_use_up_everyones_day(two, world, monkeypatch):
     assert each == 200 and everyone >= 100 * each
     # More than the database gives in one answer, so nothing may count the rows it gets.
     one, other, mine, theirs = two
-    monkeypatch.setattr(store, "MOST_ROWS", 3)
+    monkeypatch.setattr(fake_db, "MOST_ROWS", 3)
     monkeypatch.setitem(limits._A_DAY, limits.Kind.DIRECT_TEXT, (3, 5))
-    asked = world.db.asked
     assert [write(one, mine).status_code for _ in range(4)] == [201, 201, 201, 429]
-    asked.clear()
     assert [write(other, theirs).status_code for _ in range(3)] == [201, 201, 429]
-    usage = [params for table, params in asked if table == "usage" and "select" in params]
-    assert usage and all("user_id" in one or one["limit"] == 1 for one in usage)
 
 
 def test_the_daily_limit_holds_for_accounts(two, world, monkeypatch):

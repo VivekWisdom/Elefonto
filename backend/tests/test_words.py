@@ -26,7 +26,7 @@ from elefonto.sarvam import recap as writer
 from elefonto.sarvam import words as checker
 from elefonto.sarvam.recap import Talk, Turn
 from elefonto.stores import words as saved
-from elefonto.worker import agent
+from elefonto.worker import agent, unread
 from elefonto.worker import words as at_work
 
 from .test_direct import rows_of, rung
@@ -342,6 +342,9 @@ def finish(home, models, monkeypatch):
     monkeypatch.setattr(agent, "build_session", lambda *_: None)
     monkeypatch.setattr(agent.voice, "client", lambda: None)
     monkeypatch.setattr(at_work.asyncio, "sleep", _at_once)
+    monkeypatch.setattr(unread, "WAITS", (0.01,))
+    monkeypatch.setattr(agent, "UNREAD_SECONDS", 0.5)
+    monkeypatch.setattr(agent, "NOBODY_READ_SECONDS", 0.5)
     home.private = CLEAR
 
     def run(outcome=Outcome.COMPANION, *, turns=TURNS, during=None, call=None):

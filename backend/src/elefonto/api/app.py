@@ -1,6 +1,7 @@
 """HTTP API: start a call, let each side in, and show the user what is happening."""
 
 import asyncio
+import contextlib
 import hashlib
 import hmac
 import logging
@@ -36,15 +37,17 @@ from sarvamai.core.api_error import ApiError
 from starlette.background import BackgroundTask
 
 from .. import budget, faults, notify, phone_line, push, sign_in, store, switches, usage
-from ..config import agent_name, app_name, local_owner, owner_code, phone_id
+from ..config import app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
     details,
+    family,
     incoming,
     interpreter,
     kept_words,
     letter,
     limits,
+    mammi,
     month,
     openings,
     own_voice,
@@ -70,6 +73,7 @@ from ..rooms import (
     HOST,
     NO_TRANSLATION,
     RELATIVE,
+    WAITING,
     CallStatus,
     room_name,
 )
@@ -80,6 +84,7 @@ from ..stores import accounts as linked
 from ..stores import admin as changes_made
 from ..stores import costs as costs_kept
 from ..stores import elephant as told_him
+from ..stores import family as family_calls
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
@@ -103,12 +108,15 @@ from . import (
     overview,
     own_phone,
     phone,
+    places,
+    practice,
     ring_out,
     trust,
     who,
 )
 from . import budget as money
 from . import chat as chats
+from . import family as families
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
@@ -121,6 +129,7 @@ logger = logging.getLogger("elefonto.api")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(usage.Metered)
 app.include_router(phone.router)
+app.include_router(practice.router)
 app.include_router(helping.router)
 app.include_router(trust.router)
 app.include_router(own_phone.router)
@@ -144,6 +153,7 @@ app.include_router(overview.router)
 app.include_router(health.router)
 # After all others under /api/admin, because it answers for the rest of it.
 app.include_router(admin.router)
+app.include_router(families.router)
 
 
 def only_if_told(_user: who.MyUser) -> None:
@@ -176,6 +186,7 @@ OUTSIDE_THEIR_TIMES = "outside_their_times"  # not a refusal: the user can confi
 SPACES_TAKE = (
     60  # seconds, at most, for deleting expired spaces. The clean-up has 120 for everything
 )
+PLAIN_SPACES_TAKE = 40  # of these, for the ones that go hundreds at a time
 ONE_SPACE_TAKES = 20
 LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 
@@ -183,6 +194,7 @@ LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 class Ring(BaseModel):
     person_id: int | None = None  # nobody given means the practice person
     confirmed: bool = False  # the user knows it is outside the times that suit them
+    actor: bool = False  # a made-up Mammi answers. Only for the practice person
 
 
 class NewCall(BaseModel):
@@ -203,6 +215,7 @@ class Status(BaseModel):
     outcome: str | None = None
     note: str | None = None
     seconds_left: float | None = None
+    acted: bool = False  # a worker that knows the made-up Mammi has the call
 
 
 class SharedNote(BaseModel):
@@ -500,10 +513,12 @@ class Me(BaseModel):
     can_send_messages: bool  # in their own cloned voice
     can_keep_words: bool  # whether the words of chats can be written down for them
     can_tell: bool  # tell the elephant on Today what to do
+    mammi_can_answer: bool  # a made-up Mammi, played by an AI, answers a practice call
     tell_speaks: bool  # and he answers aloud
     tell_stays: bool  # and stays open over every page, listening for the next thing
     tell_talks: bool  # and understands "no, make it seven", or two things at once
     can_chat: bool  # one chat for each person, on their page
+    can_family_call: bool  # one call for up to twelve, each in their own language
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
@@ -681,14 +696,20 @@ def access(call_id: UUID, identity: str, room: api.RoomConfiguration | None = No
     return Access(url=os.environ["LIVEKIT_URL"], token=token.to_jwt())
 
 
-async def read_status(livekit: api.LiveKitAPI, call_id: UUID) -> CallStatus | None:
-    found = await livekit.room.list_rooms(api.ListRoomsRequest(names=[room_name(call_id)]))
-    return CallStatus.load(found.rooms[0].metadata) if found.rooms else None
+async def read_status(livekit: api.LiveKitAPI | None, call_id: UUID) -> CallStatus | None:
+    """Without `livekit` it is up to a second old, and costs hardly a request."""
+    if livekit is None:
+        rooms = [room for room in await places.glance() if room.name == room_name(call_id)]
+    else:
+        wanted = api.ListRoomsRequest(names=[room_name(call_id)])
+        rooms = (await livekit.room.list_rooms(wanted)).rooms
+    return CallStatus.load(rooms[0].metadata) if rooms else None
 
 
 async def active_calls(livekit: api.LiveKitAPI) -> int:
+    """Only those with the AI in them, or on its way."""
     rooms = (await livekit.room.list_rooms(api.ListRoomsRequest())).rooms
-    return sum(room.num_participants > 0 for room in rooms)
+    return places.taken(rooms)[0]
 
 
 @app.post("/api/calls")
@@ -697,6 +718,8 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
         person = await my_person(ring.person_id, user)
     else:
         person = await store.practice_person(user)
+    if ring and ring.actor and not (mammi_is_on() and mammi.may_answer(person)):
+        raise HTTPException(422, "Nobody real can be played by an AI")
     if hides_hours(person, reason := why_not_call(person, datetime.now(UTC))):
         reason = None  # a link rings nobody, and answering it is still refused then
     if reason:
@@ -705,8 +728,11 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     if availability.suits_now(person, datetime.now(UTC)) is False and not confirmed:
         raise HTTPException(409, OUTSIDE_THEIR_TIMES)
     # Said now, because otherwise only the person who opens the link would find out.
-    if user.is_visitor and (reason := await budget.used_up(limits.Kind.CALL, user)):
+    kind = places.counts_as(places.is_trial(user, person))
+    if user.is_visitor and (reason := await budget.used_up(kind, user)):
         raise HTTPException(429, reason)
+    if ring and ring.actor:
+        return await call_mammi(user, person)
     call_id = await store.new_call(person.id)
     return NewCall(
         id=call_id,
@@ -718,8 +744,37 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     )
 
 
+def mammi_is_on() -> bool:
+    return mammi.is_on() and switches.allows(Feature.LIVE_MAMMI)
+
+
+async def call_mammi(user: store.User, person: Person) -> NewCall:
+    """A call that nobody has to answer: she joins it from the worker. Whoever is refused has lost
+    nothing, and there was no call."""
+    call_id = await store.new_call(person.id, acted=True)
+    opened = False
+    try:
+        opened = await places.open_room(call_id, actor=True)
+        await allow(limits.Kind.TRIAL_CALL, user)
+    except Exception:
+        if opened:
+            await places.close(call_id)
+        with contextlib.suppress(store.StoreError):
+            await store.forget_call(call_id)
+        raise
+    return NewCall(
+        id=call_id,
+        host_key=host_key(call_id),
+        person=person.name,
+        language=person.language,
+        rings=False,
+    )
+
+
 @app.post("/api/calls/{call_id}/answer")
-async def answer(call_id: UUID) -> Access:
+async def answer(
+    call_id: UUID, asks: practice.Asks, side: Annotated[str | None, Cookie()] = None
+) -> Access:
     """The relative picks up. This is what brings the AI into the room."""
     call = await store.find_call(call_id)
     if (
@@ -730,42 +785,46 @@ async def answer(call_id: UUID) -> Access:
         or call.answers >= limits.ANSWERS
     ):
         raise HTTPException(404, "This link has expired")
+    practice.refuse_anyone_else(call, asks, side)
     refuse_if_not_allowed(call.person)
-    async with api.LiveKitAPI() as livekit:
-        if await active_calls(livekit) >= limits.ACTIVE_CALLS:
-            raise HTTPException(429, limits.TooMany.BUSY)
-    # Somebody whose line dropped has to get back in: they may need help. The row can't tell that from
-    # a chat that was over, because both are saved as ended, so either can begin again, three times in
-    # all.
-    await allow(limits.Kind.CALL, call.user, goes_on=call.answers > 0)
-    if not await store.take_answer(call):
+    if not await places.bring_in(call, call.user):
         raise HTTPException(404, "This link has just been answered")
-    room = api.RoomConfiguration(
-        max_participants=3,  # the relative, the user and the AI
-        empty_timeout=60,
-        departure_timeout=60,  # keeps the outcome readable just after the call
-        agents=[api.RoomAgentDispatch(agent_name=agent_name())],
-    )
-    return access(call_id, RELATIVE, room)
+    trial = places.is_trial(call.user, call.person)
+    return access(call_id, RELATIVE, places.room_for_ai(trial=trial))
 
 
 @app.get("/api/calls/{call_id}")
 async def status(call_id: Host) -> Status:
-    async with api.LiveKitAPI() as livekit:
-        found = await read_status(livekit, call_id)
-        open_for_help = found is not None and found.state == State.HELP
-        # They were told to call 112. The user may join only while they are still here.
-        if open_for_help and RELATIVE not in await helping.who_is_here(livekit, call_id):
-            return Status(state=State.ENDED, outcome=found.outcome)
+    found = await read_status(None, call_id)
     if found is None:
-        return Status(state="waiting")
+        return Status(state=WAITING)
+    if found.state == State.HELP:
+        # They were told to call 112. The user may join only while they are still here.
+        async with api.LiveKitAPI() as livekit:
+            if RELATIVE not in await helping.who_is_here(livekit, call_id):
+                return Status(state=State.ENDED, outcome=found.outcome)
     left = max(0.0, found.join_by - time.time()) if found.join_by else None
     note = found.note
     if note and found.outcome and (call := await store.find_call(call_id)):
         # When to call back, in the person's own words.
         row = {"id": str(call_id), "better_time": note, "translations": {}}
         note = (await in_their_language(call.user, call.person, [row]))[0]["better_time"]
-    return Status(state=found.state, outcome=found.outcome, note=note, seconds_left=left)
+    return Status(
+        state=found.state, outcome=found.outcome, note=note, seconds_left=left, acted=found.acted
+    )
+
+
+@app.delete("/api/calls/{call_id}", status_code=204)
+async def nobody_picks_up(call_id: Host) -> None:
+    """The made-up Mammi didn't answer in time: no worker is there, or one that doesn't know her. The
+    place is free again, and a worker that comes too late finds no call."""
+    call = await store.find_call(call_id)
+    if call is None:
+        return
+    if not call.person.is_practice:
+        raise HTTPException(409, "Someone real may be on this call")
+    await store.forget_call(call_id)
+    await places.close(call_id)
 
 
 async def tell_the_ai(call_id: UUID, message: bytes) -> None:
@@ -819,7 +878,7 @@ async def report_voice(call_id: UUID, tasks: BackgroundTasks) -> None:
 @app.get("/api/calls/{call_id}/recap")
 async def read_recap(call_id: Host) -> RecapView:
     row = await store.read_recap(call_id)
-    if row["recap"] == "none" and not row["outcome"]:
+    if row["recap"] == "none" and row["outcome"] in (None, mammi.NOT_OVER):
         return RecapView(state="writing")  # the worker hasn't saved how the call went yet
     if row["recap"] != "ready":
         return RecapView(state=row["recap"])
@@ -1833,9 +1892,11 @@ async def me(user: MyUser, key: Key) -> Me:
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         can_tell=telling.is_on() and switches.allows(Feature.TELL),
         tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
+        mammi_can_answer=mammi_is_on(),
         tell_stays=telling.stays() and switches.allows(Feature.TELL),
         tell_talks=telling.talks() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
+        can_family_call=families.is_open() and user.is_kept,
         paused=paused_for(user),
         notify_key=notify.public_key(),
     )
@@ -2013,10 +2074,12 @@ async def visit(
         if space and await store.find_user(key_of(space)):
             return  # pressed twice: keep the space they have
         secret = os.environ["SUPABASE_SECRET_KEY"]  # one that every server has already
-        network = limits.network_of(phone.address_of(request), secret)
-        if reason := await store.use(limits.Kind.VISIT, None, network):
+        address = phone.address_of(request)
+        # Anyone gets thousands of IPv6 lines for free, so a new space counts for all of them at once.
+        customer = limits.network_of(address, secret, limits.ONE_CUSTOMER)
+        if reason := await store.use(limits.Kind.VISIT, None, customer):
             raise HTTPException(429, reason)
-        token, lasts, _ = await new_space(network)
+        token, lasts, _ = await new_space(limits.network_of(address, secret))
         tasks.add_task(forget_expired, 3)
     give_cookie(request, response, COOKIE, token, lasts)
 
@@ -2082,8 +2145,9 @@ async def open_kept_space(account: UUID, user: store.User | None, chosen: str) -
     kept = await store.find_signed_in(account)
     if kept is None:
         if user is None or user.auth_user_id or user.is_owner:
-            if await store.use(limits.Kind.VISIT, None):
-                raise sign_in.SignInFailed("too many new spaces today")
+            # Counted, but never refused: it is the way in once the day is used up, and each one
+            # takes a Google account.
+            await store.use(limits.Kind.VISIT, None)
             _, _, user = await new_space()
             if chosen in Language and chosen != Language.ENGLISH:
                 await set_language(user, Language(chosen))
@@ -2155,10 +2219,21 @@ async def sign_out(response: Response, space: Annotated[str | None, Cookie()] = 
 
 
 async def forget_expired(at_most: int) -> int:
-    """Deletes spaces whose time is up, with their cloned voices. One failure waits its turn, and what
-    there is no time for waits for the next night."""
-    gone, stops_at = 0, time.monotonic() + SPACES_TAKE
+    """Deletes spaces whose time is up. `at_most` so many times it takes hundreds at once, and then so
+    many others one by one, with their cloned voices. One failure waits its turn, and what there is
+    no time for waits for the next night."""
+    started = time.monotonic()
+    gone, stops_at = 0, started + SPACES_TAKE
     failures = (ApiError, httpx.HTTPError, store.StoreError, sign_in.SignInFailed, TimeoutError)
+    last: int | None = 0
+    try:
+        for _ in range(at_most):
+            if last is None or time.monotonic() >= started + PLAIN_SPACES_TAKE:
+                break
+            went, last = await store.forget_plain_spaces(last)
+            gone += went
+    except store.StoreError as error:
+        logger.warning("expired spaces are still here (%s)", type(error).__name__)
     for user in await store.expired_users(at_most):
         if time.monotonic() >= stops_at:
             break
@@ -2169,6 +2244,12 @@ async def forget_expired(at_most: int) -> int:
         except failures as error:
             logger.warning("an expired space is still here (%s)", type(error).__name__)
     return gone
+
+
+async def forget_old_family_calls() -> None:
+    """Without the switch their table may not be there yet."""
+    if family.is_on():
+        await family_calls.forget_old()
 
 
 async def by_itself(step: Callable[[], Awaitable[int | None]]) -> int:
@@ -2188,19 +2269,21 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
     if not secret or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(403, "Not allowed")
     # First what we promised to delete.
-    deleted = await by_itself(lambda: forget_expired(50))
+    deleted = await by_itself(lambda: forget_expired(100))
     for step in (
         kept_chats.forget_due,
         store.forget_old_sessions,
         store.forget_old_invites,
         store.forget_old_others,
         store.forget_old_networks,
+        store.forget_old_usage,
         lines.forget_counted,
         alerts.forget_old,
         live.forget_old,
         own_phones.forget_old_codes,
         linked.forget_old_invites,
         circles.tidy_up,
+        forget_old_family_calls,
         stops.forget_old_faults,
         changes_made.forget_old_changes,
         costs_kept.forget_old,

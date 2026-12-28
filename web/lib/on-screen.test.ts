@@ -394,12 +394,12 @@ test("what the style sheet moves stands still off the screen, and no longer once
 
 test("each thing on the landing page that moves for ever is paused off the screen", () => {
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  // The hum of the string runs only while the example is playing.
+  // The hum of the string runs only while the example is playing, and she moves only while she speaks.
   const endless = [...read("app/globals.css").matchAll(/^ {2}\.([^{]+) \{\n    animation: [^;]*\binfinite\b/gm)]
     .map((found) => found[1])
-    .filter((name) => !name.includes("data-playing"));
+    .filter((name) => !name.includes("data-playing") && name !== "speaks");
   assert.deepEqual(endless, ["rain", "press", "steam"]);
-  const pictures = read("components/landing/answers.tsx") + read("components/landing/story-picture.tsx");
+  const pictures = read("components/landing/answers.tsx") + read("components/landing/story-picture.tsx") + read("components/mammi.tsx");
   for (const name of endless) {
     const used = [...pictures.matchAll(new RegExp(`<\\w+ ([^>]*)className="${name}\\b`, "g"))];
     assert.deepEqual(used.map((found) => found[1]), ["ref={pauseOffScreen} "], name);

@@ -28,12 +28,12 @@ function Who({ id, name, children }: { id: number; name: string; children?: Reac
   return (
     <Link
       href={`/people/${id}`}
-      className={`flex min-h-12 min-w-min max-w-full flex-1 items-center gap-3 rounded-lg ${outline}`}
+      className={`flex min-h-12 min-w-[min(100%,10rem)] flex-1 items-center gap-3 rounded-lg ${outline}`}
     >
       <Avatar id={id} name={name} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xl font-semibold">{name}</span>
-        {children && <span className={`block ${hint}`}>{children}</span>}
+        {children && <span className={`block wrap-anywhere ${hint}`}>{children}</span>}
       </span>
     </Link>
   );

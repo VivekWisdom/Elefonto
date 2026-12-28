@@ -9,6 +9,7 @@ import { Wordmark } from "@/components/logo/wordmark";
 import { LanguageChoice, useAsked, useMe, useWords } from "@/components/screens";
 import { TourLink } from "@/components/tour-offer";
 import { TryIt } from "@/components/try-it";
+import { TryLink, TryMammi } from "@/components/try-link";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { heading, hint, primary, secondary, title } from "@/lib/ui";
 import { Picture } from "./pictures";
@@ -53,6 +54,7 @@ export function GuideScreen() {
           <p className="text-xl">{t.callText}</p>
           <p className="text-xl">{words.how.talkText}</p>
           {me && <Open to="/ring">{words.practiceCall}</Open>}
+          {!me && asked && <TryLink />}
         </Fold>
         {me?.can_chat && (
           <Fold title={t.write}>
@@ -76,6 +78,13 @@ export function GuideScreen() {
           <p className="text-xl">{t.busyText}</p>
           {me && <Open to="/people">{words.nav.people}</Open>}
         </Fold>
+        {me?.can_family_call && (
+          <Fold title={t.family}>
+            <Picture of="family" them={them} />
+            <p className="text-xl">{t.familyText}</p>
+            {me && <Open to="/people/family">{words.familyCall.title}</Open>}
+          </Fold>
+        )}
         <Fold title={t.remind}>
           <Picture of="remind" them={them} />
           <p className="text-xl">{me?.tell_speaks ? <>{t.remindSpoken}</> : <>{t.remindText}</>}</p>
@@ -116,6 +125,7 @@ export function GuideScreen() {
       ) : (
         asked && (
           <div className="flex flex-col gap-3">
+            <TryMammi />
             <p className={hint}>{words.welcome.kept}</p>
             <TryIt to="/" />
           </div>

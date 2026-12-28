@@ -6,7 +6,8 @@ export const RULES: string[] = [
   "A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.",
   "A reminder never calls anyone. Someone who said \"stop calling me\" drops out of the calendar.",
   "Calling outside the times that suit them needs the user to confirm first.",
-  "\"Stop calling me\" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, it pauses our calls until the user has asked them.",
+  "\"Stop calling me\" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, or when our checks were down and we aren't sure, it pauses our calls until the user has asked them.",
+  "Every reply is read for a stop request and an emergency. If Prism doesn't answer, Sarvam 105B and word lists in 11 languages look at it instead, and Prism is asked again.",
   "Private things are dropped before anything is saved. Mood reasons and suggested questions are built only from what is left.",
   "Under 18, the AI companion never chats and no mood is noted. The app only connects the two people.",
   "A message in your own voice never guesses if a man or a woman is speaking. If the language needs it, the app asks.",
@@ -22,6 +23,7 @@ export const LIMITS: string[] = [
   "Their phone rings by itself only with our app (mobile/). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.",
   "The AI can also answer a real phone number when you can't pick up. The maker of this app has two such numbers. One is only the maker's, the other is for single accounts that the maker names. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.",
   "It hasn't been tested with many real people, real noisy rooms or strong accents.",
+  "A family call for up to 12 people, each in their own language, is built but switched off. It has never been tried with real people. A translation is heard about five seconds after someone has finished.",
   "We can't prove that a voice is yours. You read a new text aloud each time and the copy is made only from that, but nothing checks who is speaking.",
   "Someone who is deleted and added again keeps their \"stop calling me\" only if their phone number was saved both times. Without a number, nothing is left to know them by.",
   "An emergency reaches you while the app is open, or as a notification where you switched those on. If neither works, nobody is told. It is not a safety service.",
@@ -77,6 +79,11 @@ export const CHECKS: [string, string, string][] = [
     "\"I will come\" as a man or a woman says it, in 4 languages",
     "79 of 80 right and 1 refused, once the user has chosen",
     "27 December"
+  ],
+  [
+    "Clock times in live translation, in 11 languages",
+    "right ones refused: 1 in 500 of 80,000. Wrong ones let through: well under 1 in 1,000",
+    "28 December"
   ],
   [
     "Delay before a reply",

@@ -72,9 +72,8 @@ export const en = {
     asked: (time: string) => `They were busy last time. A better time, they said: “${time}”`,
     chatted: "They’ve talked to the AI since, but not to you.",
     never: "You haven’t noted a talk with them yet.",
-    neverPractice:
-      "This is a practice person. You play both sides, so nobody is really called.",
-    practice: "This is a practice person. You play both sides.",
+    neverPractice: "A made-up person, to try calls with. Nobody is really called.",
+    practice: "A made-up person, to try calls with.",
     finishSetup: "Finish setting up",
     caughtUp: "You’re all caught up",
     nextUp: (name: string, days: number) =>
@@ -107,7 +106,7 @@ export const en = {
   /** Why someone can't be called. The keys come from the API. */
   whyNot: {
     stopped: "They asked for no more calls from this app, so you can’t call them here.",
-    may_have_stopped: "They may have asked us to stop calling. Ask them yourself first.",
+    may_have_stopped: "They may have asked us to stop calling, or we couldn’t check what they said. Ask them yourself first.",
     no_consent: "You can call them from here once they’ve said yes to it.",
     outside_hours: "Calls from here are only between 9 AM and 8 PM where they live.",
     language_off:
@@ -122,8 +121,8 @@ export const en = {
     talkedToday: "Talked today",
     talkedUnknown: "No last talk noted",
     stopped: "Asked the app to stop calling",
-    mayHaveStopped: "May have asked us to stop calling",
-    youPlayThem: "You play this person yourself",
+    mayHaveStopped: "Ask them first if calls are okay",
+    toTry: "Made up, to try calls with",
     notAsked: "Hasn’t said yes to calls yet",
   },
 
@@ -168,6 +167,48 @@ export const en = {
     pa: "Punjabi",
     od: "Odia",
   },
+  // The recorded practice call. Its lines are in lib/practice.
+  practice: {
+    tryIt: "Try a made-up call first",
+    /** Small, on the button to that call, below its title. */
+    noAccount: "No account needed.",
+    allBusy: (name: string) =>
+      `Every line is busy with someone else’s call right now. But here ${name} always has time for you.`,
+    doneToday: (name: string) =>
+      `That’s all the live calls for today. There are new ones tomorrow. But here ${name} always has time for you.`,
+    /** She was rung live, and nobody was there to play her. */
+    away: (name: string) =>
+      `The live call didn’t connect just now. But here ${name} always has time for you.`,
+    /** On that button and above the call. It has to say who she is: made up, and a mother. */
+    title: (name: string) => `Call ${name}, a made-up mum`,
+    text: (you: string) =>
+      `You’re ${you}, and you ring your mother. It’s all made up: nobody is called, and it needs no microphone and no account. It takes about two minutes.`,
+    label: (name: string) => `Made up. ${name} is played by an AI.`,
+    sound: "Sound",
+    noSound: "There’s no sound right now, but all the words are here.",
+    allowSound: "Turn the sound on",
+    timeLeft: "You have 25 seconds. After that, the AI chats with them.",
+    ranOut: "The 25 seconds are over, so the AI is chatting.",
+    listenIn: "Here you can listen in. On a real call, you hear nothing until you join.",
+    answer: "What do you say?",
+    said: "What was said",
+    twoLanguages: (call: string, reads: string) =>
+      `The call is in ${call}. Below each line is the ${reads}.`,
+    toRecap: "Go to the recap",
+    noRecap:
+      "The AI was gone by then. What two people tell each other stays theirs, so there’s no recap of it.",
+    private: (name: string) =>
+      `${name} asked to keep one thing private, so it isn’t here. A real recap wouldn’t even mention it.`,
+    ifBusy: "And if you don’t have time?",
+    ifFree: "And if you join?",
+    live: (name: string) => `Talk to ${name} yourself`,
+    liveText: (name: string) =>
+      `An AI plays ${name} here. You speak with the microphone, and only once you’ve joined.`,
+    liveNoMic:
+      "This needs the microphone. Allow it and press “Join” again, or choose “Not now”: then the AI chats, and you get the recap.",
+    bothSides: "Play both sides yourself",
+  },
+
   callLanguage: {
     tryWhich: "Which language would you like to try?",
     answerAs: (person: string, language: string, yes: string) =>
@@ -249,7 +290,7 @@ export const en = {
   },
 
   person: {
-    practice: (talked: string) => `Practice person, played by you. ${talked}.`,
+    practice: (talked: string) => `Made up, to try calls with. ${talked}.`,
     yours: (relation: string, talked: string) => `Your ${relation}. ${talked}.`,
     askFirst: "Ask them first",
     talkedToday: "We talked today",
@@ -262,7 +303,7 @@ export const en = {
     details: "Their details",
     edit: "Edit their details",
     didTheyStop: "Did they ask us to stop?",
-    didTheyStopText: "When they rang, the AI heard something like “stop calling me”. Calls from the app are paused until you’ve asked them.",
+    didTheyStopText: "On the last call, the AI heard something like “stop calling me”, or we couldn’t check everything they said. Calls from the app are paused until you’ve asked them.",
     noMoreCalls: "They want no more calls",
     noMoreCallsWarning: (name: string) =>
       `The app will never call ${name} again, and you can’t undo this here.`,
@@ -430,8 +471,7 @@ export const en = {
     callNow: "Call now",
     openTheirSide: "Open their side",
     openTheirSideFirst: "Open their side.",
-    headphones:
-      "Use headphones, or open the link on your phone, so the two sides don’t echo.",
+    headphones: "Use headphones, so the two sides don’t echo.",
     join: "Join",
     notNowButton: "Not now",
     leave: "Leave",
@@ -736,6 +776,9 @@ export const en = {
     start: "Try the microphone",
     works: "I can hear myself",
     hint: "This stays in your browser. If the microphone is blocked, allow it from the icon next to the web address. If you hear nothing, turn the volume up or try another microphone.",
+    /** Refused or missing. Also where they may copy their voice. */
+    noMicrophone: "The microphone isn’t on. You can go on without it, and turn it on later.",
+    without: "Go on without it",
   },
   setupVoice: {
     ready: "Your voice is ready",
@@ -762,15 +805,11 @@ export const en = {
     addElse: "Add someone else",
   },
   setupPractice: {
-    title: "Try a call",
-    text: (name: string) =>
-      `${name} is a practice person, and you play both sides. Nobody is really called.`,
     ringThem: "Ring them, then open their side.",
     joinOrNot:
       `Back on your side, press Join to talk, or Not now to let ${app.name} chat with them.`,
     headphones:
-      "Use headphones, or open their side on your phone, so the two sides don’t echo. Choose Not now to see a recap.",
-    start: "Start the practice call",
+      "Use headphones, so the two sides don’t echo. Choose Not now to see a recap.",
   },
   setupReady: {
     title: "You’re ready",
@@ -780,15 +819,10 @@ export const en = {
     go: "Go to Today",
   },
   how: {
-    part: (at: number, of: number) => `${at} of ${of}`,
     link: "You send them a call link",
     linkText:
       "Their phone doesn’t ring by itself. They tap your link, with nothing to install. An AI speaks first, in a copy of your voice if you record one, and always says it’s an AI.",
-    talk: "If you’re both free, you talk",
     talkText: "You get 25 seconds to join. Once you do, the AI leaves the call.",
-    ai: `If you’re busy, ${app.name} keeps them company`,
-    aiText:
-      "It’s an AI with its own voice. Afterwards you get a recap: how they seem, what they shared, and what to ask when you call.",
   },
 
   calendar: {
@@ -1268,6 +1302,10 @@ export const en = {
     helpText: "The AI tells them to call 112, and tries to alert you. Turn on notifications in Settings, so that an alert can reach you.",
     voice: "Your own voice",
     voiceText: "A copy of your voice can say hello for you. It’s made only from the text you read aloud here. You can delete it at any time.",
+    /** Only for someone who can make one. */
+    family: "Talk with the whole family",
+    familyText:
+      "In Circles, open “Family call” and make a link. Up to 12 people come in, and each hears and reads the others in their own language. An AI translates, and it can get things wrong.",
     limits: "What doesn’t work yet",
     limitLink: "Their phone rings by itself only with our Android app. It isn’t in any store yet. Otherwise you send them a link.",
     limitWrong: "The AI can mishear, translate badly, or leave something out of a recap.",
@@ -1381,5 +1419,27 @@ export const en = {
     /** In `setupKept`, for someone who can switch it on. */
     recordings: "Recordings of calls, or their words unless you switch that on",
     invite: (name: string) => `The AI writes chats down for ${name}. You can say no.`,
+  },
+
+  /** A call for up to 12 people, each in their own language. Its own page has words in `lib/family`. */
+  familyCall: {
+    title: "Family call",
+    short: "Up to 12 people, each in their own language",
+    about:
+      "Everyone speaks their own language, up to 12 people together. An AI hears everyone, translates, and says it again in each one’s language. The app keeps nothing of it.",
+    nobodyRung: "Nobody is rung. You send one link, and whoever opens it can come in.",
+    language: "Which language do you speak?",
+    make: "Make the link",
+    /** What the user sends with the link. */
+    message:
+      "Let’s all talk together! Everyone speaks their own language, and an AI translates. Open this link:",
+    works: "The link works for 24 hours, for up to 12 people at once.",
+    here: "In the call now",
+    nobody: "Nobody is in the call yet.",
+    goIn: "Go into the call",
+    open: "Your family call is open",
+    end: "End the call",
+    endAsk: "End it for everyone? Then the link stops working too.",
+    endYes: "Yes, end it",
   },
 };

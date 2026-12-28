@@ -142,8 +142,8 @@ def test_what_is_done_without_a_press_is_counted_and_a_wrong_one_always_fails(ca
     assert not evals.passes(collections.Counter({"right": 99, evals.BY_HIMSELF: 1}))
 
 
-# "Half past six" in one word isn't turned into digits in these, so he asks.
-ASKS_ANYWAY = {(language, "half_past") for language in ("ta", "te", "kn", "ml", "mr")}
+# "Half past six" is one word there, without "o'clock", so he asks.
+ASKS_ANYWAY = {("te", "half_past")}
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: f"{case.language}-{case.id}")

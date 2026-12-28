@@ -27,7 +27,7 @@ export function Wordmark({
       viewBox={`${x} ${y} ${width} ${height}`}
       role="img"
       aria-label={app.name}
-      className={`shrink-0 ${className}`}
+      className={`max-w-full shrink-0 ${className}`}
       {...svg}
     >
       {icon && (

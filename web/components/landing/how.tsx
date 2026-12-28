@@ -1,5 +1,7 @@
 "use client";
 
+import { TryLink } from "@/components/try-link";
+import { secondary } from "@/lib/ui";
 import { usePage } from "./in-language";
 import { Translated } from "./translated";
 import { TryACall } from "./try-a-call";
@@ -23,6 +25,8 @@ export function HowItWorks() {
         <TryACall key={language} theirs={language} />
         <Translated key={`${other} translated`} theirs={other} />
       </div>
+      {/* The whole call, with Mammi's side of it. */}
+      <TryLink className={`${secondary} mx-auto mt-6 max-w-md`} />
     </section>
   );
 }

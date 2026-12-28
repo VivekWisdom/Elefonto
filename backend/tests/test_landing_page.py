@@ -76,7 +76,9 @@ def test_no_other_audio_is_in_git():
         text=True,
         check=True,
     )
-    assert listed.stdout.split() == EXAMPLES
+    # `test_practice_sounds.py` checks the files of the recorded practice call.
+    others = [path for path in listed.stdout.split() if not path.startswith("web/public/practice/")]
+    assert others == EXAMPLES
 
 
 def test_every_line_of_the_example_has_a_start():

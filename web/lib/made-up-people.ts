@@ -53,6 +53,8 @@ export function madeUpMe({ language }: Words): Me {
     has_line: false,
     can_ring_phones: false,
     sees_numbers: false,
+    mammi_can_answer: false,
+    can_family_call: false,
     notify_key: null,
     ...ON,
   };

@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import subprocess
+import sys
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
@@ -15,7 +17,7 @@ from elefonto.core.flow import Event, Line, Move, Outcome, State
 from elefonto.core.language import Language
 from elefonto.rooms import RELATIVE
 from elefonto.sarvam import voice
-from elefonto.worker import agent, clips
+from elefonto.worker import agent, clips, warm
 
 from .test_rules import person
 from .test_worker import saved  # noqa: F401
@@ -448,3 +450,159 @@ def test_a_changed_line_that_fails_or_an_ended_call_leaves_nobody_waiting():
             await asyncio.wait_for(waiting, 1)
 
     asyncio.run(scenario())
+
+
+# --- calls that start together, each in a process of its own
+
+
+def test_the_same_line_is_spoken_once_for_calls_that_start_together(sarvam):
+    """Visitors have the same made-up names. From eight first calls at once, all lacked lines."""
+
+    async def one():
+        call = make_call()
+        await call.prepare_lines()
+        return call
+
+    async def together():
+        calls = await asyncio.gather(*(one() for _ in range(50)))
+        for call in calls:
+            await asyncio.gather(*call.clips._background)
+        return calls
+
+    calls = asyncio.run(together())
+    assert all(len(call.clips.ready) == len(call.clips._makers) for call in calls)
+    assert len(sarvam.asked) == len(set(sarvam.asked)) == len(calls[0].clips._makers)
+    assert sum(call.clips.new for call in calls) == len(sarvam.asked)
+
+
+def test_a_line_that_one_call_could_not_get_is_asked_for_by_the_next(sarvam):
+    async def together():
+        calls = [make_call() for _ in range(3)]
+        for call in calls:
+            call.clips = call.lines_to_speak()
+        sarvam.refuse[said(calls[0], Line.GOODBYE)] = 1
+        return await asyncio.gather(
+            *(call.clips.get(Line.GOODBYE) for call in calls), return_exceptions=True
+        )
+
+    found = asyncio.run(together())
+    assert sum(isinstance(one, clips.NoClip) for one in found) == 1
+    assert len(sarvam.asked) == 2
+
+
+def test_a_process_that_dies_leaves_no_line_locked(sarvam, tmp_path):
+    """The system lets go of the lock, so the next call doesn't wait for good."""
+    text = "नमस्ते"
+    path = voice.bulbul_path(voice.COMPANION_VOICE[Language.HINDI], Language.HINDI, text)
+    code = (
+        "import fcntl, os, sys\n"
+        "lock = open(sys.argv[1], 'w')\n"
+        "fcntl.flock(lock, fcntl.LOCK_EX)\n"
+        "print('held', flush=True)\n"
+        "sys.stdin.read()\n"
+        "os._exit(1)\n"
+    )
+    (tmp_path / "locks").mkdir()
+    held = subprocess.Popen(
+        [sys.executable, "-c", code, str(tmp_path / "locks" / path.stem)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    )
+    assert held.stdout.readline() == b"held\n"
+
+    async def wait():
+        waiting = asyncio.create_task(voice.companion_clip(sarvam, text, Language.HINDI))
+        await asyncio.sleep(0.15)
+        assert not waiting.done() and sarvam.asked == []
+        held.kill()
+        return await asyncio.wait_for(waiting, 5)
+
+    assert asyncio.run(wait()).new
+    held.communicate()
+
+
+def test_the_commonest_lines_are_made_ahead_but_never_during_a_call(sarvam, monkeypatch):
+    monkeypatch.setattr(warm, "PAUSE", 0)
+    monkeypatch.setattr(warm, "WHILE_BUSY", 0)
+    asked_while_busy, looks = [], iter([True, True, True])
+
+    def on_a_call():
+        if busy := next(looks, False):
+            asked_while_busy.append(len(sarvam.asked))
+        return busy
+
+    asyncio.run(warm.warm_up(on_a_call))
+    assert asked_while_busy == [0, 0, 0] and sarvam.most == 1
+    ahead = len(sarvam.asked)
+
+    async def first_calls():
+        for language, name in ((Language.HINDI, "मम्मी"), (Language.ENGLISH, "Mammi")):
+            call = make_call(language=language, name=name)
+            call.memories = ["a sample chat"]
+            await call.prepare_lines()
+            await asyncio.gather(*call.clips._background)
+            assert call.clips.new == 0
+
+    asyncio.run(first_calls())
+    assert len(sarvam.asked) == ahead
+
+
+def test_with_the_made_up_mammi_on_her_first_call_needs_no_new_line_either(sarvam, monkeypatch):
+    from elefonto.worker.mammi import ActedCall
+
+    monkeypatch.setattr(warm, "PAUSE", 0)
+    asyncio.run(warm.warm_up(lambda: False))
+    without = len(sarvam.asked)
+    monkeypatch.setenv("PRACTICE_ACTOR", "1")
+    asyncio.run(warm.warm_up(lambda: False))
+    ahead = len(sarvam.asked)
+    assert ahead > without
+
+    async def first_calls():
+        for language, name in ((Language.HINDI, "मम्मी"), (Language.ENGLISH, "Mammi")):
+            usual = make_call(language=language, name=name)
+            call = ActedCall(usual.ctx, usual.record)
+            call.sarvam = usual.sarvam
+            for make in call.lines_to_speak()._makers.values():
+                await make()
+
+    asyncio.run(first_calls())
+    assert len(sarvam.asked) == ahead
+
+
+def test_making_lines_ahead_gives_up_when_sarvam_refuses(sarvam, monkeypatch):
+    monkeypatch.setattr(warm, "AFTER_TROUBLE", 0)
+    sarvam.refuse = {text: 99 for text, _ in warm.commonest()}
+    asyncio.run(warm.warm_up(lambda: False))
+    assert len(sarvam.asked) == warm.GIVES_UP_AFTER
+
+
+# --- nobody comes
+
+
+def test_the_ai_does_not_wait_for_ever_and_frees_its_place(sarvam, monkeypatch):
+    """Their microphone was blocked. It was no call, so nothing is saved and nothing broke."""
+    monkeypatch.setattr(agent, "THEY_COME_WITHIN", 0.01)
+    room, saved_anything = Room(), []
+
+    async def delete_room(request):
+        room.done.append(f"deleted {request.room}")
+
+    async def nobody(**_):
+        await asyncio.Event().wait()
+
+    async def finish():
+        saved_anything.append(True)
+
+    async def whole():
+        room.delete_room = delete_room
+        call = make_call(room)
+        call.ctx.wait_for_participant = nobody
+        call.finish = finish
+        agent.running["job"] = call
+        await asyncio.wait_for(call.run(), 5)
+        await agent.after_call(call.ctx)
+
+    asyncio.run(whole())
+    assert room.done == ["joined", "deleted call-x", "shut down", "disconnected"]
+    assert not saved_anything and room.statuses == []

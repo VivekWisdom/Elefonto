@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import httpx
 
 from .config import VISITOR_NAMES, demo_names
-from .core import limits, samples
+from .core import limits, mammi, samples
 from .core.companion import Memory
 from .core.month import LASTS, Choice
 from .core.openings import Style, Voice
@@ -27,6 +27,8 @@ KEPT_FOR_AI = 20  # the newest ones the user lets the AI bring up
 RECENT_CALLS = 10
 RANG_LATELY = timedelta(days=2)  # how long Today shows a call from someone on the user's list
 A_DAY = timedelta(days=1)  # that the daily limits look back
+USAGE_KEPT = timedelta(days=90)  # what was used, without who used it
+SPACES_AT_ONCE = 300  # deleted in one request. More IDs make its address too long
 OTHERS_KEPT = timedelta(days=30)  # calls from people who aren't on the user's list
 
 
@@ -63,6 +65,11 @@ class User:
     def is_visitor(self) -> bool:
         """Everyone but the owner, signed in or not. Visitors have daily limits."""
         return not self.is_owner
+
+    @property
+    def is_kept(self) -> bool:
+        """Theirs for good: an account, or the owner's. Everyone else only tries the app."""
+        return self.is_owner or self.auth_user_id is not None
 
     @property
     def expired(self) -> bool:
@@ -148,6 +155,7 @@ GIVE_NOTHING = {
 
 
 async def _send(method: str, table: str, *, prefer: str = "", **request) -> list[dict]:
+    """A GET brings at most 1,000 rows, without a word about the rest. Use `_count` to count."""
     headers = {
         "apikey": os.environ["SUPABASE_SECRET_KEY"],
         "Prefer": ",".join(filter(None, ["return=representation", prefer])),
@@ -157,6 +165,8 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
         async with httpx.AsyncClient(headers=headers, timeout=5) as http:
             response = await http.request(method, url, **request)
             response.raise_for_status()
+            if method == "HEAD":  # only how many there are: "0-24/3573" or "*/0"
+                return [{"count": int(response.headers["content-range"].rpartition("/")[2])}]
             if table in GIVE_NOTHING and not response.content:
                 return []
             return response.json()
@@ -168,6 +178,11 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
         raise StoreError(f"{method} {table}: {type(error).__name__}") from None
     except ValueError:  # empty, or no JSON. Whatever came is never repeated
         raise StoreError(f"{method} {table}: no answer that can be read") from None
+
+
+async def _count(table: str, params: dict) -> int:
+    """How many rows there are. The database counts, and sends none of them."""
+    return (await _send("HEAD", table, prefer="count=exact", params=params))[0]["count"]
 
 
 # --- the user
@@ -230,6 +245,12 @@ async def close_session(session_key: str) -> None:
     await _send("DELETE", "sessions", params={"key": f"eq.{session_key}"})
 
 
+async def take_session(session_key: str) -> bool:
+    """Closes it for something that works once. False if it is over, or another was first."""
+    params = {"key": f"eq.{session_key}", "expires_at": f"gt.{_now()}"}
+    return bool(await _send("DELETE", "sessions", params=params))
+
+
 async def forget_old_sessions() -> None:
     await _send("DELETE", "sessions", params={"expires_at": f"lte.{_now()}"})
 
@@ -266,6 +287,32 @@ async def expired_users(at_most: int) -> list[User]:
         "limit": at_most,
     }
     return [_user(row) for row in await _send("GET", "users", params=params)]
+
+
+async def forget_plain_spaces(after: int = 0) -> tuple[int, int | None]:
+    """Deletes expired spaces that left nothing outside this database, many at once. The others, with
+    a cloned voice or a plan at Sarvam, stay for `forget_expired`. Returns how many went, and the
+    last ID it looked at, or None when there are no more."""
+    over = {"expires_at": f"lte.{_now()}", "auth_user_id": "is.null", "is_owner": "is.false"}
+    params = over | {
+        "id": f"gt.{after}",
+        "select": "id,voices(voice_id),circles(week_plans(session_id))",
+        "order": "id",
+        "limit": SPACES_AT_ONCE,
+    }
+    rows = await _send("GET", "users", params=params)
+    plain = [
+        str(row["id"])
+        for row in rows
+        if not row["voices"]
+        and not any(plan["session_id"] for c in row["circles"] for plan in c["week_plans"])
+    ]
+    last = rows[-1]["id"] if rows else None
+    if not plain:
+        return 0, last
+    # Asked again, because someone may have signed in to keep theirs just now.
+    params = over | {"id": f"in.({','.join(plain)})", "select": "id"}
+    return len(await _send("DELETE", "users", params=params)), last
 
 
 async def add_samples(user: User) -> None:
@@ -318,7 +365,7 @@ MOST_ROWS = 1000  # that the database gives in one answer
 
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
-    return limits.too_many(kind, *await _used_today(kind, user.id, user.network))
+    return await _refused(*limits.counted_as(kind, user.is_kept), user.id, user.network)
 
 
 async def use(
@@ -335,15 +382,15 @@ async def use(
     we count, and can refuse too.
     """
     network = user.network if user else network
-    row = {"kind": kind, "user_id": user and user.id, "network": network}
+    kind, trial = limits.counted_as(kind, user is not None and user.is_kept)
+    row = {"kind": limits.written_as(kind, trial), "user_id": user and user.id, "network": network}
     if beside:
         added, refused = await asyncio.gather(_send("POST", "usage", json=row), beside())
     else:
         added, refused = await _send("POST", "usage", json=row), None
     mine = added[0]["id"]
     if not refused:
-        before = await _used_today(kind, user and user.id, network, id=f"lt.{mine}")
-        refused = limits.too_many(kind, *before)
+        refused = await _refused(kind, trial, user and user.id, network, id=f"lt.{mine}")
     if refused:
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
@@ -357,25 +404,26 @@ async def limits_reached(user_id: int) -> list[limits.Kind]:
     return [kind for kind in limits.Kind if used[kind] >= limits.a_day(kind)[0]]
 
 
-async def _used_today(
-    kind: limits.Kind, user_id: int | None, network: str | None, **more: str
-) -> tuple[int, int, int]:
-    """By this user, by all, and from this connection, as `limits.too_many` takes them."""
+async def _refused(
+    kind: limits.Kind, trial: bool, user_id: int | None, network: str | None, **more: str
+) -> limits.TooMany | None:
     since = (datetime.now(UTC) - A_DAY).isoformat()
-    params = {"kind": f"eq.{kind}", "created_at": f"gte.{since}", "select": "user_id,network"}
-    params |= more
-    everyone = limits.a_day(kind)[1]
-    if everyone <= MOST_ROWS:
-        rows = await _send("GET", "usage", params=params)
-        mine = sum(one["user_id"] == user_id for one in rows) if user_id else 0
-        networks = sum(one["network"] == network for one in rows) if network else 0
-        return mine, len(rows), networks
-    # One answer can't hold them all. So count the user's own, and look whether the last one that
-    # is allowed was there already. Only accounts have such a limit, and no connection counts there.
-    own = params | {"user_id": f"eq.{user_id or 0}"}
-    last = params | {"order": "id.desc", "offset": everyone - 1, "limit": 1}
-    rows, full = await asyncio.gather(*(_send("GET", "usage", params=p) for p in (own, last)))
-    return len(rows), everyone if full else 0, 0
+    today = {"created_at": f"gte.{since}"} | more
+
+    async def used(trial: bool, **by) -> int:
+        whose = {"kind": limits.written_as(kind, trial)} | by
+        return await _count("usage", today | {name: f"eq.{one}" for name, one in whose.items()})
+
+    async def none() -> int:
+        return 0
+
+    everyones, trials, mine, networks = await asyncio.gather(
+        used(False),
+        used(True) if limits.is_apart(kind) else none(),
+        used(trial, user_id=user_id) if user_id else none(),
+        used(trial, network=network) if network else none(),
+    )
+    return limits.too_many(kind, mine, everyones, networks, trials=trials, trial=trial)
 
 
 async def forget_old_networks() -> None:
@@ -385,8 +433,15 @@ async def forget_old_networks() -> None:
         "kind": f"neq.{COUNTED_CALL}",
         "network": "not.is.null",
         "created_at": f"lt.{(datetime.now(UTC) - A_DAY).isoformat()}",
+        "select": "id",
     }
     await _send("PATCH", "usage", params=params, json={"network": None})
+
+
+async def forget_old_usage() -> None:
+    """The limits look back one day only."""
+    before = (datetime.now(UTC) - USAGE_KEPT).isoformat()
+    await _send("DELETE", "usage", params={"created_at": f"lt.{before}", "select": "id"})
 
 
 async def change_user(user_id: int, **values) -> None:
@@ -579,8 +634,17 @@ async def withdraw_consent(person_id: int) -> None:
 # --- calls
 
 
-async def new_call(person_id: int) -> UUID:
-    return UUID((await _send("POST", "calls", json={"person_id": person_id}))[0]["id"])
+async def new_call(person_id: int, *, acted: bool = False) -> UUID:
+    """With a made-up Mammi, nobody can open its link, and it never counts as a call without an
+    answer, whatever happens to it."""
+    row = {"person_id": person_id}
+    if acted:
+        row |= {"answers": limits.ANSWERS, "outcome": mammi.NOT_OVER}
+    return UUID((await _send("POST", "calls", json=row))[0]["id"])
+
+
+async def forget_call(call_id: UUID) -> None:
+    await _send("DELETE", "calls", params={"id": f"eq.{call_id}"})
 
 
 async def _add_once(table: str, key: str = "id", **values) -> bool:
@@ -700,6 +764,12 @@ async def take_answer(call: Call) -> bool:
         return False
     params = {"id": f"eq.{call.id}", "answers": f"eq.{call.answers}"}
     return bool(await _send("PATCH", "calls", params=params, json={"answers": call.answers + 1}))
+
+
+async def give_answer_back(call: Call) -> None:
+    """They were refused after all, so it doesn't count."""
+    params = {"id": f"eq.{call.id}", "answers": f"eq.{call.answers + 1}"}
+    await _send("PATCH", "calls", params=params, json={"answers": call.answers})
 
 
 async def finish_call(call_id: UUID, outcome: str | None, **values) -> None:
