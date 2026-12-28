@@ -43,7 +43,9 @@ export const t = {
   defaultName: "Then change the default name at Sarvam to the first name of this account: a caller hears it when our server doesn’t answer in time.",
   noJoin: "Join is off for this account. It rings the phone number that is set at Sarvam, and that one belongs to another account.",
   linkYes: (name: string) => `Link it to ${name}`,
-  linked: (name: string) => `The number belongs to ${name} now.`,
+  /** A server may have read the old link, or that there was none, and can't know that it changed. */
+  linked: (name: string) =>
+    `The number belongs to ${name} now. A server that can’t read this in time still answers for the account before it, for up to a day. Put the app online again: a new deployment makes all servers forget that account.`,
 
   features: "Features",
   featuresOff: (off: number) => (off ? `Features (${off} switched off)` : "Features"),

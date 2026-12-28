@@ -101,6 +101,7 @@ test("a number is linked only after the email and a question with the name, the 
     { path: "/api/admin/line", method: "PUT", json: { email: TARA, id: 2 } },
   ]);
   assert.ok(shown.text().includes(t.linked("Tara")));
+  assert.ok(shown.text().includes("a new deployment makes all servers forget that account"));
 });
 
 test("an email that nobody has is said, and asks nothing", async () => {
