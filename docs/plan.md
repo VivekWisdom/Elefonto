@@ -65,6 +65,7 @@ The clone copies the mood of its recording, and cloning has no emotion setting w
 - **Limits** are in `core/limits.py`: 10 calls a day each and 100 for everyone, 5-minute chats, 4 calls with the AI at once. A call counts when it is answered, because that is when the AI starts. The owner has no daily limit.
 - **New spaces** are limited only so that the database can't fill up: 25,000 a day, and 1,000 from one address (for IPv6, one /48). Signing in with Google always works. `VISITORS_A_DAY` changes it.
 - **Places for the AI** (`api/places.py`): the server opens the room, looks which rooms came first, and sends for the AI only if it has a place. Two people talking without the AI take none. `AI_CALLS_AT_ONCE` changes how many there are.
+- **A made-up Mammi** can answer a practice call (`PRACTICE_ACTOR=1`), so that nobody needs a second browser. She is played by the AI inside the same worker job and says so to the visitor first. The call counts towards the same limits and takes one place until she has hung up: about a minute and a half if the visitor doesn't join, and up to about four when they do.
 - **Sample chats** are made up and labelled. The AI can use them, so even a first call shows its memory.
 
 ## Hosting
@@ -206,7 +207,7 @@ Asked for: English, two more Indian languages and Spanish, on top of Hindi.
 - **Bengali is the regional language,** chosen by the user, who understands some of it. The AI keeps the same voice speaker in Hindi, English and Bengali. Kannada was dropped because nobody could check it.
 - **Every fixed line needs a check by a fluent speaker.** Done, says the user on 27 December, except for texts added since. It covers the AI disclosure, consent, stop, the 112 line and the goodbye. A model never translates these during a call.
 - **Prism is tested in each language** before that language is switched on. A missed "stop calling me" or emergency blocks it.
-- **When Prism doesn't answer,** 105B reads the turn for only those two things, and Prism is asked again during and after the call. If no model answers, word lists in all 11 languages decide. They can be wrong, so a stop found only by them pauses our calls until the user has asked the person. An emergency counts at once.
+- **When Prism doesn't answer,** 105B reads the turn for only those two things, and Prism is asked again during and after the call. If no model answers, word lists in all 11 languages decide. Only Prism makes a stop final: found by anything else, or if nobody could read a turn, it pauses our calls until the user has asked the person. An emergency counts at once.
 - English comes first. Judges who don't speak Hindi can then try a call.
 
 ### The other eight (built 26 December)

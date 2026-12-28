@@ -34,9 +34,13 @@ GLANCE_TAKES = 3
 
 
 def has_ai(room: api.Room) -> bool:
-    """Whether the AI is in it, or on its way."""
+    """Whether the AI is in it, or on its way. A made-up Mammi who stays with the user is one too:
+    the worker is busy with her until she hangs up, and then the room is empty."""
     status = CallStatus.load(room.metadata)
-    return status is not None and status.state not in AI_IS_GONE
+    if status is None:
+        return False
+    she_stays = status.acted and status.state == State.CONNECTED and room.num_participants > 0
+    return she_stays or status.state not in AI_IS_GONE
 
 
 def room_for_ai(*, actor: bool = False) -> api.RoomConfiguration:
@@ -136,6 +140,11 @@ async def _close(livekit: api.LiveKitAPI, name: str) -> None:
         logger.warning("a room wasn't closed (%s)", type(error).__name__)
 
 
+async def close(call_id: UUID) -> None:
+    async with api.LiveKitAPI() as livekit:
+        await _close(livekit, room_name(call_id))
+
+
 async def bring_in(call: store.Call, pays: store.User) -> bool:
     """Someone answers: the AI comes, and it counts as one of the link's answers and one of the
     day's calls. Whoever is refused loses neither. False if another answer was first."""
@@ -156,8 +165,7 @@ async def bring_in(call: store.Call, pays: store.User) -> bool:
         with contextlib.suppress(store.StoreError):
             await store.give_answer_back(call)
         if opened:
-            async with api.LiveKitAPI() as livekit:
-                await _close(livekit, room_name(call.id))
+            await close(call.id)
         raise
     return True
 

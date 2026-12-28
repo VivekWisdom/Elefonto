@@ -275,7 +275,7 @@ def test_what_was_found_beside_an_unread_turn_still_counts(after):
 
 @pytest.mark.parametrize("second", ["well", "down"])
 def test_a_turn_that_prism_never_read_is_read_by_others(monkeypatch, second):
-    """With 105B down too, the words are all there is, so a stop isn't sure."""
+    """A stop isn't sure then, whoever heard it."""
 
     async def silent(*_given):
         return None
@@ -287,7 +287,7 @@ def test_a_turn_that_prism_never_read_is_read_by_others(monkeypatch, second):
     talk = writer.Talk("रोहन", "मम्मी", turns, datetime.now(UTC), Language.HINDI)
     events, unchecked = asyncio.run(phone_line._found(sarvam, talk))
     assert events == {Event.STOP, Event.EMERGENCY}
-    assert (unchecked is None) is (second == "well")
+    assert unchecked and not unchecked.sure_stop  # so nothing is passed on, and calls only pause
 
 
 def test_nobody_reading_it_is_not_taken_as_no(monkeypatch):

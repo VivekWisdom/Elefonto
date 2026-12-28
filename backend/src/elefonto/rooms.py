@@ -31,9 +31,13 @@ class CallStatus:
     outcome: str | None = None
     note: str | None = None  # when they asked to be called back, in their own words
     join_by: float | None = None  # Unix time the join prompt closes
+    acted: bool = False  # the AI plays the person who was called too, so it stays with the user
 
     def dump(self) -> str:
-        return json.dumps(asdict(self), ensure_ascii=False)
+        values = asdict(self)
+        if not self.acted:  # a server that doesn't know this field yet couldn't read it
+            del values["acted"]
+        return json.dumps(values, ensure_ascii=False)
 
     @classmethod
     def load(cls, metadata: str) -> "CallStatus | None":

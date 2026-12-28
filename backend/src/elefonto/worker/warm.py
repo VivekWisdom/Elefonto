@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator
 import httpx
 from sarvamai.core.api_error import ApiError
 
-from ..core import lines
+from ..core import lines, mammi
 from ..core.language import MADE_UP_NAMES, Language
 from ..sarvam import voice
 
@@ -38,16 +38,34 @@ def commonest() -> Iterator[tuple[str, Language]]:
             yield text, language
 
 
+def with_mammi() -> Iterator[tuple[str, Language]]:
+    """What the AI says to the made-up Mammi: she has told it nothing before."""
+    for language in LANGUAGES:
+        user, _ = MADE_UP_NAMES[language]
+        for text in lines.companion_lines(user, language, returning=False).values():
+            yield text, language
+
+
+def wanted() -> Iterator[tuple[str, Language, str | None]]:
+    """Each with who says it: nobody given is the AI."""
+    yield from ((text, language, None) for text, language in commonest())
+    if mammi.is_on():
+        yield from ((text, language, None) for text, language in with_mammi())
+        for language in LANGUAGES:
+            for text in mammi.every_line(language):
+                yield text, language, voice.MAMMI_VOICE[language]
+
+
 async def warm_up(on_a_call: Callable[[], bool]) -> None:
     """One line at a time, and none while there is a call."""
     sarvam = voice.client()
     failures = made = 0
-    for text, language in commonest():
+    for text, language, speaker in wanted():
         while failures < GIVES_UP_AFTER:
             while on_a_call():
                 await asyncio.sleep(WHILE_BUSY)
             try:
-                clip = await voice.companion_clip(sarvam, text, language)
+                clip = await voice.companion_clip(sarvam, text, language, speaker=speaker)
             except (ApiError, httpx.HTTPError, OSError, LookupError, ValueError) as error:
                 failures += 1
                 logger.warning("a line isn't ready yet (%s)", type(error).__name__)

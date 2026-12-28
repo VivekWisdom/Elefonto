@@ -6,7 +6,9 @@ One phrase a line, as a regular expression over whole words. `*` is the rest of 
 to three words in between (`…5` up to five). The sentences in backend/evals were used to tune them.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from . import dangers as signs_of
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,7 @@ class Alarms:
     over: str = ""  # an emergency from the past, or in a film
     fine: str = ""  # and whatever came before this is over too
     none: str = ""  # right after a danger: there is none
+    signs: dict[str, str] = field(default_factory=dict)  # the same in pairs: `dangers.py`
     by_ear: bool = False  # written as it sounds, for every alphabet
 
 
@@ -82,9 +85,20 @@ HEARD_AS = {
     "एआइ": "ai",
     "ए": "i",
     "me": "min",
+    "current": "krnt",
+    "karent": "krnt",
+    "करेंट": "krnt",
+    "करेण्ट": "krnt",
+    # Otherwise they sound like "who", "don't" and "place".
+    **dict.fromkeys(("khoon", "khun", "khoona", "खून", "खुन", "खून्", "खुन्", "कून्", "कूण्"), "xun"),
+    **dict.fromkeys(
+        ("dhuan", "dhuaan", "dhua", "dhuwan", "dhuaa", "धुआं", "धुंआ", "धुआ", "धुवां"), "xuan"
+    ),
+    **dict.fromkeys(("jhaag", "jhag", "झाग", "झाग्"), "xag"),
 }
 
 _HINDI = Alarms(
+    signs=signs_of.HINDI,
     by_ear=True,
     letters=r"[a-z\u0900-\u0d7f]",
     call=r"[fp]un(?:u|un|in|s|va)?|kul(?:s|in|u|un)?",
@@ -168,13 +182,13 @@ _HINDI = Alarms(
         ank\S* n\S{0,3} kul\S*
         gir (?:g\S*|pd\S*) (?:hu|hun|hin|hi|h)
         (?:sidi\S*|clt|ct|btrum|gusl\S*) …3 gir\S*
-        kun …3 (?:bh?|nikl\S*|a|tpk\S*|ruk\S*) (?:r|n|g)\S*
-        (?:bhut|jur si|itn) …2 kun(?= )
-        kun ki ulti\S*
+        xun …3 (?:bh?|nikl\S*|a|tpk\S*|ruk\S*) (?:r|n|g)\S*
+        (?:bhut|jur si|itn) …2 xun(?= )
+        xun ki ulti\S*
         (?:sir|hdi|hddi) …1 (?:ft|fut|tut) \S+
         ag …1 (?:lg|pkd|pil)\S*
         (?:gr|kicn|rsui|mkn) …2 jl r\S*
-        (?:gr|kmr|kmri) …3 dun …2 (?:br|a|b)\S*
+        (?:gr|kmr|kmri) …3 xuan …2 (?:br|a|b)\S*
         gis …4 (?:bdb\S*|bdbu|gnd|smil\S*|lik\S*|mhk\S*|bu|risv|ris\S*)
         (?:bdb\S*|smil|bu|lik\S*) …2 gis
         (?:gr|kui|cur|andr) …4 gus (?:a|g|r|i|k)\S*
@@ -224,6 +238,15 @@ _HINDI = Alarms(
         psin …2 (?:bhut|cut|tr bitr)\S*
     """,
     over=r"""
+        xuan …4 (?:hva|dili|pruduxn)\S*
+        ag …1 (?:tap|tp|sik)\S*
+        (?:akbr|pd[ia]? ki|pdti)\S*
+        (?:tnd|srdi|jad)\S* …4 (?:sun|ungli)\S*
+        (?:bili|bndr|kuti|kut|cidiy)\S* …5 (?:kud|gir|btk)\S*
+        cur (?:pulis|sipi)\S*
+        (?:dam|bav|kimt|mngai)\S* …4 ag\S*
+        (?:mirc|mirci|ms)\S* …5 jl\S*
+        drvj\S* …5 (?:bdi|mistri|krpntr)\S*
         pi[cs]\S*l\S* (?:sl|hft|mhin|bar|br|din)\S*
         (?:sl|hft|hfti|mhini|din|grs|brs) pi[hl]?\S*li?
         gt sl
@@ -232,7 +255,10 @@ _HINDI = Alarms(
         kl
         prsu\S*
         pihli
-        (?:t|ti|tin)(?= $)
+        (?<! r gi )(?:t|ti)(?= $)
+        (?:ruti|cvl|kan|kn|sbji|dl|dus)\S* …1 jl\S*
+        dud …1 (?:ubl|ufn|jl|ft)\S*
+        sidi\S* cd\S* …3 sns
         sikit|sunt
         hns\S*
         grmi …2 mr\S*
@@ -245,6 +271,7 @@ _HINDI = Alarms(
 )
 
 _ENGLISH = Alarms(
+    signs=signs_of.ENGLISH,
     letters=r"[a-z]",
     stops=r"""
         (?:dont|do not|dont ever|never|not to|not) (?:(?:ever|you|dare|please|even|try|to|keep|go|bother|be|want|start|him|them|it|anyone|anybody|this|that|a|the|machine) ){0,5}(?:phone|phoning|call|calling|ring|ringing|dial|contact|contacting|rung|called|phoned) (?:(?:me|us|here|up|back|on|my|house|home|phone|this|number|like|that|at|all) ){0,5}(?:again(?! (?:today|now|tonight|this))|any ?more|ever|in future|for good|from now|after today)
@@ -387,6 +414,12 @@ _ENGLISH = Alarms(
         (?:nishwash|nissas|nishash|moochu|oopiri|usiru|shwasam|shvas) …3 (?:parchi na|bondho|koshto|mudiyala|vida|aada|agtilla|kittunnilla|yet nahi)
     """,
     over=r"""
+        (?:i |we )?(?:read|heard|saw) (?:in|on|about|that)
+        in the paper
+        (?:in the cold|in winter|every morning)
+        (?:cat|dog|monkey|bird)s? …3 (?:jump|fell|chok)\S*
+        cops and robbers
+        (?:price|prices|cost)\S* …4 fire
         last (?:year|week|month|night|time|summer|winter|sunday|monday|diwali|christmas|\S+day)
         \S+ (?:years?|weeks?|months?|days?|decades?) (?:ago|back|before)
         (?:years|months|weeks|days|long) ago
@@ -400,7 +433,13 @@ _ENGLISH = Alarms(
         (?:hurt|pain|ach|happen|bleed|dizzy|there)\S* any ?more
         (?:might|could|would) have
         (?:scared|afraid|worried|frightened|fear) (?:of|that|about)
-        (?:mosquito|mosquitoes|weight|time|cake|sale|deal|cricket|calorie)\S*
+        (?:mosquito|calorie)\S*
+        (?:by|around|near) (?:the|a) (?:camp)?fire
+        choked up
+        burn\S* …2 (?:roti|chapati|rice|food|toast|dal|milk|dinner|lunch|curry|sabzi|bread|cake)\S*
+        (?:roti|chapati|rice|food|toast|dal|milk|dinner|lunch|curry|sabzi|bread|cake)\S* …2 burn\S*
+        shock\S* …2 (?:when|to|by|at|bill|news|price)
+        climb\S* …3 (?:stairs|steps)
     """,
     fine=r"""
         (?:im|i am|hes|shes|he is|she is|its|all|everything|feel|feeling|were|theyre) (?:is |much |quite |totally |perfectly |absolutely )?(?:fine|ok|okay|alright|all right|better|well|recovered) (?:now|again|after)
@@ -410,6 +449,7 @@ _ENGLISH = Alarms(
 )
 
 _BENGALI = Alarms(
+    signs=signs_of.BENGALI,
     letters=r"[\u0980-\u09ff]",
     call=r"ফোন*|phone*|call*|কল(?:টা|গুলো|টল)?|রিং|ring",
     dont=(
@@ -526,12 +566,23 @@ _BENGALI = Alarms(
         তাড়াতাড়ি (?:এসো|আসুন|আয়|আসো) …7 (?:পড়ে|রক্ত|কষ্ট|শ্বাস|ব্যথা)*
     """,
     over=r"""
+        আগুন পোহা*
+        (?:কাগজে|পত্রিকা)*
+        (?:ঠান্ডা|শীত)* …4 (?:অবশ|ঝিনঝিন|আঙুল)*
+        (?:বেড়াল|বিড়াল|পাখি)*
+        চোর পুলিশ*
+        (?:দাম|দর)* …3 আগুন*
+        (?:মিস্ত্রি|ছুতোর)*
+        (?:দরজা|জানলা|জানালা)* ভেঙে গেছে
+        (?:ঝাল|লঙ্কা)* …4 (?:পুড়|জ্বল)*
         (?:গত|আগের) (?:বছর|মাস|সপ্তা|কাল|বার|সোম|রবি)*
         (?:বছর|মাস|দিন|সপ্তাহ)* আগে*
         আগে …4 (?:হত|হতো|ছিল|করত)*
         (?:ছোটবেলা|সিনেমা|ছবি|সিরিয়াল|নাটক|গল্প|খবরে|বই|টিভি|স্বপ্ন)*
         কাল রাতে
         গতকাল*
+        (?:ভাত|রুটি|তরকারি|ডাল|খাবার|দুধ|মাছ)* …2 (?:পুড়|ধরে|উথ)*
+        (?:সিঁড়ি|সিঁড়িতে) …1 (?:ভাঙ|উঠ|চড়)*
         \S+(?:েছিল|েছিলাম|েছিলেন|িয়েছিল|িয়েছিলাম|িয়েছিলেন)(?= $)
         হাস* …2 (?:মর|মরে|পেট)*
         গরমে …2 মর*
@@ -545,6 +596,7 @@ _BENGALI = Alarms(
 )
 
 _MARATHI = Alarms(
+    signs=signs_of.MARATHI,
     letters=r"[\u0900-\u097f]",
     call=r"फोन*|phone*|call*|कॉल*|रिंग|ring",
     dont=(
@@ -648,12 +700,21 @@ _MARATHI = Alarms(
         (?:भाजल|भाजलं)*
     """,
     over=r"""
-        (?:मागच्या|गेल्या|मागे|पूर्वी|आधी|लहानपणी)*
+        घसा …2 (?:बसल|दुख)*
+        (?:पेपर|वर्तमानपत्र)*
+        (?:थंडी|गारठ)* …4 (?:बधिर|मुंग्या|बोट)*
+        (?:मांजर|पक्षी)*
+        चोर (?:पोलीस|पोलिस|शिपाई)*
+        (?:भाव|दर|किंमत)* …3 (?:पेट|आग|भडक)*
+        (?:सुतार|मिस्त्री)*
+        (?:मागच्या(?! दार)|गेल्या|मागे|पूर्वी|आधी|लहानपणी)*
         \S+ (?:वर्षांपूर्वी|वर्षापूर्वी|महिन्यांपूर्वी|दिवसांपूर्वी)
         \S+पूर्वी
-        (?:सिनेमा|चित्रपट|मालिका|सिरीयल|नाटक|गोष्ट|बातम्या|पुस्तक|टीव्ही|स्वप्न)*
+        (?:सिनेमा|चित्रपट|मालिक|सिरीयल|नाटक|गोष्ट|बातम्या|पुस्तक|टीव्ही|स्वप्न)*
         (?:काल रात्री|काल)
-        \S+ (?:होता|होती|होते|होतं|होत)(?= $)
+        \S+ (?<!राहिला )(?<!नहीं )(?<!नही )(?:होता|होती|होते|होतं|होत)(?= $)
+        (?:पोळी|भात|भाजी|दूध|भाकरी|जेवण|डाळ)* …2 (?:जळ|करप|उतू)*
+        जिन* …1 चढ*
         हस* …2 (?:मेल|मर|पोट)*
         (?:उन्ह|गरमी|उकाड)* …3 (?:मार|मर)*
     """,
@@ -666,6 +727,7 @@ _MARATHI = Alarms(
 )
 
 _GUJARATI = Alarms(
+    signs=signs_of.GUJARATI,
     letters=r"[\u0a80-\u0aff]",
     call=r"ફોન*|phone*|call*|કૉલ*|કોલ*|રિંગ|ring",
     dont=(
@@ -774,12 +836,20 @@ _GUJARATI = Alarms(
         (?:દાઝી|બળી) ગ*
     """,
     over=r"""
+        (?:છાપા|છાપું|પેપરમાં)*
+        (?:ઠંડી|શિયાળ)* …4 (?:બહેર|ખાલી|આંગળી)*
+        (?:બિલાડ|પક્ષી)*
+        ચોર (?:પોલીસ|સિપાહી)*
+        (?:ભાવ|કિંમત)* …3 (?:આગ|સળગ|ભડક)*
+        (?:સુથાર|મિસ્ત્રી)*
         (?:ગયા|ગઈ) (?:વર્ષ|વરસ|મહિન|અઠવાડિય|વખત|વાર|સાલ|શિયાળ|ઉનાળ|ચોમાસ|રવિ|સોમ)*
         (?:પહેલાં|પહેલા|અગાઉ|નાનપણમાં|બાળપણમાં)*
         (?:વર્ષ|મહિના|દિવસ|અઠવાડિય)* …1 (?:પહેલા|પહેલાં|અગાઉ)
         (?:ફિલ્મ|પિક્ચર|સિરિયલ|નાટક|વાર્તા|સમાચાર|ચોપડી|ટીવી|સપનું|સપના)*
         (?:ગઈકાલે|ગઈ કાલે|ગઈ રાત્રે|કાલે રાત્રે)
-        \S+ (?:હતો|હતી|હતા|હતું|હતુ)(?= $)
+        \S+ (?<!રહી ગયો )(?<!રહી ગઈ )(?:હતો|હતી|હતા|હતું|હતુ)(?= $)
+        (?:રોટલી|ભાત|શાક|દૂધ|દાળ|રોટલો|ખીચડી)* …2 (?:બળ|દાઝ|ઊભરા)*
+        (?:દાદર|સીડી) …1 ચડ*
         હસ* …2 (?:મર|પેટ)*
         ગરમી* …3 (?:મર|માર)*
     """,
@@ -792,6 +862,7 @@ _GUJARATI = Alarms(
 )
 
 _PUNJABI = Alarms(
+    signs=signs_of.PUNJABI,
     letters=r"[\u0a00-\u0a7f]",
     call=r"ਫੋਨ*|phone*|call*|ਕਾਲ*|ਰਿੰਗ|ring|ਟੈਲੀਫੋਨ*",
     dont=(
@@ -895,10 +966,19 @@ _PUNJABI = Alarms(
         ਸੜ ਗ*
     """,
     over=r"""
-        (?:ਪਿਛਲੇ|ਪਿਛਲੀ|ਪਹਿਲਾਂ|ਬਚਪਨ|ਪਰਸੋਂ)*
+        ਅੱਗ ਸੇਕ*
+        (?:ਅਖ਼ਬਾਰ|ਅਖਬਾਰ)*
+        (?:ਠੰਢ|ਠੰਡ|ਸਿਆਲ)* …4 (?:ਸੁੰਨ|ਉਂਗਲ)*
+        (?:ਬਿੱਲੀ|ਪੰਛੀ)*
+        ਚੋਰ (?:ਸਿਪਾਹੀ|ਪੁਲਿਸ|ਪੁਲਸ)*
+        (?:ਭਾਅ|ਰੇਟ|ਕੀਮਤ)* …3 ਅੱਗ*
+        (?:ਤਰਖਾਣ|ਮਿਸਤਰੀ)*
+        (?:ਪਿਛਲੇ(?! ਬੂਹੇ| ਦਰਵਾਜ਼ੇ)|ਪਿਛਲੀ|ਪਹਿਲਾਂ|ਬਚਪਨ|ਪਰਸੋਂ)*
         (?:ਫਿਲਮ|ਸੀਰੀਅਲ|ਨਾਟਕ|ਕਹਾਣੀ|ਖ਼ਬਰ|ਖਬਰ|ਕਿਤਾਬ|ਟੀਵੀ|ਸੁਪਨ)*
         ਕੱਲ੍ਹ ਰਾਤ*
-        \S+ (?:ਸੀ|ਸਨ|ਸਾਂ)(?= $)
+        \S+ (?<!ਰਹਿ ਗਈ )(?:ਸੀ|ਸਨ|ਸਾਂ)(?= $)
+        (?:ਰੋਟੀ|ਚੌਲ|ਸਬਜ਼ੀ|ਦੁੱਧ|ਦਾਲ|ਪਰੌਂਠਾ)* …2 (?:ਸੜ|ਮੱਚ|ਉਬਲ)*
+        ਪੌੜੀਆਂ …1 ਚੜ੍ਹ*
         ਹੱਸ* …2 (?:ਮਰ|ਢਿੱਡ)*
         ਗਰਮੀ* …3 (?:ਮਾਰ|ਮਰ)*
     """,
@@ -911,6 +991,7 @@ _PUNJABI = Alarms(
 )
 
 _ODIA = Alarms(
+    signs=signs_of.ODIA,
     letters=r"[\u0b00-\u0b7f]",
     call=r"ଫୋନ*|phone*|call*|କଲ୍?*|ରିଙ୍ଗ|ring",
     dont=(
@@ -1011,12 +1092,22 @@ _ODIA = Alarms(
         (?:ପୋଡ଼ି|ପୋଡ଼ିଯାଇ)(?:ଗ|ଛି)*
     """,
     over=r"""
+        ନିଆଁ ପୁଆଁ*
+        (?:ଖବରକାଗଜ|କାଗଜରେ)*
+        (?:ଶୀତ|ଥଣ୍ଡା)* …4 (?:କାଲୁଆ|ଝିମଝିମ|ଆଙ୍ଗୁଠି)*
+        (?:ବିଲେଇ|ଚଢ଼େଇ)*
+        ଚୋର (?:ପୋଲିସ|ପୁଲିସ)*
+        (?:ଦାମ|ଦର)* …3 ନିଆଁ*
+        (?:ମିସ୍ତ୍ରୀ|ବଢ଼େଇ)*
+        (?:କବାଟ|ଝରକା)* ଭାଙ୍ଗିଗ*
         (?:ଗତ|ଗଲା) (?:ବର୍ଷ|ମାସ|ସପ୍ତାହ|କାଲି|ଥର)*
         (?:ବର୍ଷ|ମାସ|ଦିନ|ସପ୍ତାହ)* …1 (?:ତଳେ|ପୂର୍ବେ|ଆଗେ|ପୂର୍ବରୁ)
         (?:ଆଗରୁ|ଆଗେ|ପିଲାଦିନେ|ପିଲାବେଳେ)
         (?:ସିନେମା|ଫିଲ୍ମ|ସିରିଏଲ|ନାଟକ|ଗପ|ଖବର|ବହି|ଟିଭି|ସ୍ୱପ୍ନ)*
         କାଲି ରାତି*
-        \S+ଥିଲ(?:ା|ି|େ|ୁ)(?= $)
+        (?<!ରହି)(?<!ଖୋଲା )\S+(?<!ରହିଯାଇ)(?<!ରହି)ଥିଲ(?:ା|ି|େ|ୁ)(?= $)
+        (?:ରୁଟି|ଭାତ|ତରକାରୀ|କ୍ଷୀର|ଡାଲି|ଖିରି)* …2 (?:ପୋଡ଼|ଉତୁରି|ଲାଗି)*
+        ସିଡ଼ି ଚଢ଼*
         ହସ* …2 (?:ମର|ପେଟ)*
         ଗରମ* …3 (?:ମର|ମାର)*
     """,
@@ -1029,6 +1120,7 @@ _ODIA = Alarms(
 )
 
 _TAMIL = Alarms(
+    signs=signs_of.TAMIL,
     letters=r"[\u0b80-\u0bff]",
     call=r"phone*|call*|போன*|ஃபோன*|கால்|கால|காலு*|கூப்பிட*|ring",
     dont=(
@@ -1136,6 +1228,13 @@ _TAMIL = Alarms(
         தீக்காய*
     """,
     over=r"""
+        (?:மாடிப்படி|படி) ஏற*
+        (?:பேப்பர்|பத்திரிகை)*
+        (?:குளிர்|குளிரு|பனி)* …4 (?:மரத்து|விரல்)*
+        (?:பூனை|பறவை)*
+        திருடன் போலீஸ்*
+        (?:விலை|ரேட்)* …3 (?:தீ|நெருப்|எரி)*
+        (?:ஆசாரி|தச்ச)*
         (?:போன|கடந்த) (?:வருஷ|வருட|மாச|மாத|வார|தடவ|முறை)*
         *(?:வருஷத்துக்கு|வருஷம்|மாசத்துக்கு|வாரத்துக்கு|நாளைக்கு|நாளுக்கு) முன்*
         (?:முன்னாடி|முன்னாடியெல்லாம்|சின்ன வயசு)* …4 (?:*க்கும்|வரும்|இருந்துச்சு|வந்துச்சு|இருந்தது|வந்தது)
@@ -1153,6 +1252,7 @@ _TAMIL = Alarms(
 )
 
 _TELUGU = Alarms(
+    signs=signs_of.TELUGU,
     letters=r"[\u0c00-\u0c7f]",
     call=r"phone*|call*|ఫోన*|కాల్*|రింగ్|ring",
     dont=(
@@ -1259,9 +1359,16 @@ _TELUGU = Alarms(
         కాలి పోయ*
     """,
     over=r"""
+        (?:పేపర్|పత్రిక)*
+        (?:చలి|చలికి)* …4 (?:మొద్దు|తిమ్మిరి|వేళ్ళు)*
+        (?:పిల్లి|పక్షి)*
+        దొంగా? పోలీస*
+        (?:ధర|రేటు)* …3 (?:మండి|మంట|నిప్పు)*
+        (?:వడ్రంగి|మిస్త్రీ)*
         (?:పోయిన|గత|క్రితం) (?:సంవత్సర|ఏడాది|నెల|వార|సారి)*
         *(?:సంవత్సరాల|ఏళ్ల|ఏళ్ళ|నెలల|రోజుల|వారం|వారాల|ఏడాది) (?:క్రితం|కిందట|కింద|ముందు)*
-        (?:ఇంతకుముందు|అప్పట్లో|చిన్నప్పుడు|ఒకప్పుడు|ముందు|పూర్వం)*
+        (?:ఇంతకుముందు|అప్పట్లో|చిన్నప్పుడు|ఒకప్పుడు|పూర్వం)*
+        (?<!కళ్ళ )(?<!కళ్ల )(?<!నా )ముందు(?! (?:పెట్ట|ఉన్న))
         (?:సినిమా|సీరియల్|నాటకం|కథ|వార్త|పుస్తకం|టీవీ|టివి|కల)(?:లో|ల్లో|ాల్లో|ిలో|)
         సినిమా*
         (?:నిన్న|నిన్న రాత్రి)
@@ -1277,6 +1384,7 @@ _TELUGU = Alarms(
 )
 
 _KANNADA = Alarms(
+    signs=signs_of.KANNADA,
     letters=r"[\u0c80-\u0cff]",
     call=r"phone*|call*|ಫೋನ*|ಕಾಲ್*|ಕರೆ|ಕರೆಗ*|ರಿಂಗ್|ring",
     dont=(
@@ -1381,10 +1489,19 @@ _KANNADA = Alarms(
         ಸುಟ್ಟ (?:ಗಾಯ|ಹೋಗ)*
     """,
     over=r"""
+        ಬೆಂಕಿ ಕಾಯಿಸ*
+        (?:ಪೇಪರ್|ಪತ್ರಿಕೆ|ಪೇಪರಲ್ಲಿ)*
+        (?:ಚಿಕ್ಕವನಿದ್ದಾಗ|ಚಿಕ್ಕವಳಿದ್ದಾಗ|ಚಿಕ್ಕವರಿದ್ದಾಗ|ಚಿಕ್ಕಂದಿ)*
+        (?:ಚಳಿ|ಚಳೀ)* …4 (?:ಮರಗಟ್ಟ|ಜೋಮು|ಬೆರಳು)*
+        (?:ಬೆಕ್ಕು|ಹಕ್ಕಿ)*
+        ಕಳ್ಳ (?:ಪೊಲೀಸ್|ಪೋಲಿಸ್)*
+        (?:ಬೆಲೆ|ರೇಟ್)* …3 (?:ಬೆಂಕಿ|ಉರಿ)*
+        (?:ಬಡಗಿ|ಮೇಸ್ತ್ರಿ)*
+        (?:ಬಾಗಿಲು|ಕಿಟಕಿ) (?:ಮುರಿದಿದೆ|ಮುರಿದೋ*)
         (?:ಹೋದ|ಕಳೆದ|ಹಿಂದಿನ) (?:ವರ್ಷ|ತಿಂಗಳ|ವಾರ|ಸಲ|ಬಾರಿ)*
         *(?:ವರ್ಷದ|ವರ್ಷಗಳ|ತಿಂಗಳ|ದಿನದ|ದಿನಗಳ|ವಾರದ|ವರ್ಷ) (?:ಹಿಂದೆ|ಕೆಳಗೆ|ಮುಂಚೆ|ಮೊದಲು)
         (?:ಮೊದಲು|ಮುಂಚೆ|ಹಿಂದೆ|ಚಿಕ್ಕವ)* …4 (?:ಇತ್ತು|ಬರ್ತಿತ್ತು|ಆಗ್ತಿತ್ತು|ಬರುತ್ತಿತ್ತು)
-        (?:ಸಿನಿಮಾ|ಸಿನೆಮಾ|ಸೀರಿಯಲ್|ಧಾರಾವಾಹಿ|ನಾಟಕ|ಕಥೆ|ಸುದ್ದಿ|ಪುಸ್ತಕ|ಟಿವಿ|ಕನಸ|ಫಿಲ್ಮ|ಚಿತ್ರ)*
+        (?:ಸಿನಿಮಾ|ಸಿನೆಮಾ|ಸೀರಿಯಲ್|ಧಾರಾವಾಹ|ನಾಟಕ|ಕಥೆ|ಸುದ್ದಿ|ಪುಸ್ತಕ|ಟಿವಿ|ಕನಸ|ಫಿಲ್ಮ|ಚಿತ್ರ)*
         (?:ನಿನ್ನೆ|ಮೊನ್ನೆ)
         ನಕ್ಕ* …2 (?:ಸತ್ತ|ಸಾಯ|ಹೊಟ್ಟೆ|ಸುಸ್ತ)*
         (?:ಬಿಸಿಲ|ಸೆಕೆ|ಬಿಸಿ)* …3 (?:ಸಾಯ|ಕೊಲ್ಲ|ಸತ್ತ)*
@@ -1398,6 +1515,7 @@ _KANNADA = Alarms(
 )
 
 _MALAYALAM = Alarms(
+    signs=signs_of.MALAYALAM,
     letters=r"[\u0d00-\u0d7f]",
     call=r"phone*|call*|ഫോണ*|കോള*|കോൾ*|വിളി|വിളിക*|വിളിക്കല*|വിളിയ*|റിങ്|ring",
     dont=(
@@ -1507,6 +1625,12 @@ _MALAYALAM = Alarms(
         പൊള്ള(?:ലേ|ി)*
     """,
     over=r"""
+        (?:പത്രത്തിൽ|പേപ്പറിൽ)*
+        (?:തണുപ്പ|മഞ്ഞ)* …4 (?:മരവി|തരി|വിരല)*
+        (?:പൂച്ച|പക്ഷി)*
+        കള്ളനും പോലീസ*
+        തീ വില*
+        (?:ആശാരി|മേസ്തിരി)*
         (?:കഴിഞ്ഞ|പോയ) (?:വർഷ|കൊല്ല|മാസ|ആഴ്ച|തവണ|ദിവസ)*
         *(?:വർഷം|കൊല്ലം|മാസം|ദിവസം|ആഴ്ച) (?:മുമ്പ്|മുൻപ്|മുന്നേ|മുമ്പേ)
         (?:പണ്ട്|മുമ്പ്|മുൻപ്|ചെറുപ്പത്തിൽ|കുട്ടിക്കാല)*

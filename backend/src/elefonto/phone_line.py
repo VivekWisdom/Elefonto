@@ -219,8 +219,7 @@ async def _said(sarvam, talk: recap.Talk) -> set[Event]:
                     sarvam, turn.text, asked, talk.language, SECOND_SECONDS
                 )
                 stops = other.stop or safety.leaves_doubt(other, turn.text)
-                unsettled |= not other.read or (stops and not other.sure)
-                sure_stop |= other.sure
+                unsettled |= not other.read or stops
                 events = {Event.STOP: stops, Event.EMERGENCY: other.emergency}
                 return {event for event, is_there in events.items() if is_there}
         event = decisions.read(State.OPENING, found, talk.language, turn.text)
