@@ -91,6 +91,19 @@ def test_everything_goes_when_they_delete_everything(world, monkeypatch):  # noq
     assert world.db.rows("feedback")
     assert asha.delete("/api/me").status_code == 204
     assert "asha@example.test" not in str(world.db.tables) and not world.db.rows("feedback")
+    assert "space" not in asha.cookies  # with it, the front page would be one that needs a space
+
+
+def test_an_owner_who_signed_in_loses_the_cookie_too(world, monkeypatch):  # noqa: F811
+    async def forget_account(_account):
+        pass
+
+    monkeypatch.setattr(sign_in, "forget_account", forget_account)
+    monkeypatch.setattr(module.voice, "client", lambda: None)
+    owner = owner_of(world)
+    assert "space" in owner.cookies
+    assert owner.delete("/api/me").status_code == 204
+    assert "space" not in owner.cookies
 
 
 # --- how messages speak of them

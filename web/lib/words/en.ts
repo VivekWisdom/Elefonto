@@ -346,6 +346,7 @@ export const en = {
       "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
     forgetMeSure: "Are you sure? Nothing can be brought back.",
     forgetMeConfirm: "Delete everything",
+    forgotten: "Everything was deleted.",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
     howItWorks: "How it works",
     /** These three pages are in English, so the other languages say so. */
