@@ -65,14 +65,14 @@ export function About() {
     <Fold
       onOpen={opened}
       title={
-        <>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {t.title}
           {isNew && (
-            <span className="ml-3 inline-block rounded-full bg-accent px-3 text-lg text-white">
+            <span className="rounded-full bg-accent px-3 text-lg text-white">
               {t.newAnswer}
             </span>
           )}
-        </>
+        </span>
       }
     >
       {replies?.map((one) => (

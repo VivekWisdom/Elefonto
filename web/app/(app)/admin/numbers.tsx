@@ -49,7 +49,7 @@ export function Numbers({ of }: { of: object }) {
     [t.faultsToday, count(found.faults_today)],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
       {all.map(([name, value]) => (
         <Figure key={name} name={name} value={value} />
       ))}

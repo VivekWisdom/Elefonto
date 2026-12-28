@@ -5,6 +5,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from elefonto import store, usage
@@ -12,7 +13,7 @@ from elefonto.api import costs as page
 from elefonto.api import health
 from elefonto.config import ROOT
 from elefonto.core.prices import LATEST_PRICE, Feature, Service, Unit
-from elefonto.stores import costs
+from elefonto.stores import costs, feedback
 
 from .fake_costs import today
 from .test_admin import TARA, home, send  # noqa: F401
@@ -351,3 +352,19 @@ def test_health_before_the_migration_and_without_a_database(home, monkeypatch): 
     monkeypatch.setattr(store, "_send", down)
     found = asyncio.run(health.read_health(None))
     assert found.database_ms is found.faults is found.cleaned_at is None
+
+
+def test_a_function_that_gives_nothing_back_is_no_failure(monkeypatch):
+    """Four of this migration return void, and PostgREST then answers 204 without a body."""
+
+    async def request(_self, method, url, **_more):
+        return httpx.Response(204, request=httpx.Request(method, url))
+
+    monkeypatch.setenv("SUPABASE_URL", "http://database")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "made-up")
+    monkeypatch.setattr(httpx.AsyncClient, "request", request)
+    asyncio.run(costs.add([]))
+    asyncio.run(costs.seen(1))
+    asyncio.run(feedback.add(1, "Bigger", "", "en", named=True))
+    asyncio.run(feedback.were_read(1, datetime.now(UTC)))
+    assert MIGRATION.count("returns void") == 4

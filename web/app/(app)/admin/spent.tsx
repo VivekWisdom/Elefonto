@@ -23,7 +23,7 @@ export function Spent({ costs }: { costs: Costs }) {
   if (!costs.since || !costs.services.length) return <p className={hint}>{t.nothingUsed}</p>;
   return (
     <>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
         <Figure name={t.today} value={rupees(costs.today)} />
         <Figure name={t.month} value={rupees(costs.month)} />
         <Figure name={t.lately} value={rupees(costs.lately)} />
@@ -63,6 +63,7 @@ function Days({ days }: { days: Costs["days"] }) {
       <p className="text-lg">
         {dayOf(shown.day)}: <span className="font-semibold">{rupees(shown.rupees)}</span>
       </p>
+      <p className={hint}>{t.highest(rupees(most))}</p>
       <div
         role="img"
         aria-label={t.chart(rupees(most))}

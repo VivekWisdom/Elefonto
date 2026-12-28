@@ -79,6 +79,7 @@ export const t = {
   lately: "Last 28 days",
   eachDay: "Each day",
   chart: (most: string) => `Cost of each of the last 28 days. The highest is ${most}.`,
+  highest: (most: string) => `Highest day: ${most}`,
   inNumbers: "All 28 days in numbers",
   byService: "By service, last 28 days",
   byFeature: "By feature, last 28 days",

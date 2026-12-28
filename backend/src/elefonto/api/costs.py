@@ -1,6 +1,7 @@
 """What the service costs, as an estimate of our own: in rupees, before GST. Sarvam's bill is what
 counts. Only sums: by day, by service and by feature, for everything or for one account."""
 
+import asyncio
 from collections.abc import Iterable
 from datetime import date, timedelta
 
@@ -102,8 +103,7 @@ NOTHING |= dict.fromkeys(("today", "month", "lately"), 0)
 @router.get("/costs")
 async def read_costs(_owner: TheOwner) -> AllCosts:
     try:
-        found = await costs.read()
-        first = await admin.page_of_accounts("cost", 0)
+        found, first = await asyncio.gather(costs.read(), admin.page_of_accounts("cost", 0))
     except store.Missing:
         return AllCosts(ready=False, prices_of=READ_ON, **NOTHING)
     most = [

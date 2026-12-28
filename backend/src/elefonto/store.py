@@ -145,7 +145,8 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
         async with httpx.AsyncClient(headers=headers, timeout=5) as http:
             response = await http.request(method, url, **request)
             response.raise_for_status()
-            return response.json()
+            # A function that gives nothing back answers with an empty body.
+            return response.json() if response.content else []
     except httpx.HTTPStatusError as error:
         # The code only: the body can repeat what we sent.
         code = error.response.status_code

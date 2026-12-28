@@ -178,7 +178,7 @@ function One({ account, busy, onChange }: OneProps) {
       title={
         <>
           <span className="block text-lg wrap-anywhere">{whose(name, email)}</span>
-          <span className={`${hint} block font-normal`}>{about.filter(Boolean).join(" · ")}</span>
+          <span className={`${hint} block font-sans font-normal`}>{about.filter(Boolean).join(" · ")}</span>
         </>
       }
     >
