@@ -219,6 +219,18 @@ export const t = {
   faults: { costs: "Uses of Sarvam whose cost wasn’t noted" },
   wrote: en.access.wrote,
   nobodyWrote: "Nobody has written yet.",
+  done: "Done",
+  markDone: "Mark as done",
+  openAgain: "Open again",
+  answer: "Answer",
+  answerAgain: "Answer again",
+  yourAnswer: "Your answer",
+  whereTheyRead: "They read it in the app, in Settings. No email or notification is sent.",
+  takesItsPlace: "It takes the place of the answer before.",
+  sendAnswer: "Save the answer",
+  cancel: "Cancel",
+  answerRead: "Your answer, read",
+  answerUnread: "Your answer, not read yet",
   changes: "Changes",
   keptFor: "A line stays for one year. Nobody can change it.",
   didntGo: (what: string) => `Didn’t go through: ${what}`,
@@ -320,6 +332,7 @@ export function changed(change: Change): string {
     const number = key === "first" ? t.first : t.shared;
     return `${number}: ${old ?? t.deleted} → ${now ?? t.deleted}`;
   }
+  if (kind === "feedback") return `Feedback ${key}: ${now}`;
   if (what === "phone_access") return `Phone line for ${about ?? t.deleted}: ${old} → ${now}`;
   return `${what}: ${old} → ${now}`;
 }

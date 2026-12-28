@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { LoadFailed } from "@/components/load-failed";
 import { useLoad } from "@/lib/api";
 import { hint } from "@/lib/ui";
@@ -20,10 +21,16 @@ type Numbers = {
   faults_today: number;
 };
 
-/** How the service is doing, before anything can be pressed. */
-export function Numbers() {
+/** How the service is doing, before anything can be pressed. `of`: read again when new. */
+export function Numbers({ of }: { of: object }) {
   // Null before the database has the tables.
   const { data, failed, reload } = useLoad<{ numbers: Numbers | null }>("/api/admin/overview");
+  const read = useRef(of);
+  useEffect(() => {
+    if (read.current === of) return;
+    read.current = of;
+    reload();
+  }, [of, reload]);
   if (failed && !data) return <LoadFailed error={failed} onRetry={reload} />;
   if (!data) return null;
   const found = data.numbers;

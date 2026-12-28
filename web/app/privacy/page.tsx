@@ -122,7 +122,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "What you write to the maker of this app",
-    "Your words, the version of the app, your language and when you sent it. The maker reads it without your name or email address. It goes when you delete everything.",
+    "Your words, the version of the app, your language and when you sent it. The maker reads it with your name and email address, and can answer it. You find the answer at the same place in Settings, and we keep when you opened it. No AI reads or writes any of this. What you wrote before the page told you so is shown to them without your name or email address. All of it goes when you delete everything.",
   ],
   [
     "Two notes in your browser about your language",

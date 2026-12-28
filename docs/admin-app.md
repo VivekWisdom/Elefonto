@@ -1,6 +1,6 @@
-# M38: an admin app (first part built)
+# M38: an admin app (two parts built)
 
-Asked for on 27 December 2026. The first part was built on 28 December: "What is there" below. The rest is a plan.
+Asked for on 27 December 2026. Both parts were built on 28 December: "What is there" below. The rest is a plan.
 
 **Do we need one? Yes, once people other than the owner use what costs money or records calls.** Today every feature is on or off for everyone, through a setting on the server and a new deploy. Nobody can switch one off for one account, see what an account costs, or answer "please delete my data" without the database.
 
@@ -8,13 +8,27 @@ Asked for on 27 December 2026. The first part was built on 28 December: "What is
 
 `/admin`, opened from Settings, only for an account with `is_owner` that is signed in with Google, or the owner's own space. Everyone else gets the API's answer for a route that doesn't exist, and the page shows the text of a page that doesn't exist. (Its HTTP status is still 200, and the tabs stand below it: a real 404 needs `web/proxy.ts`, which `test_assetlinks.py` rules out.) `/numbers` shows the same page with the counts open. It is in English in every language, and its texts are beside it (`web/app/(app)/admin/texts.ts`).
 
+- **Ten numbers** at the top: accounts, new this week, active today, in 7 and in 28 days, calls today, cost today and this month, open feedback, faults today. "Active today" and not "in the last 24 hours", because only the last day of an account is kept, never a time.
+- **Costs:** today, this month and each of the last 28 days, by service and by feature, then the accounts that cost most. See "How costs are measured".
 - **Phone numbers:** whose the owner's number is, a warning if that account is gone or a setting is missing, and "Link to another account": an email, then one question with the name. The link is kept in the database and wins over `LINE_USER_ID`. If the linked account is deleted, the number belongs to nobody until it is linked again. Linking moves no people and no saved numbers. The line can also go back to the owner's first space, which has no email. The page warns if the account has no browser with notifications and no phone with the app. Join works only for the account in `LINE_USER_ID`, because the phone it rings is set at Sarvam, and the card says so.
 - **Features,** for everyone: phone alerts, Join, the shared number, ringing ordinary phones, messages in one's own voice, texts in the chat, the elephant's card, saving the words of chats, questions from recaps, the week plan's agent. A feature that the server's settings don't have can't be switched on here. "Only my people" has no switch: a user chose it to turn strangers away, and off would let them in.
-- **Accounts:** name, email, since when, admin or not, and whether they may use the phone line, with its switch. Search by a part of the email. At most 50 are shown. If two accounts have one email, access can be taken from both and given to neither.
-- **How it's going** and **What people wrote,** as they were on `/numbers`.
+- **Accounts:** in pages of 50, sorted by newest, last active or cost, with a search by a part of the email. Name, email, since when, admin or not. One that is opened shows its last active day, how many calls it started this month, the daily limits it reached, its cost by service and feature, and whether it may use the phone line, with its switch. If two accounts have one email, access can be taken from both and given to neither.
+- **How it's going,** as it was on `/numbers`.
+- **Health:** how fast the database answers, the faults of the last 7 days by kind, when the daily clean-up last ran (with a warning after 26 hours), and which settings this server has, as yes or no and never a value. The worker's settings aren't seen from here. Opening it calls neither Sarvam nor LiveKit.
+- **What people wrote:** open ones first. Mark as done, or answer. Whoever wrote it reads the answer in Settings, under "Tell us what you think", with a mark until they open it. No email and no notification is sent. Name and email stand beside it only if the page said so before it was sent, so older ones have neither.
 - **Changes:** who changed what and when, written down before the change. It holds only the numbers of accounts, so nothing about a deleted one stays, and the database refuses to change a line or to delete one of the last year. The daily clean-up drops older ones through `forget_old_changes()`. If a change fails after its line was written, a second line says so.
 
 **A call that goes on while the number is linked** belongs to the account it was answered for. The time of the link decides. The new account gets nothing of a call that began before it: the message is lost and counted as a fault, so the owner is told, but a stop or an emergency in it counts for the earlier account. If Sarvam doesn’t say when a call began, it counts as five minutes long, the longest there is. A call that began after the link is for the new account. The one exception is a caller who heard the name of an account that had the number earlier, and not the new one’s: that message is lost and counted too. A neutral name, the same name in another script, no name or a changed one loses nothing. A call that seems to have begun before the link, or has no start, is still for the new account if the caller heard its name and no earlier account has the same. During the call nobody can tell when it began, so for ten minutes after a link a call for help alerts both. If the earlier account can’t be looked up in two tries, the one in `LINE_USER_ID` is alerted.
+
+**How costs are measured.** `usage.py` notes what each request to Sarvam was billed for, and `core/prices.py` has the prices, in rupees before GST, with the day they were read. Only amounts are kept, by day in India, account, service and feature, for 13 months, so a corrected price corrects the past. It is our own estimate, and Sarvam's bill is what counts.
+
+- **From Sarvam's own answers:** tokens in, cached and out (105B, Prism, the open model), pages of letters, seconds of Dictate, the length of calls on the phone line and of calls that the AI places.
+- **Worked out by us:** characters spoken or translated, seconds of live listening (LiveKit's metrics) and of the recording for a voice.
+- **Too low:** a reply that was broken off before its usage came, a request we gave up waiting for, a call whose worker went down.
+- **Without a price:** copying a voice, the week plan's agent, LiveKit (only the minutes in which the AI was in the call), and Sarvam's latest TTS model until `LATEST_TTS_PRICE` is set on the server.
+- **Not measured:** the forwarding of a call with Join, the rent of the phone number, and our own scripts.
+- **Nobody's:** visitors, deleted accounts, and calls to the shared number that were for nobody on a list. What the called person uses counts for the account that made the call.
+- The prices of the chat models are introductory until the end of 2026. Read them again in January 2027.
 
 **By hand, on 28 December 2026:** the owner's account was made an admin (`is_owner`), and the first number was linked to it on the server. A link made on the page wins over that one.
 
@@ -82,6 +96,14 @@ Three places decide, and the strictest wins:
 - [ ] Sarvam has said whether the number must be declared for calls that the AI makes.
 - [ ] Steps 1 and 3 above work.
 - [ ] `/privacy`, `/terms` and the README say it.
+
+## Later
+
+- **Plans and payments:** what an account may use before it pays, and a way to pay.
+- **A daily budget** at which paid features switch off by themselves.
+- **Helpers with roles,** who see and do less than the owner.
+- **Pausing an account,** which ends its links and rings and deletes nothing.
+- **Messages to everyone,** such as about a planned break.
 
 ## To decide
 

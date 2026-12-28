@@ -44,7 +44,7 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
         <p className={hint}>{t.about}</p>
         {!data.ready && <p className="border-l-4 border-danger pl-4 text-lg">{t.notReady}</p>}
       </header>
-      <Numbers />
+      <Numbers of={data} />
       <PhoneNumbers
         lines={data.lines}
         canLink={data.ready}
@@ -64,7 +64,7 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
           <HowItIs />
         </Opens>
         <Fold title={t.wrote}>
-          <Wrote />
+          <Wrote onChange={reload} />
         </Fold>
         {/* `data` is new after each change on this page, and then so is the log. */}
         <Fold title={t.changes}>

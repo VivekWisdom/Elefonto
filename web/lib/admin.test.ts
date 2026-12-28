@@ -54,6 +54,16 @@ const health = {
   database_ms: 42, faults: { call: 2 }, cleaned_at: "2026-12-28T03:00:00Z", clean_up_late: false,
   settings: [{ group: "more", settings: [{ name: "CHAT", there: true }, { name: "TELL", there: false }] }],
 };
+const thought = {
+  id: 7, wrote: "Bigger letters", version: "a1b2c3d", language: "ta", created_at: "2026-12-28T08:00:00Z",
+  name: "Tara", email: TARA, done: false, reply: null, replied_at: null, was_read: false,
+};
+const old = { ...thought, id: 3, wrote: "Older", name: null, email: null, done: true, reply: "Thanks", was_read: true };
+const thoughts = [thought, old];
+const replies = [
+  { id: 9, wrote: "Two", language: "en", reply: "Yes, soon", replied_at: "2026-12-28T09:00:00Z", was_read: false },
+  { id: 8, wrote: "One", language: "hi", reply: "Done", replied_at: "2026-12-20T09:00:00Z", was_read: true },
+];
 const costs = {
   ...spent, ready: true, prices_of: "2026-12-28", nobodys: 12,
   most: [{ id: 2, name: "Tara", email: TARA, rupees: 300 }],
@@ -78,7 +88,8 @@ beforeEach(() => {
     "GET /api/admin/costs": costs,
     "GET /api/admin/overview": { numbers },
     "GET /api/admin/health": health,
-    "GET /api/feedback": [],
+    "GET /api/feedback": { ready: true, written: thoughts },
+    "GET /api/feedback/replies": replies,
   };
   Object.assign(globalThis, {
     window: { location: { pathname: "/admin", search: "", origin: "https://example.test" } },
@@ -430,6 +441,8 @@ test("/privacy says what the maker sees of every account, and what the log keeps
   assert.match(page, /sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line/);
   assert.doesNotMatch(page, /sees only theirs/);
   assert.match(page, /the last day it was used, never a time, how many calls it started this month, and which daily limits it reached/);
+  assert.match(page, /The maker reads it with your name and email address, and can answer it/);
+  assert.match(page, /What you wrote before the page told you so is shown to them without/);
   assert.match(page, /The maker of this app sees these amounts for each account, with its name and email address, and what they cost/);
   assert.match(page, /They’re deleted after 13 months.*stay in the sums without saying whose they were/);
   assert.match(page, /for the maker of this app, or for one other account that the maker has linked it to/);
@@ -600,4 +613,81 @@ test("health says how the database is, when the clean-up ran, and which settings
   const other = await page();
   await open(other, t.health);
   assert.ok(other.text().includes(t.late) && other.text().includes(t.noAnswer));
+});
+
+// --- feedback
+
+const answered = () => sent.filter(({ path, method }) => method === "PUT" && path.startsWith("/api/admin/feedback"));
+
+test("feedback shows who wrote it only if they were told, and can be closed and answered", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  const rows = shown.all("li").filter((one) => /^(Bigger|Older)/.test(one.text));
+  assert.ok(rows[0].text.includes(`Tara (${TARA})`));
+  assert.ok(!rows[1].text.includes("Tara") && !rows[1].text.includes("null"));
+  assert.ok(rows[1].text.includes(t.answerRead + "Thanks") && rows[1].text.includes(t.done));
+  await shown.press(t.markDone);
+  assert.deepEqual(answered(), [{ path: "/api/admin/feedback/7", method: "PUT", json: { done: true } }]);
+  await shown.press(t.answer);
+  assert.ok(shown.text().includes(t.whereTheyRead));
+  const field = shown.all("textarea")[0];
+  (field.props.onChange as (event: object) => void)({ target: { value: "They are bigger now" } });
+  await shown.settle();
+  const form = shown.all("form").find((one) => one.text.includes(t.yourAnswer))!;
+  const before = sent.filter(({ path }) => path === "/api/admin/overview").length;
+  (form.props.onSubmit as (event: object) => void)({ preventDefault: () => null });
+  await shown.settle();
+  assert.deepEqual(answered().at(-1)!.json, { done: true, reply: "They are bigger now" });
+  assert.equal(shown.all("textarea").length, 0);
+  // The numbers above count the open ones.
+  assert.ok(sent.filter(({ path }) => path === "/api/admin/overview").length > before);
+});
+
+test("before the database can hold an answer there is no button for one", async () => {
+  const { t } = await texts();
+  const { id, wrote, version, language, created_at } = thought;
+  answers["GET /api/feedback"] = { ready: false, written: [{ id, wrote, version, language, created_at }] };
+  const shown = await page();
+  assert.ok(shown.text().includes("Bigger letters"));
+  for (const each of [t.answer, t.markDone]) {
+    assert.ok(!shown.all("button").some((one) => one.text === each), each);
+  }
+});
+
+const about = async (words: unknown = en) => {
+  const { About } = await import("../components/about.tsx");
+  return screen(About, {}, words);
+};
+
+test("an answer is marked in Settings until it is opened, and only what was shown counts as read", async () => {
+  const shown = await about();
+  const title = () => shown.all("summary")[0].text;
+  assert.equal(title(), en.about.title + en.about.newAnswer);
+  assert.ok(!sent.some(({ method }) => method === "POST"));
+  await open(shown, en.about.title);
+  assert.deepEqual(sent.filter(({ method }) => method === "POST"), [
+    { path: "/api/feedback/replies/read", method: "POST", json: { up_to: "2026-12-28T09:00:00Z" } },
+  ]);
+  assert.equal(title(), en.about.title);
+  assert.ok(shown.text().includes("Yes, soon") && shown.text().includes("Two"));
+  await open(shown, en.about.title);
+  assert.equal(sent.filter(({ method }) => method === "POST").length, 1);
+});
+
+test("without an answer Settings is as it was, and says who reads it before anything is sent", async () => {
+  answers["GET /api/feedback/replies"] = [];
+  for (const words of [en, bn]) {
+    const shown = await about(words);
+    assert.equal(shown.all("summary")[0].text, words.about.title);
+    assert.ok(shown.text().includes(words.about.hint) && !shown.text().includes(words.about.answer));
+  }
+  assert.match(en.about.hint, /with your name and email address/);
+  assert.match(bn.about.hint, /নাম আর ইমেল সহ/);
+  for (const [file, says] of Object.entries({
+    gu: "નામ અને ઇમેઇલ સાથે", hi: "नाम और ईमेल के साथ", kn: "ಹೆಸರು ಮತ್ತು ಇಮೇಲ್", ml: "പേരും ഇമെയിലും",
+    mr: "नाव आणि ईमेलसह", od: "ନାଁ ଓ ଇମେଲ ସହ", pa: "ਨਾਂ ਅਤੇ ਈਮੇਲ ਨਾਲ", ta: "பெயர், ஈமெயிலோட", te: "పేరు, ఈమెయిల్‌తో",
+  })) {
+    const words = JSON.parse(readFileSync(new URL(`./words/more/${file}.json`, import.meta.url), "utf8"));
+    assert.ok(words["about.hint"].includes(says), file);
+  }
 });

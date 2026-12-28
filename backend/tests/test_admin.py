@@ -33,6 +33,8 @@ TABLES = {"service_settings", "admin_log", "rpc/find_accounts", "rpc/forget_old_
 LATER = {
     *("rpc/read_costs", "rpc/list_accounts", "rpc/read_account", "rpc/used_today"),
     "rpc/read_overview",
+    *("rpc/read_feedback", "rpc/write_feedback", "rpc/answer_feedback"),
+    *("rpc/my_replies", "rpc/read_replies"),
     "last_runs",
 }
 MIGRATION = (ROOT / "supabase/migrations/20261228130000_admin.sql").read_text(encoding="utf-8")
@@ -53,11 +55,13 @@ LOOKS = [
 CHANGES = [
     ("PUT", "/line", {"email": TARA, "id": 2}),
     ("PUT", "/feature", {"feature": "chat", "on": False}),
+    ("PUT", "/feedback/1", {"done": True, "reply": "Thank you"}),
 ]
 NOTHING = [
     ("PUT", "/line", None),
     ("PUT", "/line", "{broken"),
     ("PUT", "/feature", {}),
+    ("GET", "/feedback/1", None),
     ("GET", "/line", None),
     ("DELETE", "/log", None),
     ("PATCH", "/accounts", {"is_owner": True}),
@@ -234,7 +238,13 @@ FIELDS = {
             for name in ("talked", "answered", "ended.outcome", "ended.calls")
         ),
     },
-    ("GET", "/api/feedback"): {"id", "wrote", "version", "language", "created_at"},
+    ("PUT", "/api/admin/feedback/{which}"): set(),
+    ("GET", "/api/feedback"): {
+        "ready",
+        *("written.id", "written.wrote", "written.version", "written.language"),
+        *("written.created_at", "written.name", "written.email", "written.done"),
+        *("written.reply", "written.replied_at", "written.was_read"),
+    },
 }
 
 
@@ -268,7 +278,9 @@ def test_every_answer_has_only_the_fields_on_this_list():
         if isinstance(route, APIRoute) and route.endpoint.__name__ != "nothing_else"
         for method in route.methods
     }
-    found.pop(("POST", "/api/feedback"))  # for everyone, and answers nothing
+    # For everyone. The replies are to what they wrote themselves.
+    for theirs in (("POST", ""), ("GET", "/replies"), ("POST", "/replies/read")):
+        found.pop((theirs[0], f"/api/feedback{theirs[1]}"))
     assert found == FIELDS
 
 
@@ -278,7 +290,9 @@ def test_only_the_columns_of_an_account_are_asked_for():
     assert re.findall(r"(\w+) (?:bigint|text|timestamptz|boolean)", given) == kept.ACCOUNT.split(
         ","
     )
-    assert set(feedback.Written.__dataclass_fields__) == FIELDS["GET", "/api/feedback"]
+    assert {f"written.{name}" for name in feedback.Told.__dataclass_fields__} == FIELDS[
+        "GET", "/api/feedback"
+    ] - {"ready"}
 
 
 def test_nothing_from_inside_a_space_gets_out(home, monkeypatch):
