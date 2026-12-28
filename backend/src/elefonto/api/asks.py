@@ -17,7 +17,6 @@ from .. import budget, store, switches, usage
 from ..core import asks, limits
 from ..core.language import Language
 from ..core.prices import Feature as For
-from ..core.recap import Kind
 from ..core.rules import Person
 from ..sarvam import asks as writer
 from ..sarvam import voice
@@ -49,7 +48,7 @@ async def read_ask(
     if not on or not asks.may_ask(person, now):
         return None
     language = Language(user.language)
-    saved, avoid = await asyncio.gather(kept.of(person.id), unwanted(person))
+    saved, avoid = await asyncio.gather(kept.of(person.id), store.unwanted(person.id))
     # On a later call they may have said that they'd rather not talk about it.
     ready = [
         one
@@ -111,15 +110,10 @@ async def translate(
             await kept.set_text(one.id, language, found.get(one.english))
 
 
-async def unwanted(person: Person) -> list[str]:
-    """What only the companion knows. It never leaves this server: it only keeps questions back."""
-    return [one.text for one in await store.remembered(person.id) if one.kind is Kind.AVOID]
-
-
 async def learned(user: store.User, person: Person) -> tuple[list[dict], asks.Material | None]:
     """The recaps, and what a model may know of them and of what the user kept."""
     rows, allowed, avoid = await asyncio.gather(
-        store.past_recaps(person.id), store.for_jumbo(person.id), unwanted(person)
+        store.past_recaps(person.id), store.for_jumbo(person.id), store.unwanted(person.id)
     )
     who = asks.known(user.name, person.name)
     return rows, asks.material(rows, [one.text for one in allowed], who, avoid)

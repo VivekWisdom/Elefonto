@@ -467,6 +467,39 @@ def test_a_translation_that_fails_a_check_is_left_out(text, scores):
         ("gu", "તમારાં મરચાં કેવાં ઊગે છે?", True),
         ("pa", "ਤੁਸੀਂ ਕੀ ਬਣਾ ਰਹੇ ਹੋ?", False),
         ("pa", "ਤੁਸੀਂ ਕਿਹੜੀਆਂ ਫ਼ੋਟੋਆਂ ਖਿੱਚੀਆਂ ਨੇ?", True),
+        ("hi", "आप मेले में कब जाने वाले हैं?", False),
+        ("hi", "आप मेले में कब जाने वाली हैं?", False),
+        ("hi", "आप बाज़ार से क्या लाए?", False),
+        ("hi", "आप बाज़ार से क्या लाई?", False),
+        ("hi", "फूल कब खिलने वाले हैं?", True),
+        ("hi", "आपने बाज़ार से क्या लिया?", True),
+        ("hi", "आपकी नई किताब कब आई?", True),
+        ("gu", "તમે મેળામાં ક્યારે ગયા હતા?", False),
+        ("gu", "તમે મેળામાં ક્યારે ગઈ હતી?", False),
+        ("gu", "તમે ક્યાં જવાના છો?", False),
+        ("gu", "તમે ક્યાં જવાની છો?", False),
+        ("gu", "તમે જે કેક બનાવી, એ કેવી બની ગઈ હતી?", True),
+        ("gu", "તમે બનાવેલી કેક કેવી બની ગઈ હતી?", True),
+        ("gu", "તમે સાંજે કયું ગીત સાંભળો છો?", True),
+        ("pa", "ਤੁਸੀਂ ਮੇਲੇ ਵਿੱਚ ਕਦੋਂ ਗਏ ਸੀ?", False),
+        ("pa", "ਤੁਸੀਂ ਮੇਲੇ ਵਿੱਚ ਕਦੋਂ ਗਈ ਸੀ?", False),
+        ("pa", "ਤੁਸੀਂ ਕਿੱਥੇ ਜਾਓਗੇ?", False),
+        ("pa", "ਤੁਸੀਂ ਕਿੱਥੇ ਜਾਓਗੀ?", False),
+        ("pa", "ਤੁਸੀਂ ਹੁਣ ਕੀ ਕਰੋਗੇ?", False),
+        ("pa", "ਤੁਹਾਡਾ ਕੇਕ ਕਿਵੇਂ ਬਣ ਰਿਹਾ ਹੈ?", True),
+        ("pa", "ਘਰ ਵਿੱਚ ਸਭ ਤੋਂ ਉਪਯੋਗੀ ਚੀਜ਼ ਕਿਹੜੀ ਹੈ?", True),
+        ("pa", "ਤੁਸੀਂ ਕਿਹੜਾ ਗੀਤ ਸੁਣਿਆ?", True),
+        ("mr", "तुम्ही जत्रेला कधी गेल्या होत्या?", False),
+        ("mr", "तुम्ही जत्रेला कधी गेले होते?", False),
+        ("mr", "तुम्ही केलेले लाडू कसे झाले होते?", True),
+        ("mr", "तुम्ही कोणतं पुस्तक वाचत आहात?", True),
+        ("te", "నీవు ఏ పాట విన్నావు?", False),
+        ("te", "నీతో పాట ఎవరు పాడారు?", False),
+        ("te", "మీరు ఏ పాట విన్నారు?", True),
+        ("te", "మీ తోట ఎలా ఉంది?", True),
+        ("bn", "তোমাদের বাগানটা কেমন?", False),
+        ("bn", "আপনাদের বাগানটা কেমন?", True),
+        ("bn", "আপনার নতুন গানটা কেমন হলো?", True),
     ],
 )
 def test_a_translation_is_polite_and_never_shows_a_man_or_a_woman(language, text, fits):
@@ -478,13 +511,18 @@ def test_a_translation_is_polite_and_never_shows_a_man_or_a_woman(language, text
 def test_the_fixed_questions_would_pass_too():
     """They were written by hand, so the word lists must not call one of them wrong."""
     for language in Language:
-        path = ROOT / "web" / "lib" / "words" / "more" / f"{language}.json"
-        if not path.exists():  # English and Bengali are TypeScript
+        if language is Language.ENGLISH:
             continue
-        words = json.loads(path.read_text("utf-8"))
-        fixed = [
-            text for key, text in words.items() if re.match(r"question\.f(amily|riends)\.", key)
-        ]
+        folder = ROOT / "web" / "lib" / "words"
+        if language is Language.BENGALI:
+            told = (
+                (folder / "bn.ts").read_text("utf-8").split("\n  question: {")[1].split("\n  },")[0]
+            )
+            fixed = re.findall(r'^ {6}\w+: "(.+)",$', told, re.MULTILINE)
+        else:
+            words = json.loads((folder / "more" / f"{language}.json").read_text("utf-8"))
+            about = re.compile(r"question\.f(amily|riends)\.")
+            fixed = [text for key, text in words.items() if about.match(key)]
         assert len(fixed) == 16
         assert [text for text in fixed if not asks.is_well_put(text, language)] == []
 
@@ -909,10 +947,65 @@ def test_nothing_is_asked_about_what_they_would_rather_not_talk_about(page):
         ("Doesn't want to talk about the cricket team.", "What do you like to cook?", False),
         ("Doesn't know anyone named Ravi.", "Who did you talk to?", False),
         ("Won't discuss her son's job.", "What's in her garden?", False),
+        # What the recap's prompt gives as its example, and other ways to say it.
+        ("Doesn't know anyone called Verma.", "What have you called the parrot?", False),
+        ("Doesn't recognise the name Verma.", "Which names do you remember?", False),
+        ("Refuses to discuss any details of the wedding.", "Did you hear any more music?", False),
+        ("Refuses to discuss any details of the wedding.", "How was the wedding?", True),
     ],
 )
 def test_what_counts_as_something_they_would_rather_not(avoid, text, unwanted):
     assert asks.is_unwanted(text, [avoid]) is unwanted
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        *(("exam", "exams"), ("job", "jobs"), ("dog", "dogs"), ("trip", "trips"), ("box", "boxes")),
+        *(("baby", "babies"), ("movie", "movies"), ("move", "moving"), ("move", "moved")),
+        *(("bake", "baking"), ("plan", "planning"), ("study", "studied"), ("exam", "exam")),
+    ],
+)
+def test_short_words_match_in_their_other_forms(one, other):
+    for noted, asked in ((one, other), (other, one)):
+        note = f"Doesn't want to talk about the {noted}."
+        assert asks.is_unwanted(f"How is the {asked} going?", [note]), (noted, asked)
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        *(("car", "care"), ("plan", "plane"), ("win", "wine"), ("bus", "bun"), ("job", "jog")),
+        *(("ring", "rice"), ("shed", "shoe"), ("trip", "trap"), ("baby", "bag"), ("dress", "drum")),
+    ],
+)
+def test_other_short_words_do_not(one, other):
+    for noted, asked in ((one, other), (other, one)):
+        note = f"Doesn't want to talk about the {noted}."
+        assert not asks.is_unwanted(f"How is the {asked}?", [note]), (noted, asked)
+
+
+def test_what_they_would_rather_not_talk_about_never_expires(page):
+    """The AI has only the newest 30 notes in mind, and the recaps reach further back."""
+    here = page(Sarvam(TULSI))
+    here.ask()
+    here.recap(("avoid", "Would rather not discuss the tulsi."))
+    here.recap(*[("fact", f"Sang song number {n}.") for n in range(35)])
+    assert len(run(store.remembered(here.kamla["id"]))) == 30
+    here.sarvam = Sarvam(RADIO)
+    assert here.ask() is None  # the one that was ready stays hidden
+    assert here.sarvam.written
+    # The first message is the prompt, with an example of its own.
+    assert all("tulsi" not in one["messages"][1]["content"] for one in here.sarvam.written)
+
+
+def test_only_this_persons_wishes_are_read(page):
+    here = page(Sarvam(TULSI))
+    other = here.world.person(here.me, "Gopal", consent_at=YES)
+    about = {"person_id": other["id"], "call_id": here.call["id"], "kind": "avoid"}
+    here.world.db._add("memories", about | {"text": "Won't discuss the tulsi."}, "", {})
+    here.ask()
+    assert here.ask()["question"] == TULSI
 
 
 def test_just_looking_never_makes_any(page):

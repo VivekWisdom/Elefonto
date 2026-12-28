@@ -341,25 +341,52 @@ def _topics(text: str) -> set[str]:
     return {word[:5] for word in re.findall(r"[a-z]+", text.lower()) if word not in _LITTLE}
 
 
-# How a note says that they'd rather not. Not what it is about.
+# How a note says that they'd rather not, or don't know someone. Not what it is about.
 _RATHER_NOT = frozenset(
-    "asked avoid avoids bring brought discuss discussed discussing doesn don know knows like likes "
-    "mention mentioned mentioning named never no not nobody anyone anything person people prefer "
-    "prefers rather said says someone speak speaking subject talk talked talking tell they their "
-    "them topic want wanted wants wish wishes he she his her hers him s t d m re ve ll".split()
+    "all any anymore anyone anything as ask asked asks avoid avoids because bring brought but by "
+    "called detail details did didn discuss discussed discusses discussing doesn don familiar "
+    "further hasn haven he hear heard her hers him his isn know knows like likes matter mention "
+    "mentioned mentioning more name named names never no nobody not person people prefer prefers "
+    "rather recognise recognises recognize recognizes refuse refused refuses remember remembers "
+    "said says she someone something speak speaking subject subjects talk talked talking tell their "
+    "them they topic topics unknown want wanted wants wasn wish wishes won wouldn "
+    "d ll m re s t ve".split()
 )
+
+
+def _forms(word: str) -> set[str]:
+    """The word and what it may be a form of, so that "exams" and "exam" are one, or "moving" and
+    "move", but not "care" and "car"."""
+    found = {word}
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        found.add(word[:-1])
+        if word.endswith("ies"):
+            found.add(word[:-3] + "y")
+        elif word.endswith(("ses", "xes", "zes", "ches", "shes", "oes")):
+            found.add(word[:-2])
+    for one in tuple(found):
+        for ending in ("ing", "ed"):
+            stem = one.removesuffix(ending)
+            if stem == one or len(stem) < 2 or not re.search("[aeiouy]", stem):
+                continue  # "ring" and "shed" are whole words
+            found |= {stem, stem + "e"}
+            if len(stem) > 3 and stem[-1] == stem[-2]:
+                found.add(stem[:-1])
+            if stem.endswith("i"):
+                found.add(stem[:-1] + "y")
+    return {one[:5] for one in found}
 
 
 def is_unwanted(text: str, avoid: Sequence[str]) -> bool:
     """About something they said they'd rather not talk about. One shared word is enough. The user
     never learns of it: they get a fixed question."""
-    barred = " ".join(
-        word
-        for one in avoid
-        for word in re.findall(r"[a-z]+", one.lower())
-        if word not in _RATHER_NOT
-    )
-    return bool(_topics(text) & _topics(barred))
+
+    def about(line: str, leave_out: frozenset[str]) -> set[str]:
+        words = set(re.findall(r"[a-z]+", line.lower())) - _LITTLE - leave_out
+        return {form for word in words for form in _forms(word)}
+
+    barred = {form for one in avoid for form in about(one, _RATHER_NOT)}
+    return bool(about(text, frozenset()) & barred)
 
 
 def repeats(text: str, asked: Sequence[str]) -> bool:
@@ -507,20 +534,34 @@ _DOES = "(?:बना|सीख|सिखा|पढ़|पढ़ा|लिख|�
 _SHOWS_WHO: dict[Language, re.Pattern[str]] = {
     Language.HINDI: re.compile(
         r"(?<!\S)आप\s+(?!(?:ने|को|का|के|की|से|में|पर)\s)(?:.*\s)?"
-        r"(?:\S+त[ेी]|\S+ेंग[ेी]|\S+ए[ँं]ग[ेी]|रहे|रही|गए|गये|गई|गयी|चुके|चुकी)(?=[\s?,])"
+        r"(?:\S+त[ेी]|\S+ेंग[ेी]|\S+ए[ँं]ग[ेी]|रहे|रही|गए|गये|गई|गयी|चुके|चुकी"
+        r"|लाए|लाये|लाई|लायी|आए|आये|आई|आयी|थे|थीं|वाल[ेी]\s+(?:हैं|हो))(?=[\s?,])"
         rf"|(?<!\S){_DOES}(?:त[ेी]|\s+रह[ेी])\s+(?:हैं|हो|थे|थीं)(?=[\s?,])"
     ),
-    Language.GUJARATI: re.compile(r"(?:રહ્યાં?|રહી|ગયાં?|ગઈ)\s+છો(?=[\s?,])"),
-    Language.PUNJABI: re.compile(r"(?:ਰਹੇ|ਰਹੀ|ਰਹੀਆਂ|ਗਏ|ਗਈ|\S+ਦੇ|\S+ਦੀ|\S+ਦੀਆਂ)\s+ਹੋ(?=[\s?,])"),
+    # "તમે", "ਤੁਸੀਂ" and "तुम्ही" also stand before what was done to a thing: "તમે જે કેક બનાવી". So after
+    # them only "went" counts, within one part of the sentence, and not as in "became".
+    Language.GUJARATI: re.compile(
+        r"(?:રહ્યાં?|રહી|ગયાં?|ગઈ|\S+વાનાં?|\S+વાની)\s+છો(?=[\s?,])"
+        r"|(?<!\S)તમે\s(?:[^,?]*\s)?(?<!બની\s)(?<!થઈ\s)(?:ગયાં?\s+હતાં?|ગઈ\s+હતી)(?=[\s?,])"
+    ),
+    Language.MARATHI: re.compile(
+        r"(?<!\S)तुम्ही\s(?:[^,?]*\s)?(?:गेल्या\s+होत्या(?:त)?|गेले\s+होते)(?=[\s?,])"
+    ),
+    Language.PUNJABI: re.compile(
+        r"(?:ਰਹੇ|ਰਹੀ|ਰਹੀਆਂ|ਗਏ|ਗਈ|\S+ਦੇ|\S+ਦੀ|\S+ਦੀਆਂ)\s+ਹੋ(?=[\s?,])"
+        r"|(?<!\S)ਤੁਸੀਂ\s(?:[^,?]*\s)?(?<!ਬਣ\s)(?<!ਹੋ\s)(?:ਗਏ|ਗਈ|ਗਈਆਂ)\s+(?:ਸੀ|ਸਨ)(?=[\s?,])"
+        # "You will". ਰੋਗੀ is a patient, and ਯੋਗੀ ends words such as "useful".
+        r"|(?<!\S)(?!ਰੋਗੀ[\s?,])(?!\S*ਯੋਗੀ)\S+[ਓੋ]ਗ(?:ੇ|ੀ|ੀਆਂ)(?=[\s?,])"
+    ),
 }
 
 # "You" as one says it to a child. 105B writes it although it is told not to, and in some of these
 # languages the verb after it shows a man or a woman as well.
 _FAMILIAR: dict[Language, frozenset[str]] = {
     Language.HINDI: frozenset("तुम तुमने तुमको तुम्हें तुम्हारा तुम्हारी तुम्हारे तू तूने तुझे तेरा तेरी तेरे".split()),
-    Language.BENGALI: frozenset("তুমি তোমার তোমাকে তোমরা তুই তোর তোকে".split()),
+    Language.BENGALI: frozenset("তুমি তোমার তোমাকে তোমরা তোমাদের তুই তোর তোকে".split()),
     Language.TAMIL: frozenset("நீ உன் உன்னோட உனக்கு உன்னை உன்ன".split()),
-    Language.TELUGU: frozenset("నువ్వు నువు నీ నీకు నిన్ను".split()),
+    Language.TELUGU: frozenset("నువ్వు నువు నీవు నీ నీకు నీతో నిన్ను".split()),
     Language.KANNADA: frozenset("ನೀನು ನೀನ್ ನಿನ್ನ ನಿನಗೆ".split()),
     Language.MALAYALAM: frozenset("നീ നിന്റെ നിനക്ക് നിന്നെ".split()),
     Language.MARATHI: frozenset("तू तुझा तुझी तुझे तुझं तुझ्या तुला".split()),
