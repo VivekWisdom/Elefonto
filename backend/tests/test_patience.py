@@ -317,7 +317,7 @@ def test_a_turn_with_more_words_is_read_again(quick):
     assert quick.flow.state is State.ENDED
 
 
-def test_the_reply_waits_for_prism_however_early_it_was_begun(quick):
+def test_the_reply_waits_for_prism_however_early_it_was_begun(quick, monkeypatch):
     async def scenario():
         gate = asyncio.Event()
 
@@ -325,7 +325,7 @@ def test_the_reply_waits_for_prism_however_early_it_was_begun(quick):
             await gate.wait()
             return prism.Reading(Event.EMERGENCY)
 
-        agent.prism.understand = understand
+        monkeypatch.setattr(agent.prism, "understand", understand)
         reading = asyncio.create_task(quick.quiet_for("साँस नहीं आ रही", None))
         await asyncio.sleep(0)
         reading.cancel()  # the turn ended before Prism had answered
