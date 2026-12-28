@@ -16,7 +16,7 @@
 
 **Wide screens and less text: built late in the evening, not online yet.**
 - Every page with tabs uses the width of a computer, forms and `/admin` too. The menu on the left is wider. In Settings, My voice and Admin stand in the main column, language and notifications at the right.
-- In the calendar, today stands above the month on a computer, with another day beside it. A letter from home, suggestions and "This month" are open.
+- In the calendar on a computer, the people of a pressed day open over the month, beside that day, and today's are below it. A letter from home, suggestions and "This month" are open.
 - "Delete everything" and notifications say less, in all 11 languages. No fluent speaker has read the new texts.
 - People picked from contacts no longer get the name that stands there: a step asks what each of them is called.
 - Seen in headless Chrome with made-up people at 360×740, 1024×768 (Tamil) and 1366×768: nothing wider than the window, no errors. Not tried on a real phone.

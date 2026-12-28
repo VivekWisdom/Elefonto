@@ -20,6 +20,7 @@ import { dateIn, ownZone } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary } from "@/lib/ui";
 import { PlannedCard, Suggested, TalkedCard, TheirCard } from "./cards";
 import { Days } from "./days";
+import { beside, Close, OverMonth, type Place } from "./over-month";
 import { ReminderForm } from "./reminder-form";
 import { ThisMonth } from "./this-month";
 
@@ -42,6 +43,10 @@ export function CalendarScreen({ openOn, added }: Props) {
   const { data: people, failed: noPeople, reload: again } = useLoad<Person[]>("/api/people");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [chosen, setDay] = useState(openOn);
+  /** A day that an address or a saved reminder opened, and nobody pressed. */
+  const [asked, setAsked] = useState(openOn);
+  /** Where the pressed day lies over the month, on a wide screen. */
+  const [over, setOver] = useState<Place | null>(null);
   const [letters, setLetters] = useState(0);
 
   useEffect(() => {
@@ -69,7 +74,10 @@ export function CalendarScreen({ openOn, added }: Props) {
   }
 
   function close(savedOn?: string) {
-    if (savedOn) setDay(savedOn);
+    if (savedOn) {
+      setDay(savedOn);
+      setAsked(savedOn);
+    }
     setDraft(null);
     refresh();
   }
@@ -110,20 +118,31 @@ export function CalendarScreen({ openOn, added }: Props) {
     };
   }
 
-  const shown = wide ? [day, today] : [day];
-  const later = ahead.filter((entry) => !entry.reminder && !shown.some((date) => isOn(entry, date)));
+  const shown = wide ? today : day;
+  const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, shown));
 
-  /** Everything on one day, under its name. */
-  function onDay(date: string) {
+  /** Everything on one day, under its name. `shut` closes it where it lies over the month. */
+  function onDay(date: string, shut?: () => void) {
     const [entries, before, calls] = [planned(date), talks(date), theirs(date)];
     return (
       <section className="flex flex-col gap-3">
         <header className="flex items-center justify-between gap-4">
           <h2 className={heading}>{dayHeading(date, words)}</h2>
-          {date !== today && (
-            <button type="button" onClick={() => setDay(today)} className={quiet}>
-              {words.nav.today}
-            </button>
+          {shut ? (
+            <Close onPress={shut} />
+          ) : (
+            date !== today && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDay(today);
+                  setAsked(null);
+                }}
+                className={quiet}
+              >
+                {words.nav.today}
+              </button>
+            )
           )}
         </header>
         {!entries.length && !before.length && !calls.length && <p className="text-xl">{t.empty}</p>}
@@ -133,7 +152,10 @@ export function CalendarScreen({ openOn, added }: Props) {
               <PlannedCard
                 entry={entry}
                 isToday={date === today}
-                onChange={setDraft}
+                onChange={(changed) => {
+                  shut?.();
+                  setDraft(changed);
+                }}
                 onDone={refresh}
               />
             </li>
@@ -161,17 +183,35 @@ export function CalendarScreen({ openOn, added }: Props) {
             {words.family.added(added.yours, added.others)}
           </p>
         )}
-        {/* On a wide screen today always stands on top, and another day opens beside the month: it
-            would move the month under the pointer otherwise. */}
-        {wide && onDay(today)}
         <Column className={sheet}>
-          <Days day={day} today={today} marks={marks} onDay={setDay} />
+          <Days
+            day={day}
+            today={today}
+            marks={marks}
+            onDay={(date) => {
+              setDay(date);
+              setAsked(null);
+            }}
+            onPress={wide ? (cell) => setOver(beside(cell)) : undefined}
+          />
         </Column>
+        {/* On a wide screen a pressed day opens over the month, and today is always below it. */}
+        {wide && over && (
+          <OverMonth
+            key={`${day} ${over.left}`}
+            name={dayHeading(day, words)}
+            place={over}
+            // By then another day may have been pressed, which stays.
+            onClose={() => setOver((now) => (now === over ? null : now))}
+          >
+            {onDay(day, () => setOver(null))}
+          </OverMonth>
+        )}
+        {wide && asked && asked !== today && onDay(asked)}
+        {onDay(wide ? today : day)}
       </Column>
 
       <Column>
-        {(!wide || day !== today) && onDay(day)}
-
         {/* One button, by voice or by hand. */}
         <Foot aboveTabs>
           <details data-tour="add" className="group">

@@ -36,9 +36,10 @@ test("each of these pages uses the width: none stands there as narrow as on a ph
   assert.match(form, /wideForm/);
 });
 
-test("in the calendar today stands above the month, and another day beside it", () => {
+test("in the calendar the month stands first, and today below it whatever day is pressed", () => {
   const code = readFileSync(path.join(web, "app/(app)/calendar/calendar-screen.tsx"), "utf8");
-  const [today, month, other] = ["{wide && onDay(today)}", "<Days ", "{(!wide || day !== today) && onDay(day)}"];
-  assert.ok(code.indexOf(today) > 0 && code.indexOf(today) < code.indexOf(month));
-  assert.ok(code.indexOf(month) < code.indexOf(other)); // and on a phone below the week
+  const [month, over, today] = ["<Days", "<OverMonth", "{onDay(wide ? today : day)}"].map((part) => code.indexOf(part));
+  assert.ok(month > 0 && month < over && over < today);
+  // A pressed day lies over the month only where there is room for it.
+  assert.match(code, /onPress=\{wide \? /);
 });
