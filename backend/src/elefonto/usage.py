@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("elefonto.usage")
 
-Amounts = Mapping[Unit, float]
+MOST = 1_000_000_000  # of anything, in one request or call
 
 
 class Meter:
@@ -53,10 +53,24 @@ class Meter:
             if isinstance(amount, bool) or not isinstance(amount, int | float):
                 self.missed += 1
                 continue
+            if not 0 <= amount <= MOST:  # nor NaN: the database would refuse all rows for it
+                self.missed += 1
+                continue
             row = self.found.setdefault((feature, service, unit), [0, 0])
             row[0] += amount
             row[1] += requests
             requests = 0
+
+    def add_from(
+        self, service: Service, read: Callable[[], Mapping[Unit, object]], *, requests: int = 1
+    ) -> None:
+        """The same for amounts that stand in an answer from outside. One that looks strange is
+        counted as missed, and never breaks what was asked for."""
+        try:
+            self.add(service, read(), requests=requests)
+        except Exception as error:  # noqa: BLE001
+            self.missed += 1
+            logger.warning("a use of Sarvam wasn't noted (%s)", type(error).__name__)
 
     def rows(self) -> list[dict]:
         return [
@@ -116,12 +130,22 @@ def note(service: Service, amounts: Mapping[Unit, object], *, requests: int = 1)
         meter.add(service, amounts, requests=requests)
 
 
+def note_from(service: Service, read: Callable[[], Mapping[Unit, object]]) -> None:
+    if meter := _meter.get():
+        meter.add_from(service, read)
+
+
+def missed() -> None:
+    """Something was used, and nobody can say how much, or whether it was noted before."""
+    if meter := _meter.get():
+        meter.missed += 1
+
+
 def on_the_phone(seconds: object) -> None:
     """A call that Sarvam's agent held. Both are billed for each part that was started, and nothing
     for a call that nobody took. The length comes from outside, so it may be anything."""
     if isinstance(seconds, bool) or not isinstance(seconds, int | float) or not seconds >= 0:
-        if meter := _meter.get():
-            meter.missed += 1
+        missed()
         return
     if seconds and math.isfinite(seconds):
         note(Service.PHONE_AGENT, {Unit.MINUTES: math.ceil(seconds / 60)})
@@ -297,7 +321,7 @@ async def _seen(user_id: int) -> None:
     try:
         await costs.seen(user_id)
     except Missing:
-        pass  # its migration isn't there yet
+        _Seen.accounts.discard(user_id)  # its migration isn't there yet, and can come at any time
     except Exception as error:  # noqa: BLE001
         _Seen.accounts.discard(user_id)  # their next request tries again
         logger.warning("a last day wasn't written down (%s)", type(error).__name__)

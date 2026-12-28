@@ -47,8 +47,7 @@ async def write_down(clip: bytes, names: Iterable[str], rules: str | None = None
     response.raise_for_status()
     found = response.json()
     if found.get("degraded") is None:  # otherwise it isn't billed
-        spoken = (found.get("usage") or {}).get("audio_duration_s")
-        usage.note(Service.DICTATE, {Unit.SECONDS: spoken})
+        usage.note_from(Service.DICTATE, lambda: {Unit.SECONDS: found["usage"]["audio_duration_s"]})
     output = found.get("output") or {}
     return Written(
         text=(found.get("text") or "").strip(),

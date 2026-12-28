@@ -370,6 +370,7 @@ async def listen(sent: Code) -> Response:
     except Exception:
         await _quietly(sent_ones.give_back_open(found))
         raise
+    usage.count_for(found.user)  # whoever sent it, never the one who listens
     return sound(await spoken(found.user, found.person, found.message))
 
 

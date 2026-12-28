@@ -596,6 +596,7 @@ async def in_their_language(
             x for x in translation.said_in(row, language, spoken) if x not in words
         )
     if ask and (lines or said) and await may_translate(user):
+        usage.count_for(user)  # some who ask have only the key of the call
         usage.doing(For.TRANSLATION)
         found = await translate.into(voice.client(), language, person, lines, said)
         for row, words in zip(rows, known, strict=True):

@@ -395,3 +395,13 @@ def test_an_empty_answer_to_anything_else_is_a_failure(monkeypatch, method, tabl
     with pytest.raises(store.StoreError) as failed:
         asyncio.run(store._send(method, table))
     assert "busy" not in str(failed.value)
+
+
+def test_a_last_day_before_the_migration_is_written_once_it_is_there(home):  # noqa: F811
+    home.db.missing.add("rpc/used_today")
+    home.user(home.other)["last_used_on"] = None
+    assert home.other.get("/api/me").status_code == 200
+    assert home.user(home.other)["last_used_on"] is None
+    home.db.missing.clear()
+    assert home.other.get("/api/me").status_code == 200
+    assert home.user(home.other)["last_used_on"] == today().isoformat()

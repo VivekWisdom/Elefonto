@@ -4,6 +4,7 @@ All people and numbers are made up. Nothing here reaches Sarvam."""
 
 import ast
 import asyncio
+import inspect
 import io
 import json
 import logging
@@ -18,6 +19,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from livekit.agents import metrics
+from livekit.rtc import EventEmitter
 from pydantic import ValidationError
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
@@ -34,10 +36,11 @@ from elefonto.worker import agent, costs
 from .fake_costs import today
 from .test_api import client, database  # noqa: F401
 from .test_live import house  # noqa: F401
-from .test_messages import link, reply
+from .test_messages import link, listen, reply
 from .test_messages import world as sent_world  # noqa: F401
 from .test_phone_line import HOOK, NUMBER, ask, deliver, finished
 from .test_planner import Cowork, Home, cowork, says  # noqa: F401
+from .test_rules import person
 from .test_two_lines import SHARED, both  # noqa: F401
 from .test_worker import call, in_a_chat, saved  # noqa: F401
 
@@ -174,16 +177,74 @@ def test_each_use_is_noted_as_sarvam_bills_it(method):
     assert sum(row["requests"] for row in meter.rows()) == bool(expected)
 
 
+def public(thing) -> list[str]:
+    return [name for name in dir(type(thing)) if not name.startswith("_")]
+
+
+def what_the_package_can() -> set[str]:
+    package = AsyncSarvamAI(api_subscription_key="made-up")
+    return {
+        f"{part}.{method}"
+        for part in public(package)
+        for method in public(getattr(package, part))
+        if inspect.isroutine(getattr(getattr(package, part), method))
+    }
+
+
+PACKAGE = what_the_package_can()
+
+
+def uses_in(text: str) -> set[str]:
+    """What it uses of Sarvam's package, whatever the client is called there."""
+    return {
+        name
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute)
+        if (name := f"{node.value.attr}.{node.attr}") in PACKAGE
+    }
+
+
+def requests_in(text: str) -> int:
+    """How many requests it makes with `httpx` itself, whatever the client is called there."""
+    tree, clients, count = ast.parse(text), {"httpx"}, 0
+
+    def is_client(node) -> bool:
+        return isinstance(node, ast.Call) and ast.unparse(node.func).endswith(
+            ("httpx.AsyncClient", "httpx.Client")
+        )
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.withitem) and is_client(node.context_expr) and node.optional_vars:
+            clients.add(ast.unparse(node.optional_vars))
+        if isinstance(node, ast.Assign) and is_client(node.value):
+            clients |= {ast.unparse(target) for target in node.targets}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            on, verb = node.func.value, node.func.attr
+            if verb in VERBS and (is_client(on) or ast.unparse(on) in clients):
+                count += 1
+    return count
+
+
+VERBS = {"get", "post", "put", "patch", "delete", "request", "stream", "send"}
+
+
 def test_a_new_use_of_sarvam_needs_a_note():
     """Add it to `BILLED` or `FREE` in `usage.py`, with a price in `core/prices.py`, and here."""
-    used = set()
-    for path in SRC.rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-                called = ast.unparse(node.func)
-                if found := re.fullmatch(r"(?:self\.)?(?:sarvam|client)\.(\w+\.\w+)", called):
-                    used.add(found[1])
-    assert used == set(METHODS)
+    used = [uses_in(path.read_text(encoding="utf-8")) for path in SRC.rglob("*.py")]
+    assert set().union(*used) == set(METHODS)
+
+
+def test_a_use_is_found_under_any_name():
+    assert uses_in("await their.own.text.translate(x)") == {"text.translate"}
+    assert uses_in("partial(voice.client().text_to_speech.convert_stream, x)") == {
+        "text_to_speech.convert_stream"
+    }
+    assert not uses_in("found.text.strip()")
+    one = "async with httpx.AsyncClient(timeout=5) as web:\n        await web.post(URL)\n"
+    assert requests_in(f"async def go():\n    {one}    sent.get('x')") == 1
+    assert requests_in(f"async def go():\n    {one}        await web.get(URL)") == 2
+    assert requests_in("httpx.post(URL)\nmine = httpx.Client()\nmine.request('GET', URL)") == 2
 
 
 def test_each_other_way_to_sarvam_notes_by_itself():
@@ -193,7 +254,7 @@ def test_each_other_way_to_sarvam_notes_by_itself():
         r"\b(?:sarvam|models)\.(?:STT\w*|TTS|LLM)\("
     )
     found = {
-        str(path.relative_to(SRC)): sorted(set(ways.findall(text)))
+        str(path.relative_to(SRC)): sorted(ways.findall(text))  # each as often as it is there
         for path in SRC.rglob("*.py")
         if ways.search(text := path.read_text(encoding="utf-8"))
     }
@@ -205,6 +266,16 @@ def test_each_other_way_to_sarvam_notes_by_itself():
         "worker/agent.py": ["sarvam.LLM(", "sarvam.STTRealtime(", "sarvam.TTS("],
         "worker/interpreter.py": ["models.STTRealtime(", "models.TTS("],
     }
+
+
+def test_each_plain_request_to_sarvam_notes_by_itself():
+    """Whoever adds one, also in a file that has one already, has to note what it uses."""
+    found = {}
+    for path in SRC.rglob("*.py"):
+        text, name = path.read_text(encoding="utf-8"), str(path.relative_to(SRC))
+        if (name.startswith("sarvam/") or "sarvam.ai" in text) and (count := requests_in(text)):
+            found[name] = count
+    assert found == {"sarvam/dictate.py": 1, "sarvam/ring_out.py": 1}
 
 
 ASKS_SARVAM = re.compile(
@@ -329,6 +400,13 @@ def test_the_prices_are_those_of_the_public_page():
         ({"text": "x", "degraded": None, "usage": {"audio_duration_s": 3.5}}, 3.5, 0),
         ({"text": "x", "degraded": "rough", "usage": {"audio_duration_s": 3.5}}, None, 0),
         ({"text": "x", "degraded": None}, None, 1),
+        *(
+            ({"text": "x", "degraded": None, "usage": strange}, None, 1)
+            for strange in (
+                *("3.5", 3.5, [3.5], {}, None),
+                *({"audio_duration_s": each} for each in ("3", None, -1, [], 1e300)),
+            )
+        ),
     ],
 )
 def test_dictate_says_itself_what_it_bills(monkeypatch, answer, seconds, missed):
@@ -367,6 +445,24 @@ def test_the_week_plans_agent_is_noted_though_it_has_no_price(world, cowork, mon
         Unit.TOKENS_OUT: 40,
     }
     assert {row["feature"] for row in rows.values()} == {Feature.WEEK_PLAN}
+
+
+@pytest.mark.parametrize(
+    "used", ["900", [900], 900, {"inputTokens": "900"}, {"cachedInputTokens": [1]}]
+)
+def test_a_strange_count_of_the_week_plans_agent_breaks_nothing(used):
+    meter = usage.begin()
+    planner._note(used)
+    assert meter.missed and not meter.rows()
+
+
+@pytest.mark.parametrize("amount", [float("nan"), float("inf"), -1, 1e300, "3", True, None])
+def test_one_strange_amount_never_costs_the_others(amount):
+    """The database would refuse all rows of a request for it."""
+    meter = usage.Meter()
+    meter.add(Service.PAGES, {Unit.PAGES: amount})
+    meter.add(Service.CHAT, {Unit.TOKENS_IN: 5})
+    assert noted(meter) == {(Service.CHAT, Unit.TOKENS_IN): 5} and meter.missed == 1
 
 
 def planner_client(handle):
@@ -502,6 +598,46 @@ def test_an_answer_to_a_message_counts_for_whoever_sent_it(sent_world, monkeypat
     assert [(row["user_id"], row["feature"]) for row in saved_] == [
         (sender.id if sender.is_owner or sender.auth_user_id else None, Feature.MESSAGES)
     ]
+
+
+def test_a_message_heard_counts_for_whoever_sent_it(sent_world, monkeypatch):  # noqa: F811
+    saved_, code = [], link(sent_world)
+
+    async def in_own_voice(*_given):
+        usage.note(Service.OWN_VOICE, {Unit.CHARACTERS: 9})
+        return wav(2)
+
+    async def add(rows):
+        saved_.extend(rows)
+
+    monkeypatch.setattr(voice, "in_own_voice", in_own_voice)
+    monkeypatch.setattr("elefonto.stores.costs.add", add)
+    sender = sent_world["database"]["user"]
+    assert sender.is_owner or sender.auth_user_id
+    assert listen(sent_world, code).status_code == 200
+    assert saved_ and {(row["user_id"], row["feature"]) for row in saved_} == {
+        (sender.id, Feature.MESSAGES)
+    }
+
+
+def test_a_translation_counts_for_the_user_also_without_their_cookie(monkeypatch):
+    """The page of a call asks with the key of that call."""
+
+    async def allow(*_given):
+        pass
+
+    async def into(_sarvam, _language, _person, lines, said):
+        usage.note(Service.TRANSLATION, {Unit.CHARACTERS: 4})
+        return {}
+
+    monkeypatch.setattr(module, "allow", allow)
+    monkeypatch.setattr("elefonto.sarvam.translate.into", into)
+    monkeypatch.setattr(voice, "client", lambda: None)
+    row = {"id": "1", "better_time": "शाम को", "translations": {}}
+    user = store.User(7, "Meera", language="en", auth_user_id="a")
+    meter = usage.begin()
+    asyncio.run(module.in_their_language(user, person(), [row]))
+    assert [each["user_id"] for each in meter.rows()] == [7]
 
 
 def test_things_done_at_once_dont_mix_what_they_are_for():
@@ -720,6 +856,14 @@ def test_a_message_costs_the_caller_and_not_whoever_was_rung(world, two):
     assert made.meter.user_id == caller.id != rung.id
     source = (SRC / "worker/agent.py").read_text(encoding="utf-8")
     assert "MessageCall(ctx, record, person, rang.caller.user)" in source
+
+
+def test_a_strange_count_in_a_call_breaks_nothing():
+    """LiveKit passes a `TypeError` on to whoever told it."""
+    meter, model = usage.Meter(), EventEmitter()
+    costs.count(meter, model)
+    model.emit("metrics_collected", THOUGHT.model_copy(update={"prompt_tokens": None}))
+    assert meter.missed == 1 and not meter.rows()
 
 
 def test_a_model_that_a_test_made_up_says_nothing():

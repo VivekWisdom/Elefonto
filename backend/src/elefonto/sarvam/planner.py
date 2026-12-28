@@ -472,13 +472,16 @@ def _note(used: dict | None) -> None:
     """The tokens of one answer. Sarvam names no price for this agent."""
     if not used:
         return
-    cached = used.get("cachedInputTokens") or 0
-    amounts = {
-        Unit.TOKENS_IN: (used.get("inputTokens") or 0) - cached,
-        Unit.TOKENS_CACHED: cached,
-        Unit.TOKENS_OUT: used.get("outputTokens") or 0,
-    }
-    usage.note(Service.PLAN_AGENT, amounts)
+
+    def amounts() -> dict[Unit, object]:
+        cached = used.get("cachedInputTokens") or 0
+        return {
+            Unit.TOKENS_IN: (used.get("inputTokens") or 0) - cached,
+            Unit.TOKENS_CACHED: cached,
+            Unit.TOKENS_OUT: used.get("outputTokens") or 0,
+        }
+
+    usage.note_from(Service.PLAN_AGENT, amounts)
 
 
 def left_of(ends: float) -> float:
