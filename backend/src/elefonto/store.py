@@ -565,9 +565,10 @@ async def change_person(person_id: int, **values) -> None:
     await _set_person(person_id, **values)
 
 
-async def record_consent(person_id: int) -> None:
-    """Never for someone who has asked us to stop, even if that arrives at the same moment."""
-    again = {"consent_at": _now(), "stop_heard_at": None}
+async def record_consent(person_id: int, **more) -> None:
+    """Never for someone who has asked us to stop, even if that arrives at the same moment. For
+    someone who may have an account, `accounts.confirm` calls this."""
+    again = {"consent_at": _now(), "stop_heard_at": None} | more
     await _set_person(person_id, {"stopped_at": "is.null"}, **again)
 
 

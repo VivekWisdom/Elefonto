@@ -144,6 +144,11 @@ function Invite({ person, me, first }: { person: Person; me: Me; first?: boolean
   }
   return (
     <>
+      {/* The invitation is also the user's own yes to texts, so this stands above its button. In the
+          other place, `Connection` says it. */}
+      {first && canWrite(me) && (
+        <p className="text-xl">{words.texts.account.togetherAbout(person.name)}</p>
+      )}
       <p className={hint}>
         {t.theySee(me.name)}{" "}
         <Link href="/voice" className={quiet}>

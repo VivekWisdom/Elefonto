@@ -1,3 +1,5 @@
+set lock_timeout = '5s';
+
 -- One chat for each person, the rest of it: texts between two connected accounts, words that are
 -- locked, and texts that stay until their owner deletes them.
 

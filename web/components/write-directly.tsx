@@ -13,15 +13,17 @@ const LONGEST = 1000; // as in core/chat.py
 
 type Props = {
   person: Person;
+  /** What is in the box. The chat keeps it, because the box goes while a yes is missing. */
+  text: string;
+  onText: React.Dispatch<React.SetStateAction<string>>;
   onSent: (sent: Text) => void;
   /** They connected anew on another page, so a yes is missing again. */
   onNotAgreed: (now: State) => void;
 };
 
 /** To someone with an account who is connected with the user: it is in their app at once. */
-export function WriteDirectly({ person, onSent, onNotAgreed }: Props) {
+export function WriteDirectly({ person, text, onText, onSent, onNotAgreed }: Props) {
   const words = useWords();
-  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -37,7 +39,7 @@ export function WriteDirectly({ person, onSent, onNotAgreed }: Props) {
       const sent = await api<Text>(path, { method: "POST", json: tried.current });
       tried.current = null;
       // What they typed while it was being sent is still there for the next one.
-      setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
+      onText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
       onSent(sent);
       box.current?.focus(); // the button they pressed is gone
     } catch (reason) {
@@ -57,7 +59,7 @@ export function WriteDirectly({ person, onSent, onNotAgreed }: Props) {
       longest={LONGEST}
       busy={busy}
       error={error}
-      onChange={setText}
+      onChange={onText}
       onSend={() => void send()}
     />
   );

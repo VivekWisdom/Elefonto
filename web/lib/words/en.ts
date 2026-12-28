@@ -310,8 +310,12 @@ export const en = {
   texts: {
     /** Asked once, of those who were connected before there were texts. */
     ask: "You can write to each other here too. Only you two see it here.",
-    yes: "Yes, switch it on",
+    yes: "Yes, let’s write",
     wait: (name: string) => `${name} hasn’t switched it on yet. You can write once they do.`,
+    /** Below it. With `chat.title` as it stands on the screen. */
+    tell: "Tell them when you talk: it’s on your page in their app, under “Chat”.",
+    /** Above the invitations to several people. */
+    invites: "You and whoever accepts can then call and write to each other, with no AI in between.",
     broken: "This one can’t be opened.",
     ready: "Ready to talk. You can call and write to each other now.",
     /** These stand in the place of the ones in `account`, as `accountWords` puts them. */

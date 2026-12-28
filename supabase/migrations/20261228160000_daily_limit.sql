@@ -1,3 +1,5 @@
+set lock_timeout = '5s';
+
 -- The most that the service may cost in a day, in rupees: for everyone together, and for each account.
 -- Without a row there is no limit, and that is how it starts. A day is one in India.
 

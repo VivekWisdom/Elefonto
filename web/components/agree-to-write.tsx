@@ -43,14 +43,15 @@ export function AgreeToWrite({ person, writing, onAgreed }: Props) {
   if (writing === "wait") {
     return (
       // The button they pressed is gone, so the keyboard goes on here. Not when the page opens.
-      <p
+      <div
         ref={pressed ? goOnHere : undefined}
         tabIndex={-1}
         role="status"
-        className="text-xl outline-none wrap-anywhere"
+        className="flex flex-col gap-2 text-xl outline-none wrap-anywhere"
       >
-        {t.wait(person.name)}
-      </p>
+        <p>{t.wait(person.name)}</p>
+        <p>{t.tell}</p>
+      </div>
     );
   }
   return (
