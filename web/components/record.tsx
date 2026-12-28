@@ -20,10 +20,22 @@ type Props = {
   atOnce?: boolean;
   /** Where another button matters more. */
   calm?: boolean;
+  /** At the press, before the microphone is asked for. */
+  onStart?: () => void;
 };
 
 /** Record, listen back, then save. Without `atOnce`, nothing leaves the browser before Save. */
-export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce, calm }: Props) {
+export function Record({
+  seconds,
+  start,
+  save,
+  saving,
+  onSave,
+  onCancel,
+  atOnce,
+  calm,
+  onStart,
+}: Props) {
   const t = useWords();
   const [left, setLeft] = useState<number | null>(null);
   const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(null);
@@ -53,6 +65,7 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
 
   async function record() {
     let said: Blob | null = null;
+    onStart?.();
     setError(null);
     if (clip) URL.revokeObjectURL(clip.url);
     setClip(null);
