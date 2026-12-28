@@ -456,11 +456,13 @@ def test_an_earlier_emergency_does_not_stop_a_later_join(house):
     "rule",
     [
         '`{"phone": <User Identifier>}`',
-        "At most once in a reply",
+        "Call tool:can_connect once.",
+        "Asking for this is not a goodbye.",
+        "Never call can_connect or call_transfer in mode closed, or in a reply that says goodbye",
         "never say that {{user_name}} will pick up",
         "After an emergency, never call either of them again in this call",
         "Never transfer this call, even if connect is yes.",
-        "answer that first, and do not call tool:can_connect",
+        "answer that first, and do not call can_connect in that reply or later",
         "| Max wait | 2 seconds",
     ],
 )
