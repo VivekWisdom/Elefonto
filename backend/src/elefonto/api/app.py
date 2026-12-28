@@ -1410,19 +1410,26 @@ async def sarvam_unreachable(_request: Request, _error: httpx.HTTPError) -> JSON
 
 
 async def has_line(user: store.User) -> bool:
-    line = phone_line.settings()
-    if line and line.shared:
-        return phone_line.is_named(user) and (await lines.switches(user.id)).line_on
-    return line is not None and line.user_id == user.id
+    every = phone_line.every_line()
+    if any(line.user_id == user.id and not line.shared for line in every):
+        return True
+    if not any(line.shared for line in every):
+        return False
+    return phone_line.is_named(user) and (await lines.switches(user.id)).line_on
 
 
-def the_line() -> phone_line.Settings:
-    if line := phone_line.settings():
-        return line
+def the_lines() -> tuple[phone_line.Settings, ...]:
+    if every := phone_line.every_line():
+        return every
     raise HTTPException(404, "There is no phone line")
 
 
-Line = Annotated[phone_line.Settings, Depends(the_line)]
+def the_line() -> phone_line.Settings:
+    """The first one, for what belongs to no line."""
+    return the_lines()[0]
+
+
+Lines = Annotated[tuple[phone_line.Settings, ...], Depends(the_lines)]
 
 
 class Ringing(BaseModel):
@@ -1473,14 +1480,20 @@ async def owner_of(line: phone_line.Settings) -> store.User:
 
 @app.post("/api/line/start", response_model_exclude_none=True)
 async def someone_is_ringing(
-    line: Line,
+    every: Lines,
     ringing: Ringing,
     tasks: BackgroundTasks,
     authorization: Annotated[str, Header()] = "",
 ) -> Caller:
     """The agent asks this before it speaks. A number can be faked, so the answer holds nothing
     about the person: only whether the AI may chat, or just takes a message."""
-    if not hmac.compare_digest(authorization.encode(), f"Bearer {line.hook_secret}".encode()):
+    line = phone_line.whose(
+        every,
+        lambda one: hmac.compare_digest(
+            authorization.encode(), f"Bearer {one.hook_secret}".encode()
+        ),
+    )
+    if line is None:
         raise HTTPException(403, "Not allowed")
     if line.shared:
         found = await phone_line.answer_shared(ringing.phone, line)
@@ -1491,7 +1504,7 @@ async def someone_is_ringing(
         if found.mode is incoming.Mode.CLOSED:
             tasks.add_task(phone_line.turned_away, user)
     if line.alerts and found.reached:
-        tasks.add_task(phone_line.on_the_phone, found.reached)
+        tasks.add_task(phone_line.on_the_phone, found.reached, line.via)
     caller = Caller(mode=found.mode, user_name=found.user_name)
     if found.says:
         caller.says_hi = incoming.says(found.says, Language.HINDI, found.names)
@@ -1503,19 +1516,29 @@ async def someone_is_ringing(
 @app.post("/api/line/done", status_code=204)
 async def call_is_over(
     request: Request,
-    line: Line,
+    every: Lines,
     tasks: BackgroundTasks,
     sarvam_signature: Annotated[str, Header()] = "",
     sarvam_timestamp: Annotated[str, Header()] = "",
 ) -> None:
     """Sarvam sends the finished call. It is read once, and never logged or kept."""
     body, now = await body_of(request), datetime.now(UTC)
-    if not incoming.is_signed(body, sarvam_signature, sarvam_timestamp, line.webhook_secret, now):
+    line = phone_line.whose(
+        every,
+        lambda one: incoming.is_signed(
+            body, sarvam_signature, sarvam_timestamp, one.webhook_secret, now
+        ),
+    )
+    if line is None:
         raise HTTPException(403, "Not allowed")
     try:
         sent = FinishedCall.model_validate_json(body)
     except ValidationError:
         raise HTTPException(422, "Not a finished call") from None  # its text would repeat the call
+    # The AI placed this one, if its agent was given a webhook for finished calls too.
+    ticket = (sent.final_agent_variables or {}).get("ring")
+    if ring := await ring_out.ring_behind(ticket, every[0]):
+        return await ring_out.they_spoke(ring, sent.interaction_id, turns_of(sent), tasks)
     at = sent.start_datetime
     at = at.replace(tzinfo=UTC) if at and not at.tzinfo else at
     rest = await what_is_left(sent, at or now, line)
@@ -1529,19 +1552,23 @@ async def call_is_over(
         tasks.add_task(rest)
 
 
-async def what_is_left(
-    sent: FinishedCall, at: datetime, line: phone_line.Settings
-) -> Callable[[], Awaitable[None]] | None:
-    """What there is to check and write down. The call is saved by then."""
-    turns = [
+def turns_of(sent: FinishedCall) -> list[tuple[bool, str]]:
+    return [
         (each.role == "user", text)
         for each in sent.interaction_transcript or []
         if (text := (each.indic_text or each.en_text or "").strip())
     ]
+
+
+async def what_is_left(
+    sent: FinishedCall, at: datetime, line: phone_line.Settings
+) -> Callable[[], Awaitable[None]] | None:
+    """What there is to check and write down. The call is saved by then."""
+    turns = turns_of(sent)
     if not any(by_caller for by_caller, _ in turns):
         return None  # they hung up without a word
     call = incoming.Finished(
-        id=incoming.id_for(sent.interaction_id),
+        id=incoming.id_for(sent.interaction_id, line.via),
         phone=sent.user_phone_number,
         at=at,
         turns=turns,

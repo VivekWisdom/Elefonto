@@ -154,9 +154,39 @@ def is_signed(body: bytes, signature: str, timestamp: str, secret: str, now: dat
     return hmac.compare_digest(f"sha256={signed.hexdigest()}".encode(), signature.encode())
 
 
-def id_for(interaction: str) -> UUID:
+class Via(StrEnum):
+    """How a call came about. Its IDs say so, and nothing else has to be saved: what belongs to a
+    call on one number can then never be taken for a call on the other."""
+
+    FIRST = "first"  # the number that `LINE_USER_ID` belongs to
+    SECOND = "second"  # the shared number beside it
+    RING_OUT = "ring_out"  # The AI rang them
+
+
+# UUIDs of version 8 are free for one's own use. Neither the database nor `uuid5` makes any.
+_OUR_OWN = "8"
+_MARKS = {Via.SECOND: "2", Via.RING_OUT: "3"}
+
+
+def marked(call_id: UUID, via: Via) -> UUID:
+    """The same ID gets the same mark each time. On the first number it stays as it is."""
+    if via is Via.FIRST:
+        return call_id
+    text = call_id.hex
+    return UUID(f"{_MARKS[via]}{text[1:12]}{_OUR_OWN}{text[13:]}")
+
+
+def via_of(call_id: UUID) -> Via | None:
+    """None: no ID of ours. Anyone can put one in an address."""
+    text = call_id.hex
+    if text[12] != _OUR_OWN:
+        return Via.FIRST
+    return next((via for via, mark in _MARKS.items() if mark == text[0]), None)
+
+
+def id_for(interaction: str, via: Via = Via.FIRST) -> UUID:
     """The same call always gets the same ID, so one delivered twice is saved once."""
-    return uuid5(NAMESPACE_URL, f"sarvam:{interaction}")
+    return marked(uuid5(NAMESPACE_URL, f"sarvam:{interaction}"), via)
 
 
 _ALPHABETS = {

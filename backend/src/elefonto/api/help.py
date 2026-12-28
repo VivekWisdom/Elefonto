@@ -49,19 +49,26 @@ async def someone_needs_help(
 ) -> Alerted:
     """The agent has just told a caller to call 112. It waits for our answer, so the notification
     goes out after it. The same call can ask again without a second alert."""
-    from .app import body_of, owner_of, the_line
+    from .app import body_of, owner_of, the_lines
 
-    line = the_line()
-    if not hmac.compare_digest(authorization.encode(), f"Bearer {line.hook_secret}".encode()):
+    every = the_lines()
+    line = phone_line.whose(
+        every,
+        lambda one: hmac.compare_digest(
+            authorization.encode(), f"Bearer {one.hook_secret}".encode()
+        ),
+    )
+    if line is None:
         raise HTTPException(403, "Not allowed")
     try:
         needed = Needed.model_validate_json(await body_of(request))
     except ValidationError:
         raise HTTPException(422, "Not a call") from None  # its text would repeat what was sent
-    phone, call_id = needed.phone or "", incoming.id_for(needed.interaction)
     if needed.ring:
-        await placed_by_us(needed.ring, call_id, line, tasks)
+        # Its agent may have the secret of either number. The ticket alone says whose call it is.
+        await placed_by_us(needed.ring, needed.interaction, every[0], tasks)
         return Alerted()
+    phone, call_id = needed.phone or "", incoming.id_for(needed.interaction, line.via)
     if line.shared:
         tasks.add_task(phone_line.alert_whoever, call_id, phone, line)
         return Alerted()
@@ -84,12 +91,12 @@ async def told_nothing_is_kept(
 
 
 async def placed_by_us(
-    ticket: str, call_id: UUID, line: phone_line.Settings, tasks: BackgroundTasks
+    ticket: str, interaction: str, line: phone_line.Settings, tasks: BackgroundTasks
 ) -> None:
-    from .ring_out import ring_of, rings
+    from .ring_out import ring_behind
 
-    ring_id = ring_of(ticket, line)
-    if ring := await rings.find(ring_id) if ring_id else None:
+    if ring := await ring_behind(ticket, line):
+        call_id = incoming.id_for(interaction, incoming.Via.RING_OUT)
         ending = ring.person.phone_ending or ""
         tasks.add_task(phone_line.alert, call_id, ring.user, ring.person, ending)
 
