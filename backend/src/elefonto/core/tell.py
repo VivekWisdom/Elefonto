@@ -295,7 +295,7 @@ def understand(
         return Understood(Outcome.ONE_THING)
     if row.get("task") == MONEY:
         return Understood(Outcome.NOT_HERE)
-    draft = reminders.read_form(form, offered(people), now)
+    draft = reminders.read_form(form, offered(people), now, (said, heard))
     meant = _who(row, draft.person_id, said, heard, people)
 
     if isinstance(row.get("task"), str) and (page := BY_HAND.get(row["task"])):

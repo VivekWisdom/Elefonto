@@ -98,7 +98,11 @@ test("a sentence may have a pause in it, and ends after a longer one or in good 
   assert.equal(goOn([...said, ...Array(14).fill(0.002)], SENTENCE), "send");
   assert.equal(goOn(Array(79).fill(0.002), SENTENCE), "on");
   assert.equal(goOn(Array(80).fill(0.002), SENTENCE), "drop");
-  assert.equal(goOn([0.002, ...Array(269).fill(0.05)], SENTENCE), "send");
+  assert.equal(goOn([0.002, ...Array(149).fill(0.05)], SENTENCE), "send");
+  // "Umm…", and then they think about it.
+  const umm = [...Array(5).fill(0.002), ...Array(4).fill(0.05)];
+  assert.equal(goOn([...umm, ...Array(20).fill(0.002)], SENTENCE), "on");
+  assert.equal(goOn([...umm, ...Array(22).fill(0.002)], SENTENCE), "send");
   assert.ok(SENTENCE.longest * 100 < 30_000); // what the server takes
 });
 
@@ -179,6 +183,35 @@ test("a call is only asked about, and without a yes nobody is called", async () 
   await wait(400);
   await page.settle();
   assert.deepEqual([page.went, sent.length, sound.open], [[], 1, 0]);
+});
+
+test("a yes answers him too when he names today's suggestion, or the one person it may be", async () => {
+  const one = card({ outcome: "who", task: "call", person: undefined, could_be: [{ ...nani, cannot_ring: undefined }] });
+  for (const what of [card({ task: "suggest" }), one]) {
+    says = [what];
+    yes = { answer: "yes", checked: true };
+    const page = await staying();
+    await until(page, () => hears(page), "he doesn't listen");
+    speak();
+    await until(page, () => page.text().includes(en.tell.listening), "he doesn't wait for a yes");
+    assert.equal(sound.open, 1, "he listens twice");
+    speak();
+    await until(page, () => page.went.length > 0, "the yes was lost");
+    assert.equal(page.went.length, 1);
+    page.leave();
+  }
+});
+
+test("an answer that wasn't a clear yes doesn't make him ask who", async () => {
+  says = [call, card({ outcome: "who", task: "call", person: undefined, could_be: [] })];
+  yes = { answer: "unclear", checked: true };
+  const page = await staying();
+  await until(page, () => hears(page), "he doesn't listen");
+  speak();
+  await until(page, () => page.text().includes(en.tell.listening), "he doesn't wait for a yes");
+  speak();
+  await until(page, () => page.text().includes(en.tell.noYes), "he says nothing about it");
+  assert.ok(page.text().includes(en.tell.call("Nani")), "he forgot whom he asked about");
 });
 
 test("instead of a yes they may say the next thing", async () => {

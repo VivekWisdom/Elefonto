@@ -376,7 +376,7 @@ def answering(monkeypatch, *answers):
     monkeypatch.setattr(
         httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handle), **kw)
     )
-    monkeypatch.setattr(dictate, "RETRY_AFTER", 0)
+    monkeypatch.setattr(dictate, "RETRY_AFTER", (0,))
     return got
 
 

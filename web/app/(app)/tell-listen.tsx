@@ -100,7 +100,7 @@ export function Listen({ onSaid, waits, overHim = false, otherwise, example }: P
           {state === "on" ? t.hears : state === "checking" ? words.oneMoment : ""}
         </p>
         {state === "on" && example && (
-          <p className="min-w-0 flex-1 truncate text-lg text-muted">“{example}”</p>
+          <p className="min-w-0 flex-1 truncate text-lg text-muted">{example}</p>
         )}
       </div>
       {state === "off" && (

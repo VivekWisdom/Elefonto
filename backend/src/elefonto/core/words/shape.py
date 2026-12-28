@@ -116,8 +116,9 @@ class Answers:
     parts: Mapping[int, str]  # of the day, by the hour they begin at. Earlier is the last one
     hour: str  # "6 PM"
     minutes: str  # "6:30 PM"
-    yes: str  # each of these is a clear yes by itself. "Okay" isn't
-    beside_yes: str  # may stand beside one: "yes, call her now"
+    yes: str  # each of these is a clear yes by itself
+    beside_yes: str  # may stand beside one: "yes, call her now". Alone it says nothing
+    do_it: str  # a yes in other words, such as "okay" or "go ahead", with a comma between them
     one_o_clock: str = ""  # only if it isn't `hour`: "1 గంటకు" is one, "2 గంటలకు" are two
 
 

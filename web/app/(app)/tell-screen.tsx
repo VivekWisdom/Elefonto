@@ -9,7 +9,7 @@ import { Loading } from "@/components/loading";
 import { type Recap, RecapBody } from "@/components/recap-body";
 import { Record } from "@/components/record";
 import { useMe, useWords } from "@/components/screens";
-import { ApiError, api, useLoad } from "@/lib/api";
+import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import { type Done, doIt, isHisOwn, keepLate, takeBack, tellThePage, whatToDo } from "@/lib/at-once";
 import { dayHeading, EMPTY } from "@/lib/calendar";
 import { goesOnAfter, isForm } from "@/lib/elephant-open";
@@ -21,6 +21,7 @@ import { lastTalked, type Person, relationName } from "@/lib/people";
 import { closed, pressed, shows } from "@/lib/tally";
 import {
   apart,
+  askedAbout,
   asSomeone,
   type Before,
   type Card,
@@ -29,15 +30,16 @@ import {
   hisAnswer,
   lineFor,
   mayListen,
+  oneToCall,
   pathOf,
   SAVED_AT,
   saveAt,
   type Someone,
 } from "@/lib/tell";
-import { dayAndMonth, ownZone } from "@/lib/times";
+import { clockText, dayAndMonth, ownZone } from "@/lib/times";
 import { back, danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
-import { ReminderForm } from "./calendar/reminder-form";
+import { ReminderForm, saveReminder } from "./calendar/reminder-form";
 import { Chat, type Exchange, withOne } from "./tell-chat";
 import { DoneScreen, inOurWords, Late, Say } from "./tell-done";
 import { Listen, Then } from "./tell-listen";
@@ -123,18 +125,20 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
     if (!speaks || !card) return;
     let here = true;
     async function answer(card: Card) {
-      if (saidWrong.current && mayListen(card)) return;
+      const today = seen && asSomeone(seen.person);
+      const asked = askedAbout(card, today);
+      if (saidWrong.current && asked) return;
       const line = failed
         ? ({ line: "didnt_save" } as const)
         : stays && isOpened(card)
           ? ({ line: "on_screen" } as const)
-          : lineFor(card, seen && asSomeone(seen.person));
+          : lineFor(card, today);
       const heard = line !== null && (await say(line));
       // Without the question, a yes would answer nothing.
-      if (!here || !heard || failed || !mayListen(card) || !card.person) return;
+      if (!here || !heard || failed || !asked) return;
       // It fails only before anything was heard, as when the microphone is refused.
       const found = await hearYes(
-        card.person.id,
+        asked.id,
         (step) => here && !saidWrong.current && setAside(step),
         () => saidWrong.current,
       ).catch(() => null);
@@ -145,7 +149,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
       if (found.answer === "danger") return setCard({ outcome: "danger", checked: true });
       if (found.checked && found.answer === "yes") {
         pressed();
-        return router.push(callPath(card.person));
+        return router.push(callPath(asked));
       }
       // "No, call Ravi": he stays open, so it may be the next thing they want.
       if (stays && found.clip && !saidWrong.current) {
@@ -153,7 +157,9 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
         const next = await ask(found.clip).catch(() => null);
         if (!here) return next ? lateHelp(next.outcome === "danger", next.checked) : undefined;
         setAside(null);
-        if (next && next.outcome !== "missed") return take.current?.(next);
+        // A call without a name was an answer to him, not a new wish.
+        const isAnswer = next?.outcome === "who" && next.task === "call" && !next.could_be?.length;
+        if (next && next.outcome !== "missed" && !isAnswer) return take.current?.(next);
       }
       if (!saidWrong.current) setAside("noYes");
       // Then 112 is shown, and said. A new card, so nothing listens again.
@@ -175,6 +181,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   }
 
   function show(found: Card) {
+    if (stays && speaks) found = oneToCall(found);
     remember(found, hisAnswer(found, seen && asSomeone(seen.person), words));
     setTurn((now) => now + 1);
     setAside(null);
@@ -293,7 +300,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   function before(): Before {
     if (!talks) return {};
     if (done?.undo) return { follows: "done", reminder_id: done.id };
-    return isForm(card) ? { follows: "form" } : {};
+    return isForm(card) ? { follows: "form", time: card?.draft?.time ?? undefined } : {};
   }
 
   /** What `Listen` has heard. */
@@ -353,13 +360,17 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   );
   // "Call Mammi now?" listens for its own answer first. A refused sentence, as at the daily limit, is
   // told by `Listen` too, beside 112.
-  const goesOn = stays && (calm || unsure) && (!card || goesOnAfter(card, talks) || (mayListen(card) && aside === "noYes"));
+  const asksToCall = speaks && card && mayListen(card, seen && asSomeone(seen.person));
+  const goesOn =
+    stays &&
+    (calm || unsure) &&
+    (!card || (asksToCall ? aside === "noYes" : goesOnAfter(card, talks)));
   const listen =
     goesOn &&
     (next && !isForm(card) ? (
       <Then key={turn} onNow={goOnToNext} />
     ) : (
-      <Listen key={turn} onSaid={heard} waits={missed > 1} overHim={talks} otherwise={record} example={card ? undefined : t.sayCall} />
+      <Listen key={turn} onSaid={heard} waits={missed > 1} overHim={talks} otherwise={record} example={card ? undefined : t.example(t.sayCall)} />
     ));
   return (
     <div className="told flex flex-1 flex-col gap-6">
@@ -431,8 +442,9 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
   );
 }
 
-function ask(clip: Blob, { follows, reminder_id }: Before = {}) {
-  const more = `${follows ? `&follows=${follows}` : ""}${reminder_id ? `&reminder_id=${reminder_id}` : ""}`;
+function ask(clip: Blob, { follows, reminder_id, time }: Before = {}) {
+  const shown = time ? `&shown_at=${encodeURIComponent(time)}` : "";
+  const more = `${follows ? `&follows=${follows}` : ""}${reminder_id ? `&reminder_id=${reminder_id}` : ""}${shown}`;
   return api<Card>(`/api/tell?timezone=${encodeURIComponent(ownZone())}${more}`, { method: "POST", body: clip });
 }
 
@@ -548,12 +560,22 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
     );
   }
 
+  // There from the start, or a screen reader wouldn't say what appears in it.
+  const heard = speaks && (
+    <p role="status" className={`${aside === t.listening ? "listens" : ""} min-h-7 text-xl`}>
+      {aside}
+    </p>
+  );
+
   const suggested = () =>
     suggestion && today
       ? page(
           <Heading>{words.today.call(today.name)}</Heading>,
           <CallThem person={today} />,
-          <p className="text-2xl">{suggestion.why}</p>,
+          <>
+            <p className="text-2xl">{suggestion.why}</p>
+            {heard}
+          </>,
         )
       : page(<Heading>{words.today.caughtUp}</Heading>, null);
 
@@ -635,12 +657,7 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
           <CallThem person={person} />,
           <>
             {person.beside && <p className={hint}>{person.beside}</p>}
-            {/* There from the start, or a screen reader wouldn't say what appears in it. */}
-            {speaks && (
-              <p role="status" className={`${aside === t.listening ? "listens" : ""} min-h-7 text-xl`}>
-                {aside}
-              </p>
-            )}
+            {heard}
           </>,
         )
       );
@@ -1006,6 +1023,90 @@ type RemindProps = {
 function Remind({ card, onCancel, onSaved, children }: RemindProps) {
   const words = useWords();
   const router = useRouter();
+  const [short, setShort] = useState(Boolean(onSaved));
+
+  function done(day?: string) {
+    pressed();
+    tellThePage();
+    router.push(day ? `/calendar?day=${day}` : "/calendar");
+    onSaved?.(day ? `${words.tell.done} · ${dayHeading(day, words)}` : words.tell.undone);
+  }
+  if (short) {
+    return (
+      <>
+        {children}
+        <ReminderLine card={card} onDone={done} onChange={() => setShort(false)} />
+      </>
+    );
+  }
+  return (
+    <WholeForm card={card} onCancel={onCancel} onDone={done}>
+      {children}
+    </WholeForm>
+  );
+}
+
+type LineProps = { card: Card; onDone: (day: string) => void; onChange: () => void };
+
+/** In his low box: "Ravi · Sunday · 7 PM", so that all of it can be seen while they talk. */
+function ReminderLine({ card, onDone, onChange }: LineProps) {
+  const words = useWords();
+  const t = words.calendar;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const draft = { ...EMPTY, ...card.draft };
+  const { person_id: who, date, time, repeat, note } = draft;
+  const often = repeat && (repeat === "daily" ? words.times.everyDay : t.weekly);
+  const parts = [
+    card.person?.name,
+    date && dayHeading(date, words),
+    time && clockText(time, words),
+    often,
+  ].filter(Boolean);
+
+  async function save() {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await saveReminder(draft);
+      onDone(date!);
+    } catch (reason) {
+      setFailed(limitReached(reason, words) ?? words.didntSave);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Heading>{parts.join(" · ") || t.remind}</Heading>
+      {note && <p className="line-clamp-2 text-lg wrap-anywhere">{note}</p>}
+      {who === null && (
+        <p className="text-lg">{card.word ? words.tell.unknown(card.word) : t.chooseWho}</p>
+      )}
+      {!date && <p className="text-lg">{t.chooseDay}</p>}
+      {failed && (
+        <p role="alert" className="text-lg text-danger">
+          {failed}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        {who !== null && date && (
+          <button type="button" disabled={busy} onClick={save} className={primary}>
+            {words.save}
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={onChange} className={secondary}>
+          {t.change}
+        </button>
+      </div>
+    </>
+  );
+}
+
+type WholeProps = Pick<RemindProps, "card" | "onCancel" | "children"> & { onDone: (day?: string) => void };
+
+function WholeForm({ card, onCancel, onDone, children }: WholeProps) {
+  const words = useWords();
   const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
   if (!people) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   return (
@@ -1020,12 +1121,7 @@ function Remind({ card, onCancel, onSaved, children }: RemindProps) {
       <ReminderForm
         draft={{ ...EMPTY, ...card.draft, said: card.said }}
         people={people.filter((person) => !person.stopped)}
-        onDone={(day) => {
-          pressed();
-          tellThePage();
-          router.push(day ? `/calendar?day=${day}` : "/calendar");
-          onSaved?.(day ? `${words.tell.done} · ${dayHeading(day, words)}` : words.tell.undone);
-        }}
+        onDone={onDone}
         onCancel={onCancel}
       />
     </>

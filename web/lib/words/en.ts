@@ -1319,6 +1319,8 @@ export const en = {
     title: "What shall I do?",
     you: "You can say",
     sayCall: "Call Mammi",
+    /** Beside "I'm listening", on one line. Without a word before it, it looked like what he heard. */
+    example: (say: string) => `Try: “${say}”`,
     sayRemind: "Remind me to call Nani on Sunday evening",
     sayLast: "What did Papa say last time?",
     saySuggest: "Who should I call today?",

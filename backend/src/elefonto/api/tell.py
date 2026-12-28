@@ -163,6 +163,7 @@ async def about_a_reminder(
     now: datetime,
     follows: talk.Follows | None,
     last_id: int | None,
+    form_time: time | None = None,
 ) -> Card:
     """Another day or time, or away with it. Which one it is has to be clear, or they see them all."""
     found, may = answer.found, answer.checked and speaks()
@@ -175,6 +176,9 @@ async def about_a_reminder(
         card = card_for(found, answer.said, checked=answer.checked)
         card.draft.person_id = found.person and found.person.id
         card.draft.date = talk.said_day(found, answer.form, answer.texts)
+        if found.draft.at_time:
+            at_time = talk.new_time(found, answer.form, answer.texts, form_time)
+            card.draft.time = f"{at_time:%H:%M}"
         return card
     people = {person.id: person for person in everyone if not person.stopped_at}
     coming = [
@@ -233,8 +237,10 @@ async def tell_the_elephant(
     after: BackgroundTasks,
     follows: talk.Follows | None = None,
     reminder_id: int | None = None,
+    shown_at: time | None = None,
 ) -> Card | Response:
-    """In a conversation, `follows` is what was on the screen, and `reminder_id` what he saved last."""
+    """In a conversation, `follows` is what was on the screen, `shown_at` the time in that form, and
+    `reminder_id` what he saved last."""
     from .app import allow, bad_recording, spoken
 
     if not is_on():
@@ -258,7 +264,7 @@ async def tell_the_elephant(
 
     async def shown(one: listener.Answer) -> Card:
         if one.found.outcome is Outcome.CARD and one.found.task in (Task.MOVE, Task.DROP):
-            return await about_a_reminder(one, everyone, user, now, follows, reminder_id)
+            return await about_a_reminder(one, everyone, user, now, follows, reminder_id, shown_at)
         return card_for(one.found, one.said, checked=one.checked, at_once=one.at_once)
 
     card = Cards(**dict(await shown(answer)))

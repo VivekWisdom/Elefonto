@@ -259,12 +259,12 @@ test("a yes opens the page that the press opens, and danger comes first", () => 
     return after.indexOf(text);
   };
   const yes = at('if (found.checked && found.answer === "yes") {');
-  assert.match(after, /"yes"\) \{\s*pressed\(\);\s*return router\.push\(callPath\(card\.person\)\);\s*\}/);
+  assert.match(after, /"yes"\) \{\s*pressed\(\);\s*return router\.push\(callPath\(asked\)\);\s*\}/);
   assert.ok(at('answer === "danger") return setCard({ outcome: "danger", checked: true })') < yes);
   assert.ok(at(".catch(() => null)") < yes);
   assert.equal([...after.matchAll(/router\.push/g)].length, 1);
   // He listens only if his question was heard to its end.
-  assert.match(screen, /if \(!here \|\| !heard \|\| failed \|\| !mayListen\(card\)/);
+  assert.match(screen, /if \(!here \|\| !heard \|\| failed \|\| !asked\)/);
 });
 
 test("silence never leaves the browser, and words are sent after a pause", () => {
@@ -276,6 +276,8 @@ test("silence never leaves the browser, and words are sent after a pause", () =>
   assert.equal(goOn([0, 0, ...quiet(48)]), "drop");
   assert.equal(goOn([...quiet(5), ...words(4), ...quiet(5)]), "on");
   assert.equal(goOn([...quiet(5), ...words(4), ...quiet(9)]), "send");
+  // A television goes on talking in the next room.
+  assert.equal(goOn([...quiet(5), ...words(4), ...Array(9).fill(0.01)]), "send");
   assert.equal(goOn([...words(3), ...quiet(9)]), "on"); // the server wants a full second
   assert.equal(goOn([...quiet(5), ...words(45)]), "send");
   // A browser that no longer says how loud it is could send a silence.

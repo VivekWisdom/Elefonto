@@ -86,7 +86,12 @@ export type Card = {
 };
 
 /** What stood on the screen when they spoke: something he had just done, or a form that isn't saved. */
-export type Before = { follows?: "done" | "form"; reminder_id?: number };
+export type Before = {
+  follows?: "done" | "form";
+  reminder_id?: number;
+  /** In that form. After six in the evening, "make it seven" is in the evening too. */
+  time?: string;
+};
 
 export function pathOf(page: PageName, person?: Someone) {
   return page === "person" && person ? `/people/${person.id}` : PAGES[page];
@@ -185,10 +190,18 @@ export function lineFor(card: Card, today: Someone | null): Spoken | null {
   }
 }
 
-/** Whether a spoken yes may answer: only for a call to someone who is certain. */
-export function mayListen(card: Card) {
-  const { outcome, task, person, checked } = card;
-  return outcome === "card" && task === "call" && checked && !!person && !person.cannot_ring;
+/** Whom a spoken yes may be about: only a call, to whom his question names. `today` is the suggestion. */
+export function askedAbout({ outcome, task, person, checked }: Card, today: Someone | null = null) {
+  const one = task === "call" ? person : task === "suggest" ? today : null;
+  return outcome === "card" && checked && one && !one.cannot_ring ? one : null;
+}
+export const mayListen = (card: Card, today: Someone | null = null) => askedAbout(card, today) !== null;
+
+/** "Call Nani?" to someone who isn't certain is the same question, so a yes answers it too. */
+export function oneToCall(card: Card): Card {
+  const [one, ...more] = card.could_be ?? [];
+  const asks = card.outcome === "who" && card.task === "call" && one && more.length === 0;
+  return asks && !one.cannot_ring ? chosen(card, one) : card;
 }
 
 /** What he answered, in one line, as the heading of his card says it. null where 112 comes first. */

@@ -170,7 +170,7 @@ async def check(sarvam, language: str, said: str, expected: tuple, has_note: boo
     written = await dictate.write_down(
         clip.path.read_bytes(), names, reminders.form_rules(PEOPLE, NOW)
     )
-    draft = reminders.read_form(written.form, PEOPLE, NOW)
+    draft = reminders.read_form(written.form, PEOPLE, NOW, (written.text, written.heard))
     day = draft.on_date and draft.on_date.isoformat()
     at = draft.at_time and f"{draft.at_time:%H:%M}"
     found = (draft.person_id, day, at, draft.repeat)

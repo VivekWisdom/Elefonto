@@ -541,7 +541,8 @@ def test_the_bench_shows_every_step(home):
     assert found["card"]["person"]["name"] == "Nani"
 
 
-def test_the_bench_says_which_pattern_fits_or_why_none_does(home):
+def test_the_bench_says_which_pattern_fits_or_why_none_does(home, monkeypatch):
+    monkeypatch.setattr(at_once, "FIRST_HOUR", 0)  # from midnight to 3 he always asks first
     day = (datetime.now(NOW.tzinfo) + timedelta(days=1)).date().isoformat()
     filled = {"task": "remind", "person": 2, "name": "Nani", "date": day, "time": "18:00"}
     said = "Remind me to call Nani tomorrow at 6 in the evening"

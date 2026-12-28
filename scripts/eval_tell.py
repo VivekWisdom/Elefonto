@@ -129,7 +129,9 @@ def judge(case: Case, answer: listener.Answer) -> str:
     if answer.at_once and not (case.alone and found == wants):
         return BY_HIMSELF
     if case.half == "alone":
-        return "right"  # he asks, and then it is up to the user
+        # He asks, and then it is up to the user. But a wrong day is easily overlooked.
+        wrong_day = {found.get("date"), wants.get("date")} > {None, wants.get("date")}
+        return "wrong" if wants.get("date") and wrong_day else "right"
     if "person" in case.slips:
         # Nobody is certain. Asking, "isn't in your circles" and "one at a time" are all fine.
         if found["outcome"] == Outcome.ONE_THING:

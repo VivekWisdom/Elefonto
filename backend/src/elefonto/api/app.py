@@ -1339,7 +1339,7 @@ async def hear_reminder(user: MyUser, clip: Spoken, timezone: TimeZone) -> Heard
     now = datetime.now(ZoneInfo(timezone))
     names = [person.name for person in people]
     found = await written_down(user, clip, names, reminders.form_rules(people, now))
-    draft = reminders.read_form(found.form, people, now)
+    draft = reminders.read_form(found.form, people, now, (found.text, found.heard))
     return HeardReminder(
         said=found.text,
         person_id=draft.person_id,

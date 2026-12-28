@@ -342,6 +342,14 @@ def test_a_time_alone_fills_in_the_open_form(talking):
     assert card["draft"]["date"] == day.isoformat() and "time" not in card["draft"]
 
 
+def test_seven_after_six_in_the_evening_is_in_the_evening_too(talking):
+    after_six = "&follows=form&shown_at=18:00"
+    card = say(talking, "Make it seven", after_six, task="move", time="07:00")
+    assert card["draft"]["time"] == "19:00"
+    card = say(talking, "Seven in the morning", after_six, time="07:00", part_of_day="morning")
+    assert card["draft"]["time"] == "07:00"
+
+
 def test_both_cards_come_back_and_nothing_is_saved(talking):
     second = {"task": "open", "page": "calendar"}
     words = {"first_words": "Call Nani", "second_words": "open the calendar"}

@@ -116,6 +116,7 @@ WORDS = CallWords(
         hour="{clock} {part}",
         minutes="{clock} {part}",
         yes="yes yeah yep yup sure definitely",
-        beside_yes="please call phone ring now them her him to okay ok do it go ahead",
+        beside_yes="please call phone ring now them her him to okay ok do it go ahead of course absolutely just let's lets",
+        do_it="okay, ok, go ahead, of course, do it, absolutely, call her, call him, call them, call now, ring her, ring him",
     ),
 )

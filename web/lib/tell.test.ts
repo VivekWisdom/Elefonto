@@ -54,7 +54,10 @@ test("only a press saves, and only by the ordinary routes", () => {
   assert.equal([...screen.matchAll(/\bremove\(\)|\{remove\}/g)].length, 2); // itself, and that press
   const saves = [...screen.matchAll(/(\S+ \S+ \S+ \S+) save\(task, \w+\)/g)].map(([found]) => found);
   assert.equal(saves.length, 3); // `Note`, "Not today" beside a name, and "Yes, we talked"
-  assert.equal([...screen.matchAll(/\bsave\(/g)].length, 4); // and `save` itself
+  // `save` itself, and the one of the reminder in one line, which only its own button calls.
+  assert.equal([...screen.matchAll(/\bsave\(/g)].length, 5);
+  assert.equal([...screen.matchAll(/onClick=\{save\}/g)].length, 1);
+  assert.equal([...screen.matchAll(/saveReminder\(/g)].length, 1);
   assert.match(screen, /onClick=\{\(\) => save\(task, person\)\}/);
   assert.match(screen, /onClick=\{\(\) => \(task === "talked" \? save\(task, one\) : pick\(one\)\)\}/);
   assert.match(screen, /onClick=\{\(\) => onPick\(one\)\}/);

@@ -13,6 +13,20 @@ import { chip, field, hint, label, primary, quiet, title } from "@/lib/ui";
 const LAST_DAY = 366; // as in core/reminders.py
 const OFTEN: (Repeat | null)[] = [null, "daily", "weekly"];
 
+/** A new one, or the one it was made from. */
+export const saveReminder = ({ id, person_id, date, time, repeat, note }: Draft) =>
+  api<void>(id === undefined ? "/api/reminders" : `/api/reminders/${id}`, {
+    method: id === undefined ? "POST" : "PUT",
+    json: {
+      person_id,
+      date,
+      time: time || null,
+      timezone: ownZone(),
+      note: note?.trim() || null,
+      repeat,
+    },
+  });
+
 type Props = {
   draft: Draft;
   people: Person[];
@@ -58,15 +72,7 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
     // What is missing may be out of sight, and then Save would seem to do nothing.
     if (who === null) return whoField.current?.focus();
     if (!day) return dayField.current?.focus();
-    const json = {
-      person_id: who,
-      date: day,
-      time: time || null,
-      timezone: ownZone(),
-      note: note.trim() || null,
-      repeat,
-    };
-    void send(() => api(saved ?? "/api/reminders", { method: saved ? "PUT" : "POST", json }), day);
+    void send(() => saveReminder({ id: draft.id, person_id: who, date: day, time, repeat, note }), day);
   }
 
   const missing = draft.said !== undefined || tried;
