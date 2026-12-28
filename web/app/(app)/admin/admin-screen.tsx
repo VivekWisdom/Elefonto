@@ -1,6 +1,7 @@
 "use client";
 
 import { notFound } from "next/navigation";
+import { useState } from "react";
 import { Back } from "@/components/back";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
@@ -9,8 +10,11 @@ import { useLoad } from "@/lib/api";
 import { hint, title } from "@/lib/ui";
 import { Accounts } from "./accounts";
 import { Changes } from "./changes";
+import { AllCosts } from "./costs";
 import { Counts } from "./counts";
 import { type Feature, Features } from "./features";
+import { HowItIs } from "./health";
+import { Numbers } from "./numbers";
 import { type Line, PhoneNumbers } from "./phone-numbers";
 import { t } from "./texts";
 import { Wrote } from "./wrote";
@@ -40,6 +44,7 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
         <p className={hint}>{t.about}</p>
         {!data.ready && <p className="border-l-4 border-danger pl-4 text-lg">{t.notReady}</p>}
       </header>
+      <Numbers of={data} />
       <PhoneNumbers
         lines={data.lines}
         canLink={data.ready}
@@ -47,13 +52,19 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
         onChange={reload}
       />
       <div>
+        <Opens title={t.costs}>
+          <AllCosts />
+        </Opens>
         <Features all={data.features} canSwitch={data.ready} onChange={reload} />
         <Accounts canSearch={data.ready} onChange={reload} />
         <Fold title={t.going} open={counts}>
           <Counts />
         </Fold>
+        <Opens title={t.health}>
+          <HowItIs />
+        </Opens>
         <Fold title={t.wrote}>
-          <Wrote />
+          <Wrote onChange={reload} />
         </Fold>
         {/* `data` is new after each change on this page, and then so is the log. */}
         <Fold title={t.changes}>
@@ -61,5 +72,15 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
         </Fold>
       </div>
     </div>
+  );
+}
+
+/** Read only once somebody opens it, because the database adds it up for that. */
+function Opens({ title: name, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Fold title={name} onOpen={() => setOpen(true)}>
+      {open && children}
+    </Fold>
   );
 }

@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
 from functools import partial
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from urllib.parse import urlencode
 from uuid import UUID
 from zoneinfo import ZoneInfo, available_timezones
@@ -35,7 +35,7 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 from starlette.background import BackgroundTask
 
-from .. import faults, notify, phone_line, push, sign_in, store, switches
+from .. import faults, notify, phone_line, push, sign_in, store, switches, usage
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
@@ -60,6 +60,7 @@ from ..core.flow import Outcome, State
 from ..core.language import OFFERED, Language, in_language, is_made_up
 from ..core.lines import clean_name
 from ..core.openings import Style, Voice
+from ..core.prices import Feature as For
 from ..core.rules import Person, Refusal, why_not_call
 from ..core.setup import SetupStep
 from ..core.words.samples import SAMPLES
@@ -77,6 +78,7 @@ from ..sarvam import letter as reader
 from ..sarvam import month as chooser
 from ..stores import accounts as linked
 from ..stores import admin as changes_made
+from ..stores import costs as costs_kept
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
@@ -91,9 +93,12 @@ from . import (
     answers,
     asks,
     circles,
+    costs,
     direct,
+    health,
     messages,
     my_hours,
+    overview,
     own_phone,
     phone,
     ring_out,
@@ -111,6 +116,7 @@ from . import words as written
 logger = logging.getLogger("elefonto.api")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(usage.Metered)
 app.include_router(phone.router)
 app.include_router(helping.router)
 app.include_router(trust.router)
@@ -128,6 +134,10 @@ app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
+app.include_router(costs.router)
+app.include_router(overview.router)
+app.include_router(health.router)
+# After all others under /api/admin, because it answers for the rest of it.
 app.include_router(admin.router)
 
 
@@ -552,6 +562,7 @@ async def my_user(key: Key) -> store.User:
         return await store.new_user(OWNER)
     if user is None:
         raise HTTPException(401, "This space has expired")
+    usage.is_here(user)
     return user
 
 
@@ -585,6 +596,8 @@ async def in_their_language(
             x for x in translation.said_in(row, language, spoken) if x not in words
         )
     if ask and (lines or said) and await may_translate(user):
+        usage.count_for(user)  # some who ask have only the key of the call
+        usage.doing(For.TRANSLATION)
         found = await translate.into(voice.client(), language, person, lines, said)
         for row, words in zip(rows, known, strict=True):
             mine = translation.lines_in(row, language) + translation.said_in(row, language, spoken)
@@ -1283,9 +1296,15 @@ Spoken = Annotated[bytes, Depends(spoken)]
 
 
 async def written_down(
-    user: store.User, clip: bytes, names: list[str], rules: str | None = None
+    user: store.User,
+    clip: bytes,
+    names: list[str],
+    rules: str | None = None,
+    *,
+    doing: For = For.DICTATION,
 ) -> dictate.Written:
     await allow(limits.Kind.DICTATE, user)
+    usage.doing(doing)
     found = await dictate.write_down(clip, names, rules)
     if not found.text:
         raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
@@ -1370,6 +1389,7 @@ async def draft_for_ai(user: MyUser, person: MyPerson, moment_id: int) -> Letter
     if not (one := kept.get(moment_id)):
         raise HTTPException(404, "Nothing kept under that number")
     await allow(limits.Kind.NOTE, user)
+    usage.doing(For.LETTER)
     return LetterText(text=await reader.short_note(voice.client(), one.text))
 
 
@@ -1380,6 +1400,7 @@ async def read_letter(request: Request, user: MyUser, _person: MyPerson) -> Lett
     if not photo.startswith(letter.JPEG):
         raise letter.Refused(letter.Problem.PHOTO)
     await allow(limits.Kind.LETTER, user)
+    usage.doing(For.LETTER)
     return LetterText(text=await reader.read(voice.client(), photo))
 
 
@@ -1394,6 +1415,7 @@ async def choice_for(
         await allow(limits.Kind.MONTH, user)
     except HTTPException:
         return month.newest(lines), False
+    usage.doing(For.MONTH)
     choice = await chooser.choose(voice.client(), lines, language)
     if choice is None:
         return month.newest(lines), False
@@ -1516,6 +1538,7 @@ class FinishedCall(BaseModel):
     interaction_id: Annotated[str, Field(min_length=1)]
     user_phone_number: str = ""
     start_datetime: datetime | None = None
+    duration: Any = None  # in seconds. Only for the costs, so nothing in it may refuse a call
     interaction_transcript: list[Said] | None = None
     final_agent_variables: dict | None = None  # among them what we told the agent at the start
 
@@ -1622,20 +1645,21 @@ async def call_is_over(
         return await ring_out.they_spoke(ring, sent.interaction_id, turns_of(sent), tasks)
     at = sent.start_datetime
     at = at.replace(tzinfo=UTC) if at and not at.tzinfo else at
+    if not line.shared and switches.known():
+        usage.belongs_to(switches.account_of(line.via, line.on_server))
     try:
         rest = await what_is_left(sent, at, now, line)
     except phone_line.WhoseLine:
         # Nothing is saved, so that Sarvam can send it again. It is only counted.
         lost = BackgroundTask(faults.note, faults.Fault.SAVE)
         return JSONResponse({"detail": "The database didn't answer"}, 503, background=lost)
+    call_id = incoming.id_for(sent.interaction_id, line.via)
+    beside = [partial(phone_line.count_length, call_id, sent.duration)]
     if line.alerts:
-        ended = partial(phone_line.hung_up, sent.user_phone_number, at, line, tell=rest is None)
-        if rest:
-            tasks.add_task(phone_line.at_once, ended, rest)
-        else:
-            tasks.add_task(ended)
-    elif rest:
-        tasks.add_task(rest)
+        beside.append(
+            partial(phone_line.hung_up, sent.user_phone_number, at, line, tell=rest is None)
+        )
+    tasks.add_task(phone_line.at_once, rest, *beside)
 
 
 def turns_of(sent: FinishedCall) -> list[tuple[bool, str]]:
@@ -1665,6 +1689,7 @@ async def what_is_left(
     if line.closes and told.get("mode") == incoming.Mode.CLOSED:
         return None  # they heard that no message is taken
     user, person = await at_home(call.phone, line, waiting=False)
+    usage.count_for(user)
     began = at or now - timedelta(seconds=notify.CALL_SECONDS)  # at the earliest
     others = await phone_line.meant_for_others(user, line, began, told)
     if others is not None:
@@ -1813,6 +1838,7 @@ async def hear_name(user: MyUser) -> Response:
     await allow(limits.Kind.LISTEN, user)
     person = await store.practice_person(user)
     name = in_language(user.name, person.language)
+    usage.doing(For.VOICE)
     clip = await voice.opening_clip(
         voice.client(), name, person.name, (), Style.WARM, person.language
     )
@@ -1899,6 +1925,7 @@ async def save_voice(
     if script is None:
         raise not_heard  # they took too long, and the screen gets new words
     await allow(limits.Kind.LISTEN, user)
+    usage.doing(For.VOICE)
     sarvam = voice.client()
     if not await voice.heard_consent(sarvam, clip, script):
         raise not_heard
@@ -1933,6 +1960,7 @@ async def hear_opening(user: MyUser, style: Style, person_id: int) -> Response:
         raise HTTPException(404, "Not recorded yet")
     person = await my_person(person_id, user)
     await allow(limits.Kind.LISTEN, user)
+    usage.doing(For.VOICE)
     name = in_language(user.name, person.language)
     clip = await voice.cloned_opening(voice.client(), name, person.name, saved, person.language)
     return sound(clip)
@@ -2152,6 +2180,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         store.forget_old_invites,
         store.forget_old_others,
         store.forget_old_networks,
+        lines.forget_counted,
         alerts.forget_old,
         live.forget_old,
         own_phones.forget_old_codes,
@@ -2160,8 +2189,10 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         circles.tidy_up,
         stops.forget_old_faults,
         changes_made.forget_old_changes,
+        costs_kept.forget_old,
     ):
         await by_itself(step)
     if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
+    await by_itself(lambda: costs_kept.ran(costs_kept.CLEAN_UP))
     return {"deleted": deleted}

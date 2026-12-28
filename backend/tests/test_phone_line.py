@@ -68,6 +68,7 @@ def finished(phone=NUMBER, interaction="call-1", said="कल फ़ोन क�
         "interaction_id": interaction,
         "user_phone_number": phone,
         "start_datetime": "2026-12-26T07:16:25Z",
+        "duration": 51.58,
         "interaction_transcript": turns,
         "something_new": 1,
     }

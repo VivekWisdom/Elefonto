@@ -240,6 +240,7 @@ def test_one_page_asks_for_the_translations_once(home, monkeypatch):
 
 def test_the_page_stores_nothing(home):
     everything(home)
+    read(home)  # the first request of the day writes down the day
     home.db.log.clear()
     read(home)
     assert {method for method, _ in home.db.log} == {"GET"}

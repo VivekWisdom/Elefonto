@@ -48,11 +48,19 @@ def on_the_line(caller: store.User, theirs: Person, known_as: Person) -> Person:
 class MessageCall(Call):
     ended_well = notify.Kind.RANG
 
-    def __init__(self, ctx: JobContext, record: store.Call, person: Person) -> None:
+    def __init__(
+        self, ctx: JobContext, record: store.Call, person: Person, caller: store.User
+    ) -> None:
+        self.caller = caller
         super().__init__(ctx, record, [], [], person)  # nothing from earlier calls
         self.flow = Flow(may_chat=person.may_chat, for_message=True)
         # The screen told them just before they chose this, whenever they accepted the invite.
         self.mood_wanted = self.person.mood_allowed
+
+    @property
+    def payer(self) -> store.User:
+        """Not whoever was rung, whose space gets the recap."""
+        return self.caller
 
     def instructions(self) -> str:
         return super().instructions() + THEY_RANG.format(
