@@ -79,7 +79,8 @@ _A_DAY = {
     Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
-    # Half an hour costs about ₹150 with four people in three languages, and ₹600 with twelve in all.
+    # Estimate for half an hour of lively talk: ₹90 with four people in three languages, and ₹350 with
+    # twelve in eleven, because each sentence is then spoken ten times.
     Kind.FAMILY: (2, 5),
 }
 
