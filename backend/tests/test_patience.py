@@ -263,11 +263,13 @@ def test_nothing_is_prepared_where_no_chat_can_follow(scaled):
     assert PREPARE not in [kind for kind, *_ in got]
 
 
-def test_someone_who_goes_on_twice_gets_no_more_quick_replies(scaled):
-    pause = [(0, event(END)), (0, event(FINAL, "बारिश हुई")), (0.02, event(START))]
-    once, _, _ = play(pause, lambda _: patience.CLEAR)
-    twice, _, _ = play(pause * 2, lambda _: patience.CLEAR)
-    assert once.hurried and not twice.hurried
+def test_someone_cut_off_twice_gets_no_more_quick_replies(scaled):
+    def pause(seconds):
+        return [(0, event(END)), (0, event(FINAL, "बारिश हुई")), (seconds, event(START))]
+
+    for seconds, times, hurried in ((0.03, 5, True), (0.12, 1, True), (0.12, 2, False)):
+        held, _, _ = play(pause(seconds) * times, lambda _: patience.CLEAR)
+        assert held.hurried is hurried  # going on in time does no harm, however often
 
 
 # --- Prism still reads every turn before a reply is heard

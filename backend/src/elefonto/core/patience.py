@@ -25,12 +25,12 @@ SAFETY = (
 )
 BEFORE_A_LINE = 0.75  # fixed lines are ready at once, so this is how long they took before
 CLEAR = 0.9  # they have finished
-UNSURE = 1.15
+UNSURE = 1.2
 TELLING = 1.5  # there is probably more to come
 BROKEN_OFF = 2.45
 
 # Prism's answers (core/decisions.py). Set from Hindi, English and Bengali in evals/pauses.json.
-WHOLE = 0.3  # up to here nothing speaks for more to come
+WHOLE = 0.2  # up to here nothing speaks for more to come
 MORE = 0.45
 
 # Someone who goes on this soon after a quick reply was let go hadn't finished.
@@ -59,7 +59,7 @@ def quiet_for(
     hurried: bool = True,
 ) -> float:
     """Seconds of silence that this turn needs. None: Prism didn't say, so it is never a short one.
-    `hurried`: False for someone who went on too often after we thought that they had finished."""
+    `hurried`: False for someone whom quick replies have cut off before."""
     if event in (Event.STOP, Event.EMERGENCY) or state is State.ENDED:
         return SAFETY
     if state is not State.COMPANION or event is Event.WANTS_TO_GO:

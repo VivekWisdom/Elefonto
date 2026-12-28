@@ -34,7 +34,7 @@ class Patience:
         """`quiet_for` gets all they have said in this turn. If they went on after a silence that
         used to end a turn, it also gets what they have said since then, on its own."""
         self._quiet_for, self._may_prepare = quiet_for, may_prepare
-        self._misjudged = 0.0  # how often they went on after we thought that they had finished
+        self._misjudged = 0.0  # how often they went on once a quick reply was let go
         self._let_go = asyncio.Event()
         self._quick_until = 0.0
 
@@ -95,7 +95,6 @@ class Patience:
                         for held in (*done, last, event):
                             yield held
                     elif event.type is _START and end:  # they go on
-                        self._misjudged += quick
                         for held in words:
                             earlier.append(_text([held]))
                             since_a_pause.append(_text([held]))
