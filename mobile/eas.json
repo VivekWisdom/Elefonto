@@ -6,6 +6,7 @@
       "environment": "preview",
       "pnpm": "10.33.0",
       "android": { "buildType": "apk" }
-    }
+    },
+    "phone-long-calls": { "extends": "phone", "env": { "LONG_CALLS": "1" } }
   }
 }

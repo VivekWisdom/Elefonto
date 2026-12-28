@@ -3,6 +3,7 @@ import type { ExpoConfig } from "expo/config";
 import { withGradleProperties, withProjectBuildGradle } from "expo/config-plugins";
 import app from "../app.config.json";
 import { ALL_LANGUAGES, htmlLang } from "../web/lib/languages.ts";
+import { withLongCalls } from "./modules/long-calls/plugin.ts";
 import { wordsFor } from "./src/words.ts";
 
 // The project, the stores and the links `<phoneId>://pair?code=` know the app by it, so it
@@ -34,7 +35,7 @@ const config: ExpoConfig = {
   name: app.name,
   slug,
   scheme: slug,
-  version: "0.4.4",
+  version: "0.5.0",
   orientation: "portrait",
   icon: "../brand/icon-1024.png",
   userInterfaceStyle: "light",
@@ -59,7 +60,7 @@ const config: ExpoConfig = {
   ),
   android: {
     package: id,
-    versionCode: 6, // raise it with every build, or a phone may refuse the update
+    versionCode: 7, // raise it with every build, or a phone may refuse the update
     adaptiveIcon: { foregroundImage: "./assets/android-icon.png", backgroundColor: "#1f6b4f" },
     googleServicesFile: existsSync(firebase) ? firebase : undefined,
     allowBackup: false, // it would copy the token
@@ -152,7 +153,11 @@ const withoutUselessQuestions = withProjectBuildGradle(config, (made) => {
   return made;
 });
 
-export default withGradleProperties(withoutUselessQuestions, (made) => {
+// The alert about long calls (modules/long-calls) needs more from Android, so it is only in an app that
+// was built for it.
+const complete = process.env.LONG_CALLS === "1" ? withLongCalls(withoutUselessQuestions) : withoutUselessQuestions;
+
+export default withGradleProperties(complete, (made) => {
   made.modResults = [
     ...made.modResults.filter((line) => line.type !== "property" || !(line.key in GRADLE)),
     ...Object.entries(GRADLE).map(([key, value]) => ({ type: "property" as const, key, value })),

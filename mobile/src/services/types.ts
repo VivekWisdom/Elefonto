@@ -2,6 +2,7 @@ import type { Device, Platform, Server } from "../logic/api.ts";
 import type { Person } from "../logic/bridge.ts";
 import type { Join, Phone } from "../logic/calls.ts";
 import type { ContactList } from "../logic/contacts.ts";
+import type { LongCalls } from "../logic/long-calls.ts";
 import type { Account } from "../logic/web-app.ts";
 
 /** Who this phone is connected to. The token is the only secret. */
@@ -32,6 +33,8 @@ export type Services = {
   pickContacts: () => Promise<Person[]>;
   /** Everyone in the phone, once the person allows it. They stay on this phone, in the page. */
   listContacts: () => Promise<ContactList>;
+  /** The alert about long calls, on this phone. */
+  longCalls: LongCalls;
   /** Only in mock mode: what can be tried. */
   tries?: { name: string; run: () => void }[];
   /** The same, for someone using the app with an account. */
