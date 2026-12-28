@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import count
 from uuid import uuid4
 
+from elefonto import store
 from elefonto.core.rules import Person
 
 # Many to one: the column of a table, and what it points to. As in the migrations.
@@ -45,7 +46,9 @@ PARENTS = {
     ("saved_words", "users"): ("user_id", "id"),
     ("saved_words", "people"): ("person_id", "id"),
     ("saved_words", "calls"): ("call_id", "id"),
+    ("service_settings", "users"): ("user_id", "id"),
 }
+STAYS = {("service_settings", "users")}  # "on delete set null", and not "cascade"
 
 DEFAULTS = {
     "users": lambda: {
@@ -66,11 +69,13 @@ DEFAULTS = {
         "ring_hours": None,
         "timezone": None,
         "help_in_quiet": True,
+        "fault_told_at": None,
         "line_on": False,
         "only_my_people": False,
         "adult_said_at": None,
         "keep_words": None,
         "keep_words_since": None,
+        "created_at": now(),
     },
     "people": lambda: {
         **dict.fromkeys(field.name for field in fields(Person) if not field.metadata),
@@ -150,6 +155,8 @@ DEFAULTS = {
     "word_keys": dict,
     "saved_words": dict,
     "feedback": lambda: {"version": "", "created_at": now()},
+    "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
+    "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
 
 
@@ -229,6 +236,7 @@ class FakeDb:
         self.ids = count(1)
         self.log: list[tuple[str, str]] = []
         self.asked: list[tuple[str, dict]] = []  # what is in the address of each request
+        self.missing: set[str] = set()  # tables and functions whose migration isn't there yet
 
     def rows(self, table: str) -> list[dict]:
         return self.tables.setdefault(table, [])
@@ -236,9 +244,15 @@ class FakeDb:
     async def send(self, method, table, *, prefer="", params=None, json=None) -> list[dict]:
         self.log.append((method, table))
         self.asked.append((table, dict(params or {})))
+        if table in self.missing:
+            raise store.Missing(f"{method} {table}: HTTP 404")
         params = dict(params or {})
         if table == "rpc/set_phone_access":
             return self._set_phone_access(**json)
+        if table == "rpc/find_accounts":
+            return self._find_accounts(**json)
+        if table == "rpc/forget_old_changes":
+            return self._forget_old_changes()
         if table == "rpc/choose_words":
             return self._choose_words(**json)
         if table == "rpc/forget_old_rounds":
@@ -280,11 +294,31 @@ class FakeDb:
             row["phone_access"] = allowed
         return bool(found)
 
+    def _find_accounts(self, wanted: str) -> list[dict]:
+        """As the function in the migration."""
+        part = wanted.lower()
+        found = [
+            row
+            for row in self.rows("users")
+            if row["auth_user_id"] and part in (row["email"] or "").lower()
+        ]
+        found.sort(key=lambda row: row["created_at"], reverse=True)
+        found.sort(key=lambda row: (row["email"].lower() != part, not row["phone_access"]))
+        shown = ("id", "name", "email", "created_at", "phone_access", "is_owner")
+        return [{name: row[name] for name in shown} for row in found[:50]]
+
     def _forget_old_rounds(self) -> int:
         """As the function in the migration."""
         answers = {row["id"]: row["answers"] for row in self.rows("calls")}
         old = [row for row in self.rows("saved_words") if row["answers"] != answers[row["call_id"]]]
         self._remove("saved_words", old)
+        return len(old)
+
+    def _forget_old_changes(self) -> int:
+        """As the function in the migration."""
+        year_ago = datetime.now(UTC) - timedelta(days=365)
+        old = [r for r in self.rows("admin_log") if datetime.fromisoformat(r["at"]) < year_ago]
+        self._remove("admin_log", old)
         return len(old)
 
     def _choose_words(self, owner: int, choice: str | None) -> bool:
@@ -323,6 +357,10 @@ class FakeDb:
         for (child, parent), (column, key) in PARENTS.items():
             if parent == table and gone:
                 keys = {row.get(key) for row in gone}
+                if (child, parent) in STAYS:
+                    for row in self.rows(child):
+                        row[column] = None if row[column] in keys else row[column]
+                    continue
                 self._remove(child, [row for row in self.rows(child) if row[column] in keys])
 
     def _embeds(self, select: str):
@@ -369,7 +407,9 @@ class FakeDb:
         for name, other, _, columns in self._embeds(select):
             single, found = self._related(table, row, other)
             wanted = self._inner(params, name)
+            deeper = {k: v for k, v in wanted.items() if "." in k}
+            wanted = {k: v for k, v in wanted.items() if "." not in k}
             found = [one for one in found if _is(one, wanted)]
-            inside = [self._show(other, one, columns, {}) for one in found]
+            inside = [self._show(other, one, columns, deeper) for one in found]
             shown[name] = (inside[0] if inside else None) if single else inside
         return shown

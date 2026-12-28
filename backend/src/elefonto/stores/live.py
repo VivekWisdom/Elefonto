@@ -4,9 +4,10 @@ and nothing that is said."""
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from .. import store
+from ..core.incoming import Via, marked, via_of
 
 LASTS = timedelta(minutes=10)  # the agent ends a call after 5, in case we never hear of its end
 KEPT = timedelta(days=1)
@@ -30,8 +31,10 @@ def _still_on() -> dict[str, str]:
     return {"ended_at": "is.null", "started_at": f"gt.{(datetime.now(UTC) - LASTS).isoformat()}"}
 
 
-async def begin(user_id: int, person_id: int) -> UUID:
+async def begin(user_id: int, person_id: int, via: Via) -> UUID:
     row = {"user_id": user_id, "person_id": person_id}
+    if via is not Via.FIRST:
+        row["id"] = str(marked(uuid4(), via))  # otherwise the database makes one
     return UUID((await store._send("POST", "line_calls", json=row))[0]["id"])
 
 
@@ -48,15 +51,17 @@ async def find(user_id: int, live_id: UUID) -> Live | None:
     return _live(rows[0]) if rows else None
 
 
-async def recent(user_id: int, person_id: int) -> list[Live]:
-    """Every call from this person that can still be going on, and those that just ended."""
+async def recent(user_id: int, person_id: int, via: Via) -> list[Live]:
+    """Every call from this person to that number that can still be going on, and those that just
+    ended."""
     params = {
         "user_id": f"eq.{user_id}",
         "person_id": f"eq.{person_id}",
         "started_at": _still_on()["started_at"],
         "select": "*,people(name)",
     }
-    return [_live(row) for row in await store._send("GET", "line_calls", params=params)]
+    calls = [_live(row) for row in await store._send("GET", "line_calls", params=params)]
+    return [call for call in calls if via_of(call.id) is via]
 
 
 def only_one(calls: Sequence[Live]) -> Live | None:
@@ -84,32 +89,35 @@ async def tell_agent(live_id: UUID) -> bool:
     return bool(await store._send("PATCH", "line_calls", params=params | _still_on(), json=told))
 
 
-async def needs_help(user_id: int, person_id: int, since: datetime) -> UUID | None:
-    """The latest alert that they were told to call 112, if there is one since then."""
+async def needs_help(user_id: int, person_id: int, since: datetime, via: Via) -> UUID | None:
+    """The latest alert that they were told to call 112, if there is one since then from a call to
+    that number."""
     params = {
         "user_id": f"eq.{user_id}",
         "person_id": f"eq.{person_id}",
         "created_at": f"gte.{since.isoformat()}",
         "select": "call_id",
         "order": "created_at.desc",
-        "limit": 1,
     }
-    rows = await store._send("GET", "help_alerts", params=params)
-    return UUID(rows[0]["call_id"]) if rows else None
+    alerts = [
+        UUID(row["call_id"]) for row in await store._send("GET", "help_alerts", params=params)
+    ]
+    return next((each for each in alerts if via_of(each) is via), None)
 
 
-async def end(person_ids: Sequence[int], at: datetime | None) -> int | None:
-    """The call that Sarvam says started at that time is over. Whose it was, if it was still going on
-    for us. Only the nearest one ends: they may have rung again before we heard of the first."""
+async def end(person_ids: Sequence[int], at: datetime | None, via: Via) -> int | None:
+    """The call to that number that Sarvam says started at that time is over. Whose it was, if it was
+    still going on for us. Only the nearest one ends: they may have rung again before we heard of the
+    first."""
     params = {"person_id": f"in.({','.join(map(str, person_ids))})", "select": "id,started_at"}
     if at is None:
-        rows = await store._send("GET", "line_calls", params=params | _still_on())
+        rows = await _of(via, params | _still_on())
         if len(rows) != 1:
             return None  # the others end by themselves after LASTS
     else:
         # Also the ended ones, because the same end can be delivered twice.
         params["started_at"] = f"gte.{(at - NOTED_WITHIN).isoformat()}"
-        rows = await store._send("GET", "line_calls", params=params)
+        rows = await _of(via, params)
 
     def away(row: dict) -> timedelta:
         return abs(datetime.fromisoformat(row["started_at"]) - at) if at else timedelta()
@@ -121,6 +129,11 @@ async def end(person_ids: Sequence[int], at: datetime | None) -> int | None:
     ended = {"ended_at": store._now()}
     done = await store._send("PATCH", "line_calls", params=params, json=ended)
     return done[0]["person_id"] if done else None
+
+
+async def _of(via: Via, params: dict) -> list[dict]:
+    rows = await store._send("GET", "line_calls", params=params)
+    return [row for row in rows if via_of(UUID(row["id"])) is via]
 
 
 async def forget_old() -> None:

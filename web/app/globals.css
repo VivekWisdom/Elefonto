@@ -107,6 +107,7 @@ body:has([data-calling]) footer {
 
 /* Nobody waves on a page that says someone may need help, or offers to show the app around. */
 main:has([data-urgent]) :is(.hello, .tour-offer),
+body:has(> [data-urgent]) :is(.hello, .tour-offer),
 [data-screens]:has(> [role="alertdialog"]) .tour-offer {
   display: none;
 }

@@ -35,13 +35,14 @@ def mode_for(person: Person | None) -> Mode:
 # What the greeting says after the AI's name and "This call is recorded." Fixed, so no model writes it.
 # The agent speaks these two languages. It names who gets the message before the caller says a word,
 # and everyone who is turned away hears the number for an emergency.
-ONE, CHOOSE, SAVED_ONLY, ON_NO_LIST, UNCLEAR, FULL = (
+ONE, CHOOSE, SAVED_ONLY, ON_NO_LIST, UNCLEAR, FULL, OFF = (
     "one",
     "choose",
     "saved_only",
     "on_no_list",
     "unclear",
     "full",
+    "off",  # the owner of the app switched the shared number off
 )
 SAYS = {
     Language.HINDI: {
@@ -51,6 +52,7 @@ SAYS = {
         ON_NO_LIST: "आपका नंबर यहाँ किसी की सूची में नहीं है, इसलिए संदेश नहीं लिया जा सकता।",
         UNCLEAR: "यह पता नहीं चल पा रहा कि यह फ़ोन किसके लिए है, इसलिए संदेश नहीं लिया जा सकता।",
         FULL: "आज और संदेश नहीं लिए जा सकते। कल फिर फ़ोन कीजिए।",
+        OFF: "इस नंबर पर अभी कोई संदेश नहीं लिया जा सकता।",
     },
     Language.ENGLISH: {
         ONE: "{names} can't talk right now. {names} gets a summary. What would you like to say?",
@@ -59,6 +61,7 @@ SAYS = {
         ON_NO_LIST: "Your number isn't on anyone's list here, so I can't take a message.",
         UNCLEAR: "I can't tell who this call is for, so I can't take a message.",
         FULL: "I can't take more messages today. Please try again tomorrow.",
+        OFF: "This number can't take any messages at the moment.",
     },
 }
 IN_AN_EMERGENCY = {
@@ -92,6 +95,21 @@ def cannot_choose(names: Sequence[str]) -> bool:
     themselves what they like, so a message is lost rather than given to the wrong one."""
     sounds = {_sound(first_name(name)) for name in names}
     return len(names) > MOST_CHOICES or len(sounds) < len(names)
+
+
+def same_name(one: str, other: str) -> bool:
+    """Whether the first names are the same, also in two alphabets. The agent may know only that one."""
+    if not one.split() or not other.split():
+        return False
+    first, second = one.split()[0], other.split()[0]
+    if first.casefold() == second.casefold():
+        return True
+    return _alphabet(first) != _alphabet(second) and _sound(first) == _sound(second)
+
+
+def _alphabet(word: str) -> str:
+    """ "LATIN", "DEVANAGARI" and so on."""
+    return unicodedata.name(word[0], "").split(" ")[0]
 
 
 def _sound(name: str) -> str:
@@ -154,9 +172,39 @@ def is_signed(body: bytes, signature: str, timestamp: str, secret: str, now: dat
     return hmac.compare_digest(f"sha256={signed.hexdigest()}".encode(), signature.encode())
 
 
-def id_for(interaction: str) -> UUID:
+class Via(StrEnum):
+    """How a call came about. Its IDs say so, and nothing else has to be saved: what belongs to a
+    call on one number can then never be taken for a call on the other."""
+
+    FIRST = "first"  # the number that `LINE_USER_ID` belongs to
+    SECOND = "second"  # the shared number beside it
+    RING_OUT = "ring_out"  # The AI rang them
+
+
+# UUIDs of version 8 are free for one's own use. Neither the database nor `uuid5` makes any.
+_OUR_OWN = "8"
+_MARKS = {Via.SECOND: "2", Via.RING_OUT: "3"}
+
+
+def marked(call_id: UUID, via: Via) -> UUID:
+    """The same ID gets the same mark each time. On the first number it stays as it is."""
+    if via is Via.FIRST:
+        return call_id
+    text = call_id.hex
+    return UUID(f"{_MARKS[via]}{text[1:12]}{_OUR_OWN}{text[13:]}")
+
+
+def via_of(call_id: UUID) -> Via | None:
+    """None: no ID of ours. Anyone can put one in an address."""
+    text = call_id.hex
+    if text[12] != _OUR_OWN:
+        return Via.FIRST
+    return next((via for via, mark in _MARKS.items() if mark == text[0]), None)
+
+
+def id_for(interaction: str, via: Via = Via.FIRST) -> UUID:
     """The same call always gets the same ID, so one delivered twice is saved once."""
-    return uuid5(NAMESPACE_URL, f"sarvam:{interaction}")
+    return marked(uuid5(NAMESPACE_URL, f"sarvam:{interaction}"), via)
 
 
 _ALPHABETS = {

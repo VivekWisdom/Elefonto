@@ -14,13 +14,14 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import notify, phone_line, store
+from .. import notify, phone_line, store, switches
 from ..core import availability, incoming, limits
 from ..core.language import Language, in_language
 from ..core.ring_out import NoRing, day_of, opening, why_not_ring
 from ..core.rules import Person, Refusal
 from ..sarvam import ring_out
 from ..stores import ring_out as rings
+from ..switches import Feature
 from .help import MyUser
 
 logger = logging.getLogger("elefonto.ring_out")
@@ -75,6 +76,7 @@ def may_use(user: store.User) -> tuple[ring_out.Settings, phone_line.Settings] |
     for a space that ends by itself."""
     using, line = ring_out.settings(), phone_line.settings()
     allowed = phone_line.is_named(user) and user.expires_at is None
+    allowed = allowed and switches.allows(Feature.RING_OUT)
     return (using, line) if using and line and allowed else None
 
 
@@ -93,6 +95,12 @@ def ring_of(ticket: object, line: phone_line.Settings) -> UUID | None:
         return None
     right = hmac.compare_digest(ticket_for(ring_id, line).encode(), str(ticket).encode())
     return ring_id if right else None
+
+
+async def ring_behind(ticket: object, line: phone_line.Settings) -> rings.Rung | None:
+    """`line` is always the first one, because `may_use` makes tickets with its secret."""
+    ring_id = ring_of(ticket, line)
+    return await rings.find(ring_id) if ring_id else None
 
 
 # --- the user's side
@@ -182,8 +190,7 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
     except ValidationError:
         raise HTTPException(422, "Not a finished call") from None  # its text would repeat the call
     metadata = (sent.webhook_config and sent.webhook_config.metadata) or {}
-    ring_id = ring_of(metadata.get("ring"), line)
-    ring = await rings.find(ring_id) if ring_id else None
+    ring = await ring_behind(metadata.get("ring"), line)
     if ring is None or ring.attempt_id not in (None, sent.attempt_id):
         raise HTTPException(403, "Not allowed")
     turns = [
@@ -191,16 +198,24 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
         for each in sent.interaction_transcript or []
         if (text := (each.indic_text or each.en_text or "").strip())
     ]
-    spoke = sent.status == "connected" and any(by_them for by_them, _ in turns)
-    if spoke:
-        call = incoming.Finished(
-            id=incoming.id_for(sent.interaction_id or sent.attempt_id),
-            phone=ring.person.phone_ending or "",
-            at=ring.created_at,
-            turns=turns,
-            by_us=True,
-        )
+    if sent.status == "connected":
         # Before the ring is marked: if this fails, Sarvam's next delivery can still bring it.
-        if await rings.they_answered(call.id, ring.person.id, call.at):
-            tasks.add_task(phone_line.take, call, ring.user, ring.person)
+        await they_spoke(ring, sent.interaction_id or sent.attempt_id, turns, tasks)
     await rings.end(ring.id, sent.status)
+
+
+async def they_spoke(
+    ring: rings.Rung, interaction: str, turns: list[tuple[bool, str]], tasks: BackgroundTasks
+) -> None:
+    """What was said on a call that the AI placed. Taken once, however often it reaches us."""
+    if not any(by_them for by_them, _ in turns):
+        return
+    call = incoming.Finished(
+        id=incoming.id_for(interaction, incoming.Via.RING_OUT),
+        phone=ring.person.phone_ending or "",
+        at=ring.created_at,
+        turns=turns,
+        by_us=True,
+    )
+    if await rings.they_answered(call.id, ring.person.id, call.at):
+        tasks.add_task(phone_line.take, call, ring.user, ring.person)

@@ -15,6 +15,9 @@ export function TheirNumber({ person, onDone }: { person: Person; onDone: () => 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (!me?.has_line) return null;
+  // The shared number is switched off. What was saved for it stays theirs to change and remove.
+  const paused = me.paused?.includes("shared_line");
+  if (paused && !person.phone_ending) return null;
 
   async function save(phone: string) {
     setBusy(true);
@@ -40,9 +43,11 @@ export function TheirNumber({ person, onDone }: { person: Person; onDone: () => 
   return (
     <section className="flex flex-col gap-4">
       <h2 className={heading}>{t.title}</h2>
-      <p className="text-xl">
-        {t.about} {person.is_adult && t.chats}
-      </p>
+      {!paused && (
+        <p className="text-xl">
+          {t.about} {person.is_adult && t.chats}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="text-xl text-danger">
           {problem}

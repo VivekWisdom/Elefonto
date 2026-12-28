@@ -2,6 +2,7 @@ import { useId } from "react";
 import { Elephant } from "@/components/logo/elephant";
 import { Her, Marigold } from "@/components/mammi";
 import { HOLDING } from "@/lib/logo-motion";
+import { pauseOffScreen } from "@/lib/on-screen";
 import { draw, type Part, type Picture } from "@/lib/story-motion";
 import { Cup } from "./string-phone";
 
@@ -142,7 +143,7 @@ export function StoryPicture({ p, small, hello, news }: { p: number; small?: boo
         ))}
       </svg>
       <div {...part("rain")} className="absolute inset-0">
-        <span className="rain absolute -inset-y-24 inset-x-0" />
+        <span ref={pauseOffScreen} className="rain absolute -inset-y-24 inset-x-0" />
       </div>
       <div className="absolute bottom-(--floor) left-[calc(-1*var(--out))] h-px w-(--home)">
         <Tower part={part} />

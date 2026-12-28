@@ -127,6 +127,26 @@ async def _alone(path: Path) -> AsyncIterator[None]:
         yield
 
 
+async def _companion(
+    sarvam: AsyncSarvamAI, text: str, language: Language, pace: float, speaker: str
+) -> str:
+    response = await sarvam.text_to_speech.convert(
+        text=text,
+        language_code=code(language),
+        model=COMPANION_MODEL,
+        speaker=speaker,
+        pace=pace,
+    )
+    return response.audios[0]
+
+
+async def companion_says(sarvam: AsyncSarvamAI, text: str, language: Language) -> bytes:
+    """The same voice, for a line with someone's name in it. It is never written to a disk."""
+    return base64.b64decode(
+        await _companion(sarvam, text, language, USUAL_PACE, COMPANION_VOICE[language])
+    )
+
+
 async def companion_clip(
     sarvam: AsyncSarvamAI,
     text: str,
@@ -148,14 +168,7 @@ async def _companion_clip(
     sarvam: AsyncSarvamAI, text: str, language: Language, pace: float, path: Path, speaker: str
 ) -> Clip:
     if new := not path.exists():  # someone else may have made it meanwhile
-        response = await sarvam.text_to_speech.convert(
-            text=text,
-            language_code=code(language),
-            model=COMPANION_MODEL,
-            speaker=speaker,
-            pace=pace,
-        )
-        _save(path, response.audios[0])
+        _save(path, await _companion(sarvam, text, language, pace, speaker))
     return Clip(text, path, new)
 
 

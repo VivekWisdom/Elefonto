@@ -1,4 +1,5 @@
 import type { Draft } from "./calendar";
+import type { Spoken } from "./elephant-voice";
 import type { Person, Refusal } from "./people";
 
 /** The same as in core/tell.py. A test compares them. */
@@ -61,6 +62,8 @@ export type Card = {
   page?: PageName;
   draft?: Partial<Draft>;
   said?: string;
+  /** It may be done without a press. Only while he answers aloud, and never if danger is possible. */
+  at_once?: boolean;
 };
 
 export function pathOf(page: PageName, person?: Someone) {
@@ -112,4 +115,52 @@ export function apart<One extends { id: number; name: string }>(
 /** Today's suggestion, as the cards know people. */
 export function asSomeone({ id, name, connection, cannot_ring }: Person): Someone {
   return { id, name, connected: connection === "on", cannot_ring: cannot_ring ?? undefined };
+}
+
+/**
+ * What he says to a card. `today` is the suggestion. Danger is first, also when nobody could tell.
+ * A recap is only shown: `LastTime` says where it is, once there is one.
+ */
+export function lineFor(card: Card, today: Someone | null): Spoken | null {
+  const about = (line: Spoken["line"], one: Someone): Spoken => ({ line, person_id: one.id });
+  const call = (one: Someone, line: Spoken["line"]) => about(one.cannot_ring ? "cannot_call" : line, one);
+  const { outcome, task, person, draft } = card;
+
+  if (outcome === "danger" || !card.checked) return { line: "danger" };
+  if (outcome === "who") {
+    const could_be = (card.could_be ?? []).filter((one) => !(task === "not_today" && one.is_practice));
+    const [one, ...more] = could_be;
+    if (!one) return { line: "who" };
+    if (more.length > 0) {
+      const same = more.every(({ name }) => name === one.name);
+      return same ? about("which", one) : { line: "who" };
+    }
+    if (task === "call") return call(one, "call");
+    return about(task === "talked" || task === "not_today" ? task : "is_it", one);
+  }
+  if (outcome !== "card") return { line: outcome };
+  switch (task) {
+    case "remind":
+      if (!draft?.person_id) return { line: card.word ? "unknown" : "who" };
+      if (!draft.date) return { line: "which_day" };
+      return { line: draft.time ? "check" : "what_time" };
+    case "call":
+      return person ? call(person, "call") : null;
+    case "talked":
+      return person ? about("talked", person) : null;
+    case "not_today":
+      return person || today ? about("not_today", (person ?? today) as Someone) : null;
+    case "suggest":
+      return today && call(today, "suggest");
+    case "help":
+      return { line: "on_screen" };
+    default:
+      return null;
+  }
+}
+
+/** Whether a spoken yes may answer: only for a call to someone who is certain. */
+export function mayListen(card: Card) {
+  const { outcome, task, person, checked } = card;
+  return outcome === "card" && task === "call" && checked && !!person && !person.cannot_ring;
 }

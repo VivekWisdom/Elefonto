@@ -381,6 +381,7 @@ export const en = {
     forgetMe: "Delete everything about me",
     forgetMeWarning:
       "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
+    forgetMeLine: "People who ring the AI’s number will then no longer reach you.",
     forgetMeSure: "Are you sure? Nothing can be brought back.",
     forgetMeConfirm: "Delete everything",
     forgotten: "Everything was deleted.",
@@ -960,6 +961,7 @@ export const en = {
       notification: "Notifications that didn’t arrive",
       save: "Things that couldn’t be saved",
       voice: "Copied voices that were reported",
+      line: "Calls to the phone line that belonged to nobody, or whose message was lost around a link",
     },
     broken: "Something in the app isn’t working. Open it to see what.",
   },
@@ -1135,6 +1137,7 @@ export const en = {
     share: "My people can ring the AI’s number",
     shareHint: "They can ring from any phone when you can’t talk. The AI knows them by the number you save on their page, and says your first name to anyone who rings from it. Sarvam records these calls and keeps them for a day.",
     number: (number: string) => `Give your people this number: ${number}`,
+    mine: (number: string) => `The number that is only yours: ${number}`,
     limit: (calls: number) => `Calls that the AI takes for you in a day, at most: ${calls}`,
     only: "Only my people",
     onlyHint: "Someone whose number you haven’t saved is told that they can’t leave a message, and to call 112 in an emergency. Nothing about the call is kept here. A hidden number, or a relative on someone else’s phone, counts as not saved.",
@@ -1235,6 +1238,8 @@ export const en = {
     busyText: `${app.name} chats with them, always as an AI and never as you. Afterwards you get a recap. It doesn’t chat with anyone under 18.`,
     remind: "Set a reminder",
     remindText: "Type it, or say who to call and when. You check it before it’s saved. A reminder never calls anyone by itself.",
+    /** Instead of that, while a reminder said on Today is saved at once. */
+    remindSpoken: "Type it in the calendar, or say who to call and when. There you check it before it’s saved. Said on Today without a note, it’s saved at once if all of it is clear, and you can undo it. A reminder never calls anyone by itself.",
     secret: "Private things",
     secretText: "What they ask to keep private is left out of the recap. If they say “stop calling me”, the app’s calls to them stop.",
     help: "If someone needs help",
@@ -1300,10 +1305,22 @@ export const en = {
     noRecap: "No recap yet",
     danger: "It sounds like someone is in danger",
     inDanger: "If someone is in danger, call 112",
+    /** Puts away what is above, once it stands on top of another page. */
+    close: "Close",
     notedTalked: (name: string) => `Noted: you talked to ${name} today.`,
     notedNotToday: (name: string) => `Noted: not ${name} today.`,
     tour: "Show me around",
     again: "Say something else",
+    /** Only while he answers aloud (`tell_speaks`). */
+    done: "Done",
+    undo: "Undo",
+    undone: "Taken back",
+    listening: "I’m listening. Say yes, or press the button.",
+    noYes: "I didn’t hear a clear yes. Nobody was called.",
+    aloud: "Spoken answers",
+    aloudAbout: "When you tell me something on Today, I answer aloud. I never read out a recap.",
+    aloudOn: "Aloud",
+    aloudOff: "Only on the screen",
   },
 
   /** The words of chats with the AI, once the user keeps them. */
@@ -1316,6 +1333,7 @@ export const en = {
     always: "Until I delete them",
     earlier: "This also counts for what is already saved.",
     onlyNew: "For new chats.",
+    paused: "Paused for now. Nothing new is saved.",
     download: "Download everything",
     remove: "Delete it all",
     removeWarning: "Everything that was said is deleted now. Your recaps stay.",

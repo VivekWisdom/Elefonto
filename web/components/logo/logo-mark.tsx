@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import { type LogoState, pose, still, WELCOME_SECONDS } from "@/lib/logo-motion";
+import { calmFor, type LogoState, pose, still, WELCOME_SECONDS } from "@/lib/logo-motion";
 import { Elephant } from "./elephant";
 import { CREAM, GREEN } from "./shapes";
 import { apply, useLogoMotion } from "./use-logo-motion";
@@ -49,6 +49,7 @@ export function LogoMark({
       if (seconds === 0) shown.current = goal.current;
       shown.current += (goal.current - shown.current) * 0.06;
       apply(svg, pose(now, before, seconds, shown.current));
+      if (now === "calm") return calmFor(before, seconds);
     },
     [now, before, moves],
   );

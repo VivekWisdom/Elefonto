@@ -13,9 +13,11 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, AwareDatetime, BaseModel
 
+from .. import switches
 from ..core.chat import Entry, Kind, needs_help
 from ..core.language import Language
 from ..stores import chat as chats
+from ..switches import Feature
 from .my_hours import _known as known_timezone
 from .who import MyPerson, MyUser
 
@@ -28,6 +30,13 @@ def is_on() -> bool:
 
 def only_if_on() -> None:
     if not is_on():
+        raise HTTPException(404, "There is no chat")
+
+
+def only_if_open() -> None:
+    """For a new text. What was sent stays there to be read and answered."""
+    only_if_on()
+    if not switches.allows(Feature.CHAT):
         raise HTTPException(404, "There is no chat")
 
 

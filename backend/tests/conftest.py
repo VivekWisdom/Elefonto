@@ -1,6 +1,9 @@
 import pytest
 from livekit import api as livekit
 
+from elefonto import switches
+from elefonto.stores.admin import Kept
+
 from .fake_livekit import Rooms, livekit_api
 from .world import two, world  # noqa: F401  accounts on a made-up database
 
@@ -23,9 +26,12 @@ def nothing_real(monkeypatch):
     # The phone line is on only in tests that set it up, also on a computer whose `.env` has it.
     for key in ("LINE_USER_ID", "LINE_HOOK_SECRET", "LINE_WEBHOOK_SECRET", "PHONE_KEY_SECRET"):
         monkeypatch.setenv(key, "")
+    # As if the database had just said that nothing is switched off. Not what an earlier test did.
+    switches.forget_everything()
+    switches._heard(Kept())
     for key in ("LINE_ALERTS", "LINE_JOINS"):
         monkeypatch.delenv(key, raising=False)
-    off = ("LINE_CLOSES", "LINE_SHARED", "LINE_NUMBER", "RING_OUT")
+    off = ("LINE_CLOSES", "LINE_SHARED", "LINE_NUMBER", "SHARED_LINE_ON", "RING_OUT")
     for key in (
         *off,
         "OWN_QUESTIONS",
@@ -33,6 +39,7 @@ def nothing_real(monkeypatch):
         "PLAN_AGENT_ID",
         "PRACTICE_ACTOR",
         "TELL",
+        "TELL_SPEAKS",
         "KEEP_WORDS",
         "CHAT",
         "WORDS_KEY",

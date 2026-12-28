@@ -1,6 +1,6 @@
 # Plan
 
-Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M37 are online since 28 December. M38 is planned. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
+Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M37 and the first part of M38 are online since 28 December. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
 
 ## Transport
 
@@ -678,7 +678,7 @@ Asked for on 26 December, to come before other work. Steps 1 and 2 are online. S
 
 **To test:** whether the agent calls the address every time, in several languages, and how long it takes. A few text chats at Sarvam. **Watch out:** handing the call over to the user's phone is possible at Sarvam, but their phone forwards calls to the AI when busy, so the call could come straight back.
 
-## M31: one app, both ways (online; the Android app 0.4.1 can be installed, the iPhone app isn't built)
+## M31: one app, both ways (online; the Android app 0.4.2 can be installed, the iPhone app isn't built)
 
 Asked for on 26 December. In `mobile/`: the website's screens inside the app, sign-in through the phone's browser, rings from another account and for help, and the contact picker. The user tried it on an Android phone on 26 and 27 December. It replaces the split in which one person rings from the website and the other is only rung.
 
@@ -750,11 +750,11 @@ Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/depl
 
 **In this order. Each step is useful alone, and a step that fails stays off.**
 
-1. **Alert.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. It comes in browsers with notifications on, and as a line in our Android app (no new build). From version 0.4.2 a press there opens `/live`, with Join on it once that is on. Older versions open Today. Test 12 in [phone-line-tests.md](phone-line-tests.md).
+1. **Alert. On since 28 December, and seen by the user on real calls, in the app and in a browser.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. It comes in browsers with notifications on, and as a line in our Android app (no new build). From version 0.4.2 a press there opens `/live`, with Join on it once that is on. Older versions open Today. Test 12 in [phone-line-tests.md](phone-line-tests.md).
 2. **"Only my people".** Try the newer agent in Sarvam's text chat, then one real call in each mode. Then `LINE_CLOSES=1`.
 3. **Join.** The trial in [join.md](../voice-agents/join.md), on a copy, with two phones. It stays off if the transcript holds your own talk after the transfer, or if "call 112" comes late.
-4. **Two lines in our code.** Today the server knows one line. It has to know two, by the secret that the agent sends, each with its own switches. Tests: nothing from one line reaches the other.
-5. **The shared number.** Number 2 with its own agent, then `LINE_SHARED=1`. The owner names accounts on `/numbers`, and each switches it on in Settings.
+4. **Two lines in our code. Built on 28 December, second line off.** The secret that the agent sends says which line a request is about, each has its own switches, and tests show that nothing from one reaches the other. Tried only with made-up calls.
+5. **The shared number.** Number 2 with its own agent, then `SHARED_LINE_ON=1`, in the steps of [shared-line.md](../voice-agents/shared-line.md). Not `LINE_SHARED=1`: that would make the owner's own number the shared one. `/privacy` has to change with it. The owner names accounts on `/numbers`, and each switches it on in Settings.
 6. **Ringing out.** Only after Sarvam has declared the number, in writing (see "Law first" in [phone-line.md](phone-line.md)). Then `RING_OUT=1`, and first to the owner's own phone.
 
 **Still true:** Sarvam keeps these calls for at least a day. So only the owner, accounts the owner named, and callers who hear it in the greeting. `/privacy` has to say that the recording goes on after Join, before anyone but the owner has it.
@@ -1003,11 +1003,13 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 **Done when** the called person was told and could refuse, a test shows that nothing private is stored in any language, and deleting really removes it.
 
-## M38: an admin app (planned)
+## M38: an admin app (first part online)
 
-Asked for on 27 December. The plan is in [admin-app.md](admin-app.md). The first small step is built: the owner names accounts for the phone line on `/numbers`.
+Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet.
 
-## M39: the elephant answers aloud, and we see how he understands (planned)
+## M39: the elephant answers aloud, and we see how he understands (first part built, switched off)
+
+**State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there. Steps 1 to 4 below aren't built.
 
 Asked for on 28 December. **First, he speaks.** You send him a voice message, and he answers with one, saying what he did.
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMayHaveWords } from "@/components/keep-words";
 import { useMe, useWords } from "@/components/screens";
 import { chip, hint } from "@/lib/ui";
 
@@ -25,7 +26,7 @@ export function Picture({ of, them }: { of: Of; them: string }) {
 
 function Inside({ of, them }: { of: Of; them: string }) {
   const t = useWords();
-  const canKeep = useMe()?.can_keep_words;
+  const canKeep = useMayHaveWords(useMe());
   switch (of) {
     case "add":
       return (

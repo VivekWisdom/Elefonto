@@ -158,14 +158,11 @@ def test_feedback_has_a_length_and_a_daily_limit(world):  # noqa: F811
 def test_the_owner_gives_access_by_email_and_takes_it_back(world):  # noqa: F811
     owner, tara = owner_of(world), world.account("Tara", email=EMAIL)
     world.account("Asha", email="asha@example.test")
-    assert owner.get("/api/access").json() == []
     given = {"email": " Tara@Example.test ", "allowed": True}
     assert owner.put("/api/access", json=given).status_code == 204
     assert world.user(tara)["phone_access"] is True
-    assert owner.get("/api/access").json() == [EMAIL]  # and nobody who has no access
     assert owner.put("/api/access", json=given | {"allowed": False}).status_code == 204
     assert world.user(tara)["phone_access"] is False
-    assert owner.get("/api/access").json() == []
 
 
 def test_an_email_that_nobody_signed_in_with_is_said_to_be_unknown(world):  # noqa: F811
@@ -180,7 +177,6 @@ def test_an_email_that_nobody_signed_in_with_is_said_to_be_unknown(world):  # no
 @pytest.mark.parametrize(
     ("method", "path", "sent"),
     [
-        ("GET", "/api/access", None),
         ("PUT", "/api/access", {"email": EMAIL, "allowed": True}),
         ("PUT", "/api/access", {}),
         ("PUT", "/api/access", "{broken"),
@@ -189,6 +185,7 @@ def test_an_email_that_nobody_signed_in_with_is_said_to_be_unknown(world):  # no
         ("PATCH", "/api/access", {}),
         ("DELETE", "/api/access", None),
         ("OPTIONS", "/api/access", None),
+        ("GET", "/api/numbers", None),
         ("GET", "/api/feedback", None),
     ],
 )
@@ -217,7 +214,9 @@ def test_no_email_or_feedback_is_in_the_address_of_a_request_to_the_database(wor
     for email in (EMAIL, "nobody@example.test"):
         for allowed in (True, False):
             owner.put("/api/access", json={"email": email, "allowed": allowed})
-    owner.get("/api/access")
+    owner.get("/api/admin/accounts")
+    owner.post("/api/admin/accounts", json={"email": EMAIL})
+    owner.post("/api/admin/line/look", json={"email": EMAIL})
     tara.patch("/api/me", json={"speaks_as": "woman", "name": "Tara"})
     assert tara.get("/api/me").json()["email"] == EMAIL
     tara.post("/api/feedback", json={"wrote": f"Write to {EMAIL}"})

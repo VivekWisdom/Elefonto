@@ -1,3 +1,5 @@
+import { pauseOffScreen } from "@/lib/on-screen";
+
 const [DARK, AMBER, RED] = ["#2b211b", "#f2b134", "#b8321f"];
 
 type Part = "her" | "herHead" | "herMouth" | "tea" | "herPhone";
@@ -32,7 +34,7 @@ export function Her({ part }: { part: (name: Part) => object }) {
       <g {...part("tea")}>
         <path d="M98 168Q88 162 92 152" stroke="#d9573f" strokeWidth="12" strokeLinecap="round" fill="none" />
         <path d="M82 138H102L99 154H85Z" fill="#fff" stroke="#8a5a34" strokeWidth="2.5" />
-        <path className="steam" d="M88 134Q85 129 88 125T88 116M96 134Q93 129 96 125T96 116" fill="none" stroke="#8a5a34" strokeOpacity=".6" strokeWidth="2" strokeLinecap="round" />
+        <path ref={pauseOffScreen} className="steam" d="M88 134Q85 129 88 125T88 116M96 134Q93 129 96 125T96 116" fill="none" stroke="#8a5a34" strokeOpacity=".6" strokeWidth="2" strokeLinecap="round" />
       </g>
       <g {...part("herPhone")}>
         <path d="M100 168Q88 164 90 152" stroke="#d9573f" strokeWidth="12" strokeLinecap="round" fill="none" />

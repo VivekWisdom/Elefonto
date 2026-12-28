@@ -22,10 +22,23 @@ type Props = {
   calm?: boolean;
   /** Goes on without a recording. It is the main button once the microphone was refused or is missing. */
   without?: () => void;
+  /** At the press, before the microphone is asked for. */
+  onStart?: () => void;
 };
 
 /** Record, listen back, then save. Without `atOnce`, nothing leaves the browser before Save. */
-export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce, calm, without }: Props) {
+export function Record({
+  seconds,
+  start,
+  save,
+  saving,
+  onSave,
+  onCancel,
+  atOnce,
+  calm,
+  onStart,
+  without,
+}: Props) {
   const t = useWords();
   const [left, setLeft] = useState<number | null>(null);
   const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(null);
@@ -56,6 +69,7 @@ export function Record({ seconds, start, save, saving, onSave, onCancel, atOnce,
 
   async function record() {
     let said: Blob | null = null;
+    onStart?.();
     setError(null);
     setStuck(false);
     if (clip) URL.revokeObjectURL(clip.url);

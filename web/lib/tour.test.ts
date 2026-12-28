@@ -345,7 +345,7 @@ test("it is offered only after setup, and never beside a call, a ring or someone
   const css = read("app/globals.css");
   assert.match(
     css,
-    /main:has\(\[data-urgent\]\) :is\(\.hello, \.tour-offer\), \[data-screens\]:has\(> \[role="alertdialog"\]\) \.tour-offer \{ display: none; \}/,
+    /main:has\(\[data-urgent\]\) :is\(\.hello, \.tour-offer\), body:has\(> \[data-urgent\]\) :is\(\.hello, \.tour-offer\), \[data-screens\]:has\(> \[role="alertdialog"\]\) \.tour-offer \{ display: none; \}/,
   );
 });
 

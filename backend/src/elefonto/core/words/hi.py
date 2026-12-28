@@ -1,7 +1,17 @@
 """Hindi calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="एलेफ़ोंटो",
@@ -68,5 +78,41 @@ WORDS = CallWords(
         breaking_off="और, कि, तो, क्योंकि, मतलब",
         mood="मन, मूड, उदास, हाल",
         listening="हाँ, अच्छा, हम्म, ठीक है, सही है",
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "हो गया। {day} {time}, {person} को फ़ोन।",
+            Answer.PUT_ASIDE: "हो गया। आज {person} को फ़ोन नहीं।",
+            Answer.DIDNT_SAVE: "यह सेव नहीं हुआ। फिर से कोशिश करें।",
+            Answer.CALL: "अभी {person} को कॉल करें?",
+            Answer.TALKED: "आज {person} से बात हुई?",
+            Answer.NOT_TODAY: "आज {person} को रहने दें?",
+            Answer.SUGGEST: "आज {person} को फ़ोन करें?",
+            Answer.WHICH: "{person} नाम के एक से ज़्यादा लोग हैं। किसकी बात है?",
+            Answer.WHO: "किसकी बात है?",
+            Answer.IS_IT: "क्या {person} की बात है?",
+            Answer.WHICH_DAY: "किस दिन?",
+            Answer.WHAT_TIME: "कितने बजे?",
+            Answer.CHECK: "सेव करने से पहले इसे देख लें।",
+            Answer.CANNOT_CALL: "अभी {person} को कॉल नहीं हो सकती।",
+            Answer.ON_SCREEN: "यह आपकी स्क्रीन पर है।",
+            Answer.BY_HAND: "यह यहाँ से करें।",
+            Answer.NOT_HERE: "यह यहाँ नहीं हो सकता।",
+            Answer.UNKNOWN: "यह नाम आपके सर्कल में नहीं है।",
+            Answer.ONE_THING: "एक बार में एक ही बात बताइए।",
+            Answer.MISSED: "यह समझ में नहीं आया। फिर से बताइए।",
+            Answer.NO_YES: "साफ़ हाँ सुनाई नहीं दी। किसी को कॉल नहीं गई।",
+            Answer.DANGER: "कोई ख़तरे में हो, तो अभी एक एक दो मिलाइए।",
+        },
+        today="आज",
+        tomorrow="कल {day}",
+        days="सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार",
+        months="जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर",
+        date="{number} {month}",
+        parts={4: "सुबह", 12: "दोपहर", 16: "शाम", 20: "रात"},
+        hour="{part} {clock} बजे",
+        minutes="{part} {clock} बजे",
+        yes="हाँ हाँजी haan haanji",
+        beside_yes="जी ji कॉल फ़ोन फोन call phone को ko अभी abhi करो करें करिए कीजिए कर दो दीजिए लगाओ लगाइए मिलाओ मिलाइए karo karen kar do lagao बिल्कुल ज़रूर जरूर ठीक है theek hai ओके प्लीज़ प्लीज",
     ),
 )

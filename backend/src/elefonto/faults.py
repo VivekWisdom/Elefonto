@@ -24,6 +24,9 @@ class Fault(StrEnum):
     NOTIFICATION = "notification"  # a push service refused it or didn't answer
     SAVE = "save"  # the worker gave up on saving something
     VOICE = "voice"  # not a failure: a copied voice was reported, and is deleted
+    # Someone rang a number whose account no longer exists, or a message was saved for nobody because
+    # the number was linked to another account.
+    LINE = "line"
 
 
 async def note(kind: Fault, times: int = 1) -> None:

@@ -22,7 +22,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, Field
 
-from .. import faults, notify, store
+from .. import faults, notify, store, switches
 from ..core import decisions, incoming, limits, message, speaker
 from ..core.age import pace
 from ..core.chat import needs_help
@@ -33,6 +33,7 @@ from ..core.openings import pick_voice
 from ..core.rules import Person, why_not_call, why_not_reach
 from ..sarvam import dictate, prism, safety, translate, voice
 from ..stores import messages as sent_ones
+from ..switches import Feature
 from . import chat
 from .phone import fingerprint
 from .who import MyPerson, MyUser
@@ -51,6 +52,14 @@ def is_on() -> bool:
 
 def only_if_on() -> None:
     if not is_on():
+        raise HTTPException(404, "There are no messages")
+
+
+def only_if_open() -> None:
+    """For a new one. What was sent can still be heard, answered and read: an answer may ask for
+    help."""
+    only_if_on()
+    if not switches.allows(Feature.OWN_VOICE):
         raise HTTPException(404, "There are no messages")
 
 
@@ -187,7 +196,7 @@ async def write_it_down(request: Request, user: MyUser, person: MyPerson) -> Typ
     from .app import spoken as said
     from .app import written_down
 
-    only_if_on()
+    only_if_open()
     refuse_if_not_allowed(person)
     found = await written_down(user, await said(request), [person.name])
     return Typed(text=message.clean(found.text)[: message.LONGEST])
@@ -197,7 +206,7 @@ async def write_it_down(request: Request, user: MyUser, person: MyPerson) -> Typ
 async def draft(user: MyUser, person: MyPerson, typed: Typed) -> Draft:
     from .app import allow
 
-    only_if_on()
+    only_if_open()
     refuse_if_not_allowed(person)
     theirs, mine = Language(person.language), Language(user.language)
     # Hindi and Marathi share an alphabet, so there the language of the screens decides.
@@ -230,7 +239,7 @@ async def hear(user: MyUser, person: MyPerson, wanted: ToHear) -> Response:
     """Exactly what the person will hear. The approval comes with it, and only fits this."""
     from .app import allow
 
-    only_if_on()
+    only_if_open()
     refuse_if_not_allowed(person)
     found = the_message(user, person, wanted.wrote, wanted.says)
     await allow(limits.Kind.MESSAGE, user)
@@ -242,7 +251,7 @@ async def hear(user: MyUser, person: MyPerson, wanted: ToHear) -> Response:
 @router.post("/people/{person_id}/messages", status_code=201)
 async def send(user: MyUser, person: MyPerson, wanted: ToSend) -> Link:
     """Makes the link, which the user sends themselves. Only for what they have just heard."""
-    only_if_on()
+    only_if_open()
     refuse_if_not_allowed(person)
     found = the_message(user, person, wanted.wrote, wanted.says)
     secret = os.environ["LIVEKIT_API_SECRET"]
@@ -258,7 +267,7 @@ async def send_text(user: MyUser, person: MyPerson, typed: Written) -> Link:
     """Makes the link, which the user sends themselves."""
     from .app import allow
 
-    chat.only_if_on()
+    chat.only_if_open()
     refuse_if_not_allowed(person)
     await allow(limits.Kind.TEXT, user)
     code = secrets.token_urlsafe(32)

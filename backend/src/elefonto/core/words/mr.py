@@ -1,7 +1,17 @@
 """Marathi calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="एलिफोंटो",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="मन, मूड, उदास, कशी आहे",
         listening="हो, बरं, हं, ठीक आहे, बरोबर",
         stop=' Yes for "हे फोन बंद करा" or "पुन्हा फोन करू नका". No for "ताई आता फोन करणार नाही", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "झालं. {day} {time}, {person} यांना फोन.",
+            Answer.PUT_ASIDE: "झालं. आज {person} यांना फोन नको.",
+            Answer.DIDNT_SAVE: "हे सेव्ह झालं नाही. पुन्हा प्रयत्न करा.",
+            Answer.CALL: "आत्ता {person} यांना कॉल करायचा?",
+            Answer.TALKED: "आज {person} यांच्याशी बोलणं झालं?",
+            Answer.NOT_TODAY: "आज {person} यांना फोन नको?",
+            Answer.SUGGEST: "आज {person} यांना फोन करायचा?",
+            Answer.WHICH: "{person} नावाचे एकापेक्षा जास्त लोक आहेत. कोण म्हणायचं आहे?",
+            Answer.WHO: "कोण म्हणायचं आहे?",
+            Answer.IS_IT: "{person} म्हणायचं आहे का?",
+            Answer.WHICH_DAY: "कोणत्या दिवशी?",
+            Answer.WHAT_TIME: "किती वाजता?",
+            Answer.CHECK: "सेव्ह करण्याआधी हे बघून घ्या.",
+            Answer.CANNOT_CALL: "आत्ता {person} यांना कॉल करता येणार नाही.",
+            Answer.ON_SCREEN: "हे तुमच्या स्क्रीनवर आहे.",
+            Answer.BY_HAND: "हे इथे करता येईल.",
+            Answer.NOT_HERE: "हे इथे करता येत नाही.",
+            Answer.UNKNOWN: "हे नाव तुमच्या गोतावळ्यात नाही.",
+            Answer.ONE_THING: "एका वेळी एकच गोष्ट सांगा.",
+            Answer.MISSED: "ते समजलं नाही. पुन्हा सांगा.",
+            Answer.NO_YES: "स्पष्ट हो ऐकू आलं नाही. कुणालाही कॉल गेला नाही.",
+            Answer.DANGER: "कुणी धोक्यात असेल, तर आत्ताच एक एक दोनवर फोन करा.",
+        },
+        today="आज",
+        tomorrow="उद्या",
+        days="सोमवारी मंगळवारी बुधवारी गुरुवारी शुक्रवारी शनिवारी रविवारी",
+        months="जानेवारी फेब्रुवारी मार्च एप्रिल मे जून जुलै ऑगस्ट सप्टेंबर ऑक्टोबर नोव्हेंबर डिसेंबर",
+        date="{number} {month}",
+        parts={4: "सकाळी", 12: "दुपारी", 16: "संध्याकाळी", 20: "रात्री"},
+        hour="{part} {clock} वाजता",
+        minutes="{part} {clock} वाजता",
+        yes="हो होय हां",
+        beside_yes="कॉल फोन करा कर लावा लाव यांना ला आत्ता आत्ताच ठीक आहे चालेल ओके प्लीज",
     ),
 )

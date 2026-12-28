@@ -73,12 +73,13 @@ export async function loadSound(path: string) {
 }
 
 /** The same for a sound that has to be asked for with something. Also gives the reply's headers. */
-export async function askForSound(path: string, json: unknown) {
+export async function askForSound(path: string, json: unknown, signal?: AbortSignal) {
   if (onTour()) throw notOnTour();
   const response = await fetch(path, {
     method: "POST",
     body: JSON.stringify(json),
     headers: { "Content-Type": "application/json" },
+    signal,
   });
   if (!response.ok) {
     throw new ApiError(response.status, (await response.json().catch(() => null))?.detail);

@@ -14,10 +14,12 @@ import { OwnHoursSettings } from "@/components/own-hours";
 import { PhoneLine } from "@/components/phone-line";
 import { LanguageChoice, useWords } from "@/components/screens";
 import { ShareApp } from "@/components/share-app";
+import { SpokenAnswers } from "@/components/spoken-answers";
 import { TourLink } from "@/components/tour-offer";
 import { useLoad } from "@/lib/api";
 import type { Me } from "@/lib/people";
 import { heading, hint, quiet, secondary, title } from "@/lib/ui";
+import { adminLink } from "../admin/link";
 
 /**
  * The language of the screens, notifications and the account. The language of someone's calls is on
@@ -45,7 +47,9 @@ export function SettingsScreen() {
         <OwnHoursSettings />
       </div>
 
-      {me.can_keep_words && <KeepWords />}
+      {me.tell_speaks && <SpokenAnswers />}
+
+      {me.can_keep_words && <KeepWords paused={me.paused?.includes("words")} />}
       {me.can_keep_words && <AboutMe />}
 
       <PhoneLine />
@@ -58,9 +62,7 @@ export function SettingsScreen() {
         about={me.can_send_messages ? words.family.voiceAbout : words.voice.about}
       />
 
-      {me.sees_numbers && (
-        <Page href="/numbers" name={words.numbers.title} about={words.numbers.open} />
-      )}
+      {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
 
       <ShareApp />
 

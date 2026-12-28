@@ -16,7 +16,7 @@ type Reply = (path?: unknown, init?: RequestInit) => Promise<Response>;
 async function opened(reply: Reply, path = "/", props = { to: "/", main: false }) {
   const before = [globalThis.fetch, globalThis.window] as const;
   Object.assign(globalThis, { fetch: reply, window: { location: { hash: "", assign: () => null } } });
-  const page = await screen(TryIt, props, en, path);
+  const page = await screen(TryIt, props, en, null, path);
   await page.press(en.welcome.open);
   await new Promise((done) => setTimeout(done, 10));
   Object.assign(globalThis, { fetch: before[0], window: before[1] });

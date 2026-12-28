@@ -10,7 +10,7 @@ from a case ending we know, and nothing beside it may make it someone else: "Roh
 import itertools
 import re
 import unicodedata
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
 from .decisions import TO_HINDI
@@ -479,6 +479,11 @@ class _Found:
     first: int
     last: int
     ending: str
+    written: str = ""  # the ending as it stands there
+
+
+def _rest(word: str, stem: _Stem) -> str:
+    return word.removeprefix(stem.text).strip("\u200c\u200d") if stem.ending else ""
 
 
 def _named(words: Sequence[str], person: Person) -> list[_Found]:
@@ -494,12 +499,12 @@ def _named(words: Sequence[str], person: Person) -> list[_Found]:
             if all(_same(name, _read(word)) for name, word in before):
                 stem = next((x for x in _stems(words[last]) if _same(whole[-1], x.word)), None)
                 if stem:
-                    found.append(_Found(at, last, stem.ending))
+                    found.append(_Found(at, last, stem.ending, _rest(words[last], stem)))
                     at = last + 1
                     continue
         for stem in _stems(words[at]):
             if any(_same(one, stem.word) for one in alone) or _relation(stem.text) in known_as:
-                found.append(_Found(at, at, stem.ending))
+                found.append(_Found(at, at, stem.ending, _rest(words[at], stem)))
                 break
         at += 1
     return found
@@ -594,7 +599,7 @@ def words_that_are_nobody(text: str, people: Sequence[Person]) -> set[str]:
     }
 
 
-def _places(found: Sequence[_Found]) -> set[int]:
+def _places(found: Iterable[_Found]) -> set[int]:
     return {at for one in found for at in range(one.first, one.last + 1)}
 
 
@@ -603,6 +608,18 @@ def others(text: str, people: Sequence[Person]) -> list[str]:
     words = tokens(text)
     theirs = _places([one for person in people for one in _named(words, person)])
     return [as_written(word) for at, word in enumerate(words) if at not in theirs]
+
+
+def marked(text: str, person: Person, mark: str) -> list[str]:
+    """The words of the text, with `mark` in place of their name. Its ending stays on it."""
+    words = tokens(text)
+    found = {one.first: one for one in _named(words, person)}
+    inside = _places(found.values()) - found.keys()
+    return [
+        mark + as_written(found[at].written) if at in found else as_written(word)
+        for at, word in enumerate(words)
+        if at not in inside
+    ]
 
 
 def is_known(word: str) -> bool:

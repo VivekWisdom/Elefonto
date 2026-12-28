@@ -86,11 +86,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "If people can ring a phone number that the AI answers",
-    "For now only the maker of this app has this. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days.",
+    "For now there is one such number. It answers for the maker of this app, or for one other account that the maker has linked it to. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. You may get an alert while someone you saved is on the phone with the AI. For that we keep who it is and when it began and ended, until the daily clean-up once it’s a day old. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days. If the number is linked to another account during a call, that account gets nothing of the call. Only a call for help in those minutes alerts both.",
   ],
   [
     "What that phone number could do later",
-    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all. An alert while someone you saved is on the phone with the AI: we would keep who it is, when it began and ended, and whether you pressed Join, until the daily clean-up once it’s a day old. Join, only for the maker: the AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
+    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
@@ -114,7 +114,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "Your Google account, if you sign in",
-    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line. The maker of this app names those accounts by their email address, sees only theirs, and uses it for nothing else. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
+    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line. The maker of this app sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line. The maker uses it only to say who may, and whose the phone number is. Nothing from inside your space is there: no person, call, note or message. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
+  ],
+  [
+    "If the maker of this app changes something for your account",
+    "Such as whether it may use the phone line. Then we keep what was changed, when, and the internal numbers of the accounts it was about, never a name or an email address. That line is deleted after a year, in the daily clean-up. Nobody can change it or delete it sooner, so it also stays when you delete everything. It then names nobody.",
   ],
   [
     "What you write to the maker of this app",
@@ -127,6 +131,10 @@ const KEPT: [string, string][] = [
   [
     "Notes in your browser about the tour",
     "That Today has offered to show you around, and the stop where you left the tour. They never leave your browser. They stay until you clear its data for this site; the stop goes when you finish the tour.",
+  ],
+  [
+    "If the elephant answers you aloud",
+    "Then Sarvam speaks his answers, so it gets the line with the name, day and time in it. The sound of a line with a name is never saved here. If you ask for a reminder without a note and all of it is clear, or say “Not today”, it’s saved at once, and you can undo it. After he asks “Call Mammi now?” aloud, your microphone may be on for up to five seconds. If you speak, that recording goes to Sarvam, which writes it down and checks the words for danger. We keep neither. If nobody speaks, or your browser can’t tell, nothing is sent. If you switch his voice off in Settings, only your browser keeps a note of that.",
   ],
 ];
 
@@ -295,10 +303,12 @@ export default function PrivacyPage() {
           stays until you delete it. Signing out only closes it in that browser.
         </p>
         <p>
-          Two things can last longer. Daily limits need a count of what is used, such as visits, calls,
+          Three things can last longer. Daily limits need a count of what is used, such as visits, calls,
           recordings, feedback and questions made from recaps. So the kind and time of each stays
           for 90 days, without your name. The AI voice’s fixed lines, some of
           which say your names, can stay on our servers’ temporary disks until those restart.
+          If the maker of this app changed something for your account, a line with its internal number
+          stays for a year.
         </p>
       </Section>
 
