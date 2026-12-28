@@ -1,7 +1,17 @@
 """Kannada calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="ಎಲೆಫೋಂಟೋ",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="ಮನಸ್ಸು, ಮೂಡ್, ಬೇಜಾರು, ಹೇಗಿದ್ದೀನಿ",
         listening="ಹೌದು, ಸರಿ, ಹೂಂ, ಓಕೆ, ಹೌದಾ",
         stop=' Yes for "ಈ ಫೋನ್ ಎಲ್ಲಾ ನಿಲ್ಲಿಸಿ" or "ಇನ್ನು ಫೋನ್ ಮಾಡಬೇಡಿ". No for "ಅಕ್ಕ ಇನ್ನು ಫೋನ್ ಮಾಡಲ್ಲ", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "ಆಯಿತು. {day} {time}, {person} ಅವರಿಗೆ ಕರೆ.",
+            Answer.PUT_ASIDE: "ಆಯಿತು. ಇಂದು {person} ಅವರಿಗೆ ಫೋನ್ ಬೇಡ.",
+            Answer.DIDNT_SAVE: "ಇದು ಸೇವ್ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+            Answer.CALL: "ಈಗ {person} ಅವರಿಗೆ ಕರೆ ಮಾಡಬೇಕೇ?",
+            Answer.TALKED: "ಇಂದು {person} ಅವರ ಜೊತೆ ಮಾತಾಡಿದಿರಾ?",
+            Answer.NOT_TODAY: "ಇಂದು {person} ಅವರಿಗೆ ಫೋನ್ ಬೇಡವೇ?",
+            Answer.SUGGEST: "ಇಂದು {person} ಅವರಿಗೆ ಫೋನ್ ಮಾಡೋಣವೇ?",
+            Answer.WHICH: "{person} ಹೆಸರಿನಲ್ಲಿ ಒಬ್ಬರಿಗಿಂತ ಹೆಚ್ಚು ಜನ ಇದ್ದಾರೆ. ಯಾರು?",
+            Answer.WHO: "ಯಾರ ಬಗ್ಗೆ ಹೇಳುತ್ತಿದ್ದೀರಿ?",
+            Answer.IS_IT: "{person} ಅವರ ಬಗ್ಗೆಯೇ?",
+            Answer.WHICH_DAY: "ಯಾವ ದಿನ?",
+            Answer.WHAT_TIME: "ಎಷ್ಟು ಗಂಟೆಗೆ?",
+            Answer.CHECK: "ಸೇವ್ ಮಾಡುವ ಮೊದಲು ಇದನ್ನು ನೋಡಿ.",
+            Answer.CANNOT_CALL: "ಈಗ {person} ಅವರಿಗೆ ಕರೆ ಮಾಡಲು ಆಗುವುದಿಲ್ಲ.",
+            Answer.ON_SCREEN: "ಇದು ನಿಮ್ಮ ಸ್ಕ್ರೀನ್ ಮೇಲಿದೆ.",
+            Answer.BY_HAND: "ಇದನ್ನು ಇಲ್ಲಿ ಮಾಡಬಹುದು.",
+            Answer.NOT_HERE: "ಇದನ್ನು ಇಲ್ಲಿ ಮಾಡಲು ಆಗುವುದಿಲ್ಲ.",
+            Answer.UNKNOWN: "ಈ ಹೆಸರು ನಿಮ್ಮ ಬಳಗದಲ್ಲಿ ಇಲ್ಲ.",
+            Answer.ONE_THING: "ಒಂದು ಸಲಕ್ಕೆ ಒಂದೇ ವಿಷಯ ಹೇಳಿ.",
+            Answer.MISSED: "ಅದು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ.",
+            Answer.NO_YES: "ಸ್ಪಷ್ಟವಾಗಿ ಹೌದು ಎಂದು ಕೇಳಿಸಲಿಲ್ಲ. ಯಾರಿಗೂ ಕರೆ ಹೋಗಿಲ್ಲ.",
+            Answer.DANGER: "ಯಾರಾದರೂ ಅಪಾಯದಲ್ಲಿದ್ದರೆ, ಈಗಲೇ ಒಂದು ಒಂದು ಎರಡಕ್ಕೆ ಫೋನ್ ಮಾಡಿ.",
+        },
+        today="ಇಂದು",
+        tomorrow="ನಾಳೆ",
+        days="ಸೋಮವಾರ ಮಂಗಳವಾರ ಬುಧವಾರ ಗುರುವಾರ ಶುಕ್ರವಾರ ಶನಿವಾರ ಭಾನುವಾರ",
+        months="ಜನವರಿ ಫೆಬ್ರವರಿ ಮಾರ್ಚ್ ಏಪ್ರಿಲ್ ಮೇ ಜೂನ್ ಜುಲೈ ಆಗಸ್ಟ್ ಸೆಪ್ಟೆಂಬರ್ ಅಕ್ಟೋಬರ್ ನವೆಂಬರ್ ಡಿಸೆಂಬರ್",
+        date="{month} {number}",
+        parts={4: "ಬೆಳಿಗ್ಗೆ", 12: "ಮಧ್ಯಾಹ್ನ", 16: "ಸಂಜೆ", 20: "ರಾತ್ರಿ"},
+        hour="{part} {clock} ಗಂಟೆಗೆ",
+        minutes="{part} {clock} ಗಂಟೆಗೆ",
+        yes="ಹೌದು",
+        beside_yes="ಕರೆ ಕಾಲ್ ಫೋನ್ ಅವರಿಗೆ ಗೆ ಮಾಡಿ ಮಾಡು ಮಾಡಬೇಕು ಈಗ ಈಗಲೇ ಸರಿ ಓಕೆ ಪ್ಲೀಸ್",
     ),
 )

@@ -1,7 +1,17 @@
 """Gujarati calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="એલેફોન્ટો",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="મન, મૂડ, ઉદાસ, કેવું લાગે છે",
         listening="હા, સારું, હં, ઠીક છે, બરાબર",
         stop=' Yes for "આ ફોન બંધ કરો" or "હવે ફોન ન કરતા". No for "બહેન હવે ફોન નહીં કરે", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "થઈ ગયું. {day} {time}, {person}ને ફોન.",
+            Answer.PUT_ASIDE: "થઈ ગયું. આજે {person}ને ફોન નહીં.",
+            Answer.DIDNT_SAVE: "આ સેવ ન થયું. ફરી પ્રયત્ન કરો.",
+            Answer.CALL: "હમણાં {person}ને કૉલ કરવો છે?",
+            Answer.TALKED: "આજે {person} સાથે વાત થઈ?",
+            Answer.NOT_TODAY: "આજે {person}ને ફોન નથી કરવો?",
+            Answer.SUGGEST: "આજે {person}ને ફોન કરવો છે?",
+            Answer.WHICH: "{person} નામના એકથી વધારે લોકો છે. કોની વાત છે?",
+            Answer.WHO: "કોની વાત છે?",
+            Answer.IS_IT: "શું {person}ની વાત છે?",
+            Answer.WHICH_DAY: "કયા દિવસે?",
+            Answer.WHAT_TIME: "કેટલા વાગ્યે?",
+            Answer.CHECK: "સેવ કરતાં પહેલાં આ જોઈ લો.",
+            Answer.CANNOT_CALL: "હમણાં {person}ને કૉલ નહીં થઈ શકે.",
+            Answer.ON_SCREEN: "એ તમારી સ્ક્રીન પર છે.",
+            Answer.BY_HAND: "આ અહીં કરી શકાય.",
+            Answer.NOT_HERE: "આ અહીં થઈ શકતું નથી.",
+            Answer.UNKNOWN: "આ નામ તમારા સર્કલમાં નથી.",
+            Answer.ONE_THING: "એક વખતે એક જ વાત કહો.",
+            Answer.MISSED: "એ સમજાયું નહીં. ફરીથી કહો.",
+            Answer.NO_YES: "ચોખ્ખી હા સંભળાઈ નહીં. કોઈને કૉલ ગયો નથી.",
+            Answer.DANGER: "કોઈ જોખમમાં હોય, તો હમણાં એક એક બેને ફોન કરો.",
+        },
+        today="આજે",
+        tomorrow="આવતી કાલે",
+        days="સોમવારે મંગળવારે બુધવારે ગુરુવારે શુક્રવારે શનિવારે રવિવારે",
+        months="જાન્યુઆરી ફેબ્રુઆરી માર્ચ એપ્રિલ મે જૂન જુલાઈ ઑગસ્ટ સપ્ટેમ્બર ઑક્ટોબર નવેમ્બર ડિસેમ્બર",
+        date="{number} {month}એ",
+        parts={4: "સવારે", 12: "બપોરે", 16: "સાંજે", 20: "રાત્રે"},
+        hour="{part} {clock} વાગ્યે",
+        minutes="{part} {clock} વાગ્યે",
+        yes="હા હાજી",
+        beside_yes="જી કૉલ કોલ ફોન ને કરો કરી દો લગાવો હમણાં જ બરાબર ઓકે પ્લીઝ",
     ),
 )

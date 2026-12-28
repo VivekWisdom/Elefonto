@@ -1,7 +1,8 @@
 """The user tells the elephant on Today what to do. Off unless TELL=1.
 
 A recording goes in and a card comes out. Nothing is called, saved or changed here: the card's button
-goes through the ordinary routes, with their consent, hours, stops and limits. The recording and the
+goes through the ordinary routes, with their consent, hours, stops and limits. With TELL_SPEAKS=1 he
+answers aloud (`api/answers.py`), and the card may say that no press is needed. The recording and the
 words are never kept or logged.
 """
 
@@ -28,6 +29,11 @@ router = APIRouter(prefix="/api")
 
 def is_on() -> bool:
     return os.environ.get("TELL") == "1"
+
+
+def speaks() -> bool:
+    """He also answers aloud, and does what can be undone without a press."""
+    return is_on() and os.environ.get("TELL_SPEAKS") == "1"
 
 
 class Someone(BaseModel):
@@ -60,6 +66,7 @@ class Card(BaseModel):
     page: Page | None = None
     draft: ToRemind | None = None
     said: str | None = None  # only where the user has to see what was heard
+    at_once: bool | None = None  # the screen may do it without a press. Only while he speaks
 
 
 def someone(person: Person, task: Task | None, *, to_choose: bool = False) -> Someone:
@@ -75,7 +82,7 @@ def someone(person: Person, task: Task | None, *, to_choose: bool = False) -> So
     return shown
 
 
-def card_for(found: tell.Understood, said: str, *, checked: bool) -> Card:
+def card_for(found: tell.Understood, said: str, *, checked: bool, at_once: bool = False) -> Card:
     draft = found.draft
     return Card(
         outcome=found.outcome,
@@ -96,6 +103,7 @@ def card_for(found: tell.Understood, said: str, *, checked: bool) -> Card:
             repeat=draft.repeat,
         ),
         said=said if draft or found.outcome is Outcome.MISSED else None,
+        at_once=True if at_once and checked and speaks() else None,
     )
 
 
@@ -109,7 +117,7 @@ async def tell_the_elephant(request: Request, user: MyUser, timezone: TimeZone) 
     people = tell.who_may_be_meant([person for person, _ in await store.people_of(user.id)])
     await allow(limits.Kind.TELL, user)
     now, usual = datetime.now(ZoneInfo(timezone)), Language(user.language)
-    answer = await listener.listen(voice.client(), clip, people, now, usual)
+    answer = await listener.listen(voice.client(), clip, people, now, usual, alone=speaks())
     if not answer.said:
         raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
-    return card_for(answer.found, answer.said, checked=answer.checked)
+    return card_for(answer.found, answer.said, checked=answer.checked, at_once=answer.at_once)
