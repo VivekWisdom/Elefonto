@@ -966,6 +966,98 @@ export const TEXT_PAGE: Record<CallLanguage, TextPage> = {
   },
 };
 
+type MessageLink = {
+  /** It was opened as often as it can be. */
+  notAgain: string;
+  /** The button that ends messages and calls, the question after it, and then the yes. */
+  stop: string;
+  stopAsk: string;
+  stopYes: string;
+  /** Also after they said or typed it. */
+  stopped: string;
+};
+
+/** On the page of a message, in a voice or as text. The no is `reportNo` of `CALL_PAGE`. */
+export const MESSAGE_LINK: Record<CallLanguage, MessageLink> = {
+  hi: {
+    notAgain: "संदेश अब फिर से नहीं खुलेगा। जवाब अब भी दिया जा सकता है।",
+    stop: "संदेश और कॉल बंद करें",
+    stopAsk: "इस ऐप से इनके संदेश और कॉल हमेशा के लिए बंद कर दें?",
+    stopYes: "हाँ, बंद करें",
+    stopped: "हो गया। इस ऐप से इनके संदेश और कॉल अब नहीं आएँगे।",
+  },
+  en: {
+    notAgain: "The message can’t be opened again. You can still answer.",
+    stop: "Stop messages and calls",
+    stopAsk: "Stop all messages and calls from this person through this app, for good?",
+    stopYes: "Yes, stop them",
+    stopped: "Done. No more messages or calls from this person will come through this app.",
+  },
+  bn: {
+    notAgain: "মেসেজটা আর খোলা যাবে না। তবে উত্তর দেওয়া যাবে।",
+    stop: "মেসেজ আর কল বন্ধ করুন",
+    stopAsk: "এই অ্যাপ থেকে ওঁর মেসেজ আর কল চিরদিনের জন্য বন্ধ করবেন?",
+    stopYes: "হ্যাঁ, বন্ধ করুন",
+    stopped: "হয়ে গেছে। এই অ্যাপ থেকে ওঁর মেসেজ বা কল আর আসবে না।",
+  },
+  ta: {
+    notAgain: "செய்தியை இனி திறக்க முடியாது. ஆனா பதில் சொல்லலாம்.",
+    stop: "செய்தியும் அழைப்பும் நிறுத்துங்க",
+    stopAsk: "இந்த ஆப்ல இருந்து இவங்களோட செய்தியும் அழைப்பும் நிரந்தரமா நிறுத்தணுமா?",
+    stopYes: "ஆமா, நிறுத்துங்க",
+    stopped: "ஆச்சு. இந்த ஆப்ல இருந்து இவங்களோட செய்தியும் அழைப்பும் இனி வராது.",
+  },
+  te: {
+    notAgain: "సందేశం ఇక తెరుచుకోదు. కానీ జవాబివ్వవచ్చు.",
+    stop: "సందేశాలు, కాల్స్ ఆపండి",
+    stopAsk: "ఈ యాప్ నుంచి వీరి సందేశాలు, కాల్స్ శాశ్వతంగా ఆపాలా?",
+    stopYes: "అవును, ఆపండి",
+    stopped: "అయిపోయింది. ఈ యాప్ నుంచి వీరి సందేశాలు, కాల్స్ ఇక రావు.",
+  },
+  kn: {
+    notAgain: "ಸಂದೇಶ ಇನ್ನು ತೆರೆಯುವುದಿಲ್ಲ. ಆದರೆ ಉತ್ತರ ಕೊಡಬಹುದು.",
+    stop: "ಸಂದೇಶ, ಕರೆ ನಿಲ್ಲಿಸಿ",
+    stopAsk: "ಈ ಆ್ಯಪ್‌ನಿಂದ ಇವರ ಸಂದೇಶ, ಕರೆಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ನಿಲ್ಲಿಸಬೇಕೇ?",
+    stopYes: "ಹೌದು, ನಿಲ್ಲಿಸಿ",
+    stopped: "ಆಯಿತು. ಈ ಆ್ಯಪ್‌ನಿಂದ ಇವರ ಸಂದೇಶ, ಕರೆ ಇನ್ನು ಬರುವುದಿಲ್ಲ.",
+  },
+  ml: {
+    notAgain: "സന്ദേശം ഇനി തുറക്കില്ല. പക്ഷേ മറുപടി തരാം.",
+    stop: "സന്ദേശവും കോളും നിർത്തൂ",
+    stopAsk: "ഈ ആപ്പിൽ നിന്ന് ഇവരുടെ സന്ദേശവും കോളും എന്നേക്കുമായി നിർത്തണോ?",
+    stopYes: "അതെ, നിർത്തൂ",
+    stopped: "കഴിഞ്ഞു. ഈ ആപ്പിൽ നിന്ന് ഇവരുടെ സന്ദേശവും കോളും ഇനി വരില്ല.",
+  },
+  mr: {
+    notAgain: "निरोप आता पुन्हा उघडणार नाही. पण उत्तर देता येईल.",
+    stop: "निरोप आणि कॉल बंद करा",
+    stopAsk: "या अ‍ॅपवरून यांचे निरोप आणि कॉल कायमचे बंद करायचे?",
+    stopYes: "हो, बंद करा",
+    stopped: "झालं. या अ‍ॅपवरून यांचे निरोप आणि कॉल आता येणार नाहीत.",
+  },
+  gu: {
+    notAgain: "સંદેશો હવે ફરી ખૂલશે નહીં. પણ જવાબ આપી શકાશે.",
+    stop: "સંદેશા અને કૉલ બંધ કરો",
+    stopAsk: "આ એપમાંથી એમના સંદેશા અને કૉલ કાયમ માટે બંધ કરવા છે?",
+    stopYes: "હા, બંધ કરો",
+    stopped: "થઈ ગયું. આ એપમાંથી એમના સંદેશા અને કૉલ હવે નહીં આવે.",
+  },
+  pa: {
+    notAgain: "ਸੁਨੇਹਾ ਹੁਣ ਫਿਰ ਨਹੀਂ ਖੁੱਲ੍ਹੇਗਾ। ਪਰ ਜਵਾਬ ਦਿੱਤਾ ਜਾ ਸਕਦਾ ਹੈ।",
+    stop: "ਸੁਨੇਹੇ ਅਤੇ ਕਾਲ ਬੰਦ ਕਰੋ",
+    stopAsk: "ਇਸ ਐਪ ਤੋਂ ਇਹਨਾਂ ਦੇ ਸੁਨੇਹੇ ਅਤੇ ਕਾਲ ਹਮੇਸ਼ਾ ਲਈ ਬੰਦ ਕਰਨੇ ਹਨ?",
+    stopYes: "ਹਾਂ, ਬੰਦ ਕਰੋ",
+    stopped: "ਹੋ ਗਿਆ। ਇਸ ਐਪ ਤੋਂ ਇਹਨਾਂ ਦੇ ਸੁਨੇਹੇ ਅਤੇ ਕਾਲ ਹੁਣ ਨਹੀਂ ਆਉਣਗੇ।",
+  },
+  od: {
+    notAgain: "ବାର୍ତ୍ତାଟି ଆଉ ଖୋଲିବ ନାହିଁ। କିନ୍ତୁ ଉତ୍ତର ଦେଇହେବ।",
+    stop: "ବାର୍ତ୍ତା ଓ କଲ୍ ବନ୍ଦ କରନ୍ତୁ",
+    stopAsk: "ଏହି ଆପ୍‌ରୁ ଏହାଙ୍କର ବାର୍ତ୍ତା ଓ କଲ୍ ସବୁଦିନ ପାଇଁ ବନ୍ଦ କରିବେ?",
+    stopYes: "ହଁ, ବନ୍ଦ କରନ୍ତୁ",
+    stopped: "ହୋଇଗଲା। ଏହି ଆପ୍‌ରୁ ଏହାଙ୍କର ବାର୍ତ୍ତା କି କଲ୍ ଆଉ ଆସିବ ନାହିଁ।",
+  },
+};
+
 /** When the user keeps the words of chats. On the page of the call, and for a caller with an account. */
 type WrittenDown = {
   writes: (name: string) => string;

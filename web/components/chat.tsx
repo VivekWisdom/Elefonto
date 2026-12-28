@@ -10,8 +10,9 @@ import { heading, hint, secondary } from "@/lib/ui";
 import { Chevron } from "./chevron";
 import { LoadFailed } from "./load-failed";
 import { type Recap, RecapBody } from "./recap-body";
+import { RemoveMessage } from "./remove-message";
 import { useWords } from "./screens";
-import { VoiceMessage } from "./voice-message";
+import { maySend, VoiceMessage } from "./voice-message";
 import { WriteText } from "./write-text";
 
 type Sent = {
@@ -25,14 +26,17 @@ type Sent = {
   /** Or else as text. */
   in_voice: boolean;
   opened: boolean;
+  /** An answer to it was a call for help, even if the two have talked since. */
+  urgent: boolean;
 };
-type Answer = {
+export type Answer = {
   kind: "answer";
   at: string;
   /** Of the message it belongs to. */
   id: string;
   text: string;
   shown: string | null;
+  /** They may need help, and the two haven't talked since. */
   urgent: boolean;
 };
 type Card = {
@@ -41,14 +45,16 @@ type Card = {
   recap: Recap & { id: string; is_sample: boolean; incoming: boolean };
 };
 type Entry = Sent | Answer | Card | { kind: "talked"; at: string };
-/** Oldest first. `help`: they may need it, so it stands above the chat. */
-export type ChatPart = { entries: Entry[]; more: boolean; help: Answer | null };
+/** Oldest first. */
+export type ChatPart = { entries: Entry[]; more: boolean };
 
 type Props = {
   person: Person;
   /** Changes when the two have talked, so that the chat is read again. */
   version: string;
-  /** What stands between a call for help and the chat: their yes, a stop, and the call button. */
+  /** After a message was deleted: their call for help may have gone with it. */
+  onRemoved: () => void;
+  /** What stands above the chat: their yes, a stop, and the call button. */
   children: React.ReactNode;
 };
 
@@ -58,7 +64,7 @@ export function ChatBelow({ on, ...props }: Props & { on?: boolean }) {
 }
 
 /** Everything between the user and one person in one place, on that person's page. */
-function Chat({ person, version, children }: Props) {
+function Chat({ person, version, onRemoved, children }: Props) {
   const words = useWords();
   const t = words.chat;
   const path = `/api/people/${person.id}/chat?timezone=${encodeURIComponent(ownZone())}`;
@@ -66,7 +72,7 @@ function Chat({ person, version, children }: Props) {
   /** What was asked for before the newest part, and whether there is still more. */
   const [older, setOlder] = useState<ChatPart | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const read = useRef(version);
 
   function readAgain() {
@@ -81,13 +87,13 @@ function Chat({ person, version, children }: Props) {
     reload();
   }, [version, reload]);
 
-  async function run(change: () => Promise<void>) {
+  async function run(change: () => Promise<void>, otherwise: string) {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       await change();
     } catch {
-      setError(true);
+      setError(otherwise);
     } finally {
       setBusy(false);
     }
@@ -102,17 +108,17 @@ function Chat({ person, version, children }: Props) {
       const before = encodeURIComponent(entries[0].at);
       const found = await api<ChatPart>(`${path}&before=${before}`);
       setOlder({ ...found, entries: [...found.entries, ...(older?.entries ?? [])] });
-    });
+    }, t.olderFailed);
 
   const remove = (id: string) =>
     run(async () => {
       await api(`/api/people/${person.id}/messages/${id}`, { method: "DELETE" });
       readAgain();
-    });
+      onRemoved();
+    }, words.didntSave);
 
   return (
     <>
-      {data?.help && <NeedsHelp answer={data.help} />}
       {children}
       <section className="flex flex-col gap-3">
         <h2 className={heading}>{t.title}</h2>
@@ -123,7 +129,7 @@ function Chat({ person, version, children }: Props) {
         )}
         {error && (
           <p role="alert" className="text-xl text-danger">
-            {words.didntSave}
+            {error}
           </p>
         )}
         {entries.length > 0 && (
@@ -156,27 +162,10 @@ function Chat({ person, version, children }: Props) {
             </ol>
           </div>
         )}
-        {!person.cannot_ring && person.is_adult && (
-          <WriteText person={person} onSent={readAgain} />
-        )}
+        {maySend(person) && <WriteText person={person} onSent={readAgain} />}
         <VoiceMessage person={person} inChat onSent={readAgain} />
       </section>
     </>
-  );
-}
-
-/** Never folded and never scrolled away with the chat. */
-function NeedsHelp({ answer }: { answer: Answer }) {
-  const words = useWords();
-  const said = answer.shown ?? answer.text;
-  return (
-    <section data-urgent className="flex flex-col gap-2 rounded-2xl border-2 border-danger px-5 py-4">
-      <h2 className={`${heading} text-danger`}>{words.family.sayUrgent}</h2>
-      <p lang={langOf(said)} className="text-xl whitespace-pre-wrap wrap-anywhere">
-        {said}
-      </p>
-      <p className={hint}>{dayAndMonth(new Date(answer.at), words)}</p>
-    </section>
   );
 }
 
@@ -201,9 +190,7 @@ function Mine({ sent, busy, onRemove }: { sent: Sent; busy: boolean; onRemove: (
         </p>
       )}
       <More at={sent.at} state={sent.opened ? read : unread}>
-        <button type="button" disabled={busy} className={secondary} onClick={() => onRemove(sent.id)}>
-          {t.sayRemove}
-        </button>
+        <RemoveMessage urgent={sent.urgent} busy={busy} onRemove={() => onRemove(sent.id)} />
       </More>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SendLink } from "@/app/ring/send-link";
 import { api } from "@/lib/api";
 import type { CallLanguage } from "@/lib/call-languages";
@@ -22,6 +22,16 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
   const [link, setLink] = useState<Link | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const next = useRef<HTMLParagraphElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const had = useRef(link);
+
+  // The button they pressed is gone, so the keyboard goes on to what has come instead.
+  useEffect(() => {
+    if (had.current === link) return;
+    had.current = link;
+    (link ? next : box).current?.focus();
+  }, [link]);
 
   async function send() {
     setBusy(true);
@@ -29,7 +39,8 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
     try {
       // As it was typed: nothing is tidied up on the way.
       setLink(await api<Link>(`/api/people/${person.id}/texts`, { method: "POST", json: { text } }));
-      setText("");
+      // What they typed while it was being sent is still there for the next one.
+      setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
       onSent();
     } catch (reason) {
       setError(whyItFailed(reason, words));
@@ -41,7 +52,9 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
   if (link) {
     return (
       <div className="flex flex-col gap-3" aria-live="polite">
-        <p className="text-xl font-semibold">{t.sendLink}</p>
+        <p ref={next} tabIndex={-1} className="text-xl font-semibold outline-none">
+          {t.sendLink}
+        </p>
         <SendLink
           message={TEXT_PAGE[link.language].invite(person.name)}
           language={link.language}
@@ -64,6 +77,7 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
       }}
     >
       <textarea
+        ref={box}
         required
         rows={1}
         maxLength={LONGEST}

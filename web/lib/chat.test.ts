@@ -9,17 +9,20 @@ import { en } from "./words/en.ts";
 
 const asked: string[] = [];
 let answers: Record<string, unknown> = {};
+/** What never answers, and what answers with an error. */
+let [silent, broken]: string[][] = [[], []];
 
 const space = madeUpSpace(en);
 const theirs = space(`/api/people/${AGREED}`) as { recaps: object[]; name: string };
 const [sample] = theirs.recaps;
 const CHAT = `/api/people/${AGREED}/chat`;
+const HELP = `${CHAT}/help`;
 
 const recap = { kind: "recap", at: "2026-12-10T10:00:00Z", recap: sample };
 const talked = { kind: "talked", at: "2026-12-11T10:00:00Z" };
 const sent = {
   kind: "message", at: "2026-12-12T10:00:00Z", id: "m1", text: "<b>Hi</b> www.example.com",
-  says: null, language: "hi", in_voice: false, opened: true,
+  says: null, language: "hi", in_voice: false, opened: true, urgent: false,
 };
 const answer = {
   kind: "answer", at: "2026-12-13T10:00:00Z", id: "m1", text: "ठीक हूँ", shown: "I am fine", urgent: false,
@@ -27,9 +30,11 @@ const answer = {
 
 beforeEach(() => {
   asked.length = 0;
+  [silent, broken] = [[], []];
   answers = {
     "/api/me": { ...madeUpMe(en), can_chat: true },
-    [CHAT]: { entries: [recap, talked, sent, answer], more: false, help: null },
+    [CHAT]: { entries: [recap, talked, sent, answer], more: false },
+    [HELP]: null,
   };
   Object.assign(globalThis, {
     window: { location: { pathname: "/people/1", search: "", origin: "https://example.test" } },
@@ -37,7 +42,9 @@ beforeEach(() => {
       asked.push(`${method} ${path}`);
       const plain = path.split("?")[0];
       if (method === "DELETE") return new Response(null, { status: 204 });
-      return Response.json(answers[plain] ?? space(plain) ?? []);
+      if (silent.includes(plain)) return new Promise<Response>(() => null);
+      if (broken.includes(plain)) return Response.json({}, { status: 503 });
+      return Response.json(plain in answers ? answers[plain] : (space(plain) ?? []));
     },
   });
 });
@@ -99,7 +106,8 @@ test("a text is shown as it is: no HTML and nothing to press in it", async () =>
 
 test("someone who may need help stands above the chat and everything else, in no fold", async () => {
   const help = { ...answer, shown: "I fell", urgent: true };
-  answers[CHAT] = { entries: [recap], more: true, help };
+  answers[CHAT] = { entries: [recap], more: true };
+  answers[HELP] = help;
   const shown = await page();
   const notice = shown.all("section").find((one) => "data-urgent" in one.props)!;
   assert.ok(notice.text.includes(en.family.sayUrgent) && notice.text.includes("I fell"));
@@ -126,9 +134,9 @@ test("a stop they may have asked for and a missing yes stand above the chat too"
 });
 
 test("earlier parts come above, asked for by the time of the oldest one shown", async () => {
-  answers[CHAT] = { entries: [sent, answer], more: true, help: null };
+  answers[CHAT] = { entries: [sent, answer], more: true };
   const shown = await page();
-  answers[CHAT] = { entries: [recap, talked], more: false, help: null };
+  answers[CHAT] = { entries: [recap, talked], more: false };
   await shown.press(en.chat.older);
   assert.ok(asked.at(-1)!.endsWith(`&before=${encodeURIComponent(sent.at)}`));
   const text = box(shown)!.text;
@@ -140,17 +148,85 @@ test("one message can be deleted, and the chat is read again", async () => {
   const shown = await page();
   await shown.press(en.family.sayRemove);
   assert.ok(asked.includes(`DELETE /api/people/${AGREED}/messages/m1`));
-  assert.ok(asked.at(-1)!.startsWith(`GET ${CHAT}`));
+  assert.ok(asked.slice(-2).includes(`GET ${HELP}`)); // the box goes if that was the one
+  assert.ok(asked.slice(-2).some((one) => one.startsWith(`GET ${CHAT}?`)));
+});
+
+test("one whose answer may be a call for help is deleted only after a second press", async () => {
+  answers[CHAT] = { entries: [{ ...sent, urgent: true }], more: false };
+  const shown = await page();
+  const deleted = () => asked.some((one) => one.startsWith("DELETE"));
+  await shown.press(en.family.sayRemove);
+  assert.ok(!deleted() && shown.text().includes(en.chat.removeHelp));
+  await shown.press(en.keepIt);
+  assert.ok(!deleted() && !shown.text().includes(en.chat.removeHelp));
+  await shown.press(en.family.sayRemove);
+  await shown.press(en.family.sayRemove);
+  assert.ok(deleted());
+});
+
+test("the box for help waits for nothing else on the page, and outlives it", async () => {
+  answers[HELP] = { ...answer, shown: "I fell", urgent: true };
+  const person = `/api/people/${AGREED}`;
+  silent = [person, CHAT];
+  assert.ok((await page()).text().includes("I fell"));
+  [silent, broken] = [[], [person, CHAT]];
+  assert.ok((await page()).text().includes("I fell"));
+  broken = ["/api/me"]; // we don't even know if there is a chat
+  assert.ok((await page()).text().includes("I fell"));
+});
+
+test("the box for help is asked for again when it couldn't be read", async () => {
+  const [real, later] = [globalThis.setInterval, [] as (() => void)[]];
+  Object.assign(globalThis, { setInterval: (run: () => void) => later.push(run), clearInterval: () => null });
+  try {
+    broken = [HELP];
+    const shown = await page();
+    assert.equal(later.length, 1);
+    broken = [];
+    answers[HELP] = { ...answer, shown: "I fell", urgent: true };
+    later[0]();
+    await shown.sized(0);
+    assert.ok(shown.text().includes("I fell"));
+  } finally {
+    globalThis.setInterval = real;
+  }
+});
+
+test("the box is looked at again once the two have talked", async () => {
+  answers[HELP] = { ...answer, shown: "I fell", urgent: true };
+  answers[`/api/people/${AGREED}`] = { ...theirs, days_since: 3 };
+  const shown = await page();
+  answers[HELP] = null;
+  await shown.press(en.person.talkedToday);
+  assert.ok(!shown.text().includes("I fell"));
+});
+
+test("earlier ones that couldn't be read are not called something that wasn't saved", async () => {
+  answers[CHAT] = { entries: [sent, answer], more: true };
+  const shown = await page();
+  broken = [CHAT];
+  await shown.press(en.chat.older);
+  assert.ok(shown.text().includes(en.chat.olderFailed));
+  assert.ok(!shown.text().includes(en.didntSave));
+  assert.ok(shown.text().includes(answer.shown));
+});
+
+test("a long name can break on the whole page", async () => {
+  const shown = await page();
+  const around = shown.all("div")[0];
+  assert.match(String(around.props.className), /wrap-anywhere/);
+  assert.ok(around.text.includes(theirs.name));
 });
 
 test("a text says if it was opened, and a message in a voice if it was heard", async () => {
   assert.ok((await page()).text().includes(en.chat.opened));
-  answers[CHAT] = { entries: [{ ...sent, in_voice: true }], more: false, help: null };
+  answers[CHAT] = { entries: [{ ...sent, in_voice: true }], more: false };
   const text = (await page()).text();
   assert.ok(text.includes(en.family.sayHeard) && !text.includes(en.chat.opened));
 });
 
 test("an empty chat says so", async () => {
-  answers[CHAT] = { entries: [], more: false, help: null };
+  answers[CHAT] = { entries: [], more: false };
   assert.ok((await page()).text().includes(en.chat.empty));
 });

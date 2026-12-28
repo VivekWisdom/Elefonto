@@ -292,6 +292,8 @@ export const en = {
     another: "Write another",
     opened: "Opened",
     unopened: "Not opened yet",
+    olderFailed: "Those couldn’t load. Try again.",
+    removeHelp: "The answer to it may be a call for help. That goes too.",
   },
 
   askFirst: {

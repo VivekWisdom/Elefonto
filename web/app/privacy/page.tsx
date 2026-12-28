@@ -244,7 +244,7 @@ export default function PrivacyPage() {
           <li>
             If they write to you, the link opens that one text. An AI checks your answer, for a call
             for help or if you want no more calls. Then that person gets it, and it’s kept for up to
-            30 days.
+            30 days. “Stop messages and calls” is on that page too, and ends both.
           </li>
           <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to

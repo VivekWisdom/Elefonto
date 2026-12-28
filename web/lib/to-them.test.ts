@@ -4,6 +4,7 @@ import app from "../../app.config.json" with { type: "json" };
 import { ALL_LANGUAGES } from "./languages.ts";
 import {
   APP_PAGE,
+  MESSAGE_LINK,
   MESSAGE_PAGE,
   messageAsking,
   messageToConnect,
@@ -63,6 +64,17 @@ test("a text says who gets the answer and that an AI checks it, and its link nev
     seen.add(page.invite("Mammi"));
   }
   assert.equal(seen.size, ALL_LANGUAGES.length);
+});
+
+test("the button that ends messages and calls is short, and asks once more, in every language", () => {
+  const seen = new Set<string>();
+  for (const language of ALL_LANGUAGES) {
+    const page = MESSAGE_LINK[language];
+    assert.ok(page.stop.length <= 34 && page.stopYes.length <= 24, language);
+    assert.ok(page.stopAsk.endsWith("?") && page.stopAsk.length <= 90, language);
+    for (const text of Object.values(page)) seen.add(text);
+  }
+  assert.equal(seen.size, 5 * ALL_LANGUAGES.length);
 });
 
 test("asking for their yes names the AI and calls it one, and only an adult may chat with it", () => {

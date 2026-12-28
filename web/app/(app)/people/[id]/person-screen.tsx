@@ -13,6 +13,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { type Mood, type Recap, RecapBody } from "@/components/recap-body";
 import { Loading } from "@/components/loading";
 import { Moments } from "@/components/moments";
+import { NeedsHelp } from "@/components/needs-help";
 import { useWords } from "@/components/screens";
 import { SearchWords } from "@/components/search-words";
 import { Thread } from "@/components/thread";
@@ -36,6 +37,19 @@ type Detail = Person & {
 };
 
 export function PersonScreen({ id }: { id: string }) {
+  const { data: me, failed } = useLoad<Me>("/api/me");
+  const [turn, setTurn] = useState(0);
+  return (
+    // `contents`: a long name breaks everywhere on this page, and the layout stays as it is.
+    <div className="contents wrap-anywhere">
+      {/* Also when we couldn't ask whether there is a chat: then the server says so. */}
+      {(me ? me.can_chat : failed) && <NeedsHelp person={id} turn={turn} />}
+      <OnePerson id={id} me={me} onChange={() => setTurn((now) => now + 1)} />
+    </div>
+  );
+}
+
+function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: () => void }) {
   const router = useRouter();
   const words = useWords();
   const t = words.person;
@@ -45,7 +59,6 @@ export function PersonScreen({ id }: { id: string }) {
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [changes, setChanges] = useState(0); // to what they kept
-  const { data: me } = useLoad<Me>("/api/me");
 
   if (!person) {
     if (failed instanceof ApiError && [404, 422].includes(failed.status)) {
@@ -122,7 +135,12 @@ export function PersonScreen({ id }: { id: string }) {
         </p>
       )}
 
-      <ChatBelow on={inChat} person={person} version={String(person.days_since)}>
+      <ChatBelow
+        on={inChat}
+        person={person}
+        version={String(person.days_since)}
+        onRemoved={onChange}
+      >
         {person.may_have_stopped && (
           <section className="flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4">
             <h2 className={heading}>{t.didTheyStop}</h2>
@@ -179,7 +197,15 @@ export function PersonScreen({ id }: { id: string }) {
               type="button"
               disabled={busy}
               className={secondary}
-              onClick={() => send(() => api(`${path}/talked`, { method: "POST" }))}
+              onClick={() =>
+                send(
+                  () => api(`${path}/talked`, { method: "POST" }),
+                  () => {
+                    reload();
+                    onChange();
+                  },
+                )
+              }
             >
               {t.talkedToday}
             </button>

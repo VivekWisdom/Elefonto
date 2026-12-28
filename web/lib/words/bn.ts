@@ -310,6 +310,8 @@ export const bn: Words = {
     another: "আরেকটা লিখুন",
     opened: "খোলা হয়েছে",
     unopened: "এখনও খোলা হয়নি",
+    olderFailed: "আগেরগুলো খুলল না। আবার চেষ্টা করুন।",
+    removeHelp: "এর উত্তরে হয়তো সাহায্য চাওয়া হয়েছে। সেটাও মুছে যাবে।",
   },
 
   askFirst: {
