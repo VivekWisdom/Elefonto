@@ -1208,7 +1208,7 @@ export const en = {
     remind: "Set a reminder",
     remindText: "Type it, or say who to call and when. You check it before it’s saved. A reminder never calls anyone by itself.",
     /** Instead of that, while a reminder said on Today is saved at once. */
-    remindSpoken: "Type it in the calendar, or say who to call and when. There you check it before it’s saved. Said on Today, it’s saved at once if all of it is clear, and you can undo it. A reminder never calls anyone by itself.",
+    remindSpoken: "Type it in the calendar, or say who to call and when. There you check it before it’s saved. Said on Today without a note, it’s saved at once if all of it is clear, and you can undo it. A reminder never calls anyone by itself.",
     secret: "Private things",
     secretText: "What they ask to keep private is left out of the recap. If they say “stop calling me”, the app’s calls to them stop.",
     help: "If someone needs help",
@@ -1274,6 +1274,8 @@ export const en = {
     noRecap: "No recap yet",
     danger: "It sounds like someone is in danger",
     inDanger: "If someone is in danger, call 112",
+    /** Puts away what is above, once it stands on top of another page. */
+    close: "Close",
     notedTalked: (name: string) => `Noted: you talked to ${name} today.`,
     notedNotToday: (name: string) => `Noted: not ${name} today.`,
     tour: "Show me around",

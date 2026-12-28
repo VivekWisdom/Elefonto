@@ -358,14 +358,24 @@ def test_a_call_that_was_made_is_no_reminder():
     assert may(said, said, **today)
 
 
-def test_a_note_is_saved_only_as_it_was_said():
-    said = "Remind me to call Mammi tomorrow at 6 PM and ask about her knee"
-    assert may(said, said, **EVENING | {"note": "her knee"})
-    assert may(said, said, **EVENING | {"note": "Ask about her knee"})
+@pytest.mark.parametrize(
+    ("more", "note"),
+    [
+        (" and ask about her knee", "her knee"),
+        (", no cancel it, ask about nothing", "no cancel it, ask about nothing"),
+        (", if she is free, ask about her knee", "if she is free, ask about her knee"),
+        (" and then every day ask about her knee", "then every day ask about her knee"),
+        (" and ask Nani about her knee", "Nani about her knee"),
+        (" and Papa", "Papa"),
+    ],
+)
+def test_a_reminder_with_a_note_is_always_asked(more, note):
+    plain = "Remind me to call Mammi tomorrow at 6 PM"
+    said = plain + more
+    assert not may(said, said, **EVENING | {"note": note})
     assert not may(said, said, **EVENING)  # the form has lost it
-    assert not may(said, said, **EVENING | {"note": "her knees"})
-    two = "Remind me to call Mammi tomorrow at 6 PM and Papa"
-    assert not may(two, two, **EVENING | {"note": "Papa"})
+    assert not may(plain, plain, **EVENING | {"note": note})  # or found one that nobody said
+    assert may(plain, plain, **EVENING)
 
 
 def test_what_was_heard_has_to_agree():
@@ -488,7 +498,9 @@ def test_a_certain_card_may_be_done_at_once(aloud):
     assert "at_once" not in say(aloud, "Call Nani", task="call", person=2).json()
 
 
-PRACTICE = Path(__file__).with_name("practice_answer.json")  # `lib/aloud.test.ts` reads it too
+PRACTICE = Path(__file__).with_name(
+    "practice_answer.json"
+)  # `lib/aloud-screen.test.ts` reads it too
 
 
 def test_the_practice_person_is_never_put_aside_by_itself(aloud, monkeypatch):

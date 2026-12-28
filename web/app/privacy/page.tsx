@@ -126,7 +126,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If the elephant answers you aloud",
-    "Then Sarvam speaks his answers, so it gets the line with the name, day and time in it. The sound of a line with a name is never saved here. If you ask for a reminder and all of it is clear, or say “Not today”, it’s saved at once, and you can undo it. After he asks “Call Mammi now?” aloud, your microphone may be on for up to five seconds. If you speak, that recording goes to Sarvam, which writes it down and checks the words for danger. We keep neither. If nobody speaks, or your browser can’t tell, nothing is sent. If you switch his voice off in Settings, only your browser keeps a note of that.",
+    "Then Sarvam speaks his answers, so it gets the line with the name, day and time in it. The sound of a line with a name is never saved here. If you ask for a reminder without a note and all of it is clear, or say “Not today”, it’s saved at once, and you can undo it. After he asks “Call Mammi now?” aloud, your microphone may be on for up to five seconds. If you speak, that recording goes to Sarvam, which writes it down and checks the words for danger. We keep neither. If nobody speaks, or your browser can’t tell, nothing is sent. If you switch his voice off in Settings, only your browser keeps a note of that.",
   ],
 ];
 

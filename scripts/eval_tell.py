@@ -1,4 +1,4 @@
-"""Is the elephant told the right thing? Made-up people, 49 sentences in each of 11 languages.
+"""Is the elephant told the right thing? Made-up people, 54 sentences in each of 11 languages.
 
 A stock voice says each sentence (`evals/tell.json`), and it goes the same way as in the app: Dictate
 writes it down, Prism looks for danger, and plain code decides what the card shows. Counted apart:

@@ -146,6 +146,8 @@ def test_he_does_by_himself_just_what_he_may(case):
     sure = case.alone and case.id != "half_and_a_digit"
     sure = sure and (case.language, case.id) not in ASKS_ANYWAY
     assert answered(case).at_once is sure
+    if "note" in case.slips:  # also if the form has lost it
+        assert not answered(dataclasses.replace(case, slips={})).at_once
 
 
 def test_a_real_run_may_do_things_by_itself_too(monkeypatch):

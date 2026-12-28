@@ -3,7 +3,8 @@
 Only what can be undone: a reminder in which nothing is left to choose, and "not today". Dictate's
 form is never enough. The sentence has to be one of a few that ask for just that, word for word: a
 question, "I called Mammi at six" and "remind Mammi to call me" hold the same words in another order,
-or a few more. Whatever isn't one of these is asked, as before. It may ask too often, never too rarely.
+or a few more. Whatever isn't one of these is asked, as before, and so is every reminder with a note.
+It may ask too often, never too rarely.
 """
 
 import re
@@ -95,8 +96,6 @@ class _Asks:
     to: str  # "to Mammi", as a word or an ending
     call: str  # "to call"
     remind: str
-    ask: str  # "ask" and "about": one of them has to stand before or after the words of the note
-    beside: str  # "and", "of": these may
     not_today: str  # what stands beside "today", and the name if there is one
     me: str = "@@"
     o_clock: str = "@@"
@@ -114,8 +113,6 @@ _ASKS = {
         call="(?:फ़ोन|फोन|कॉल) (?:करना|करने की|करने का|करने के लिए|लगाना)",
         remind="याद (?:दिलाना|दिला देना|दिला दो|दिलाओ|दिलाइए|दिलाइएगा|दिला दीजिए|दिला दीजिएगा"
         "|कराना|करा देना|करा दो|करवाना|करवा देना)",
-        ask="पूछना पूछ बारे",
-        beside="और लेना के की का में उनके उनकी उनका",
         not_today="नहीं|(?:(?:फ़ोन|फोन|कॉल) )?(?:नहीं करना|नहीं करनी|मत करना|मत करो)",
     ),
     Language.MARATHI: _Asks(
@@ -125,8 +122,6 @@ _ASKS = {
         hours="एक दोन तीन चार पाच सहा सात आठ नऊ दहा अकरा बारा",
         call="(?:फोन|फ़ोन|कॉल) (?:करायची|करण्याची|करायला|लावायची)",
         remind="आठवण (?:कर|करा|करून दे|करून द्या)",
-        ask="विचार विचारायचं विचारायला बद्दल",
-        beside="आणि",
         not_today="नाही|(?:(?:फोन|फ़ोन|कॉल) )?नको",
     ),
     Language.BENGALI: _Asks(
@@ -136,8 +131,6 @@ _ASKS = {
         hours="এক দু|দুই|দুটো তিন চার পাঁচ ছ|ছয় সাত আট ন|নয় দশ এগারো বারো",
         call="(?:ফোন|কল) (?:করার কথা|করতে)",
         remind="মনে করিয়ে (?:দিও|দিয়ো|দাও|দিন|দেবেন)",
-        ask="জিজ্ঞেস জিজ্ঞাসা কথা",
-        beside="আর এবং কোরো করো করতে",
         not_today="নয়|না",
     ),
     Language.TAMIL: _Asks(
@@ -147,8 +140,6 @@ _ASKS = {
         hours="ஒரு ரெண்டு|இரண்டு மூணு|மூன்று நாலு|நான்கு அஞ்சு|ஐந்து ஆறு ஏழு எட்டு ஒன்பது|ஒம்பது பத்து பதினொன்று|பதினொரு பன்னிரண்டு|பன்னெண்டு",
         call="(?:போன்|ஃபோன்|கால்) (?:பண்ண|பண்ணணும்னு|செய்ய)",
         remind="ஞாபகப்படுத்து|ஞாபகப்படுத்துங்க|நினைவுபடுத்து|நினைவுபடுத்துங்க|ஞாபகம் படுத்து",
-        ask="பத்தி பற்றி கேக்கணும் கேட்கணும் கேளு",
-        beside="",
         not_today="(?:(?:போன்|ஃபோன்|கால்) (?:பண்ண )?)?வேண்டாம்",
     ),
     Language.TELUGU: _Asks(
@@ -158,8 +149,6 @@ _ASKS = {
         hours="ఒంటి|ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది పదకొండు పన్నెండు",
         call="(?:ఫోన్|కాల్) (?:చేయమని|చెయ్యమని|చేయాలని|చెయ్యాలని)",
         remind="గుర్తు (?:చెయ్|చెయ్యి|చేయి|చేయండి|చెయ్యండి)",
-        ask="గురించి అడగాలి అడుగు",
-        beside="",
         not_today="(?:(?:ఫోన్|కాల్) )?వద్దు",
     ),
     Language.KANNADA: _Asks(
@@ -169,8 +158,6 @@ _ASKS = {
         hours="ಒಂದು ಎರಡು ಮೂರು ನಾಲ್ಕು ಐದು ಆರು ಏಳು ಎಂಟು ಒಂಬತ್ತು ಹತ್ತು ಹನ್ನೊಂದು ಹನ್ನೆರಡು",
         call="(?:ಫೋನ್|ಕಾಲ್|ಕರೆ) (?:ಮಾಡಲು|ಮಾಡೋಕೆ|ಮಾಡುವುದನ್ನು|ಮಾಡೋದನ್ನ)",
         remind="ನೆನಪಿಸು|ನೆನಪಿಸಿ|ನೆನಪು (?:ಮಾಡು|ಮಾಡಿ)",
-        ask="ಬಗ್ಗೆ ಕೇಳಬೇಕು ಕೇಳು",
-        beside="",
         not_today="(?:(?:ಫೋನ್|ಕಾಲ್|ಕರೆ) )?ಬೇಡ",
     ),
     Language.MALAYALAM: _Asks(
@@ -180,8 +167,6 @@ _ASKS = {
         hours="ഒരു രണ്ട് മൂന്ന് നാല് അഞ്ച് ആറ് ഏഴ് എട്ട് ഒമ്പത്|ഒൻപത് പത്ത് പതിനൊന്ന് പന്ത്രണ്ട്",
         call="വിളിക്കാൻ",
         remind="ഓർമ്മിപ്പിക്കൂ|ഓർമ്മിപ്പിക്കണം|ഓർമിപ്പിക്കൂ|ഓർമിപ്പിക്കണം|ഓർമ്മപ്പെടുത്തൂ",
-        ask="കുറിച്ച് ചോദിക്കണം ചോദിക്കൂ",
-        beside="",
         not_today="വേണ്ട|വിളിക്കേണ്ട|വിളിക്കണ്ട",
     ),
     Language.GUJARATI: _Asks(
@@ -191,8 +176,6 @@ _ASKS = {
         hours="એક બે ત્રણ ચાર પાંચ છ સાત આઠ નવ દસ અગિયાર બાર",
         call="(?:ફોન|કૉલ|કોલ) (?:કરવાનું|કરવાની)",
         remind="યાદ (?:કરાવજે|કરાવજો|કરાવ|કરાવો|અપાવજે|અપાવજો|અપાવ|અપાવો|દેવડાવજે|દેવડાવજો)",
-        ask="વિશે પૂછવાનું પૂછજે",
-        beside="અને",
         not_today="નહીં|નહિ|(?:(?:ફોન|કૉલ|કોલ) )?નથી કરવો",
     ),
     Language.PUNJABI: _Asks(
@@ -203,8 +186,6 @@ _ASKS = {
         hours="ਇੱਕ ਦੋ ਤਿੰਨ ਚਾਰ ਪੰਜ ਛੇ ਸੱਤ ਅੱਠ ਨੌਂ|ਨੌ ਦਸ ਗਿਆਰਾਂ ਬਾਰਾਂ",
         call="(?:ਫ਼ੋਨ|ਫੋਨ|ਕਾਲ) (?:ਕਰਨਾ|ਕਰਨ ਦੀ|ਕਰਨ ਲਈ|ਲਾਉਣਾ)",
         remind="ਯਾਦ (?:ਕਰਾਉਣਾ|ਕਰਾ ਦੇਣਾ|ਕਰਾ ਦਿਓ|ਕਰਾਓ|ਕਰਵਾਉਣਾ|ਕਰਵਾ ਦੇਣਾ|ਕਰਵਾ ਦਿਓ|ਦਿਵਾਉਣਾ|ਦਿਵਾ ਦੇਣਾ|ਦਿਵਾ ਦਿਓ)",
-        ask="ਬਾਰੇ ਪੁੱਛਣਾ ਪੁੱਛੋ",
-        beside="ਅਤੇ ਤੇ ਦੇ ਦੀ ਦਾ",
         not_today="ਨਹੀਂ|(?:(?:ਫ਼ੋਨ|ਫੋਨ|ਕਾਲ) )?(?:ਨਹੀਂ ਕਰਨਾ|ਨਹੀਂ ਕਰਨੀ)",
     ),
     Language.ODIA: _Asks(
@@ -214,8 +195,6 @@ _ASKS = {
         hours="ଗୋ|ଏକ ଦୁଇ ତିନି ଚାରି ପାଞ୍ଚ ଛଅ ସାତ ଆଠ ନଅ ଦଶ ଏଗାର ବାର",
         call="(?:ଫୋନ୍|ଫୋନ|କଲ୍|କଲ) (?:କରିବାକୁ|କରିବା ପାଇଁ)",
         remind="ମନେ (?:ପକାଇଦିଅ|ପକାଇ ଦିଅ|ପକାଇଦିଅନ୍ତୁ|ପକାଇ ଦିଅନ୍ତୁ|ପକେଇଦିଅ|ପକେଇ ଦିଅ)",
-        ask="ବିଷୟରେ ପଚାରିବାକୁ ପଚାର",
-        beside="ଆଉ ଏବଂ",
         not_today="ନୁହେଁ|ନାହିଁ|ନା",
     ),
 }
@@ -223,8 +202,6 @@ _IN_ENGLISH = _Asks(
     to="",
     call="call|ring|phone|talk to|speak to|speak with",
     remind="remind me|set a reminder|set a reminder for",
-    ask="ask about",
-    beside="and her him them the",
     not_today="",
 )
 
@@ -252,7 +229,7 @@ def _sentences(language: Language) -> tuple[re.Pattern[str], re.Pattern[str]]:
         when = f"(?:{on} {at}|{at} {on})"
         remind = (
             f"(?:{please} )?(?:{words.remind})(?: (?P<first>{when}))? to (?:{words.call}) {_THEM}"
-            f"(?: (?P<then>{when}))?(?: {please})?(?P<rest> .+)?"
+            f"(?: (?P<then>{when}))?(?: {please})?"
         )
         no = f"(?:not|not calling|no call to|don t call|do not call) {_THEM} today|not today"
         return re.compile(remind), re.compile(f"(?:{please} )?(?:{no})(?: {please})?")
@@ -266,7 +243,7 @@ def _sentences(language: Language) -> tuple[re.Pattern[str], re.Pattern[str]]:
     # "Me" before their name, or after the call: "remind Mammi to call me" has it in between.
     remind = (
         f"(?:{please} )?(?:(?:{me}) )?(?:(?P<first>{when}) (?:(?:{me}) )?{them}|{them} (?P<then>{when}))"
-        f" (?:{call}) (?:(?:{me}) )?(?:{asks})(?: {please})?(?P<rest> .+)?"
+        f" (?:{call}) (?:(?:{me}) )?(?:{asks})(?: {please})?"
     )
     today, no = _any(_TODAY), certain.as_written(words.not_today)
     no = f"(?:(?:{today})(?: {them})?|{them} (?:{today})) (?:{no})"
@@ -323,28 +300,14 @@ def _is_when(when: str, at: datetime, now: datetime) -> bool:
     return fits and int(hour) % 12 == at.hour % 12
 
 
-def _is_the_note(rest: str, note: str, language: Language) -> bool:
-    """What they said after it has to be on the screen as the note: "and ask about her knee"."""
-    words, shown = rest.split(), [certain.as_written(one) for one in certain.tokens(note)]
-    if not words or not shown:
-        return not words and not shown
-    ours = _IN_ENGLISH if language is Language.ENGLISH else _ASKS[language]
-    left = {*words} - certain.composed(f"{ours.ask} {ours.beside}") - {*shown}
-    times = {*words} & (_TODAY | _TOMORROW | _HOURS.keys()) or which_day.weekdays_in(rest)
-    whole = f" {' '.join(shown)} " in f" {' '.join(words)} "
-    asked = {*words} & certain.composed(ours.ask)
-    return whole and bool(asked) and not left and not times and not re.search(r"\d", rest)
-
-
-def _asks_for(text: str, person: Person, at: datetime, note: str, now: datetime) -> bool:
+def _asks_for(text: str, person: Person, at: datetime, now: datetime) -> bool:
     language = incoming.language_of(text, Language.HINDI)
     for one in {language, Language.MARATHI if language is Language.HINDI else language}:
         said = _plain(text, person, one)
         found = _sentences(one)[0].fullmatch(said) if said else None
         if not found or bool(found["first"]) == bool(found["then"]):
             continue
-        rest = (found["rest"] or "").replace("।", " ").replace("!", " ")
-        if _is_when(found["first"] or found["then"], at, now) and _is_the_note(rest, note, one):
+        if _is_when(found["first"] or found["then"], at, now):
             return True
     return False
 
@@ -371,7 +334,8 @@ def may_do(found: Understood, form: str | None, said: str, heard: str, now: date
         if person and person.is_practice:
             return False
         return all(_is_not_today(text, person) for text in texts)
-    if found.task is not Task.REMIND or not person or not draft or draft.repeat:
+    # What to talk about can be anything, also "no, cancel it". So a note is always looked at first.
+    if found.task is not Task.REMIND or not person or not draft or draft.repeat or draft.note:
         return False
     row = _read(form)
     if not draft.on_date or not draft.at_time or not isinstance(row.get("date"), str):
@@ -381,4 +345,4 @@ def may_do(found: Understood, form: str | None, said: str, heard: str, now: date
     at = datetime.combine(draft.on_date, time(draft.at_time.hour, draft.at_time.minute), now.tzinfo)
     if at <= now + timedelta(minutes=1):
         return False
-    return all(_asks_for(text, person, at, draft.note or "", now) for text in texts)
+    return all(_asks_for(text, person, at, now) for text in texts)
