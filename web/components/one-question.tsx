@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, limitReached } from "@/lib/api";
 import type { OwnQuestion } from "@/lib/questions";
 import { card, field, hint, label, quiet, secondary } from "@/lib/ui";
+import { MayBringUp } from "./may-bring-up";
 import { useWords } from "./screens";
 
 const LONGEST = 400; // as in core/month.py
@@ -72,7 +73,7 @@ export function AskThem({ question, byAi, guess, onGuess, onAnother, onSkip }: A
 }
 
 type AnswerProps = {
-  person: { id: number; is_practice: boolean };
+  person: { id: number; is_practice: boolean; is_adult: boolean };
   question: string;
   guess: string;
   onSkip: () => void;
@@ -84,6 +85,7 @@ export function TheirAnswer({ person, question, guess, onSkip }: AnswerProps) {
   const t = words.question;
   const [right, setRight] = useState<boolean | null>(null);
   const [answer, setAnswer] = useState("");
+  const [forAi, setForAi] = useState(true);
   const [busy, setBusy] = useState(false);
   const [kept, setKept] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export function TheirAnswer({ person, question, guess, onSkip }: AnswerProps) {
     setError(null);
     try {
       // With the question, because an answer such as "Marbles!" says little by itself.
-      const json = { text: `${question} ${answer.trim()}` };
+      const json = { text: `${question} ${answer.trim()}`, for_ai: person.is_adult && forAi };
       await api(`/api/people/${person.id}/moments`, { method: "POST", json });
       setKept(true);
     } catch (reason) {
@@ -144,6 +146,8 @@ export function TheirAnswer({ person, question, guess, onSkip }: AnswerProps) {
               onChange={(event) => setAnswer(event.target.value)}
             />
           </label>
+          {/* The AI never chats with anyone under 18. */}
+          {person.is_adult && <MayBringUp on={forAi} onChange={setForAi} />}
           {error && (
             <p role="alert" className="text-xl text-danger">
               {error}

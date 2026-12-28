@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { api, limitReached } from "@/lib/api";
 import { field, hint, label, primary, quiet, secondary } from "@/lib/ui";
+import { MayBringUp } from "./may-bring-up";
 import { Record } from "./record";
 import { useWords } from "./screens";
 
 const LONGEST = 400; // as in core/month.py
 
-type Props = { person: { id: number; name: string }; onKept?: () => void };
+type Props = { person: { id: number; name: string; is_adult: boolean }; onKept?: () => void };
 
 /** One thing to remember, said or typed. Nothing is saved until they press Save. */
 export function KeepMoment({ person, onKept }: Props) {
@@ -17,6 +18,7 @@ export function KeepMoment({ person, onKept }: Props) {
   const path = `/api/people/${person.id}/moments`;
   const [text, setText] = useState<string | null>(null);
   const [rough, setRough] = useState(false);
+  const [forAi, setForAi] = useState(true);
   const [busy, setBusy] = useState(false);
   const [kept, setKept] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,8 +37,9 @@ export function KeepMoment({ person, onKept }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await api(path, { method: "POST", json: { text } });
+      await api(path, { method: "POST", json: { text, for_ai: person.is_adult && forAi } });
       setText(null);
+      setForAi(true);
       if (onKept) onKept();
       else setKept(true);
     } catch (reason) {
@@ -93,7 +96,9 @@ export function KeepMoment({ person, onKept }: Props) {
         />
       </label>
       {rough && <p className="text-lg font-semibold">{t.rough}</p>}
-      <p className={hint}>{t.where}</p>
+      <p className={hint}>{words.question.onlyYou}</p>
+      {/* The AI never chats with anyone under 18. */}
+      {person.is_adult && <MayBringUp on={forAi} onChange={setForAi} />}
       {error && (
         <p role="alert" className="text-xl text-danger">
           {error}

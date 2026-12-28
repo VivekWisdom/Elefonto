@@ -1383,8 +1383,9 @@ export const en = {
     nothing: "Nothing found.",
     mine: "What was written down when I talked to the AI",
     mineWarning: "It’s deleted for everyone who has it. Nobody is told.",
-    /** In `setupKept`, for someone who can switch it on. */
-    recordings: "Recordings of calls, or their words unless you switch that on",
+    /** Both in `setupKept`, for someone who has an account. The second also under the sign-in button. */
+    recordings: "Recordings of calls",
+    words: "What people tell the AI is kept as text for 30 days. You can change that in Settings.",
     invite: (name: string) => `The AI writes chats down for ${name}. You can say no.`,
   },
 };

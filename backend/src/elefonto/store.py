@@ -928,8 +928,10 @@ async def for_jumbo(person_id: int) -> list[Allowed]:
     return [Allowed(row["id"], row["for_jumbo"]) for row in rows]
 
 
-async def keep_moment(person_id: int, text: str, is_letter: bool) -> None:
-    row = {"person_id": person_id, "text": text, "is_letter": is_letter}
+async def keep_moment(
+    person_id: int, text: str, is_letter: bool, for_jumbo: str | None = None
+) -> None:
+    row = {"person_id": person_id, "text": text, "is_letter": is_letter, "for_jumbo": for_jumbo}
     await _send("POST", "moments", json=row)
 
 

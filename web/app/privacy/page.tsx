@@ -33,8 +33,8 @@ const KEPT: [string, string][] = [
     "Short notes, a mood with its reason, a question to ask next and a time to call. Some notes are only for the AI, such as a subject they’d rather avoid, and you don’t see those.",
   ],
   [
-    "The words of your chats with the AI, only if you want them",
-    "Off until you sign in and switch it on in Settings. Then what someone says to the AI, and what the AI answers, is kept as text: on a call you make, on a practice call, and when the AI answers for you in the app. Never the sound, never a call between two people, never a call that is translated, never with someone under 18, and nothing from a call with a stop request or an emergency. They are told before the chat and can say no. AI models look at every line first. What they ask to keep private is left out, and so is any line the models are unsure of. You choose 30 days, a year, or until you delete it. The text is locked with a key of your own. The app holds that key, because it has to open the text for you, so we don’t say that only you could read it. Our team doesn’t. After that no AI reads it: not on a later call, not for a question and not for This month. You can search it, download it and delete it.",
+    "The words of your chats with the AI, until you switch it off",
+    "Off without an account. Once you sign in for the first time it’s on, for 30 days. In Settings you can make that a year, or until you delete it, or switch it off. Setup or the button to sign in tells you. Accounts from before 29 December 2026 keep what they had. While it’s on, what someone says to the AI, and what the AI answers, is kept as text: on a call you make, on a practice call, and when the AI answers for you in the app. Never the sound, never a call between two people, never a call that is translated, never with someone under 18, and nothing from a call with a stop request or an emergency. They are told before the chat and can say no. AI models look at every line first. What they ask to keep private is left out, and so is any line the models are unsure of. The text is locked with a key of your own. The app holds that key, because it has to open the text for you, so we don’t say that only you could read it. Our team doesn’t. After that no AI reads it: not on a later call, not for a question and not for This month. You can search it, download it and delete it.",
   ],
   [
     "If someone says no to that",
@@ -46,7 +46,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "What you plan and what you keep",
-    "Your reminders, with their day, time, time zone and note. The lines you choose to remember about someone, the text of a letter you photograph, and the days you two talked. For This month, which lines were picked and their title. The app shows these only to you. If you let the AI bring up something you kept, it may say it to them on a call. That is off until you allow it for that one thing, and for a letter it gets only a short note that you approve. We keep the date it was brought up, so that it isn’t repeated.",
+    "Your reminders, with their day, time, time zone and note. The lines you choose to remember about someone, the text of a letter you photograph, and the days you two talked. For This month, which lines were picked and their title. The app shows these only to you. The AI may say something you kept to them on a call. The box for that is already ticked when you save a line, and you can take the tick away, then or later. For a letter it’s off until you allow it, and then the AI gets only a short note that you approve. We keep the date it was brought up, so that it isn’t repeated.",
   ],
   [
     "Your voice, if you record it",
@@ -156,7 +156,7 @@ const KEPT: [string, string][] = [
 
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call on an ordinary phone line: one to a phone number that the AI answers and, once that is on, one that the AI places. Sarvam records it and keeps it for a day, and the AI says at the start that it is recorded. The app never fetches that recording.",
-  "The words of a call, unless you switched that on for your chats with the AI. Otherwise they stay in memory during the call, and are dropped once the recap is written. After such a call on a phone line, Sarvam sends the app the words, and they are always dropped in the same way.",
+  "The words of a call, except those of your chats with the AI while that is on. Otherwise they stay in memory during the call, and are dropped once the recap is written. After such a call on a phone line, Sarvam sends the app the words, and they are always dropped in the same way.",
   "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
@@ -257,7 +257,7 @@ export default function PrivacyPage() {
             Nothing is recorded, except on a phone number that the AI answers, as described below.
           </li>
           <li>
-            They may also have chosen to keep the words of your chats with the AI. Then the call’s
+            They may also keep the words of your chats with the AI. Then the call’s
             page says so before you talk, and so does the AI. Press “Don’t write it down”, or just
             tell the AI. You can still talk. It counts for later calls too, until you change it on
             that page, in the same browser. What you ask to keep private is left out anyway.

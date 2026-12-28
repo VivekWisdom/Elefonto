@@ -79,7 +79,7 @@ DEFAULTS = {
         "help_in_quiet": True,
         "fault_told_at": None,
         "line_on": False,
-        "only_my_people": False,
+        "only_my_people": True,
         "adult_said_at": None,
         "keep_words": None,
         "keep_words_since": None,

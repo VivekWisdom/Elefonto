@@ -172,7 +172,10 @@ def test_a_letter_keeps_its_lines_and_may_be_long(client, page):  # noqa: F811
     text = "Dear Meera,\n" + "a long day " * 60
     kept = {"text": text, "is_letter": True}
     assert client.post("/api/people/1/moments", json=kept).status_code == 204
-    assert page["saved"] == [(1, text.strip(), True)]
+    assert page["saved"] == [(1, text.strip(), True, None)]
+    # Never a whole letter for the AI, whatever a page asks for.
+    client.post("/api/people/1/moments", json=kept | {"for_ai": True})
+    assert page["saved"][-1] == (1, text.strip(), True, None)
     assert client.post("/api/people/1/moments", json={"text": text}).status_code == 422
 
 
@@ -221,8 +224,16 @@ def test_nothing_kept_is_for_the_ai_until_the_user_says_so(monkeypatch):
 
     monkeypatch.setattr(store, "_send", send)
     asyncio.run(store.keep_moment(1, "A surprise party", False))
-    assert "for_jumbo" not in sent[0]
+    assert sent[0]["for_jumbo"] is None
     assert store.Moment(1, "A surprise party", None).for_jumbo is None
+
+
+def test_a_line_kept_with_the_tick_is_for_the_ai_and_an_older_page_says_no(client, page):  # noqa: F811
+    for kept in ({"text": " a  song ", "for_ai": True}, {"text": "a song", "for_ai": False}):
+        assert client.post("/api/people/1/moments", json=kept).status_code == 204
+    # A page from before the tick told them that the AI won't use it.
+    assert client.post("/api/people/1/moments", json={"text": "a song"}).status_code == 204
+    assert [row[3] for row in page["saved"]] == ["a song", None, None]
 
 
 def test_the_user_allows_one_thing_and_takes_it_back(client, monkeypatch):  # noqa: F811

@@ -901,7 +901,10 @@ def test_another_account_gets_nothing(home):
 def test_a_visitor_has_no_such_thing(home):
     visitor = home.world.browser()
     visitor.post("/api/visit", json={})
-    assert visitor.get("/api/me").json()["can_keep_words"] is False
+    me = visitor.get("/api/me").json()
+    # But signing in would switch it on, so the button says so.
+    assert (me["can_keep_words"], me["will_keep_words"]) == (False, True)
+    assert home.user.get("/api/me").json()["will_keep_words"] is False
     for path in ("/api/words", "/api/words/file?timezone=Asia/Kolkata"):
         assert visitor.get(path).status_code == 403
     assert visitor.put("/api/words", json={"keep": "year"}).status_code == 403

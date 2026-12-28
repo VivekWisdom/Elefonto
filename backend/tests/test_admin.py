@@ -368,6 +368,8 @@ def test_a_linked_line_answers_for_that_account_and_moves_nobody(home, monkeypat
     assert home.other.get("/api/me").json()["has_line"] is True  # at once, on this server
     # Kamla is on Meera's list, so for Tara she is a stranger.
     assert ask(home.sarvam, NUMBER).json()["user_name"] == "Tara"
+    assert ask(home.sarvam, NUMBER).json()["mode"] == "closed"  # "Only my people" is on by itself
+    home.user(home.other)["only_my_people"] = False
     assert ask(home.sarvam, NUMBER).json()["mode"] == "message"
     home.person(home.other, "Aai", phone_key=KEY, phone_ending="1234")
     assert ask(home.sarvam, NUMBER).json()["mode"] == "chat"

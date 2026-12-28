@@ -27,7 +27,7 @@ Real screens of the app, with made-up people: Today, a call that waits for you t
 5. **You don't:** the AI takes over. It's also called Elefonto, has its own voice, and says that it's an AI. It chats, takes messages, and remembers earlier calls. How it talks depends on their age group, and you can have it speak slower or wait longer.
 6. You get a recap: mood and the reason for it, what they shared, what to ask next, and a good time to call.
 
-The Today screen then suggests one person to call, and says why. The calendar shows each month: who to call on which day, and when you talked. You can add a reminder by saying "call Mammi on Sunday at six", and keep one thing from a call, or a letter that you photograph. The AI never uses what you keep, unless you switch that on for one thing. "This month" puts the best of those lines on one page.
+The Today screen then suggests one person to call, and says why. The calendar shows each month: who to call on which day, and when you talked. You can add a reminder by saying "call Mammi on Sunday at six", and keep one thing from a call, or a letter that you photograph. The AI never uses what you keep, except for a line you left ticked for that when you saved it. "This month" puts the best of those lines on one page.
 
 "Who calls whom this week" shares the calls out in a family or among friends, so that they don't all fall on Sunday. Plain code makes the plan from when everyone is free. Once you choose it, your own calls become reminders, and the others' turns show in your calendar in a lighter style. The app contacts nobody in it, and never says whether someone else's call took place.
 
@@ -75,7 +75,7 @@ Each of these has automated tests.
 - Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". They are told beforehand, and can refuse.
 - You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.
 - Whoever got a call can report a copied voice. The copy is deleted at once.
-- The words of a chat with the AI are kept only for someone who signed in and switched that on. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.
+- The words of a chat with the AI are kept only for someone who signed in, for 30 days unless they choose otherwise or switch it off. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.
 - Where the chat is switched on, no AI reads what two people with accounts write to each other. A notification says who wrote, never what. Each has their own locked copy, which stays until they delete it.
 
 ## Run it

@@ -32,6 +32,7 @@ export function Kept({ me, next }: StepProps) {
           <ul className="flex list-disc flex-col gap-2 pl-6 text-xl">
             <li>{t.details}</li>
             <li>{t.notes}</li>
+            {mayHaveWords && <li>{words.kept.words}</li>}
             <li>{t.voice}</li>
           </ul>
         </section>

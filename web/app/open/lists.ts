@@ -13,7 +13,7 @@ export const RULES: string[] = [
   "Mood comes from words, never tone, and only for adults. When unsure, it says \"not sure\". They are told beforehand, and can refuse.",
   "You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.",
   "Whoever got a call can report a copied voice. The copy is deleted at once.",
-  "The words of a chat with the AI are kept only for someone who signed in and switched that on. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.",
+  "The words of a chat with the AI are kept only for someone who signed in, for 30 days unless they choose otherwise or switch it off. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.",
   "Where the chat is switched on, no AI reads what two people with accounts write to each other. A notification says who wrote, never what. Each has their own locked copy, which stays until they delete it."
 ];
 

@@ -33,6 +33,7 @@ const ON = {
   can_chat: true,
   can_send_messages: true,
   can_keep_words: true,
+  will_keep_words: false,
 };
 
 export function madeUpMe({ language }: Words): Me {
