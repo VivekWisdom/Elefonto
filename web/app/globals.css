@@ -47,9 +47,10 @@ body {
   font-family: var(--font-mukta), var(--font-scripts), sans-serif;
 }
 
-/* How wide two columns are together: beside the menu, with some room around them. */
+/* How wide the menu is, and two columns together: beside the menu, with some room around them. */
 [data-wide] {
-  --wide: min(72rem, 100vw - 20.5rem);
+  --menu: clamp(17rem, 22vw, 20rem);
+  --wide: min(72rem, 100vw - var(--menu) - 4.5rem);
 }
 
 /* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */

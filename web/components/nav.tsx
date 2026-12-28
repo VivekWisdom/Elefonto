@@ -30,7 +30,7 @@ export function Nav({ at, children }: { at?: string; children?: React.ReactNode 
   return (
     <div className="group/tabs sticky bottom-0 z-20 wide:contents">
       {children}
-      <nav className="border-t border-foreground/10 bg-background wide:sticky wide:top-0 wide:z-10 wide:order-first wide:flex wide:h-dvh wide:w-64 wide:shrink-0 wide:flex-col wide:gap-1 wide:border-t-0 wide:border-r wide:bg-white/60 wide:px-3 wide:py-5">
+      <nav className="border-t border-foreground/10 bg-background wide:sticky wide:top-0 wide:z-10 wide:order-first wide:flex wide:h-dvh wide:w-(--menu) wide:shrink-0 wide:flex-col wide:gap-1 wide:border-t-0 wide:border-r wide:bg-white/60 wide:px-3 wide:py-5">
         <Link
           href="/"
           tabIndex={-1}
