@@ -59,6 +59,11 @@ body:has([data-calling]) footer {
   h3 {
     font-family: var(--font-baloo), var(--font-scripts), sans-serif;
   }
+  /* For whatever has no ring of its own. The browser's is one pixel, and hard to see. */
+  :where(a, button, summary, input, select, textarea):focus-visible {
+    outline: 4px solid var(--foreground);
+    outline-offset: 2px;
+  }
 }
 
 /* `Small` writes a word in every language. Only the one its screen is in shows. */
