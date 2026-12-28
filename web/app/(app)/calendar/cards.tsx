@@ -67,16 +67,27 @@ function Tick() {
   );
 }
 
+function Clock() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="size-5 fill-none stroke-current stroke-2">
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15 14" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function TalkedCard({ talk }: { talk: Talked }) {
   const words = useWords();
   return (
-    <div className={`${card} flex items-center gap-3`}>
-      <Who id={talk.person_id} name={talk.name}>
-        {words.calendar.talked}
-      </Who>
-      <span className="flex size-12 items-center justify-center rounded-full bg-accent/15 text-accent">
+    <div className="flex items-stretch overflow-hidden rounded-3xl bg-white shadow-sm shadow-foreground/10">
+      <span className="flex w-16 shrink-0 items-center justify-center bg-accent text-white">
         <Tick />
       </span>
+      <div className="flex min-w-0 flex-1 px-4 py-3">
+        <Who id={talk.person_id} name={talk.name}>
+          {words.calendar.talked}
+        </Who>
+      </div>
     </div>
   );
 }
@@ -218,25 +229,30 @@ type SuggestedProps = { entries: Entry[]; people: Person[]; onChange: (draft: Dr
 export function Suggested({ entries, people, onChange }: SuggestedProps) {
   const words = useWords();
   return (
-    <ul className="-mx-6 flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none]">
+    <ul className="-mx-6 flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] wide:mx-0 wide:scroll-px-0 wide:px-0">
       {entries.map(({ person_id, name, date, time }) => {
         const person = people.find((one) => one.id === person_id);
         return (
           <li
             key={person_id}
-            className={`${card} flex w-64 shrink-0 snap-start flex-col justify-between gap-3`}
+            className={`${card} flex w-72 shrink-0 snap-start flex-col justify-between gap-3`}
           >
             <Who id={person_id} name={name}>
               {dayHeading(date, words)}
             </Who>
             {person && <p className="text-lg">{lastTalked(person.days_since, words)}</p>}
-            <button
-              type="button"
-              onClick={() => onChange({ ...EMPTY, person_id, date, time })}
-              className={`${quiet} self-start`}
-            >
-              {words.calendar.remind}
-            </button>
+            <div className="flex flex-wrap items-center gap-2 border-t border-foreground/10 pt-3">
+              <button
+                type="button"
+                aria-label={`${words.calendar.remind}: ${name}`}
+                onClick={() => onChange({ ...EMPTY, person_id, date, time })}
+                className={`flex min-h-12 items-center gap-2 rounded-full border-2 border-foreground/20 px-4 text-lg font-semibold ${outline}`}
+              >
+                <Clock />
+                {words.calendar.remind}
+              </button>
+              <CallLink id={person_id} name={name} />
+            </div>
           </li>
         );
       })}

@@ -45,6 +45,7 @@ export function CalendarScreen({ openOn, added }: Props) {
   const [chosen, setDay] = useState(openOn);
   /** A day that an address or a saved reminder opened, and nobody pressed. */
   const [asked, setAsked] = useState(openOn);
+  const [whole, setWhole] = useState(false);
   /** Where the pressed day lies over the month, on a wide screen. */
   const [over, setOver] = useState<Place | null>(null);
   const [letters, setLetters] = useState(0);
@@ -118,7 +119,8 @@ export function CalendarScreen({ openOn, added }: Props) {
     };
   }
 
-  const shown = wide ? today : day;
+  const month = wide && whole;
+  const shown = month ? today : day;
   const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, shown));
 
   /** Everything on one day, under its name. `shut` closes it where it lies over the month. */
@@ -193,11 +195,17 @@ export function CalendarScreen({ openOn, added }: Props) {
               setDay(date);
               setAsked(null);
             }}
-            onPress={wide ? (cell) => setOver(beside(cell)) : undefined}
+            whole={whole}
+            onWhole={(open) => {
+              setWhole(open);
+              setOver(null);
+            }}
+            onPress={month ? (cell) => setOver(beside(cell)) : undefined}
           />
         </Column>
-        {/* On a wide screen a pressed day opens over the month, and today is always below it. */}
-        {wide && over && (
+        {/* A week has its people right below it. Below a whole month they would be out of sight on a
+            wide screen, so there they lie over it, and today's stay below. */}
+        {month && over && (
           <OverMonth
             key={`${day} ${over.left}`}
             name={dayHeading(day, words)}
@@ -208,8 +216,14 @@ export function CalendarScreen({ openOn, added }: Props) {
             {onDay(day, () => setOver(null))}
           </OverMonth>
         )}
-        {wide && asked && asked !== today && onDay(asked)}
-        {onDay(wide ? today : day)}
+        {month && asked && asked !== today && onDay(asked)}
+        {onDay(shown)}
+        {later.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className={heading}>{t.suggestions}</h2>
+            <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
+          </section>
+        )}
       </Column>
 
       <Column>
@@ -252,11 +266,6 @@ export function CalendarScreen({ openOn, added }: Props) {
           <Fold open title={words.letter.title}>
             <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
           </Fold>
-          {later.length > 0 && (
-            <Fold open title={t.suggestions}>
-              <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
-            </Fold>
-          )}
           <Link
             href="/calendar/week"
             className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useWords } from "@/components/screens";
 import { useWide } from "@/components/wide";
 import {
@@ -31,6 +30,9 @@ type Props = {
   today: string;
   marks: (day: string) => Marks;
   onDay: (day: string) => void;
+  /** All of the month, or only a week. */
+  whole: boolean;
+  onWhole: (whole: boolean) => void;
   /** A day was pressed, not only passed by while swiping. */
   onPress?: (cell: HTMLElement) => void;
 };
@@ -38,14 +40,11 @@ type Props = {
 const ROW = 3.25; // the height of a week in the month, in rem
 const WIDE_ROW = 5.25; // with names in the days
 
-/** A week from today on, to swipe through. The name of the month opens all of it, and on a wide
- * screen it is open from the start. */
-export function Days({ day, today, marks, onDay, onPress }: Props) {
+/** A week from today on, to swipe through. The name of the month opens all of it. */
+export function Days({ day, today, marks, onDay, whole, onWhole, onPress }: Props) {
   const words = useWords();
   const wide = useWide();
   const row = wide ? WIDE_ROW : ROW;
-  const [chosen, setWhole] = useState<boolean | null>(null);
-  const whole = chosen ?? wide;
   const names = dayNames(words);
   // Malayalam has the longest names, which would touch each other.
   const small = words.language === "ml" ? "text-xs" : "text-sm";
@@ -68,7 +67,7 @@ export function Days({ day, today, marks, onDay, onPress }: Props) {
       onDay(date);
       onPress?.(cell);
     },
-    named: wide && whole,
+    named: wide, // the week has no place for them, and needs none
   });
 
   const month = (
@@ -76,7 +75,7 @@ export function Days({ day, today, marks, onDay, onPress }: Props) {
       <button
         type="button"
         aria-expanded={whole}
-        onClick={() => setWhole(!whole)}
+        onClick={() => onWhole(!whole)}
         className="flex min-h-12 items-center gap-2 rounded-lg text-left focus-visible:outline-4 focus-visible:outline-foreground"
       >
         <span aria-live="polite">{monthText(day.slice(0, 7), words)}</span>

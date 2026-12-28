@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { sheet } from "@/components/columns";
 import { Marked } from "@/components/marked";
 import { useOwnQuestion } from "@/components/one-question";
 import { useWords } from "@/components/screens";
@@ -77,8 +78,8 @@ export function CirclePlan({ circle, people, skips, onEdit }: Props) {
   }
 
   const makePlan = (
-    <div className="flex flex-col items-start">
-      <button type="button" disabled={busy} className={quiet} onClick={() => make([], true)}>
+    <div className="flex flex-col items-start gap-2">
+      <button type="button" disabled={busy} className={`${secondary} w-auto! px-8`} onClick={() => make([], true)}>
         {t.makePlan}
       </button>
       <p className={hint}>
@@ -92,14 +93,16 @@ export function CirclePlan({ circle, people, skips, onEdit }: Props) {
       </p>
     </div>
   );
+  // On a wide screen it stands beside the plan, under who is in the group.
   const editCircle = (
-    <button type="button" disabled={busy} className={`${quiet} self-start`} onClick={onEdit}>
+    <button type="button" disabled={busy} className={`${quiet} self-start wide:hidden`} onClick={onEdit}>
       {t.editCircle}
     </button>
   );
   return (
-    <section className={plan ? `${card} flex flex-col gap-4` : "flex flex-col gap-2"}>
-      {plan && <h2 className={heading}>{draft ? t.newPlan : t.weekTitle}</h2>}
+    <section className={`flex flex-col gap-4 ${plan ? card : ""} ${sheet}`}>
+      <h2 className={heading}>{draft ? t.newPlan : t.weekTitle}</h2>
+      {!plan && <p className="text-xl">{words.circles.noPlan}</p>}
       {error && (
         <p role="alert" className="text-xl text-danger">
           {error}

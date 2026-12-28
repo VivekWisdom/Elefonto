@@ -39,10 +39,11 @@ test("each of these pages uses the width: none stands there as narrow as on a ph
   assert.match(form, /wideForm/);
 });
 
-test("in the calendar the month stands first, and today below it whatever day is pressed", () => {
+test("in the calendar the days stand first, then their people and the suggestions", () => {
   const code = readFileSync(path.join(web, "app/(app)/calendar/calendar-screen.tsx"), "utf8");
-  const [month, over, today] = ["<Days", "<OverMonth", "{onDay(wide ? today : day)}"].map((part) => code.indexOf(part));
-  assert.ok(month > 0 && month < over && over < today);
+  const [month, over, people, suggested] = ["<Days", "<OverMonth", "{onDay(shown)}", "<Suggested"].map((part) => code.indexOf(part));
+  assert.ok(month > 0 && month < over && over < people && people < suggested);
   // A pressed day lies over the month only where there is room for it.
-  assert.match(code, /onPress=\{wide \? /);
+  assert.match(code, /onPress=\{month \? /);
+  assert.match(code, /month = wide && whole;\n  const shown = month \? today : day;/);
 });

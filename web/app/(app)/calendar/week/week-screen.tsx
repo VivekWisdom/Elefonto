@@ -12,7 +12,7 @@ import { useLoad } from "@/lib/api";
 import { WEEK, weekOfGroup } from "@/lib/circles";
 import { inOrder } from "@/lib/order";
 import type { Person } from "@/lib/people";
-import { hint, primary, secondary, title } from "@/lib/ui";
+import { heading, hint, primary, secondary, title } from "@/lib/ui";
 import { type Circle, kindName, mayBeInOne, peopleIn, someoneIsSkipped } from "@/lib/week";
 import { GroupCards } from "../../people/groups";
 import { CircleForm } from "./circle-form";
@@ -92,8 +92,18 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
         />
       ) : circle ? (
         <>
-          <Column className={`wide:order-last ${sheet}`}>
-            <MembersLine people={peopleIn(circle, mine)} onEdit={() => setEditing("people")} />
+          <Column className="wide:order-last">
+            <section className={`contents wide:flex wide:flex-col wide:gap-4 ${sheet}`}>
+              <h2 className={`${heading} hidden wide:block`}>{words.circles.whoFamily}</h2>
+              <MembersLine people={peopleIn(circle, mine)} onEdit={() => setEditing("people")} />
+            </section>
+            <button
+              type="button"
+              className={`${secondary} hidden! wide:flex!`}
+              onClick={() => setEditing("rest")}
+            >
+              {t.editCircle}
+            </button>
           </Column>
           <Column>
             <CirclePlan
