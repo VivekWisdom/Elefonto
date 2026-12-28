@@ -73,7 +73,7 @@ function HowTheyEnded({ counts }: { counts: Ended }) {
 }
 
 function WhatBroke({ faults }: { faults: Record<string, number> }) {
-  const names: Record<string, string> = t.faults;
+  const names: Record<string, string> = { ...t.faults, ...own.faults };
   const found = Object.entries(faults);
   return (
     <div className="flex flex-col gap-2">

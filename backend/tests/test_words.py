@@ -1022,7 +1022,7 @@ def test_the_ai_that_answers_for_someone_writes_into_their_space(world, two, on,
         record = await store.find_call(row["id"])
         rang = await agent.direct.for_message(record.id)
         person = on_the_line(rang.caller.user, rang.caller.person, record.person)
-        made = MessageCall(SimpleNamespace(), record, person)
+        made = MessageCall(SimpleNamespace(), record, person, record.user)
         made.words = await at_work.for_call(record, person, [])
         says = CALL_WORDS[made.language].intro.writes.format(user=made.user_name)
         assert says in str(made.lines_to_speak()._makers)

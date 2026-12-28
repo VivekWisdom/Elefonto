@@ -11,6 +11,9 @@ from dataclasses import dataclass
 
 import httpx
 
+from .. import usage
+from ..core.prices import Service, Unit
+
 URL = "https://api.sarvam.ai/v2/dictate"
 SECONDS = 20
 RETRY_AFTER = 1.0  # seconds; what its page says to wait when it is busy
@@ -43,6 +46,9 @@ async def write_down(clip: bytes, names: Iterable[str], rules: str | None = None
             await asyncio.sleep(RETRY_AFTER)
     response.raise_for_status()
     found = response.json()
+    if found.get("degraded") is None:  # otherwise it isn't billed
+        spoken = (found.get("usage") or {}).get("audio_duration_s")
+        usage.note(Service.DICTATE, {Unit.SECONDS: spoken})
     output = found.get("output") or {}
     return Written(
         text=(found.get("text") or "").strip(),

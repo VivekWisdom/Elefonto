@@ -19,7 +19,7 @@ import httpx
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 
-from .. import config
+from .. import config, usage
 from ..config import PRIVATE, app_name
 from ..core import decisions, lines, own_voice
 from ..core.age import USUAL_PACE
@@ -40,6 +40,7 @@ COMPANION_VOICE = dict.fromkeys(Language, _HINDI_VOICE) | {
     Language.BENGALI: "roopa_bn_conversational",
 }
 CLIPS = PRIVATE / "clips"
+SECONDS = 20  # for one request
 
 
 MIN_SECONDS, MAX_SECONDS = 5, 30  # of a voice to copy
@@ -73,7 +74,13 @@ class Clip:
 
 
 def client() -> AsyncSarvamAI:
-    return AsyncSarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=20)
+    """The only way to Sarvam's own package. What is used through it is noted, if anyone counts."""
+    meter = usage.current()
+    return AsyncSarvamAI(
+        api_subscription_key=os.environ["SARVAM_API_KEY"],
+        timeout=SECONDS,
+        httpx_client=usage.watched(meter, SECONDS) if meter else None,
+    )
 
 
 def _digest(*parts: str) -> str:

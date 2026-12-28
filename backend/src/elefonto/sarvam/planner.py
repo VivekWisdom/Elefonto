@@ -24,7 +24,9 @@ from typing import TYPE_CHECKING
 
 import httpx
 
+from .. import usage
 from ..core import week
+from ..core.prices import Service, Unit
 from ..core.week import Change, Line, Part, Plan, Week
 
 if TYPE_CHECKING:
@@ -429,7 +431,7 @@ def _turn(
     status = turns.create(
         id=session, input=text, interval=POLL_SECONDS, max_wait=left_of(ends), timeout=left()
     )
-    response = status.id
+    response, used = status.id, {status.id: status.usage}
     while status.status == "requires_action":
         calls = [one.root for one in status.required_actions or []]
         if not calls or any(one.type != "function_call" for one in calls):
@@ -457,10 +459,26 @@ def _turn(
         status = turns.wait(
             session, response, interval=POLL_SECONDS, max_wait=left_of(ends), timeout=left()
         )
+        used[status.id] = status.usage
+    for each in used.values():
+        _note(each)
     if status.status != "completed":
         # Also when its answer had the wrong shape twice: `schema_mismatch`.
         raise ValueError(f"the turn ended as {status.status}: {status.error and status.error.code}")
     return turns.get(session, response, timeout=left()).structured_output
+
+
+def _note(used: dict | None) -> None:
+    """The tokens of one answer. Sarvam names no price for this agent."""
+    if not used:
+        return
+    cached = used.get("cachedInputTokens") or 0
+    amounts = {
+        Unit.TOKENS_IN: (used.get("inputTokens") or 0) - cached,
+        Unit.TOKENS_CACHED: cached,
+        Unit.TOKENS_OUT: used.get("outputTokens") or 0,
+    }
+    usage.note(Service.PLAN_AGENT, amounts)
 
 
 def left_of(ends: float) -> float:

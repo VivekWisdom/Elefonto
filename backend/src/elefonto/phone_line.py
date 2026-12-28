@@ -14,10 +14,11 @@ from functools import partial
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from . import faults, notify, rings, store, switches
+from . import faults, notify, rings, store, switches, usage
 from .core import decisions, incoming, limits
 from .core.flow import Event, Outcome, State
 from .core.incoming import Finished, Via
+from .core.prices import Feature as For
 from .core.rules import Person
 from .sarvam import prism, recap, voice
 from .stores import admin, live
@@ -505,6 +506,7 @@ async def only_safety(
 ) -> None:
     """Nobody can be sure whom the call was for, so nobody gets a message. A stop and an emergency
     still count, for everyone it may have been for."""
+    usage.doing(For.PHONE_LINE)
     said = " ".join(text for by_caller, text in call.turns if by_caller)
     turns = [recap.Turn(*turn) for turn in call.turns]
     talk = recap.Talk("", A_CALLER, turns, call.at, incoming.language_of(said))
@@ -528,6 +530,7 @@ async def after_a_link(
     whoever has it now gets nothing of it, not even that someone rang. Its message is lost, so it is
     counted as a fault, with nothing about the call."""
     found = await for_each(others, call.phone, line)
+    usage.belongs_to(None)
 
     async def rest() -> None:
         await only_safety(call, found, line, before=True)
@@ -540,6 +543,8 @@ async def take(
     call: Finished, user: store.User, person: Person | None, alert: UUID | None = None
 ) -> None:
     """Everything after the call. It is already saved by now, marked as being written."""
+    usage.count_for(user)
+    usage.doing(For.RING_OUT if call.by_us else For.PHONE_LINE)
     # Also when it can't be written.
     kind: notify.Kind | None = notify.Kind.CHATTED if call.by_us else notify.Kind.RANG
     try:

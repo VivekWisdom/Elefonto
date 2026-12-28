@@ -76,6 +76,8 @@ export const t = {
 
   going: en.numbers.title,
   notCounted: "Spaces that were deleted are no longer counted.",
+  /** Beside those in `lib/words`. */
+  faults: { costs: "Uses of Sarvam whose cost wasn’t noted" },
   wrote: en.access.wrote,
   nobodyWrote: "Nobody has written yet.",
   changes: "Changes",
