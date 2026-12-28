@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 
-from .. import store, switches, usage
+from .. import budget, store, switches, usage
 from ..core import asks, limits
 from ..core.language import Language
 from ..core.prices import Feature as For
@@ -81,7 +81,7 @@ async def prepare(
 
 async def over_the_limit(user: store.User) -> bool:
     """For everyone: `allow` would let accounts through."""
-    return await store.use(limits.Kind.ASK, user) is not None
+    return await budget.use(limits.Kind.ASK, user) is not None
 
 
 async def translate(

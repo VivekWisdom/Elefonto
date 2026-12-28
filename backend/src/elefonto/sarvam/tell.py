@@ -26,6 +26,39 @@ class Answer:
     found: Understood
     checked: bool  # whether we could tell if someone is in danger
     at_once: bool = False  # nothing in it is left to choose, and it can be undone
+    language: Language | None = None  # that they spoke, as far as the letters tell
+
+
+async def write(clip: bytes, people: Sequence[Person], now: datetime) -> dictate.Written:
+    offered = tell.offered(people)
+    names = [person.name for person in offered]
+    return await dictate.write_down(clip, names, tell.form_rules(offered, now))
+
+
+async def check(sarvam: AsyncSarvamAI, said: str, language: Language) -> dict | None:
+    """What Prism says about danger. None if it didn't answer in time."""
+    state = prism.turn(said, language)
+    return await prism.ask_safely(CHECK_SECONDS, sarvam, tell.DANGER, state)
+
+
+def decide(
+    written: dictate.Written,
+    answers: dict | None,
+    people: Sequence[Person],
+    now: datetime,
+    language: Language,
+    *,
+    alone: bool,
+) -> Answer:
+    """No network from here on. After danger nothing else is looked at."""
+    form, said, heard = written.form, written.text, written.heard
+    danger = tell.in_danger(answers, form)
+    if danger:
+        return Answer(said, Understood(Outcome.DANGER), checked=True, language=language)
+    found = tell.understand(form, said, heard, people, now)
+    checked = danger is not None
+    plain = alone and checked and at_once.may_do(found, form, said, heard, now)
+    return Answer(said, found, checked=checked, at_once=plain, language=language)
 
 
 async def listen(
@@ -39,23 +72,13 @@ async def listen(
 ) -> Answer:
     """`people` are from `who_may_be_meant`, `now` is the user's local time, and `usual` is the
     language of their screens. They may speak any other: Dictate finds out which. `alone` is whether
-    he may do anything without a press."""
-    offered = tell.offered(people)
-    names = [person.name for person in offered]
-    written = await dictate.write_down(clip, names, tell.form_rules(offered, now))
+    he may do anything without a press. The bench of the admin page takes the same steps."""
+    written = await write(clip, people, now)
     if not written.text:
         return Answer("", Understood(Outcome.MISSED), checked=False)
     language = incoming.language_of(written.text, usual)
-    state = prism.turn(written.text, language)
-    answers = await prism.ask_safely(CHECK_SECONDS, sarvam, tell.DANGER, state)
-    danger = tell.in_danger(answers, written.form)
-    if danger:
-        return Answer(written.text, Understood(Outcome.DANGER), checked=True)  # and nothing else
-    form, said, heard = written.form, written.text, written.heard
-    found = tell.understand(form, said, heard, people, now)
-    checked = danger is not None
-    plain = alone and checked and at_once.may_do(found, form, said, heard, now)
-    return Answer(written.text, found, checked=checked, at_once=plain)
+    answers = await check(sarvam, written.text, language)
+    return decide(written, answers, people, now, language, alone=alone)
 
 
 # Danger is asked for in both ways here too. Whether it is a yes, plain code decides.

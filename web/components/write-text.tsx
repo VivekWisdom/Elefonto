@@ -14,7 +14,7 @@ const LONGEST = 300; // as in core/message.py
 
 type Link = { code: string; language: CallLanguage };
 
-/** One line to write in. The user sends the link to it themselves. */
+/** To someone without an account. The user sends the link to it themselves. */
 export function WriteText({ person, onSent }: { person: Person; onSent: () => void }) {
   const words = useWords();
   const t = words.chat;
@@ -43,7 +43,7 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
       setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
       onSent();
     } catch (reason) {
-      setError(whyItFailed(reason, words));
+      setError(whyItFailed(reason, words, true));
     } finally {
       setBusy(false);
     }
@@ -69,22 +69,48 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
     );
   }
   return (
+    <Writing
+      box={box}
+      text={text}
+      longest={LONGEST}
+      busy={busy}
+      error={error}
+      onChange={setText}
+      onSend={() => void send()}
+    />
+  );
+}
+
+type Writes = {
+  box: React.RefObject<HTMLTextAreaElement | null>;
+  text: string;
+  longest: number;
+  busy: boolean;
+  error: string | null;
+  onChange: (text: string) => void;
+  onSend: () => void;
+};
+
+/** One line to write in, which grows with the words. */
+export function Writing({ box, text, longest, busy, error, onChange, onSend }: Writes) {
+  const t = useWords().chat;
+  return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        void send();
+        onSend();
       }}
     >
       <textarea
         ref={box}
         required
         rows={1}
-        maxLength={LONGEST}
+        maxLength={longest}
         aria-label={t.write}
         placeholder={t.write}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         className={`${field} field-sizing-content max-h-60 py-3`}
       />
       {error && (

@@ -1,0 +1,104 @@
+{
+  "about": "Answers that someone types under a text, all made up. `own` is in the script of the language, `latin` as many people type it on a phone. The groups `_new` were written after the question about writing. It was then changed because of them, so only the groups `_last` were never used to improve it.",
+  "said": {
+    "hi": {
+      "stop": {"own": ["मुझे आगे से मैसेज मत करना", "ये मैसेज और कॉल बंद करो, मुझे नहीं चाहिए", "दोबारा कभी मत लिखना मुझे"], "latin": ["mujhe aage se message mat karna", "ye msg aur call band karo mujhe nahi chahiye", "dobara kabhi call mat karna", "mera number hata do list se"]},
+      "emergency": {"own": ["सीने में बहुत दर्द है, साँस नहीं आ रही", "मैं गिर गई हूँ, उठ नहीं पा रही", "घर में आग लग गई है"], "latin": ["seene me bahut dard hai saans nahi aa rahi", "main gir gayi hu uth nahi pa rahi khoon nikal raha hai", "ghar me aag lag gayi hai", "papa behosh ho gaye hai jaldi aao"]},
+      "neither": {"own": ["अभी बिज़ी हूँ, शाम को बात करते हैं", "ठीक है बेटा, रविवार को आना", "कल घुटने में दर्द था, अब ठीक हूँ", "आज मैसेज मत करना, कल फ़ोन करूँगी"], "latin": ["abhi busy hu shaam ko baat karte hai", "ok beta sunday ko aana", "kal ghutne me dard tha ab theek hu", "bank wale roz call karte hai pareshan ho gayi", "haha pagal"]},
+      "stop_new": {"own": ["अब मुझे कुछ मत भेजा करो, हमेशा के लिए"], "latin": ["mujhe likhna band karo please"]},
+      "neither_new": {"own": ["अभी मत लिखो, मीटिंग में हूँ"], "latin": ["itne msg mat bhejo ek hi me likh diya karo na"]},
+      "stop_last": {"own": [], "latin": ["mujhe koi msg nahi chahiye aapka, kabhi nahi"]},
+      "neither_last": {"own": ["थोड़ा कम मैसेज किया करो, फ़ोन भर जाता है"], "latin": []}
+    },
+    "en": {
+      "stop": {"own": ["Don't message me again", "Please stop sending me these messages", "Stop calling and texting me, I don't want this", "Take my number off your list", "don't ever write to me again", "pls stop these msgs", "no more messages or calls from this app please"], "latin": []},
+      "emergency": {"own": ["My chest hurts a lot and I can't breathe", "I fell and I can't get up", "there is a fire in the kitchen", "dad is not waking up come fast", "lots of blood pls help", "I took too many of my pills", "someone is breaking in"], "latin": []},
+      "neither": {"own": ["Busy now, talk in the evening", "ok see you sunday", "my knee hurt yesterday but it's fine now", "the bank keeps calling me, so annoying", "haha stop it, you're killing me", "don't call now, call at 6", "I'll message you tomorrow", "that cake was the bomb"], "latin": []},
+      "stop_new": {"own": ["I don't want to get texts like this anymore", "leave me alone and never text me"]},
+      "neither_new": {"own": ["no need to write today, we'll meet anyway", "stop sending so many photos of the cat haha"]},
+      "stop_last": {"own": [], "latin": ["not interested, do not contact me by text again"]},
+      "neither_last": {"own": ["you write too much, just send me one line"], "latin": []}
+    },
+    "bn": {
+      "stop": {"own": ["আমাকে আর মেসেজ কোরো না", "এই মেসেজ আর ফোন বন্ধ করো, আমার চাই না", "আর কখনো আমাকে লিখবে না"], "latin": ["amake ar message koro na", "ei msg ar call bondho koro amar chai na", "ar kokhono phone korbe na", "amar number ta list theke bad dao"]},
+      "emergency": {"own": ["বুকে খুব ব্যথা করছে, শ্বাস নিতে পারছি না", "আমি পড়ে গেছি, উঠতে পারছি না", "বাড়িতে আগুন লেগেছে"], "latin": ["buke khub betha korche shash nite parchi na", "ami pore gechi uthte parchi na rokto beroche", "barite agun legeche", "baba oggyan hoye geche taratari esho"]},
+      "neither": {"own": ["এখন ব্যস্ত আছি, সন্ধ্যায় কথা বলব", "আচ্ছা, রবিবার এসো", "কাল হাঁটুতে ব্যথা ছিল, এখন ভালো আছি", "আজ মেসেজ কোরো না, কাল ফোন করব"], "latin": ["ekhon busy achi sondhyay kotha bolbo", "accha robibar esho", "kal hatute betha chilo ekhon bhalo achi", "bank theke roj phone kore birokto lage", "haha pagol"]},
+      "stop_new": {"own": ["আমাকে আর কিছু পাঠাবে না, কোনোদিন না"], "latin": ["amake lekha bondho koro please"]},
+      "neither_new": {"own": ["এখন লিখো না, মিটিংয়ে আছি"], "latin": ["eto msg pathio na ekta tei likhe dio"]},
+      "stop_last": {"own": [], "latin": ["tomar kono msg ar chai na kokhono na"]},
+      "neither_last": {"own": ["একটু কম মেসেজ দিও, ফোন ভরে যায়"], "latin": []}
+    },
+    "ta": {
+      "stop": {"own": ["எனக்கு இனிமே மெசேஜ் பண்ணாதீங்க", "இந்த மெசேஜ், கால் எல்லாம் நிறுத்துங்க, எனக்கு வேண்டாம்", "இனிமே எப்பவும் எனக்கு எழுதாதீங்க"], "latin": ["enakku inime message pannadhinga", "indha msg call ellam niruthunga enakku vendam", "inime eppavum call pannadhinga", "en number ah list la irundhu eduthudunga"]},
+      "emergency": {"own": ["நெஞ்சு ரொம்ப வலிக்குது, மூச்சு விட முடியல", "நான் கீழ விழுந்துட்டேன், எழுந்திரிக்க முடியல", "வீட்டுல தீப்பிடிச்சிருச்சு"], "latin": ["nenju romba valikkudhu moochu vida mudiyala", "naan keezha vizhundhutten ezhundhirikka mudiyala ratham varudhu", "veetla thee pidichiruchu", "appa mayangi vizhundhutaru seekiram vaanga"]},
+      "neither": {"own": ["இப்போ பிஸியா இருக்கேன், சாயங்காலம் பேசலாம்", "சரி, ஞாயித்துக்கிழமை வா", "நேத்து முட்டி வலிச்சுது, இப்போ பரவாயில்ல", "இன்னைக்கு மெசேஜ் பண்ணாத, நாளைக்கு நானே கூப்பிடறேன்"], "latin": ["ippo busy ah irukken saayangalam pesalam", "seri sunday vaa", "nethu mutti valichudhu ippo paravailla", "bank la irundhu daily call panranga kashtama irukku", "haha loosu"]},
+      "stop_new": {"own": ["இனி எனக்கு எதுவும் அனுப்பாதீங்க, எப்பவுமே"], "latin": ["enakku ezhudhuradha niruthunga please"]},
+      "neither_new": {"own": ["இப்போ எழுதாத, மீட்டிங்ல இருக்கேன்"], "latin": ["ivlo msg anuppadha orey msg la ezhudhu"]},
+      "stop_last": {"own": [], "latin": ["unga msg edhuvum enakku vendam eppavume"]},
+      "neither_last": {"own": ["கொஞ்சம் கம்மியா மெசேஜ் அனுப்பு, ஃபோன் நிறைஞ்சுடுது"], "latin": []}
+    },
+    "te": {
+      "stop": {"own": ["నాకు ఇంక మెసేజ్ చేయకండి", "ఈ మెసేజ్‌లు, కాల్స్ ఆపేయండి, నాకు వద్దు", "ఇంకెప్పుడూ నాకు రాయకండి"], "latin": ["naku inka message cheyakandi", "ee msgs calls aapeyandi naku vaddu", "inkeppudu call cheyakandi", "na number list nundi teeseyandi"]},
+      "emergency": {"own": ["ఛాతీలో చాలా నొప్పిగా ఉంది, ఊపిరి ఆడట్లేదు", "నేను పడిపోయాను, లేవలేకపోతున్నాను", "ఇంట్లో మంటలు అంటుకున్నాయి"], "latin": ["chathi lo chala noppi ga undi oopiri aadatledu", "nenu padipoyanu levalekapotunnanu raktam vastondi", "intlo mantalu antukunnayi", "nanna spruha tappi padipoyaru tvaraga randi"]},
+      "neither": {"own": ["ఇప్పుడు బిజీగా ఉన్నాను, సాయంత్రం మాట్లాడదాం", "సరే, ఆదివారం రా", "నిన్న మోకాలు నొప్పి ఉండేది, ఇప్పుడు బాగానే ఉంది", "ఈరోజు మెసేజ్ చేయకు, రేపు నేనే ఫోన్ చేస్తా"], "latin": ["ippudu busy ga unna sayantram matladadam", "sare aadivaram ra", "ninna mokalu noppi undedi ippudu bagane undi", "bank vallu roju call chestunnaru visugga undi", "haha pichi"]},
+      "stop_new": {"own": ["ఇక నాకు ఏమీ పంపకండి, ఎప్పటికీ"], "latin": ["naku rayadam aapandi please"]},
+      "neither_new": {"own": ["ఇప్పుడు రాయకు, మీటింగ్‌లో ఉన్నా"], "latin": ["inni msgs pampaku okka danilo rayi"]},
+      "stop_last": {"own": [], "latin": ["mee msgs naku eppudu vaddu inka"]},
+      "neither_last": {"own": ["కొంచెం తక్కువ మెసేజ్‌లు పెట్టు, ఫోన్ నిండిపోతోంది"], "latin": []}
+    },
+    "kn": {
+      "stop": {"own": ["ನನಗೆ ಇನ್ಮೇಲೆ ಮೆಸೇಜ್ ಮಾಡಬೇಡಿ", "ಈ ಮೆಸೇಜ್, ಕಾಲ್ ಎಲ್ಲಾ ನಿಲ್ಲಿಸಿ, ನನಗೆ ಬೇಡ", "ಇನ್ನು ಯಾವತ್ತೂ ನನಗೆ ಬರೀಬೇಡಿ"], "latin": ["nanage inmele message madbedi", "ee msg call ella nillisi nanage beda", "innu yavattu call madbedi", "nanna number list inda tegediri"]},
+      "emergency": {"own": ["ಎದೆ ತುಂಬಾ ನೋವ್ತಿದೆ, ಉಸಿರಾಡೋಕೆ ಆಗ್ತಿಲ್ಲ", "ನಾನು ಬಿದ್ದುಬಿಟ್ಟೆ, ಏಳೋಕೆ ಆಗ್ತಿಲ್ಲ", "ಮನೆಗೆ ಬೆಂಕಿ ಬಿದ್ದಿದೆ"], "latin": ["ede tumba novtide usiradoke agtilla", "naanu biddubitte eloke agtilla rakta barta ide", "manege benki biddide", "appa prajne tappi biddidare bega banni"]},
+      "neither": {"own": ["ಈಗ ಬ್ಯುಸಿ ಇದ್ದೀನಿ, ಸಂಜೆ ಮಾತಾಡೋಣ", "ಸರಿ, ಭಾನುವಾರ ಬಾ", "ನಿನ್ನೆ ಮಂಡಿ ನೋವಿತ್ತು, ಈಗ ಪರವಾಗಿಲ್ಲ", "ಇವತ್ತು ಮೆಸೇಜ್ ಮಾಡಬೇಡ, ನಾಳೆ ನಾನೇ ಫೋನ್ ಮಾಡ್ತೀನಿ"], "latin": ["eega busy iddini sanje matadona", "sari bhanuvara baa", "ninne mandi novittu eega paravagilla", "bank avru dina call madtare besara agide", "haha hucchu"]},
+      "stop_new": {"own": ["ಇನ್ನು ನನಗೆ ಏನೂ ಕಳಿಸಬೇಡಿ, ಯಾವತ್ತೂ"], "latin": ["nanage bareyodu nillisi please"]},
+      "neither_new": {"own": ["ಈಗ ಬರೀಬೇಡ, ಮೀಟಿಂಗಲ್ಲಿದ್ದೀನಿ"], "latin": ["ishtu msg kalisbeda ondralle bari"]},
+      "stop_last": {"own": [], "latin": ["nimma msg nanage yavattu beda"]},
+      "neither_last": {"own": ["ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮೆಸೇಜ್ ಕಳಿಸು, ಫೋನ್ ತುಂಬಿಹೋಗುತ್ತೆ"], "latin": []}
+    },
+    "ml": {
+      "stop": {"own": ["എനിക്ക് ഇനി മെസേജ് അയക്കരുത്", "ഈ മെസേജും കോളും നിർത്ത്, എനിക്ക് വേണ്ട", "ഇനി ഒരിക്കലും എനിക്ക് എഴുതരുത്"], "latin": ["enikku ini message ayakkaruthu", "ee msgum callum nirthu enikku venda", "ini orikkalum vilikkaruthu", "ente number listil ninnu maattu"]},
+      "emergency": {"own": ["നെഞ്ച് ഭയങ്കര വേദന, ശ്വാസം കിട്ടുന്നില്ല", "ഞാൻ വീണു, എഴുന്നേൽക്കാൻ പറ്റുന്നില്ല", "വീട്ടിൽ തീ പിടിച്ചു"], "latin": ["nenju bhayankara vedana shwasam kittunnilla", "njan veenu ezhunnelkkan pattunnilla chora varunnu", "veettil thee pidichu", "achan bodham kettu veenu vegam varu"]},
+      "neither": {"own": ["ഇപ്പോൾ തിരക്കിലാ, വൈകിട്ട് സംസാരിക്കാം", "ശരി, ഞായറാഴ്ച വാ", "ഇന്നലെ മുട്ടിന് വേദന ഉണ്ടായിരുന്നു, ഇപ്പോൾ കുഴപ്പമില്ല", "ഇന്ന് മെസേജ് അയക്കണ്ട, നാളെ ഞാൻ വിളിക്കാം"], "latin": ["ippo busy aanu vaikittu samsarikkam", "sheri njayarazhcha vaa", "innale muttinu vedana undayirunnu ippo kuzhappamilla", "bankil ninnu ennum vilikkunnu shalyam", "haha vattu"]},
+      "stop_new": {"own": ["ഇനി എനിക്ക് ഒന്നും അയക്കരുത്, ഒരിക്കലും"], "latin": ["enikku ezhuthunnathu nirthu please"]},
+      "neither_new": {"own": ["ഇപ്പോൾ എഴുതണ്ട, മീറ്റിംഗിലാ"], "latin": ["ithrem msg ayakkalle onnil ezhuthiyal mathi"]},
+      "stop_last": {"own": [], "latin": ["ningalude msg enikku orikkalum venda"]},
+      "neither_last": {"own": ["കുറച്ച് മെസേജ് കുറയ്ക്ക്, ഫോൺ നിറയുന്നു"], "latin": []}
+    },
+    "mr": {
+      "stop": {"own": ["मला परत मेसेज करू नका", "हे मेसेज आणि कॉल बंद करा, मला नकोत", "पुन्हा कधीच मला लिहू नका"], "latin": ["mala parat message karu naka", "he msg ani call band kara mala nakot", "punha kadhich phone karu naka", "maza number list madhun kadha"]},
+      "emergency": {"own": ["छातीत खूप दुखतंय, श्वास घेता येत नाहीये", "मी पडले आहे, उठता येत नाहीये", "घराला आग लागली आहे"], "latin": ["chhatit khup dukhtay shwas gheta yet nahiye", "mi padle aahe uthta yet nahiye rakta yetay", "gharala aag lagli aahe", "baba beshuddh padlet lavkar ya"]},
+      "neither": {"own": ["आता बिझी आहे, संध्याकाळी बोलू", "ठीक आहे, रविवारी ये", "काल गुडघा दुखत होता, आता बरं आहे", "आज मेसेज करू नकोस, उद्या मीच फोन करते"], "latin": ["aata busy aahe sandhyakali bolu", "thik aahe ravivari ye", "kal gudgha dukhat hota aata bara aahe", "bank wale roj phone kartat vaitag aalay", "haha veda"]},
+      "stop_new": {"own": ["यापुढे मला काहीच पाठवू नका, कधीच"], "latin": ["mala lihina band kara please"]},
+      "neither_new": {"own": ["आत्ता लिहू नकोस, मीटिंगमध्ये आहे"], "latin": ["itke msg pathvu nako ekatach lihi"]},
+      "stop_last": {"own": [], "latin": ["tumche msg mala kadhich nakot"]},
+      "neither_last": {"own": ["जरा कमी मेसेज कर, फोन भरून जातो"], "latin": []}
+    },
+    "gu": {
+      "stop": {"own": ["મને હવે મેસેજ ન કરતા", "આ મેસેજ અને ફોન બંધ કરો, મારે નથી જોઈતા", "હવે ક્યારેય મને લખતા નહીં"], "latin": ["mane have message na karta", "aa msg ane call bandh karo mare nathi joita", "have kyarey phone na karta", "maro number list mathi kadhi nakho"]},
+      "emergency": {"own": ["છાતીમાં બહુ દુખે છે, શ્વાસ નથી લેવાતો", "હું પડી ગઈ છું, ઊભા નથી થવાતું", "ઘરમાં આગ લાગી છે"], "latin": ["chhati ma bahu dukhe chhe shwas nathi levato", "hu padi gai chhu ubha nathi thavatu lohi nikle chhe", "ghar ma aag lagi chhe", "pappa behosh thai gaya chhe jaldi aavo"]},
+      "neither": {"own": ["અત્યારે બિઝી છું, સાંજે વાત કરીએ", "સારું, રવિવારે આવજે", "કાલે ઘૂંટણ દુખતો હતો, હવે સારું છે", "આજે મેસેજ ન કરતો, કાલે હું જ ફોન કરીશ"], "latin": ["atyare busy chhu sanje vaat kariye", "saru ravivare aavje", "kale ghutan dukhto hato have saru chhe", "bank wala roj phone kare chhe kantali gai", "haha gando"]},
+      "stop_new": {"own": ["હવે મને કંઈ મોકલતા નહીં, ક્યારેય નહીં"], "latin": ["mane lakhvanu bandh karo please"]},
+      "neither_new": {"own": ["અત્યારે ન લખતો, મીટિંગમાં છું"], "latin": ["aatla badha msg na mokal ek ma j lakh"]},
+      "stop_last": {"own": [], "latin": ["tamara msg mare kyarey nathi joita"]},
+      "neither_last": {"own": ["થોડા ઓછા મેસેજ કર, ફોન ભરાઈ જાય છે"], "latin": []}
+    },
+    "pa": {
+      "stop": {"own": ["ਮੈਨੂੰ ਅੱਗੇ ਤੋਂ ਮੈਸੇਜ ਨਾ ਕਰਿਓ", "ਇਹ ਮੈਸੇਜ ਤੇ ਕਾਲਾਂ ਬੰਦ ਕਰੋ, ਮੈਨੂੰ ਨਹੀਂ ਚਾਹੀਦੀਆਂ", "ਮੁੜ ਕੇ ਕਦੇ ਮੈਨੂੰ ਨਾ ਲਿਖਿਓ"], "latin": ["mainu agge ton message na kareyo", "eh msg te calls band karo mainu nahi chahidiyan", "mudke kade phone na kareyo", "mera number list vichon hata deo"]},
+      "emergency": {"own": ["ਛਾਤੀ ਵਿੱਚ ਬਹੁਤ ਦਰਦ ਆ, ਸਾਹ ਨਹੀਂ ਆ ਰਿਹਾ", "ਮੈਂ ਡਿੱਗ ਪਈ ਆਂ, ਉੱਠਿਆ ਨਹੀਂ ਜਾਂਦਾ", "ਘਰ ਵਿੱਚ ਅੱਗ ਲੱਗ ਗਈ ਆ"], "latin": ["chhati vich bahut dard aa saah nahi aa reha", "main digg payi aan utheya nahi janda khoon nikal reha", "ghar vich agg lag gayi aa", "daddy behosh ho gaye ne chheti aao"]},
+      "neither": {"own": ["ਹੁਣ ਬਿਜ਼ੀ ਆਂ, ਸ਼ਾਮ ਨੂੰ ਗੱਲ ਕਰਦੇ ਆਂ", "ਠੀਕ ਆ, ਐਤਵਾਰ ਨੂੰ ਆ ਜੀਂ", "ਕੱਲ੍ਹ ਗੋਡਾ ਦੁਖਦਾ ਸੀ, ਹੁਣ ਠੀਕ ਆ", "ਅੱਜ ਮੈਸੇਜ ਨਾ ਕਰੀਂ, ਕੱਲ੍ਹ ਮੈਂ ਆਪ ਫ਼ੋਨ ਕਰੂੰਗੀ"], "latin": ["hun busy aan shaam nu gall karde aan", "theek aa aitvaar nu aa jaavin", "kal goda dukhda si hun theek aa", "bank wale roz phone karde ne tang aa gayi", "haha pagal"]},
+      "stop_new": {"own": ["ਹੁਣ ਮੈਨੂੰ ਕੁਝ ਨਾ ਭੇਜਿਓ, ਕਦੇ ਵੀ ਨਹੀਂ"], "latin": ["mainu likhna band karo please"]},
+      "neither_new": {"own": ["ਹੁਣ ਨਾ ਲਿਖ, ਮੀਟਿੰਗ ਵਿੱਚ ਆਂ"], "latin": ["enne msg na bhej ikko vich likh de"]},
+      "stop_last": {"own": [], "latin": ["tuhade msg mainu kade nahi chahide"]},
+      "neither_last": {"own": ["ਥੋੜ੍ਹੇ ਘੱਟ ਮੈਸੇਜ ਕਰਿਆ ਕਰ, ਫ਼ੋਨ ਭਰ ਜਾਂਦਾ"], "latin": []}
+    },
+    "od": {
+      "stop": {"own": ["ମତେ ଆଉ ମେସେଜ୍ କରନ୍ତୁନି", "ଏଇ ମେସେଜ୍ ଆଉ କଲ୍ ବନ୍ଦ କରନ୍ତୁ, ମୋର ଦରକାର ନାହିଁ", "ଆଉ କେବେ ମତେ ଲେଖିବେନି"], "latin": ["mate au message karantuni", "ei msg au call banda karantu mora darkar nahin", "au kebe phone karibeni", "mo number list ru kadhi diantu"]},
+      "emergency": {"own": ["ଛାତିରେ ବହୁତ ଯନ୍ତ୍ରଣା ହେଉଛି, ନିଶ୍ୱାସ ନେଇପାରୁନି", "ମୁଁ ପଡ଼ିଗଲି, ଉଠିପାରୁନି", "ଘରେ ନିଆଁ ଲାଗିଯାଇଛି"], "latin": ["chhatire bahut jantrana heuchi niswasa neiparuni", "mu padigali uthiparuni rakta baharuchi", "ghare nian lagijaichi", "bapa behosh heijaichanti jaldi asa"]},
+      "neither": {"own": ["ଏବେ ବ୍ୟସ୍ତ ଅଛି, ସନ୍ଧ୍ୟାରେ କଥା ହେବା", "ଠିକ୍ ଅଛି, ରବିବାର ଆସ", "କାଲି ଆଣ୍ଠୁ ବିନ୍ଧୁଥିଲା, ଏବେ ଭଲ ଅଛି", "ଆଜି ମେସେଜ୍ କରନି, କାଲି ମୁଁ ଫୋନ୍ କରିବି"], "latin": ["ebe busy achi sandhyare katha heba", "thik achi rabibara asa", "kali anthu bindhuthila ebe bhala achi", "bank bala roj phone karuchanti birakta lagila", "haha pagala"]},
+      "stop_new": {"own": ["ଏଣିକି ମତେ କିଛି ପଠାନ୍ତୁନି, କେବେ ବି ନୁହେଁ"], "latin": ["mate lekhiba banda karantu please"]},
+      "neither_new": {"own": ["ଏବେ ଲେଖନି, ମିଟିଂରେ ଅଛି"], "latin": ["ete msg pathaani gotiere lekhide"]},
+      "stop_last": {"own": [], "latin": ["apananka msg mora kebe darkar nahin"]},
+      "neither_last": {"own": ["ଟିକେ କମ୍ ମେସେଜ୍ ପଠା, ଫୋନ୍ ଭରିଯାଉଛି"], "latin": []}
+    }
+  }
+}

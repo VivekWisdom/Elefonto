@@ -32,6 +32,7 @@ class Kind(StrEnum):
     MESSAGE = "message"  # a message spoken in the user's voice, for them to hear and approve
     HEARD = "heard"  # that message played to the person who got it, or their answer checked
     TEXT = "text"  # a link to something the user wrote. No AI reads it
+    DIRECT_TEXT = "direct_text"  # a text from one account to another. Their phone may show it
     PLAN = "plan"  # a week shared out between callers
     CHANGE = "change"  # a change to that week in the user's own words. The agent costs credits
     LINE = "line"  # a call to the shared phone number
@@ -39,7 +40,26 @@ class Kind(StrEnum):
     FEEDBACK = "feedback"  # what the user thinks of the app, written to its maker
     TELL = "tell"  # something said to the elephant on Today
     SPEAK = "speak"  # one of his answers, spoken
+    CARD = "card"  # what became of his card, for the counts. Never which
     ASK = "ask"  # questions made from a recap, or put into another language
+
+
+# What goes on when the day's money is used up (`budget.py`). Everything else is new and costs
+# something, so it waits until midnight in India.
+GOES_ON = frozenset(
+    {
+        Kind.VISIT,  # and signing in. It costs nothing
+        Kind.INVITE,  # nor does this
+        Kind.DIRECT,  # nor this: two people, and no AI
+        Kind.TEXT,  # nor this
+        Kind.DIRECT_TEXT,  # nor this
+        Kind.FEEDBACK,  # nor this
+        Kind.PLAN,  # made by plain code
+        Kind.CARD,  # one number more in a count
+        # What was sent is there already, and an answer may be a stop or a call for help.
+        Kind.HEARD,
+    }
+)
 
 
 class TooMany(StrEnum):
@@ -47,6 +67,7 @@ class TooMany(StrEnum):
     NETWORK = "network_limit"
     EVERYONE = "everyone_limit"
     BUSY = "busy"
+    TODAY = "day_limit"  # the day's money, of everyone or of this account. Never says which
 
 
 # A day's worth: for one visitor, and for all of them together.
@@ -65,6 +86,8 @@ _A_DAY = {
     Kind.MESSAGE: (10, 100),
     Kind.HEARD: (30, 300),
     Kind.TEXT: (50, 1000),  # costs us nothing. What comes back is checked, and counts as heard
+    # They cost us nothing. Nobody may flood somebody's phone, and a few may not use up everyone's.
+    Kind.DIRECT_TEXT: (200, 50_000),
     Kind.PLAN: (20, 300),
     Kind.CHANGE: (5, 20),
     Kind.LINE: (10, 50),  # ₹3.70 or more for each
@@ -72,6 +95,7 @@ _A_DAY = {
     Kind.FEEDBACK: (5, 100),
     Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
+    Kind.CARD: (60, 600),  # two for each sentence. Costs nothing, but nobody may make up the counts
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
 }
 

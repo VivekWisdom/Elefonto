@@ -1,6 +1,9 @@
-import type { Draft } from "./calendar";
+import { dayHeading, type Draft } from "./calendar.ts";
 import type { Spoken } from "./elephant-voice";
+import type { Language } from "./languages";
 import type { Person, Refusal } from "./people";
+import { clockText } from "./times.ts";
+import type { Words } from "./words";
 
 /** The same as in core/tell.py. A test compares them. */
 export const TASKS = [
@@ -50,6 +53,15 @@ export type Someone = {
   cannot_ring?: Refusal;
 };
 
+/** What the user said, for the page that is open. Never there if someone may be in danger. */
+export type Told = {
+  text: string;
+  language: Language;
+  /** Exactly what would go to the maker of the app, and the proof for it. */
+  to_send?: string;
+  ticket?: string;
+};
+
 /** What was understood. Nothing has been done yet. */
 export type Card = {
   outcome: (typeof OUTCOMES)[number];
@@ -64,6 +76,7 @@ export type Card = {
   said?: string;
   /** It may be done without a press. Only while he answers aloud, and never if danger is possible. */
   at_once?: boolean;
+  told?: Told;
 };
 
 export function pathOf(page: PageName, person?: Someone) {
@@ -163,4 +176,51 @@ export function lineFor(card: Card, today: Someone | null): Spoken | null {
 export function mayListen(card: Card) {
   const { outcome, task, person, checked } = card;
   return outcome === "card" && task === "call" && checked && !!person && !person.cannot_ring;
+}
+
+/** What he answered, in one line, as the heading of his card says it. null where 112 comes first. */
+export function hisAnswer(card: Card, today: Someone | null, words: Words): string | null {
+  const t = words.tell;
+  const { outcome, task, person, draft, word } = card;
+  if (outcome === "danger" || !card.checked) return null;
+  if (outcome === "unknown") return t.unknown(word ?? "");
+  if (outcome === "one_thing") return t.one;
+  if (outcome === "not_here") return t.notHere;
+  if (outcome === "missed") return t.missed;
+  if (outcome === "by_hand") return t.here;
+
+  const about = (one: Someone): string | null =>
+    ({
+      call: one.cannot_ring ? words.ring.cannotCall(one.name) : t.call(one.name),
+      talked: words.today.didYouTalk(one.name),
+      not_today: t.notToday(one.name),
+      last_time: words.setupReady.see(one.name),
+      open: words.setupReady.see(one.name),
+      remind: null,
+      suggest: null,
+      help: null,
+    })[task ?? "help"];
+  if (outcome === "who") {
+    const could_be = (card.could_be ?? []).filter((one) => !(task === "not_today" && one.is_practice));
+    const which = word ? words.family.tellWho(word) : words.family.tellWhoElse;
+    return (could_be.length === 1 && task !== "last_time" && task !== "open" && about(could_be[0])) || which;
+  }
+  switch (task) {
+    case "remind": {
+      if (!person && word) return t.unknown(word);
+      const when = [
+        draft?.date && dayHeading(draft.date, words),
+        draft?.time && clockText(draft.time, words),
+      ];
+      return [words.calendar.remind, ...when, person?.name].filter(Boolean).join(" · ");
+    }
+    case "suggest":
+      return today ? words.today.call(today.name) : words.today.caughtUp;
+    case "help":
+      return t.you;
+    default: {
+      const one = person ?? (task === "not_today" ? today : null);
+      return one && about(one);
+    }
+  }
 }

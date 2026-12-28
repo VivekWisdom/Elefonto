@@ -71,11 +71,12 @@ Each of these has automated tests.
 - "Stop calling me" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, it pauses our calls until the user has asked them.
 - Private things are dropped before anything is saved. Mood reasons and suggested questions are built only from what is left.
 - Under 18, the AI companion never chats and no mood is noted. The app only connects the two people.
-- A message in your own voice (switched off for now) never guesses if a man or a woman is speaking. If the language needs it, the app asks.
+- A message in your own voice never guesses if a man or a woman is speaking. If the language needs it, the app asks.
 - Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". They are told beforehand, and can refuse.
 - You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.
 - Whoever got a call can report a copied voice. The copy is deleted at once.
 - The words of a chat with the AI are kept only for someone who signed in and switched that on. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.
+- Where the chat is switched on, no AI reads what two people with accounts write to each other. A notification says who wrote, never what. Each has their own locked copy, which stays until they delete it.
 
 ## Run it
 
@@ -133,7 +134,8 @@ The wording and thresholds were tuned on most of these same sets, so expect lowe
 - An emergency reaches you while the app is open, or as a notification where you switched those on. If neither works, nobody is told. It is not a safety service.
 - About one recap in seven has a mistake, usually a missed note. When someone keeps one worry private, a harmless one may be held back too.
 - What someone asks to keep private is forgotten by the AI too.
-- The kept words of a chat are locked with a key for each user, but the service holds that key, so this is not end-to-end encryption. AI models decide which lines are private, and they can miss one.
+- The kept words of a chat, and texts, are locked with a key for each user, but the service holds that key, so this is not end-to-end encryption. AI models decide which lines are private, and they can miss one.
+- Nothing checks a text between two accounts, so a call for help in one alerts nobody but the person who reads it.
 - It can't check anyone's age, or that a parent said yes. It trusts the user.
 
 See [PROGRESS.md](PROGRESS.md) for the full list.

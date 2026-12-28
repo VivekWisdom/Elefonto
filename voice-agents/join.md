@@ -13,7 +13,7 @@ If anything is unclear or fails, our server says `no` and the AI goes on talking
 
 ## Set it up on a copy of the agent
 
-Never on the live agent first. Sarvam's pages don't mention a way to copy an agent. If the console has none, make a new one and copy every field from the [README](README.md), with [instructions.md](instructions.md).
+Never on the live agent first. In Sarvam's list of agents, the menu behind a row has **Clone**: it copies one committed version with its tools and the secret they use.
 
 ### 1. Variables
 
@@ -67,7 +67,7 @@ In a mode that takes no message (`closed`, `full`) the agent never calls either 
 
 You need two phones: yours, and one whose number is saved on a made-up person's page.
 
-1. **Text chat.** Make `can_connect` a mock tool that answers `{"connect": "no"}`, then `{"connect": "yes"}`. Check that it runs once in a reply and never after a goodbye, a stop or an emergency. A transfer can't run in the chat.
+1. **Text chat.** Tell the owner before: a made-up emergency there sends a real alert. Make `can_connect` a mock tool that answers `{"connect": "no"}`, then `{"connect": "yes"}`. Check that it runs once in a reply and never after a goodbye, a stop or an emergency. A transfer can't run in the chat.
 2. **A test call to your phone**, with the mock on `yes`. Sarvam fills in the caller's number only on incoming calls, so the real tool would say `no` here.
 3. **An incoming call.** Put the real tool back. Set `LINE_ALERTS=1` and `LINE_JOINS=1`, and give the rented number to the copy for a few minutes. Ring it from the second phone, open the notification and press the button. Say something, so that the agent asks.
 4. The same again, but decline the transferred call, then let it ring out, then with your phone off.

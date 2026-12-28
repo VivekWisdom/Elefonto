@@ -58,9 +58,14 @@ def _master() -> bytes | None:
     return key if len(key) == 32 else None
 
 
+def has_key() -> bool:
+    """Without one nothing can be locked, so nothing that has to be is saved."""
+    return _master() is not None
+
+
 def is_on() -> bool:
     """A key that can't be one switches it off, instead of saving something nobody can read."""
-    return os.environ.get("KEEP_WORDS") == "1" and _master() is not None
+    return os.environ.get("KEEP_WORDS") == "1" and has_key()
 
 
 def _lock(key: bytes, data: bytes, belongs_to: str) -> Locked:
@@ -125,6 +130,15 @@ def open_chat(key: bytes, locked: Locked, call_id: UUID, user_id: int) -> Chat:
     found = json.loads(_unlock(key, locked, _place(call_id, user_id)))
     lines = tuple(Line(bool(by_person), text) for by_person, text in found["lines"])
     return Chat(Language(found["language"]), lines)
+
+
+def lock_texts(key: bytes, texts: Mapping[str, str | None], place: str) -> Locked:
+    """For the chat with one person. `place` says which part of which row it is, and whose."""
+    return _lock(key, json.dumps(texts, ensure_ascii=False).encode(), place)
+
+
+def open_texts(key: bytes, locked: Locked, place: str) -> dict[str, str | None]:
+    return json.loads(_unlock(key, locked, place))
 
 
 def refusal_proof(person_id: int, refused_at: str) -> str:

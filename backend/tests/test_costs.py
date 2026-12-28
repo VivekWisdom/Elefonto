@@ -277,6 +277,7 @@ def test_the_first_numbers_count_accounts_calls_and_costs(home):  # noqa: F811
         "open_feedback": 0,
         "faults_today": 1,
         "rupees_month": 3,
+        "rupees_a_day": None,
     }
     home.db.missing.add("rpc/read_overview")
     answer = send(home.owner, "GET", "/overview")

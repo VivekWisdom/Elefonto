@@ -742,6 +742,7 @@ def test_the_user_is_told_of_an_emergency_while_the_call_goes_on(call, told):
     assert told == [(1, "emergency", call.person.id)]
 
 
+@pytest.mark.usefixtures("no_database")
 @pytest.mark.parametrize(
     ("outcome", "note", "kinds"),
     [

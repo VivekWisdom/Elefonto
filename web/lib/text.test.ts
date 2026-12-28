@@ -81,7 +81,7 @@ test("a refusal is explained, and the words stay", async () => {
   const shown = await writer();
   await type(shown, TEXT);
   await shown.submit();
-  assert.ok(shown.text().includes(en.whyNot.stopped));
+  assert.ok(shown.text().includes(en.texts.whyNot.stopped));
   assert.equal(shown.all("textarea")[0].props.value, TEXT);
 });
 
@@ -253,10 +253,21 @@ test("the privacy page says what happens to a text, whether or not they are swit
   const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   for (const claim of [
     "No AI reads, writes or translates your text",
-    "after 30 days your text and the answer are deleted",
+    "Your text and the answer stay in your space until you delete them", "No AI reads these texts, and nobody checks them", "that never takes away the other’s",
     "never a recap or anything else the AI wrote",
   ]) {
     assert.ok(page.includes(claim), claim);
   }
   assert.doesNotMatch(page.split("If you write to someone")[1].slice(0, 200), /off for now/);
+});
+
+test("no page says any more that texts go by themselves after 30 days", () => {
+  for (const page of ["privacy/page.tsx", "privacy/promises.tsx", "terms/page.tsx", "message/message-screen.tsx"]) {
+    const source = readFileSync(new URL(`../app/${page}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+    // What is left is about the words of a chat with the AI, calls to the phone number, and a sentence
+    // for the elephant that went to the maker.
+    for (const [around] of source.matchAll(/.{80}30 days.{40}/g)) {
+      assert.match(around, /a year|last four digits|those four digits|we can’t find it again for you|the maker stays/, around);
+    }
+  }
 });

@@ -7,6 +7,9 @@ export function rupees(amount: number) {
   return `₹${amount.toLocaleString("en-IN", digits)}`;
 }
 
+/** An amount that somebody chose. */
+export const whole = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
+
 export type Used = { unit: string; amount: number };
 
 // Sarvam's prices are for a million, so not in lakhs.

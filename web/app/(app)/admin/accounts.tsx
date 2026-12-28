@@ -23,6 +23,8 @@ type Account = {
   /** A day, never a time. */
   last_used_on: string | null;
   rupees: number | null;
+  /** They reached the amount that each account may cost in a day. */
+  spent_today: boolean;
 };
 /** `total` is null before costs are measured. Then there is one page, and nothing to sort by. */
 type Found = { total: number | null; accounts: Account[] };
@@ -171,6 +173,7 @@ function One({ account, busy, onChange }: OneProps) {
     is_admin && t.admin,
     last_used_on && t.lastActive(dayOf(last_used_on)),
     spent !== null && t.costs28(rupees(spent)),
+    account.spent_today && t.spentToday,
   ];
   return (
     <Fold

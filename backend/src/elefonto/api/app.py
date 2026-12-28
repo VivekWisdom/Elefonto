@@ -35,7 +35,7 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 from starlette.background import BackgroundTask
 
-from .. import faults, notify, phone_line, push, sign_in, store, switches, usage
+from .. import budget, faults, notify, phone_line, push, sign_in, store, switches, usage
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
@@ -79,10 +79,10 @@ from ..sarvam import month as chooser
 from ..stores import accounts as linked
 from ..stores import admin as changes_made
 from ..stores import costs as costs_kept
+from ..stores import elephant as told_him
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
-from ..stores import messages as own_messages
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from ..switches import Feature
@@ -95,6 +95,8 @@ from . import (
     circles,
     costs,
     direct,
+    direct_texts,
+    elephant,
     health,
     messages,
     my_hours,
@@ -105,6 +107,7 @@ from . import (
     trust,
     who,
 )
+from . import budget as money
 from . import chat as chats
 from . import feedback as thoughts
 from . import help as helping
@@ -126,6 +129,7 @@ app.include_router(accounts.router)
 app.include_router(direct.router)
 app.include_router(messages.router)
 app.include_router(chats.router)
+app.include_router(direct_texts.router)
 app.include_router(circles.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
@@ -135,6 +139,7 @@ app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
 app.include_router(costs.router)
+app.include_router(money.router)
 app.include_router(overview.router)
 app.include_router(health.router)
 # After all others under /api/admin, because it answers for the rest of it.
@@ -149,6 +154,8 @@ def only_if_told(_user: who.MyUser) -> None:
 
 
 app.include_router(telling.router, dependencies=[Depends(only_if_told)])
+app.include_router(elephant.router, dependencies=[Depends(only_if_told)])
+app.include_router(elephant.owners)
 # Not this one: it only goes on with what began on the card, and one of its answers may be a danger.
 app.include_router(answers.router)
 
@@ -573,9 +580,10 @@ async def my_person(person_id: int, user: Annotated[store.User, Depends(my_user)
     return person
 
 
-async def allow(kind: limits.Kind, user: store.User) -> None:
-    """Counts what a visitor uses, and stops them at the daily limits. Never limits the owner."""
-    if user.is_visitor and (reason := await store.use(kind, user)):
+async def allow(kind: limits.Kind, user: store.User, *, goes_on: bool = False) -> None:
+    """Counts what a visitor uses, and stops them at the daily limits, also the one for money unless
+    it `goes_on` from something that has begun. Never limits the owner."""
+    if user.is_visitor and (reason := await budget.use(kind, user, goes_on=goes_on)):
         raise HTTPException(429, reason)
 
 
@@ -695,7 +703,7 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     if availability.suits_now(person, datetime.now(UTC)) is False and not confirmed:
         raise HTTPException(409, OUTSIDE_THEIR_TIMES)
     # Said now, because otherwise only the person who opens the link would find out.
-    if user.is_visitor and (reason := await store.used_up(limits.Kind.CALL, user)):
+    if user.is_visitor and (reason := await budget.used_up(limits.Kind.CALL, user)):
         raise HTTPException(429, reason)
     call_id = await store.new_call(person.id)
     return NewCall(
@@ -724,7 +732,10 @@ async def answer(call_id: UUID) -> Access:
     async with api.LiveKitAPI() as livekit:
         if await active_calls(livekit) >= limits.ACTIVE_CALLS:
             raise HTTPException(429, limits.TooMany.BUSY)
-    await allow(limits.Kind.CALL, call.user)
+    # Somebody whose line dropped has to get back in: they may need help. The row can't tell that from
+    # a chat that was over, because both are saved as ended, so either can begin again, three times in
+    # all.
+    await allow(limits.Kind.CALL, call.user, goes_on=call.answers > 0)
     if not await store.take_answer(call):
         raise HTTPException(404, "This link has just been answered")
     room = api.RoomConfiguration(
@@ -1035,14 +1046,14 @@ async def forget_person(person: MyPerson, user: MyUser) -> None:
 
 
 @app.post("/api/people/{person_id}/consent", status_code=204)
-async def record_consent(person: MyPerson, _said_yes: Agreed) -> None:
+async def record_consent(user: MyUser, person: MyPerson, _said_yes: Agreed) -> None:
     if person.stopped_at:
         raise HTTPException(409, Refusal.STOPPED)
     if person.linked_user_id and not person.stop_heard_at:
         raise HTTPException(409, "connected")  # they said yes themselves, in their account
     if details.missing(person):
         raise HTTPException(409, DETAILS_MISSING)
-    await store.record_consent(person.id)
+    await linked.confirm(user.id, person)
 
 
 @app.post("/api/people/{person_id}/stopped", status_code=204)
@@ -2185,11 +2196,11 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         live.forget_old,
         own_phones.forget_old_codes,
         linked.forget_old_invites,
-        own_messages.forget_old,
         circles.tidy_up,
         stops.forget_old_faults,
         changes_made.forget_old_changes,
         costs_kept.forget_old,
+        told_him.forget_old,
     ):
         await by_itself(step)
     if lost := await by_itself(stops.give_up_on_lost_recaps):

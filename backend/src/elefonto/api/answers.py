@@ -117,7 +117,8 @@ async def hear_yes(request: Request, user: MyUser, person: MyPerson) -> Heard:
     from .app import allow, spoken
 
     clip = await spoken(request)
-    await allow(limits.Kind.TELL, user)
+    # It answers his question, and somebody spoke: they may have called for help.
+    await allow(limits.Kind.TELL, user, goes_on=True)
     usage.doing(For.ELEPHANT)
     heard = await listener.hear_yes(voice.client(), clip, person, Language(user.language))
     if not heard.said:

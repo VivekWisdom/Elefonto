@@ -54,11 +54,15 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you send a message in your voice",
-    "Off for now. If it’s switched on: how messages in your voice speak of you, as a man or as a woman, only if you choose it, because we never guess it. Then what you wrote, what the voice says, their answer in words, and when each was sent, heard and answered. Not the sound. It’s made again each time they listen. The code in the link is held only in a scrambled form. After 7 days the link stops working, and after 30 days the message and its answer are deleted. Deleting your voice deletes them at once.",
+    "How messages in your voice speak of you, as a man or as a woman, only if you choose it, because we never guess it. Then what you wrote, what the voice says, their answer in words, and when each was sent, heard and answered. Not the sound. It’s made again each time they listen. The code in the link is held only in a scrambled form. After 7 days the link stops working. What you wrote and their answer stay in your space until you delete them, locked with a key of your own that the app holds. If you delete that voice or record it again, the links to its messages stop working, and nobody can hear them any more. The written words stay.",
   ],
   [
     "If you write to someone in the app, where it lets you",
-    "Your text, their answer, and when each was sent, opened and answered. No AI reads, writes or translates your text. The page they open shows that one text, never a recap or anything else the AI wrote. AI models check their answer first, for a call for help or a wish for no more calls, and write it down if they say it aloud. Not the sound. The code in the link is held only in a scrambled form. After 7 days the link stops working, and after 30 days your text and the answer are deleted. You can delete them sooner.",
+    "Your text, their answer, and when each was sent, opened and answered. No AI reads, writes or translates your text. The page they open shows that one text, never a recap or anything else the AI wrote. AI models check their answer first, for a call for help or a wish for no more calls, and write it down if they say it aloud. Not the sound. The code in the link is held only in a scrambled form. After 7 days the link stops working. Your text and the answer stay in your space until you delete them, one by one or the whole chat. They’re locked with a key of your own. The app holds that key, because it has to open them for you.",
+  ],
+  [
+    "If two people with accounts write to each other, where the app lets you",
+    "Only once each of you has said yes to it. What you both write, who wrote it and when. Each of you has a copy, locked with a key of your own that the app holds. Your copy stays until you delete it, one text or the whole chat, and that never takes away the other’s. No AI reads these texts, and nobody checks them, so a call for help in one alerts no one. The other person gets a notification that says who wrote, never what. If it’s outside the hours they chose for their phone, there is none, and your text waits on their Today until their chat has shown it. We keep when that was, on their own copy only. You aren’t told whether they got it, were told of it or read it. Either of you can end the connection. Then neither can write to the other any more.",
   ],
   [
     "If you share calls out in a week plan",
@@ -70,7 +74,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you connect with someone who has an account too",
-    "On your side, that you two are connected, that you said you are 18 or over, when you agreed, and whether the invite spoke of the mood note. An invite works once and for seven days, and we keep only a scrambled form of it. Each of you has your own space: neither sees the other’s notes, recaps, moods, calling hours, or what the other calls them. The invite shows your name. Once they accept, you’re told that they’re ready to talk: on Today, and as a notification if yours are on or you use our Android app. Either of you can end it, and it then ends for both.",
+    "On your side, that you two are connected, that you said you are 18 or over, when you agreed, and whether the invite spoke of the mood note. Where the app lets you two write to each other, also whether the invite spoke of that, and when you said yes to it. An invite works once and for seven days, and we keep only a scrambled form of it. Each of you has your own space: neither sees the other’s notes, recaps, moods, calling hours, or what the other calls them. The invite shows your name. Once they accept, you’re told that they’re ready to talk: on Today, and as a notification if yours are on or you use our Android app. Either of you can end it, and then neither can call or write to the other any more.",
   ],
   [
     "When two accounts ring each other",
@@ -86,11 +90,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "If people can ring a phone number that the AI answers",
-    "For now there is one such number. It answers for the maker of this app, or for one other account that the maker has linked it to. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. You may get an alert while someone you saved is on the phone with the AI. For that we keep who it is and when it began and ended, until the daily clean-up once it’s a day old. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days. If the number is linked to another account during a call, that account gets nothing of the call. Only a call for help in those minutes alerts both.",
+    "For now there is one such number. It answers for the maker of this app, or for one other account that the maker has linked it to. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. You may get an alert while someone you saved is on the phone with the AI. For that we keep who it is and when it began and ended, until the daily clean-up once it’s a day old. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days. If the number is linked to another account during a call, that account gets nothing of the call. Only a call for help in those minutes alerts both. With “Only my people” switched on, a call from a number that isn’t saved leaves nothing but a count of those turned away and the mark that its length was counted.",
   ],
   [
     "What that phone number could do later",
-    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away and the mark that its length was counted. A shared number would keep nothing of it at all, except the mark that its length was counted. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
+    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. A shared number would keep nothing of it at all, except the mark that its length was counted. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
@@ -133,6 +137,10 @@ const KEPT: [string, string][] = [
     "That Today has offered to show you around, and the stop where you left the tour. They never leave your browser. They stay until you clear its data for this site; the stop goes when you finish the tour.",
   ],
   [
+    "If you tell the elephant on Today what to do",
+    "We count how it went: whether he understood, asked or heard nothing, and whether you then pressed his card, closed it or said “That’s wrong”. The counts are added up for everyone together, by day, and for each week by language and by kind of task. They never hold what you said, a name or whose it was, and they go after 90 days. Where someone may be in danger, nothing is counted. What you said and what he answered stand on Today only while that page is open. After “That’s wrong” he asks whether the maker of this app may read that one sentence, and shows exactly what would go. Only if you say yes, we keep those words, their language, the day and what he understood. Names he recognises are left out, but he can miss one, so look at it before you send it. We don’t save who sent it, though while few people use the app the maker may be able to guess. So it also stays when you delete everything, and we can’t find it again for you. It’s deleted after 30 days, in the daily clean-up, or sooner by the maker.",
+  ],
+  [
     "If the elephant answers you aloud",
     "Then Sarvam speaks his answers, so it gets the line with the name, day and time in it. The sound of a line with a name is never saved here. If you ask for a reminder without a note and all of it is clear, or say “Not today”, it’s saved at once, and you can undo it. After he asks “Call Mammi now?” aloud, your microphone may be on for up to five seconds. If you speak, that recording goes to Sarvam, which writes it down and checks the words for danger. We keep neither. If nobody speaks, or your browser can’t tell, nothing is sent. If you switch his voice off in Settings, only your browser keeps a note of that.",
   ],
@@ -141,7 +149,7 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call to a phone number that the AI answers: Sarvam records it and keeps it for a day, and says so at the start. The app never fetches that recording.",
   "The words of a call, unless you switched that on for your chats with the AI. Otherwise they stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are always dropped in the same way.",
-  "What you say to each other on a call. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the phone number would be different, as described above. That is off for now.",
+  "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the phone number would be different, as described above. That is off for now.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
@@ -153,7 +161,7 @@ const NEVER: string[] = [
 const HANDLERS: [string, string, string][] = [
   [
     "Sarvam",
-    "Its AI models hear the call, speak, chat, write the notes, look for what is private in the words you keep, translate, write down what you dictate and read the letters you photograph, so it receives the sound, the words, the photos, the names and earlier notes. If someone answers a text you sent, it gets the answer, but not your text. When you tell the elephant what to do, it gets the recording, the names of your people and what they are to you, and it checks the words for danger. We keep neither the recording nor the words. If it becomes a reminder that you save, we keep its day, time and note. It may keep them with no end date, and the app can’t delete them there. An open model that it runs, DeepSeek, picks the lines for This month. It gets only lines you can already see. It also makes and holds the copy of your voice, and speaks a message in it if you approve one. The week plan is made without it. If it has a box where you say a change in your own words, an agent at Sarvam reads what you send there. We put labels such as P1 in place of the names in the group, and take out phone numbers and links first. A name we don’t know stays in, so leave out anything private. The agent also gets the days, who calls whom, and the changes so far, all with labels. We don’t keep the sentence, and we ask Sarvam to delete that conversation when you use or drop the plan, or in the daily clean-up once it’s a day old. If people can ring a phone number that the AI answers, Sarvam carries and holds those calls, so it knows the caller’s number too.",
+    "Its AI models hear the call, speak, chat, write the notes, look for what is private in the words you keep, translate, write down what you dictate and read the letters you photograph, so it receives the sound, the words, the photos, the names and earlier notes. If someone answers a text you sent, it gets the answer, but not your text. When you tell the elephant what to do, it gets the recording, the names of your people and what they are to you, and it checks the words for danger. We keep neither the recording nor the words, unless you choose to send one sentence to the maker of this app. If it becomes a reminder that you save, we keep its day, time and note. It may keep them with no end date, and the app can’t delete them there. An open model that it runs, DeepSeek, picks the lines for This month. It gets only lines you can already see. It also makes and holds the copy of your voice, and speaks a message in it if you approve one. The week plan is made without it. If it has a box where you say a change in your own words, an agent at Sarvam reads what you send there. We put labels such as P1 in place of the names in the group, and take out phone numbers and links first. A name we don’t know stays in, so leave out anything private. The agent also gets the days, who calls whom, and the changes so far, all with labels. We don’t keep the sentence, and we ask Sarvam to delete that conversation when you use or drop the plan, or in the daily clean-up once it’s a day old. If people can ring a phone number that the AI answers, Sarvam carries and holds those calls, so it knows the caller’s number too.",
     "https://www.sarvam.ai/privacy-policy",
   ],
   [
@@ -255,8 +263,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             If they write to you, the link opens that one text. An AI checks your answer, for a call
-            for help or if you want no more calls. Then that person gets it, and it’s kept for up to
-            30 days. “Stop messages and calls” is on that page too, and ends both.
+            for help or if you want no more calls. Then that person gets it, and it stays with them
+            until they delete it. “Stop messages and calls” is on that page too, and ends both.
           </li>
           <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to
@@ -303,12 +311,13 @@ export default function PrivacyPage() {
           stays until you delete it. Signing out only closes it in that browser.
         </p>
         <p>
-          Four things can last longer. Daily limits need a count of what is used, such as visits, calls,
+          Five things can last longer. Daily limits need a count of what is used, such as visits, calls,
           recordings, feedback and questions made from recaps. So the kind and time of each stays,
           without your name. The AI voice’s fixed lines, some of
           which say your names, can stay on our servers’ temporary disks until those restart.
           If the maker of this app changed something for your account, a line with its internal number
-          stays for a year. How much was used stays for 13 months, without saying by whom.
+          stays for a year. How much was used stays for 13 months, without saying by whom. A sentence
+          for the elephant that you chose to send to the maker stays for 30 days, without saying who sent it.
         </p>
       </Section>
 
@@ -337,7 +346,8 @@ export default function PrivacyPage() {
               Settings
             </Link>
             , “Delete everything about me”. Your voices are deleted at Sarvam too, and so is
-            your sign-in at Supabase. This browser forgets which language you chose.
+            your sign-in at Supabase. This browser forgets which language you chose. What you wrote
+            to someone with an account of their own stays in their copy.
           </li>
           <li>
             <b className="font-semibold">The words of your chats:</b> in Settings, under “Keep the
@@ -345,6 +355,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b className="font-semibold">One voice:</b> delete it in My voice.
+          </li>
+          <li>
+            <b className="font-semibold">Messages and answers:</b> on that person’s page, one by one
+            or the whole chat. Someone with an account of their own keeps their copy.
           </li>
           <li>
             <b className="font-semibold">One person:</b> open them in People and delete them. Their

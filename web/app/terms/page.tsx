@@ -18,7 +18,7 @@ const YOU: string[] = [
   "Ask each person before you add them. Tell them that an AI speaks first, and note a yes only if they gave it. For someone under 18, a parent or guardian has to say yes too.",
   "Respect a no. If someone says “stop calling me”, the app won’t call them again. Don’t get around that by adding them a second time.",
   "Copy only your own voice. Never play or imitate someone else’s.",
-  "If you keep the words of your chats, they are for you. Share what someone said only if they agree.",
+  "If you keep the words of your chats, or someone writes to you, they are for you. Share what someone said only if they agree.",
   "Photograph only letters that you may share, and nothing medical or from a bank.",
   "Use it for your own family and friends. Not for selling, campaigns, collecting money, checking on someone in secret, scaring anyone or pretending to be someone else.",
   "Don’t try to get around the daily limits, or to break or overload the app.",
@@ -79,6 +79,11 @@ export default function TermsPage() {
           not at all: when notifications are off, a phone has no internet or a service is down. Never
           let it be the only way you look after someone.
         </p>
+        <p>
+          Two people with accounts can write to each other only where the app lets them and both said
+          yes to it. Nobody and no AI checks what they write. A call
+          for help in such a text alerts no one but the person who reads it.
+        </p>
       </Section>
 
       <Section title="What we ask of you">
@@ -96,6 +101,11 @@ export default function TermsPage() {
           phone number, our calls to you pause until that person has asked you if you meant it. If the
           voice was copied without permission, open the call’s link again within a week and press
           “Report a copied voice”. The copy is deleted at once.
+        </p>
+        <p>
+          If you both have an account, either of you can end the connection on the other’s page. Then
+          no more calls or texts come from them. What was written before stays with each of you until
+          you delete it.
         </p>
       </Section>
 

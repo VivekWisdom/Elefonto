@@ -1,6 +1,7 @@
 """Texts, both ways, through a link: who may get one, what is checked, and that no AI reads them."""
 
 import asyncio
+import base64
 import json
 import re
 from datetime import UTC, datetime, timedelta
@@ -10,7 +11,7 @@ import pytest
 from elefonto import notify, store
 from elefonto.api import messages as module
 from elefonto.config import ROOT
-from elefonto.core import message
+from elefonto.core import kept_words, message
 from elefonto.core.language import Language
 from elefonto.core.rules import Refusal
 from elefonto.sarvam import dictate, prism, translate, voice
@@ -84,7 +85,15 @@ def answer(world, code, text="हाँ"):  # noqa: F811
 
 
 def row(world):  # noqa: F811
+    """As it is in the database, where the words are locked."""
     return world.db.rows("messages")[-1]
+
+
+def words_of(world, one=None):  # noqa: F811
+    """The same, opened."""
+    user_id = world.user(world.me)["id"]
+    key = asyncio.run(kept.key_of(user_id))
+    return kept.opened(one or row(world), user_id, key)
 
 
 # --- one text there and back
@@ -122,7 +131,7 @@ def test_it_needs_no_copied_voice_and_no_switch_for_messages_in_one(texts, monke
 def test_they_can_answer_a_text_by_talking(texts):
     code = send(texts).json()["code"]
     found = their(texts, "answer", content=wav(3), headers={"X-Code": code})
-    assert found.json()["text"] == "अच्छा लगा" == row(texts)["answer"]
+    assert found.json()["text"] == "अच्छा लगा" == words_of(texts)["answer"]
 
 
 def test_a_text_is_never_spoken_and_a_message_in_a_voice_is_not_answered_in_text(
@@ -179,7 +188,7 @@ def test_only_adults_who_agreed_and_never_after_a_stop(texts, changed, reason):
         assert (refused.status_code, refused.json()["detail"]) == (409, reason)
     spoken = their(texts, "answer", content=wav(3), headers={"X-Code": code})
     assert spoken.json()["detail"] == reason
-    assert len(texts.db.rows("messages")) == 1 and row(texts)["answer"] is None
+    assert len(texts.db.rows("messages")) == 1 and row(texts)["answered_at"] is None
     assert texts.models == []
 
 
@@ -232,7 +241,7 @@ def test_it_can_be_answered_three_times_and_all_of_it_is_there(texts):
     code = send(texts).json()["code"]
     codes = [answer(texts, code, f"{n}").status_code for n in range(4)]
     assert codes == [200] * 3 + [429]
-    assert row(texts)["answer"] == "0\n1\n2"
+    assert words_of(texts)["answer"] == "0\n1\n2"
     assert opened(texts, code).json()["can_answer"] is False
 
 
@@ -296,7 +305,7 @@ def test_an_answer_that_could_not_be_checked_goes_nowhere(texts):
     code = send(texts).json()["code"]
     texts.scores = None
     assert answer(texts, code).status_code == 502
-    assert row(texts)["answer"] is None and texts.told == []
+    assert row(texts)["answered_at"] is None and texts.told == []
 
 
 @pytest.mark.parametrize(
@@ -363,10 +372,12 @@ def test_nothing_else_in_the_code_reads_the_table():
     code = {str(one.relative_to(source)): one.read_text("utf-8") for one in source.rglob("*.py")}
     asks = {name for name, text in code.items() if "_send(" in text and '"messages"' in text}
     assert asks == {"stores/chat.py", "stores/messages.py"}
-    stores = re.compile(r"stores import (messages|chat)\b|stores\.(messages|chat)\b")
+    asks = {name for name, text in code.items() if '"direct_texts"' in text}
+    assert asks == {"stores/direct_texts.py"}
+    named = r"(messages|chat|direct_texts)\b"
+    stores = re.compile(rf"stores import {named}|stores\.{named}")
     users = {name for name, text in code.items() if stores.search(text)}
-    assert users == {"api/app.py", "api/chat.py", "api/messages.py"}
-    assert re.findall(r"own_messages\.\w+", code["api/app.py"]) == ["own_messages.forget_old"]
+    assert users == {"api/chat.py", "api/messages.py", "api/direct_texts.py"}
 
 
 # --- deleting
@@ -382,29 +393,118 @@ def test_one_text_goes_with_its_answer_and_its_link(texts):
     assert opened(texts, code).status_code == 404
 
 
+def test_an_answer_can_be_deleted_alone_and_the_link_goes_on(texts):
+    code = send(texts, "Come on Sunday").json()["code"]
+    texts.scores["emergency"] = 0.99
+    answer(texts, code, "I fell")
+    texts.scores["emergency"] = 0
+    page = f"/api/people/{texts.mother['id']}/messages/{row(texts)['id']}/answer"
+    assert texts.account("Someone else").delete(page).status_code == 404
+    assert needs_help(texts)
+    assert texts.me.delete(page).status_code == 204
+    [left] = read(texts).json()["entries"]
+    assert (left["text"], left["urgent"], needs_help(texts)) == ("Come on Sunday", False, None)
+    assert row(texts)["answer_ciphertext"] is None
+    answer(texts, code, "Yes")
+    assert words_of(texts)["answer"] == "Yes"
+
+
 def test_all_go_with_the_person_and_with_the_account(texts):
     send(texts)
     aunt = texts.person(texts.me, "Mausi", consent_at=AGREED)
     texts.me.post(f"/api/people/{aunt['id']}/texts", json={"text": "Hello"})
     assert texts.me.delete(f"/api/people/{texts.mother['id']}").status_code == 204
-    assert [one["wrote"] for one in texts.db.rows("messages")] == ["Hello"]
+    assert [words_of(texts, one)["wrote"] for one in texts.db.rows("messages")] == ["Hello"]
     asyncio.run(store.forget_user(texts.user(texts.me)["id"]))
     assert texts.db.rows("messages") == []
 
 
-def test_the_daily_clean_up_takes_it_after_thirty_days(texts):
-    send(texts, "old")
-    row(texts)["created_at"] = ago(days=30, minutes=1)
-    send(texts, "new")
-    asyncio.run(kept.forget_old())
-    assert [one["wrote"] for one in texts.db.rows("messages")] == ["new"]
+def test_the_link_ends_but_the_text_and_its_answer_stay_until_they_are_deleted(texts, monkeypatch):
+    monkeypatch.setenv("CRON_SECRET", "timer")
+    code = send(texts, "An old one").json()["code"]
+    answer(texts, code, "हाँ")
+    row(texts).update(created_at=ago(days=400), answered_at=ago(days=399))
+    timer = {"Authorization": "Bearer timer"}
+    assert texts.browser().get("/api/clean-up", headers=timer).status_code == 200
+    sent, got = read(texts).json()["entries"]
+    assert (sent["text"], got["text"]) == ("An old one", "हाँ")
+    assert opened(texts, code).status_code == answer(texts, code).status_code == 404
+
+
+def test_the_words_are_locked_in_the_database_and_only_for_this_user(texts):
+    answer(texts, send(texts, "Saffron laddoos").json()["code"], "Marigolds")
+    kept_there = json.dumps(texts.db.rows("messages"), ensure_ascii=False)
+    assert "Saffron" not in kept_there and "Marigolds" not in kept_there
+    assert {row(texts)[name] for name in ("wrote", "says", "answer", "answer_shown")} == {None}
+    assert (words_of(texts)["wrote"], words_of(texts)["answer"]) == ("Saffron laddoos", "Marigolds")
+    other = kept_words.new_key(99)[0]
+    with pytest.raises(store.StoreError):
+        kept.opened(row(texts), texts.user(texts.me)["id"], other)
+    with pytest.raises(store.StoreError):  # nor in the place of another one
+        moved = row(texts) | {"id": "7f0c6f0e-0000-4000-8000-000000000000"}
+        words_of(texts, moved)
+
+
+@pytest.mark.parametrize("key", [None, "", "short"])
+def test_without_a_key_to_lock_it_there_is_no_chat_and_no_message(texts, monkeypatch, key):
+    monkeypatch.setenv("OWN_VOICE_MESSAGES", "1")
+    monkeypatch.delenv("WORDS_KEY") if key is None else monkeypatch.setenv("WORDS_KEY", key)
+    me = texts.me.get("/api/me").json()
+    assert me["can_chat"] is me["can_send_messages"] is False
+    assert send(texts).status_code == read(texts).status_code == 404
+    assert texts.db.rows("messages") == []
+
+
+def test_words_that_cannot_be_opened_hide_no_call_for_help_and_no_stop(texts, monkeypatch):
+    code = send(texts).json()["code"]
+    texts.scores["emergency"] = 0.99
+    answer(texts, code, "मैं गिर गई")
+    texts.scores = dict(SAFE)
+    monkeypatch.setenv("WORDS_KEY", base64.b64encode(b"x" * 32).decode())
+    assert read(texts).status_code == 503
+    assert needs_help(texts) == needs_help(texts) | {"urgent": True, "text": ""}
+    assert opened(texts, code).json()["can_open"] is False
+    assert their(texts, "stop", json={"code": code}).status_code == 204
+    assert texts.mother["stopped_at"]
 
 
 def test_a_text_belongs_to_no_voice_so_deleting_one_leaves_it():
     made = (ROOT / "supabase/migrations/20261228120000_chat_texts.sql").read_text("utf-8")
     assert "alter column voice_id drop not null" in made
-    assert "check ((voice_id is null) = (approved is null))" in made
     assert "create policy" not in made and "grant" not in made
+
+
+@pytest.mark.parametrize("how", ["deleted", "recorded again"])
+def test_without_its_voice_the_line_of_a_message_stays_and_its_link_is_over(
+    texts, monkeypatch, how
+):
+    monkeypatch.setenv("OWN_VOICE_MESSAGES", "1")
+    me = texts.user(texts.me)["id"]
+    texts.db._add("voices", {"user_id": me, "style": "warm", "voice_id": "voice-1"}, "", {})
+    says = message.Message(texts.mother["id"], "Laddoos", "लड्डू", Language.HINDI, "voice-1")
+    asyncio.run(kept.add(me, says, module.fingerprint("code")))
+    assert opened(texts, "code").json()["in_voice"] is True
+    if how == "deleted":
+        asyncio.run(store.forget_voice("voice-1"))
+    else:
+        row(texts)["voice_id"] = None  # the trigger in the database; see the next test
+    for path in ("open", "listen", "stop"):
+        assert their(texts, path, json={"code": "code"}).status_code == 404, path
+    spoken = their(texts, "answer", content=wav(3), headers={"X-Code": "code"})
+    assert spoken.status_code == 404
+    [sent] = read(texts).json()["entries"]
+    assert (sent["text"], sent["says"], sent["in_voice"]) == ("Laddoos", "लड्डू", True)
+    [listed] = texts.me.get(f"/api/people/{texts.mother['id']}/messages").json()
+    assert listed["wrote"] == "Laddoos"
+
+
+def test_the_database_keeps_the_line_when_a_voice_goes():
+    """No path in the code can forget it."""
+    made = (ROOT / "supabase/migrations/20261228150000_direct_texts.sql").read_text("utf-8")
+    assert "references public.voices (voice_id) on delete set null" in made
+    assert "set voice_id = null where voice_id = old.voice_id" in made
+    assert "check (voice_id is null or approved is not null)" in made
+    assert "delete from public.messages" not in made
 
 
 # --- on Today

@@ -1,6 +1,6 @@
-# M38: an admin app (two parts built)
+# M38: an admin app (two parts online)
 
-Asked for on 27 December 2026. Both parts were built on 28 December: "What is there" below. The rest is a plan.
+Asked for on 27 December 2026. Both parts were built and went online on 28 December: "What is there" below. The daily limit in it is built and not online yet. The rest is a plan.
 
 **Do we need one? Yes, once people other than the owner use what costs money or records calls.** Today every feature is on or off for everyone, through a setting on the server and a new deploy. Nobody can switch one off for one account, see what an account costs, or answer "please delete my data" without the database.
 
@@ -10,10 +10,12 @@ Asked for on 27 December 2026. Both parts were built on 28 December: "What is th
 
 - **Ten numbers** at the top: accounts, new this week, active today, in 7 and in 28 days, calls today, cost today and this month, open feedback, faults today. "Active today" and not "in the last 24 hours", because only the last day of an account is kept, never a time.
 - **Costs:** today, this month and each of the last 28 days, by service and by feature, then the accounts that cost most. See "How costs are measured".
+- **Daily limit:** the most that the app may cost in a day, for everyone together and for each account. See "The daily limit".
 - **Phone numbers:** whose the owner's number is, a warning if that account is gone or a setting is missing, and "Link to another account": an email, then one question with the name. The link is kept in the database and wins over `LINE_USER_ID`. If the linked account is deleted, the number belongs to nobody until it is linked again. Linking moves no people and no saved numbers. The line can also go back to the owner's first space, which has no email. The page warns if the account has no browser with notifications and no phone with the app. Join works only for the account in `LINE_USER_ID`, because the phone it rings is set at Sarvam, and the card says so.
 - **Features,** for everyone: phone alerts, Join, the shared number, ringing ordinary phones, messages in one's own voice, texts in the chat, the elephant's card, saving the words of chats, questions from recaps, the week plan's agent. A feature that the server's settings don't have can't be switched on here. "Only my people" has no switch: a user chose it to turn strangers away, and off would let them in.
 - **Accounts:** in pages of 50, sorted by newest, last active or cost, with a search by a part of the email. Name, email, since when, admin or not. One that is opened shows its last active day, how many calls it started this month, the daily limits it reached, its cost by service and feature, and whether it may use the phone line, with its switch. If two accounts have one email, access can be taken from both and given to neither.
 - **How it's going,** as it was on `/numbers`.
+- **The elephant** (M39, built, not online): how often he understood at once, asked, couldn't, or heard nothing in the last four weeks, and whether his card was pressed, closed or called wrong, by day, by language and by task. A language or a task with fewer than five sentences is only in "Others": five sentences, which can all be one person's. Below that the sentences that somebody chose to send after "That's wrong", which can be deleted, and a bench: one sentence of the owner's, said or typed, with every step he took. The bench has the owner's own people, so its routes are at `/api/elephant` and not under `/api/admin`. Without the migration `20261228170000_elephant_counts.sql` only the bench works.
 - **Health:** how fast the database answers, the faults of the last 7 days by kind, when the daily clean-up last ran (with a warning after 26 hours), and which settings this server has, as yes or no and never a value. The worker's settings aren't seen from here. Opening it calls neither Sarvam nor LiveKit.
 - **What people wrote:** open ones first. Mark as done, or answer. Whoever wrote it reads the answer in Settings, under "Tell us what you think", with a mark until they open it. No email and no notification is sent. Name and email stand beside it only if the page said so before it was sent, so older ones have neither.
 - **Changes:** who changed what and when, written down before the change. It holds only the numbers of accounts, so nothing about a deleted one stays, and the database refuses to change a line or to delete one of the last year. The daily clean-up drops older ones through `forget_old_changes()`. If a change fails after its line was written, a second line says so.
@@ -30,6 +32,18 @@ Asked for on 27 December 2026. Both parts were built on 28 December: "What is th
 - **Nobody's:** visitors, deleted accounts, and calls to the shared number that were for nobody on a list. What the called person uses counts for the account that made the call.
 - The prices of the chat models are introductory until the end of 2026. Read them again in January 2027.
 
+**The daily limit** (built on 28 December, tested only with made-up people). Two amounts in whole rupees for a day in India: for everyone together, and for each account. Nothing set means no limit, and that is how it starts. `backend/src/elefonto/budget.py` is the one place that decides.
+
+- **What stops** once an amount is reached, until midnight in India: starting an AI call or answering its link, copying a voice, hearing an opening, dictation, the elephant, letters, translations, questions from recaps, "This month", changes to a week plan, new messages in one's own voice, the AI ringing ordinary phones, and calls to the shared number. The amount for everyone stops it for everyone, the other only for that account. A new kind of use stops too, unless somebody puts it into `GOES_ON` in `core/limits.py`.
+- **What goes on:** a call or chat that has begun, and its recap, a link that was answered before (three times in all: somebody whose line dropped has to get back in, and the database saves that the same way as a chat that was over), the check for a stop or an emergency, 112, alerts and rings for help, direct calls, texts, hearing and answering a message that was sent, what is said after the elephant's question, and reading, answering and deleting what is there.
+- **The owner** counts towards the amount for everyone and is never stopped, as with every other daily limit. Somebody has to be able to look into it.
+- **The phone lines:** the owner's own line goes on, whoever it is linked to. The shared number says that it can't take more messages today, and to call 112 in danger (the mode `full`). If the caller is on several lists, one that has reached its amount is enough for that, because nobody knows yet whom the call is for.
+- **Who reads what:** a user reads that the AI has reached its limit for today and that people they are connected with can still be rung. Whoever opens a link reads the sentence that was there already: no more calls from this link today, please tell the person who sent it. Neither speaks of money.
+- **It is always passed by a little.** Costs are saved after use, a call only at its end, and the answer is kept for 10 seconds. It is our own estimate, without what has no price, and the page says both.
+- **No request waits longer.** The sum is read beside something that is written or read anyway, and given up after 2 seconds, or half a second while a call to the shared number waits. If it can't be read, the last known answer counts until midnight. A server that never had one stops nothing, because a limit for money must never stop calls by accident.
+- **Notifications:** the owner gets one at 80% and one at 100% of the amount for everyone, once a day each. The database marks them in the step that finds them, so two calls that end at once tell once. If it reached nobody, it is tried again when costs are next saved, a minute later at the earliest. A changed amount is news again. The process that saves the costs adds them up with its own prices, so the worker needs `LATEST_TTS_PRICE` too.
+- **What it can't stop:** somebody who deletes their account and signs up again begins at nothing for their own amount. The one for everyone still holds.
+
 **By hand, on 28 December 2026:** the owner's account was made an admin (`is_owner`), and the first number was linked to it on the server. A link made on the page wins over that one.
 
 **Off stops what is new.** What is there can still be read, answered, downloaded and deleted. A stop and a call for help always count. Someone who had chosen to save the words of chats reads in Settings that it is paused, and no message, invite, setup or guide says then that chats are written down. With the shared number off, the numbers saved for it can still be seen, changed and removed.
@@ -38,7 +52,7 @@ How the switches are read (`backend/src/elefonto/switches.py`): beside the user 
 
 ## The rule for everything here
 
-**An admin runs the service and doesn't read anybody's life.** No screen, export or search shows a recap, a mood, a kept line, a letter, a message, a voice, a person's name on someone's list, or a phone number. An admin sees an account's name, email, dates, switches, counts and costs. The API can't return more, and a test holds that.
+**An admin runs the service and doesn't read anybody's life.** No screen, export or search shows a recap, a mood, a kept line, a letter, a message, a voice, a person's name on someone's list, or a phone number. An admin sees an account's name, email, dates, switches, counts and costs. The API can't return more, and a test holds that. The one exception is a sentence that a user chose to send after "That's wrong": the names we know are taken out, one we don't know can stay in, and it isn't saved who sent it. With few users the owner may still be able to guess, from the words, the language and the day.
 
 ## Version 1, as planned
 
@@ -100,7 +114,6 @@ Three places decide, and the strictest wins:
 ## Later
 
 - **Plans and payments:** what an account may use before it pays, and a way to pay.
-- **A daily budget** at which paid features switch off by themselves.
 - **Helpers with roles,** who see and do less than the owner.
 - **Pausing an account,** which ends its links and rings and deletes nothing.
 - **Messages to everyone,** such as about a planned break.

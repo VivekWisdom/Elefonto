@@ -41,7 +41,7 @@ test("our server never gets the number, and WhatsApp gets it with the invitation
     sent.push([path, json]);
     return { code: "secret" };
   };
-  const sender = { adult: true, timezone: "Asia/Kolkata" };
+  const sender = { adult: true, timezone: "Asia/Kolkata", texts: false };
   const made = await makeInvitation(someone(), sender, send, "https://example.com/people/new", "en");
   assert.deepEqual(sent, [["/api/people/7/connect", sender]]);
   assert.ok(!JSON.stringify(sent).includes(MOBILE));
@@ -51,6 +51,11 @@ test("our server never gets the number, and WhatsApp gets it with the invitation
   assert.equal(chat.searchParams.get("text"), `${made.message}\n${made.link}`);
   // In the language of the user's screens, although their calls are in Hindi.
   assert.equal(made.message, messageToConnect("en", "Didi", ANDROID_APP));
+  // Where the two can write to each other too, it says so, and our server learns that it did.
+  const both = { ...sender, texts: true };
+  const written = await makeInvitation(someone(), both, send, "https://example.com", "en");
+  assert.equal(written.message, messageToConnect("en", "Didi", ANDROID_APP, true));
+  assert.deepEqual(sent.at(-1), ["/api/people/7/connect", both]);
   // A number whose country isn't sure: the user shares the link in another way.
   const abroad = await makeInvitation(someone({ timezone: "America/New_York" }), sender, send, "https://example.com", "en");
   assert.equal(abroad.chat, null);
@@ -65,7 +70,7 @@ test("the screen has no other way to a list of people or to our server", () => {
 
 test("an invitation made on someone's page is in the user's own language too", () => {
   const page = readFileSync("app/(app)/people/[id]/connection.tsx", "utf8");
-  assert.match(page, /messageToConnect\(words\.language, person\.name, ANDROID_APP\)/);
+  assert.match(page, /messageToConnect\(words\.language, person\.name, ANDROID_APP, canWrite\(me\)\)/);
 });
 
 test("the app is offered on Android only, and never inside the app or before it can be had", () => {

@@ -20,6 +20,7 @@ from .. import push, store
 from ..core import details
 from ..core.language import Language, in_language
 from ..core.rules import Person, Refusal, may_ring
+from ..stores import accounts
 
 logger = logging.getLogger("elefonto.phone")
 router = APIRouter(prefix="/api/app")
@@ -152,7 +153,7 @@ async def pair(request: Request, wanted: Pair) -> PairedView:
     person = found.person
     await store.pair_device(person.id, fingerprint(token), wanted.platform, wanted.push_token)
     if person.is_adult:
-        await store.record_consent(person.id)  # does nothing if they have just said stop
+        await accounts.confirm(found.user.id, person)  # does nothing if they have just said stop
     return PairedView(device_token=token, **names(found))
 
 

@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import { DAYS, type Hours, hoursLines, type Span } from "@/lib/hours";
+import { accountWords, canWrite } from "@/lib/people";
 import { dayNames, ownZone } from "@/lib/times";
 import { chip, field, hint, primary, secondary } from "@/lib/ui";
 import { Fold } from "./fold";
 import { Foot } from "./foot";
 import { LoadFailed } from "./load-failed";
 import { Loading } from "./loading";
-import { useWords } from "./screens";
+import { useMe, useWords } from "./screens";
 
 type View = { hours: Hours | null; timezone: string | null; help_in_quiet: boolean };
 
@@ -250,7 +251,7 @@ function Help({ start }: { start: boolean }) {
 
 /** For Settings: closed, because seven days would push everything else off the screen. */
 export function OwnHoursSettings() {
-  const t = useWords().account;
+  const t = accountWords(useWords(), canWrite(useMe()));
   const [opened, setOpened] = useState(false);
   return (
     <Fold title={t.hours} onOpen={() => setOpened(true)}>

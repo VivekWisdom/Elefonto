@@ -32,10 +32,23 @@ async def forget_old_faults() -> None:
     await store._send("DELETE", "faults", params={"created_at": f"lt.{before}"})
 
 
+def _to_tell(owners: list[dict]) -> int | None:
+    """The first space, which only a code opens, is an owner's too: whoever signed in is told rather
+    than that one, which may have no browser any more."""
+    owners.sort(key=lambda row: row["auth_user_id"] is None)
+    return owners[0]["id"] if owners else None
+
+
+async def owner() -> store.User | None:
+    """For news that is told only once."""
+    params = {"is_owner": "is.true", "select": "id,auth_user_id"}
+    found = _to_tell(await store._send("GET", "users", params=params))
+    return await store.find_user_by_id(found) if found else None
+
+
 async def owner_to_tell(at_most_every: timedelta) -> store.User | None:
     """The owner, if nothing was sent to them for that long. Marks it as sent in the same step, so
-    two faults at once can't both tell them. The first space, which only a code opens, is an owner's
-    too: whoever signed in is told rather than that one, which may have no browser any more."""
+    two faults at once can't both tell them."""
     before = (datetime.now(UTC) - at_most_every).isoformat()
     params = {
         "is_owner": "is.true",
@@ -43,8 +56,8 @@ async def owner_to_tell(at_most_every: timedelta) -> store.User | None:
         "select": "id,auth_user_id",
     }
     rows = await store._send("PATCH", "users", params=params, json={"fault_told_at": store._now()})
-    rows.sort(key=lambda row: row["auth_user_id"] is None)
-    return await store.find_user_by_id(rows[0]["id"]) if rows else None
+    found = _to_tell(rows)
+    return await store.find_user_by_id(found) if found else None
 
 
 async def give_up_on_lost_recaps() -> int:

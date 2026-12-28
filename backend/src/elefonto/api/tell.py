@@ -3,29 +3,36 @@
 A recording goes in and a card comes out. Nothing is called, saved or changed here: the card's button
 goes through the ordinary routes, with their consent, hours, stops and limits. With TELL_SPEAKS=1 he
 answers aloud (`api/answers.py`), and the card may say that no press is needed. The recording and the
-words are never kept or logged.
+words are never kept or logged. What came of it is counted (`stores/elephant.py`), and the words go back
+to the page that sent them, with a ticket in case the user wants the maker to read them
+(`api/elephant.py`).
 """
 
+import asyncio
 import os
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
+from starlette.background import BackgroundTask, BackgroundTasks
 
 from .. import store, usage
-from ..core import limits, reminders, tell
+from ..core import elephant, limits, reminders, tell
 from ..core.language import Language
 from ..core.prices import Feature as For
 from ..core.rules import Person, Refusal, why_not_call
 from ..core.tell import Outcome, Page, Task
 from ..sarvam import tell as listener
 from ..sarvam import voice
+from ..stores.elephant import count
 from .accounts import connected
 from .circles import TimeZone
 from .who import MyUser
 
 router = APIRouter(prefix="/api")
+
+NAMES_SECONDS = 1.0  # for taking them out of a sentence
 
 
 def is_on() -> bool:
@@ -57,6 +64,16 @@ class ToRemind(BaseModel):
     repeat: reminders.Repeat | None
 
 
+class Told(BaseModel):
+    """What the user said, for the page that is open. It is kept nowhere."""
+
+    text: str
+    language: Language
+    # What would be saved if they let the maker read it, and what proves that it is that.
+    to_send: str | None = None
+    ticket: str | None = None
+
+
 class Card(BaseModel):
     outcome: Outcome
     checked: bool = True  # whether we could tell if someone is in danger. If not, 112 is shown too
@@ -68,6 +85,7 @@ class Card(BaseModel):
     draft: ToRemind | None = None
     said: str | None = None  # only where the user has to see what was heard
     at_once: bool | None = None  # the screen may do it without a press. Only while he speaks
+    told: Told | None = None  # never where someone may be in danger
 
 
 def someone(person: Person, task: Task | None, *, to_choose: bool = False) -> Someone:
@@ -108,18 +126,47 @@ def card_for(found: tell.Understood, said: str, *, checked: bool, at_once: bool 
     )
 
 
-@router.post("/tell", response_model_exclude_none=True)
-async def tell_the_elephant(request: Request, user: MyUser, timezone: TimeZone) -> Card:
-    from .app import allow, spoken
+async def told(answer: listener.Answer, everyone: list[Person], user: store.User) -> Told | None:
+    """Without a ticket the page doesn't ask whether the sentence may be sent. The card matters more, so
+    it never waits long for one, and never fails with it."""
+    found, language = answer.found, answer.language
+    if found.outcome is Outcome.DANGER or not answer.checked:
+        return None
+    shown = Told(text=answer.said, language=language)
+    # In a thread: many people and a long sentence can take a second, and others are waiting too.
+    hide = asyncio.to_thread(elephant.without_names, answer.said, everyone, user.name, found.word)
+    try:
+        said = await asyncio.wait_for(hide, NAMES_SECONDS)
+        sentence = elephant.Sentence(said, language, found.outcome, found.task)
+        secret = os.environ["SUPABASE_SECRET_KEY"]
+        ticket = elephant.ticket_for(sentence, user.id, datetime.now(UTC), secret)
+    except Exception:  # noqa: BLE001
+        return shown
+    return shown.model_copy(update={"to_send": ticket and said, "ticket": ticket})
+
+
+@router.post("/tell", response_model=Card, response_model_exclude_none=True)
+async def tell_the_elephant(
+    request: Request, user: MyUser, timezone: TimeZone, after: BackgroundTasks
+) -> Card | Response:
+    from .app import allow, bad_recording, spoken
 
     if not is_on():
         raise HTTPException(404, "Off")
     clip = await spoken(request)
-    people = tell.who_may_be_meant([person for person, _ in await store.people_of(user.id)])
+    everyone = [person for person, _ in await store.people_of(user.id)]
+    people = tell.who_may_be_meant(everyone)
     await allow(limits.Kind.TELL, user)
     now, usual = datetime.now(ZoneInfo(timezone)), Language(user.language)
     usage.doing(For.ELEPHANT)
     answer = await listener.listen(voice.client(), clip, people, now, usual, alone=speaks())
     if not answer.said:
-        raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
-    return card_for(answer.found, answer.said, checked=answer.checked, at_once=answer.at_once)
+        silent = voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
+        refused = await bad_recording(request, silent)  # raised, nothing could run after it
+        refused.background = BackgroundTask(count, elephant.What.SILENT, usual, None)
+        return refused
+    if what := elephant.what_came(answer.found, checked=answer.checked):
+        after.add_task(count, what, answer.language, answer.found.task)
+    card = card_for(answer.found, answer.said, checked=answer.checked, at_once=answer.at_once)
+    card.told = await told(answer, everyone, user)
+    return card
