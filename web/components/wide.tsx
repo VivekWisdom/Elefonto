@@ -5,7 +5,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 const Inside = createContext(false);
 const SIZE = "(width >= 64rem)"; // the same as `wide:` in globals.css
 
-/** Around the pages with tabs. The tour shows the same screens without it, so they stay narrow. */
+/** Around the pages with tabs, and around the same pages in the tour. */
 export function WidePages({ children }: { children: React.ReactNode }) {
   return <Inside value={true}>{children}</Inside>;
 }

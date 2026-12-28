@@ -2,8 +2,8 @@ type Props = { className?: string; children: React.ReactNode };
 
 /**
  * On a wide screen the main thing of a page, and beside it a narrower column for the rest. Wider
- * than the page around them. On a phone, and on the tour, none of these boxes is there: what they
- * hold stands one below the other, in the order it is written. What `wide:` means is in globals.css.
+ * than the page around them. On a phone none of these boxes is there: what they hold
+ * stands one below the other, in the order it is written. What `wide:` means is in globals.css.
  */
 export function Columns({ className = "", children }: Props) {
   return (

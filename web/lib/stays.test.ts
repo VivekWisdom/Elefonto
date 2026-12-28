@@ -289,9 +289,10 @@ test("the button is there only when the server says so, and opens and closes him
   closeElephant();
 });
 
-test("he stands on the pages with tabs only, and the tour has none", () => {
+test("he opens on the pages with tabs only: the tour shows his button and never opens him", () => {
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   assert.match(read("app/(app)/layout.tsx"), /<ElephantPanel \/>/);
   assert.doesNotMatch(read("app/layout.tsx"), /ElephantPanel/);
-  assert.match(read("lib/made-up-people.ts"), /tell_stays: false/);
+  assert.match(read("lib/made-up-people.ts"), /tell_stays: true/);
+  assert.doesNotMatch(read("app/tour/tour-screen.tsx"), /ElephantPanel|openElephant/);
 });

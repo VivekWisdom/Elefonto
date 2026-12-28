@@ -13,6 +13,7 @@ export function ElephantButton() {
     <li className="flex shrink-0 items-center wide:-order-1 wide:mb-3">
       <button
         type="button"
+        data-tour="elephant"
         aria-expanded={open}
         aria-label={words.tell.open}
         onClick={open ? closeElephant : openElephant}
