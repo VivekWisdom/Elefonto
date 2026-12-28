@@ -165,6 +165,26 @@ test("one whose answer may be a call for help is deleted only after a second pre
   assert.ok(deleted());
 });
 
+test("an answer can be deleted alone, and one that may be a call for help only after a warning", async () => {
+  let shown = await page();
+  await shown.press(en.chat.removeAnswer);
+  assert.ok(asked.includes(`DELETE /api/people/${AGREED}/messages/m1/answer`));
+  asked.length = 0;
+  answers[CHAT] = { entries: [sent, { ...answer, urgent: true }], more: false };
+  shown = await page();
+  await shown.press(en.chat.removeAnswer);
+  assert.ok(!asked.some((one) => one.startsWith("DELETE")));
+  assert.ok(shown.text().includes(en.chat.mayBeHelp));
+  await shown.press(en.chat.removeAnswer);
+  assert.ok(asked.some((one) => one.startsWith("DELETE")));
+});
+
+test("a call for help whose words can't be opened still shows", async () => {
+  answers[HELP] = { ...answer, text: "", shown: null, urgent: true };
+  const shown = await page();
+  assert.ok(shown.all("section").some((one) => "data-urgent" in one.props && one.text.includes(en.family.sayUrgent)));
+});
+
 test("the box for help waits for nothing else on the page, and outlives it", async () => {
   answers[HELP] = { ...answer, shown: "I fell", urgent: true };
   const person = `/api/people/${AGREED}`;

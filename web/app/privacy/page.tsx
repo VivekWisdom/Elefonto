@@ -54,11 +54,15 @@ const KEPT: [string, string][] = [
   ],
   [
     "If you send a message in your voice",
-    "Off for now. If it’s switched on: how messages in your voice speak of you, as a man or as a woman, only if you choose it, because we never guess it. Then what you wrote, what the voice says, their answer in words, and when each was sent, heard and answered. Not the sound. It’s made again each time they listen. The code in the link is held only in a scrambled form. After 7 days the link stops working, and after 30 days the message and its answer are deleted. Deleting your voice deletes them at once.",
+    "Off for now. If it’s switched on: how messages in your voice speak of you, as a man or as a woman, only if you choose it, because we never guess it. Then what you wrote, what the voice says, their answer in words, and when each was sent, heard and answered. Not the sound. It’s made again each time they listen. The code in the link is held only in a scrambled form. After 7 days the link stops working. What you wrote and their answer stay in your space until you delete them, locked with a key of your own that the app holds. If you delete that voice or record it again, the links to its messages stop working, and nobody can hear them any more. The written words stay.",
   ],
   [
     "If you write to someone in the app, where it lets you",
-    "Your text, their answer, and when each was sent, opened and answered. No AI reads, writes or translates your text. The page they open shows that one text, never a recap or anything else the AI wrote. AI models check their answer first, for a call for help or a wish for no more calls, and write it down if they say it aloud. Not the sound. The code in the link is held only in a scrambled form. After 7 days the link stops working, and after 30 days your text and the answer are deleted. You can delete them sooner.",
+    "Your text, their answer, and when each was sent, opened and answered. No AI reads, writes or translates your text. The page they open shows that one text, never a recap or anything else the AI wrote. AI models check their answer first, for a call for help or a wish for no more calls, and write it down if they say it aloud. Not the sound. The code in the link is held only in a scrambled form. After 7 days the link stops working. Your text and the answer stay in your space until you delete them, one by one or the whole chat. They’re locked with a key of your own. The app holds that key, because it has to open them for you.",
+  ],
+  [
+    "If two people with accounts write to each other, where the app lets you",
+    "What you both write, who wrote it and when. Each of you has a copy, locked with a key of your own that the app holds. Your copy stays until you delete it, one text or the whole chat, and that never takes away the other’s. No AI reads these texts, and nobody checks them, so a call for help in one alerts no one. The other person gets a notification that says who wrote, never what. If it’s outside the hours they chose for their phone, there is none, and they find your text on Today. You aren’t told whether they got it, were told of it or read it. Either of you can end the connection. Then neither can write to the other any more.",
   ],
   [
     "If you share calls out in a week plan",
@@ -141,7 +145,7 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call to a phone number that the AI answers: Sarvam records it and keeps it for a day, and says so at the start. The app never fetches that recording.",
   "The words of a call, unless you switched that on for your chats with the AI. Otherwise they stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are always dropped in the same way.",
-  "What you say to each other on a call. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the phone number would be different, as described above. That is off for now.",
+  "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the phone number would be different, as described above. That is off for now.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
@@ -255,8 +259,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             If they write to you, the link opens that one text. An AI checks your answer, for a call
-            for help or if you want no more calls. Then that person gets it, and it’s kept for up to
-            30 days. “Stop messages and calls” is on that page too, and ends both.
+            for help or if you want no more calls. Then that person gets it, and it stays with them
+            until they delete it. “Stop messages and calls” is on that page too, and ends both.
           </li>
           <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to
@@ -337,7 +341,8 @@ export default function PrivacyPage() {
               Settings
             </Link>
             , “Delete everything about me”. Your voices are deleted at Sarvam too, and so is
-            your sign-in at Supabase. This browser forgets which language you chose.
+            your sign-in at Supabase. This browser forgets which language you chose. What you wrote
+            to someone with an account of their own stays in their copy.
           </li>
           <li>
             <b className="font-semibold">The words of your chats:</b> in Settings, under “Keep the
@@ -345,6 +350,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b className="font-semibold">One voice:</b> delete it in My voice.
+          </li>
+          <li>
+            <b className="font-semibold">Messages and answers:</b> on that person’s page, one by one
+            or the whole chat. Someone with an account of their own keeps their copy.
           </li>
           <li>
             <b className="font-semibold">One person:</b> open them in People and delete them. Their

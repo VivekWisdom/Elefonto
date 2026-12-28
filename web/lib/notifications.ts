@@ -2,9 +2,9 @@ import type { Words } from "./words/index.ts";
 
 /** What a notification says, by its kind in `notify.py`. */
 export function saysOf({ notify, numbers, account, family }: Words) {
-  const { emergency, rang, onLine, chatted, asked, ready, works } = notify;
+  const { emergency, rang, onLine, chatted, asked, ready, wrote, works } = notify;
   return {
-    ...{ emergency, rang, on_line: onLine, chatted, asked, ready, test: works },
+    ...{ emergency, rang, on_line: onLine, chatted, asked, ready, wrote, test: works },
     ...{ direct: account.callsYou, broken: numbers.broken, answered: family.answered },
   };
 }

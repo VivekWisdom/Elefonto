@@ -294,6 +294,14 @@ export const en = {
     unopened: "Not opened yet",
     olderFailed: "Those couldn’t load. Try again.",
     removeHelp: "The answer to it may be a call for help. That goes too.",
+    /** Under what one writes to someone with an account. */
+    noAi: "No AI reads this. In an emergency, call 112.",
+    /** The same: each of the two has a copy. */
+    ownCopy: "Only your copy goes. Theirs stays.",
+    removeAnswer: "Delete this answer",
+    mayBeHelp: "This may be a call for help.",
+    removeAll: "Delete the whole chat",
+    removeAllWarning: "Every message and answer here goes, and links you sent stop working. The AI’s recaps stay. It can’t be undone.",
   },
 
   askFirst: {
@@ -506,6 +514,7 @@ export const en = {
     asked: "They were busy, and named a better time.",
     ready: "Ready to talk. You can call each other now.",
     onLine: "They’re on the phone with the AI now.",
+    wrote: "A new message for you.",
     works: "Notifications work. This is how they look.",
   },
 
@@ -1206,6 +1215,9 @@ export const en = {
     addText: "Tell them that an AI speaks first. You can call them from here once they’ve said yes.",
     call: "Call them",
     callText: "Send them the link. When they tap it, the AI says hello and asks if they’re free.",
+    /** Only while there is a chat (`can_chat`). */
+    write: "Write to them",
+    writeText: "Write on their page. If you two can call each other here, it’s in their app at once. Otherwise you send them a link. It stays in your chat until you delete it.",
     busy: "When you can’t talk",
     busyText: `${app.name} chats with them, always as an AI and never as you. Afterwards you get a recap. It doesn’t chat with anyone under 18.`,
     remind: "Set a reminder",

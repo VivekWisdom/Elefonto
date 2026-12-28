@@ -349,7 +349,12 @@ function SentOnes({ sent, path, onChange }: { sent: Sent[]; path: string; onChan
                     </p>
                   </details>
                 )}
-                <RemoveMessage urgent={one.urgent} busy={busy} onRemove={() => remove(one.id)} />
+                <RemoveMessage
+                  ask={t.sayRemove}
+                  warning={one.urgent && words.chat.removeHelp}
+                  busy={busy}
+                  onRemove={() => remove(one.id)}
+                />
               </div>
             </details>
           </li>
@@ -359,9 +364,15 @@ function SentOnes({ sent, path, onChange }: { sent: Sent[]; path: string; onChan
   );
 }
 
-type Answered = { person_id: number; name: string; urgent: boolean };
+type Answered = {
+  person_id: number;
+  name: string;
+  urgent: boolean;
+  /** From their own account, and no answer to a message. */
+  wrote: boolean;
+};
 
-/** On Today: who answered one, or a text, in the last two days. */
+/** On Today: who answered one, or a text, or wrote to the user, in the last two days. */
 export function Answers() {
   const { data: me } = useLoad<Me>("/api/me");
   return me?.can_send_messages || me?.can_chat ? <AnswerList /> : null;
@@ -373,11 +384,15 @@ function AnswerList() {
   if (!answers?.length) return null;
   return (
     <ul className="flex flex-col gap-2 rounded-2xl border-2 border-foreground/20 px-5 py-4 text-xl">
-      {answers.map(({ person_id, name, urgent }) => (
+      {answers.map(({ person_id, name, urgent, wrote }) => (
         <li key={person_id} data-urgent={urgent || undefined}>
           <p className="font-semibold">{name}</p>
           <p className={urgent ? "font-semibold text-danger" : ""}>
-            {urgent ? words.family.sayUrgent : words.family.answered}
+            {urgent
+              ? words.family.sayUrgent
+              : wrote
+                ? words.notify.wrote
+                : words.family.answered}
           </p>
           <Link href={`/people/${person_id}`} className={`${quiet} flex items-center`}>
             {words.setupReady.see(name)}

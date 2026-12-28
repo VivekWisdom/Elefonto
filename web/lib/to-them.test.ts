@@ -52,12 +52,21 @@ test("a message in the user's voice says before and after the press that an AI s
   }
 });
 
+test("whoever answers reads beforehand that the other one keeps it until they delete it", () => {
+  for (const language of ALL_LANGUAGES) {
+    for (const said of [MESSAGE_PAGE[language].answerAbout("Rohan"), TEXT_PAGE[language].about("Rohan")]) {
+      assert.equal(said.split("Rohan").length, 3, said);
+      assert.doesNotMatch(said, /30|৩০|३०/);
+    }
+  }
+});
+
 test("a text says who gets the answer and that an AI checks it, and its link never speaks of a voice", () => {
   const seen = new Set<string>();
   for (const language of ALL_LANGUAGES) {
     const page = TEXT_PAGE[language];
     assert.match(page.about("Rohan"), /AI.*Rohan/, language);
-    assert.ok(page.about("Rohan").length <= 100, language);
+    assert.ok(page.about("Rohan").length <= 160, language);
     assert.match(page.invite("Mammi"), /Mammi[^]*7/, language);
     assert.doesNotMatch(page.invite("Mammi"), /AI|undefined/, language); // nothing speaks it
     assert.ok(page.send.length <= 16 && page.write.length <= 24, language);

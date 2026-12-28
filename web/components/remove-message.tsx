@@ -5,14 +5,16 @@ import { danger, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
 
 type Props = {
-  /** An answer to it was a call for help, and would go with it. */
-  urgent: boolean;
+  /** The button that deletes, and the one that says yes to the warning. */
+  ask: string;
+  /** What has to be read first. Without it one press is enough. */
+  warning?: string | false;
   busy: boolean;
   onRemove: () => void;
 };
 
-/** Deletes one message with its answer. */
-export function RemoveMessage({ urgent, busy, onRemove }: Props) {
+/** Deletes one message, one answer or the whole chat. */
+export function RemoveMessage({ ask, warning, busy, onRemove }: Props) {
   const words = useWords();
   const [asking, setAsking] = useState(false);
   if (!asking) {
@@ -21,23 +23,31 @@ export function RemoveMessage({ urgent, busy, onRemove }: Props) {
         type="button"
         disabled={busy}
         className={secondary}
-        onClick={() => (urgent ? setAsking(true) : onRemove())}
+        onClick={() => (warning ? setAsking(true) : onRemove())}
       >
-        {words.family.sayRemove}
+        {ask}
       </button>
     );
   }
   return (
     <div className="flex w-full flex-col gap-3">
       <p role="status" className="text-xl font-semibold">
-        {words.chat.removeHelp}
+        {warning}
       </p>
       {/* The safe one comes first, so that a double tap can't delete anything. */}
       <button type="button" disabled={busy} className={secondary} onClick={() => setAsking(false)}>
         {words.keepIt}
       </button>
-      <button type="button" disabled={busy} className={danger} onClick={onRemove}>
-        {words.family.sayRemove}
+      <button
+        type="button"
+        disabled={busy}
+        className={danger}
+        onClick={() => {
+          setAsking(false);
+          onRemove();
+        }}
+      >
+        {ask}
       </button>
     </div>
   );

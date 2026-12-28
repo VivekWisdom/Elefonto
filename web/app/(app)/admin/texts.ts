@@ -177,6 +177,7 @@ export const t = {
     message: "messages in their own voice",
     heard: "messages heard or answered",
     text: "texts",
+    direct_text: "texts to other accounts",
     plan: "week plans",
     change: "changes to a week plan",
     line: "calls to the shared number",
@@ -276,12 +277,12 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
   own_voice: {
     name: "Messages in one’s own voice",
     stops: "Nobody can make a new one. Links that were sent still work, and answers still come.",
-    needs: "OWN_VOICE_MESSAGES",
+    needs: "OWN_VOICE_MESSAGES and WORDS_KEY",
   },
   chat: {
     name: "Texts in the chat",
     stops: "Nobody can send a new text. What is there stays, and answers still come.",
-    needs: "CHAT",
+    needs: "CHAT and WORDS_KEY",
   },
   tell: {
     name: "The elephant’s card on Today",

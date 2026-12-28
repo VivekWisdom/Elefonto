@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang, langOf } from "@/lib/languages";
+import { watchScreen } from "@/lib/on-screen";
 import type { Person } from "@/lib/people";
 import { dayAndMonth, ownZone } from "@/lib/times";
 import { heading, hint, secondary } from "@/lib/ui";
@@ -13,7 +14,10 @@ import { type Recap, RecapBody } from "./recap-body";
 import { RemoveMessage } from "./remove-message";
 import { useMe, useWords } from "./screens";
 import { maySend, VoiceMessage } from "./voice-message";
+import { WriteDirectly } from "./write-directly";
 import { WriteText } from "./write-text";
+
+const LOOK_MS = 5_000;
 
 type Sent = {
   kind: "message";
@@ -39,12 +43,14 @@ export type Answer = {
   /** They may need help, and the two haven't talked since. */
   urgent: boolean;
 };
+/** Between two accounts. Each has their own copy, and neither learns whether it was read. */
+export type Text = { kind: "text"; at: string; id: string; text: string; mine: boolean };
 type Card = {
   kind: "recap";
   at: string;
   recap: Recap & { id: string; is_sample: boolean; incoming: boolean };
 };
-type Entry = Sent | Answer | Card | { kind: "talked"; at: string };
+type Entry = Sent | Answer | Text | Card | { kind: "talked"; at: string };
 /** Oldest first. */
 export type ChatPart = { entries: Entry[]; more: boolean };
 
@@ -52,7 +58,7 @@ type Props = {
   person: Person;
   /** Changes when the two have talked, so that the chat is read again. */
   version: string;
-  /** After a message was deleted: their call for help may have gone with it. */
+  /** After something was deleted: their call for help may have gone with it. */
   onRemoved: () => void;
   /** What stands above the chat: their yes, a stop, and the call button. */
   children: React.ReactNode;
@@ -75,6 +81,11 @@ function Chat({ person, version, onRemoved, children }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const read = useRef(version);
+  /** Texts that came or were sent since the chat was read. */
+  const [news, setNews] = useState<Text[]>([]);
+  /** Goes up when something is deleted: what was asked for before that may still have it. */
+  const deleted = useRef(0);
+  const direct = person.connection === "on";
 
   function readAgain() {
     setOlder(null);
@@ -100,7 +111,11 @@ function Chat({ person, version, onRemoved, children }: Props) {
     }
   }
 
-  const entries = [...(older?.entries ?? []), ...(data?.entries ?? [])];
+  const had = [...(older?.entries ?? []), ...(data?.entries ?? [])];
+  const known = new Set(had.map((one) => one.kind === "text" && one.id));
+  const entries = [...had, ...news.filter((one) => !known.has(one.id))].sort(
+    (one, other) => Date.parse(one.at) - Date.parse(other.at),
+  );
   const more = (older ?? data)?.more;
   const newestCard = entries.findLast((one) => one.kind === "recap");
 
@@ -111,9 +126,26 @@ function Chat({ person, version, onRemoved, children }: Props) {
       setOlder({ ...found, entries: [...found.entries, ...(older?.entries ?? [])] });
     }, t.olderFailed);
 
-  const remove = (id: string) =>
+  const add = (found: Text[]) =>
+    setNews((now) => {
+      const all = new Set(now.map((one) => one.id));
+      const fresh = found.filter((one) => !all.has(one.id));
+      return fresh.length ? [...now, ...fresh] : now;
+    });
+
+  const place = useWhileSeen(direct && data !== null, async () => {
+    const before = deleted.current;
+    const after = entries.length ? `?after=${encodeURIComponent(entries[entries.length - 1].at)}` : "";
+    const found = await api<Text[]>(`/api/people/${person.id}/chat/texts${after}`);
+    if (before === deleted.current) add(found);
+  });
+
+  /** One of them, or everything if there is no `which`. */
+  const remove = (which = "") =>
     run(async () => {
-      await api(`/api/people/${person.id}/messages/${id}`, { method: "DELETE" });
+      await api(`/api/people/${person.id}${which || "/chat"}`, { method: "DELETE" });
+      deleted.current += 1;
+      setNews([]);
       readAgain();
       onRemoved();
     }, words.didntSave);
@@ -121,7 +153,7 @@ function Chat({ person, version, onRemoved, children }: Props) {
   return (
     <>
       {children}
-      <section className="flex flex-col gap-3">
+      <section ref={place} className="flex flex-col gap-3">
         <h2 className={heading}>{t.title}</h2>
         {!data && failed && <LoadFailed error={failed} onRetry={reload} />}
         {data && !entries.length && <p className={hint}>{t.empty}</p>}
@@ -151,9 +183,26 @@ function Chat({ person, version, onRemoved, children }: Props) {
                 </li>
               )}
               {entries.map((one) => (
-                <li key={`${one.kind} ${one.at}`} className="flex flex-col">
-                  {one.kind === "message" && <Mine sent={one} busy={busy} onRemove={remove} />}
-                  {one.kind === "answer" && <Theirs answer={one} name={person.name} />}
+                <li key={`${one.kind} ${"id" in one ? one.id : ""} ${one.at}`} className="flex flex-col">
+                  {one.kind === "message" && (
+                    <Mine sent={one} busy={busy} onRemove={() => remove(`/messages/${one.id}`)} />
+                  )}
+                  {one.kind === "answer" && (
+                    <Theirs
+                      answer={one}
+                      name={person.name}
+                      busy={busy}
+                      onRemove={() => remove(`/messages/${one.id}/answer`)}
+                    />
+                  )}
+                  {one.kind === "text" && (
+                    <Direct
+                      text={one}
+                      name={person.name}
+                      busy={busy}
+                      onRemove={() => remove(`/chat/texts/${one.id}`)}
+                    />
+                  )}
                   {one.kind === "recap" && (
                     <OnlyYou card={one} name={person.name} open={one === newestCard} />
                   )}
@@ -163,17 +212,74 @@ function Chat({ person, version, onRemoved, children }: Props) {
             </ol>
           </div>
         )}
-        {maySend(person) && !paused && <WriteText person={person} onSent={readAgain} />}
+        {maySend(person) &&
+          !paused &&
+          (direct ? (
+            <>
+              <p className={hint}>{t.noAi}</p>
+              <WriteDirectly person={person} onSent={(sent) => add([sent])} />
+            </>
+          ) : (
+            <WriteText person={person} onSent={readAgain} />
+          ))}
         <VoiceMessage person={person} inChat onSent={readAgain} />
+        {entries.some((one) => ["message", "answer", "text"].includes(one.kind)) && (
+          <RemoveMessage
+            ask={t.removeAll}
+            warning={[
+              t.removeAllWarning,
+              entries.some((one) => one.kind === "text") && t.ownCopy,
+              entries.some((one) => "urgent" in one && one.urgent) && t.removeHelp,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            busy={busy}
+            onRemove={() => remove()}
+          />
+        )}
       </section>
     </>
   );
 }
 
+/** Calls `look` now and every few seconds, only while the element is on the screen and in sight. */
+function useWhileSeen(on: boolean, look: () => Promise<void>) {
+  const place = useRef<HTMLElement>(null);
+  const latest = useRef(look);
+  useEffect(() => {
+    latest.current = look;
+  }, [look]);
+  useEffect(() => {
+    if (!on || !place.current) return;
+    let [seen, asking] = [false, false];
+    async function ask() {
+      if (!seen || asking || document.visibilityState !== "visible") return;
+      asking = true;
+      // A failure needs no words: it asks again in a moment.
+      await latest.current().catch(() => null);
+      asking = false;
+    }
+    const unwatch = watchScreen(place.current, (now) => {
+      seen = now;
+      void ask();
+    });
+    const timer = setInterval(ask, LOOK_MS);
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      unwatch();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", ask);
+    };
+  }, [on]);
+  return place;
+}
+
 const bubble = "max-w-[88%] rounded-3xl px-4 py-3 text-xl whitespace-pre-wrap wrap-anywhere";
 
+type Removing = { busy: boolean; onRemove: () => void };
+
 /** Only ever shown as text: nothing in it becomes a link or a part of the page. */
-function Mine({ sent, busy, onRemove }: { sent: Sent; busy: boolean; onRemove: (id: string) => void }) {
+function Mine({ sent, busy, onRemove }: { sent: Sent } & Removing) {
   const words = useWords();
   const t = words.family;
   const [read, unread] = sent.in_voice
@@ -191,13 +297,38 @@ function Mine({ sent, busy, onRemove }: { sent: Sent; busy: boolean; onRemove: (
         </p>
       )}
       <More at={sent.at} state={sent.opened ? read : unread}>
-        <RemoveMessage urgent={sent.urgent} busy={busy} onRemove={() => onRemove(sent.id)} />
+        <RemoveMessage
+          ask={t.sayRemove}
+          warning={sent.urgent && words.chat.removeHelp}
+          busy={busy}
+          onRemove={onRemove}
+        />
       </More>
     </div>
   );
 }
 
-function Theirs({ answer, name }: { answer: Answer; name: string }) {
+/** To or from someone with an account of their own. */
+function Direct({ text, name, busy, onRemove }: { text: Text; name: string } & Removing) {
+  const words = useWords();
+  const [side, looks] = text.mine
+    ? ["items-end", "rounded-br-md bg-accent text-white"]
+    : ["items-start", "rounded-bl-md bg-white shadow-sm"];
+  return (
+    <div className={`flex flex-col gap-1 ${side}`}>
+      <p lang={langOf(text.text)} className={`${bubble} ${looks}`}>
+        <span className="sr-only">{text.mine ? words.thread.you : name}: </span>
+        {text.text}
+      </p>
+      <More at={text.at}>
+        <p className="pb-2 text-lg">{words.chat.ownCopy}</p>
+        <RemoveMessage ask={words.family.sayRemove} busy={busy} onRemove={onRemove} />
+      </More>
+    </div>
+  );
+}
+
+function Theirs({ answer, name, busy, onRemove }: { answer: Answer; name: string } & Removing) {
   const words = useWords();
   const t = words.family;
   const said = answer.shown ?? answer.text;
@@ -208,26 +339,31 @@ function Theirs({ answer, name }: { answer: Answer; name: string }) {
         {said}
       </p>
       {answer.urgent && <p className="text-lg font-semibold text-danger">{t.sayUrgent}</p>}
-      {answer.shown ? (
-        <More at={answer.at} state={t.sayOwnWords}>
-          <p lang={langOf(answer.text)} className="text-lg whitespace-pre-wrap wrap-anywhere">
+      <More at={answer.at} state={answer.shown ? t.sayOwnWords : undefined}>
+        {answer.shown && (
+          <p lang={langOf(answer.text)} className="pb-2 text-lg whitespace-pre-wrap wrap-anywhere">
             {answer.text}
           </p>
-        </More>
-      ) : (
-        <p className={hint}>{dayAndMonth(new Date(answer.at), words)}</p>
-      )}
+        )}
+        <RemoveMessage
+          ask={words.chat.removeAnswer}
+          warning={answer.urgent && words.chat.mayBeHelp}
+          busy={busy}
+          onRemove={onRemove}
+        />
+      </More>
     </div>
   );
 }
 
 /** The line under a message, which opens to what else there is. */
-function More({ at, state, children }: { at: string; state: string; children: React.ReactNode }) {
+function More({ at, state, children }: { at: string; state?: string; children: React.ReactNode }) {
   const words = useWords();
   return (
     <details className="group max-w-full">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lg text-muted focus-visible:outline-4 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
-        {dayAndMonth(new Date(at), words)} · {state}
+        {dayAndMonth(new Date(at), words)}
+        {state && ` · ${state}`}
         <span className="group-open:rotate-90">
           <Chevron />
         </span>
