@@ -53,6 +53,6 @@ async def change(whose: str, rupees: int | None) -> None:
     )
 
 
-async def news() -> int | None:
-    """80 or 100, once a day each, when everyone together has used that much of the amount."""
+async def news() -> int:
+    """80 or 100, once a day each, when everyone together has used that much of the amount. Else 0."""
     return await store._send("POST", "rpc/news_of_daily_limit", json={"prices": priced()})

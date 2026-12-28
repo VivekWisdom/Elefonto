@@ -139,6 +139,39 @@ export const t = {
     other: "Something else",
   },
 
+  dailyLimit: "Daily limit",
+  noTable:
+    "No limit can be set yet: the database doesn’t have the table for it. Run “supabase db push” first.",
+  forEveryone: "Everyone together, rupees a day",
+  forEach: "Each account, rupees a day",
+  noneIfEmpty: "Empty means no limit.",
+  usedToday: (cost: string) => `${cost} used today by everyone.`,
+  wholeRupees: "Use whole rupees, from 1 to 10,00,000, or leave it empty.",
+  save: "Save",
+  saved: "Saved. It counts within a few seconds.",
+  /** `names`: what has no price today. */
+  uncounted: (names: string) =>
+    `This is our own estimate${names && `, without ${names}, which have no price here`}. Costs are known only after use, so a limit is always passed by a little.`,
+  whatStops:
+    "Once it is reached, nothing new that costs money starts until midnight in India: AI calls, copying a voice, dictation, letters, translations.",
+  whatGoesOn:
+    "Always go on: calls that have begun, 112 and alerts, calls between two accounts, texts, your own number, and your account.",
+  askLimit: (most: string, cost: string) => `Set ${most} a day? ${cost} is used today already.`,
+  stopsNow: "Then nothing new that costs money starts for anyone but you until midnight in India.",
+  setIt: "Set it",
+  usedOf: (cost: string, most: string, percent: number) =>
+    `${cost} of ${most} used today (${percent}%)`,
+  limitReached:
+    "Today’s limit is reached. For everyone but you, nothing new that costs money starts until midnight in India.",
+  spentToday: "Today’s limit reached",
+  /** In the middle of a sentence. */
+  unpriced: {
+    latest_speech: "Sarvam’s latest TTS model",
+    voice_copy: "copying voices",
+    plan_agent: "the week plan’s agent",
+    livekit: "LiveKit",
+  } as Record<string, string>,
+
   accounts: "Accounts",
   search: "Search by email",
   find: "Search",
@@ -332,6 +365,11 @@ export function changed(change: Change): string {
   if (kind === "line") {
     const number = key === "first" ? t.first : t.shared;
     return `${number}: ${old ?? t.deleted} → ${now ?? t.deleted}`;
+  }
+  if (kind === "budget") {
+    const amount = (value: string | null) => (/^\d+$/.test(value ?? "") ? `₹${value}` : value);
+    const name = key === "everyone" ? t.forEveryone : t.forEach;
+    return `${name}: ${amount(old)} → ${amount(now)}`;
   }
   if (kind === "feedback") return `Feedback ${key}: ${now}`;
   if (what === "phone_access") return `Phone line for ${about ?? t.deleted}: ${old} → ${now}`;

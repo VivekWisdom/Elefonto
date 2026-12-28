@@ -115,15 +115,15 @@ class Costs:
             "over": sorted(over),
         }
 
-    def news_of_daily_limit(self, prices: list[dict]) -> int | None:
+    def news_of_daily_limit(self, prices: list[dict]) -> int:
         row = self._limit("everyone")
         if row is None:
-            return None
+            return 0
         spent = self.read_costs(prices)["rupees_today"]
         reached = 100 if spent >= row["rupees"] else 80 if spent >= row["rupees"] * 0.8 else None
         now = today().isoformat()
         if reached is None or (row["told_on"] == now and row["told_percent"] >= reached):
-            return None
+            return 0
         row |= {"told_on": now, "told_percent": reached}
         return reached
 

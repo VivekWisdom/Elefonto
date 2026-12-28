@@ -48,7 +48,7 @@ $$;
 revoke execute on function public.read_daily_limits(jsonb) from public, anon, authenticated;
 grant execute on function public.read_daily_limits(jsonb) to service_role;
 
--- 80 or 100 if everyone together has just come that far, and null otherwise. It is marked in the same
+-- 80 or 100 if everyone together has just come that far, and 0 otherwise. It is marked in the same
 -- step, so of two calls that end at once only one is answered: the other waits for the row, and then
 -- finds it marked. Changing the amount clears the mark.
 create function public.news_of_daily_limit(prices jsonb)
@@ -64,7 +64,7 @@ declare
 begin
   select l.rupees into most from public.daily_limits l where l.whose = 'everyone';
   if most is null then
-    return null;
+    return 0;
   end if;
   select coalesce(sum(c.amount * p.price), 0) into spent
   from public.costs c
@@ -73,14 +73,14 @@ begin
   where c.day = today;
   reached := case when spent >= most then 100 when spent >= most * 0.8 then 80 end;
   if reached is null then
-    return null;
+    return 0;
   end if;
   update public.daily_limits l
   set told_on = today, told_percent = reached
   where l.whose = 'everyone'
     and l.rupees = most
     and (l.told_on is distinct from today or l.told_percent < reached);
-  return case when found then reached end;
+  return case when found then reached else 0 end;
 end;
 $$;
 revoke execute on function public.news_of_daily_limit(jsonb) from public, anon, authenticated;
