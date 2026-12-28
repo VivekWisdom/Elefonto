@@ -90,11 +90,15 @@ const KEPT: [string, string][] = [
   ],
   [
     "If people can ring a phone number that the AI answers",
-    "For now there is one such number. It answers for the maker of this app, or for one other account that the maker has linked it to. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. You may get an alert while someone you saved is on the phone with the AI. For that we keep who it is and when it began and ended, until the daily clean-up once it’s a day old. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days. If the number is linked to another account during a call, that account gets nothing of the call. Only a call for help in those minutes alerts both. With “Only my people” switched on, a call from a number that isn’t saved leaves nothing but a count of those turned away and the mark that its length was counted.",
+    "There are two such numbers. The first answers for the maker of this app, or for one other account that the maker has linked it to. The second is shared, as described next. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. You may get an alert while someone you saved is on the phone with the AI. For that we keep who it is and when it began and ended, until the daily clean-up once it’s a day old. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days. If the number is linked to another account during a call, that account gets nothing of the call. Only a call for help in those minutes alerts both. With “Only my people” switched on, a call from a number that isn’t saved leaves nothing but a count of those turned away and the mark that its length was counted.",
   ],
   [
-    "What that phone number could do later",
-    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. A shared number would keep nothing of it at all, except the mark that its length was counted. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
+    "If you share the second phone number",
+    "It answers for the maker and for accounts that the maker has named, and only once you switch it on in Settings. It says your first name to anyone who rings from a number you have saved, or who fakes it. If several of you have saved the same number, the caller hears each first name and says who the call is for. Only that person gets the notes, but a call for help, or a wish for no more calls, counts for all of you. Of such a call we keep the same as on the first number. If nobody has saved the caller’s number, no message is taken, and we keep nothing of the call except the mark that its length was counted.",
+  ],
+  [
+    "What the first phone number could do later",
+    "This is off for now. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
@@ -246,7 +250,7 @@ export default function PrivacyPage() {
           <li>
             When you two talk, nobody listens, unless one of you asked the AI to translate. When you
             talk to the AI, that person gets short notes and, if you’re an adult, how you seemed.
-            Nothing is recorded, except on the phone number that the AI answers, as described below.
+            Nothing is recorded, except on a phone number that the AI answers, as described below.
           </li>
           <li>
             They may also have chosen to keep the words of your chats with the AI. Then the call’s
