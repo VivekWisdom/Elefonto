@@ -361,7 +361,7 @@ export function FamilyScreen() {
     );
 
   return (
-    <div lang={htmlLang(shown)} className="flex flex-1 flex-col wrap-anywhere">
+    <div lang={htmlLang(shown)} className="flex min-h-dvh flex-col wrap-anywhere">
       {help && (
         <Help
           words={words}

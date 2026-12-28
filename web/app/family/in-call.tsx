@@ -100,9 +100,9 @@ export function InCall(props: Props) {
                   : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-2 px-3 pt-2 md:max-w-5xl md:gap-4 md:px-8 md:pt-6">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-2 px-3 pt-2 md:max-w-5xl md:gap-4 md:px-8 md:pt-6">
       <div className="flex items-center gap-2 tight:flex-wrap">
-        <LogoMark state={theAi === "away" ? "together" : "company"} className="size-11" />
+        <LogoMark state={theAi === "away" ? "together" : "company"} className="size-11 tight:hidden" />
         <h1
           role="status"
           className={`min-w-0 rounded-2xl px-3 py-1.5 text-lg leading-tight font-semibold ${theAi === "away" ? "bg-foreground/10" : "bg-[#f2b134]"}`}
