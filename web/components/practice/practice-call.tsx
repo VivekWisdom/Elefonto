@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CallLanguagePicker } from "@/components/call-language";
 import { Foot } from "@/components/foot";
 import { GoogleSignIn } from "@/components/keep-space";
@@ -12,6 +12,7 @@ import type { Full } from "@/lib/practice/instead";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { ALL_LANGUAGES, htmlLang, type Language } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
+import { fromBrowser } from "@/lib/offer";
 import { linesIn, loadLines } from "@/lib/practice/lines";
 import { aiHere, answer, CAST, JOIN_MS, join, leave, type Line, type Lines, notNow, otherWay, type State } from "@/lib/practice/story";
 import { usePractice } from "@/lib/practice/use-practice";
@@ -21,7 +22,7 @@ import { AtHerWindow } from "./picture";
 type Props = {
   /** The languages of calls that may be chosen here. The recorded call is there in all of them. */
   offered?: Language[];
-  /** The one it starts with. Otherwise it is that of the screens, or Hindi for English ones. */
+  /** The one it starts with. Otherwise it is that of the screens. For English ones, the browser's own, or Hindi. */
   first?: Language;
   /** There is no live call right now, which brought them here. Said kindly, never as an error. */
   full?: Full | null;
@@ -60,6 +61,10 @@ function logoFor({ scene, ...state }: State): LogoState {
   }
 }
 
+/** Someone may not have taken up the landing page's offer of their language, and still speak it. */
+const ofBrowser = () => fromBrowser(navigator.languages);
+const never = () => () => {};
+
 /** What she would leave behind: made up and written by hand, in the language of the screens. */
 function recapOf(lines: Lines): Recap {
   const tomorrow = new Date();
@@ -92,7 +97,8 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, full,
   const { practice: p, ring: r } = words;
   const reads = useScreenLanguage();
   const [picked, setPicked] = useState<Language | null>(null);
-  const wanted = picked ?? first ?? (reads === "en" ? "hi" : reads);
+  const own = useSyncExternalStore(never, ofBrowser, () => undefined);
+  const wanted = picked ?? first ?? (reads === "en" ? (own ?? "hi") : reads);
   const { state, change, language, secondsLeft, start, sound } = usePractice(wanted);
   const [mine, setMine] = useState(linesIn(reads)); // for whoever doesn't speak the call's language
   const heading = useRef<HTMLHeadingElement>(null);
