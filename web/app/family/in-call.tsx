@@ -24,12 +24,13 @@ type Props = {
   host: Hosting | null;
   room: RefObject<FamilyRoom | null>;
   onSpeak: (language: Language) => Promise<void>;
+  onBringBack: () => Promise<void>;
   onNewLink: (code: string) => void;
   onEnded: () => void;
 };
 
 const button =
-  "flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-1 text-center text-lg leading-tight font-semibold disabled:opacity-50 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
+  "flex min-h-14 min-w-0 items-center wrap-break-word short:min-h-12 justify-center gap-2 rounded-full px-3 py-1 text-center text-lg leading-tight font-semibold disabled:opacity-50 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 const plain = `${button} border-2 border-foreground/25 bg-white`;
 
 /** How long the AI may be on its way. After that the page says that it isn't here, which is true. */
@@ -50,7 +51,7 @@ function useLate(coming: boolean) {
 
 /** The call itself. Who is here never moves, and what was said last is the largest thing on it. */
 export function InCall(props: Props) {
-  const { words: t, language, now, places, lines, aloud, askedBy, host, room, onSpeak, onNewLink, onEnded } = props;
+  const { words: t, language, now, places, lines, aloud, askedBy, host, room, onSpeak, onBringBack, onNewLink, onEnded } = props;
   const [size, setSize] = useState<Size>("normal");
   const [more, setMore] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
@@ -100,7 +101,7 @@ export function InCall(props: Props) {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-2 px-3 pt-2 md:max-w-5xl md:gap-4 md:px-8 md:pt-6">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 tight:flex-wrap">
         <LogoMark state={theAi === "away" ? "together" : "company"} className="size-11" />
         <h1
           role="status"
@@ -114,7 +115,7 @@ export function InCall(props: Props) {
             type="button"
             disabled={sending === "sent"}
             onClick={() => setSending("asking")}
-            className="ml-auto min-h-12 min-w-0 rounded-full border-2 border-foreground/25 bg-white px-3 text-base leading-tight font-semibold disabled:opacity-50"
+            className="ml-auto min-h-12 rounded-full border-2 border-foreground/25 bg-white px-3 text-base leading-tight font-semibold wrap-break-word disabled:opacity-50"
           >
             {t.withoutAi}
           </button>
@@ -137,7 +138,7 @@ export function InCall(props: Props) {
         <WhoIsHere words={t} me={me} places={places} aloud={aloud?.from ?? null} />
         <div className="flex min-h-0 flex-1 flex-col gap-2">
           {now.silent && (
-            <button type="button" onClick={() => void room.current?.allowSound()} className={`${button} flex-none bg-accent text-white`}>
+            <button type="button" onClick={() => void room.current?.allowSound()} className={`${button} bg-accent text-white`}>
               {t.sound}
             </button>
           )}
@@ -159,38 +160,34 @@ export function InCall(props: Props) {
           </Captions>
         </div>
       </div>
-      <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2 bg-background px-3 pt-1 pb-3 md:mx-0 md:flex-row md:px-0 md:pb-6">
-        <div className="flex flex-1 gap-2">
-          <button
-            type="button"
-            disabled={!last || now.comingBack}
-            className={plain}
-            onClick={() => {
-              if (!last) return;
-              setAsked(last.name);
-              void room.current?.sayAgain(last.identity).catch(() => setAsked(null));
-            }}
-          >
-            {t.again}
-          </button>
-          <button type="button" className={plain} onClick={() => setMore(true)}>
-            {t.more}
-          </button>
-        </div>
-        <div className="flex flex-1 gap-2">
-          <button
-            type="button"
-            disabled={now.comingBack}
-            onClick={() => void micPressed()?.catch(() => null)}
-            className={`${now.mic === "on" ? plain : `${button} bg-accent text-white`}`}
-          >
-            {now.mic === "on" ? <MicOn className="size-7 shrink-0" /> : <MicOff className="size-7 shrink-0" />}
-            <span className="min-w-0">{now.mic === "none" ? t.useMic : now.mic === "on" ? t.mute : t.unmute}</span>
-          </button>
-          <button type="button" onClick={() => void room.current?.leave()} className={`${button} bg-danger text-white`}>
-            {t.leave}
-          </button>
-        </div>
+      <div className="sticky bottom-0 z-20 -mx-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 bg-background px-3 pt-1 pb-3 tight:static md:mx-0 md:px-0 md:pb-6">
+        <button
+          type="button"
+          disabled={!last || now.comingBack}
+          className={plain}
+          onClick={() => {
+            if (!last) return;
+            setAsked(last.name);
+            void room.current?.sayAgain(last.identity).catch(() => setAsked(null));
+          }}
+        >
+          {t.again}
+        </button>
+        <button type="button" className={plain} onClick={() => setMore(true)}>
+          {t.more}
+        </button>
+        <button
+          type="button"
+          disabled={now.comingBack}
+          onClick={() => void micPressed()?.catch(() => null)}
+          className={`${now.mic === "on" ? plain : `${button} bg-accent text-white`}`}
+        >
+          {now.mic === "on" ? <MicOn className="size-7 shrink-0" /> : <MicOff className="size-7 shrink-0" />}
+          <span className="min-w-0">{now.mic === "none" ? t.useMic : now.mic === "on" ? t.mute : t.unmute}</span>
+        </button>
+        <button type="button" onClick={() => void room.current?.leave()} className={`${button} bg-danger text-white`}>
+          {t.leave}
+        </button>
       </div>
       {more && (
         <More
@@ -201,7 +198,9 @@ export function InCall(props: Props) {
           size={size}
           onSize={setSize}
           host={host}
+          sentAway={status?.why === "stopped"}
           onSpeak={onSpeak}
+          onBringBack={onBringBack}
           onNewLink={onNewLink}
           onEnded={onEnded}
           onClose={() => setMore(false)}

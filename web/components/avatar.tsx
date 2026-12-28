@@ -7,7 +7,7 @@ export function Avatar({ id, name, small }: { id: number; name: string; small?: 
   return (
     <span
       aria-hidden
-      className={`flex ${small ? "size-11 text-xl" : "size-13 text-2xl"} shrink-0 items-center justify-center rounded-full font-semibold ${COLOURS[id % COLOURS.length]}`}
+      className={`flex ${small ? "size-11 text-xl short:size-9 short:text-lg" : "size-13 text-2xl"} shrink-0 items-center justify-center rounded-full font-semibold ${COLOURS[id % COLOURS.length]}`}
     >
       {first?.segment.toUpperCase()}
     </span>

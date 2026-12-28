@@ -26,7 +26,7 @@ export function WhoIsHere({
   return (
     <ul
       aria-label={t.who}
-      className="grid grid-cols-[repeat(auto-fill,minmax(4.6rem,1fr))] content-start gap-x-1 gap-y-1.5 pt-1.5 md:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] md:gap-y-4"
+      className="grid grid-cols-[repeat(auto-fill,minmax(4.6rem,1fr))] content-start gap-x-1 gap-y-1.5 pt-1.5 short:gap-y-1 tight:hidden md:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] md:gap-y-4"
     >
       {all.map((one, at) => (
         <li
@@ -38,8 +38,8 @@ export function WhoIsHere({
           >
             <Avatar small id={colourOf(one.identity)} name={one.name} />
             {one.here && one.muted && (
-              <span className="absolute -right-2 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-background">
-                <MicOff className="size-5 text-muted" />
+              <span className="absolute -right-2.5 -bottom-1.5 flex size-6 short:size-5 items-center justify-center rounded-full bg-background">
+                <MicOff className="size-5 text-muted short:size-4" />
               </span>
             )}
           </span>

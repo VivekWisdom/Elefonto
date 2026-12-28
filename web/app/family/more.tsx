@@ -21,17 +21,20 @@ type Props = {
   onSize: (size: Size) => void;
   /** Only for whoever made the link. */
   host: Hosting | null;
+  /** Somebody sent the AI away. Whoever made the link may bring it back. */
+  sentAway: boolean;
   onSpeak: (language: Language) => Promise<void>;
+  onBringBack: () => Promise<void>;
   onNewLink: (code: string) => void;
   onEnded: () => void;
   onClose: () => void;
 };
 
-type Asking = "end" | { out: Place } | null;
+type Asking = "back" | "end" | { out: Place } | null;
 
 /** Everything that isn't needed every minute, on a page of its own over the call. */
 export function More(props: Props) {
-  const { words: t, language, myName, places, size, onSize, host, onSpeak, onNewLink, onEnded, onClose } = props;
+  const { words: t, language, myName, places, size, onSize, host, sentAway, onSpeak, onBringBack, onNewLink, onEnded, onClose } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const [asking, setAsking] = useState<Asking>(null);
   const [busy, setBusy] = useState(false);
@@ -180,6 +183,15 @@ export function More(props: Props) {
             </button>
           </div>
         )}
+        {host &&
+          sentAway &&
+          (asking === "back" ? (
+            question(t.bringBackAsk, t.bringBackYes, onBringBack)
+          ) : (
+            <button type="button" className={secondary} onClick={() => setAsking("back")}>
+              {t.bringBack}
+            </button>
+          ))}
         {host &&
           (asking === "end" ? (
             question(t.endAsk, t.endYes, end)

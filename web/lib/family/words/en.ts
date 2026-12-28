@@ -68,6 +68,10 @@ export const en = {
   withoutAi: "Without the AI",
   sendAiAsk: "Send it away for everyone? You stay in the call, and hear everyone’s own voice.",
   sendAiYes: "Yes, send it away",
+  /** Only for whoever made the link, once somebody has sent it away. */
+  bringBack: "Bring the AI back",
+  bringBackAsk: "Bring the AI back for everyone? It tells everyone again that it hears them.",
+  bringBackYes: "Yes, bring it back",
   everyone: (people: number) => `Everyone (${people})`,
   who: "Who is here",
   you: "You",

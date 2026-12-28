@@ -16,6 +16,7 @@ const LETTERS: Record<Size, [string, string]> = {
 };
 /** This near to the end they are reading along, so the newest line is brought into view. */
 const NEAR = 80;
+const SPACE = 6; // above a line that is longer than the box
 
 type Props = {
   words: FamilyWords;
@@ -40,10 +41,15 @@ export function Captions({ words: t, me, language, lines, aloud, size, children 
   const [behind, setBehind] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
 
+  /** To its first word, if it is longer than the box. */
   function toNewest() {
     along.current = true;
     setBehind(false);
-    box.current?.scrollTo({ top: box.current.scrollHeight });
+    const own = box.current;
+    const newest = own?.querySelector("ol > li:last-child");
+    if (!own) return;
+    const top = newest ? newest.getBoundingClientRect().top - own.getBoundingClientRect().top - SPACE : 0;
+    own.scrollTo({ top: newest ? Math.min(own.scrollTop + top, own.scrollHeight - own.clientHeight) : 0 });
   }
 
   useEffect(() => {
@@ -51,10 +57,19 @@ export function Captions({ words: t, me, language, lines, aloud, size, children 
     else setBehind(true);
   }, [lines, size]);
 
+  // The box gets smaller when a notice comes above it, and must not hide the newest line then.
+  useEffect(() => {
+    const own = box.current;
+    if (!own) return;
+    const watch = new ResizeObserver(() => along.current && toNewest());
+    watch.observe(own);
+    return () => watch.disconnect();
+  }, []);
+
   const last = lines.at(-1)?.id;
   const [newest, before] = LETTERS[size];
   return (
-    <div className="relative flex min-h-48 flex-1 basis-0 flex-col">
+    <div className="relative flex min-h-48 flex-1 basis-0 flex-col tight:min-h-[70dvh]">
       <div
         ref={box}
         role="log"
@@ -62,7 +77,11 @@ export function Captions({ words: t, me, language, lines, aloud, size, children 
         aria-label={t.said}
         tabIndex={0}
         onScroll={({ currentTarget: at }) => {
-          along.current = at.scrollHeight - at.scrollTop - at.clientHeight < NEAR;
+          const newest = at.querySelector("ol > li:last-child")?.getBoundingClientRect();
+          const end = at.getBoundingClientRect().bottom;
+          // Near the end, or at the beginning of a newest line that is longer than the box.
+          along.current =
+            at.scrollHeight - at.scrollTop - at.clientHeight < NEAR || Boolean(newest && newest.top < end - NEAR);
           if (along.current) setBehind(false);
         }}
         className="absolute inset-0 overflow-y-auto overscroll-contain rounded-3xl bg-white p-3 focus-visible:outline-4 focus-visible:outline-foreground"

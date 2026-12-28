@@ -60,6 +60,13 @@ const whyNot = (error: unknown) =>
 const lookAt = (seat?: string) =>
   api<Look>("/api/family/look", { method: "POST", json: { code: code() || undefined, seat } });
 
+/** `again`: after somebody has sent it away, which only whoever made the link may undo. */
+async function askForAi(again?: true) {
+  const seat = keptSeat(code())?.seat;
+  const { ai } = await api<{ ai: boolean }>("/api/family/ai", { method: "POST", json: { seat, again } });
+  if (again && !ai) throw new Error("it can't come");
+}
+
 /** Until the page is in front of them and there is a network again. */
 async function whenAwake() {
   while (document.visibilityState !== "visible" || !navigator.onLine) {
@@ -237,10 +244,7 @@ export function FamilyScreen() {
     inside && now !== null && needsAi(now.status, now.ai, [now.me, ...now.others].map((one) => one.language));
   useEffect(() => {
     if (!wants) return;
-    const ask = () => {
-      const seat = keptSeat(code())?.seat;
-      if (seat) void api("/api/family/ai", { method: "POST", json: { seat } }).catch(() => null);
-    };
+    const ask = () => void askForAi().catch(() => null);
     // Not at once: whoever came in last has just sent for it.
     const first = setTimeout(ask, 1500);
     const timer = setInterval(ask, ASK_MS);
@@ -323,6 +327,7 @@ export function FamilyScreen() {
         host={host}
         room={room}
         onSpeak={speak}
+        onBringBack={() => askForAi(true)}
         onNewLink={newLink}
         onEnded={() => keepHosting(null)}
       />
