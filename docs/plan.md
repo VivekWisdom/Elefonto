@@ -1003,6 +1003,8 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet. The second part (costs, one account, health, answers to feedback) went online later that day, tested only with made-up people. The costs count from then on, and were never compared with a bill from Sarvam. What is still to come stands under "Later" there.
 
+**The daily limit is built and not online yet** (28 December): two amounts in rupees on `/admin`, for everyone together and for each account. Once one is reached, what costs money and is new stops until midnight in India. Calls that go on, 112, alerts, direct calls and texts don't. It was tested only with made-up people and a made-up database. It needs the migration `20261228160000_daily_limit.sql`, and until an amount is set nothing changes.
+
 ## M39: the elephant answers aloud, and we see how he understands (first part built, switched off)
 
 **State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there. Steps 1 to 4 below aren't built.
