@@ -1438,12 +1438,19 @@ async def sarvam_unreachable(_request: Request, _error: httpx.HTTPError) -> JSON
 
 
 async def has_line(user: store.User) -> bool:
+    """Also while the shared number is switched off: what came in on it before stays on Today."""
     every = phone_line.every_line()
     if any(line.user_id == user.id and not line.shared for line in every):
         return True
     if not any(line.shared for line in every):
         return False
     return phone_line.is_named(user) and (await lines.switches(user.id)).line_on
+
+
+async def can_be_rung(user: store.User) -> bool:
+    if switches.allows(Feature.SHARED_LINE):
+        return await has_line(user)
+    return any(line.user_id == user.id for line in phone_line.every_line() if not line.shared)
 
 
 def the_lines() -> tuple[phone_line.Settings, ...]:
@@ -1742,7 +1749,7 @@ async def me(user: MyUser, key: Key) -> Me:
         setup_step=user.setup_step,
         language=user.language,
         call_languages=list(OFFERED),
-        has_line=await has_line(user),
+        has_line=await can_be_rung(user),
         can_translate=interpreter.ON,
         can_ring_phones=bool(push.services()),
         sees_numbers=phone_access.may_enter(user, key),

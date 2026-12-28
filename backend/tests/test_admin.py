@@ -1,0 +1,609 @@
+"""The admin page: who gets in, what it may show, whose a line is, and what is written down first.
+
+All people, emails and numbers are made up. The switches for features are in `test_switches.py`."""
+
+import asyncio
+import json
+import logging
+import re
+from typing import get_args
+
+import pytest
+from fastapi.routing import APIRoute
+
+from elefonto import phone_line, sign_in, store, switches
+from elefonto.api import access, admin, trust
+from elefonto.api import app as module
+from elefonto.config import ROOT
+from elefonto.stores import admin as kept
+from elefonto.stores import feedback
+
+from .test_help import need_help
+from .test_live import KEY, house, on_the_phone, press, says  # noqa: F401
+from .test_phone_line import HOOK, NUMBER, SIGNING, ask, deliver, finished
+from .test_two_lines import SECOND, both  # noqa: F401
+
+MEERA, TARA = "meera@example.test", "tara@example.test"
+TABLES = {"service_settings", "admin_log", "rpc/find_accounts"}  # of this page's migration
+MIGRATION = (ROOT / "supabase/migrations/20261228130000_admin.sql").read_text(encoding="utf-8")
+CODE = "c" * 32
+
+LOOKS = [
+    ("GET", "", None),
+    ("GET", "/accounts", None),
+    ("GET", "/log", None),
+    ("POST", "/accounts", {"email": TARA}),
+    ("POST", "/line/look", {"email": TARA}),
+]
+CHANGES = [
+    ("PUT", "/line", {"email": TARA, "id": 2}),
+    ("PUT", "/feature", {"feature": "chat", "on": False}),
+]
+NOTHING = [
+    ("PUT", "/line", None),
+    ("PUT", "/line", "{broken"),
+    ("PUT", "/feature", {}),
+    ("GET", "/line", None),
+    ("DELETE", "/log", None),
+    ("PATCH", "/accounts", {"is_owner": True}),
+    ("OPTIONS", "", None),
+    ("POST", "", {}),
+    ("GET", "/", None),
+    ("GET", "/anything/else", None),
+]
+
+
+@pytest.fixture
+def home(house):  # noqa: F811
+    """Meera runs the app and has the line. Tara has an account like any other."""
+    house.user(house.owner)["email"] = MEERA
+    house.user(house.other)["email"] = TARA
+    return house
+
+
+def send(client, method, path, sent=None):
+    body = {"content": sent} if isinstance(sent, str) else {"json": sent}
+    return client.request(method, f"/api/admin{path}", **body)
+
+
+def overview(home) -> dict:
+    answer = send(home.owner, "GET", "")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def first(home) -> dict:
+    return overview(home)["lines"][0]
+
+
+def link(home, email=TARA, **more) -> int:
+    found = send(home.owner, "POST", "/line/look", {"email": email})
+    assert found.status_code == 200, found.text
+    return send(home.owner, "PUT", "/line", {"email": email, "id": found.json()["id"]} | more)
+
+
+def log(home) -> list[dict]:
+    return home.db.rows("admin_log")
+
+
+def wakes_up() -> None:
+    """A server that has just started, and knows nothing yet."""
+    switches.forget_everything()
+
+
+# --- who gets in
+
+
+@pytest.mark.parametrize(("method", "path", "sent"), LOOKS + CHANGES + NOTHING)
+def test_everyone_else_gets_the_answer_of_a_missing_page(home, method, path, sent):
+    visitor, marked = home.browser(), home.browser()
+    visitor.post("/api/visit")
+    # Marked as an owner by mistake, in a space without a sign-in that anyone can open.
+    marked.post("/api/visit")
+    home.db.rows("users")[-1]["is_owner"] = True
+    for client in (home.other, visitor, marked, home.browser()):
+        missing = client.request(method, "/api/no-such-page")
+        answer = send(client, method, path, sent)
+        assert (answer.status_code, answer.content) == (missing.status_code, missing.content)
+        assert client.get("/api/me").json().get("sees_numbers") is not True
+    assert not log(home) and not home.db.rows("service_settings")
+
+
+@pytest.mark.parametrize(("method", "path", "sent"), NOTHING[3:])
+def test_what_isnt_there_isnt_there_for_the_owner_either(home, method, path, sent):
+    assert send(home.owner, method, path, sent).status_code == 404
+
+
+def test_the_owner_gets_in_signed_in_or_with_their_code(home, monkeypatch):
+    monkeypatch.setenv("OWNER_CODE", CODE)
+    space = home.browser()
+    assert space.post("/api/visit", json={"code": CODE}).status_code == 204
+    for client in (home.owner, space):
+        assert client.get("/api/me").json()["sees_numbers"] is True
+        for method, path, sent in LOOKS:
+            assert send(client, method, path, sent).status_code == 200
+
+
+def test_nobody_can_make_anyone_an_admin_here(home):
+    tara = home.user(home.other)["id"]
+    for method, path, sent in (
+        ("PUT", "/line", {"email": TARA, "id": tara, "is_owner": True}),
+        ("PUT", "/feature", {"feature": "chat", "on": True, "is_owner": True}),
+        ("PUT", "/feature", {"feature": "is_owner", "on": True}),
+        ("POST", "/accounts", {"email": TARA, "is_owner": True}),
+    ):
+        assert send(home.owner, method, path, sent).status_code == 422
+    link(home)
+    home.owner.put("/api/access", json={"email": TARA, "allowed": True})
+    assert home.user(home.other)["is_owner"] is False
+    for path in (ROOT / "backend/src/elefonto").rglob("*.py"):
+        found = re.findall(r"is_owner\W{1,4}(?:=|:) ?True", path.read_text(encoding="utf-8"))
+        assert len(found) == (path.name == "store.py"), path  # the first space, with the code
+
+
+# --- what it may show
+
+
+FIELDS = {
+    ("GET", "/api/admin"): {
+        "ready",
+        "lines.line",
+        "lines.shared",
+        "lines.missing",
+        "lines.account.name",
+        "lines.account.email",
+        "lines.gone",
+        "lines.linked_here",
+        "lines.alerts",
+        "lines.join",
+        "lines.only_my_people",
+        "features.feature",
+        "features.state",
+    },
+    ("GET", "/api/admin/accounts"): {"name", "email", "since", "phone_access", "is_admin"},
+    ("POST", "/api/admin/accounts"): {"name", "email", "since", "phone_access", "is_admin"},
+    ("GET", "/api/admin/log"): {"at", "by", "what", "about", "old", "new"},
+    ("POST", "/api/admin/line/look"): {"id", "name", "email"},
+    ("PUT", "/api/admin/line"): set(),
+    ("PUT", "/api/admin/feature"): set(),
+    ("PUT", "/api/access"): set(),
+    ("GET", "/api/numbers"): {
+        "days",
+        "rang",
+        "faults",
+        *(
+            f"{which}.{name}"
+            for which in ("real", "practice")
+            for name in ("talked", "answered", "ended.outcome", "ended.calls")
+        ),
+    },
+    ("GET", "/api/feedback"): {"id", "wrote", "version", "language", "created_at"},
+}
+
+
+def fields_of(kind, path="") -> set[str]:
+    if inner := [found for one in get_args(kind) if (found := fields_of(one, path))]:
+        return set().union(*inner)
+    names = getattr(kind, "model_fields", None) or getattr(kind, "__dataclass_fields__", None)
+    if not names:
+        return set()
+    hints = {name: getattr(one, "annotation", None) or one.type for name, one in names.items()}
+    return set().union(
+        *(fields_of(hint, f"{path}{name}.") or {path + name} for name, hint in hints.items())
+    )
+
+
+def test_every_answer_has_only_the_fields_on_this_list():
+    """A new column never shows up by itself. Add a field here only if it is about the service, and
+    never about what somebody said, whom they know, or how to reach them."""
+    found = {
+        (method, route.path): fields_of(route.response_model)
+        for router in (admin.router, access.router, trust.router, module.thoughts.router)
+        for route in router.routes
+        if isinstance(route, APIRoute) and route.endpoint.__name__ != "nothing_else"
+        for method in route.methods
+    }
+    found.pop(("POST", "/api/feedback"))  # for everyone, and answers nothing
+    assert found == FIELDS
+
+
+def test_only_the_columns_of_an_account_are_asked_for():
+    assert set(kept.ACCOUNT.split(",")) == set(kept.Account.__dataclass_fields__)
+    given = MIGRATION.split("returns table (")[1].split(")")[0]
+    assert re.findall(r"(\w+) (?:bigint|text|timestamptz|boolean)", given) == kept.ACCOUNT.split(
+        ","
+    )
+    assert set(feedback.Written.__dataclass_fields__) == FIELDS["GET", "/api/feedback"]
+
+
+def test_nothing_from_inside_a_space_gets_out(home, monkeypatch):
+    monkeypatch.setenv("LINE_NUMBER", NUMBER)
+    kamla = home.kamla
+    call = home.db._add(
+        "calls", {"person_id": kamla["id"], "mood": "low", "mood_reason": "Her knee hurts"}, "", {}
+    )
+    home.db._add("memories", {"call_id": call["id"], "text": "Went to Pune"}, "", {})
+    home.db._add("moments", {"person_id": kamla["id"], "text": "A mango tree"}, "", {})
+    home.db._add("messages", {"person_id": kamla["id"], "wrote": "Come on Sunday"}, "", {})
+    voice = {"user_id": home.user(home.owner)["id"], "voice_id": "voice-1", "style": "warm"}
+    home.db._add("voices", voice, "", {})
+    on_the_phone(home)
+    link(home)
+    home.owner.put("/api/access", json={"email": TARA, "allowed": True})
+    shown = "".join(send(home.owner, *each).text for each in LOOKS)
+    assert "Tara" in shown and MEERA in shown
+    secrets = ("Kamla", "knee", "Pune", "mango", "Sunday", "low", "voice-1", KEY, "1234")
+    for part in (*secrets, NUMBER, HOOK, SIGNING):
+        assert part not in shown, part
+
+
+def test_no_email_is_in_an_address_or_a_log(home, caplog):
+    caplog.set_level(logging.DEBUG)
+    link(home)
+    home.owner.put("/api/access", json={"email": TARA, "allowed": True})
+    for method, path, sent in LOOKS:
+        send(home.owner, method, path, sent)
+        assert "@" not in path
+    assert len(home.db.asked) > 20
+    said = str(home.db.asked) + caplog.text + str(log(home))
+    for part in ("@", "%40", MEERA, TARA):
+        assert part not in said
+
+
+# --- whose the line is
+
+
+def test_with_nothing_in_the_database_it_is_as_the_server_says(home):
+    wakes_up()
+    assert ask(home.sarvam, NUMBER).json() == {"mode": "chat", "user_name": "Meera"}
+    found = first(home)
+    assert found["account"] == {"name": "Meera", "email": MEERA}
+    assert (found["gone"], found["linked_here"], found["missing"]) == (False, False, [])
+    assert found["alerts"] and found["join"] and not found["only_my_people"]
+
+
+def test_a_linked_line_answers_for_that_account_and_moves_nobody(home, monkeypatch):
+    monkeypatch.setenv("LINE_CLOSES", "1")
+    before = [dict(row) for row in home.db.rows("people")]
+    assert link(home).status_code == 204
+    assert home.db.rows("people") == before
+    # Kamla is on Meera's list, so for Tara she is a stranger.
+    assert ask(home.sarvam, NUMBER).json()["user_name"] == "Tara"
+    assert ask(home.sarvam, NUMBER).json()["mode"] == "message"
+    home.person(home.other, "Aai", phone_key=KEY, phone_ending="1234")
+    assert ask(home.sarvam, NUMBER).json()["mode"] == "chat"
+    assert home.told[-1][0] == "Tara" and home.told[-1][1]["name"] == "Aai"
+    need_help(home.sarvam)
+    assert (home.told[-1][0], home.told[-1][1]["kind"]) == ("Tara", "emergency")
+    assert deliver(home.sarvam, finished()) == 204
+    assert home.taken == [("Tara", "Aai")]
+    # The screens know it too.
+    assert home.other.get("/api/me").json()["has_line"] is True
+    assert home.owner.get("/api/me").json()["has_line"] is False
+    assert home.other.get("/api/me/line").json()["has_own"] is True
+    assert home.owner.get("/api/me/line").json()["has_own"] is False
+    found = first(home)
+    assert (found["account"]["name"], found["linked_here"]) == ("Tara", True)
+
+
+def test_join_belongs_to_the_linked_account(home):
+    link(home)
+    home.person(home.other, "Aai", phone_key=KEY, phone_ending="1234")
+    page = on_the_phone(home)
+    assert press(home.owner, page) == 404
+    assert press(home.other, page) == 204
+    wakes_up()
+    assert says(home) == "yes"
+
+
+@pytest.fixture
+def rounds(home, monkeypatch):
+    """How many requests to the database had to wait for another one, plus one."""
+    seen = {"deepest": 0, "done": 0, "asked": []}
+    real = home.db.send
+
+    async def slow(method, table, **request):
+        mine = seen["done"] + 1
+        seen["asked"].append(table)
+        await asyncio.sleep(0.01)
+        seen["deepest"] = max(seen["deepest"], mine)
+        seen["done"] = max(seen["done"], mine)
+        return await real(method, table, **request)
+
+    monkeypatch.setattr(store, "_send", slow)
+    return seen
+
+
+@pytest.mark.parametrize("linked", [False, True])
+@pytest.mark.parametrize("migrated", [False, True])
+def test_a_server_that_just_woke_up_asks_everything_at_once(
+    home, rounds, monkeypatch, linked, migrated
+):
+    """The agent waits 5 seconds, and waking up takes most of it."""
+    monkeypatch.setenv("LINE_ALERTS", "")  # nothing is left to do after the answer
+    if linked:
+        link(home)
+    if not migrated:
+        home.db.missing |= TABLES
+    wakes_up()
+    rounds |= {"deepest": 0, "done": 0, "asked": []}
+    name = ask(home.sarvam, NUMBER).json()["user_name"]
+    assert name == ("Tara" if linked and migrated else "Meera")
+    assert rounds["deepest"] == 1
+    assert len(rounds["asked"]) == 3  # the link with its account, and the two there were before
+
+
+def test_no_slow_package_comes_along():
+    for path in ("switches.py", "stores/admin.py", "api/admin.py"):
+        text = (ROOT / "backend/src/elefonto" / path).read_text(encoding="utf-8")
+        assert not re.search(
+            r"^(import|from) (livekit|sarvam_managed|cryptography)", text, re.MULTILINE
+        )
+
+
+REQUESTS = [
+    lambda home: ask(home.sarvam, NUMBER).status_code,
+    lambda home: need_help(home.sarvam).status_code,
+    lambda home: deliver(home.sarvam, finished()),
+]
+
+
+def delete(home, client, monkeypatch) -> None:
+    async def forget_account(_account):
+        pass
+
+    monkeypatch.setattr(sign_in, "forget_account", forget_account)
+    assert client.delete("/api/me").status_code == 204
+
+
+@pytest.mark.parametrize("request_for", REQUESTS)
+def test_a_line_whose_account_was_deleted_goes_to_nobody_and_the_page_says_so(
+    home, monkeypatch, request_for
+):
+    """Also not back to the account in the server's settings: the callers aren't theirs."""
+    link(home)
+    delete(home, home.other, monkeypatch)
+    for each in (lambda: None, wakes_up):
+        each()
+        assert request_for(home) == 404
+    assert not home.taken
+    found = first(home)
+    assert found["gone"] is True and found["account"] is None
+    assert [row["kind"] for row in home.db.rows("faults")] == ["line"] * 2
+    link(home, MEERA)
+    assert request_for(home) in (200, 204)
+
+
+def test_the_account_on_the_server_can_be_gone_too(home, monkeypatch):
+    """What happened on 27 December: a new ID, and the number still had the old one."""
+    monkeypatch.setenv("LINE_USER_ID", "999")
+    assert ask(home.sarvam, NUMBER).status_code == 404
+    assert first(home)["gone"] is True
+    link(home, MEERA)
+    wakes_up()
+    assert ask(home.sarvam, NUMBER).json()["user_name"] == "Meera"
+    assert send(home.owner, "GET", "/log").json()[0]["old"] is None
+
+
+def test_when_the_link_cant_be_read_the_last_one_known_counts(home, monkeypatch):
+    link(home)
+    ask(home.sarvam, NUMBER)
+    real = home.db.send
+
+    async def broken(method, table, **request):
+        if table == "service_settings":
+            raise store.StoreError("no")
+        return await real(method, table, **request)
+
+    monkeypatch.setattr(store, "_send", broken)
+    assert ask(home.sarvam, NUMBER).json()["user_name"] == "Tara"
+    wakes_up()  # and one that never knew it goes by the server's settings
+    assert ask(home.sarvam, NUMBER).json()["user_name"] == "Meera"
+
+
+def test_a_link_that_takes_too_long_is_not_waited_for(home, monkeypatch):
+    real = home.db.send
+
+    async def slow(method, table, **request):
+        if table == "service_settings":
+            await asyncio.sleep(60)
+        return await real(method, table, **request)
+
+    monkeypatch.setattr(store, "_send", slow)
+    monkeypatch.setattr(switches, "READ_WITHIN", 0.05)
+    wakes_up()
+    assert ask(home.sarvam, NUMBER).json()["user_name"] == "Meera"
+    assert switches.READ_WITHIN < 5
+
+
+def test_it_links_only_the_account_that_was_shown(home):
+    tara = home.user(home.other)
+    for email in ("nobody@example.test", "example.test", "%"):
+        answer = send(home.owner, "PUT", "/line", {"email": f"{email}  ", "id": tara["id"]})
+        assert answer.status_code in (404, 422)
+    answer = send(home.owner, "PUT", "/line", {"email": MEERA, "id": tara["id"]})
+    assert (answer.status_code, answer.json()["detail"]) == (409, "look_again")
+    home.account("Tara two", email=TARA)
+    assert send(home.owner, "POST", "/line/look", {"email": TARA}).status_code == 404
+    assert not log(home) and not home.db.rows("service_settings")
+
+
+def test_looking_changes_nothing(home):
+    for method, path, sent in LOOKS:
+        send(home.owner, method, path, sent)
+    assert not log(home) and not home.db.rows("service_settings")
+
+
+def test_a_shared_line_belongs_to_nobody(home, monkeypatch):
+    monkeypatch.setenv("LINE_CLOSES", "1")
+    monkeypatch.setenv("LINE_SHARED", "1")
+    (line,) = overview(home)["lines"]
+    assert line["shared"] and line["account"] is None and not line["gone"]
+    sent = {"email": TARA, "id": home.user(home.other)["id"]}
+    assert send(home.owner, "PUT", "/line", sent).json()["detail"] == "not_set_up"
+    assert not log(home)
+
+
+def test_both_lines_are_shown(both):  # noqa: F811
+    own, shared = overview(both)["lines"]
+    assert (own["line"], own["shared"], own["account"]["name"]) == ("first", False, "Meera")
+    assert (shared["line"], shared["shared"], shared["missing"]) == ("second", True, [])
+    assert shared["alerts"] and not shared["join"]
+
+
+def test_what_isnt_set_up_is_named_and_never_shown(home, monkeypatch):
+    monkeypatch.setenv("LINE_WEBHOOK_SECRET", "too-short-secret")
+    for name, value in SECOND.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("SHARED_LINE_ON", "")
+    monkeypatch.setenv("SHARED_LINE_HOOK_SECRET", HOOK)  # the first one's
+    own, shared = overview(home)["lines"]
+    assert own["missing"] == ["LINE_WEBHOOK_SECRET"] and own["account"] is None
+    assert not own["gone"]
+    assert shared["missing"] == ["SHARED_LINE_HOOK_SECRET", "SHARED_LINE_ON"]
+    answer = send(home.owner, "GET", "").text
+    assert "too-short-secret" not in answer and HOOK not in answer
+    assert phone_line.settings() is None
+
+
+# --- the log
+
+
+def test_every_change_is_written_down_first(home):
+    link(home)
+    home.owner.put("/api/access", json={"email": TARA, "allowed": True})
+    order = [(method, table) for method, table in home.db.log if method == "POST"]
+    order = [table for _, table in order if table != "rpc/find_accounts"][-4:]
+    assert order == ["admin_log", "service_settings", "admin_log", "rpc/set_phone_access"]
+    access_changed, linked = send(home.owner, "GET", "/log").json()
+    assert linked | {"at": ""} == {
+        "at": "",
+        "by": MEERA,
+        "what": "line:first",
+        "about": None,
+        "old": MEERA,
+        "new": TARA,
+    }
+    assert access_changed | {"at": ""} == {
+        "at": "",
+        "by": MEERA,
+        "what": "phone_access",
+        "about": TARA,
+        "old": "off",
+        "new": "on",
+    }
+
+
+CHANGE = [
+    lambda home: send(
+        home.owner, "PUT", "/line", {"email": TARA, "id": home.user(home.other)["id"]}
+    ),
+    lambda home: send(home.owner, "PUT", "/feature", {"feature": "phone_alerts", "on": False}),
+    lambda home: home.owner.put("/api/access", json={"email": TARA, "allowed": True}),
+]
+
+
+@pytest.mark.parametrize("change", CHANGE)
+def test_what_cant_be_written_down_isnt_done(home, monkeypatch, change):
+    real = home.db.send
+
+    async def no_log(method, table, **request):
+        if (method, table) == ("POST", "admin_log"):
+            raise store.StoreError("no")
+        return await real(method, table, **request)
+
+    monkeypatch.setattr(store, "_send", no_log)
+    assert change(home).status_code == 503
+    assert not home.db.rows("service_settings")
+    assert home.user(home.other)["phone_access"] is False
+
+
+def test_nobody_can_change_the_log():
+    """The database refuses it, also to our server: `service_role` may only read and add."""
+    assert "revoke all on public.service_settings, public.admin_log from anon" in MIGRATION
+    assert "authenticated, service_role;" in MIGRATION
+    grants = re.findall(r"grant ([\w, ]+) on public\.admin_log to (\w+);", MIGRATION)
+    assert grants == [("select, insert", "service_role")]
+    for table in ("service_settings", "admin_log"):
+        assert f"alter table public.{table} enable row level security;" in MIGRATION
+    assert "create policy" not in MIGRATION
+
+
+def test_the_log_keeps_no_name_or_email_so_a_deleted_account_is_gone_from_it(home, monkeypatch):
+    link(home)
+    stored = json.dumps(log(home))
+    assert "Tara" not in stored and "@" not in stored
+    delete(home, home.other, monkeypatch)
+    [line] = send(home.owner, "GET", "/log").json()
+    assert (line["by"], line["old"], line["new"]) == (MEERA, MEERA, None)
+    assert json.dumps(log(home)) == stored
+
+
+# --- accounts
+
+
+def test_accounts_are_found_by_a_part_of_their_email(home):
+    home.browser().post("/api/visit")  # a visitor has no account
+    everyone = send(home.owner, "GET", "/accounts").json()
+    assert {one["name"] for one in everyone} == {"Meera", "Tara"}
+    for part in ("tara", " TARA@example.test "):
+        [found] = send(home.owner, "POST", "/accounts", {"email": part}).json()
+        assert (found["name"], found["email"], found["is_admin"]) == ("Tara", TARA, False)
+    assert send(home.owner, "POST", "/accounts", {"email": "%%%"}).json() == []
+    home.owner.put("/api/access", json={"email": TARA, "allowed": True})
+    listed = send(home.owner, "GET", "/accounts").json()
+    assert (listed[0]["name"], listed[0]["phone_access"]) == ("Tara", True)
+
+
+# --- before the migration
+
+
+def test_without_the_new_tables_everything_runs_as_today(home, monkeypatch, caplog):
+    home.db.missing |= TABLES
+    wakes_up()
+    assert ask(home.sarvam, NUMBER).json() == {"mode": "chat", "user_name": "Meera"}
+    page = home.told[-1][1]["open"].removeprefix("/live#")
+    assert press(home.owner, page) == 204 and says(home) == "yes"
+    need_help(home.sarvam)
+    assert home.told[-1][1]["kind"] == "emergency"
+    assert deliver(home.sarvam, finished()) == 204
+    assert home.taken == [("Meera", "Kamla")]
+    me = home.owner.get("/api/me").json()
+    assert me["has_line"] and me["paused"] == []
+    # Who may use the phone line could be changed before, without a log.
+    given = {"email": TARA, "allowed": True}
+    assert home.owner.put("/api/access", json=given).status_code == 204
+    assert home.user(home.other)["phone_access"] is True
+    assert "couldn't be read" not in caplog.text
+
+
+def test_the_page_says_when_its_tables_arent_there(home):
+    home.db.missing |= TABLES
+    found = overview(home)
+    assert found["ready"] is False and found["lines"][0]["account"]["name"] == "Meera"
+    assert len(send(home.owner, "GET", "/accounts").json()) == 2
+    assert send(home.owner, "GET", "/log").json() == []
+    for change in (
+        ("POST", "/line/look", {"email": TARA}),
+        ("PUT", "/line", {"email": TARA, "id": home.user(home.other)["id"]}),
+        ("PUT", "/feature", {"feature": "phone_alerts", "on": False}),
+        ("POST", "/accounts", {"email": TARA}),
+    ):
+        answer = send(home.owner, *change)
+        assert (answer.status_code, answer.json()["detail"]) == (409, "not_ready")
+
+
+def test_a_missing_table_is_told_apart_from_a_database_that_is_down(monkeypatch):
+    import httpx
+
+    codes = iter([404, 503])
+
+    async def request(_self, method, url, **_more):
+        return httpx.Response(next(codes), request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "request", request)
+    with pytest.raises(store.Missing):
+        asyncio.run(kept.read())
+    with pytest.raises(store.StoreError) as down:
+        asyncio.run(kept.read())
+    assert not isinstance(down.value, store.Missing)
