@@ -66,6 +66,11 @@ class User:
         return not self.is_owner
 
     @property
+    def is_kept(self) -> bool:
+        """Theirs for good: an account, or the owner's. Everyone else only tries the app."""
+        return self.is_owner or self.auth_user_id is not None
+
+    @property
     def expired(self) -> bool:
         ends = self.expires_at
         return ends is not None and datetime.fromisoformat(ends) <= datetime.now(UTC)
@@ -334,7 +339,7 @@ async def add_samples(user: User) -> None:
 
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
-    return await _refused(kind, user.id, user.network)
+    return await _refused(*limits.counted_as(kind, user.is_kept), user.id, user.network)
 
 
 async def use(
@@ -346,26 +351,34 @@ async def use(
     because it is the called person who answers, on a connection of their own.
     """
     network = user.network if user else network
-    row = {"kind": kind, "user_id": user and user.id, "network": network}
+    kind, trial = limits.counted_as(kind, user is not None and user.is_kept)
+    row = {"kind": limits.written_as(kind, trial), "user_id": user and user.id, "network": network}
     mine = (await _send("POST", "usage", json=row))[0]["id"]
-    if refused := await _refused(kind, user and user.id, network, id=f"lt.{mine}"):
+    if refused := await _refused(kind, trial, user and user.id, network, id=f"lt.{mine}"):
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
 
 
 async def _refused(
-    kind: limits.Kind, user_id: int | None, network: str | None, **more: str
+    kind: limits.Kind, trial: bool, user_id: int | None, network: str | None, **more: str
 ) -> limits.TooMany | None:
     since = (datetime.now(UTC) - A_DAY).isoformat()
-    today = {"kind": f"eq.{kind}", "created_at": f"gte.{since}"} | more
+    today = {"created_at": f"gte.{since}"} | more
 
-    async def used(column: str, value) -> int:
-        return await _count("usage", today | {column: f"eq.{value}"}) if value else 0
+    async def used(trial: bool, **by) -> int:
+        whose = {"kind": limits.written_as(kind, trial)} | by
+        return await _count("usage", today | {name: f"eq.{one}" for name, one in whose.items()})
 
-    everyones, mine, networks = await asyncio.gather(
-        _count("usage", today), used("user_id", user_id), used("network", network)
+    async def none() -> int:
+        return 0
+
+    everyones, trials, mine, networks = await asyncio.gather(
+        used(False),
+        used(True) if limits.is_apart(kind) else none(),
+        used(trial, user_id=user_id) if user_id else none(),
+        used(trial, network=network) if network else none(),
     )
-    return limits.too_many(kind, mine, everyones, networks)
+    return limits.too_many(kind, mine, everyones, networks, trials=trials, trial=trial)
 
 
 async def forget_old_networks() -> None:

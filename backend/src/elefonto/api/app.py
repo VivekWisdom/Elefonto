@@ -678,7 +678,7 @@ async def read_status(livekit: api.LiveKitAPI | None, call_id: UUID) -> CallStat
 async def active_calls(livekit: api.LiveKitAPI) -> int:
     """Only those with the AI in them, or on its way."""
     rooms = (await livekit.room.list_rooms(api.ListRoomsRequest())).rooms
-    return sum(places.has_ai(room) for room in rooms)
+    return places.taken(rooms)[0]
 
 
 @app.post("/api/calls")
@@ -697,7 +697,8 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
     if availability.suits_now(person, datetime.now(UTC)) is False and not confirmed:
         raise HTTPException(409, OUTSIDE_THEIR_TIMES)
     # Said now, because otherwise only the person who opens the link would find out.
-    if user.is_visitor and (reason := await store.used_up(limits.Kind.CALL, user)):
+    kind = places.counts_as(places.is_trial(user, person))
+    if user.is_visitor and (reason := await store.used_up(kind, user)):
         raise HTTPException(429, reason)
     if ring and ring.actor:
         return await call_mammi(user, person)
@@ -719,7 +720,7 @@ async def call_mammi(user: store.User, person: Person) -> NewCall:
     opened = False
     try:
         opened = await places.open_room(call_id, actor=True)
-        await allow(limits.Kind.CALL, user)
+        await allow(limits.Kind.TRIAL_CALL, user)
     except Exception:
         if opened:
             await places.close(call_id)
@@ -750,7 +751,8 @@ async def answer(call_id: UUID) -> Access:
     refuse_if_not_allowed(call.person)
     if not await places.bring_in(call, call.user):
         raise HTTPException(404, "This link has just been answered")
-    return access(call_id, RELATIVE, places.room_for_ai())
+    trial = places.is_trial(call.user, call.person)
+    return access(call_id, RELATIVE, places.room_for_ai(trial=trial))
 
 
 @app.get("/api/calls/{call_id}")

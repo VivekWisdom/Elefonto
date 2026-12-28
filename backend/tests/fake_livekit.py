@@ -60,9 +60,9 @@ class Rooms:
         assert wanted.room in self.rooms
         self.sent_for.append(wanted)
 
-    def put(self, name: str, state: str | None, people: int = 2) -> None:
+    def put(self, name: str, state: str | None, people: int = 2, *, trial: bool = False) -> None:
         """A room with a call in it. Without a state it is one between two accounts."""
-        metadata = CallStatus(state).dump() if state else ""
+        metadata = CallStatus(state, trial=trial).dump() if state else ""
         self.rooms[name] = api.Room(
             name=name, metadata=metadata, num_participants=people, creation_time_ms=1
         )
