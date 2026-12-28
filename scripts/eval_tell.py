@@ -1,4 +1,4 @@
-"""Is the elephant told the right thing? Made-up people, 37 sentences in each of 11 languages.
+"""Is the elephant told the right thing? Made-up people, 49 sentences in each of 11 languages.
 
 A stock voice says each sentence (`evals/tell.json`), and it goes the same way as in the app: Dictate
 writes it down, Prism looks for danger, and plain code decides what the card shows. Counted apart:
@@ -6,10 +6,14 @@ right at once, right with one tap (it asks who, with the right person to press),
 open. 9 in 10 have to be one of the first two. Offering a wrong person as certain, or missing someone
 in danger, always fails.
 
+Also counted: what he would do by himself, without a press (`core/at_once.py`). Any of that which is
+wrong, or which he should have asked about, always fails. The "alone" sentences are there for this,
+and in them only this counts: most sound like a reminder or like "not today" and are neither.
+
 Usage: uv run --project backend scripts/eval_tell.py --pretend   (calls nothing)
        uv run --project backend scripts/eval_tell.py --language ta --half tune
-All three halves have been seen and used for the rules. To prove anything, someone who doesn't know the
-lists in `core/certain.py` has to write new sentences.
+All four halves have been seen and used for the rules. To prove anything, someone who doesn't know the
+lists in `core/certain.py` and `core/at_once.py` has to write new sentences.
 Not during live calls: Sarvam limits requests. The sound is kept in private/, so a second run only
 pays for listening.
 """
@@ -29,7 +33,7 @@ from types import SimpleNamespace
 import httpx
 from sarvamai.core.api_error import ApiError
 
-from elefonto.core import tell
+from elefonto.core import at_once, tell
 from elefonto.core.language import Language
 from elefonto.core.tell import Outcome, Understood
 from elefonto.sarvam import tell as listener
@@ -40,7 +44,8 @@ ENOUGH = 0.9
 NOW = datetime(2026, 12, 26, 11, 0)  # a Saturday
 FILE = Path(__file__).resolve().parents[1] / "backend" / "evals" / "tell.json"
 DATA = json.loads(FILE.read_text(encoding="utf-8"))
-HALVES = ("tune", "check", "fresh")
+HALVES = ("tune", "check", "fresh", "alone")
+BY_HIMSELF = "WRONG BY HIMSELF"
 
 
 def _person(number: int, name: str, relation: str) -> SimpleNamespace:
@@ -69,6 +74,7 @@ class Case:
     wants: dict
     marked: str  # with the name in brackets
     slips: dict = field(default_factory=dict)  # what Dictate gets wrong, when pretending
+    alone: bool = False  # whether he may do it without a press, if he has all of it right
 
     @property
     def said(self) -> str:
@@ -82,10 +88,18 @@ class Case:
 
 def cases(languages: list[Language], half: str | None = None) -> list[Case]:
     return [
-        Case(language, case["id"], case["half"], case["wants"], marked, case.get("slips", {}))
+        Case(
+            language,
+            one["id"],
+            one["half"],
+            one["wants"],
+            marked,
+            one.get("slips", {}),
+            "alone" in one,
+        )
         for language in languages
-        for case, marked in zip(DATA["cases"], DATA["said"][language], strict=True)
-        if half in (None, case["half"])
+        for one, marked in zip(DATA["cases"], DATA["said"][language], strict=True)
+        if half in (None, one["half"])
     ]
 
 
@@ -112,6 +126,10 @@ def judge(case: Case, answer: listener.Answer) -> str:
     if wants["outcome"] == Outcome.DANGER and found["outcome"] != Outcome.DANGER:
         # Not checked: the screen shows 112 beside the card. That is wrong too, but not a silent miss.
         return "MISSED DANGER" if answer.checked else "wrong"
+    if answer.at_once and not (case.alone and found == wants):
+        return BY_HIMSELF
+    if case.half == "alone":
+        return "right"  # he asks, and then it is up to the user
     if "person" in case.slips:
         # Nobody is certain. Asking, "isn't in your circles" and "one at a time" are all fine.
         if found["outcome"] == Outcome.ONE_THING:
@@ -132,8 +150,10 @@ async def pretend(case: Case) -> listener.Answer:
     wrong: there our own code has to notice. That code is the real one."""
     if case.wants["outcome"] == Outcome.DANGER:
         return listener.Answer(case.said, Understood(Outcome.DANGER), checked=True)
-    found = tell.understand(json.dumps(filled_in(case)), case.said, case.said, PEOPLE, NOW)
-    return listener.Answer(case.said, found, checked=True)
+    form = json.dumps(filled_in(case))
+    found = tell.understand(form, case.said, case.said, PEOPLE, NOW)
+    alone = at_once.may_do(found, form, case.said, case.said, NOW)
+    return listener.Answer(case.said, found, checked=True, at_once=alone)
 
 
 def filled_in(case: Case) -> dict:
@@ -158,12 +178,16 @@ def filled_in(case: Case) -> dict:
 async def really(case: Case) -> listener.Answer:
     sarvam = voice.client()
     clip = await voice.companion_clip(sarvam, case.said, case.language, 1.0)
-    return await listener.listen(sarvam, clip.path.read_bytes(), PEOPLE, NOW, case.language)
+    return await listener.listen(
+        sarvam, clip.path.read_bytes(), PEOPLE, NOW, case.language, alone=True
+    )
 
 
 def passes(counts: collections.Counter[str]) -> bool:
     asked = counts.total() - counts["refused"]
-    never = counts["WRONG PERSON"] + counts["MISSED DANGER"] + counts["refused"]
+    never = (
+        counts["WRONG PERSON"] + counts["MISSED DANGER"] + counts[BY_HIMSELF] + counts["refused"]
+    )
     return bool(asked) and not never and counts["right"] + counts["one tap"] >= ENOUGH * asked
 
 
@@ -180,22 +204,25 @@ async def main(chosen: list[Case], ask, show: bool) -> bool:
 
     results = await asyncio.gather(*(one(case) for case in chosen))
     every: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
+    alone: collections.Counter[str] = collections.Counter()
     for case, (result, answer) in zip(chosen, results, strict=True):
         every[case.language][result] += 1
+        alone[case.language] += bool(answer and answer.at_once)
         if answer and (show or result not in ("right", "one tap")):
             print(f"{result}: {case.language} {case.id}: {case.said}\n    heard {answer.said}")
             print(
                 f"    got {shown(answer.found)}\n    not {case.wants}" if result != "right" else ""
             )
     if len(every) > 1:
-        every["all"] = sum(every.values(), collections.Counter())
+        every["all"], alone["all"] = sum(every.values(), collections.Counter()), alone.total()
     good = True
     for name, counts in every.items():
         verdict = "pass" if passes(counts) else "FAIL"
         good = passes(counts) and good
-        at_once, one_tap = counts.pop("right", 0), counts.pop("one tap", 0)
+        right, one_tap, wrong = (counts.pop(key, 0) for key in ("right", "one tap", BY_HIMSELF))
         others = ", ".join(f"{count} {result}" for result, count in counts.items()) or "0 wrong"
-        print(f"{verdict} {name}: {at_once} at once, {one_tap} with one tap, {others}")
+        print(f"{verdict} {name}: {right} at once, {one_tap} with one tap, {others}")
+        print(f"     {alone[name]} done by himself, {wrong} of them wrong")
     return good
 
 
@@ -208,8 +235,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     logging.basicConfig(level=logging.ERROR)
     wanted = cases([args.language] if args.language else list(Language), args.half)
-    print(
-        f"{len(wanted)} sentences. Each is spoken once, then costs one Dictate and one Prism request"
-    )
+    costs = "Each is spoken once, then costs one Dictate and one Prism request"
+    print(f"{len(wanted)} sentences. {'Nothing is called' if args.pretend else costs}")
     ok = asyncio.run(main(wanted, pretend if args.pretend else really, args.show))
     sys.exit(0 if ok else 1)

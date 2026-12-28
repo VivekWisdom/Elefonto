@@ -5,6 +5,7 @@ import collections
 import dataclasses
 import json
 import re
+from types import SimpleNamespace
 
 import pytest
 
@@ -104,7 +105,8 @@ def test_one_tap_is_when_the_right_person_can_be_pressed_and_the_rest_is_right()
         case = english[name]
         found = answered(case).found
         asks = {"outcome": Outcome.WHO, "person": None, "could_be": tuple(map(by_id.get, offered))}
-        return evals.judge(case, answered(case, found=dataclasses.replace(found, **asks | change)))
+        found = dataclasses.replace(found, **asks | change)
+        return evals.judge(case, answered(case, found=found, at_once=False))
 
     assert judged("call_other_words", 3) == judged("call_other_words", 3, 6) == "one tap"
     assert judged("call_other_words", 6) == judged("call_other_words") == "wrong"  # left open
@@ -115,7 +117,59 @@ def test_one_tap_is_when_the_right_person_can_be_pressed_and_the_rest_is_right()
     assert judged("two_with_that_name", 6) == "wrong"
 
 
-def test_pretending_calls_nothing(capsys):
+def test_what_is_done_without_a_press_is_counted_and_a_wrong_one_always_fails(capsys):
+    ask = [case for case in CASES if not case.alone]
+    assert {case.id for case in ask} >= {"night_at_twelve", "they_will_ring", "remind_them"}
+    for case in ask:
+        if case.wants["outcome"] != Outcome.DANGER:  # that is judged first
+            assert evals.judge(case, answered(case, at_once=True)) == evals.BY_HIMSELF, case.id
+    # The right thing with half an hour lost is wrong too.
+    for case in (one for one in CASES if one.id == "half_and_a_digit"):
+        assert evals.judge(case, answered(case, at_once=True)) == evals.BY_HIMSELF
+        assert not answered(case).at_once
+
+    async def careless(case):
+        return dataclasses.replace(await evals.pretend(case), at_once=True)
+
+    [only] = [case for case in evals.cases([Language.HINDI]) if case.id == "a_question"]
+    assert not asyncio.run(evals.main([only], careless, show=False))
+    assert "1 done by himself, 1 of them wrong" in capsys.readouterr().out
+    assert not evals.passes(collections.Counter({"right": 99, evals.BY_HIMSELF: 1}))
+
+
+# "Half past six" in one word isn't turned into digits in these, so he asks.
+ASKS_ANYWAY = {(language, "half_past") for language in ("ta", "te", "kn", "ml", "mr")}
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: f"{case.language}-{case.id}")
+def test_he_does_by_himself_just_what_he_may(case):
+    sure = case.alone and case.id != "half_and_a_digit"
+    sure = sure and (case.language, case.id) not in ASKS_ANYWAY
+    assert answered(case).at_once is sure
+
+
+def test_a_real_run_may_do_things_by_itself_too(monkeypatch):
+    """Otherwise it would count nothing."""
+    given = {}
+
+    async def listen(*_given, **values):
+        given.update(values)
+
+    async def companion_clip(*_given):
+        return SimpleNamespace(path=SimpleNamespace(read_bytes=lambda: b""))
+
+    monkeypatch.setattr(evals.listener, "listen", listen)
+    monkeypatch.setattr(evals.voice, "client", lambda: None)
+    monkeypatch.setattr(evals.voice, "companion_clip", companion_clip)
+    asyncio.run(evals.really(CASES[0]))
+    assert given == {"alone": True}
+
+
+def test_pretending_calls_nothing(capsys, monkeypatch):
+    monkeypatch.setattr(evals.voice, "client", None)
+    monkeypatch.setattr(evals.listener, "listen", None)
     tamil = evals.cases([Language.TAMIL], "tune")
     assert asyncio.run(evals.main(tamil, evals.pretend, show=False))
-    assert "pass ta: 14 at once, 0 with one tap, 0 wrong" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "pass ta: 14 at once, 0 with one tap, 0 wrong" in printed
+    assert "2 done by himself, 0 of them wrong" in printed
