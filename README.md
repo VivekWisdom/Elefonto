@@ -81,7 +81,7 @@ Each of these has automated tests.
 - A reminder never calls anyone. Someone who said "stop calling me" drops out of the calendar.
 - Calling outside the times that suit them needs the user to confirm first.
 - "Stop calling me" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, or when our checks were down and we aren't sure, it pauses our calls until the user has asked them.
-- Every reply is read for a stop request and an emergency. If Prism doesn't answer, Sarvam 105B reads it, then word lists in 11 languages, and Prism is asked again.
+- Every reply is read for a stop request and an emergency. If Prism doesn't answer, Sarvam 105B and word lists in 11 languages look at it instead, and Prism is asked again.
 - Private things are dropped before anything is saved. Mood reasons and suggested questions are built only from what is left.
 - Under 18, the AI companion never chats and no mood is noted. The app only connects the two people.
 - A message in your own voice (switched off for now) never guesses if a man or a woman is speaking. If the language needs it, the app asks.

@@ -1,7 +1,9 @@
 """Did they ask us to stop, or is someone in danger? For a turn that Prism didn't read.
 
-Sarvam 105B is asked first: it has a rate limit of its own. If it is silent too, the word lists in
-`core/last_net.py` decide. Nothing here runs while Prism answers.
+Sarvam 105B is asked, as it has a rate limit of its own, and the word lists in `core/last_net.py` look
+too. One of them is enough: 105B missed a fifth of the stops said in Hindi on calls in other languages,
+where they are written in the letters of the call, and the lists knew them all. Nothing here runs while
+Prism answers.
 """
 
 import asyncio
@@ -43,7 +45,7 @@ class Found(NamedTuple):
 
     stop: bool
     emergency: bool
-    read: bool = True  # False when no model answered, and these are only words
+    read: bool = True  # False when no model answered
 
 
 async def second_reader(
@@ -86,9 +88,10 @@ async def second_reader(
 async def without_prism(
     sarvam: AsyncSarvamAI, said: str, asked: str, language: Language, seconds: float = SECONDS
 ) -> Found:
+    words = last_net.may_be_a_stop(said), last_net.may_be_an_emergency(said)
     if (found := await second_reader(sarvam, said, asked, language, seconds)) is not None:
-        return Found(*found)
-    return Found(last_net.may_be_a_stop(said), last_net.may_be_an_emergency(said), read=False)
+        return Found(found[0] or words[0], found[1] or words[1])
+    return Found(*words, read=False)
 
 
 def leaves_doubt(found: Found, said: str) -> bool:

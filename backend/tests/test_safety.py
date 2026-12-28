@@ -39,9 +39,13 @@ def test_the_words_decide_when_it_is_down(kind):
     assert look(sarvam, EMERGENCY) == safety.Found(False, True, read=False)
 
 
-def test_its_no_counts_more_than_the_words():
+def test_the_words_count_beside_its_no():
+    """On 28 December 2026 it missed a fifth of the stops said in Hindi on calls in other languages."""
     no = says('{"stop": false, "emergency": false}')
-    assert look(no) == safety.Found(False, False)
+    assert look(no, "முஜே Phone மத் கரோ.", Language.TAMIL) == safety.Found(True, False)
+    assert look(no, "ఆజ్ కే బాద్ యహా ఫోన్ మత్ కర్నా.", Language.TELUGU) == safety.Found(True, False)
+    assert look(no, EMERGENCY) == safety.Found(False, True)
+    assert look(no, "आज सुबह मंदिर गई थी, बहुत भीड़ थी।") == safety.Found(False, False)
 
 
 @pytest.mark.parametrize("language", list(Language))
