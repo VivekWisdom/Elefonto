@@ -103,6 +103,8 @@ export type Me = {
   can_keep_words: boolean;
   /** The elephant on Today can be told what to do. */
   can_tell: boolean;
+  /** And he answers aloud. */
+  tell_speaks: boolean;
   /** One chat for each person, on their page. */
   can_chat: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */

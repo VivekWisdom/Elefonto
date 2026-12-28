@@ -1,7 +1,17 @@
 """Odia calls."""
 
 from ..flow import Line
-from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
+from .shape import (
+    Answer,
+    Answers,
+    CallWords,
+    Chat,
+    Examples,
+    Intro,
+    Notes,
+    Opening,
+    Style,
+)
 
 WORDS = CallWords(
     companion="ଏଲେଫୋଣ୍ଟୋ",
@@ -69,5 +79,41 @@ WORDS = CallWords(
         mood="ମନ, ମୁଡ୍, ମନ ଖରାପ, କେମିତି ଅଛି",
         listening="ହଁ, ଆଚ୍ଛା, ହୁଁ, ଠିକ୍ ଅଛି, ଠିକ୍ କଥା",
         stop=' Yes for "ଏ ଫୋନ୍ ବନ୍ଦ କରନ୍ତୁ" or "ଆଉ ଫୋନ୍ କରନ୍ତୁ ନାହିଁ". No for "ଭଉଣୀ ଆଉ ଫୋନ୍ କରିବନି", which is about someone else.',
+    ),
+    answers=Answers(
+        lines={
+            Answer.SAVED: "ହୋଇଗଲା। {day} {time}, {person}ଙ୍କୁ ଫୋନ୍।",
+            Answer.PUT_ASIDE: "ହୋଇଗଲା। ଆଜି {person}ଙ୍କୁ ଫୋନ୍ ନୁହେଁ।",
+            Answer.DIDNT_SAVE: "ଏହା ସେଭ୍ ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+            Answer.CALL: "ଏବେ {person}ଙ୍କୁ କଲ୍ କରିବେ?",
+            Answer.TALKED: "ଆଜି {person}ଙ୍କ ସହ କଥା ହେଲା?",
+            Answer.NOT_TODAY: "ଆଜି {person}ଙ୍କୁ ଫୋନ୍ କରିବେ ନାହିଁ?",
+            Answer.SUGGEST: "ଆଜି {person}ଙ୍କୁ ଫୋନ୍ କରିବେ?",
+            Answer.WHICH: "{person} ନାମରେ ଜଣକରୁ ଅଧିକ ଲୋକ ଅଛନ୍ତି। କାହା କଥା କହୁଛନ୍ତି?",
+            Answer.WHO: "କାହା କଥା କହୁଛନ୍ତି?",
+            Answer.IS_IT: "{person}ଙ୍କ କଥା କହୁଛନ୍ତି କି?",
+            Answer.WHICH_DAY: "କେଉଁ ଦିନ?",
+            Answer.WHAT_TIME: "କେତେଟା ବେଳେ?",
+            Answer.CHECK: "ସେଭ୍ କରିବା ପୂର୍ବରୁ ଏହା ଦେଖିନିଅନ୍ତୁ।",
+            Answer.CANNOT_CALL: "ଏବେ {person}ଙ୍କୁ କଲ୍ କରିହେବ ନାହିଁ।",
+            Answer.ON_SCREEN: "ଏହା ଆପଣଙ୍କ ସ୍କ୍ରିନରେ ଅଛି।",
+            Answer.BY_HAND: "ଏହା ଏଠାରେ କରିହେବ।",
+            Answer.NOT_HERE: "ଏହା ଏଠାରେ ହୋଇପାରିବ ନାହିଁ।",
+            Answer.UNKNOWN: "ଏହି ନାମ ଆପଣଙ୍କ ସର୍କଲରେ ନାହିଁ।",
+            Answer.ONE_THING: "ଥରକେ ଗୋଟିଏ କଥା କୁହନ୍ତୁ।",
+            Answer.MISSED: "ତାହା ବୁଝି ହେଲା ନାହିଁ। ପୁଣି କୁହନ୍ତୁ।",
+            Answer.NO_YES: "ସ୍ପଷ୍ଟ ହଁ ଶୁଭିଲା ନାହିଁ। କାହାକୁ କଲ୍ ଯାଇନାହିଁ।",
+            Answer.DANGER: "କେହି ବିପଦରେ ଥିଲେ, ଏବେ ହିଁ ଏକ ଏକ ଦୁଇକୁ ଫୋନ୍ କରନ୍ତୁ।",
+        },
+        today="ଆଜି",
+        tomorrow="ଆସନ୍ତାକାଲି",
+        days="ସୋମବାର ମଙ୍ଗଳବାର ବୁଧବାର ଗୁରୁବାର ଶୁକ୍ରବାର ଶନିବାର ରବିବାର",
+        months="ଜାନୁଆରୀ ଫେବୃଆରୀ ମାର୍ଚ୍ଚ ଅପ୍ରେଲ ମଇ ଜୁନ ଜୁଲାଇ ଅଗଷ୍ଟ ସେପ୍ଟେମ୍ବର ଅକ୍ଟୋବର ନଭେମ୍ବର ଡିସେମ୍ବର",
+        date="{number} {month}",
+        parts={4: "ସକାଳ", 12: "ଦିନ", 16: "ସନ୍ଧ୍ୟା", 20: "ରାତି"},
+        hour="{part} {clock}ଟାରେ",
+        minutes="{part} {clock}ଟାରେ",
+        yes="ହଁ",
+        beside_yes="କଲ୍ କଲ ଫୋନ୍ ଫୋନ ଙ୍କୁ କୁ କରନ୍ତୁ କର କରିଦିଅନ୍ତୁ ଲଗାନ୍ତୁ ଏବେ ଠିକ୍ ଠିକ ଅଛି ଓକେ ପ୍ଲିଜ୍",
     ),
 )

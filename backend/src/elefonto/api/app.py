@@ -87,6 +87,7 @@ from . import access as phone_access
 from . import (
     accounts,
     admin,
+    answers,
     asks,
     circles,
     direct,
@@ -137,6 +138,8 @@ def only_if_told(_user: who.MyUser) -> None:
 
 
 app.include_router(telling.router, dependencies=[Depends(only_if_told)])
+# Not this one: it only goes on with what began on the card, and one of its answers may be a danger.
+app.include_router(answers.router)
 
 # What is there of these stays, so the screens go on showing it.
 CAN_PAUSE = (Feature.OWN_VOICE, Feature.CHAT, Feature.WORDS)
@@ -479,6 +482,7 @@ class Me(BaseModel):
     can_send_messages: bool  # in their own cloned voice
     can_keep_words: bool  # whether the words of chats can be written down for them
     can_tell: bool  # tell the elephant on Today what to do
+    tell_speaks: bool  # and he answers aloud
     can_chat: bool  # one chat for each person, on their page
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
@@ -1054,10 +1058,27 @@ async def we_talked(person: MyPerson) -> None:
     await store.they_talked(person.id)
 
 
-@app.post("/api/people/{person_id}/not-today", status_code=204)
-async def not_today(person: MyPerson) -> None:
-    until = today.end_of_day(person, datetime.now(UTC))
+class PutAside(BaseModel):
+    already: bool  # they were, before this. Then there is nothing to undo
+
+
+@app.post("/api/people/{person_id}/not-today")
+async def not_today(person: MyPerson) -> PutAside:
+    now = datetime.now(UTC)
+    already = today.is_put_aside(person, now)
+    until = today.end_of_day(person, now)
     await store.change_person(person.id, snoozed_until=until.isoformat())
+    return PutAside(already=already)
+
+
+@app.delete(
+    "/api/people/{person_id}/not-today",
+    status_code=204,
+    dependencies=[Depends(answers.only_if_on)],
+)
+async def today_after_all(person: MyPerson) -> None:
+    """Undo, for what the elephant put aside without a press."""
+    await store.change_person(person.id, snoozed_until=None)
 
 
 @app.get("/api/today")
@@ -1762,6 +1783,7 @@ async def me(user: MyUser, key: Key) -> Me:
         can_send_messages=messages.is_on(),
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         can_tell=telling.is_on() and switches.allows(Feature.TELL),
+        tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
         paused=[each for each in CAN_PAUSE if not switches.allows(each)],
         notify_key=notify.public_key(),

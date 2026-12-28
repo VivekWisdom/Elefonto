@@ -33,6 +33,7 @@ def nothing_real(monkeypatch):
         "OWN_VOICE_MESSAGES",
         "PLAN_AGENT_ID",
         "TELL",
+        "TELL_SPEAKS",
         "KEEP_WORDS",
         "CHAT",
         "WORDS_KEY",

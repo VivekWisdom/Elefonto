@@ -77,10 +77,8 @@ test("the chat: no new text can be written, and it can still be read", async () 
   const entries = [{ kind: "message", at: old.created_at, text: old.wrote, opened: true, ...old }];
   answers[`/api/people/${AGREED}/chat`] = { entries, more: false };
   for (const paused of [[], ["chat"]]) {
-    Object.assign(globalThis, { testMe: { ...madeUpMe(en), paused } });
-    const shown = await screen(ChatBelow, { on: true, person, version: "", onRemoved: () => null }, en);
+    const shown = await screen(ChatBelow, { on: true, person, version: "", onRemoved: () => null }, en, { ...madeUpMe(en), paused });
     assert.equal(shown.all("textarea").length, paused.length ? 0 : 1);
     assert.ok(shown.text().includes(old.wrote));
   }
-  Object.assign(globalThis, { testMe: null });
 });
