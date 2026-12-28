@@ -49,6 +49,7 @@ export function SettingsScreen() {
 
       <Column className="wide:col-start-1 wide:row-span-2 wide:row-start-2">
         <Page href="/voice" name={words.voice.title} />
+        {me.sees_guard && <Page href="/guard" name={words.guard.title} />}
         {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
 
         <div className={`contents wide:flex wide:flex-col wide:gap-8 ${sheet}`}>

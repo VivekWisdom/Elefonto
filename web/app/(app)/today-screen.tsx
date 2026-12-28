@@ -15,6 +15,7 @@ import { OtherCalls } from "@/components/other-calls";
 import { ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
 import { useMe, useWords } from "@/components/screens";
+import { StrangersToday } from "@/components/stranger-calls";
 import { TourOffer } from "@/components/tour-offer";
 import { WordsKept } from "@/components/words-kept";
 import { api, useLoad } from "@/lib/api";
@@ -158,6 +159,7 @@ export function TodayScreen() {
                 {hello}
                 <OnTheLineNow people={onTheLine.help} />
                 {urgent}
+                <StrangersToday />
                 <OnTheLineNow people={onTheLine.on} />
               </Column>
               <Column className={LAST}>{data.setup === "done" && <TourOffer />}</Column>
@@ -324,6 +326,7 @@ export function TodayScreen() {
               {!urgent && hello}
               <OnTheLineNow people={onTheLine.help} />
               {help}
+              <StrangersToday />
               {!urgent && <OnTheLineNow people={onTheLine.on} />}
             </Column>
             <Column className={LAST}>

@@ -136,6 +136,7 @@ export const t = {
     week_plan: "Week plans",
     phone_line: "The phone line",
     ring_out: "Ringing ordinary phones",
+    guard: "The guard that answers strangers",
     other: "Something else",
   },
 
@@ -222,6 +223,8 @@ export const t = {
     speak: "the elephant’s spoken answers",
     card: "pressing or closing the elephant’s card",
     ask: "questions from recaps",
+    guard: "calls that the guard answers",
+    guard_turn: "sentences typed to the guard",
   },
   first50: "Not more than 50 are shown. Search for the others by email.",
   two: "Two accounts have this email, so nobody can tell which one is meant. Taking it back works, and counts for both.",
