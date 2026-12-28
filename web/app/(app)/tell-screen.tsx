@@ -422,7 +422,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) 
         />
       ) : (
         <>
-          <Ask key={card ? turn : 0} card={card} stays={stays} />
+          <Ask key={`ask-${card ? turn : 0}`} card={card} stays={stays} />
           {listen || record}
         </>
       )}
@@ -651,8 +651,8 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
     case "last_time":
       return (
         person && (
-          <LastTime person={person} speaks={speaks && card.checked}>
-            {again}
+          <LastTime person={person} speaks={speaks && card.checked} listen={listen}>
+            {!listen && again}
           </LastTime>
         )
       );
@@ -1036,17 +1036,19 @@ function Remind({ card, onCancel, onSaved, children }: RemindProps) {
   );
 }
 
-type LastTimeProps = { person: Someone; speaks: boolean; children: React.ReactNode };
+type LastTimeProps = { person: Someone; speaks: boolean; listen: React.ReactNode; children: React.ReactNode };
 type Past = { recaps: (Recap & { created_at: string; is_sample: boolean })[] };
 
 /** Their last recap, as their own page shows it. Never read aloud: others may be near. */
-function LastTime({ person, speaks, children }: LastTimeProps) {
+function LastTime({ person, speaks, listen, children }: LastTimeProps) {
   const words = useWords();
   const { data, failed, reload } = useLoad<Past>(`/api/people/${person.id}`);
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   const last = data.recaps[0];
   return (
     <>
+      {/* Above the recap, which may be long, so they can see that the microphone is on. */}
+      {listen}
       <div className="flex flex-1 flex-col gap-4">
         <Heading>{person.name}</Heading>
         {!last && <p className="text-xl">{words.tell.noRecap}</p>}

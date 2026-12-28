@@ -125,6 +125,10 @@ body:has(> [data-urgent]) :is(.hello, .tour-offer),
 }
 /* On a phone he covers as little of the page as he can. What says that someone may need help stays large. */
 @media (width < 64rem) {
+  /* All of the button for 112 has to be seen, and all of a sentence that may be sent. */
+  .elephant-panel:has([href="tel:112"], #may-send) {
+    max-height: calc(100dvh - 5rem);
+  }
   .elephant-panel .told {
     gap: 0.5rem;
     & h1:not([data-urgent] *) {
@@ -134,7 +138,7 @@ body:has(> [data-urgent]) :is(.hello, .tour-offer),
     & div {
       gap: 0.5rem;
     }
-    & p:not([data-urgent] *) {
+    & p:not([data-urgent] *, .tabular-nums) {
       font-size: 1.125rem;
     }
     & :is(a, button).rounded-full:not([href="tel:112"]) {

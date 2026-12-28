@@ -23,8 +23,14 @@ export function Column({ className = "", children }: Props) {
   );
 }
 
-/** A white sheet under things that belong together, on a wide screen only. */
-export const sheet = "wide:rounded-3xl wide:bg-white wide:p-6 wide:shadow-sm wide:shadow-foreground/10";
+/** A white sheet under things that belong together, on a wide screen only. A button to save stays
+ * short there, or the elephant's would cover its end. */
+export const sheet =
+  "wide:rounded-3xl wide:bg-white wide:p-6 wide:shadow-sm wide:shadow-foreground/10 wide:[&_[data-foot]]:bg-white wide:[&_button[type=submit]]:max-w-80";
+/** The page's heading, above both columns. */
+export const above = "wide:col-span-full";
+/** A form over the whole width, with its short fields in pairs. What has `above` takes a whole line. */
+export const wideForm = `wide:mx-[calc(50%-var(--wide)/2)] wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-8 ${sheet}`;
 /** The same for a box that has a border on a phone. */
 export const boxed = `${sheet} wide:border-transparent`;
 /** The same around lines that open. The line above the first one is cut off. */

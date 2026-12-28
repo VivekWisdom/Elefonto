@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { above, wideForm } from "@/components/columns";
 import { useWords } from "@/components/screens";
 import { api, limitReached } from "@/lib/api";
 import type { Draft, Repeat } from "@/lib/calendar";
@@ -57,10 +58,10 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
 
   const missing = draft.said !== undefined || tried;
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-6">
-      <h1 className={title}>{t.remind}</h1>
+    <form onSubmit={save} noValidate className={`flex flex-col gap-6 ${wideForm}`}>
+      <h1 className={`${title} ${above}`}>{t.remind}</h1>
       {draft.said !== undefined && (
-        <div className="flex flex-col gap-2">
+        <div className={`flex flex-col gap-2 ${above}`}>
           <p className="border-l-4 border-accent pl-4 text-xl">{t.said(draft.said)}</p>
           <p className={hint}>{t.check}</p>
         </div>
@@ -120,7 +121,7 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
           ))}
         </div>
       </fieldset>
-      <label className="flex flex-col gap-2">
+      <label className={`flex flex-col gap-2 ${above}`}>
         <span className={label}>{t.note}</span>
         <textarea
           className={`${field} py-3`}
@@ -131,11 +132,11 @@ export function ReminderForm({ draft, people, onDone, onCancel }: Props) {
         />
       </label>
       {error && (
-        <p role="alert" className="text-xl text-danger">
+        <p role="alert" className={`text-xl text-danger ${above}`}>
           {error}
         </p>
       )}
-      <div className="flex flex-col gap-3">
+      <div className={`flex flex-col gap-3 ${above}`}>
         <button type="submit" disabled={busy} className={primary}>
           {words.save}
         </button>

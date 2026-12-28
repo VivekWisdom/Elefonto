@@ -45,10 +45,7 @@ function Inside({ of, them }: { of: Of; them: string }) {
       );
     case "tell":
       return (
-        <p className={`${other} flex items-center gap-3 self-start py-1! pl-1.5!`}>
-          <LogoMark state="calm" moves={false} className="size-10 shrink-0 rounded-full" />
-          {t.tell.open}
-        </p>
+        <LogoMark state="calm" moves={false} className="size-16 self-center rounded-full" />
       );
     case "busy":
       return (

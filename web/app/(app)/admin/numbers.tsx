@@ -64,7 +64,7 @@ export function Numbers({ of }: { of: object }) {
           {share >= 100 && <p className="text-lg">{t.limitReached}</p>}
         </div>
       )}
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 wide:grid-cols-5">
         {all.map(([name, value]) => (
           <Figure key={name} name={name} value={value} />
         ))}

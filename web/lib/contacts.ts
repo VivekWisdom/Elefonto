@@ -41,7 +41,11 @@ export function hasName({ name }: { name: string }, wanted: string) {
   return plain(name).includes(plain(wanted.trim()));
 }
 
-export type Row = Picked & { ticked: boolean };
+/** `called`: the name the user gave them here. The contacts may say "Ravi Office 2". */
+export type Row = Picked & { ticked: boolean; called?: string };
+
+/** What is saved: never the name from the contacts before the user has seen it as a question. */
+export const calledOf = ({ name, called }: Row) => nameOf(called ?? name);
 
 /** What our server learns about someone picked here: no number, and nothing that nobody asked. */
 export type OnlyInvited = { name: string; language: string; timezone: string; adult: true };
@@ -58,7 +62,7 @@ export async function addTicked<Added>(
   done: (row: Row, added: Added) => void,
 ) {
   for (const row of rows) {
-    if (row.ticked) done(row, await send({ name: row.name, ...shared, adult: true }));
+    if (row.ticked) done(row, await send({ name: calledOf(row), ...shared, adult: true }));
   }
 }
 

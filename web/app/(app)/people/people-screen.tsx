@@ -56,15 +56,12 @@ export function PeopleScreen() {
           </li>
         ))}
       </ul>
-      {/* At the top on a wide screen, beside the title. */}
-      <div className="contents wide:col-start-2 wide:row-start-1 wide:block wide:pb-6">
+      <Column className="wide:col-start-2 wide:row-start-2">
         <Foot aboveTabs>
           <Link href="/people/new" className={primary}>
             {t.addSomeone}
           </Link>
         </Foot>
-      </div>
-      <Column className="wide:col-start-2 wide:row-start-2">
         <Groups />
       </Column>
     </Columns>

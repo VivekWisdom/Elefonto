@@ -316,3 +316,16 @@ test("the line that the microphone is on is there in both sizes", () => {
   assert.match(code, /wide:hidden">\{t\.hears\}/);
   assert.match(code, /hidden wide:inline">\{t\.hearing\}/);
 });
+
+test("the line that the microphone is on stands above a recap, which may be long", () => {
+  const code = readFileSync(new URL("../app/(app)/tell-screen.tsx", import.meta.url), "utf8");
+  const recap = code.slice(code.indexOf("function LastTime("));
+  assert.ok(recap.indexOf("{listen}") > 0 && recap.indexOf("{listen}") < recap.indexOf("<RecapBody"));
+  // Two neighbours with one key: React would leave the old one on the page.
+  assert.match(code, /<Ask key=\{`ask-/);
+});
+
+test("112 and a sentence that may be sent get more room on a phone", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.elephant-panel:has\(\[href="tel:112"\], #may-send\) \{\s*max-height: calc\(100dvh - 5rem\)/);
+});

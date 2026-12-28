@@ -11,6 +11,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
+import { useWide } from "@/components/wide";
 import { api, useLoad } from "@/lib/api";
 import { DID } from "@/lib/at-once";
 import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
@@ -35,6 +36,7 @@ type Props = {
 export function CalendarScreen({ openOn, added }: Props) {
   const words = useWords();
   const t = words.calendar;
+  const wide = useWide();
   const zone = encodeURIComponent(ownZone());
   const { data, failed, reload } = useLoad<Calendar>(`/api/calendar?timezone=${zone}`);
   const { data: people, failed: noPeople, reload: again } = useLoad<Person[]>("/api/people");
@@ -108,53 +110,67 @@ export function CalendarScreen({ openOn, added }: Props) {
     };
   }
 
-  const [entries, before, calls] = [planned(day), talks(day), theirs(day)];
-  const later = ahead.filter((entry) => !entry.reminder && !entries.includes(entry));
+  const shown = wide ? [day, today] : [day];
+  const later = ahead.filter((entry) => !entry.reminder && !shown.some((date) => isOn(entry, date)));
+
+  /** Everything on one day, under its name. */
+  function onDay(date: string) {
+    const [entries, before, calls] = [planned(date), talks(date), theirs(date)];
+    return (
+      <section className="flex flex-col gap-3">
+        <header className="flex items-center justify-between gap-4">
+          <h2 className={heading}>{dayHeading(date, words)}</h2>
+          {date !== today && (
+            <button type="button" onClick={() => setDay(today)} className={quiet}>
+              {words.nav.today}
+            </button>
+          )}
+        </header>
+        {!entries.length && !before.length && !calls.length && <p className="text-xl">{t.empty}</p>}
+        <ul className="flex flex-col gap-3">
+          {entries.map((entry) => (
+            <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
+              <PlannedCard
+                entry={entry}
+                isToday={date === today}
+                onChange={setDraft}
+                onDone={refresh}
+              />
+            </li>
+          ))}
+          {calls.map((call) => (
+            <li key={`theirs-${call.circle_id}-${call.person_id}-${call.their_day}`}>
+              <TheirCard call={call} onGone={refresh} />
+            </li>
+          ))}
+          {before.map((talk) => (
+            <li key={`talked-${talk.person_id}`}>
+              <TalkedCard talk={talk} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
   return (
     <Columns>
-      <Column className={sheet}>
+      <Column>
         {added.yours + added.others > 0 && (
           <p role="status" className="text-xl">
             {words.family.added(added.yours, added.others)}
           </p>
         )}
-        <Days day={day} today={today} marks={marks} onDay={setDay} />
+        {/* On a wide screen today always stands on top, and another day opens beside the month: it
+            would move the month under the pointer otherwise. */}
+        {wide && onDay(today)}
+        <Column className={sheet}>
+          <Days day={day} today={today} marks={marks} onDay={setDay} />
+        </Column>
       </Column>
 
       <Column>
-        <section className="flex flex-col gap-3">
-          <header className="flex items-center justify-between gap-4">
-            <h2 className={heading}>{dayHeading(day, words)}</h2>
-            {day !== today && (
-              <button type="button" onClick={() => setDay(today)} className={quiet}>
-                {words.nav.today}
-              </button>
-            )}
-          </header>
-          {!entries.length && !before.length && !calls.length && <p className="text-xl">{t.empty}</p>}
-          <ul className="flex flex-col gap-3">
-            {entries.map((entry) => (
-              <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
-                <PlannedCard
-                  entry={entry}
-                  isToday={day === today}
-                  onChange={setDraft}
-                  onDone={refresh}
-                />
-              </li>
-            ))}
-            {calls.map((call) => (
-              <li key={`theirs-${call.circle_id}-${call.person_id}-${call.their_day}`}>
-                <TheirCard call={call} onGone={refresh} />
-              </li>
-            ))}
-            {before.map((talk) => (
-              <li key={`talked-${talk.person_id}`}>
-                <TalkedCard talk={talk} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        {(!wide || day !== today) && onDay(day)}
 
         {/* One button, by voice or by hand. */}
         <Foot aboveTabs>
@@ -192,8 +208,11 @@ export function CalendarScreen({ openOn, added }: Props) {
         </Foot>
 
         <div className={folds}>
+          <Fold open title={words.letter.title}>
+            <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
+          </Fold>
           {later.length > 0 && (
-            <Fold title={t.suggestions}>
+            <Fold open title={t.suggestions}>
               <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
             </Fold>
           )}
@@ -208,10 +227,7 @@ export function CalendarScreen({ openOn, added }: Props) {
               <Chevron />
             </span>
           </Link>
-          <Fold title={words.letter.title}>
-            <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
-          </Fold>
-          <Fold title={words.month.title}>
+          <Fold open title={words.month.title}>
             <ThisMonth key={letters} />
           </Fold>
         </div>

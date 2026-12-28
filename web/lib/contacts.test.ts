@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   addTicked,
+  calledOf,
   canPickContacts,
   givesList,
   hasName,
@@ -122,4 +124,26 @@ test("the link opens a chat with the words filled in", () => {
 
 test("only an app that knows the list is asked for it, and nobody in it is ticked by itself", () => {
   assert.deepEqual([null, "0.3.9", "0.4.0", "0.4.1", "0.10.0", "1.0"].map(givesList), [false, false, false, true, true, true]);
+});
+
+test("the name that is saved is the one the user gave, not the one in the contacts", async () => {
+  const rows: Row[] = [
+    { name: "Ravi Office 2", phone: "00000 00004", ticked: true, called: " Ravi. " },
+    { ...DIDI, ticked: true },
+  ];
+  const sent: { name: string }[] = [];
+  await addTicked(rows, SHARED, async (json) => sent.push(json), () => {});
+  assert.deepEqual(sent.map(({ name }) => name), ["Ravi", "Didi"]);
+  assert.ok(!JSON.stringify(sent).includes("Office"));
+  assert.equal(calledOf({ ...rows[0], called: " .. " }), ""); // then nobody can be added
+});
+
+test("they are asked for the names after ticking, before anything is saved", () => {
+  const code = readFileSync(new URL("../components/from-contacts.tsx", import.meta.url), "utf8");
+  const [naming, ticking] = [code.indexOf("if (naming) {"), code.indexOf("setNaming(true)")];
+  assert.ok(naming > 0 && ticking > naming);
+  // Only the step with the names saves.
+  assert.equal(code.split("onSubmit={add}").length, 2);
+  assert.ok(code.indexOf("onSubmit={add}") > naming && code.indexOf("onSubmit={add}") < ticking);
+  assert.match(code, /disabled=\{busy \|\| !adults \|\| !chosen\.every\(calledOf\)\}/);
 });

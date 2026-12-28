@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
+import { useWide } from "@/components/wide";
 import { api, ApiError, useLoad } from "@/lib/api";
 import { chip, field, hint, label, secondary } from "@/lib/ui";
 import { AskFirst, Said } from "./ask-first";
@@ -35,6 +36,7 @@ const MOST = 50; // `SHOWN` in the API
 
 /** Who has an account, a page at a time. */
 export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange: () => void }) {
+  const wide = useWide();
   const [sort, setSort] = useState<Sort>("newest");
   const [page, setPage] = useState(0);
   const { data: every, failed: notLoaded, reload } = useLoad<Found>(`${PATH}?sort=${sort}&page=${page}`);
@@ -82,7 +84,7 @@ export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange
   const pages = Math.ceil((shown?.total ?? 0) / MOST);
   const turn = (to: number) => (found ? void run(() => look(found.email, to)) : setPage(to));
   return (
-    <Fold title={t.accounts}>
+    <Fold title={t.accounts} open={wide}>
       {canSearch && (
         <form onSubmit={search} className="flex flex-col gap-3">
           <label className="flex flex-col gap-2">

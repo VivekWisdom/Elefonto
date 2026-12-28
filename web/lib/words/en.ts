@@ -386,10 +386,9 @@ export const en = {
     removeWarning: "This deletes the voice here and at Sarvam. It can’t be undone.",
     removeFailed: "That voice couldn’t be deleted. Try again in a moment.",
     forgetMe: "Delete everything about me",
-    forgetMeWarning:
-      "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
-    forgetMeLine: "People who ring the AI’s number will then no longer reach you.",
-    forgetMeSure: "Are you sure? Nothing can be brought back.",
+    forgetMeWarning: "Your voices, people, calls and memories. Gone for good.",
+    forgetMeLine: "People who ring the AI’s number won’t reach you.",
+    forgetMeSure: "Are you sure?",
     forgetMeConfirm: "Delete everything",
     forgotten: "Everything was deleted.",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
@@ -532,10 +531,10 @@ export const en = {
   /** Notifications. The last six show on a locked phone, below the person's name. */
   notify: {
     title: "Notifications",
-    about: "Hear at once when someone rings you, or may need help. Only their name shows, never what they said.",
+    about: "See who rings you, or may need help. Not an emergency service: an alert can fail.",
     turnOn: "Turn on notifications",
     turning: "Turning on… The first time can take a minute.",
-    on: "Notifications are on in this browser.",
+    on: "On in this browser.",
     test: "Send a test",
     sent: "Sent. It should appear in a moment.",
     turnOff: "Turn off",
@@ -1036,6 +1035,8 @@ export const en = {
     contacts: "Choose from your contacts",
     tick: "Who do you want to add?",
     tickAbout: "Only their names are saved, never their numbers.",
+    /** The next step: what stands in the contacts, such as "Ravi Office", is only a first guess. */
+    names: "What are their names?",
     calling: (name: string) => `Calling ${name}…`,
     noAi: "No AI is in this call, and nothing is recorded.",
     noAnswer: (name: string) => `${name} isn’t answering`,

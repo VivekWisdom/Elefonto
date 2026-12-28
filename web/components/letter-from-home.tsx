@@ -27,7 +27,7 @@ export function LetterFromHome({ people, onKept, bare }: Props) {
   const person = alone ? people[0] : people.find((one) => one.id === chosen);
 
   return (
-    <section className={`${card} flex flex-col gap-4`}>
+    <section className={`${bare ? "" : card} flex flex-col gap-4`}>
       {!bare && (
         <h2 className={`${heading} flex items-center gap-3`}>
           <Envelope />

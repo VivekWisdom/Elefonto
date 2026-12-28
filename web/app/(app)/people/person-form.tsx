@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { CallLanguagePicker } from "@/components/call-language";
+import { above } from "@/components/columns";
 import { Fold } from "@/components/fold";
 import { Marked } from "@/components/marked";
 import { useWords } from "@/components/screens";
@@ -44,6 +45,8 @@ type Props = {
   submit: string;
   /** Only what a first call needs. The rest keeps its usual value. */
   short?: boolean;
+  /** On a large screen its fields stand two beside each other. */
+  pairs?: boolean;
   onSubmit: (values: Record<string, unknown>) => void;
 };
 
@@ -100,7 +103,7 @@ function Tick({
   );
 }
 
-export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
+export function PersonForm({ person, busy, submit, short, pairs, onSubmit }: Props) {
   const words = useWords();
   const t = words.personForm;
   const saved = person?.relation.toLowerCase() ?? "";
@@ -167,7 +170,10 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
   }
 
   return (
-    <form onSubmit={send} className="flex flex-col gap-6">
+    <form
+      onSubmit={send}
+      className={`flex flex-col gap-6 ${pairs ? "wide:xl:grid wide:xl:grid-cols-2 wide:xl:items-start wide:xl:gap-x-8" : ""}`}
+    >
       <Row
         name={t.name}
         note={
@@ -248,7 +254,7 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
         </select>
       </Row>
       {asksAgain && (
-        <p role="status" className="border-l-4 border-accent pl-4 text-xl">
+        <p role="status" className={`border-l-4 border-accent pl-4 text-xl ${above}`}>
           {t.asksAgain}
         </p>
       )}
@@ -303,7 +309,7 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
         </select>
       </Row>
       {!short && (
-        <div>
+        <div className={above}>
           <Fold title={t.howItTalks}>
             <Tick name={t.slower} note={t.slowerHint} on={slower} onChange={setSlower} />
             <Tick name={t.longer} note={t.longerHint} on={longer} onChange={setLonger} />
@@ -354,7 +360,7 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
         (person?.mood_refused ? (
           <p className={hint}>{t.moodRefused}</p>
         ) : (
-          <label className="flex items-start gap-4 text-xl">
+          <label className={`flex items-start gap-4 text-xl ${above}`}>
             <input
               name="mood_enabled"
               type="checkbox"
@@ -368,11 +374,11 @@ export function PersonForm({ person, busy, submit, short, onSubmit }: Props) {
           </label>
         ))}
       {problem && (
-        <p role="alert" className="text-xl text-danger">
+        <p role="alert" className={`text-xl text-danger ${above}`}>
           {problem}
         </p>
       )}
-      <button type="submit" disabled={busy} className={primary}>
+      <button type="submit" disabled={busy} className={`${primary} ${above}`}>
         {submit}
       </button>
     </form>

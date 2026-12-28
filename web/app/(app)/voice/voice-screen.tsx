@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { Back } from "@/components/back";
+import { above, Column, Columns, sheet } from "@/components/columns";
 import { Confirm } from "@/components/confirm";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -18,6 +19,9 @@ import type { Words } from "@/lib/words";
 const saveSpeaksAs = lastWins<SpeaksAs>((speaks_as) =>
   api("/api/me", { method: "PATCH", json: { speaks_as } }),
 );
+
+/** Below a line of text on a wide screen, no wider than its words. */
+const narrow = "wide:w-auto! wide:self-start wide:px-8";
 
 /** Worked out while showing it, so that it follows a change of language. */
 type Say = (t: Words) => string;
@@ -86,118 +90,124 @@ export function VoiceScreen() {
   }
 
   return (
-    <>
-      <header className="flex flex-col gap-2">
+    <Columns className="wide:gap-y-6">
+      <header className={`flex flex-col gap-2 ${above}`}>
         <Back to="/settings">{words.nav.settings}</Back>
         <h1 className={title}>{t.title}</h1>
         <p className="text-xl text-muted">{me.can_send_messages ? words.family.voiceAbout : t.about}</p>
         {me.is_visitor && <p className={hint}>{t.aboutCopy}</p>}
       </header>
 
-      <form key={me.name} onSubmit={rename} className="flex flex-col gap-2">
-        <label htmlFor="name" className={label}>
-          {t.name}
-        </label>
-        <div className="flex gap-3">
-          <input
-            id="name"
-            name="name"
-            required
-            maxLength={40}
-            defaultValue={me.name}
-            autoComplete="off"
-            className={field}
-          />
-          <button type="submit" disabled={busy} className={`${secondary} w-auto! whitespace-nowrap`}>
-            {words.save}
-          </button>
-        </div>
-      </form>
+      {/* Who they are: first on a phone, and beside the recordings on a wide screen. */}
+      <Column className={`wide:order-last ${sheet}`}>
+        <form key={me.name} onSubmit={rename} className="flex flex-col gap-2">
+          <label htmlFor="name" className={label}>
+            {t.name}
+          </label>
+          <div className="flex gap-3 wide:flex-wrap wide:*:first:min-w-40 wide:*:first:flex-1">
+            <input
+              id="name"
+              name="name"
+              required
+              maxLength={40}
+              defaultValue={me.name}
+              autoComplete="off"
+              className={field}
+            />
+            <button type="submit" disabled={busy} className={`${secondary} w-auto! whitespace-nowrap`}>
+              {words.save}
+            </button>
+          </div>
+        </form>
 
-      {me.can_send_messages && (
-        <SpeaksOf value={speaksAs === undefined ? me.speaks_as : speaksAs} onChange={speakAs} />
-      )}
+        {me.can_send_messages && (
+          <SpeaksOf value={speaksAs === undefined ? me.speaks_as : speaksAs} onChange={speakAs} />
+        )}
+      </Column>
 
-      {error && (
-        <p role="alert" className="text-xl text-danger">
-          {explain(error.reason, error.otherwise(words), words)}
-        </p>
-      )}
+      <Column>
 
-      {me.voice_reported === "deleted" && (
-        <p className="border-l-4 border-danger pl-4 text-xl">{t.reported}</p>
-      )}
-      {me.voice_reported === "blocked" ? (
-        <p className="border-l-4 border-danger pl-4 text-xl">{t.blocked}</p>
-      ) : (
-        <section className="flex flex-col gap-2">
-          <h2 className={heading}>{t.ways}</h2>
-          <p className={hint}>{t.waysHint}</p>
-          <ul className="flex flex-col divide-y divide-foreground/10">
-            {openings.map(({ style, recorded, lang, text }) => (
-              <li key={style} className="flex flex-col gap-3 py-6">
-                <h3 className="text-2xl font-semibold">{words.styles[style]}</h3>
-                <p lang={htmlLang(lang)} className="text-xl">
-                  “{text}”
-                </p>
-                {heard?.style === style && (
-                  <audio
-                    controls
-                    autoPlay
-                    src={heard.url}
-                    className="w-full"
-                    aria-label={t.openingIn(words.styles[style].toLowerCase())}
-                  />
-                )}
-                {recording === style ? (
-                  <RecordStyle
-                    style={style}
-                    onCancel={() => setRecording(null)}
-                    onDone={() => {
-                      setRecording(null);
-                      setHeard(null);
-                      reload();
-                    }}
-                  />
-                ) : recorded ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => hear(style)}
-                      className={secondary}
-                    >
-                      {words.hearIt}
-                    </button>
-                    <div className="flex flex-wrap gap-x-6">
-                      <button type="button" onClick={() => setRecording(style)} className={quiet}>
-                        {t.recordAgain}
+        {error && (
+          <p role="alert" className="text-xl text-danger">
+            {explain(error.reason, error.otherwise(words), words)}
+          </p>
+        )}
+
+        {me.voice_reported === "deleted" && (
+          <p className="border-l-4 border-danger pl-4 text-xl">{t.reported}</p>
+        )}
+        {me.voice_reported === "blocked" ? (
+          <p className="border-l-4 border-danger pl-4 text-xl">{t.blocked}</p>
+        ) : (
+          <section className={`flex flex-col gap-2 ${sheet}`}>
+            <h2 className={heading}>{t.ways}</h2>
+            <p className={hint}>{t.waysHint}</p>
+            <ul className="flex flex-col divide-y divide-foreground/10">
+              {openings.map(({ style, recorded, lang, text }) => (
+                <li key={style} className="flex flex-col gap-3 py-6">
+                  <h3 className="text-2xl font-semibold">{words.styles[style]}</h3>
+                  <p lang={htmlLang(lang)} className="text-xl">
+                    “{text}”
+                  </p>
+                  {heard?.style === style && (
+                    <audio
+                      controls
+                      autoPlay
+                      src={heard.url}
+                      className="w-full"
+                      aria-label={t.openingIn(words.styles[style].toLowerCase())}
+                    />
+                  )}
+                  {recording === style ? (
+                    <RecordStyle
+                      style={style}
+                      onCancel={() => setRecording(null)}
+                      onDone={() => {
+                        setRecording(null);
+                        setHeard(null);
+                        reload();
+                      }}
+                    />
+                  ) : recorded ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => hear(style)}
+                        className={`${secondary} ${narrow}`}
+                      >
+                        {words.hearIt}
                       </button>
-                      <Confirm
-                        ask={t.remove}
-                        warning={t.removeWarning}
-                        confirm={t.remove}
-                        busy={busy}
-                        onConfirm={() =>
-                          send(async () => {
-                            await api(`/api/me/voices/${style}`, { method: "DELETE" });
-                            setHeard(null);
-                            reload();
-                          }, (t) => t.voice.removeFailed)
-                        }
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <button type="button" onClick={() => setRecording(style)} className={secondary}>
-                    {t.recordOne(words.styles[style].toLowerCase())}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+                      <div className="flex flex-wrap gap-x-6">
+                        <button type="button" onClick={() => setRecording(style)} className={quiet}>
+                          {t.recordAgain}
+                        </button>
+                        <Confirm
+                          ask={t.remove}
+                          warning={t.removeWarning}
+                          confirm={t.remove}
+                          busy={busy}
+                          onConfirm={() =>
+                            send(async () => {
+                              await api(`/api/me/voices/${style}`, { method: "DELETE" });
+                              setHeard(null);
+                              reload();
+                            }, (t) => t.voice.removeFailed)
+                          }
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <button type="button" onClick={() => setRecording(style)} className={`${secondary} ${narrow}`}>
+                      {t.recordOne(words.styles[style].toLowerCase())}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </Column>
+    </Columns>
   );
 }

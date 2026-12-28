@@ -65,9 +65,8 @@ export function NotificationSettings({ publicKey }: { publicKey: string }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className={heading}>{t.title}</h2>
-      <p className={hint}>{t.about}</p>
-      <p className={hint}>{words.help.limits}</p>
-      <div className="flex flex-col gap-3" aria-live="polite">
+      {state === "off" && <p className={hint}>{t.about}</p>}
+      <div className="flex flex-col gap-3 empty:hidden" aria-live="polite">
         {state === "on" && <p className="text-xl">{sent ? t.sent : t.on}</p>}
         {(state === "blocked" || state === "iphone" || state === "cant") && (
           <p className="text-xl">{t[state]}</p>
@@ -86,12 +85,12 @@ export function NotificationSettings({ publicKey }: { publicKey: string }) {
         </button>
       )}
       {state === "on" && (
-        <>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <button
             type="button"
             disabled={busy}
             onClick={async () => setSent(await change(testHere))}
-            className={secondary}
+            className={`${secondary} w-auto! flex-1`}
           >
             {t.test}
           </button>
@@ -109,7 +108,7 @@ export function NotificationSettings({ publicKey }: { publicKey: string }) {
           >
             {t.turnOff}
           </button>
-        </>
+        </div>
       )}
     </section>
   );
@@ -141,7 +140,6 @@ function Offer({ publicKey }: { publicKey: string }) {
   return (
     <Fold title={t.turnOn}>
       <p className="text-xl">{t.about}</p>
-      <p className={hint}>{words.help.limits}</p>
       {busy && (
         <p role="status" className={hint}>
           {t.turning}
