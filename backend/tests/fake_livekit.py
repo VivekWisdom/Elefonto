@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from itertools import count
 from types import SimpleNamespace
 
 import jwt
@@ -23,6 +24,7 @@ class Rooms:
             str, list[api.ParticipantInfo]
         ] = {}  # who is in the room of a family call
         self.removed: list[str] = []
+        self.arrivals = count(1)
 
     async def _request(self, name: str) -> None:
         self.asked.append(name)
@@ -78,11 +80,23 @@ class Rooms:
         here = self.family.get(wanted.room, [])
         self.family[wanted.room] = [one for one in here if one.identity != wanted.identity]
 
+    async def update_participant(self, wanted):
+        await self._request("update")
+        here = self.family.get(wanted.room, [])
+        found = next((one for one in here if one.identity == wanted.identity), None)
+        if found is None:
+            raise api.ServerError(api.ServerErrorCode.NOT_FOUND, "no such participant", status=404)
+        found.attributes.update(wanted.attributes)
+        return found
+
     def comes(self, token: str) -> None:
         """Someone with a token from our API gets into the room of a family call."""
         claims = jwt.decode(token, options={"verify_signature": False})
         info = api.ParticipantInfo(
-            identity=claims["sub"], name=claims["name"], attributes=claims["attributes"]
+            identity=claims["sub"],
+            name=claims["name"],
+            attributes=claims["attributes"],
+            joined_at_ms=next(self.arrivals),
         )
         here = self.family.setdefault(claims["video"]["room"], [])
         self.family[claims["video"]["room"]] = [
@@ -111,6 +125,7 @@ def livekit_api(rooms: Rooms) -> type:
                     "list_participants",
                     "update_room_metadata",
                     "remove_participant",
+                    "update_participant",
                 )
             }
         )

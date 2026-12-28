@@ -1120,6 +1120,7 @@ Asked for on 28 December. One link brings up to 12 people into a call, and each 
 
 **Choices**
 
+- One of the 12 places is kept for whoever made the link, so 11 guests at most. If more press at the same moment, those who came last go out again, and their page says that every place is taken.
 - One language for speaking, hearing and reading. Two would be right for someone who speaks Hindi and reads only English, but it is one more question at the door for everyone else.
 - Whose own voice is played is worked out in one place, `plays` in `web/lib/family/room.ts`. In doubt it is the person's own voice, so that nobody is silent.
 - A screen reader doesn't call out the lines, because it would talk over the voices that say the same. They can be read at any time.

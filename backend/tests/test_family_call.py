@@ -482,6 +482,20 @@ def test_who_comes_back_is_heard_in_their_own_voice_until_we_hear_them(made):
     made(scenario, *FAMILY, ("gita", "ta"))
 
 
+def test_who_went_out_because_it_was_full_can_come_back(made, monkeypatch):
+    """To the worker they look like someone whom the host took out, but only for as long as a token."""
+    monkeypatch.setattr(module, "TOKEN_LASTS", 0.05)
+
+    async def scenario(world):
+        await world.talking()
+        world.room.goes("ravi", rtc.DisconnectReason.PARTICIPANT_REMOVED)
+        await asyncio.sleep(0.06)
+        world.room.comes("ravi", "ta")
+        assert world.call.members["ravi"].here and world.ctx.removed == []
+
+    made(scenario, *FAMILY)
+
+
 def test_with_one_language_left_nobody_is_heard(made, monkeypatch):
     monkeypatch.setattr(module, "ONE_LANGUAGE_SECONDS", 0.1)
 

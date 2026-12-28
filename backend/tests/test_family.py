@@ -210,16 +210,29 @@ def test_nobody_can_say_that_they_are_the_host(home):
 # --- twelve
 
 
-def test_a_thirteenth_doesnt_get_in(home):
+def guests(home, call: dict, count: int, *, language="hi") -> list[dict]:
+    """They come in at the same moment: all are let in before any of them is there."""
+    let_in = [joins(home, call, f"P{n}", language, comes=False) for n in range(count)]
+    for one in let_in:
+        home.livekit.comes(one["token"])
+    return let_in
+
+
+def in_the_room(home, call: dict) -> set[str]:
+    return {one.identity for one in home.livekit.family[family_room(call["id"])]}
+
+
+def test_a_twelfth_guest_doesnt_get_in(home):
     call = starts(home)
-    for n in range(12):
+    for n in range(11):
         last = joins(home, call, f"P{n}", "hi")
     assert refused(home, call) == (409, "full")
-    assert looks(home, code=call["code"])["state"] == "full"
-    # Someone who only lost the connection does: they are one of the twelve.
-    again = joins(home, call, "P11", "hi", seat=last["seat"])
+    seen = looks(home, code=call["code"])
+    assert (seen["state"], seen["people"], seen["room_for"]) == ("full", 11, 0)
+    # Someone who only lost the connection does: they are one of the eleven.
+    again = joins(home, call, "P10", "hi", seat=last["seat"])
     assert again["identity"] == last["identity"]
-    # And the seat goes on working if somebody else took the free place meanwhile: then it's full.
+    # If somebody else took the free place meanwhile, it is full for them too.
     room = family_room(call["id"])
     home.livekit.family[room] = [
         one for one in home.livekit.family[room] if one.identity != last["identity"]
@@ -228,12 +241,101 @@ def test_a_thirteenth_doesnt_get_in(home):
     assert refused(home, call, seat=last["seat"]) == (409, "full")
 
 
-def test_livekit_itself_counts_to_twelve_for_a_burst(home):
-    """All of them are looked at before any of them is there."""
+def test_there_is_always_a_place_for_the_host(home):
+    """Once twelve guests could keep them out of their own call."""
+    call = starts(home)
+    guests(home, call, 11)
+    mine = joins(home, call, "Asha", "hi", host_key=call["host_key"])
+    assert mine["identity"] == family.HOST and len(in_the_room(home, call)) == 12
+    seen = home.host.get(f"/api/family/{call['id']}", headers=as_host(call)).json()
+    assert seen["state"] == "full" and len(seen["people"]) == 12
+    # While they are away for a moment, nobody takes it.
+    room = family_room(call["id"])
+    home.livekit.family[room] = [one for one in home.livekit.family[room] if one.identity != "host"]
+    assert refused(home, call) == (409, "full")
+    joins(home, call, "Asha", "hi", host_key=call["host_key"])
+
+
+@pytest.mark.parametrize("who", ["host", "guest"])
+def test_a_guest_who_slipped_in_goes_out_again(home, who):
+    call = starts(home)
+    let_in = guests(home, call, 12)
+    last = let_in[-1]
+    if who == "host":  # LiveKit would refuse them, as the thirteenth
+        joins(home, call, "Asha", "hi", host_key=call["host_key"], comes=False)
+    else:  # the page looks once after coming in
+        seen = looks(home, seat=last["seat"])
+        assert (seen["state"], seen["people"]) == ("full", 11)
+    assert home.livekit.removed == [last["identity"]]
+    assert in_the_room(home, call) == {one["identity"] for one in let_in[:-1]}
+    # They weren't taken out by the host, so they may come as soon as there is a place.
+    assert refused(home, call, seat=last["seat"]) == (409, "full")
+    home.livekit.family[family_room(call["id"])].pop()
+    joins(home, call, "P11", "hi", seat=last["seat"])
+
+
+def test_two_who_look_at_once_dont_fail_over_the_same_guest(home, monkeypatch):
+    """Whoever is on their way out already makes LiveKit answer that nobody is there to be asked. Once
+    that kept the host out."""
+    call = starts(home)
+    guests(home, call, 12)
+
+    async def too_late(_wanted):
+        raise livekit.ServerError("unavailable", "no response from servers", status=503)
+
+    monkeypatch.setattr(livekit.LiveKitAPI.room, "remove_participant", too_late)
+    assert looks(home, code=call["code"])["people"] == 11
+    joins(home, call, "Asha", "hi", host_key=call["host_key"], comes=False)
+
+
+def test_livekit_itself_counts_to_twelve(home):
     call = starts(home)
     joins(home, call, comes=False)
     assert routes._config().max_participants == 12
     assert "create" in home.livekit.asked
+
+
+# --- who they are is said once, at the door
+
+
+def test_nobody_can_change_who_they_are_during_the_call(home):
+    call = starts(home)
+    for one in (joins(home, call), joins(home, call, "Asha", "hi", host_key=call["host_key"])):
+        claims = jwt.decode(one["token"], options={"verify_signature": False})
+        assert not claims["video"].get("canUpdateOwnMetadata")
+
+
+def speaks(home, one: dict, language: str):
+    sent = {"seat": one["seat"], "language": language}
+    return home.anyone.post("/api/family/language", json=sent)
+
+
+def test_a_language_is_changed_by_the_server_and_nothing_else_is(home):
+    call = starts(home)
+    joins(home, call, "Asha", "hi", host_key=call["host_key"])
+    ravi = joins(home, call, "Ravi", "hi")
+    assert home.livekit.sent_for == []
+    answer = speaks(home, ravi, "ta")
+    assert (answer.status_code, answer.json()) == (200, {"ai": True})
+    [room] = home.livekit.family.values()
+    [found] = [one for one in room if one.identity == ravi["identity"]]
+    assert dict(found.attributes) == {"name": "Ravi", "language": "ta"}
+    assert len(home.livekit.sent_for) == 1  # now there are two languages
+    assert speaks(home, ravi, "xx").status_code == 422
+    sent = {"seat": ravi["seat"], "language": "ta", "host": "1", "name": "Asha"}
+    assert home.anyone.post("/api/family/language", json=sent).status_code == 422
+
+
+def test_only_someone_in_the_call_can_change_theirs(home):
+    call = starts(home)
+    ravi = joins(home, call, comes=False)
+    answer = speaks(home, ravi, "te")
+    assert (answer.status_code, answer.json()["detail"]) == (409, "not_in")
+    assert speaks(home, {"seat": "nonsense"}, "te").status_code == 404
+    home.livekit.comes(ravi["token"])
+    path = f"/api/family/{call['id']}/people/{ravi['identity']}"
+    home.host.delete(path, headers=as_host(call))
+    assert speaks(home, ravi, "te").json()["detail"] == "out"
 
 
 # --- taken out, and the end

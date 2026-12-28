@@ -18,6 +18,7 @@ from uuid import UUID
 from .language import Language
 
 LARGEST = 12  # people in one call
+GUESTS = LARGEST - 1  # one place is the host's, also while they aren't in it
 LINK_LASTS = timedelta(days=1)
 LINKS_AT_ONCE = 5  # of one host
 

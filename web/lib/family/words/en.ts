@@ -37,7 +37,7 @@ export const en = {
   over: "This family call is over",
   overAbout: "Or the link isn’t complete. Ask for a new one.",
   full: "Everyone’s place is taken",
-  fullAbout: "12 people are in the call. Try again when somebody has left.",
+  fullAbout: "Up to 12 people can be in the call. Try again when somebody has left.",
   out: "This link no longer lets you in",
   outAbout: "Whoever sent it to you can tell you more.",
   busy: "All lines are busy right now",

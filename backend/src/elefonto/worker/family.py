@@ -59,6 +59,7 @@ TICK = 0.05
 
 EMPTY_SECONDS = 20  # everyone has gone. They may only have lost the connection
 ONE_LANGUAGE_SECONDS = 120  # then its place is free for other calls. It can come back
+TOKEN_LASTS = 130  # as in api/family.py, and a little more
 LEAVES_WITHIN = 12  # for an AI that was here before
 BEGINS_WITHIN = 60  # or it never will
 AT_MOST_SECONDS = (family.MINUTES + 4) * 60 + 30  # whatever happens, within the API's `AI_MINUTES`
@@ -184,7 +185,7 @@ class FamilyCall:
         self.meter.count_for(record.host)
         self.sarvam = voice.client()
         self.members: dict[str, Member] = {}  # also those who have gone, in case they come back
-        self.removed: set[str] = set()  # by the host
+        self.removed: dict[str, float] = {}  # when somebody was taken out
         self.lanes: dict[Language, Lane] = {}
         self.left_out: dict[Language, int] = {}  # sentences they could only read
         self.chat = Budget(family.CHAT_A_MINUTE)
@@ -441,8 +442,9 @@ class FamilyCall:
     def _came(self, who: rtc.RemoteParticipant) -> None:
         if who.kind == AGENT or self.leaving:
             return
-        if who.identity in self.removed:
-            # LiveKit still takes the token of someone whom the host took out.
+        if time.monotonic() - self.removed.get(who.identity, -TOKEN_LASTS) < TOKEN_LASTS:
+            # LiveKit still takes the token of someone whom the host took out. Later on, only one from
+            # our API can have let them in: they went only because it was full.
             self._run(self._remove(who.identity))
             return
         if (language := self._language_of(who)) is None:
@@ -464,7 +466,7 @@ class FamilyCall:
 
     def _went(self, who: rtc.RemoteParticipant) -> None:
         if who.disconnect_reason == rtc.DisconnectReason.PARTICIPANT_REMOVED:
-            self.removed.add(who.identity)
+            self.removed[who.identity] = time.monotonic()
         if member := self.members.get(who.identity):
             member.here = False
             member.deaf = True  # if they come back, everyone hears them until we do
@@ -838,7 +840,7 @@ class FamilyCall:
     async def _tell_the_host(self, member: Member) -> None:
         """They may have left the call. Only who, never what was said."""
         try:
-            name = clean_name(member.name)  # people can change it during the call
+            name = clean_name(member.name)  # it will stand on a locked screen
         except ValueError:
             name = ""
         note = notify.Note(

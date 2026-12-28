@@ -335,8 +335,8 @@ export function prepare() {
         refused = false;
         change();
       },
-      async speak(wanted: Language) {
-        await room.localParticipant.setAttributes({ language: wanted });
+      /** Once the server has told the others: a page may change nothing about itself. */
+      speaks(wanted: Language) {
         language = wanted;
         both();
       },

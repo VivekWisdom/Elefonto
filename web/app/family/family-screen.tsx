@@ -67,6 +67,16 @@ async function askForAi(again?: true) {
   if (again && !ai) throw new Error("it can't come");
 }
 
+/** Taken out by the host, or gone again because many came at once and the host's place is kept. */
+async function whyTakenOut(seat: string): Promise<Closed> {
+  try {
+    const look = await lookAt(seat);
+    return look.state === "open" ? "failed" : look.state;
+  } catch (error) {
+    return whyNot(error);
+  }
+}
+
 /** Until the page is in front of them and there is a network again. */
 async function whenAwake() {
   while (document.visibilityState !== "visible" || !navigator.onLine) {
@@ -90,6 +100,7 @@ export function FamilyScreen() {
   const [help, setHelp] = useState<{ who: string; name: string; open: boolean } | null>(null);
   const [again, setAgain] = useState(false);
   const room = useRef<FamilyRoom | null>(null);
+  const mySeat = useRef(""); // also in a browser that keeps nothing
   const names = useRef(new Map<string, string>());
   const here = useRef(true);
   const spoken = useFamilyWords(language);
@@ -178,6 +189,8 @@ export function FamilyScreen() {
     }
     keepSeat({ code: code(), seat: joined.seat, name: called, language: speaks });
     names.current.set(joined.identity, called);
+    mySeat.current = joined.seat;
+    let ended = false;
     try {
       const entered = await door.enter(joined, speaks, {
         onChange(next) {
@@ -191,19 +204,30 @@ export function FamilyScreen() {
         },
         onNews: heard,
         onEnd: (why) => {
+          ended = true;
           room.current = null;
           if (why === "lost" && here.current) void comeBack(speaks, called);
+          else if (why === "out") void wentOut(joined.seat);
           else setStage({ at: "over", why });
         },
       });
       if (!here.current) return void entered.leave();
+      if (ended) return;
       room.current = entered;
-      setStage({ at: "in" });
+      // Whoever came in last goes out again if there are too many. The server decides it when it looks.
+      if (!own) await lookAt(joined.seat).catch(() => null);
+      if (room.current === entered) setStage({ at: "in" });
     } catch {
       // LiveKit counts too: when several come at once, the thirteenth learns it only here.
       const look = await lookAt().catch(() => null);
       throw new NotIn(look?.state === "full" ? "full" : "failed");
     }
+  }
+
+  async function wentOut(seat: string) {
+    const why = await whyTakenOut(seat);
+    if (why === "full" || why === "failed") keepSeat(null); // they come in anew, once there is a place
+    if (here.current) setStage({ at: "closed", why });
   }
 
   /** The connection broke off. The screen stays, and says so, while this tries. */
@@ -292,7 +316,8 @@ export function FamilyScreen() {
   }, [asked]);
 
   async function speak(wanted: Language) {
-    await room.current?.speak(wanted);
+    await api("/api/family/language", { method: "POST", json: { seat: mySeat.current, language: wanted } });
+    room.current?.speaks(wanted);
     setLanguage(wanted);
     setLines([]); // they were in the other language
     const seat = keptSeat(code());
