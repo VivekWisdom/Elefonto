@@ -10,6 +10,7 @@ from .availability import (
     Once,
     an_hour_from,
     current,
+    day_of,
     days_until_possible,
     good_today,
     suits_now,
@@ -79,12 +80,11 @@ def talked_at(person: Person) -> datetime | None:
 
 
 def days_since(person: Person, now: datetime) -> int | None:
-    """Calendar days where they live, so that last night counts as yesterday."""
+    """Calendar days where they live, so that last night counts as yesterday (`day_of`)."""
     last = talked_at(person)
     if last is None:
         return None
-    zone = ZoneInfo(person.timezone)
-    return max(0, (now.astimezone(zone).date() - last.astimezone(zone).date()).days)
+    return max(0, (day_of(person, now) - day_of(person, last)).days)
 
 
 def end_of_day(person: Person, now: datetime) -> datetime:
@@ -177,7 +177,7 @@ def better_time(person: Person, calls: Sequence[PastCall], now: datetime) -> Bet
     if talked and call.created_at <= talked:
         return None
     once = an_hour_from(call.suggested_at, person)
-    if not once or current(person, now).avoids(once.date):
+    if current(person, now).avoids(once.date):
         return None
     if suits_now(person, call.suggested_at):
         return None  # it is among their times already

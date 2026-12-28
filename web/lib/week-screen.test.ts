@@ -118,7 +118,7 @@ test("without a plan, a group can be planned or changed", async () => {
   assert.deepEqual(buttons, [en.family.makePlan, en.family.editCircle]);
 });
 
-const bad = [{ days: [0], from: "20:00", to: "18:00" }];
+const bad = [{ days: [0], from: "20:00", to: "20:00" }];
 const yes = { id: 1, name: "Nani", is_adult: true, consent_at: "2026-12-01" } as Person;
 const home = { ...club, id: 7, kind: "family", name: "Home", everyone: true, people: [] } as Circle;
 
@@ -131,7 +131,7 @@ test("a time to put right is named beside Save, with the place where it is", asy
   assert.equal(foot?.text, en.times.wrongOrder + en.save);
 
   const where = (circle: Partial<Circle>) => problemInCircle({ ...club, ...circle }, en)?.where;
-  assert.equal(where({ busy: [{ ...bad[0], to: "20:00" }], callers }), "busy");
+  assert.equal(where({ busy: bad, callers }), "busy");
   assert.equal(where({ callers }), "callers");
   assert.equal(where({}), undefined);
 });

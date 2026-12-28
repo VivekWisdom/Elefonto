@@ -138,7 +138,6 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     kind: "reminder",
     date: today,
     time: "18:00",
-    outside_hours: false,
     ask_time: false,
     reminder: { id: 1, starts: today, note: null, repeat: "weekly" },
   };

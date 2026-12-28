@@ -10,8 +10,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from .hours import FIRST_HOUR, LAST_HOUR
-
 
 class Mood(StrEnum):
     BRIGHT = "bright"
@@ -297,7 +295,7 @@ def is_question(text: str) -> bool:
 
 
 def next_call(now: datetime, days: int | None, hour: int | None) -> datetime:
-    """When to call next, inside calling hours. `now` is their local time.
+    """When to call next. `now` is their local time.
 
     Uses what they said. Otherwise the same time tomorrow, because they were free then today.
     """
@@ -307,7 +305,7 @@ def next_call(now: datetime, days: int | None, hour: int | None) -> datetime:
         hour = None
     if days is None:
         days = 0 if hour is not None else 1
-    hour = min(max(now.hour if hour is None else hour, FIRST_HOUR), LAST_HOUR - 1)
+    hour = now.hour if hour is None else hour
     when = (now + timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0)
     return when if when > now else when + timedelta(days=1)
 

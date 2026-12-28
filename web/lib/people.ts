@@ -4,7 +4,7 @@ import type { Slot, Times } from "./times";
 import type { Words } from "./words";
 
 export type Style = "warm" | "neutral" | "happy" | "expressive" | "sad";
-export type Refusal = "stopped" | "may_have_stopped" | "language_off" | "no_consent" | "outside_hours";
+export type Refusal = "stopped" | "may_have_stopped" | "language_off" | "no_consent";
 
 /** The same as in core/age.py. A test compares the two. */
 export const AGE_GROUPS = ["under_13", "13_17", "18_39", "40_59", "60_74", "75_plus"] as const;

@@ -88,11 +88,10 @@ def connected(person: Person) -> bool:
 
 
 def in_calling_hours(person: Person, when: datetime) -> bool:
-    """With an account, the hours they chose there, or any if they chose none. Without one, 9 AM to
-    8 PM where they live."""
+    """The hours they chose in their account. Any time if they chose none, or have no account."""
     if side := person.their_side:
         return hours.allow(side.ring_hours, side.timezone or person.timezone, when)
-    return hours.usual(person.timezone, when)
+    return True
 
 
 def why_not_call(person: Person, now: datetime) -> Refusal | None:

@@ -84,7 +84,7 @@ export function problemInCircle(
   { busy, callers }: Pick<Circle, "busy" | "callers">,
   words: Words,
 ) {
-  const inFree = (usual: Usual) => problemWith({ ...NO_TIMES, usual }, words, true);
+  const inFree = (usual: Usual) => problemWith({ ...NO_TIMES, usual }, words);
   const found = [
     { where: "busy", text: problemWithBusy(busy, words) },
     { where: "callers", text: inFree(callers.flatMap((one) => one.free)) },

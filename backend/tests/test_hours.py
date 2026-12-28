@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from elefonto.core import hours, reminders
+from elefonto.core import hours
 from elefonto.core.rules import Refusal, TheirSide, may_ring, why_not_call
 
 from .test_rules import INDIA, person
@@ -21,11 +21,8 @@ def at(day: int, clock: str, zone=INDIA) -> datetime:
     return datetime.combine(date(2026, 12, day), time.fromisoformat(clock), zone)
 
 
-@pytest.mark.parametrize(
-    ("clock", "may"), [("08:59", False), ("09:00", True), ("19:59", True), ("20:00", False)]
-)
-def test_without_a_choice_an_account_rings_at_any_time_and_nobody_else_does(clock, may):
-    assert hours.usual("Asia/Kolkata", at(21, clock)) is may
+@pytest.mark.parametrize("clock", ["03:00", "08:59", "12:00", "20:00", "23:59"])
+def test_without_a_choice_an_account_rings_at_any_time(clock):
     assert hours.allow(None, "Asia/Kolkata", at(21, clock)) is True
 
 
@@ -76,9 +73,9 @@ def test_someone_with_an_account_is_rung_in_their_hours_and_no_other():
     assert why_not_call(replace(plain, stopped_at="2026-12-02"), night) is Refusal.STOPPED
 
 
-def test_someone_without_an_account_keeps_nine_to_eight():
-    assert why_not_call(person(), at(25, "12:00")) is None
-    assert why_not_call(person(), at(25, "23:00")) is Refusal.OUTSIDE_HOURS
+@pytest.mark.parametrize("clock", ["03:00", "08:59", "12:00", "20:00", "23:59"])
+def test_someone_without_an_account_can_be_called_at_any_time(clock):
+    assert why_not_call(person(), at(25, clock)) is None
 
 
 @pytest.mark.parametrize("found", [None, side(agreed=False)])
@@ -90,15 +87,6 @@ def test_nobody_is_rung_when_their_account_did_not_say_yes(found):
 def test_a_stop_still_comes_first():
     stopped = person(linked_user_id=2, their_side=side(), stopped_at="2026-12-02T10:00:00+00:00")
     assert why_not_call(stopped, at(25, "23:00")) is Refusal.STOPPED
-
-
-def test_reminders_never_tell_when_someone_with_an_account_may_be_rung():
-    """Asking about every hour of a week would show their hours in detail."""
-    linked = person(linked_user_id=2, their_side=side())
-    for clock in ("03:00", "12:00", "23:00"):
-        when = (date(2026, 12, 25), time.fromisoformat(clock), INDIA)
-        assert reminders.outside_hours(linked, *when) is False
-    assert reminders.outside_hours(person(), date(2026, 12, 25), time(3), INDIA) is True
 
 
 # --- choosing them

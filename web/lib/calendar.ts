@@ -10,7 +10,6 @@ export type Entry = {
   kind: "reminder" | "asked" | "suggested";
   date: string;
   time: string | null;
-  outside_hours: boolean;
   /** From a week plan that knew no time that suits. */
   ask_time: boolean;
   reminder: { id: number; starts: string; note: string | null; repeat: Repeat | null } | null;

@@ -342,7 +342,6 @@ def test_a_ring_says_only_what_the_app_needs(client, paired):
         STOPPED,
         {"consent_at": None},
         {"language": "es"},
-        {"timezone": "America/New_York"},  # it is 1:30 AM there
     ],
 )
 def test_no_ring_when_a_call_is_refused(client, database, paired, now_true):
@@ -351,21 +350,13 @@ def test_no_ring_when_a_call_is_refused(client, database, paired, now_true):
     assert paired["pushed"] == []
 
 
-@pytest.mark.parametrize(("hour", "rings"), [(8, False), (9, True), (19, True), (20, False)])
+@pytest.mark.parametrize("hour", [2, 8, 12, 20, 23])
 @pytest.mark.parametrize("practice", [True, False])
-def test_no_phone_rings_outside_9_to_8(
-    client,
-    database,
-    paired,
-    noon,
-    hour,
-    rings,
-    practice,
-):
+def test_a_phone_rings_at_any_hour(client, database, paired, noon, hour, practice):
     database["person"] = person(is_practice=practice)
     noon["now"] = NOON.replace(hour=hour)
     call(client)
-    assert bool(paired["pushed"]) is rings
+    assert paired["pushed"]
 
 
 def test_no_ring_before_the_user_confirms_an_odd_time(client, database, paired):

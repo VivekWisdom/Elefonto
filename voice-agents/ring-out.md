@@ -6,7 +6,7 @@
 
 1. `RING_OUT=1` and all seven settings below are on the server, and the four of the phone line. The user is the owner, or an account that the owner named (`users.phone_access`).
 2. The user presses the button on that person's page, for this one call. Nothing else in the code can place one.
-3. `why_not_call()` agrees: they said yes, never said stop, and it is 9 to 8 where they live. That counts for the practice person too. They are an adult, and their calls are in Hindi or English. Their yes was to the message that says an AI may ring their ordinary phone, that the user gets a summary and that Sarvam records the call: see "Their yes" below. We know how the last such call went, or they were asked since: see "When we don't know". Someone with an account is never rung this way: they agreed to calls in the app, and the hours they chose there may be any.
+3. `why_not_call()` agrees: they said yes and never said stop. There are no fixed hours since 29 December 2026: outside the times that the user noted for them, the page asks first. That counts for the practice person too. They are an adult, and their calls are in Hindi or English. Their yes was to the message that says an AI may ring their ordinary phone, that the user gets a summary and that Sarvam records the call: see "Their yes" below. We know how the last such call went, or they were asked since: see "When we don't know". Someone with an account is never rung this way: they agreed to calls in the app, and the hours they chose there may be any.
 4. The user types the number. We keep only a keyed hash and four digits, which can't be dialled. What is typed must match that hash, so a slip can't ring a stranger. It goes to Sarvam in that one request. We never store or log it.
 5. The day's one try for this person isn't used (the same day where they live, or less than 12 hours ago, so that a changed time zone gives no second one), and neither is the day's limit (2 for each account, 10 for all, the owner too).
 
@@ -162,7 +162,7 @@ It exists since 28 December (see "The agent" above). Names in bold are from Sarv
 
 ### The first test: only the owner's own phone
 
-12. **Owner:** add a person for yourself: adult, Hindi or English, your own number, no invite, and your own yes to the message that speaks of the phone. Between 9 AM and 8 PM open "The AI rings their phone" on that page, type the number and press "Ring their phone once".
+12. **Owner:** add a person for yourself: adult, Hindi or English, your own number, no invite, and your own yes to the message that speaks of the phone. Open "The AI rings their phone" on that page, type the number and press "Ring their phone once".
 13. Listen: it says first that it is an AI, then that the call is recorded. Try to talk over the opening. Name a time. Within ten minutes the page says that someone picked up, and the note is there.
 14. There is one try a day for each person and two for each account, so this takes some days. Each on its own day: don't pick up, decline (does voicemail answer?), "don't call me again" in Hindi (the person's page has to say that they stopped, for good: use a person made for this), a made-up emergency (112 first, then the alert; **don't ring 112**).
 15. Only then a relative, who has agreed to the message that speaks of their phone and knows the day.
@@ -184,4 +184,4 @@ It exists since 28 December (see "The agent" above). Names in bold are from Sarv
 
 ## Known gaps
 
-- 9 to 8 counts in the time zone saved for the person. If that is wrong, the phone can ring at night.
+- A phone can ring at night, unless the user has noted what suits this person. The app then asks before it rings outside those times.

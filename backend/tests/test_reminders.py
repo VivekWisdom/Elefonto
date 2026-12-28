@@ -50,18 +50,6 @@ def test_someone_who_asked_for_calls_to_stop_is_never_in_the_calendar():
     assert reminders.coming([(stopped, [call])], [reminder()], NOW, INDIA) == []
 
 
-@pytest.mark.parametrize(("at", "outside"), [(8, True), (9, False), (19, False), (20, True)])
-def test_a_reminder_outside_calling_hours_says_so(at, outside):
-    [entry] = ahead([person()], [reminder(at_time=time(at))])
-    assert entry.outside_hours is outside
-
-
-def test_calling_hours_are_theirs_and_not_the_users():
-    far = person(timezone="America/New_York")  # 10 in the evening in India is 11:30 AM there
-    assert ahead([far], [reminder(at_time=time(22))])[0].outside_hours is False
-    assert ahead([far], [reminder(at_time=time(11))])[0].outside_hours is True
-
-
 # --- which day
 
 

@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from itertools import combinations
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -24,6 +25,7 @@ from .test_rules import person
 
 NOW = datetime(2026, 12, 26, 6, tzinfo=UTC)  # Saturday, 11:30 in India
 SUNDAY = date(2026, 12, 27)
+INDIA = ZoneInfo("Asia/Kolkata")
 DAILY = [0, 1, 2, 3, 4, 5, 6]
 
 
@@ -71,6 +73,45 @@ def test_nobody_has_two_calls_at_the_same_time():
     assert len(week.make(about(people=tuple(short), callers=(alone,))).lines) == 3
 
 
+NIGHTS = times("22:00", "04:00")
+LATE = Caller("you", "Rohan", "Asia/Kolkata", (free("20:00", "06:00"),))
+
+
+@pytest.mark.parametrize("every_days", [1, 2, 3])
+@pytest.mark.parametrize("nights", [DAILY, [4], [0, 2, 4]])
+def test_someone_who_works_at_night_has_one_call_a_night(nights, every_days):
+    who = replace(KAMLA, availability=times("22:00", "04:00", days=nights), every_days=every_days)
+    lines = week.make(about(people=(who,), callers=(LATE, replace(LATE, key="c1")))).lines
+    assert lines and all(line.at.astimezone(INDIA).hour == 22 for line in lines)
+    assert all(abs(a.at - b.at) >= week.APART for a, b in combinations(lines, 2))
+
+
+def test_a_second_call_in_the_same_night_is_refused_also_from_another_circle():
+    who = replace(KAMLA, availability=NIGHTS)
+    first, second = (
+        Line(1, "you", SUNDAY, at(27, 22)),
+        Line(1, "you", date(2026, 12, 28), at(28, 1)),
+    )
+    found = about(people=(who,), callers=(LATE,))
+    assert week.why_not(found, second) is None
+    assert week.why_not(found, second, [first]) is Problem.TWICE
+    elsewhere = replace(found, taken_at=frozenset({(1, first.at)}))
+    assert week.why_not(elsewhere, second) is Problem.TWICE
+
+
+def test_a_plan_is_by_day_for_someone_who_can_always_talk():
+    who = replace(KAMLA, availability=times("00:00", "23:59"), every_days=2)
+    always = replace(YOU, free=(free("00:00", "23:59"),))
+    lines = week.make(about(people=(who,), callers=(always,))).lines
+    assert lines and all(line.at.astimezone(INDIA).hour == 9 for line in lines)
+
+
+def test_a_time_around_midnight_counts_whole():
+    who = replace(KAMLA, availability=times("23:40", "00:20"), every_days=7)
+    plan = week.make(about(people=(who,), callers=(LATE,)))
+    assert [line.at for line in plan.lines] == [at(27, 23, 45)] and not plan.left_out
+
+
 # --- one line
 
 
@@ -106,7 +147,7 @@ def test_a_line_that_is_not_allowed_is_refused(changed, problem):
         (replace(GOOD, caller="c9"), Problem.UNKNOWN),
         (replace(GOOD, day=date(2027, 1, 3)), Problem.WRONG_DAY),
         (replace(GOOD, at=at(27, 17, 30)), Problem.NOT_FREE),  # the user is free from six
-        (replace(GOOD, at=at(27, 21)), Problem.NOT_FREE),  # after 8 PM where she lives
+        (replace(GOOD, at=at(27, 21)), Problem.NOT_FREE),  # later than she likes
         (replace(GOOD, at=at(28, 18)), Problem.NOT_FREE),  # another day than it says
     ],
 )

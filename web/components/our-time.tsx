@@ -10,7 +10,7 @@ import { useWords } from "./screens";
 const LAST_DAY = 366; // as in core/reminders.py
 
 type Offer = { date: string; time: string; moved: boolean };
-type Fits = { suits: boolean | null; outside_hours: boolean };
+type Fits = { suits: boolean | null };
 
 /** After the two have talked: the same time next week. It only makes a reminder. */
 export function OurTime({ person }: { person: { id: number } }) {
@@ -99,11 +99,7 @@ export function OurTime({ person }: { person: { id: number } }) {
         <p className="text-xl">{when}</p>
       )}
       {!chosen && offer.moved && <p className={hint}>{t.nearest}</p>}
-      {fits?.outside_hours ? (
-        <p className={hint}>{words.calendar.outside}</p>
-      ) : (
-        fits?.suits === false && <p className={hint}>{t.unusual}</p>
-      )}
+      {fits?.suits === false && <p className={hint}>{t.unusual}</p>}
       {error && (
         <p role="alert" className="text-xl text-danger">
           {error}

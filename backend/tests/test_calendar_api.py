@@ -258,8 +258,8 @@ def test_the_same_time_is_offered_and_saving_it_gives_the_file(client, database,
 def test_it_says_when_a_time_does_not_suit_them(client, database):  # noqa: F811
     path = f"/api/people/1/fits?timezone={ZONE}&date=2027-01-03&time="
     database["person"] = person()
-    assert client.get(path + "18:00").json() == {"suits": None, "outside_hours": False}
-    assert client.get(path + "21:30").json() == {"suits": None, "outside_hours": True}
+    assert client.get(path + "18:00").json() == {"suits": None}
+    assert client.get(path + "21:30").json() == {"suits": None}
     sundays = {"usual": [{"days": [6], "from": "17:00", "to": "19:00"}], "once": [], "away": []}
     database["person"] = person(availability=sundays)
     assert client.get(path + "18:00").json()["suits"] is True

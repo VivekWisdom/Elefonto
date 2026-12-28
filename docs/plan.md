@@ -241,7 +241,7 @@ Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Odia, for call
 
 - **Nothing is assumed.** The time zone must be chosen when adding someone. Until times are set, the app says it doesn't know what suits them. People saved earlier with "Any time" count as not set.
 - **What can be set:** usual times (days, from and to), one-off times, and dates to avoid, all on their clock. The user's own time is shown beside it when it differs.
-- **9 AM to 8 PM, consent and "stop calling me" still hold** on top of this, and confirming can't get past them.
+- **Consent and "stop calling me" still hold** on top of this (until 29 December 2026 also 9 AM to 8 PM), and confirming can't get past them.
 - **Outside their times** Today doesn't suggest them, except after an emergency or two low calls. Making a call link needs the user to confirm, and the API checks that.
 - **A date to avoid wins** over any other time. One-off times that have passed count for nothing.
 - **A better time given on a call** is offered on the person's page. The user adds it with one tap, as one hour. After a chat with the AI it may only be a guess, and the page says so.
@@ -363,7 +363,7 @@ Asked for on 26 December. Today picks one person for now. The calendar shows the
 - **Nothing is saved from speech alone.** The app shows what it understood in the form, and the user presses Save. Plain code checks the person, the date and the time. A name that matches nobody, or two people, is asked about.
 - The form also works without voice.
 
-**Rules that carry over.** A reminder never calls anyone by itself. It opens the usual screen, so consent, the 9 AM to 8 PM limit and "stop calling me" still decide. Someone who asked for calls to stop drops out of the calendar. The recording isn't kept. Dictation costs money, so it goes through `allow()` with a daily limit.
+**Rules that carry over.** A reminder never calls anyone by itself. It opens the usual screen, so consent and "stop calling me" still decide. Someone who asked for calls to stop drops out of the calendar. The recording isn't kept. Dictation costs money, so it goes through `allow()` with a daily limit.
 
 **How the user is reminded.** In two steps:
 
@@ -444,7 +444,7 @@ The reason to have an app is that **their phone can ring**. Today they have to t
 3. **The app for the person who is called.** It only rings, connects and has "stop calling me". This is where an app helps most.
 4. The user's screens in the same app.
 
-**Rules that carry over.** Consent, 9 AM to 8 PM and "stop calling me" are decided on our server before a phone rings. The app must not ring for anything else. The opening still says that it is an AI.
+**Rules that carry over.** Consent, the hours people chose and "stop calling me" are decided on our server before a phone rings. The app must not ring for anything else. The opening still says that it is an AI.
 
 **What the stores ask for**
 
@@ -566,7 +566,7 @@ Asked for on 26 December, then checked against Sarvam's pages and our code.
 ### Rules, each with a test
 
 - The agent gets the user's sentence with labels such as P1 and C2 in place of names, the days, who calls whom, and the changes so far. Never a name from the circle, the circle's name, a number, a recap, a mood, a private or `avoid` note, a letter or a kept line. Nobody under 18.
-- Code drops a line with an unknown person, someone who said stop, no recorded yes, a time outside 9 AM to 8 PM or their good times, a date to avoid, a caller who isn't free, or a second call to someone that day.
+- Code drops a line with an unknown person, someone who said stop, no recorded yes, a time outside their good times, a date to avoid, a caller who isn't free, or a second call to someone that day.
 - Bad JSON, a timeout or no answer changes nothing, and the user has the buttons.
 - A circle's name is shown as typed and never spoken, translated or sent to a model.
 - Deleting a circle never deletes people, consent, calls or a stop.
@@ -693,7 +693,7 @@ The AI opening the call in the user's cloned voice stays, for relatives who have
 **In this order, each useful alone**
 
 1. **Sign up and sign in on Android, with all the screens.** The Android app shows our website inside it, and keeps its own code for what a website can't do: ringing, contacts, notifications. So both are always the same, in all 11 languages, and nothing is written twice. Needs one new package, `react-native-webview`. Google refuses its sign-in page inside such a view, so sign-in opens in the phone's browser and comes back with a code that works once.
-2. **Their own hours instead of 9 to 8.** At setup everyone chooses when their phone may ring, any hours, for each day. The form starts with "Any time". Outside them the phone stays silent and the AI takes the message. People without an account can't tell us, so 9 to 8 stays for ringing them.
+2. **Their own hours instead of 9 to 8.** At setup everyone chooses when their phone may ring, any hours, for each day. The form starts with "Any time". Outside them the phone stays silent and the AI takes the message. People without an account can be rung at any time too, since 29 December 2026: some work at night. What suits them is noted by the user, also past midnight, and outside it the app asks first.
 3. **Connect two accounts.** An invite, opened and accepted, connects both ways. Accepting is the consent, and either can end it at any time, for good. This is the largest change: people are now rows inside one user's space, and consent, stops, times, recaps and moods all hang on that.
 4. **Ring each other directly,** as above.
 5. **Invite from contacts.** The user ticks people in the phone's own picker, and the app receives only those. The invite goes out from their own WhatsApp or SMS: we send nothing. Android 17 has such a picker. Google asks new apps to use it for inviting people, and not to read all contacts. Older phones: one person at a time, or the picker in Chrome (M6).

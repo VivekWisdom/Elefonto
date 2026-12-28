@@ -361,7 +361,6 @@ class EntryView(BaseModel):
     kind: reminders.Kind
     date: date
     time: str | None  # "18:30"
-    outside_hours: bool  # the app can't ring them then
     ask_time: bool = False  # from a week plan, which knew no time that suits
     reminder: ReminderView | None
 
@@ -392,7 +391,6 @@ class SameTimeView(BaseModel):
 
 class Fits(BaseModel):
     suits: bool | None  # None: the user hasn't said what suits them
-    outside_hours: bool  # the app can't ring them then
 
 
 class HeardReminder(BaseModel):
@@ -1163,7 +1161,6 @@ def entry_view(entry: reminders.Entry, *, ask_time: bool = False) -> EntryView:
         kind=entry.kind,
         date=entry.day,
         time=entry.at and f"{entry.at:%H:%M}",
-        outside_hours=entry.outside_hours,
         ask_time=ask_time,
         reminder=mine
         and ReminderView(id=mine.id, starts=mine.on_date, note=mine.note, repeat=mine.repeat),
@@ -1234,12 +1231,8 @@ async def same_time(user: MyUser, person: MyPerson, timezone: TimeZone) -> SameT
 @app.get("/api/people/{person_id}/fits")
 async def fits(person: MyPerson, timezone: TimeZone, date: date, time: clock) -> Fits:
     """Whether a day and time that the user chose suit them every week."""
-    zone = ZoneInfo(timezone)
-    moment = datetime.combine(date, time, zone)
-    return Fits(
-        suits=availability.usually_suits(person, moment),
-        outside_hours=reminders.outside_hours(person, date, time, zone),
-    )
+    moment = datetime.combine(date, time, ZoneInfo(timezone))
+    return Fits(suits=availability.usually_suits(person, moment))
 
 
 @app.post("/api/reminders", status_code=201)

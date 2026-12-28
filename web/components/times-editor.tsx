@@ -1,19 +1,16 @@
 "use client";
 
 import {
-  CLOSES,
   dateIn,
   dayNames,
   forYou,
   laterDate,
   nextDate,
-  OPENS,
   type Times,
   type Usual,
 } from "@/lib/times";
 import { field, hint, label, quiet, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
-
 
 type Props = {
   value: Times;
@@ -61,21 +58,20 @@ function Pick({
 /** Used for the usual times and the one-off ones, which both have a from and a to. */
 function Clocks<T extends { from: string; to: string }>({
   time,
-  anyHour,
   onChange,
 }: {
   time: T;
-  anyHour?: boolean;
   onChange: (time: T) => void;
 }) {
-  const t = useWords().timesEditor;
-  const hours = anyHour ? {} : { min: OPENS, max: CLOSES };
-  const limits = { type: "time", ...hours } as const;
+  const { account, timesEditor: t } = useWords();
   return (
-    <div className="flex gap-2">
-      <Pick {...limits} name={t.from} value={time.from} onChange={(from) => onChange({ ...time, from })} />
-      <Pick {...limits} name={t.to} value={time.to} onChange={(to) => onChange({ ...time, to })} />
-    </div>
+    <>
+      <div className="flex gap-2">
+        <Pick type="time" name={t.from} value={time.from} onChange={(from) => onChange({ ...time, from })} />
+        <Pick type="time" name={t.to} value={time.to} onChange={(to) => onChange({ ...time, to })} />
+      </div>
+      {time.to && time.to < time.from && <p className={hint}>{account.nextDay}</p>}
+    </>
   );
 }
 
@@ -83,17 +79,15 @@ function Mine({ text }: { text: string | null }) {
   return text && <p className={hint}>{text}</p>;
 }
 
-/** The usual times alone. Someone who makes calls may do so at any hour of their own day. */
+/** The usual times alone, at any hour. One that ends before it starts goes on past midnight. */
 export function UsualTimes({
   value,
   onChange,
   zone,
-  anyHour,
 }: {
   value: Usual;
   onChange: (value: Usual) => void;
   zone?: string;
-  anyHour?: boolean;
 }) {
   const words = useWords();
   const t = words.timesEditor;
@@ -138,7 +132,7 @@ export function UsualTimes({
               {t.allDays}
             </label>
           </div>
-          <Clocks anyHour={anyHour} time={time} onChange={(to) => change(at, to)} />
+          <Clocks time={time} onChange={(to) => change(at, to)} />
           {zone && <Mine text={forYou(nextDate(time.days, zone), time, zone, words)} />}
           <button type="button" className={quiet} onClick={() => change(at)}>
             {t.remove}

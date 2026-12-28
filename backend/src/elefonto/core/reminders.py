@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from . import details
 from .availability import is_away, nearest_usual
-from .rules import Person, in_calling_hours
+from .rules import Person
 from .today import PastCall, Reason, days_until, talked_at, why_call
 
 DAYS_AHEAD = 14  # for what the app works out. The user's own reminders always show
@@ -53,7 +53,6 @@ class Entry:
     day: date
     at: time | None = None
     reminder: Reminder | None = None
-    outside_hours: bool = False  # the app can't ring them then. The user still can
 
 
 def next_day(reminder: Reminder, person: Person, now: datetime) -> date | None:
@@ -72,13 +71,6 @@ def next_day(reminder: Reminder, person: Person, now: datetime) -> date | None:
     if reminder.repeat is Repeat.DAILY:
         return earliest
     return earliest + timedelta(days=(first - earliest).days % 7)
-
-
-def outside_hours(person: Person, day: date, at: time | None, zone: ZoneInfo) -> bool:
-    # Someone with an account chose their own hours. Answering for any day and time would show them.
-    if at is None or person.is_practice or person.linked_user_id:
-        return False
-    return not in_calling_hours(person, datetime.combine(day, at, zone))
 
 
 # --- the same time every week
@@ -150,9 +142,7 @@ def coming(
         mine = []
         for reminder in reminders:
             if reminder.person_id == person.id and (day := next_day(reminder, person, now)):
-                there = ZoneInfo(reminder.timezone)
-                outside = outside_hours(person, day, reminder.at_time, there)
-                mine.append(Entry(person, Kind.REMINDER, day, reminder.at_time, reminder, outside))
+                mine.append(Entry(person, Kind.REMINDER, day, reminder.at_time, reminder))
         practice = person.is_practice and has_real
         found = None if practice else _worked_out(person, calls, now, zone)
         # A guess is of no use once the user has planned a call. A time they asked for is.

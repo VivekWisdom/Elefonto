@@ -123,7 +123,6 @@ export function Callers({ people, callers, onChange, ref }: CallersProps) {
               <fieldset className="flex flex-col gap-3 border-l-4 border-foreground/10 pl-4">
                 <legend className={`${label} mb-2`}>{t.theirs}</legend>
                 <UsualTimes
-                  anyHour
                   value={caller.free}
                   onChange={(free) =>
                     onChange(callers.map((one) => (one === caller ? { ...one, free } : one)))

@@ -109,7 +109,6 @@ export const en = {
     stopped: "They asked for no more calls from this app, so you can’t call them here.",
     may_have_stopped: "They may have asked us to stop calling. Ask them yourself first.",
     no_consent: "You can call them from here once they’ve said yes to it.",
-    outside_hours: "Calls from here are only between 9 AM and 8 PM where they live.",
     language_off:
       "Calls in their language are switched off for now. You can choose another one in their details.",
   },
@@ -576,8 +575,7 @@ export const en = {
     weekends: "Weekends",
     noDays: "Choose at least one day for each usual time.",
     noClock: "Fill in both times, or remove that one.",
-    outsideHours: "Calls are only between 9 AM and 8 PM where they live.",
-    wrongOrder: "Each time has to end after it starts.",
+    wrongOrder: "The two times can’t be the same.",
     noDate: "Choose a date, or remove that one.",
     noDates: "Fill in both dates, or remove them.",
     wrongDates: "The last date has to come after the first.",
@@ -602,7 +600,7 @@ export const en = {
   },
 
   timesEditor: {
-    ask: "Ask them: “Which days and times suit you for a call?” Use the time where they live, between 9 AM and 8 PM.",
+    ask: "Ask them: “Which days and times suit you for a call?” Use the time where they live.",
     from: "From",
     to: "To",
     usual: "Usual times",
@@ -821,8 +819,6 @@ export const en = {
     remove: "Remove this reminder",
     toPhone: "Add to your phone’s calendar",
     never: "A reminder only shows here. It never calls anyone by itself.",
-    outside:
-      "The app can’t call them at this time, because it isn’t between 9 AM and 8 PM where they live. You can still call them yourself.",
     asked: "They asked for a call then",
     suggested: "A good day to talk",
   },

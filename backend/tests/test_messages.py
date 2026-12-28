@@ -305,14 +305,14 @@ def test_only_people_who_agreed_and_never_after_a_stop(world, changed, reason):
     assert world["spoken"] == [] and world["steps"] == []
 
 
-def test_it_is_sent_only_in_calling_hours_but_can_be_opened_at_any(world, monkeypatch):
+def test_it_is_sent_and_opened_at_any_hour(world, monkeypatch):
     sent, approval = link(world), hear(world).headers["X-Approval"]
     night = datetime(2026, 12, 26, 20, tzinfo=UTC)  # 1:30 in India
     from elefonto.core import rules
 
     monkeypatch.setattr(module, "why_not_call", lambda who, _now: rules.why_not_call(who, night))
     monkeypatch.setattr(module, "why_not_reach", lambda who, _now: rules.why_not_reach(who, night))
-    assert send(world, approval).json()["detail"] == "outside_hours"
+    assert send(world, approval).status_code == 201
     assert listen(world, sent).status_code == 200
 
 

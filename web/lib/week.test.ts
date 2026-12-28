@@ -10,6 +10,7 @@ import {
   problemWithBusy,
   questions,
 } from "./week.ts";
+import { problemWith } from "./times.ts";
 import { en } from "./words/en.ts";
 
 const line: Line = {
@@ -93,4 +94,12 @@ test("a club has a name, and its times may go on past midnight", () => {
   assert.equal(problem("18:00", ""), en.times.noClock);
   assert.equal(problem("18:00", "20:00", []), en.times.noDays);
   assert.equal(problemWithBusy([], en), null);
+});
+
+test("what suits someone may be at any hour, also past midnight for who works at night", () => {
+  const problem = (from: string, to: string) =>
+    problemWith({ usual: [{ days: [0], from, to }], once: [], away: [] }, en);
+  assert.equal(problem("22:00", "04:00"), null);
+  assert.equal(problem("03:00", "05:00"), null);
+  assert.equal(problem("22:00", "22:00"), en.times.wrongOrder);
 });

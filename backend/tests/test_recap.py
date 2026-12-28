@@ -218,12 +218,12 @@ def test_two_low_calls_in_a_row_suggest_calling_today():
         (0, 10, "26 10:00"),
         (1, 10, "26 10:00"),
         (2, None, "27 18:00"),
-        (0, 23, "25 19:00"),  # calling hours end at 8 PM
-        (1, 4, "26 09:00"),
+        (0, 23, "25 23:00"),  # someone may work at night
+        (1, 4, "26 04:00"),
         (-3, 99, "26 18:00"),
     ],
 )
-def test_the_suggested_time_is_in_the_future_and_in_calling_hours(days, hour, expected):
+def test_the_suggested_time_is_in_the_future_and_as_they_said_it(days, hour, expected):
     assert f"{recap.next_call(NOW, days, hour):%d %H:%M}" == expected
 
 

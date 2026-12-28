@@ -2,7 +2,7 @@
 
 export const RULES: string[] = [
   "Every call opens with a fixed line that says it's an AI. No model writes or skips it.",
-  "Nobody real is called without recorded consent, or outside 9 AM to 8 PM where they live. People with their own account can be rung at any time, or only in the hours they choose.",
+  "Nobody real is called without recorded consent. Calls can come at any time. People with their own account can choose hours, and are never rung outside them. For anyone else the user notes what suits them, and the app asks before calling at another time.",
   "A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.",
   "A reminder never calls anyone. Someone who said \"stop calling me\" drops out of the calendar.",
   "Calling outside the times that suit them needs the user to confirm first.",
