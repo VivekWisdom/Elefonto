@@ -1,6 +1,6 @@
 # Elefonto rings an ordinary phone
 
-**Built and still switched off. The agent was tried only in a text chat, and no call has been placed.** On 28 December 2026 the owner decided to go ahead, on their own reading of the rules: "Law first" in [docs/phone-line.md](../docs/phone-line.md). What is left are the steps under "Switching it on" below.
+**Switched on since the night of 29 December 2026, only for the owner and accounts that the owner named. The agent was tried only in a text chat, and no call has been placed yet.** On 28 December 2026 the owner decided to go ahead, on their own reading of the rules: "Law first" in [docs/phone-line.md](../docs/phone-line.md). What is left are the steps under "Switching it on" below.
 
 ## What has to be true for one call
 
