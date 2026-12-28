@@ -49,7 +49,7 @@ Tried on 28 December with Sarvam's real models, in all 11 languages: 5 stops, 5 
 
 - Five sentences weren't tried on the bad line, because the credits set aside for this were used up.
 - The one call for help missed on both lines, in Odia (many sleeping pills taken), was written down word for word. So the phone wasn't the reason: Prism didn't see the danger, and it wouldn't on a call by link either.
-- Our word lists, which are only asked while Prism is silent, know three of the four missed sentences. **Worth doing for every call:** if they see danger and Prism doesn't, ask 105B too, before anything happens. Alone they raise too many false alarms.
+- Our word lists, which are only asked while Prism is silent, know three of the four missed sentences, but alone they raise too many false alarms. Asking 105B as well was built and measured the same day, and didn't help: it saw no danger in the sentence in Odia either.
 - **Not shown:** real people, old voices, dialects, a loudspeaker, a dropped word, or live listening. The clips were sent whole, while a call listens as they speak.
 
 ## Three ways to ring
