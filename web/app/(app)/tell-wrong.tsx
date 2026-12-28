@@ -83,7 +83,8 @@ export function Wrong({ card }: { card: Card }) {
         type="button"
         disabled={step === "busy"}
         onClick={() => setStep("counted")}
-        className={secondary}
+        // It is scrolled to, and both answers have to be above the tabs then.
+        className={`${secondary} scroll-mb-44`}
       >
         {t.sendNo}
       </button>
