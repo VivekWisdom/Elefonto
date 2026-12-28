@@ -24,7 +24,7 @@ There is never a second try, not even after an error. If Sarvam doesn't answer, 
 They may have said "stop" on a call whose outcome never came, whose words came only in part or not at all, or that Prism couldn't check. A line from a speaker we don't know counts as missing words. Ten minutes after it began, their ordinary phone is paused. The page says that we don't know how the call went, never that they asked us to stop. Calls by link go on.
 
 - The pause ends when the user has asked them and saves their yes. That yes has to be newer than the call.
-- `phone_rings.checked_at` is set only after the check for a stop, or when they said nothing. If the words came in part first and as a whole later, the whole ones are checked too, and a stop or an emergency in them counts. The recap stays as it was. Whatever fails on the way leaves it empty, so in doubt the phone is paused.
+- `phone_rings.checked_at` is set only after the check for a stop, or when they said nothing. If the words came in part first, with a gap that shows, and as a whole later, the whole ones are checked too, and a stop or an emergency in them counts. The recap stays as it was. Whatever fails on the way leaves it empty, so in doubt the phone is paused.
 - If only the recap failed, after the check for a stop, it is paused as well: the two look the same afterwards.
 - A real stop is final and an emergency is alerted at once, as before, also when the outcome comes late.
 

@@ -360,12 +360,13 @@ def test_a_stop_that_only_the_second_delivery_brings_counts(home, read):
 def test_an_emergency_that_only_the_second_delivery_brings_is_alerted(home, read):
     rang(home)
     outcome(home, [HELLO, THEIRS, GAP])
-    already = len(home.told)
+    already, before = len(home.told), calls(home)[0]["recap"]
     home.heard = {Event.EMERGENCY}
     outcome(home, [HELLO, THEIRS, {"role": "user", "en_text": "I have chest pain"}])
     ((name, note, _),) = home.told[already:]
     assert (name, note["kind"], note["name"]) == ("Meera", "emergency", "Kamla")
     assert calls(home)[0]["outcome"] == "emergency"
+    assert calls(home)[0]["recap"] == before  # the user was told of it already
 
 
 def test_the_call_counts_as_checked_only_once_all_their_words_were_read(home, read):
@@ -381,6 +382,17 @@ def test_the_call_counts_as_checked_only_once_all_their_words_were_read(home, re
     assert row["checked_at"] and len(read) == 3
     outcome(home, [HELLO, THEIRS, THEIRS])  # and once more, which costs nothing
     assert len(read) == 3
+
+
+def test_a_later_delivery_without_their_words_does_not_make_it_checked(home, read):
+    rang(home)
+    home.heard = phone_line.Unchecked()
+    outcome(home, [HELLO, STOP])
+    outcome(home, [HELLO])
+    (row,) = home.db.rows("phone_rings")
+    assert row["checked_at"] is None
+    a_day_later(home)
+    assert look(home)["cannot"] == NoRing.NOT_CHECKED
 
 
 def test_a_second_webhook_that_was_left_on_does_not_mark_it_as_checked(home, read):

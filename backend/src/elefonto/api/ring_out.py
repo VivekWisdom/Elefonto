@@ -268,7 +268,9 @@ async def they_spoke(
     `whole`: no words of theirs are missing. Only such words, once they were really read, make the
     call count as checked."""
     if not any(by_them for by_them, _ in turns):
-        if whole:  # they said nothing, so there was no stop
+        # They said nothing, so there was no stop. Only the first delivery can say that: an earlier
+        # one may have had words that nobody could read.
+        if whole and ring.state == "ringing":
             await rings.checked(ring.id)
         return
     call = incoming.Finished(
@@ -302,7 +304,7 @@ async def look_again(ring: rings.Rung, call: incoming.Finished) -> None:
         if Event.STOP in events:
             await store.stop_calls(ring.person.id)
         if Event.EMERGENCY in events:
-            await store.finish_call(call.id, Outcome.EMERGENCY, recap="none")
+            await store.finish_call(call.id, Outcome.EMERGENCY)
         await rings.checked(ring.id)
     except (phone_line.Unchecked, store.StoreError) as error:
         logger.error("a phone we rang still isn't checked (%s)", type(error).__name__)
