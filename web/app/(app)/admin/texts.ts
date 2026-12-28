@@ -1,40 +1,45 @@
 import { dayAndMonth } from "@/lib/times";
 import { en } from "@/lib/words/en";
+import { adminLink } from "./link";
 
 /**
  * Everything on the admin page. Only the owner reads it, so it is in English in every language and
  * isn't in `lib/words`. The counts keep the texts they had there, also in English.
  */
 export const t = {
-  title: "Admin",
+  title: adminLink.name,
   about: "Only you see this page.",
-  open: "Phone numbers, features and accounts.",
   settings: "Settings",
   notReady:
     "Nothing can be changed here yet: the database doesn’t have the tables of this page. Run “supabase db push” first.",
-  failed: "That didn’t work, and nothing was changed. Try again.",
+  failed: "That didn’t work. Look at how it is now, and try again.",
   soon: "It counts within a few seconds.",
   keep: "Leave it as it is",
 
   numbers: "Phone numbers",
   own: "Your number",
+  /** When it belongs to another account. */
+  first: "The first number",
   shared: "The shared number",
   forNamed: "For everyone you let use the phone line.",
   gone: "This number belongs to nobody. Its account was deleted, so nobody hears of calls to it. Link it to an account.",
   notSetUp: "It isn’t fully set up on the server.",
   missing: (names: string[]) => `Missing or wrong there: ${names.join(", ")}`,
   byServer: "Linked by a setting on the server.",
+  unheard: (name: string) =>
+    `Alerts reach nobody: ${name} has no browser with notifications and no phone with the app. That is also so when a caller needs help.`,
   alerts: (on: boolean) => `Alerts ${onOff(on)}`,
   join: (on: boolean) => `Join ${onOff(on)}`,
   onlyMine: (on: boolean) => `Only my people ${onOff(on)}`,
   link: "Link to another account",
   email: "The email they sign in with",
+  firstSpace: "Link to the first space, which opens with the code",
   look: "Find the account",
   unknown: "Nobody has signed in with that email.",
   again: "That email belongs to another account now. Find it again.",
-  linkTo: (name: string, email: string | null) => `Link your number to ${whose(name, email)}?`,
+  linkTo: (name: string, email: string | null) => `Link this number to ${whose(name, email)}?`,
   stays: "People and saved numbers don’t move. They stay in the account they are in.",
-  joinStays: "Join still rings the phone number that is set at Sarvam.",
+  noJoin: "Join is off for this account. It rings the phone number that is set at Sarvam, and that one belongs to another account.",
   linkYes: (name: string) => `Link it to ${name}`,
   linked: (name: string) => `The number belongs to ${name} now.`,
 
@@ -55,6 +60,10 @@ export const t = {
   admin: "Admin",
   mayUse: "May use the phone line",
   mayNot: "May not use the phone line",
+  /** The first number is linked to them, and nobody allowed them more. */
+  onlyFirst: "Has the first number, and no more",
+  first50: "Not more than 50 are shown. Search for the others by email.",
+  two: "Two accounts have this email, so nobody can tell which one is meant. Taking it back works, and counts for both.",
   give: "Allow it",
   take: "Take it back",
   askGive: (who: string) => `Let ${who} use the phone line? The AI can then ring phones for them.`,
@@ -66,6 +75,8 @@ export const t = {
   wrote: en.access.wrote,
   nobodyWrote: "Nobody has written yet.",
   changes: "Changes",
+  keptFor: "A line stays for one year. Nobody can change it.",
+  didntGo: (what: string) => `Didn’t go through: ${what}`,
   noChanges: "Nothing has been changed here yet.",
   deleted: "a deleted account",
 };
@@ -73,7 +84,6 @@ export const t = {
 export type FeatureName =
   | "phone_alerts"
   | "join"
-  | "only_my_people"
   | "shared_line"
   | "ring_out"
   | "own_voice"
@@ -94,11 +104,6 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Join a phone call",
     stops: "Nobody can join a call on the phone line, also not one that is going on.",
     needs: "LINE_JOINS",
-  },
-  only_my_people: {
-    name: "Only my people",
-    stops: "Anyone who rings can leave a message again, also where this was chosen.",
-    needs: "LINE_CLOSES",
   },
   shared_line: {
     name: "The shared number",
@@ -156,14 +161,18 @@ export type Change = {
   new: string | null;
 };
 
-export function changed({ what, about, old, new: now }: Change) {
+export function changed(change: Change): string {
+  const { what, about, old, new: now } = change;
+  if (what.startsWith("failed:")) {
+    return t.didntGo(changed({ ...change, what: what.slice("failed:".length) }));
+  }
   const [kind, key] = what.split(":");
   if (kind === "feature") {
     const name = key in FEATURES ? FEATURES[key as FeatureName].name : key;
     return `${name}: ${old} → ${now}`;
   }
   if (kind === "line") {
-    const number = key === "first" ? t.own : t.shared;
+    const number = key === "first" ? t.first : t.shared;
     return `${number}: ${old ?? t.deleted} → ${now ?? t.deleted}`;
   }
   if (what === "phone_access") return `Phone line for ${about ?? t.deleted}: ${old} → ${now}`;

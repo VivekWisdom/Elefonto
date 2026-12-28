@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import { madeUpMe } from "./made-up-people.ts";
 import { screen } from "./testing/screen.ts";
@@ -18,19 +18,22 @@ let refused: Record<string, [number, string]> = {};
 
 const line = {
   line: "first", shared: false, missing: [], account: { name: "Meera", email: MEERA }, gone: false,
-  linked_here: true, alerts: true, join: true, only_my_people: false,
+  yours: true, linked_here: true, alerts: true, reaches: true, join: true, join_elsewhere: false,
+  only_my_people: false,
 };
 const second = { ...line, line: "second", shared: true, account: null, missing: ["SHARED_LINE_ON"] };
 const overview = {
   ready: true,
   lines: [line, second],
+  first_space: false,
   features: [
     { feature: "chat", state: "on" },
     { feature: "questions", state: "off" },
     { feature: "plan_agent", state: "not_set_up" },
   ],
 };
-const account = { name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false };
+const account = { name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
+const tara = { id: 2, name: "Tara", email: TARA, reaches: true, join: true };
 
 beforeEach(() => {
   sent = [];
@@ -39,7 +42,7 @@ beforeEach(() => {
     "GET /api/admin": overview,
     "GET /api/admin/accounts": [account, { ...account, name: "Meera", email: MEERA, is_admin: true }],
     "POST /api/admin/accounts": [account],
-    "POST /api/admin/line/look": { id: 2, name: "Tara", email: TARA },
+    "POST /api/admin/line/look": tara,
     "GET /api/admin/log": [
       { at: "2026-12-27T12:00:00Z", by: MEERA, what: "line:first", about: null, old: null, new: TARA },
     ],
@@ -83,7 +86,8 @@ test("a number is linked only after the email and a question with the name, the 
   assert.deepEqual(sent.at(-1), { path: "/api/admin/line/look", method: "POST", json: { email: TARA } });
   const question = asked(shown)!;
   assert.ok(question.text.startsWith(t.linkTo("Tara", TARA)));
-  assert.ok(question.text.includes(t.stays) && question.text.includes(t.joinStays));
+  assert.ok(question.text.includes(t.stays) && !question.text.includes(t.noJoin));
+  assert.ok(!question.text.includes(t.unheard("Tara")));
   assert.ok(question.text.indexOf(t.keep) < question.text.indexOf(t.linkYes("Tara")));
   await shown.press(t.keep);
   assert.equal(asked(shown), undefined);
@@ -224,8 +228,158 @@ test("for anyone else there is no such page, and Settings doesn't speak of it", 
   await assert.rejects(page(), /not found/);
   const settings = readFileSync(new URL("../settings/settings-screen.tsx", FOLDER), "utf8");
   assert.equal(settings.split("/admin\"").length, 2);
+  const { adminLink } = await import("../app/(app)/admin/link.ts");
   assert.match(settings, /\{me\.sees_numbers && <Page href="\/admin"/);
   assert.equal(madeUpMe(en).sees_numbers, false); // the tour
   const others = JSON.stringify([en, bn]);
-  for (const text of [t.open, t.numbers, t.link]) assert.ok(!others.includes(text), text);
+  for (const text of [adminLink.about, t.numbers, t.link]) assert.ok(!others.includes(text), text);
+});
+
+/** Every file that comes along with this one, without what is only fetched later. */
+function broughtBy(file: URL, seen = new Map<string, string>()) {
+  if (seen.has(file.href)) return seen;
+  const source = readFileSync(file, "utf8");
+  seen.set(file.href, source);
+  for (const [, type, name] of source.matchAll(/^(?:import|export) (type )?[^;]*?from "([^"]+)"/gm)) {
+    if (type || !/^[@.]/.test(name)) continue;
+    const base = name.startsWith("@/") ? new URL(`../${name.slice(2)}`, import.meta.url) : new URL(name, file);
+    const found = ["", ".ts", ".tsx", "/index.ts"].map((end) => new URL(base.href + end));
+    const there = found.find((one) => existsSync(one) && statSync(one).isFile());
+    if (there && /\.tsx?$/.test(there.pathname)) broughtBy(there, seen);
+  }
+  return seen;
+}
+
+test("nobody else loads the texts of the page, or the names of the server's settings", async () => {
+  const { FEATURES, t } = await texts();
+  const files = broughtBy(new URL("../settings/settings-screen.tsx", FOLDER));
+  assert.ok(files.size > 20);
+  const all = [...files.values()].join("\n");
+  assert.ok(![...files.keys()].some((one) => one.endsWith("/admin/texts.ts")));
+  for (const { needs } of Object.values(FEATURES)) {
+    for (const [name] of needs.matchAll(/[A-Z]+(_[A-Z]+)*/g)) {
+      if (name.includes("_")) assert.ok(!all.includes(name), name);
+    }
+  }
+  for (const text of [t.notReady, t.stays, t.noJoin]) assert.ok(!all.includes(text), text);
+  // The page itself has them, so this looks in the right place.
+  assert.ok([...broughtBy(new URL("admin-screen.tsx", FOLDER)).keys()].some((one) => one.endsWith("/admin/texts.ts")));
+});
+
+test("an account that no alert can reach is said before linking and on the card, and never “on”", async () => {
+  const { t } = await texts();
+  answers["POST /api/admin/line/look"] = { ...tara, reaches: false, join: false };
+  answers["GET /api/admin"] = { ...overview, lines: [{ ...line, reaches: false }] };
+  const shown = await page();
+  assert.ok(shown.text().includes(t.unheard("Meera")));
+  assert.ok(!shown.text().includes(t.alerts(true)));
+  await shown.press(t.link);
+  await type(shown, "email", TARA);
+  assert.ok(asked(shown)!.text.includes(t.unheard("Tara")));
+  assert.ok(asked(shown)!.text.includes(t.noJoin));
+  answers["GET /api/admin"] = overview;
+  assert.ok((await page()).text().includes(t.alerts(true)));
+});
+
+test("when Join rings another account's phone the card says why it is off", async () => {
+  const { t } = await texts();
+  const linked = { ...line, yours: false, join: false, join_elsewhere: true };
+  answers["GET /api/admin"] = { ...overview, lines: [linked] };
+  const shown = await page();
+  assert.ok(shown.text().includes(t.noJoin) && !shown.text().includes(t.join(false)));
+  // And it isn't called theirs.
+  const names = shown.all("h3").map((one) => one.text);
+  assert.ok(names.includes(t.first) && !names.includes(t.own));
+});
+
+test("the number can go back to the first space, which has no email", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  await shown.press(t.link);
+  assert.ok(!shown.all("button").some((one) => one.text === t.firstSpace));
+  answers["GET /api/admin"] = { ...overview, first_space: true };
+  answers["POST /api/admin/line/look"] = { ...tara, name: "Baa", email: null };
+  const other = await page();
+  await other.press(t.link);
+  await other.press(t.firstSpace);
+  assert.ok(asked(other)!.text.startsWith(t.linkTo("Baa", null)));
+  await other.press(t.linkYes("Baa"));
+  assert.deepEqual(changes().at(-1)!.json, { first_space: true, id: 2 });
+});
+
+test("there is a way out of the email form, and the keyboard goes back to its button", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  const button = () => shown.all("button").find((one) => one.text === t.link);
+  assert.equal(button()!.props.autoFocus, false);
+  await shown.press(t.link);
+  await shown.press(t.keep);
+  assert.equal(shown.all("form").some((one) => one.text.includes(t.email)), false);
+  assert.equal(button()!.props.autoFocus, true);
+  assert.deepEqual(sent.filter(({ method }) => method !== "GET"), []);
+});
+
+test("after a switch the keyboard is on its button again", async () => {
+  const { FEATURES, t } = await texts();
+  const shown = await page();
+  const button = (name: string) =>
+    shown.all("button").find((one) => String(one.props["aria-label"] ?? "").endsWith(name))!;
+  assert.equal(button(FEATURES.chat.name).props.autoFocus, false);
+  await shown.press(t.switchOff);
+  await shown.press(t.switchOff);
+  assert.equal(button(FEATURES.chat.name).props.autoFocus, true);
+  for (const name of [FEATURES.chat.name, FEATURES.questions.name]) {
+    assert.ok(!("disabled" in button(name).props)); // or the browser takes the keyboard away
+  }
+  await shown.press(t.give);
+  await shown.press(t.give);
+  assert.equal(button(TARA).props.autoFocus, true);
+});
+
+test("“Only my people” is no switch", async () => {
+  const { FEATURES } = await texts();
+  assert.ok(!("only_my_people" in FEATURES));
+});
+
+test("whoever has the number never reads that they may not use the phone line", async () => {
+  const { t } = await texts();
+  answers["GET /api/admin/accounts"] = [{ ...account, has_line: true }];
+  const shown = await page();
+  assert.ok(shown.text().includes(t.onlyFirst) && !shown.text().includes(t.mayNot));
+});
+
+test("two accounts with one email are both shown, and can't be given access", async () => {
+  const { t } = await texts();
+  const two = { ...account, name: "Tara two", since: "2026-12-20T08:00:00Z" };
+  answers["GET /api/admin/accounts"] = [account, two];
+  refused["PUT /api/access"] = [409, "two"];
+  const shown = await page();
+  assert.ok(shown.text().includes("Tara two"));
+  await shown.press(t.give);
+  await shown.press(t.give);
+  assert.ok(shown.text().includes(t.two));
+});
+
+test("it says so when the list stops at 50", async () => {
+  const { t } = await texts();
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, n) => ({ ...account, email: `p${n}@example.test` }));
+  for (const [count, says] of [[49, false], [50, true]] as const) {
+    answers["GET /api/admin/accounts"] = many(count);
+    assert.equal((await page()).text().includes(t.first50), says);
+  }
+  const api = readFileSync(new URL("../../backend/src/elefonto/stores/admin.py", import.meta.url), "utf8");
+  assert.match(api, /^SHOWN = 50$/m);
+});
+
+test("the log says for how long it is kept, and which change didn't go through", async () => {
+  const { t } = await texts();
+  const at = "2026-12-27T12:00:00Z";
+  const one = { at, by: MEERA, what: "line:first", about: null, old: MEERA, new: TARA };
+  answers["GET /api/admin/log"] = [{ ...one, what: "failed:line:first" }, one];
+  const shown = await page();
+  const text = `${t.first}: ${MEERA} → ${TARA}`;
+  assert.ok(shown.text().includes(t.keptFor));
+  assert.equal(shown.all("p").filter((each) => each.text === t.didntGo(text)).length, 1);
+  assert.equal(shown.all("p").filter((each) => each.text === text).length, 1);
 });

@@ -13,6 +13,8 @@ type Props = { all: Feature[]; canSwitch: boolean; onChange: () => void };
 /** What the server allows can be switched off here, and on again. The rest is only named. */
 export function Features({ all, canSwitch, onChange }: Props) {
   const [asking, setAsking] = useState<FeatureName | null>(null);
+  /** The one that was asked about last: its button gets the keyboard back. */
+  const [asked, setAsked] = useState<FeatureName | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const here = all.filter(({ state }) => state !== "not_set_up");
@@ -23,13 +25,20 @@ export function Features({ all, canSwitch, onChange }: Props) {
     setFailed(false);
     try {
       await api("/api/admin/feature", { method: "PUT", json: { feature, on } });
-      onChange();
     } catch {
       setFailed(true);
     } finally {
+      onChange();
       setAsking(null);
       setBusy(false);
     }
+  }
+
+  function press({ feature, state }: Feature) {
+    if (busy) return;
+    if (state === "off") return void change(feature, true);
+    setAsking(feature);
+    setAsked(feature);
   }
 
   return (
@@ -60,9 +69,11 @@ export function Features({ all, canSwitch, onChange }: Props) {
                 {canSwitch && (
                   <button
                     type="button"
-                    disabled={busy}
+                    autoFocus={asked === feature}
+                    // Not `disabled`, which would take the keyboard away from it.
+                    aria-disabled={busy}
                     aria-label={`${state === "on" ? t.switchOff : t.switchOn}: ${FEATURES[feature].name}`}
-                    onClick={() => (state === "on" ? setAsking(feature) : void change(feature, true))}
+                    onClick={() => press({ feature, state })}
                     className={small}
                   >
                     {state === "on" ? t.switchOff : t.switchOn}

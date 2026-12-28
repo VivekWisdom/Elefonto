@@ -19,7 +19,7 @@ import { TourLink } from "@/components/tour-offer";
 import { useLoad } from "@/lib/api";
 import type { Me } from "@/lib/people";
 import { heading, hint, quiet, secondary, title } from "@/lib/ui";
-import { t as admin } from "../admin/texts";
+import { adminLink } from "../admin/link";
 
 /**
  * The language of the screens, notifications and the account. The language of someone's calls is on
@@ -62,7 +62,7 @@ export function SettingsScreen() {
         about={me.can_send_messages ? words.family.voiceAbout : words.voice.about}
       />
 
-      {me.sees_numbers && <Page href="/admin" name={admin.title} about={admin.open} />}
+      {me.sees_numbers && <Page href="/admin" name={adminLink.name} about={adminLink.about} />}
 
       <ShareApp />
 

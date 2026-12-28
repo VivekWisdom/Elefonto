@@ -19,6 +19,8 @@ type Overview = {
   /** False before the database has the tables of this page. */
   ready: boolean;
   lines: Line[];
+  /** The space that opens with the owner's code is there, and doesn't have the number. */
+  first_space: boolean;
   features: Feature[];
 };
 
@@ -38,7 +40,12 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
         <p className={hint}>{t.about}</p>
         {!data.ready && <p className="border-l-4 border-danger pl-4 text-lg">{t.notReady}</p>}
       </header>
-      <PhoneNumbers lines={data.lines} canLink={data.ready} onChange={reload} />
+      <PhoneNumbers
+        lines={data.lines}
+        canLink={data.ready}
+        firstSpace={data.first_space}
+        onChange={reload}
+      />
       <div>
         <Features all={data.features} canSwitch={data.ready} onChange={reload} />
         <Accounts canSearch={data.ready} onChange={reload} />

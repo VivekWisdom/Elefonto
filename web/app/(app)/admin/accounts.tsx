@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
-import { api, useLoad } from "@/lib/api";
+import { api, ApiError, useLoad } from "@/lib/api";
 import { field, hint, label, secondary } from "@/lib/ui";
 import { AskFirst, Said } from "./ask-first";
 import { small } from "./features";
@@ -15,9 +15,12 @@ type Account = {
   since: string;
   phone_access: boolean;
   is_admin: boolean;
+  /** The first number answers for them. */
+  has_line: boolean;
 };
 
 const PATH = "/api/admin/accounts";
+const MOST = 50; // `SHOWN` in the API
 
 /** Who has an account. The ones that may use the phone line first, then the newest. */
 export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange: () => void }) {
@@ -26,15 +29,16 @@ export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange
   /** What was looked for, and who was found. */
   const [found, setFound] = useState<{ email: string; accounts: Account[] } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await work();
-    } catch {
-      setFailed(true);
+    } catch (reason) {
+      const two = reason instanceof ApiError && reason.detail === "two";
+      setFailed(two ? t.two : t.failed);
     } finally {
       setBusy(false);
     }
@@ -84,15 +88,17 @@ export function Accounts({ canSearch, onChange }: { canSearch: boolean; onChange
           </button>
         </form>
       )}
-      <Said failed={failed ? t.failed : null} done={shown && !shown.length ? t.nobody : null} />
+      <Said failed={failed} done={shown && !shown.length ? t.nobody : null} />
       {!shown && notLoaded && <LoadFailed error={notLoaded} onRetry={reload} />}
       {shown && (
         <ul className="flex flex-col divide-y divide-foreground/10">
-          {shown.map((one, at) => (
-            <One key={one.email ?? at} account={one} busy={busy} onChange={change} />
+          {shown.map((one) => (
+            // Two accounts can have one email.
+            <One key={`${one.email} ${one.since}`} account={one} busy={busy} onChange={change} />
           ))}
         </ul>
       )}
+      {shown && shown.length >= MOST && <p className={hint}>{t.first50}</p>}
     </Fold>
   );
 }
@@ -104,8 +110,10 @@ type OneProps = {
 };
 
 function One({ account, busy, onChange }: OneProps) {
-  const { name, email, since, phone_access: may, is_admin } = account;
+  const { name, email, since, phone_access: may, is_admin, has_line } = account;
   const [asking, setAsking] = useState(false);
+  /** Once it asked, the button that comes back gets the keyboard. */
+  const [asked, setAsked] = useState(false);
   return (
     <li className="flex flex-col gap-1 py-3">
       <p className="text-lg font-semibold wrap-anywhere">{whose(name, email)}</p>
@@ -124,13 +132,18 @@ function One({ account, busy, onChange }: OneProps) {
       ) : (
         !is_admin && (
           <div className="flex items-center justify-between gap-3">
-            <p className="min-w-0 text-lg">{may ? t.mayUse : t.mayNot}</p>
+            <p className="min-w-0 text-lg">{may ? t.mayUse : has_line ? t.onlyFirst : t.mayNot}</p>
             {email && (
               <button
                 type="button"
-                disabled={busy}
+                autoFocus={asked}
+                aria-disabled={busy}
                 aria-label={`${may ? t.take : t.give}: ${email}`}
-                onClick={() => setAsking(true)}
+                onClick={() => {
+                  if (busy) return;
+                  setAsking(true);
+                  setAsked(true);
+                }}
                 className={small}
               >
                 {may ? t.take : t.give}

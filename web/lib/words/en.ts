@@ -930,7 +930,7 @@ export const en = {
       notification: "Notifications that didn’t arrive",
       save: "Things that couldn’t be saved",
       voice: "Copied voices that were reported",
-      line: "The phone line, whose account is gone",
+      line: "Calls to the phone line that belonged to nobody, or weren’t checked",
     },
     broken: "Something in the app isn’t working. Open it to see what.",
   },
