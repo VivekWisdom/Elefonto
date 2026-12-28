@@ -52,6 +52,8 @@ body:has([data-calling]) footer {
   display: none;
 }
 @custom-variant short (@media (max-height: 40rem));
+/* Very large letters, or a phone on its side: only what is needed most still fits. */
+@custom-variant tight (@media (max-height: 30rem));
 
 @layer base {
   h1,

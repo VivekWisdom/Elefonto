@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { FamilyCallLine } from "@/components/family-call-line";
 import { LoadFailed } from "@/components/load-failed";
 import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
@@ -165,6 +166,7 @@ export function TodayScreen() {
           </Link>
           {planned}
         </OtherCalls>
+        <FamilyCallLine />
         {data.setup === "done" && <NotificationOffer />}
         {unfinished}
       </div>
@@ -304,6 +306,7 @@ export function TodayScreen() {
         {urgent && <ReadyToTalk people={data.ready} />}
       </OtherCalls>
       {!urgent && planned}
+      {!urgent && !calling && <FamilyCallLine />}
       {!urgent && data.setup === "done" && <NotificationOffer />}
       {!urgent && unfinished}
     </>
