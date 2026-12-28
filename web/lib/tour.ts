@@ -11,14 +11,17 @@ export type Stop = {
   lit: readonly string[];
   /** Open the fold it means, to show what is in it. */
   opens?: boolean;
+  /** It is in the menu, which is there before the screen has loaded. */
+  inMenu?: boolean;
 };
 
-/** In this order. For another one, add it here, mark its element, and write its text. */
+/** In this order, and no more than eight. For another one, add it here, mark its element, and write its text. */
 export const STOPS = [
   { id: "today", screen: "today", lit: ["who"] },
   { id: "call", screen: "today", lit: ["call"] },
-  { id: "tell", screen: "today", lit: ["tell"] }, // only where he can be told what to do
+  { id: "tell", screen: "today", lit: ["elephant"], inMenu: true }, // only with `tell_stays`
   { id: "recap", screen: "recap", lit: ["recap"] },
+  { id: "write", screen: "recap", lit: ["write"] }, // only where there is a chat
   { id: "calendar", screen: "calendar", lit: ["add"], opens: true },
   { id: "person", screen: "person", lit: ["yes", "times"] },
   { id: "settings", screen: "settings", lit: ["language", "hours"] },
@@ -40,45 +43,66 @@ export function insteadOf(at: StopId, by: 1 | -1, gone: readonly StopId[]): Stop
 }
 
 /**
- * The stops of a screen that have nothing on it, once any of the others has: then it has loaded.
- * Null until then.
+ * The stops of a screen that have nothing on it, once any of the others in the page itself has: then
+ * it has loaded. Null until then.
  */
 export function notThere(screen: Screen, seen: (thing: string) => boolean): StopId[] | null {
-  const all = STOPS.filter((stop) => stop.screen === screen);
+  const all: Stop[] = STOPS.filter((stop) => stop.screen === screen);
   const missing = all.filter(({ lit }) => !lit.some(seen));
-  return missing.length < all.length ? missing.map(({ id }) => id) : null;
+  const loaded = all.some((stop) => !stop.inMenu && !missing.includes(stop));
+  return loaded ? missing.map(({ id }) => id as StopId) : null;
 }
 
 /* Where things are. All in pixels from the top left of the window. */
 
 export type Box = { left: number; top: number; right: number; bottom: number };
-/** The part of the window between the line at the top and the tabs. */
-export type View = { top: number; bottom: number };
+/**
+ * The part of the window between the line at the top and the tabs. With a `width` it is the wide
+ * layout: the menu is at the side, and the elephant's group may stand beside what is lit.
+ */
+export type View = { top: number; bottom: number; width?: number };
 
 /** Between what is lit and the elephant's group, and around what is lit. */
 export const GAP = 20;
 export const ROUND = 8;
+/** How wide the group is in the wide layout, with the room at its sides. On a phone it fills the window. */
+export const GROUP = 384;
 
 const around = (boxes: Box[]) => ({
+  left: Math.min(...boxes.map((box) => box.left)) - ROUND,
+  right: Math.max(...boxes.map((box) => box.right)) + ROUND,
   top: Math.min(...boxes.map((box) => box.top)) - ROUND,
   bottom: Math.max(...boxes.map((box) => box.bottom)) + ROUND,
 });
 
-/** As many as fit beside the group of this height, and always the first. */
+/** On which side of what is lit the group has room. Null: only under or above it. */
+function sideOf(boxes: Box[], { width }: View): "left" | "right" | null {
+  if (!width) return null;
+  const { left, right } = around(boxes);
+  if (right + GROUP <= width) return "right";
+  return left - GROUP >= 0 ? "left" : null;
+}
+
+/** As many as fit together with the group of this height, and always the first. */
 export function thatFit(boxes: Box[], view: View, group: number): Box[] {
-  const room = view.bottom - view.top - group - GAP;
-  const fits = (some: Box[]) => around(some).bottom - around(some).top <= room;
+  const all = view.bottom - view.top;
+  const fits = (some: Box[]) =>
+    around(some).bottom - around(some).top <= (sideOf(some, view) ? all : all - group - GAP);
   let some = boxes;
   while (some.length > 1 && !fits(some)) some = some.slice(0, -1);
   return some;
 }
 
+type Place = { top: number; left: number; side: "left" | "right" | null; lit: Box[] };
+
 /**
- * Where the group goes: under what is lit, or above it. Something too tall for both is lit only as
- * far as the group, so the bubble never covers what it means.
+ * Where the group goes: beside what is lit if the window is wide enough, or else under it or above
+ * it. Something too tall for both is lit only as far as the group, so the bubble never covers what
+ * it means.
  */
-export function place(boxes: Box[], view: View, group: number): { top: number; lit: Box[] } {
-  const { top, bottom } = around(boxes);
+export function place(boxes: Box[], view: View, group: number): Place {
+  const { top, bottom, left: from, right: to } = around(boxes);
+  const side = sideOf(boxes, view);
   const cut = (from: number, to: number) =>
     boxes
       .map((box) => ({
@@ -88,23 +112,38 @@ export function place(boxes: Box[], view: View, group: number): { top: number; l
         bottom: Math.min(box.bottom + ROUND, to),
       }))
       .filter((box) => box.bottom > box.top);
+  if (side) {
+    return {
+      top: Math.max(view.top, Math.min(top, view.bottom - group)),
+      left: side === "right" ? to : from - GROUP,
+      side,
+      lit: cut(view.top, view.bottom),
+    };
+  }
+  // In the middle of it, but never over the edge of the window.
+  const left = view.width ? Math.max(0, Math.min((from + to - GROUP) / 2, view.width - GROUP)) : 0;
   if (top >= view.top && bottom + GAP + group <= view.bottom) {
-    return { top: bottom + GAP, lit: cut(view.top, view.bottom) };
+    return { top: bottom + GAP, left, side, lit: cut(view.top, view.bottom) };
   }
   if (bottom <= view.bottom && top - GAP - group >= view.top) {
-    return { top: top - GAP - group, lit: cut(view.top, view.bottom) };
+    return { top: top - GAP - group, left, side, lit: cut(view.top, view.bottom) };
   }
   // Too tall. What it begins with matters most, so the group stands at the bottom.
   const at = view.bottom - group;
-  return { top: at, lit: cut(view.top, at - GAP) };
+  return { top: at, left, side, lit: cut(view.top, at - GAP) };
 }
 
-/** How far to scroll first. Nothing if the whole thing and the group already fit. */
+/**
+ * How far to scroll first. Nothing if the whole thing and the group already fit, and no more than they
+ * need, so that what stands above the thing stays in view.
+ */
 export function scrollBy(boxes: Box[], view: View, group: number) {
   const { top, bottom } = around(boxes);
-  const { lit } = place(boxes, view, group);
+  const { lit, side } = place(boxes, view, group);
   const whole = lit.length === boxes.length && around(lit).bottom - ROUND >= bottom && top >= view.top;
-  return whole ? 0 : top - view.top;
+  if (whole) return 0;
+  const end = bottom + (side ? 0 : GAP + group);
+  return Math.min(top - view.top, Math.max(0, end - view.bottom) || Infinity);
 }
 
 /** The dark layer, as one path with a hole for each box. Fill it with `evenodd`. */

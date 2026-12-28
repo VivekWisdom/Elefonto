@@ -47,8 +47,16 @@ async def read_ask(
     on = is_on() and switches.allows(Feature.QUESTIONS)
     if not on or not asks.may_ask(person, now):
         return None
-    saved, language = await kept.of(person.id), Language(user.language)
-    ready = [one for one in saved if not one.used and now - one.created_at < asks.LASTS]
+    language = Language(user.language)
+    saved, avoid = await asyncio.gather(kept.of(person.id), store.unwanted(person.id))
+    # On a later call they may have said that they'd rather not talk about it.
+    ready = [
+        one
+        for one in saved
+        if not one.used
+        and now - one.created_at < asks.LASTS
+        and not asks.is_unwanted(one.english, avoid)
+    ]
     for one in ready:
         if text := one.text_in(language):
             return AskView(id=one.id, question=text)
@@ -104,9 +112,11 @@ async def translate(
 
 async def learned(user: store.User, person: Person) -> tuple[list[dict], asks.Material | None]:
     """The recaps, and what a model may know of them and of what the user kept."""
-    rows, allowed = await asyncio.gather(store.past_recaps(person.id), store.for_jumbo(person.id))
+    rows, allowed, avoid = await asyncio.gather(
+        store.past_recaps(person.id), store.for_jumbo(person.id), store.unwanted(person.id)
+    )
     who = asks.known(user.name, person.name)
-    return rows, asks.material(rows, [one.text for one in allowed], who)
+    return rows, asks.material(rows, [one.text for one in allowed], who, avoid)
 
 
 async def make(user: store.User, person: Person, language: Language, saved: Sequence[Ask]) -> None:

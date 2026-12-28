@@ -22,10 +22,18 @@ export const NOT_YET = 2;
 export const ABOUT: Partial<Record<Screen, number>> = { recap: AGREED, person: NOT_YET };
 
 /**
- * The switches that are on for them, by name, so that one may be here before `Me` has it. On the tour
- * nothing is spoken.
+ * What is switched on for them, as on the site. Only the elephant says nothing aloud and has no
+ * conversation, because on the tour nobody can press anything.
  */
-const ON = { can_tell: true, tell_speaks: false, tell_stays: false, tell_talks: false };
+const ON = {
+  can_tell: true,
+  tell_speaks: false,
+  tell_stays: true,
+  tell_talks: false,
+  can_chat: true,
+  can_send_messages: true,
+  can_keep_words: true,
+};
 
 export function madeUpMe({ language }: Words): Me {
   return {
@@ -45,9 +53,6 @@ export function madeUpMe({ language }: Words): Me {
     has_line: false,
     can_ring_phones: false,
     sees_numbers: false,
-    can_send_messages: false,
-    can_keep_words: false,
-    can_chat: false, // its stop at the recap shows the page without the chat
     notify_key: null,
     ...ON,
   };
@@ -121,6 +126,11 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     call_today: false,
     has_words: false,
   };
+  const chat = [
+    { kind: "recap", at: recap.created_at, recap },
+    { kind: "talked", at: iso(-6 * 24 + 1) },
+  ];
+  const noTexts = { more: false, has_texts: false, had_help: false, writing: null };
   const reminder: Entry = {
     person_id: AGREED,
     name: agreed.name,
@@ -153,8 +163,16 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     "/api/people": [agreed, notYet],
     [`/api/people/${AGREED}`]: { ...agreed, ...nothingYet, recaps: [recap] },
     [`/api/people/${NOT_YET}`]: { ...notYet, ...nothingYet },
+    [`/api/people/${AGREED}/chat`]: { ...noTexts, entries: chat },
+    [`/api/people/${NOT_YET}/chat`]: { ...noTexts, entries: [] },
+    [`/api/people/${AGREED}/chat/help`]: null,
+    [`/api/people/${NOT_YET}/chat/help`]: null,
+    [`/api/people/${AGREED}/thread`]: [{ date: laterDate(today, -6), lines: [] }],
+    [`/api/people/${NOT_YET}/thread`]: [],
     [`/api/people/${AGREED}/moments`]: [],
     [`/api/people/${NOT_YET}/moments`]: [],
+    "/api/words": { keep: null, any_saved: false, endless: false },
+    "/api/words/about-me": { any: false },
     "/api/calendar": calendar,
   };
   return (path) => {

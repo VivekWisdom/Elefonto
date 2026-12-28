@@ -14,11 +14,11 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import budget, notify, phone_line, store, switches, usage
+from .. import budget, faults, notify, phone_line, store, switches, usage
 from ..core import availability, incoming, limits
 from ..core.language import Language, in_language
 from ..core.prices import Feature as For
-from ..core.ring_out import NoRing, day_of, opening, why_not_ring
+from ..core.ring_out import NoRing, day_of, opening, used_today, why_not_ring
 from ..core.rules import Person, Refusal
 from ..sarvam import ring_out
 from ..stores import ring_out as rings
@@ -111,7 +111,7 @@ async def ring_behind(ticket: object, line: phone_line.Settings) -> rings.Rung |
 async def today_with(person: Person, now: datetime) -> RingView:
     last = await rings.latest(person.id)
     state = None
-    if last and day_of(person, last.created_at) == day_of(person, now):
+    if last and used_today(person, last.created_at, now):
         silent = last.state == "ringing" and now - last.created_at > HEARD_WITHIN
         state = "unknown" if silent else last.state
     return RingView(on=True, cannot=why_not_ring(person, now), state=state)
@@ -137,8 +137,11 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
         raise HTTPException(409, OUTSIDE_THEIR_TIMES)
     phone = await their_number(user, person, wanted.phone, line)
     # First the day's one try, then the limits: whatever fails from here on, nobody is rung twice.
+    last = await rings.latest(person.id)
+    if last and used_today(person, last.created_at, now):
+        raise HTTPException(409, "rang_today")
     ring_id = await rings.claim(person.id, day_of(person, now))
-    if ring_id is None:
+    if ring_id is None:  # pressed twice at once
         raise HTTPException(409, "rang_today")
     # `allow` lets the owner through. These calls have a limit for everyone.
     if reason := await budget.use(limits.Kind.RING_OUT, user):
@@ -203,6 +206,10 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
         usage.count_for(ring.user)
         usage.doing(For.RING_OUT)
         usage.on_the_phone(sent.duration)
+        if not turns:  # not even our opening
+            # Someone picked up, and nobody can check whether they asked us to stop or needed help.
+            logger.error("a phone we rang was answered, but what was said never came")
+            tasks.add_task(faults.note, faults.Fault.RECAP)
 
 
 async def they_spoke(

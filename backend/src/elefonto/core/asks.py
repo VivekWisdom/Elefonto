@@ -32,7 +32,7 @@ RELATIONS = frozenset(
 )
 SOMEONE = "someone close"
 
-# Below these a check says no. They are not measured yet: scripts/eval_asks.py does that.
+# Below these a check says no. scripts/eval_asks.py scores them.
 BASED = 0.6  # it is in the notes
 TOUCHES = 0.3  # it may be about something it must not be about
 SAME = 0.5  # it was asked before
@@ -228,10 +228,14 @@ def asked_before(rows: Sequence[Mapping]) -> list[str]:
 
 
 def material(
-    rows: Sequence[Mapping], allowed: Sequence[str], who: Sequence[names.Known]
+    rows: Sequence[Mapping],
+    allowed: Sequence[str],
+    who: Sequence[names.Known],
+    avoid: Sequence[str] = (),
 ) -> Material | None:
     """`rows` are recaps as the user sees them, newest first, and `allowed` what they let the AI
-    bring up. A line about a barred subject stays here, so that nothing can be made of it."""
+    bring up. A line about a barred subject stays here, so that nothing can be made of it, and so
+    does one about something in `avoid`: what they said they don't want to talk about."""
     notes: list[str] = []
     call_id = None
     for row in rows:
@@ -239,6 +243,8 @@ def material(
             continue
         for note in row["memories"]:
             if note["kind"] == recap.Kind.AVOID or touches(note["text"]):
+                continue
+            if is_unwanted(note["text"], avoid):
                 continue
             if len(notes) < NOTES and (line := without_names(note["text"], who)):
                 call_id = call_id or row["id"]
@@ -248,7 +254,9 @@ def material(
     kept = [
         line
         for one in allowed
-        if not touches(one) and (line := without_names(one, who, typed=True))
+        if not touches(one)
+        and not is_unwanted(one, avoid)
+        and (line := without_names(one, who, typed=True))
     ]
     return Material(call_id, tuple(dict.fromkeys([*notes, *kept])))
 
@@ -331,6 +339,54 @@ _LITTLE = frozenset(
 def _topics(text: str) -> set[str]:
     """The words that say what it is about. Five letters, so that "plant" and "planted" are one."""
     return {word[:5] for word in re.findall(r"[a-z]+", text.lower()) if word not in _LITTLE}
+
+
+# How a note says that they'd rather not, or don't know someone. Not what it is about.
+_RATHER_NOT = frozenset(
+    "all any anymore anyone anything as ask asked asks avoid avoids because bring brought but by "
+    "called detail details did didn discuss discussed discusses discussing doesn don familiar "
+    "further hasn haven he hear heard her hers him his isn know knows like likes matter mention "
+    "mentioned mentioning more name named names never no nobody not person people prefer prefers "
+    "rather recognise recognises recognize recognizes refuse refused refuses remember remembers "
+    "said says she someone something speak speaking subject subjects talk talked talking tell their "
+    "them they topic topics unknown want wanted wants wasn wish wishes won wouldn "
+    "d ll m re s t ve".split()
+)
+
+
+def _forms(word: str) -> set[str]:
+    """The word and what it may be a form of, so that "exams" and "exam" are one, or "moving" and
+    "move", but not "care" and "car"."""
+    found = {word}
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        found.add(word[:-1])
+        if word.endswith("ies"):
+            found.add(word[:-3] + "y")
+        elif word.endswith(("ses", "xes", "zes", "ches", "shes", "oes")):
+            found.add(word[:-2])
+    for one in tuple(found):
+        for ending in ("ing", "ed"):
+            stem = one.removesuffix(ending)
+            if stem == one or len(stem) < 2 or not re.search("[aeiouy]", stem):
+                continue  # "ring" and "shed" are whole words
+            found |= {stem, stem + "e"}
+            if len(stem) > 3 and stem[-1] == stem[-2]:
+                found.add(stem[:-1])
+            if stem.endswith("i"):
+                found.add(stem[:-1] + "y")
+    return {one[:5] for one in found}
+
+
+def is_unwanted(text: str, avoid: Sequence[str]) -> bool:
+    """About something they said they'd rather not talk about. One shared word is enough. The user
+    never learns of it: they get a fixed question."""
+
+    def about(line: str, leave_out: frozenset[str]) -> set[str]:
+        words = set(re.findall(r"[a-z]+", line.lower())) - _LITTLE - leave_out
+        return {form for word in words for form in _forms(word)}
+
+    barred = {form for one in avoid for form in about(one, _RATHER_NOT)}
+    return bool(about(text, frozenset()) & barred)
 
 
 def repeats(text: str, asked: Sequence[str]) -> bool:
@@ -456,6 +512,72 @@ def judged(n: int, answers: Mapping[str, Mapping], *, asked: bool) -> Dropped | 
 # --- in the language of the user's screens
 
 
+# Here a verb about "you" shows it, so the question is better about the thing.
+_THE_THING = {
+    Language.HINDI: "आपका केक कैसा बन रहा है?",
+    Language.MARATHI: "तुमचा केक कसा होतोय?",
+    Language.GUJARATI: "તમારી કેક કેવી બની રહી છે?",
+    Language.PUNJABI: "ਤੁਹਾਡਾ ਕੇਕ ਕਿਵੇਂ ਬਣ ਰਿਹਾ ਹੈ?",
+}
+
+
+def _about_the_thing(language: Language) -> str:
+    example = _THE_THING.get(language)
+    if example is None:
+        return ""
+    return f' For example, "How is the cake you are baking?" is "{example}"'
+
+
+# Prism missed "आप जो पतंग बना रहे हैं", which only a man is asked. So code looks too, for the forms
+# that are about "you". What has a thing for its subject is fine: "पतंग कैसी बन रही है".
+_DOES = "(?:बना|सीख|सिखा|पढ़|पढ़ा|लिख|देख|सुन|कर|लगा|बुन|उगा|खिला|गा|खेल|सोच|रख|खींच|सजा|पका|सिल|जोड़|चला|खा|पी|दे|ले)"
+_SHOWS_WHO: dict[Language, re.Pattern[str]] = {
+    Language.HINDI: re.compile(
+        r"(?<!\S)आप\s+(?!(?:ने|को|का|के|की|से|में|पर)\s)(?:.*\s)?"
+        r"(?:\S+त[ेी]|\S+ेंग[ेी]|\S+ए[ँं]ग[ेी]|रहे|रही|गए|गये|गई|गयी|चुके|चुकी"
+        r"|लाए|लाये|लाई|लायी|आए|आये|आई|आयी|थे|थीं|वाल[ेी]\s+(?:हैं|हो))(?=[\s?,])"
+        rf"|(?<!\S){_DOES}(?:त[ेी]|\s+रह[ेी])\s+(?:हैं|हो|थे|थीं)(?=[\s?,])"
+    ),
+    # "તમે", "ਤੁਸੀਂ" and "तुम्ही" also stand before what was done to a thing: "તમે જે કેક બનાવી". So after
+    # them only "went" counts, within one part of the sentence, and not as in "became".
+    Language.GUJARATI: re.compile(
+        r"(?:રહ્યાં?|રહી|ગયાં?|ગઈ|\S+વાનાં?|\S+વાની)\s+છો(?=[\s?,])"
+        r"|(?<!\S)તમે\s(?:[^,?]*\s)?(?<!બની\s)(?<!થઈ\s)(?:ગયાં?\s+હતાં?|ગઈ\s+હતી)(?=[\s?,])"
+    ),
+    Language.MARATHI: re.compile(
+        r"(?<!\S)तुम्ही\s(?:[^,?]*\s)?(?:गेल्या\s+होत्या(?:त)?|गेले\s+होते)(?=[\s?,])"
+    ),
+    Language.PUNJABI: re.compile(
+        r"(?:ਰਹੇ|ਰਹੀ|ਰਹੀਆਂ|ਗਏ|ਗਈ|\S+ਦੇ|\S+ਦੀ|\S+ਦੀਆਂ)\s+ਹੋ(?=[\s?,])"
+        r"|(?<!\S)ਤੁਸੀਂ\s(?:[^,?]*\s)?(?<!ਬਣ\s)(?<!ਹੋ\s)(?:ਗਏ|ਗਈ|ਗਈਆਂ)\s+(?:ਸੀ|ਸਨ)(?=[\s?,])"
+        # "You will". ਰੋਗੀ is a patient, and ਯੋਗੀ ends words such as "useful".
+        r"|(?<!\S)(?!ਰੋਗੀ[\s?,])(?!\S*ਯੋਗੀ)\S+[ਓੋ]ਗ(?:ੇ|ੀ|ੀਆਂ)(?=[\s?,])"
+    ),
+}
+
+# "You" as one says it to a child. 105B writes it although it is told not to, and in some of these
+# languages the verb after it shows a man or a woman as well.
+_FAMILIAR: dict[Language, frozenset[str]] = {
+    Language.HINDI: frozenset("तुम तुमने तुमको तुम्हें तुम्हारा तुम्हारी तुम्हारे तू तूने तुझे तेरा तेरी तेरे".split()),
+    Language.BENGALI: frozenset("তুমি তোমার তোমাকে তোমরা তোমাদের তুই তোর তোকে".split()),
+    Language.TAMIL: frozenset("நீ உன் உன்னோட உனக்கு உன்னை உன்ன".split()),
+    Language.TELUGU: frozenset("నువ్వు నువు నీవు నీ నీకు నీతో నిన్ను".split()),
+    Language.KANNADA: frozenset("ನೀನು ನೀನ್ ನಿನ್ನ ನಿನಗೆ".split()),
+    Language.MALAYALAM: frozenset("നീ നിന്റെ നിനക്ക് നിന്നെ".split()),
+    Language.MARATHI: frozenset("तू तुझा तुझी तुझे तुझं तुझ्या तुला".split()),
+    Language.GUJARATI: frozenset("તું તારો તારી તારું તારા તને તેં".split()),
+    Language.PUNJABI: frozenset("ਤੂੰ ਤੇਰਾ ਤੇਰੀ ਤੇਰੇ ਤੈਨੂੰ".split()),
+    Language.ODIA: frozenset("ତୁମେ ତୁମର ତୁମକୁ ତୁ ତୋର ତୋତେ".split()),
+}
+
+
+def is_well_put(text: str, language: Language) -> bool:
+    """Polite, and the same for a man and a woman."""
+    words = re.split(r"[\s.,!?;:।\"'()-]+", text)
+    shows = _SHOWS_WHO.get(language)
+    return not _FAMILIAR[language].intersection(words) and not (shows and shows.search(text))
+
+
 def translator_prompt(language: Language, relation: str) -> str:
     """No name, unlike for a recap: a question has none."""
     name = language.name.capitalize()
@@ -466,7 +588,7 @@ def translator_prompt(language: Language, relation: str) -> str:
 - Say exactly the same: nothing added, left out or explained. Each stays one question with one \
 question mark.
 - Never show whether the one who asks, the one who is asked or anyone else is a man or a woman. \
-Choose other words, such as a noun, where a verb would show it.
+Choose other words, such as a noun, where a verb would show it.{_about_the_thing(language)}
 - Use {name} letters for everything, also for English words that people use every day, such as \
 phone."""
 
@@ -491,6 +613,7 @@ def is_good(
         text.count("?") == 1
         and text.endswith("?")
         and "\n" not in text
+        and is_well_put(text, language)
         and translation.is_good(english, text, language, answers.get(f"line_{n}"))
         and _is_free_of(answers.get(f"gender_{n}"), SHOWS)
     )

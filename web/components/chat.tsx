@@ -339,7 +339,9 @@ function Chat({ person, version, onRemoved, children }: Props) {
               )}
             </>
           ) : (
-            <WriteText person={person} onSent={readAgain} />
+            <div data-tour="write">
+              <WriteText person={person} onSent={readAgain} />
+            </div>
           ))}
         <VoiceMessage person={person} inChat onSent={readAgain} />
         {(whole?.has_texts || entries.some(isText)) && (
@@ -505,6 +507,7 @@ function OnlyYou({ card, name, open }: { card: Card; name: string; open: boolean
   return (
     <details
       open={open}
+      data-tour={open ? "recap" : undefined}
       className="group rounded-2xl border-2 border-dashed border-foreground/40 bg-background px-4 py-2"
     >
       {/* It stays in sight over a long one, so that nobody takes the end of it for a message. */}

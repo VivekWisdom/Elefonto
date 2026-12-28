@@ -38,10 +38,10 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 | Instant Voice Cloning (beta), part of Sarvam Content Studio and used through its API | The opening, and nothing else. One saved voice for each style: warm, neutral, happy, expressive, sad. |
 | Saaras v4 | Live speech to text, Hindi mixed with English. Also checks the text that someone reads aloud before their voice is copied. |
 | Prism | Reads every reply for "stop calling me", an emergency, "I'm busy" and more. Checks each note for privacy and truth. Scores mood. |
-| Sarvam 105B | The AI's side of the chat, the notes for the recap, and translation. It can also write the question before a call, from recaps (switched off for now). |
+| Sarvam 105B | The AI's side of the chat, the notes for the recap, and translation. It also writes the question before a call, from recaps. |
 | Sarvam Translate | What the person said themselves in a recap, and live translation when 105B fails. |
 | Bulbul v4 Flash | The AI's voice. |
-| Sarvam Dictate | Writes down a reminder, a moment or what you tell the elephant to do, and fills in the form. Nothing is saved until you check it. |
+| Sarvam Dictate | Writes down a reminder, a moment or what you tell the elephant to do, and fills in the form. Nothing is saved until you check it, except a plain reminder told to the elephant, which has an Undo button. |
 | Document AI | Reads a photographed letter or recipe from home. You correct the text, and the photo isn't saved. |
 | Cowork (Managed Agents), an agent on Sarvam 105B | Turns a change to the week plan, such as "Kavya is travelling till Thursday", into changes from a fixed list. It sees labels instead of the group's names. Our code checks each change and makes the plan. |
 | Voice Agents | Answers a real phone number when the user can't pick up, says that it's an AI, and takes a message. Our code then checks the call and turns it into notes for the user ([how](docs/phone-line.md)). So far it works only for the maker and for accounts that the maker names. |
@@ -118,7 +118,7 @@ All with made-up conversations and synthetic voices:
 | Clean recaps, Hindi, English and Bengali | 48 to 51 of 57, with nothing private let through | 25 December |
 | Clean recaps, the eight newest languages | 69 of 72, with nothing private let through. Not used for tuning | 27 December |
 | Numbers and times read aloud | 55 of 55, in 11 languages. The AI spoke, and Sarvam wrote it down | 27 December |
-| Questions made from recaps | 29 shown, none about an illness, money, a death or a secret | 27 December |
+| Questions made from recaps | 28 shown, none about an illness, money, a death or a secret | 28 December |
 | "I will come" as a man or a woman says it, in 4 languages | 79 of 80 right and 1 refused, once the user has chosen | 27 December |
 | Delay before a reply | about 1.5 s | 27 December |
 

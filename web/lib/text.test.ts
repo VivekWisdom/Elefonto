@@ -261,6 +261,14 @@ test("the privacy page says what happens to a text, whether or not they are swit
   assert.doesNotMatch(page.split("If you write to someone")[1].slice(0, 200), /off for now/);
 });
 
+test("the privacy page says what the questions from recaps are made of, whether or not they are switched on", () => {
+  const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const said = page.split('"Questions made from your recaps",')[1].slice(0, 450);
+  assert.match(said, /Sarvam’s model writes them from up to eight notes/);
+  assert.match(said, /Your names are taken out first/);
+  assert.doesNotMatch(said, /off for now/i);
+});
+
 test("no page says any more that texts go by themselves after 30 days", () => {
   for (const page of ["privacy/page.tsx", "privacy/promises.tsx", "terms/page.tsx", "message/message-screen.tsx"]) {
     const source = readFileSync(new URL(`../app/${page}`, import.meta.url), "utf8").replace(/\s+/g, " ");

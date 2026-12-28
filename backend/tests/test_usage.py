@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from fastapi import BackgroundTasks
 from livekit.agents import metrics
 from livekit.rtc import EventEmitter
 from pydantic import ValidationError
@@ -790,7 +791,7 @@ def test_a_phone_that_the_ai_rang_is_counted_once(monkeypatch):
     monkeypatch.setattr(module, "body_of", body_of)
     for _ in range(2):  # Sarvam sends it again
         meters.append(usage.begin())
-        asyncio.run(ring_out.it_rang(None, None))
+        asyncio.run(ring_out.it_rang(None, BackgroundTasks()))
     assert noted(meters[0]) == {
         (Service.PHONE_AGENT, Unit.MINUTES): 1,
         (Service.TELEPHONY, Unit.PULSES): 1,
