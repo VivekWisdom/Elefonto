@@ -399,8 +399,8 @@ def test_a_call_leaves_today_once_they_have_talked(monkeypatch):
 def test_the_greeting_says_first_that_it_is_an_ai_and_then_that_it_records():
     text = (ROOT / "voice-agents/greeting.md").read_text(encoding="utf-8")
     hindi, english = text.split("**Hindi")[1].split("**English**")
-    assert 0 < hindi.index("AI") < hindi.index("{{user_name}}") < hindi.index("रिकॉर्ड")
-    assert 0 < english.index("an AI") < english.index("{{user_name}}") < english.index("recorded")
+    assert 0 < hindi.index("AI") < hindi.index("रिकॉर्ड") < hindi.index("{{says_hi}}")
+    assert 0 < english.index("an AI") < english.index("recorded") < english.index("{{says_en}}")
 
 
 @pytest.mark.parametrize(

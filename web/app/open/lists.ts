@@ -20,7 +20,7 @@ export const RULES: string[] = [
 export const LIMITS: string[] = [
   "Calls with a link are in the browser, in 11 languages. Your own screens are in the same 11, and a recap is translated into yours by an AI, which can get things wrong. Fluent speakers have checked the languages, but not every text added since. You send a link and they open it. Keep your page open, because that is where you join.",
   "Their phone rings by itself only with our app (mobile/). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.",
-  "The AI can also answer a real phone number when you can't pick up. So far only the maker of this app has one, and can give single accounts access. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.",
+  "The AI can also answer a real phone number when you can't pick up. The maker of this app has two such numbers. One is only the maker's, the other is for single accounts that the maker names. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.",
   "It hasn't been tested with many real people, real noisy rooms or strong accents.",
   "We can't prove that a voice is yours. You read a new text aloud each time and the copy is made only from that, but nothing checks who is speaking.",
   "Someone who is deleted and added again keeps their \"stop calling me\" only if their phone number was saved both times. Without a number, nothing is left to know them by.",
