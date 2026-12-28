@@ -117,6 +117,8 @@ async function telling(suggested: object | null = nani) {
   const props = {
     suggestion: suggested && { person: suggested, why },
     onClose: (noted?: string) => closed.push(noted),
+    chat: [],
+    onChat: () => {},
   };
   return Object.assign(await screen(TellScreen, props, en, me), { props, closed });
 }
@@ -387,7 +389,7 @@ test("the same for the first sentence, also while he is silent", async () => {
   for (const tell_speaks of [true, false]) {
     for (const [name, answer, says] of cases) {
       let let_go: () => void = () => {};
-      const page = await screen(TellScreen, { suggestion: null, onClose: () => {} }, en, { ...me, tell_speaks });
+      const page = await screen(TellScreen, { suggestion: null, onClose: () => {}, chat: [], onChat: () => {} }, en, { ...me, tell_speaks });
       await tell(page, () => new Promise((resolve) => (let_go = () => resolve(answer()))));
       page.leave();
       let_go();

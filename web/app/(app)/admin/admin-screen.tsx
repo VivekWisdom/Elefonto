@@ -12,11 +12,12 @@ import { Accounts } from "./accounts";
 import { Changes } from "./changes";
 import { AllCosts } from "./costs";
 import { Counts } from "./counts";
+import { Elephant } from "./elephant";
 import { type Feature, Features } from "./features";
 import { HowItIs } from "./health";
 import { Numbers } from "./numbers";
 import { type Line, PhoneNumbers } from "./phone-numbers";
-import { t } from "./texts";
+import { elephant, t } from "./texts";
 import { Wrote } from "./wrote";
 
 type Overview = {
@@ -60,6 +61,9 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
         <Fold title={t.going} open={counts}>
           <Counts />
         </Fold>
+        <Opens title={elephant.title}>
+          <Elephant />
+        </Opens>
         <Opens title={t.health}>
           <HowItIs />
         </Opens>

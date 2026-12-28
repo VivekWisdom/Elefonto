@@ -17,12 +17,14 @@ import { goOnHere } from "@/lib/focus";
 import { hearYes } from "@/lib/hear-yes";
 import { lateHelp } from "@/lib/late";
 import { lastTalked, type Person, relationName } from "@/lib/people";
+import { closed, pressed, shows } from "@/lib/tally";
 import {
   apart,
   asSomeone,
   type Card,
   callPath,
   chosen,
+  hisAnswer,
   lineFor,
   mayListen,
   pathOf,
@@ -34,7 +36,9 @@ import { dayAndMonth, ownZone } from "@/lib/times";
 import { back, danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { ReminderForm } from "./calendar/reminder-form";
-import { DoneScreen, Say } from "./tell-done";
+import { Chat, type Exchange, withOne } from "./tell-chat";
+import { DoneScreen, inOurWords, Say } from "./tell-done";
+import { Wrong } from "./tell-wrong";
 
 const SECONDS = 20; // one sentence. The server takes 30
 
@@ -44,6 +48,9 @@ type Props = {
   suggestion: Suggested | null;
   /** Back to Today. `noted` says what was saved, and about whom. */
   onClose: (noted?: string) => void;
+  /** What was said here since Today was opened. Today has it, so it goes when they leave. */
+  chat: Exchange[];
+  onChat: (change: (chat: Exchange[]) => Exchange[]) => void;
 };
 
 /**
@@ -56,11 +63,12 @@ type Props = {
  * with Undo, and "Call Mammi now?" can be answered with a spoken yes, which opens the page that the
  * press opens. He only speaks about what is on the screen already.
  */
-export function TellScreen({ suggestion, onClose }: Props) {
+export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
   const words = useWords();
   const t = words.tell;
   const router = useRouter();
   const [card, setCard] = useState<Card | null>(null);
+  const [found, setFound] = useState<Card | null>(null); // the same as the server sent it
   const [turn, setTurn] = useState(0); // each answer is read aloud, also the same one twice
   const [unsure, setUnsure] = useState(false); // nobody listened, so danger may have been missed
   const here = useRef(true);
@@ -80,6 +88,10 @@ export function TellScreen({ suggestion, onClose }: Props) {
     };
   }, []);
 
+  // Only what became of it is counted. A suggestion that there isn't has nothing to press.
+  useEffect(() => shows(card?.task === "suggest" && !seen ? null : card), [card, seen]);
+  useEffect(() => closed, []);
+
   // After it is on the screen, so 112 is there before any sound is fetched.
   useEffect(() => {
     if (!speaks || !card) return;
@@ -96,7 +108,10 @@ export function TellScreen({ suggestion, onClose }: Props) {
       setAside(null);
       if (!found) return;
       if (found.answer === "danger") return setCard({ outcome: "danger", checked: true });
-      if (found.checked && found.answer === "yes") return router.push(callPath(card.person));
+      if (found.checked && found.answer === "yes") {
+        pressed();
+        return router.push(callPath(card.person));
+      }
       setAside("noYes");
       // Then 112 is shown, and said. A new card, so nothing listens again.
       if (!found.checked) return setCard({ ...card, checked: false });
@@ -110,7 +125,12 @@ export function TellScreen({ suggestion, onClose }: Props) {
     };
   }, [speaks, card, seen, failed, router]);
 
+  function remember({ told }: Card, answer: string | null) {
+    if (told && answer) onChat((before) => withOne(before, { told, answer }));
+  }
+
   function show(found: Card) {
+    remember(found, hisAnswer(found, seen && asSomeone(seen.person), words));
     setTurn((now) => now + 1);
     setAside(null);
     if (found.outcome === "card" && found.task === "suggest") setSeen(suggestion); // it is shown now
@@ -137,6 +157,7 @@ export function TellScreen({ suggestion, onClose }: Props) {
       if (!here.current) return keepLate(did);
       setCard(null);
       setDone(did);
+      remember(found, did.text ?? inOurWords(did, words));
     } catch {
       if (!here.current) return;
       setFailed(true);
@@ -153,6 +174,7 @@ export function TellScreen({ suggestion, onClose }: Props) {
         lateHelp(found.outcome === "danger", found.checked);
         return;
       }
+      setFound(found);
       const doing = speaks && whatToDo(found, canWait ? asSomeone(seen.person) : null);
       if (doing) await doNow(doing, found);
       else show(found);
@@ -169,12 +191,16 @@ export function TellScreen({ suggestion, onClose }: Props) {
   }
 
   function again() {
+    closed();
+    setFound(null);
     setDone(null);
     setFailed(false);
     setCard(null);
   }
 
   const checked = card ? card.checked : !unsure;
+  // Where someone may need help, nothing else is said or asked.
+  const calm = checked && card?.outcome !== "danger";
   return (
     <div className="flex flex-1 flex-col gap-6">
       <button type="button" onClick={() => onClose()} className={`${back} self-start`}>
@@ -190,6 +216,14 @@ export function TellScreen({ suggestion, onClose }: Props) {
         )}
         {failed && <DidntSave />}
       </div>
+      {calm && (
+        <Chat
+          chat={chat}
+          now={found?.told}
+          open={card !== null || done !== null}
+          shown={card?.said !== undefined}
+        />
+      )}
       {done ? (
         <DoneScreen done={done} onAgain={again} />
       ) : card && !["missed", "one_thing", "unknown", "not_here"].includes(card.outcome) ? (
@@ -217,6 +251,7 @@ export function TellScreen({ suggestion, onClose }: Props) {
           />
         </>
       )}
+      {calm && found && <Wrong key={found.told?.ticket ?? found.told?.text} card={found} />}
     </div>
   );
 }
@@ -273,7 +308,7 @@ function Ask({ card }: { card: Card | null }) {
   );
 }
 
-type FoundProps = Props & {
+type FoundProps = Pick<Props, "suggestion" | "onClose"> & {
   card: Card;
   speaks: boolean;
   /** Beside "Call Mammi?": that he listens, that it is being checked, or that he heard no yes. */
@@ -353,11 +388,18 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose }: Fou
     return page(
       <Heading>{card.outcome === "by_hand" ? t.here : names[to]}</Heading>,
       to === "today" ? ( // it is this page, so a link would go nowhere
-        <button type="button" onClick={() => onClose()} className={primary}>
+        <button
+          type="button"
+          onClick={() => {
+            pressed();
+            onClose();
+          }}
+          className={primary}
+        >
           {names[to]}
         </button>
       ) : (
-        <Link href={pathOf(to, person)} className={primary}>
+        <Link href={pathOf(to, person)} onClick={pressed} className={primary}>
           <span className="min-w-0 wrap-anywhere">{names[to]}</span>
         </Link>
       ),
@@ -441,7 +483,7 @@ function CallThem({ person }: { person: Someone }) {
   const words = useWords();
   if (!person.cannot_ring) {
     return (
-      <Link href={callPath(person)} className={primary}>
+      <Link href={callPath(person)} onClick={pressed} className={primary}>
         {words.tell.yesCall}
       </Link>
     );
@@ -449,7 +491,7 @@ function CallThem({ person }: { person: Someone }) {
   return (
     <>
       <p className="text-xl">{words.whyNot[person.cannot_ring]}</p>
-      <Link href={`/people/${person.id}`} className={secondary}>
+      <Link href={`/people/${person.id}`} onClick={pressed} className={secondary}>
         <span className="min-w-0 wrap-anywhere">{person.name}</span>
       </Link>
     </>
@@ -463,6 +505,7 @@ function useSave(onSaved: (noted: string) => void) {
   const [failed, setFailed] = useState(false);
 
   async function save(task: keyof typeof SAVED_AT, person: Someone) {
+    pressed();
     setBusy(true);
     setFailed(false);
     try {
@@ -529,6 +572,8 @@ function Who({ card, onShow, onSaved, children }: WhoProps) {
   const [everyone, setEveryone] = useState(could_be.length === 0 && Boolean(card.could_be?.length));
 
   function pick(person: Someone) {
+    // The others are counted when they are saved, or on the card that comes next.
+    if (task === "last_time" || task === "open" || (task === "call" && !person.cannot_ring)) pressed();
     if (task === "call" && !person.cannot_ring) return router.push(callPath(person));
     if (task === "open") return router.push(pathOf("person", person));
     if (task === "not_today") return void save(task, person);
@@ -663,12 +708,12 @@ function Names({ people, busy, onPick }: NamesProps) {
           ),
       )}
       {[...same].map((name) => (
-        <Link key={name} href="/people" className={secondary}>
+        <Link key={name} href="/people" onClick={pressed} className={secondary}>
           <span className="min-w-0 wrap-anywhere">{name}</span>
         </Link>
       ))}
       {people.length === 0 && (
-        <Link href="/people" className={secondary}>
+        <Link href="/people" onClick={pressed} className={secondary}>
           {words.nav.people}
         </Link>
       )}
@@ -716,7 +761,10 @@ function Remind({ card, onCancel }: { card: Card; onCancel: () => void }) {
       <ReminderForm
         draft={{ ...EMPTY, ...card.draft, said: card.said }}
         people={people.filter((person) => !person.stopped)}
-        onDone={(day) => router.push(day ? `/calendar?day=${day}` : "/calendar")}
+        onDone={(day) => {
+          pressed();
+          router.push(day ? `/calendar?day=${day}` : "/calendar");
+        }}
         onCancel={onCancel}
       />
     </>

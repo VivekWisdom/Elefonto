@@ -251,7 +251,8 @@ test("a yes opens the page that the press opens, and danger comes first", () => 
     assert.ok(after.includes(text), text);
     return after.indexOf(text);
   };
-  const yes = at('if (found.checked && found.answer === "yes") return router.push(callPath(card.person));');
+  const yes = at('if (found.checked && found.answer === "yes") {');
+  assert.match(after, /"yes"\) \{\s*pressed\(\);\s*return router\.push\(callPath\(card\.person\)\);\s*\}/);
   assert.ok(at('answer === "danger") return setCard({ outcome: "danger", checked: true })') < yes);
   assert.ok(at(".catch(() => null)") < yes);
   assert.equal([...after.matchAll(/router\.push/g)].length, 1);
