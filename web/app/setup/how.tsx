@@ -1,36 +1,44 @@
 "use client";
 
-import { useState } from "react";
-import { Wordmark } from "@/components/logo/wordmark";
+import Link from "next/link";
+import { Fold } from "@/components/fold";
+import { MoreWays } from "@/components/practice/more-ways";
+import { PracticeCall } from "@/components/practice/practice-call";
 import { useWords } from "@/components/screens";
-import { primary, title } from "@/lib/ui";
+import { primary, quiet, secondary } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
 
-export function How({ next }: StepProps) {
+/**
+ * What the app does, shown by a call: the recorded one, so that nobody needs a microphone or a free
+ * line for it. Someone who opened their space after that call starts at the next step.
+ */
+export function How({ me, next }: StepProps) {
   const words = useWords();
-  const t = words.how;
-  const [at, setAt] = useState(0);
-  const parts = [
-    { title: t.link, text: t.linkText },
-    { title: t.talk, text: t.talkText },
-    { title: t.ai, text: t.aiText },
-  ];
-  const part = parts[at];
   return (
-    <>
-      <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
-        {at === 0 && <Wordmark className="mb-2 h-12 self-center" />}
-        <h1 className={title}>{part.title}</h1>
-        <p className="text-2xl">{part.text}</p>
-      </div>
-      {/* Not kept in view: that an AI speaks first has to pass by before it. */}
-      <button
-        type="button"
-        className={primary}
-        onClick={() => (at + 1 < parts.length ? setAt(at + 1) : next())}
-      >
-        {words.next}
-      </button>
-    </>
+    <PracticeCall
+      offered={me.call_languages}
+      next={
+        <button type="button" onClick={next} className={primary}>
+          {words.next}
+        </button>
+      }
+      others={
+        <>
+          <MoreWays
+            me={me}
+            live={(text) => <Link href="/ring?setup=1&way=live" className={secondary}>{text}</Link>}
+            both={(text) => (
+              <Link href="/ring?setup=1&way=both" className={`${quiet} flex items-center justify-center`}>
+                {text}
+              </Link>
+            )}
+          />
+          {/* The one thing that the call doesn't show. */}
+          <Fold title={words.how.link}>
+            <p className="text-xl">{words.how.linkText}</p>
+          </Fold>
+        </>
+      }
+    />
   );
 }

@@ -108,7 +108,7 @@ function Page({ href, name, about }: { href: string; name: string; about?: strin
       href={href}
       className={`flex items-center gap-4 rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed} focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground`}
     >
-      <span className="flex flex-1 flex-col gap-1">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className={heading}>{name}</span>
         {about && <span className={hint}>{about}</span>}
       </span>

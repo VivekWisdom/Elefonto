@@ -52,6 +52,7 @@ PARENTS = {
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
     ("phone_rings", "people"): ("person_id", "id"),
+    ("family_calls", "users"): ("user_id", "id"),
 }
 STAYS = {
     ("service_settings", "users"),
@@ -187,6 +188,7 @@ DEFAULTS = {
     "last_runs": dict,
     "elephant_sentences": sentence,
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
+    "family_calls": lambda: {"links": 0, "taken_out": [], "ai_since": None, "created_at": now()},
     "daily_limits": lambda: {
         "changed_at": now(),
         "told_on": None,
@@ -195,6 +197,9 @@ DEFAULTS = {
     },
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
+
+
+MOST_ROWS = 1000  # what Supabase sends for one GET, without saying that there are more
 
 
 def now() -> str:
@@ -307,7 +312,13 @@ class FakeDb(Costs, Elephant):
         for part in reversed(order.split(",") if order else []):
             column, _, way = part.partition(".")
             found.sort(key=lambda row: row[column], reverse=way == "desc")
+        if method == "HEAD":
+            assert "count=exact" in prefer, "without it there is no count to read"
+            return [{"count": len(found)}]
+        assert "count=" not in prefer, "read a count with HEAD, which brings no rows"
         found = found[offset:]
+        if method == "GET":
+            found = found[:MOST_ROWS]
         found = found[: int(limit)] if limit else found
         if method == "PATCH":
             for row in found:

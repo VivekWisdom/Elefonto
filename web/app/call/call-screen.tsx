@@ -1,13 +1,18 @@
 "use client";
 
 import type { Room } from "livekit-client";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/logo/logo-mark";
+import { asFull, insteadOfLive } from "@/lib/practice/instead";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
+import { mayAnswer } from "@/lib/their-side";
 import { CALL_PAGE } from "@/lib/to-them";
+import { Screens } from "@/components/screens";
+import { TryLink, TryMammi } from "@/components/try-link";
 import { WrittenDown } from "@/components/written-down";
 import { ReportVoice } from "./report-voice";
 import { secondary } from "@/lib/ui";
@@ -21,7 +26,8 @@ type Phase =
   | "failed"
   | "stopped"
   | "busy"
-  | "usedUp";
+  | "usedUp"
+  | "notYours";
 
 /** The elephant is the AI, so it leaves the logo only once the AI has left the call. */
 function logoFor(phase: Phase, status: CallStatus | null, aiHere: boolean): LogoState {
@@ -34,15 +40,34 @@ function logoFor(phase: Phase, status: CallStatus | null, aiHere: boolean): Logo
   return phase === "ended" && talked ? "goodbye" : "calm";
 }
 
-/** The page has no data about the person, so the link says which language to use. */
-export function CallScreen({ language }: { language: CallLanguage }) {
+/**
+ * The page has no data about the person, so the link says which language to use, and whether the user
+ * plays them in a `practice` call.
+ */
+export function CallScreen({ language, practice }: { language: CallLanguage; practice: boolean }) {
   const words = CALL_PAGE[language];
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("ready");
   const [status, setStatus] = useState<CallStatus | null>(null);
   const [aiHere, setAiHere] = useState(true);
   const [otherHere, setOtherHere] = useState(false);
   const [caption, setCaption] = useState<string | null>(null);
+  // Until the server has said whether this browser may answer a practice call, it shows no button.
+  const [looking, setLooking] = useState(practice);
   const roomRef = useRef<Room | null>(null);
+
+  useEffect(() => {
+    if (!practice) return;
+    let active = true;
+    mayAnswer().then((may) => {
+      if (!active) return;
+      if (!may) setPhase("notYours");
+      setLooking(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [practice]);
 
   useEffect(() => () => void roomRef.current?.disconnect(), []);
 
@@ -56,10 +81,12 @@ export function CallScreen({ language }: { language: CallLanguage }) {
       const response = await fetch(`/api/calls/${encodeURIComponent(id)}/answer`, {
         method: "POST",
       });
+      if (response.status === 403) return setPhase("notYours");
       if (response.status === 409) return setPhase("stopped");
       if (response.status === 429) {
         // Only a full line is worth trying again soon. The others are limits for the day.
         const { detail } = await response.json().catch(() => ({}));
+        if (practice) return router.replace(insteadOfLive(asFull(detail) ?? "busy", language));
         return setPhase(detail === "busy" ? "busy" : "usedUp");
       }
       if (!response.ok) throw new Error("the call could not be answered");
@@ -102,9 +129,12 @@ export function CallScreen({ language }: { language: CallLanguage }) {
             ? words.callNow112
             : connected
               ? words.bothOnLine
-              : words[phase]}
+              : looking
+                ? words.connecting
+                : words[phase]}
         </h1>
-        {!emergency && (phase === "ready" || inCall) && (
+        {phase === "notYours" && <p className="text-2xl text-muted">{words.notYoursText}</p>}
+        {!emergency && !looking && (phase === "ready" || inCall) && (
           <p className="text-2xl text-muted">
             {!connected
               ? words.aiWillTalk
@@ -150,7 +180,7 @@ export function CallScreen({ language }: { language: CallLanguage }) {
           )}
         </div>
       ) : (
-        !stopped && phase !== "usedUp" && (
+        !stopped && !looking && !["usedUp", "notYours"].includes(phase) && (
           <button
             type="button"
             onClick={inCall ? () => void roomRef.current?.disconnect() : answer}
@@ -160,9 +190,19 @@ export function CallScreen({ language }: { language: CallLanguage }) {
           </button>
         )
       )}
-      {!inCall && !emergency && (
+      {practice && ["blocked", "failed"].includes(phase) && (
+        <Screens space={false}>
+          <TryLink />
+        </Screens>
+      )}
+      {phase === "notYours" && (
+        <Screens space={false}>
+          <TryMammi className="w-full" />
+        </Screens>
+      )}
+      {!inCall && !emergency && !looking && (
         <div className="flex w-full flex-col gap-4">
-          {!stopped && (
+          {!stopped && phase !== "notYours" && (
             <WrittenDown key={phase === "ended" ? "after" : "before"} after={phase === "ended"} language={language} />
           )}
           <ReportVoice words={words} />

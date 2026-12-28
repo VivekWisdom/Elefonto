@@ -40,10 +40,11 @@ SETTINGS = {
     "ring_out": (
         *("RING_OUT", "RING_OUT_KEY", "RING_OUT_ORG", "RING_OUT_WORKSPACE", "RING_OUT_AGENT"),
         *("RING_OUT_AGENT_VERSION", "RING_OUT_CONNECTION", "RING_OUT_NUMBER"),
+        *("DIAL", "DIAL_TRUNK"),
     ),
     "more": (
         *("CHAT", "KEEP_WORDS", "WORDS_KEY", "OWN_QUESTIONS", "TELL", "TELL_SPEAKS"),
-        *("TELL_STAYS", "TELL_TALKS", "PLAN_AGENT_ID"),
+        *("TELL_STAYS", "TELL_TALKS", "PLAN_AGENT_ID", "FAMILY_CALL"),
     ),
 }
 

@@ -73,6 +73,24 @@ def test_their_phones_and_browsers_ring_and_the_two_talk_without_an_ai(world, tw
     assert other.get(path).json() == {"state": "ended"}
 
 
+@pytest.mark.parametrize("step", ["find_user_by_id", "use"])
+def test_a_phone_no_longer_rings_for_someone_they_just_left(world, two, monkeypatch, step):
+    one, other, mine, theirs = two
+    world.phone(other)
+    does = getattr(store, step)
+
+    async def meanwhile(*args):
+        await store.stop_calls(theirs["id"])
+        return await does(*args)
+
+    monkeypatch.setattr(store, step, meanwhile)
+    answer = ring(one, mine)
+    assert (answer.status_code, answer.json()["detail"]) == (409, "stopped")
+    assert world.pushed == [] and world.told == []
+    # They see no missed call from someone they left. What is there are the sample chats.
+    assert not [row for row in world.db.rows("calls") if row["outcome"] != "companion"]
+
+
 def test_only_the_first_phone_gets_in(world, two):
     one, other, mine, _ = two
     path = rung(one, mine)

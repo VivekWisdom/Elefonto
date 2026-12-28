@@ -14,12 +14,14 @@ PEOPLE_OF_AN_ACCOUNT = 100  # they can add many at once, to invite them
 REMINDERS = 50  # in one space
 MOMENTS = 100  # about one person
 ANSWERS = 3  # to one link, in case the microphone was blocked or the line dropped
-ACTIVE_CALLS = 4  # LiveKit's free plan runs five at once
+ACTIVE_CALLS = 4  # with the AI in them. LiveKit's free plan runs five at once, so one is to spare
+OFFICE = 250  # people behind one address, such as an office or a college, who should all get in
 
 
 class Kind(StrEnum):
     VISIT = "visit"  # opening a space
     CALL = "call"  # a call being answered, which is when the AI starts
+    TRIAL_CALL = "trial_call"  # the same, to try the app. A part of them, see `counted_as`
     CLONE = "clone"
     LISTEN = "listen"  # checking the consent sentence, or making an opening to hear
     TRANSLATE = "translate"  # new lines put into the user's language, once each
@@ -42,6 +44,7 @@ class Kind(StrEnum):
     SPEAK = "speak"  # one of his answers, spoken
     CARD = "card"  # what became of his card, for the counts. Never which
     ASK = "ask"  # questions made from a recap, or put into another language
+    FAMILY = "family"  # the AI coming into a family call, to translate for half an hour
 
 
 # What goes on when the day's money is used up (`budget.py`). Everything else is new and costs
@@ -72,7 +75,8 @@ class TooMany(StrEnum):
 
 # A day's worth: for one visitor, and for all of them together.
 _A_DAY = {
-    Kind.VISIT: (1, 200),
+    # A space is about ten rows and 3.4 KB, and stays up to four days: 340 MB of the free 500 at most.
+    Kind.VISIT: (1, 25_000),
     Kind.CALL: (10, 100),  # enough to try a few languages
     Kind.CLONE: (5, 20),
     Kind.LISTEN: (20, 200),
@@ -97,33 +101,114 @@ _A_DAY = {
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
     Kind.CARD: (60, 600),  # two for each sentence. Costs nothing, but nobody may make up the counts
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
+    # Estimate for half an hour of lively talk: ₹90 with four people in three languages, and ₹350 with
+    # twelve in eleven, because each sentence is then spoken ten times.
+    Kind.FAMILY: (2, 5),
 }
+
+
+# Of these, people who only try the app get a part of the day, so that they can't use up what signed-in
+# families need. The rest are for accounts alone, or cost nothing that anyone could use up.
+_APART = set(Kind) - {
+    Kind.VISIT,
+    Kind.INVITE,
+    Kind.DIRECT,
+    Kind.DIRECT_TEXT,
+    Kind.LINE,
+    Kind.RING_OUT,
+    Kind.FAMILY,
+    Kind.CARD,
+}
+_TRIAL = "trial_"
+TRIAL_DAY, TRIAL_PLACES = 60, 50  # percent
+MOST_FOR_TRIALS = 90  # percent, whatever the settings say
+
+
+def _for_trials(setting: str, usual: int, of: int) -> int:
+    """Their part of so many. At least one, or a small total would mean that nobody can try the app at
+    all. Only a setting of 0 says so."""
+    try:
+        percent = int(os.environ.get(setting) or usual)
+    except ValueError:
+        percent = usual
+    percent = min(max(percent, 0), MOST_FOR_TRIALS)
+    return min(of, max(1, of * percent // 100)) if percent else 0
+
+
+def counted_as(kind: Kind, kept: bool) -> tuple[Kind, bool]:
+    """Whose limits count, and whether this is only to try the app. `kept`: they have an account, or it
+    is the owner. A practice call is always one to try it, whoever makes it."""
+    if kind is Kind.TRIAL_CALL:
+        return Kind.CALL, True
+    return kind, kind in _APART and not kept
+
+
+def is_apart(kind: Kind) -> bool:
+    return kind in _APART
+
+
+def written_as(kind: Kind, trial: bool) -> str:
+    """How a use is saved, so that the two are counted apart."""
+    return f"{_TRIAL}{kind}" if trial else str(kind)
 
 
 def people(signed_in: bool) -> int:
     return PEOPLE_OF_AN_ACCOUNT if signed_in else PEOPLE
 
 
+# These can be changed without a code change: they decide the cost, and how full the database gets.
+_SETTINGS = {
+    Kind.CALL: "VISITOR_CALLS_A_DAY",
+    Kind.VISIT: "VISITORS_A_DAY",
+    Kind.FAMILY: "FAMILY_CALLS_A_DAY",
+}
+
+
 def a_day(kind: Kind) -> tuple[int, int]:
-    """The shared call limit can be changed without a code change, as it decides the cost."""
+    kind, _ = counted_as(kind, kept=True)
     each, everyone = _A_DAY[kind]
-    if kind is Kind.CALL:
-        everyone = int(os.environ.get("VISITOR_CALLS_A_DAY") or everyone)
+    if setting := _SETTINGS.get(kind):
+        everyone = int(os.environ.get(setting) or everyone)
     return each, everyone
+
+
+def ai_places() -> int:
+    """How many calls may have the AI in them at once. More need a larger plan at LiveKit."""
+    return int(os.environ.get("AI_CALLS_AT_ONCE") or ACTIVE_CALLS)
+
+
+def trial_places() -> int:
+    """How many of them calls that only try the app may hold. Families may use all that is free."""
+    return _for_trials("TRIAL_PERCENT_OF_PLACES", TRIAL_PLACES, ai_places())
+
+
+def for_trials(kind: Kind) -> int:
+    """How many of a day's uses people who only try the app may have."""
+    everyone = a_day(kind)[1]
+    return _for_trials("TRIAL_PERCENT_OF_DAY", TRIAL_DAY, everyone) if is_apart(kind) else everyone
 
 
 def for_a_network(kind: Kind) -> int:
     """A quarter of what all share, so that nobody uses up everyone's day by opening one space after
-    another. Never less than one visitor may use."""
+    another. Never less than one visitor may use.
+
+    Opening spaces is free, so there it is far less than a quarter: with the usual limit it takes 25
+    separate connections to use up the day. But a whole office still gets in."""
     each, everyone = a_day(kind)
+    if kind is Kind.VISIT:
+        return max(each, min(everyone // 4, max(OFFICE, everyone // 25)))
     return max(each, everyone // 4)
 
 
-def network_of(address: str, secret: str) -> str | None:
+ONE_LINE = 64  # the part of an IPv6 address that one home or phone has
+ONE_CUSTOMER = 48  # what anyone can get for free, with 65,536 such lines in it
+
+
+def network_of(address: str, secret: str, bits: int = ONE_LINE) -> str | None:
     """A fingerprint of an internet connection. Without the secret nobody can find the address.
 
     None for one that isn't on the internet, such as this computer. An IPv6 connection has a whole
-    range of addresses, which count as one.
+    range of addresses, which count as one. `bits` says how large a range.
     """
     try:
         found = ip_address(address)
@@ -133,15 +218,30 @@ def network_of(address: str, secret: str) -> str | None:
     if not found.is_global:
         return None
     if found.version == 6:
-        found = ip_network((found, 64), strict=False).network_address
+        found = ip_network((found, bits), strict=False).network_address
     return hmac.new(secret.encode(), f"network:{found}".encode(), hashlib.sha256).hexdigest()
 
 
-def too_many(kind: Kind, mine: int, everyones: int, networks: int = 0) -> TooMany | None:
-    """What is already used today: by this visitor, by all, and from this internet connection."""
+def too_many(
+    kind: Kind,
+    mine: int,
+    everyones: int,
+    networks: int = 0,
+    *,
+    trials: int = 0,
+    trial: bool = False,
+) -> TooMany | None:
+    """What is already used today: by this visitor, by all, and from this internet connection.
+
+    `trials` are the uses only to try the app, which `everyones` leaves out. In a burst there can be
+    more of them than their part for a moment, until the last ones are refused. They never count for
+    more than that part."""
     each, everyone = a_day(kind)
     if mine >= each:
         return TooMany.YOURS
     if networks >= for_a_network(kind):
         return TooMany.NETWORK
-    return TooMany.EVERYONE if everyones >= everyone else None
+    part = for_trials(kind)
+    if trial and trials >= part:
+        return TooMany.EVERYONE
+    return TooMany.EVERYONE if everyones + min(trials, part) >= everyone else None

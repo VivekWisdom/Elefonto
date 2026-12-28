@@ -62,7 +62,6 @@ export const STEPS = [
   "hours",
   "voice",
   "people",
-  "practice",
   "ready",
 ] as const;
 export type Step = (typeof STEPS)[number];
@@ -70,7 +69,8 @@ export type Step = (typeof STEPS)[number];
 export type SpeaksAs = "man" | "woman" | null;
 
 export type Me = {
-  setup_step: Step | "done";
+  /** `practice` is in older spaces only: they were to try a call after all the rest. */
+  setup_step: Step | "practice" | "done";
   /** Their space ends by itself, unless they sign in. */
   is_visitor: boolean;
   signed_in: boolean;
@@ -101,6 +101,8 @@ export type Me = {
   can_send_messages: boolean;
   /** The words of chats can be written down for them, once they switch it on. */
   can_keep_words: boolean;
+  /** An AI actor can play the practice person in a live call. The recorded one is always there. */
+  mammi_can_answer: boolean;
   /** The elephant on Today can be told what to do. */
   can_tell: boolean;
   /** And he answers aloud. */
@@ -113,6 +115,8 @@ export type Me = {
   can_chat: boolean;
   /** The AI may ring ordinary phones for them, so whoever is asked for a yes has to know of it. */
   rings_phones: boolean;
+  /** One link brings up to 12 people into a call, each in their own language. */
+  can_family_call: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */
   paused?: ("own_voice" | "chat" | "words" | "shared_line")[];
   /** For this browser's notifications. Null: there are none. */

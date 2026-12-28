@@ -113,8 +113,16 @@ const KEPT: [string, string][] = [
     "The kind of failure and its time, such as “a recap”, for 90 days. The maker of this app sees how many there were, and how many calls ended in which way, only as numbers. Neither says whom it was about.",
   ],
   [
+    "Family calls",
+    "Off for now. If they’re switched on: one link brings up to 12 people into a call, and an AI hears everyone and translates. We keep which account made the link, the first name it shows, the code in it in a scrambled form, how often the link was changed, when the call was made, and when the AI was last sent for. If someone is taken out, we also keep the random name they had in that call, so that they stay out. All of it goes when you end the call, or in the daily clean-up once it’s a day old. Never who else was in it, which languages they spoke, or a word of what was said. If it sounds as if someone needs help, everyone in the call is shown the number 112, and the one who made the link gets an alert with that person’s name. In your browser: the link and its key, for whoever made it, until the call is over. For whoever comes in, their name, their language and the key to their place, only in that tab and until it’s closed.",
+  ],
+  [
+    "The made-up call that anyone can try",
+    "Nothing. It runs in your browser, without the microphone and without an account. What you press there isn’t sent to anyone. Only its words and sounds are fetched from this site.",
+  ],
+  [
     "One cookie",
-    "A random key that opens your space. The database holds only a scrambled form of it. While you sign in, a second one ties the sign-in to your browser. There are no ads and no trackers.",
+    "A random key that opens your space. The database holds only a scrambled form of it. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. There are no ads and no trackers.",
   ],
   [
     "Your Google account, if you sign in",
@@ -157,7 +165,7 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call on an ordinary phone line: one to a phone number that the AI answers, or one that the AI places. Sarvam records it and keeps it for a day, and the AI says at the start that it is recorded. The app never fetches that recording.",
   "The words of a call, except those of your chats with the AI while that is on. Otherwise they stay in memory during the call, and are dropped once the recap is written. After such a call on a phone line, Sarvam sends the app the words, and they are always dropped in the same way.",
-  "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. It stays to translate if you two speak different languages, unless you switched that off for someone. Then it says so, hears you both and can be sent away by either of you, but it writes no notes and no recap from that. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.",
+  "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. It stays to translate if you two speak different languages, unless you switched that off for someone. Then it says so, hears you both and can be sent away by either of you, but it writes no notes and no recap from that. On a family call with several languages it hears everyone, and nothing of that is kept either. If a made-up Mammi answers your practice call, an AI plays her, so it hears you too, and nothing of your talk with her is kept. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
@@ -174,7 +182,7 @@ const HANDLERS: [string, string, string][] = [
   ],
   [
     "LiveKit",
-    "Carries the sound between browsers, and runs the program that holds the call and writes the recap.",
+    "Carries the sound between browsers, and runs the program that holds the call and writes the recap. If family calls are switched on, it also gets the names that people type there.",
     "https://livekit.com/legal/privacy-policy",
   ],
   [
@@ -277,8 +285,8 @@ export default function PrivacyPage() {
           <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to
             be passed on. If you say “stop calling me”, the app doesn’t call you again. If you say it
-            to the AI on a phone number, our calls to you stop until that person has asked you if you
-            meant it.
+            to the AI on a phone number, or if our checks were down and we aren’t sure, our calls to
+            you stop until that person has asked you if you meant it.
           </li>
           <li>
             If the voice in the call was copied without permission, open the call’s link again within
@@ -320,8 +328,8 @@ export default function PrivacyPage() {
         </p>
         <p>
           Five things can last longer. Daily limits need a count of what is used, such as visits, calls,
-          recordings, feedback and questions made from recaps. So the kind and time of each stays,
-          without your name. The AI voice’s fixed lines, some of
+          recordings, feedback and questions made from recaps. So the kind and time of each stays
+          for 90 days, without your name. The AI voice’s fixed lines, some of
           which say your names, can stay on our servers’ temporary disks until those restart.
           If the maker of this app changed something for your account, a line with its internal number
           stays for a year. How much was used stays for 13 months, without saying by whom. A sentence

@@ -8,6 +8,7 @@ import { OpeningWordmark } from "@/components/logo/opening-wordmark";
 import { GoogleSignIn } from "@/components/keep-space";
 import { useWords } from "@/components/screens";
 import { TryIt } from "@/components/try-it";
+import { TryMammi } from "@/components/try-link";
 import { goodbye } from "@/lib/farewell";
 import { primary, secondary } from "@/lib/ui";
 import { Answers } from "./answers";
@@ -47,7 +48,7 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
   const { ring } = useWords();
   return (
     <div
-      className={`on-paper relative mx-auto flex w-full flex-col gap-3 rounded-3xl p-4 text-center md:p-5 ${inside ? "max-w-md" : "max-w-3xl [&:is(:lang(ta),:lang(ml))]:max-w-4xl"}`}
+      className={`on-paper relative mx-auto flex w-full flex-col gap-2 rounded-3xl px-4 py-2.5 text-center md:gap-3 md:p-5 ${inside ? "max-w-md" : "max-w-3xl [&:is(:lang(ta),:lang(ml))]:max-w-4xl"}`}
     >
       {line && <p className="text-lg leading-snug font-semibold text-balance md:text-xl">{line}</p>}
       {inside ? (
@@ -56,11 +57,13 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
         </Link>
       ) : (
         <>
-          {/* Above the buttons, so that it is seen before they can be pressed. */}
+          {/* The recorded call comes first: it needs no space, and shows what the app is for. */}
+          <TryMammi className="tug max-md:px-4 max-md:py-1.5 max-md:text-xl" />
+          {/* Above the other two, which open a space, so that it is seen before they can be pressed. */}
           <p className="text-base leading-snug text-muted text-balance">{note}</p>
-          <div className="grid items-end gap-3 lg:grid-cols-[1fr_auto]">
+          <div className="grid items-end gap-2 max-md:[&_button]:text-lg md:gap-3 [&_button]:min-h-12 [&_button]:py-1 lg:grid-cols-2">
             <TryIt to="/" />
-            <GoogleSignIn className={`${secondary} lg:min-h-16 lg:px-6 lg:text-lg lg:whitespace-nowrap`} />
+            <GoogleSignIn className={`${secondary} min-h-12! py-1! px-3! text-lg max-md:text-base! max-md:[&:is(:lang(ta),:lang(ml),:lang(kn))]:text-[0.9rem]!`} />
           </div>
         </>
       )}
@@ -100,12 +103,12 @@ function Page({ inside }: { inside?: boolean }) {
       {/* Fills the window. The drawing takes the height that the rest leaves, so the buttons stay in view. */}
       <div className="first pull">
         {!inside && <Farewell />}
-        <header className="mx-auto flex w-full max-w-[95rem] items-center justify-between gap-2 px-4 py-3 md:px-10">
-          <OpeningWordmark className="h-8 shrink-0 md:h-[clamp(2.75rem,8svh,4rem)]" />
+        <header className="mx-auto flex w-full max-w-[95rem] flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-10">
+          <OpeningWordmark className="h-8 shrink-0 max-[340px]:h-6 md:h-[clamp(2.75rem,8svh,4rem)]" />
           <Menu inside={inside} />
         </header>
         {!inside && <Offer />}
-        <div className="on-green flex flex-1 flex-col px-3 pt-4 pb-4 md:px-10 md:pt-6 md:pb-6">
+        <div className="on-green flex flex-1 flex-col px-3 pt-2 pb-2 md:px-10 md:pt-6 md:pb-6">
           <div className="first-drawing mx-auto w-full max-w-[90rem]">
             <Hello size="first-held" you="text-foreground" them={tan}>
               <h1 tabIndex={-1} className="first-title font-semibold tracking-tight focus:outline-none">

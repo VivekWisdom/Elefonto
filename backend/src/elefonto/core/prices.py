@@ -61,6 +61,7 @@ class Feature(StrEnum):
     WEEK_PLAN = "week_plan"
     PHONE_LINE = "phone_line"
     RING_OUT = "ring_out"
+    FAMILY_CALL = "family_call"
     OTHER = "other"
 
 

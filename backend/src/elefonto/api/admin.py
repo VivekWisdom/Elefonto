@@ -19,7 +19,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
 from .. import budget, notify, phone_line, store, switches
-from ..core import kept_words, limits
+from ..core import family, kept_words, limits, mammi
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
 from ..stores import admin, costs
@@ -153,6 +153,8 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.WORDS: kept_words.is_on(),
         Feature.QUESTIONS: asks.is_on(),
         Feature.PLAN_AGENT: planner.agent_id() is not None,
+        Feature.LIVE_MAMMI: mammi.is_on(),
+        Feature.FAMILY_CALL: family.is_on(),
     }
 
 

@@ -152,6 +152,13 @@ export function useWords(): Words {
   return (screens && wordsIn(language)) || en;
 }
 
+/** The language of `useWords`. */
+export function useScreenLanguage(): Language {
+  const { screens, more } = useContext(Inside);
+  const language = useShownLanguage(more);
+  return screens && wordsIn(language) ? language : "en";
+}
+
 /**
  * A word in every language at once, with CSS showing the one that `Screens` is in. For the few
  * behind their own Suspense, such as the tabs, which would otherwise show in English for a moment.

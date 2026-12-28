@@ -109,3 +109,4 @@ It needs version 0.2.0 or later: `react-native-webview`, `expo-contacts` and the
 7. Picking a contact: allowed, refused, several numbers.
 8. A native ring while a call is going on inside the web view.
 9. On an iPhone: all of it, and there is no way back from the website to the first screen.
+10. A practice call with "Play both sides yourself": "Open their side" opens the phone's browser, and the call can be answered there. Copy that address into another browser: it must say that this is a practice call, and offer the made-up one.

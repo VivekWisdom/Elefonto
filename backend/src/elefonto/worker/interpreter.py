@@ -68,6 +68,33 @@ class Side:
         )
 
 
+async def hear(
+    listening: stt.STT, track: rtc.Track, on_event: Callable[[stt.SpeechEvent], None]
+) -> None:
+    """What Saaras hears on one track, for as long as there is one. Raises APIError."""
+    audio = rtc.AudioStream(track, sample_rate=LISTEN_RATE, num_channels=1)
+    try:
+        async with listening.stream() as heard:
+
+            async def feed() -> None:
+                async for event in audio:
+                    heard.push_frame(event.frame)
+                # They hung up. Saaras needs silence to end their last sentence, which may
+                # be "don't call me again".
+                silence = rtc.AudioFrame.create(LISTEN_RATE, 1, LISTEN_RATE)
+                heard.push_frame(silence)
+                heard.end_input()
+
+            feeding = asyncio.create_task(feed())
+            try:
+                async for event in heard:
+                    on_event(event)
+            finally:
+                feeding.cancel()
+    finally:
+        await audio.aclose()
+
+
 class Interpreter:
     def __init__(
         self,
@@ -165,31 +192,15 @@ class Interpreter:
     # --- hearing
 
     async def _listen(self, side: Side, track: rtc.Track) -> None:
-        audio = rtc.AudioStream(track, sample_rate=LISTEN_RATE, num_channels=1)
+        def on_event(event: stt.SpeechEvent) -> None:
+            if event.type is stt.SpeechEventType.FINAL_TRANSCRIPT:
+                self._heard(side, event.alternatives[0].text.strip())
+
         try:
-            async with side.stt.stream() as heard:
-
-                async def feed() -> None:
-                    async for event in audio:
-                        heard.push_frame(event.frame)
-                    # They hung up. Saaras needs silence to end their last sentence, which may
-                    # be "don't call me again".
-                    silence = rtc.AudioFrame.create(LISTEN_RATE, 1, LISTEN_RATE)
-                    heard.push_frame(silence)
-                    heard.end_input()
-
-                feeding = self._run(feed())
-                try:
-                    async for event in heard:
-                        if event.type is stt.SpeechEventType.FINAL_TRANSCRIPT:
-                            self._heard(side, event.alternatives[0].text.strip())
-                finally:
-                    feeding.cancel()
+            await hear(side.stt, track, on_event)
         except APIError as error:
             logger.warning("listening failed (%s)", type(error).__name__)
             self.on_broken()
-        finally:
-            await audio.aclose()
 
     def _heard(self, side: Side, said: str) -> None:
         if not said:
@@ -249,7 +260,10 @@ class Interpreter:
     async def _speak(self, listener: Side, text: str, started: float, translated: float) -> None:
         async with listener.speaking:
             first = None
-            async with listener.tts.synthesize(text) as speech:
+            # Heard as soon as it begins. `synthesize` would wait for the whole sentence.
+            async with listener.tts.stream() as speech:
+                speech.push_text(text)
+                speech.end_input()
                 async for event in speech:
                     if self.quiet:
                         return

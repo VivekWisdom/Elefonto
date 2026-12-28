@@ -9,7 +9,7 @@ const button = "rounded-full px-5 py-2 text-center text-lg font-semibold";
 const main = `${button} bg-accent text-white`;
 const other = `${button} border-2 border-foreground/20`;
 
-export type Of = "add" | "call" | "tell" | "busy" | "remind" | "secret" | "help" | "voice";
+export type Of = "add" | "call" | "tell" | "busy" | "family" | "remind" | "secret" | "help" | "voice";
 
 /**
  * A small screen of the app, drawn with the app's own words, so that it is in every language and
@@ -17,7 +17,7 @@ export type Of = "add" | "call" | "tell" | "busy" | "remind" | "secret" | "help"
  */
 export function Picture({ of, them }: { of: Of; them: string }) {
   return (
-    <div aria-hidden inert className="rounded-[2rem] bg-foreground/10 p-2 select-none">
+    <div aria-hidden inert className="rounded-[2rem] bg-foreground/10 p-2 wrap-anywhere select-none">
       <div className="flex flex-col gap-3 rounded-3xl bg-background p-4">
         <Inside of={of} them={them} />
       </div>
@@ -57,6 +57,13 @@ function Inside({ of, them }: { of: Of; them: string }) {
           <Line width="w-2/3" />
           <p className={hint}>{t.recap.nextTime}</p>
           <Line width="w-4/5" />
+        </>
+      );
+    case "family":
+      return (
+        <>
+          <p className="text-lg">{t.familyCall.nobodyRung}</p>
+          <p className={main}>{t.familyCall.make}</p>
         </>
       );
     case "remind":

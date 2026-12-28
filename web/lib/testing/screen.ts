@@ -20,6 +20,7 @@ const instead: Record<string, string> = {
       return kept.made;
     };
     export const useRef = (first) => at().useState(() => ({ current: first }))[0];
+    export const useId = () => at().useState(() => "id" + Math.random())[0];
     export const Fragment = (props) => props.children;
     export const createContext = () => null;
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
@@ -30,12 +31,15 @@ const instead: Record<string, string> = {
     };
     export { missing as useContext, missing as useMemo };`),
   "next/navigation": fake(`export const useRouter = () => globalThis.testHooks.router;
+    export const usePathname = () => globalThis.testHooks.path;
     export const notFound = () => { throw new Error("not found"); };`),
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
+    export const useScreenLanguage = () => "en";
+    export const Screens = (props) => props.children;
     export const Small = () => null;
-    export const remembered = () => globalThis.testHooks.words.language;
+    export const remembered = () => globalThis.testHooks.words.language ?? "en";
     export const useChosenLanguage = remembered;
     export const useAsked = () => globalThis.testHooks.me !== "not known yet";
     export const useMe = () => (useAsked() ? globalThis.testHooks.me : null);`),
@@ -93,7 +97,7 @@ type Props = Record<string, unknown> & { children?: unknown };
 type Element = { type: unknown; props: Props; key?: string | null };
 export type Shown = { tag: string; props: Props; text: string };
 
-export async function screen(component: unknown, props: Props, words: unknown, me: unknown = null) {
+export async function screen(component: unknown, props: Props, words: unknown, me: unknown = null, path = "/") {
   const state = new Map<string, unknown>();
   const effects = new Map<string, { on?: unknown[]; run: Effect; end?: Effect }>();
   const went: string[] = [];
@@ -108,6 +112,7 @@ export async function screen(component: unknown, props: Props, words: unknown, m
 
   const hooks = {
     words,
+    path,
     me,
     router: {
       push: (path: string) => went.push(path),

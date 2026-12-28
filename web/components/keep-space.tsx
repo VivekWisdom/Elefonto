@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { apiHere } from "@/lib/api";
+import { forgetFamilyCalls } from "@/lib/family/kept";
 import { forgetGreeting, signingIn } from "@/lib/greeting";
 import { stopHere } from "@/lib/notify";
 import { inPhoneApp, tellApp } from "@/lib/phone-app";
@@ -76,6 +77,7 @@ export function KeepSpace({ me }: { me: Me }) {
       await send("/api/sign-out", { method: "POST" });
       leavePhoneApp();
       forgetGreeting();
+      forgetFamilyCalls();
       enter("/");
     } catch {
       setFailed(true);

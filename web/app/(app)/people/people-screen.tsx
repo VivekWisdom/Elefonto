@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { Column, Columns, sheet } from "@/components/columns";
+import { FamilyCallLine } from "@/components/family-call-line";
 import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -19,7 +20,7 @@ function standing(person: Person, words: Words, texts: boolean) {
   if (person.connection === "ended") return accountWords(words, texts).apart(person.name);
   if (person.stopped) return t.stopped;
   if (person.may_have_stopped) return t.mayHaveStopped;
-  if (person.is_practice) return t.youPlayThem;
+  if (person.is_practice) return t.toTry;
   if (person.consent_at) return null;
   return person.invited ? words.account.invited : t.notAsked;
 }
@@ -30,11 +31,14 @@ export function PeopleScreen() {
   const texts = canWrite(useMe());
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   return (
-    <Columns className="wide:grid-rows-[auto_1fr]">
+    <Columns className="wide:grid-rows-[auto_auto_1fr]">
       <h1 className={`${title} wide:pb-6`}>{t.people.title}</h1>
+      <div className="contents wide:col-start-2 wide:row-start-2 wide:block wide:not-empty:pb-6">
+        <FamilyCallLine />
+      </div>
       <ul
         aria-label={t.circles.yours}
-        className={`-my-4 flex flex-col divide-y divide-foreground/10 wide:col-start-1 wide:row-start-2 wide:my-0 ${sheet} wide:py-1`}
+        className={`-my-4 flex flex-col divide-y divide-foreground/10 wide:col-start-1 wide:row-span-2 wide:row-start-2 wide:my-0 ${sheet} wide:py-1`}
       >
         {inOrder(data).map((person) => (
           <li key={person.id}>
@@ -56,7 +60,7 @@ export function PeopleScreen() {
           </li>
         ))}
       </ul>
-      <Column className="wide:col-start-2 wide:row-start-2">
+      <Column className="wide:col-start-2 wide:row-start-3">
         <Foot aboveTabs>
           <Link href="/people/new" className={primary}>
             {t.addSomeone}

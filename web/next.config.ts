@@ -3,6 +3,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 import app from "../app.config.json" with { type: "json" };
 import { GET, whereGetLeads } from "./lib/get-app.ts";
+import { withSound } from "./lib/practice/which-sound.ts";
 import { builtFrom } from "./lib/version.ts";
 
 const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
@@ -21,8 +22,11 @@ function commit() {
 }
 
 const nextConfig: NextConfig = {
-  // Shown in Settings, so that someone can say which version they mean.
-  env: { WEB_VERSION: builtFrom(commit(), new Date()) },
+  env: {
+    // Shown in Settings, so that someone can say which version they mean.
+    WEB_VERSION: builtFrom(commit(), new Date()),
+    PRACTICE_SOUNDS: withSound(path.join(__dirname, "public/practice")).join(),
+  },
   async rewrites() {
     // Without a space there is nothing to show at these addresses but the landing page. The
     // cookie only picks the page: the API decides what anyone may see. On your own computer you

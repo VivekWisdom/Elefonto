@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from pydantic import BaseModel
 
 from .flow import Outcome
+from .mammi import was_acted
 
 UNANSWERED = "unanswered"  # nobody opened the link, or the call broke off without a word to us
 PERIODS = (7, 28)  # days
@@ -24,10 +25,12 @@ class Counts(BaseModel):
 
 
 def counts(rows: Sequence[dict], *, practice: bool) -> Counts:
-    """Only calls that this app started. Someone who rings the AI's number can't reach the user."""
+    """Only calls that this app started. Someone who rings the AI's number can't reach the user, and
+    nobody talked to anybody where the AI played Mammi."""
     found: dict[str, int] = {}
     for row in rows:
-        if row["practice"] is practice and not row["incoming"]:
+        ours = not row["incoming"] and not was_acted(row["outcome"])
+        if row["practice"] is practice and ours:
             found[row["outcome"]] = found.get(row["outcome"], 0) + row["calls"]
     ended = sorted(found.items(), key=lambda one: (-one[1], one[0]))
     return Counts(

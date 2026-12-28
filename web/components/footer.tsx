@@ -14,7 +14,7 @@ const MARKS: Record<keyof typeof app.social, string> = {
 };
 
 const focus = "focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-foreground";
-const line = `flex min-h-12 items-center rounded-lg text-lg font-semibold hover:underline hover:underline-offset-4 ${focus}`;
+const line = `flex min-h-12 items-center rounded-lg text-lg font-semibold wrap-anywhere hover:underline hover:underline-offset-4 ${focus}`;
 
 /** Below every page that needs no space. The words come from the page, because some are always in English. */
 export function Footer({ words }: { words: Words }) {
@@ -28,7 +28,7 @@ export function Footer({ words }: { words: Words }) {
             <SarvamMark>Built with</SarvamMark>
           </div>
           <nav aria-label={app.name}>
-            <ul className="grid gap-x-12 sm:grid-cols-2">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-x-12 sm:grid-cols-2">
               {[
                 ["/guide", guide.title],
                 ["/how-it-works#how-it-works", voice.howItWorks],
@@ -49,7 +49,7 @@ export function Footer({ words }: { words: Words }) {
               </li>
             </ul>
           </nav>
-          <ul className="flex gap-3">
+          <ul className="flex flex-wrap gap-3">
             {Object.entries(app.social).map(([name, href]) => (
               <li key={name}>
                 <a

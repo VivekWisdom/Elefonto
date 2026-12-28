@@ -6,7 +6,9 @@ You send someone you love a call link. When they open it, an AI says hello first
 
 Built for the Sarvam Year-End Hackathon, "Call Family More" track.
 
-**Try it:** https://www.elefonto.com. You don't need to sign in: your space is private to your browser and is deleted after three days. Sign in with Google to keep it and open it on your other devices. A practice person is included, so you can play both sides.
+**Try it:** https://www.elefonto.com. You don't need to sign in: your space is private to your browser and is deleted after three days. Sign in with Google to keep it and open it on your other devices. A practice person is included, and you can play both sides.
+
+**In two minutes, with no account and no microphone:** https://www.elefonto.com/try. Press "Call Mammi" and a made-up Mammi, played by an AI voice, picks up. Join her, or let the AI keep her company and read the recap. Nobody is called.
 
 **Watch the film:** https://www.elefonto.com/how-it-works.mp4 (2 min 23 s).
 
@@ -17,6 +19,16 @@ Built for the Sarvam Year-End Hackathon, "Call Family More" track.
 </p>
 
 Real screens of the app, with made-up people: Today, a call that waits for you to join, and a recap.
+
+## For the judges
+
+| Your question | Our answer | See for yourself |
+|---|---|---|
+| **Does it work?** | Online since 25 December and now in 11 languages, from the first ring to the recap. | [/try](https://www.elefonto.com/try) works for everybody, also when all live lines are full. Results are under [Tests](#tests), and what doesn't work is [listed too](#what-doesnt-work-yet). |
+| **Is Sarvam at its heart?** | Every model runs on Sarvam, eleven of its products in all. Saaras hears, Prism decides what a reply means, 105B talks, and Bulbul and Voice Cloning speak. | [What each one does](#what-each-sarvam-product-does), and `backend/src/elefonto/sarvam/` |
+| **Is it useful?** | It takes away what stops a call: "is this a good time?", "we have nothing to say", "I forgot". If you're busy, they still have company and you get their news. | The recap at the end of [/try](https://www.elefonto.com/try) when you press "Not now" |
+| **Is it original?** | The AI makes the call happen, and then it leaves. Success is two people talking without it. | Press "Join" on [/try](https://www.elefonto.com/try): the elephant goes, and the line between the two of you stays |
+| **Is it polished?** | The app's screens are written by hand in 11 languages, to fit a small phone. The rules that keep people safe are in code, each with a test. | [The film](https://www.elefonto.com/how-it-works.mp4), the [guide](https://www.elefonto.com/guide), and the [rules](#rules-held-in-code) |
 
 ## A call, step by step
 
@@ -68,7 +80,8 @@ Each of these has automated tests.
 - A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.
 - A reminder never calls anyone. Someone who said "stop calling me" drops out of the calendar.
 - Calling outside the times that suit them needs the user to confirm first.
-- "Stop calling me" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, it pauses our calls until the user has asked them.
+- "Stop calling me" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, or when our checks were down and we aren't sure, it pauses our calls until the user has asked them.
+- Every reply is read for a stop request and an emergency. If Prism doesn't answer, Sarvam 105B and word lists in 11 languages look at it instead, and Prism is asked again.
 - Private things are dropped before anything is saved. Mood reasons and suggested questions are built only from what is left.
 - Under 18, the AI companion never chats and no mood is noted. The app only connects the two people.
 - A message in your own voice never guesses if a man or a woman is speaking. If the language needs it, the app asks.
@@ -120,6 +133,7 @@ All with made-up conversations and synthetic voices:
 | Numbers and times read aloud | 55 of 55, in 11 languages. The AI spoke, and Sarvam wrote it down | 27 December |
 | Questions made from recaps | 28 shown, none about an illness, money, a death or a secret | 28 December |
 | "I will come" as a man or a woman says it, in 4 languages | 79 of 80 right and 1 refused, once the user has chosen | 27 December |
+| Clock times in live translation, in 11 languages | right ones refused: 1 in 500 of 80,000. Wrong ones let through: well under 1 in 1,000 | 28 December |
 | Delay before a reply | about 1.5 s | 27 December |
 
 The wording and thresholds were tuned on most of these same sets, so expect lower numbers with real speech.
@@ -130,6 +144,7 @@ The wording and thresholds were tuned on most of these same sets, so expect lowe
 - Their phone rings by itself only with our app (`mobile/`). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.
 - The AI can also answer a real phone number when you can't pick up ([how](docs/phone-line.md)). The maker of this app has two such numbers. One is only the maker's, the other is for single accounts that the maker names. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.
 - It hasn't been tested with many real people, real noisy rooms or strong accents.
+- A family call for up to 12 people, each in their own language, is built but switched off. It has never been tried with real people. A translation is heard about five seconds after someone has finished.
 - We can't prove that a voice is yours. You read a new text aloud each time and the copy is made only from that, but nothing checks who is speaking.
 - Someone who is deleted and added again keeps their "stop calling me" only if their phone number was saved both times. Without a number, nothing is left to know them by.
 - An emergency reaches you while the app is open, or as a notification where you switched those on. If neither works, nobody is told. It is not a safety service.

@@ -42,7 +42,7 @@ MIGRATION = (ROOT / "supabase/migrations/20261228160000_daily_limit.sql").read_t
 STOPS = {
     *(Kind.CALL, Kind.CLONE, Kind.LISTEN, Kind.TRANSLATE, Kind.DICTATE, Kind.MONTH, Kind.LETTER),
     *(Kind.NOTE, Kind.MESSAGE, Kind.CHANGE, Kind.LINE, Kind.RING_OUT, Kind.TELL, Kind.SPEAK),
-    Kind.ASK,
+    *(Kind.ASK, Kind.TRIAL_CALL, Kind.FAMILY),
 }
 DAY = (429, "day_limit")
 
@@ -167,8 +167,8 @@ def test_only_one_place_decides():
         if re.search(r"goes_on=(?!goes_on\b)", source)
     }
     assert going_on == {
-        ("app.py", "answer"),
-        ("direct.py", "leave_a_message"),
+        ("places.py", "bring_in"),  # for a link, and for a message after a direct call
+        ("family.py", "_bring"),  # the AI comes back to a talk that it was translating
         ("answers.py", "hear_yes"),
         ("phone_line.py", "answer_shared"),  # it looked at the money just before
     }
@@ -619,7 +619,11 @@ def test_it_is_read_while_the_use_is_counted(place, rounds):  # noqa: F811
         assert await budget.use(Kind.LETTER, user) is None
 
     asyncio.run(go())
-    assert rounds["asked"] == ["usage", "rpc/read_daily_limits", "usage"]
+    assert rounds["asked"] == [
+        "usage",
+        "rpc/read_daily_limits",
+        *["usage"] * 3,
+    ]  # by all, triers, them
     assert rounds["deepest"] == 2  # as many as without it
 
 
