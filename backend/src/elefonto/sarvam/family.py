@@ -15,7 +15,7 @@ from ..config import app_name
 from ..core import decisions, family, interpreter, numbers, translation
 from ..core.flow import Event, State
 from ..core.language import Language
-from . import prism, translate
+from . import prism, safety, translate
 from .recap import MODEL, fields_of
 
 logger = logging.getLogger("elefonto.family")
@@ -42,6 +42,18 @@ class Heard(NamedTuple):
 
 async def understand(sarvam: AsyncSarvamAI, said: str, language: Language) -> Heard:
     """Whether someone needs help, or wants the AI to go. Never raises."""
+    heard, danger = await safety.with_second_look(
+        _understand(sarvam, said, language),
+        lambda found: found.failed or found.emergency,
+        sarvam,
+        said,
+        "",
+        language,
+    )
+    return heard._replace(emergency=heard.emergency or danger)
+
+
+async def _understand(sarvam: AsyncSarvamAI, said: str, language: Language) -> Heard:
     questions = decisions.questions(State.TRANSLATING, language)
     questions |= family.sends_away_question(app_name())
     try:
