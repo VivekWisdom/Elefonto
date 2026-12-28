@@ -22,14 +22,15 @@ const instead: Record<string, string> = {
     export const useSyncExternalStore = (_listen, now) => now();
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
     export { missing as useContext, missing as useMemo };`),
-  "next/navigation": fake("export const useRouter = () => globalThis.testHooks.router;"),
+  "next/navigation": fake(`export const useRouter = () => globalThis.testHooks.router;
+    export const notFound = () => { throw new Error("not found"); };`),
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
     export const Small = () => null;
     export const remembered = () => globalThis.testHooks.words.language;
     export const useChosenLanguage = remembered;
-    export const useMe = () => null;`),
+    export const useMe = () => globalThis.testMe ?? null;`),
   // A drawing that moves, which is tested by itself.
   "@/components/logo/logo-mark": fake("export const LogoMark = () => null;"),
   // Only for someone without a space, and it brings half the app with it.

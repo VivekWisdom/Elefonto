@@ -66,7 +66,7 @@ If Sarvam's assistant writes the tool instead, check the body afterwards: an ext
 
 In `.env` and on Vercel, never here: `LINE_USER_ID` (whose line it is), `LINE_HOOK_SECRET` (the agent's bearer token), `LINE_WEBHOOK_SECRET` (shown once by Sarvam when the webhook is saved) and `PHONE_KEY_SECRET` (turns numbers into keys; changing it forgets every saved number). Each secret needs at least 24 characters.
 
-**If the account in `LINE_USER_ID` is deleted with "Delete everything" and made again, it has a new ID, so link the line again:** put the new ID into `LINE_USER_ID` on Vercel and deploy, then add your people and their numbers again. The ID is in Supabase, in the Table Editor: table `users`, the row with your email, column `id`. Until then callers hear the agent's own greeting, and nobody gets their message or an alert. `/numbers` then counts "The phone line, whose account is gone", and the owner of the app is told if they have notifications on.
+**If the account in `LINE_USER_ID` is deleted with "Delete everything" and made again, it has a new ID, so link the line again:** open `/admin`, press "Link to another account" and type your email, then add your people and their numbers again. A link made there wins over `LINE_USER_ID`. The page needs `is_owner` on your account, which a new account doesn't have: set it in Supabase, in the Table Editor, table `users`, the row with your email. Until then callers hear the agent's own greeting, and nobody gets their message or an alert. `/numbers` then counts "The phone line, whose account is gone", and the owner of the app is told if they have notifications on.
 
 These two are off unless they are `1`:
 

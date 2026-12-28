@@ -17,13 +17,26 @@ type Choice = { keep: Keep | null; any_saved: boolean; endless: boolean };
 const PATH = "/api/words";
 
 /** For Settings: closed, and off until they choose how long. */
-export function KeepWords() {
+export function KeepWords({ paused }: { paused?: boolean }) {
   const t = useWords().kept;
   const [opened, setOpened] = useState(false);
+  if (paused) return <WhilePaused />;
   return (
     <Fold title={t.title} onOpen={() => setOpened(true)}>
       <p className={hint}>{t.about}</p>
       {opened && <Load />}
+    </Fold>
+  );
+}
+
+/** Switched off for everyone: only for who chose it before, or still has something to delete. */
+function WhilePaused() {
+  const t = useWords().kept;
+  const { data, reload } = useLoad<Choice>(PATH);
+  if (!data || (data.keep === null && !data.any_saved)) return null;
+  return (
+    <Fold title={t.title}>
+      <Form start={data} onChange={reload} />
     </Fold>
   );
 }

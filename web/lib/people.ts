@@ -95,7 +95,7 @@ export type Me = {
   has_line: boolean;
   /** Whether the phone app is ready, so that people can be invited to it. */
   can_ring_phones: boolean;
-  /** Only the owner: how calls ended, and what went wrong. */
+  /** Only the owner: they have the admin page. */
   sees_numbers: boolean;
   /** Messages in the user's own voice are switched on. */
   can_send_messages: boolean;
@@ -105,6 +105,8 @@ export type Me = {
   can_tell: boolean;
   /** One chat for each person, on their page. */
   can_chat: boolean;
+  /** Switched off for now by the owner: nothing new, but what is there stays. */
+  paused?: ("own_voice" | "chat" | "words")[];
   /** For this browser's notifications. Null: there are none. */
   notify_key: string | null;
 };

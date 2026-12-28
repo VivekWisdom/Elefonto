@@ -1,0 +1,58 @@
+"use client";
+
+import { notFound } from "next/navigation";
+import { Back } from "@/components/back";
+import { Fold } from "@/components/fold";
+import { LoadFailed } from "@/components/load-failed";
+import { Loading } from "@/components/loading";
+import { useLoad } from "@/lib/api";
+import { hint, title } from "@/lib/ui";
+import { Accounts } from "./accounts";
+import { Changes } from "./changes";
+import { Counts } from "./counts";
+import { type Feature, Features } from "./features";
+import { type Line, PhoneNumbers } from "./phone-numbers";
+import { t } from "./texts";
+import { Wrote } from "./wrote";
+
+type Overview = {
+  /** False before the database has the tables of this page. */
+  ready: boolean;
+  lines: Line[];
+  features: Feature[];
+};
+
+/**
+ * Where the owner runs the service. For anyone else the API answers as for an address that doesn't
+ * exist, and so does this. `counts`: how calls ended is open from the start.
+ */
+export function AdminScreen({ counts }: { counts?: boolean }) {
+  const { data, failed, reload } = useLoad<Overview>("/api/admin");
+  if (failed && failed !== true && failed.status === 404) notFound();
+  if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
+  return (
+    <div lang="en" className="flex flex-col gap-8">
+      <header className="flex flex-col gap-3">
+        <Back to="/settings">{t.settings}</Back>
+        <h1 className={title}>{t.title}</h1>
+        <p className={hint}>{t.about}</p>
+        {!data.ready && <p className="border-l-4 border-danger pl-4 text-lg">{t.notReady}</p>}
+      </header>
+      <PhoneNumbers lines={data.lines} canLink={data.ready} onChange={reload} />
+      <div>
+        <Features all={data.features} canSwitch={data.ready} onChange={reload} />
+        <Accounts canSearch={data.ready} onChange={reload} />
+        <Fold title={t.going} open={counts}>
+          <Counts />
+        </Fold>
+        <Fold title={t.wrote}>
+          <Wrote />
+        </Fold>
+        {/* `data` is new after each change on this page, and then so is the log. */}
+        <Fold title={t.changes}>
+          <Changes of={data} />
+        </Fold>
+      </div>
+    </div>
+  );
+}

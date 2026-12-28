@@ -1,21 +1,28 @@
-# M38: an admin app (planned)
+# M38: an admin app (first part built)
 
-Asked for on 27 December 2026. Nothing here is built, except the small first step under "What is there".
+Asked for on 27 December 2026. The first part was built on 28 December: "What is there" below. The rest is a plan.
 
 **Do we need one? Yes, once people other than the owner use what costs money or records calls.** Today every feature is on or off for everyone, through a setting on the server and a new deploy. Nobody can switch one off for one account, see what an account costs, or answer "please delete my data" without the database.
 
 ## What is there
 
-- `/numbers`: counts only, for the owner. Nothing about a person.
-- "Who may use the phone line": the owner types the email of an account and gives or takes back access. This is the first switch for one account, and the pattern for the rest.
-- What people wrote with "Tell us what you think".
-- `faults` counts what broke, and `usage` counts what costs money.
+`/admin`, opened from Settings, only for an account with `is_owner` that is signed in with Google, or the owner's own space. Everyone else gets the answer of a page that doesn't exist. `/numbers` shows the same page with the counts open. It is in English in every language, and its texts are beside it (`web/app/(app)/admin/texts.ts`).
+
+- **Phone numbers:** whose the owner's number is, a warning if that account is gone or a setting is missing, and "Link to another account": an email, then one question with the name. The link is kept in the database and wins over `LINE_USER_ID`. If the linked account is deleted, the number belongs to nobody until it is linked again. Linking moves no people and no saved numbers.
+- **Features,** for everyone: phone alerts, Join, "only my people", the shared number, ringing ordinary phones, messages in one's own voice, texts in the chat, the elephant's card, saving the words of chats, questions from recaps, the week plan's agent. A feature that the server's settings don't have can't be switched on here.
+- **Accounts:** name, email, since when, admin or not, and whether they may use the phone line, with its switch. Search by a part of the email.
+- **How it's going** and **What people wrote,** as they were on `/numbers`.
+- **Changes:** who changed what and when, written down before the change. It holds only the numbers of accounts, so nothing about a deleted one stays, and the database refuses to change or delete a line.
+
+**Off stops what is new.** What is there can still be read, answered, downloaded and deleted. A stop and a call for help always count.
+
+How the switches are read (`backend/src/elefonto/switches.py`): beside the user or beside the look-up of a phone call, never after it, and kept for 5 seconds. If they can't be read, the last known answer counts, and a server that has none goes by its settings. Only writing down the words of chats needs a sure answer. Before the migration `20261228130000_admin.sql` everything is as the server's settings say, and the page changes nothing but who may use the phone line.
 
 ## The rule for everything here
 
 **An admin runs the service and doesn't read anybody's life.** No screen, export or search shows a recap, a mood, a kept line, a letter, a message, a voice, a person's name on someone's list, or a phone number. An admin sees an account's name, email, dates, switches, counts and costs. The API can't return more, and a test holds that.
 
-## Version 1
+## Version 1, as planned
 
 | Screen | What it shows | What it can do |
 |---|---|---|
