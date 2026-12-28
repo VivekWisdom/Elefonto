@@ -2,6 +2,9 @@
 
 A room has a status from the moment we open it for the AI. A call between two accounts has none, and
 once the AI has left, its room no longer counts: two people who talk take no place.
+
+Some of the places are only for families: someone with an account who calls a real person. Whoever only
+tries the app gets at most `limits.trial_places`, and the recorded practice call when those are taken.
 """
 
 import asyncio
@@ -9,7 +12,7 @@ import contextlib
 import logging
 import random
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -21,7 +24,16 @@ from .. import store
 from ..config import agent_name
 from ..core import limits
 from ..core.flow import State
-from ..rooms import ACTOR, WAITING, CallStatus, FamilyStatus, family_call_id, room_name
+from ..core.rules import Person
+from ..rooms import (
+    ACTOR,
+    TRIAL,
+    WAITING,
+    CallStatus,
+    FamilyStatus,
+    family_call_id,
+    room_name,
+)
 
 logger = logging.getLogger("elefonto.places")
 
@@ -45,14 +57,33 @@ def has_ai(room: api.Room) -> bool:
     return she_stays or status.state not in AI_IS_GONE
 
 
-def room_for_ai(*, actor: bool = False) -> api.RoomConfiguration:
+def is_trial(user: store.User, person: Person) -> bool:
+    """Whether this call is only to try the app. A practice call always is, whoever makes it."""
+    return person.is_practice or not user.is_kept
+
+
+def counts_as(trial: bool) -> limits.Kind:
+    return limits.Kind.TRIAL_CALL if trial else limits.Kind.CALL
+
+
+def _sent_along(actor: bool, trial: bool) -> str:
+    return ACTOR if actor else TRIAL if trial else ""
+
+
+def room_for_ai(*, actor: bool = False, trial: bool = False) -> api.RoomConfiguration:
     """For the token too: if the room closed before they got in, LiveKit makes it again from this."""
+    sent = _sent_along(actor, trial)
     return api.RoomConfiguration(
         max_participants=3,  # the relative, the user and the AI
         empty_timeout=EMPTY_FOR,
         departure_timeout=EMPTY_FOR,
-        agents=[api.RoomAgentDispatch(agent_name=agent_name(), metadata=ACTOR if actor else "")],
+        agents=[api.RoomAgentDispatch(agent_name=agent_name(), metadata=sent)],
     )
+
+
+def _is_waiting(room: api.Room) -> bool:
+    status = CallStatus.load(room.metadata)
+    return status is not None and status.state == WAITING
 
 
 def _comes_before(room: api.Room, mine: api.Room) -> bool:
@@ -60,10 +91,36 @@ def _comes_before(room: api.Room, mine: api.Room) -> bool:
     the other, or both could believe that they were first."""
     if not has_ai(room) or room.name == mine.name:
         return False
-    if family_call_id(room.name):  # it takes its place first and looks afterwards, so it has one
-        return True
-    waiting = CallStatus.load(room.metadata).state == WAITING
-    return not waiting or _made_at(room) <= _made_at(mine)
+    return not _is_waiting(room) or _made_at(room) <= _made_at(mine)
+
+
+def taken(rooms: Iterable[api.Room]) -> tuple[int, int]:
+    """How many places these rooms have, and how many of them are for calls to try the app.
+
+    In a burst, some of those that still wait will be refused themselves. They are let in here in the
+    order in which they came, as each finds out for itself. So a crowd that tries the app never keeps a
+    family out, not even for the moment until it is turned away."""
+    every = trials = 0
+    with_ai = [room for room in rooms if has_ai(room)]
+    for room in sorted(with_ai, key=lambda room: (_is_waiting(room), _made_at(room), room.name)):
+        status = CallStatus.load(room.metadata)
+        tries = status.trial or status.acted
+        if not _is_waiting(room) or _is_free(every, trials, trial=tries):
+            every, trials = every + 1, trials + tries
+    return every, trials
+
+
+def _is_free(every: int, trials: int, *, trial: bool) -> bool:
+    """Whether one more fits beside these."""
+    return every < limits.ai_places() and not (trial and trials >= limits.trial_places())
+
+
+async def _has_place(livekit: api.LiveKitAPI, *, trial: bool) -> bool:
+    from .app import active_calls
+
+    if await active_calls(livekit) >= limits.ai_places():
+        return False
+    return not trial or _is_free(*taken(await _all(livekit)), trial=True)
 
 
 def _made_at(room: api.Room) -> int:
@@ -75,22 +132,26 @@ async def _all(livekit: api.LiveKitAPI) -> Sequence[api.Room]:
 
 
 async def open_room(
-    call_id: UUID, *, actor: bool = False, again: bool = False, looked: bool = False
+    call_id: UUID,
+    *,
+    actor: bool = False,
+    trial: bool = False,
+    again: bool = False,
+    looked: bool = False,
 ) -> bool:
     """Brings the AI into a room for this call, or raises 429 `busy`. False if it is there already.
 
     The room comes first and the count after it, so that a burst can't slip by. The AI is sent for
     only once the place is certain: one more than the plan allows could cost another call its own.
     `again`: they may have been in this room before. `looked`: there was a free place just now.
+    `trial`: only to try the app, as every call with an `actor` is.
     """
-    from .app import active_calls
-
-    name = room_name(call_id)
+    name, trial = room_name(call_id), trial or actor
     async with api.LiveKitAPI() as livekit:
         if again and await _still_open(livekit, name):
             return False
         for left in reversed(range(TRIES)):
-            if not looked and await active_calls(livekit) >= limits.ai_places():
+            if not looked and not await _has_place(livekit, trial=trial):
                 break
             looked = False
             mine = await livekit.room.create_room(
@@ -99,15 +160,15 @@ async def open_room(
                     max_participants=3,
                     empty_timeout=EMPTY_FOR,
                     departure_timeout=EMPTY_FOR,
-                    metadata=CallStatus(WAITING).dump(),
+                    metadata=CallStatus(WAITING, trial=trial).dump(),
                 )
             )
             try:
-                before = sum(_comes_before(room, mine) for room in await _all(livekit))
-                if before < limits.ai_places():
+                before = [room for room in await _all(livekit) if _comes_before(room, mine)]
+                if _is_free(*taken(before), trial=trial):
                     await livekit.agent_dispatch.create_dispatch(
                         api.CreateAgentDispatchRequest(
-                            agent_name=agent_name(), room=name, metadata=ACTOR if actor else ""
+                            agent_name=agent_name(), room=name, metadata=_sent_along(actor, trial)
                         )
                     )
                     return True
@@ -152,19 +213,19 @@ async def close(call_id: UUID) -> None:
 async def bring_in(call: store.Call, pays: store.User) -> bool:
     """Someone answers: the AI comes, and it counts as one of the link's answers and one of the
     day's calls. Whoever is refused loses neither. False if another answer was first."""
-    from .app import active_calls, allow
+    from .app import allow
 
-    again = call.answers > 0
+    again, trial = call.answers > 0, is_trial(pays, call.person)
     if not again:  # or the place may be their own
         async with api.LiveKitAPI() as livekit:
-            if await active_calls(livekit) >= limits.ai_places():
+            if not await _has_place(livekit, trial=trial):
                 raise HTTPException(429, limits.TooMany.BUSY)
     if not await store.take_answer(call):
         return False
     opened = False
     try:
-        opened = await open_room(call.id, again=again, looked=not again)
-        await allow(limits.Kind.CALL, pays)
+        opened = await open_room(call.id, trial=trial, again=again, looked=not again)
+        await allow(counts_as(trial), pays)
     except Exception:
         with contextlib.suppress(store.StoreError):
             await store.give_answer_back(call)

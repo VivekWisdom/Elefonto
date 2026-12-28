@@ -24,6 +24,9 @@ def nothing_real(monkeypatch):
         "AI_CALLS_AT_ONCE",
     ):
         monkeypatch.delenv(key, raising=False)
+    for key in ("TRIAL_PERCENT_OF_DAY", "TRIAL_PERCENT_OF_PLACES"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("PRACTICE_ACTOR", "0")  # on by itself, but only in tests that ask for her
     for key in ("APNS_KEY", "APNS_KEY_ID", "APPLE_TEAM_ID", "APPLE_BUNDLE_ID", "APNS_SANDBOX"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.delenv("FCM_SERVICE_ACCOUNT", raising=False)
@@ -42,7 +45,6 @@ def nothing_real(monkeypatch):
         "OWN_QUESTIONS",
         "OWN_VOICE_MESSAGES",
         "PLAN_AGENT_ID",
-        "PRACTICE_ACTOR",
         "TELL",
         "TELL_SPEAKS",
         "KEEP_WORDS",

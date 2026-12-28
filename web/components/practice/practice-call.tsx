@@ -8,7 +8,7 @@ import { LogoMark } from "@/components/logo/logo-mark";
 import { Petals } from "@/components/petals";
 import { type Recap, RecapBody } from "@/components/recap-body";
 import { useScreenLanguage, useWords } from "@/components/screens";
-import type { Full } from "@/lib/practice/instead";
+import type { NoLive } from "@/lib/practice/instead";
 import { CALL_LANGUAGE } from "@/lib/call-languages";
 import { ALL_LANGUAGES, htmlLang, type Language } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
@@ -25,7 +25,7 @@ type Props = {
   /** The one it starts with. Otherwise it is that of the screens. For English ones, the browser's own, or Hindi. */
   first?: Language;
   /** There is no live call right now, which brought them here. Said kindly, never as an error. */
-  full?: Full | null;
+  full?: NoLive | null;
   /** They chose another language for the call. */
   onLanguage?: (language: Language) => void;
   /** Below the button, before the call: other ways to try. */
@@ -200,7 +200,7 @@ export function PracticeCall({ offered = ALL_LANGUAGES, first, onLanguage, full,
       <div className="flex flex-1 flex-col gap-4">
         {full && scene === "before" && (
           <p role="status" className="border-l-4 border-accent pl-3 text-xl leading-snug font-semibold short:text-lg">
-            {full === "busy" ? p.allBusy(them) : p.doneToday(them)}
+            {(full === "busy" ? p.allBusy : full === "away" ? p.away : p.doneToday)(them)}
           </p>
         )}
         <div aria-live={over ? undefined : "polite"} className="flex flex-col gap-1">

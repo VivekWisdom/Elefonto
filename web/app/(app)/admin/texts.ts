@@ -95,7 +95,9 @@ export type FeatureName =
   | "tell"
   | "words"
   | "questions"
-  | "plan_agent";
+  | "plan_agent"
+  | "live_mammi"
+  | "family_call";
 
 /** Its name, what stops when it is switched off, and what the server needs to have it at all. */
 export const FEATURES: Record<FeatureName, { name: string; stops: string; needs: string }> = {
@@ -148,6 +150,16 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Changing the week plan with a sentence",
     stops: "Plans are still made, but nobody can change one with a sentence.",
     needs: "PLAN_AGENT_ID",
+  },
+  live_mammi: {
+    name: "The live made-up Mammi",
+    stops: "Nobody can ring her live. The recorded call stays, and so does playing both sides.",
+    needs: "PRACTICE_ACTOR, which must not be 0",
+  },
+  family_call: {
+    name: "Family calls",
+    stops: "Nobody can start one, and the AI joins none. People with a link can still talk to each other.",
+    needs: "FAMILY_CALL and the migration `family_calls`",
   },
 };
 

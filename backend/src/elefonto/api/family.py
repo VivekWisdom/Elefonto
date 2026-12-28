@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from livekit import api as livekit
 from pydantic import AfterValidator, BaseModel, Field
 
-from .. import store
+from .. import store, switches
 from ..config import agent_name
 from ..core import family, limits
 from ..core.language import Language
@@ -26,6 +26,7 @@ from ..core.lines import clean_name
 from ..rooms import FamilyNote, FamilyStatus, family_room
 from ..stores import family as calls
 from ..stores.family import FamilyCall
+from ..switches import Feature
 from .who import MyUser
 
 logger = logging.getLogger("elefonto.families")
@@ -42,6 +43,11 @@ STAYS_AWAY = (FamilyNote.STOPPED, FamilyNote.REST)
 def only_if_on() -> None:
     if not family.is_on():
         raise HTTPException(404, "There are no family calls")
+
+
+def is_open() -> bool:
+    """For a new link, and for bringing the AI. Whoever has a link may still talk to the others."""
+    return family.is_on() and switches.allows(Feature.FAMILY_CALL)
 
 
 router = APIRouter(prefix="/api/family", dependencies=[Depends(only_if_on)])
@@ -121,11 +127,6 @@ class HostView(BaseModel):
 
 class NewLink(BaseModel):
     code: str
-
-
-def may_host(user: store.User) -> bool:
-    """Someone whose space stays: they hear of it if anyone there needs help."""
-    return user.is_owner or user.auth_user_id is not None
 
 
 def _secret() -> str:
@@ -254,6 +255,9 @@ async def _with_ai(server: livekit.LiveKitAPI, call: FamilyCall, status: FamilyS
         return True
     if status.note in STAYS_AWAY:
         return False
+    await switches.fresh()  # nobody with an account has to be among them, so it wasn't read yet
+    if not is_open():
+        return False
     if call.ai_since:
         asked = datetime.now(UTC) - datetime.fromisoformat(call.ai_since)
         if status.note is None and asked < timedelta(seconds=ON_ITS_WAY):
@@ -271,7 +275,8 @@ async def _with_ai(server: livekit.LiveKitAPI, call: FamilyCall, status: FamilyS
 
 
 async def _bring(server: livekit.LiveKitAPI, call: FamilyCall) -> bool:
-    """It takes its place first and counts then, so that two calls at once can't both slip by."""
+    """It takes its place first and counts then, so that two calls at once can't both slip by. It is
+    always a family's call, so calls that only try the app never stand in its way."""
     from .app import active_calls, allow
 
     if await active_calls(server) >= limits.ai_places():
@@ -301,7 +306,9 @@ async def _bring(server: livekit.LiveKitAPI, call: FamilyCall) -> bool:
 @router.post("", status_code=201)
 async def start(user: MyUser, new: NewCall) -> Started:
     """Costs nothing yet. The AI counts when it comes, but whoever has used it up is told now."""
-    if not may_host(user):
+    if not is_open():
+        raise HTTPException(404, "There are no family calls")
+    if not user.is_kept:
         raise HTTPException(403, "sign_in_first")
     if user.is_visitor and (reason := await store.used_up(limits.Kind.FAMILY, user)):
         raise HTTPException(429, reason)

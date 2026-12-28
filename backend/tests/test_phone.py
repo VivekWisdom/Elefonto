@@ -362,10 +362,11 @@ def test_no_phone_rings_outside_9_to_8(
     rings,
     practice,
 ):
+    """Nor ever for a practice call, which only the user can answer."""
     database["person"] = person(is_practice=practice)
     noon["now"] = NOON.replace(hour=hour)
     call(client)
-    assert bool(paired["pushed"]) is rings
+    assert bool(paired["pushed"]) is (rings and not practice)
 
 
 def test_no_ring_before_the_user_confirms_an_odd_time(client, database, paired):

@@ -18,6 +18,8 @@ export type CallStatus = {
   outcome?: string | null;
   note?: string | null;
   seconds_left?: number | null;
+  /** The worker that has the call knows the made-up Mammi. */
+  acted?: boolean;
 };
 
 /** True when the browser refused the microphone, as opposed to a call failure. */

@@ -20,6 +20,7 @@ const instead: Record<string, string> = {
       return kept.made;
     };
     export const useRef = (first) => at().useState(() => ({ current: first }))[0];
+    export const useId = () => at().useState(() => "id" + Math.random())[0];
     export const Fragment = (props) => props.children;
     export const createContext = () => null;
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
@@ -36,6 +37,7 @@ const instead: Record<string, string> = {
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
     export const useScreenLanguage = () => "en";
+    export const Screens = (props) => props.children;
     export const Small = () => null;
     export const remembered = () => globalThis.testHooks.words.language ?? "en";
     export const useChosenLanguage = remembered;

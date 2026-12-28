@@ -174,6 +174,9 @@ export const en = {
       `Every line is busy with someone else’s call right now. But here ${name} always has time for you.`,
     doneToday: (name: string) =>
       `That’s all the live calls for today. There are new ones tomorrow. But here ${name} always has time for you.`,
+    /** She was rung live, and nobody was there to play her. */
+    away: (name: string) =>
+      `The live call didn’t connect just now. But here ${name} always has time for you.`,
     title: (name: string) => `Try a call with ${name}`,
     text: (you: string) =>
       `You’re ${you}, and you ring your mother. It’s all made up: nobody is called, and it needs no microphone and no account. It takes about two minutes.`,
@@ -423,8 +426,7 @@ export const en = {
     callNow: "Call now",
     openTheirSide: "Open their side",
     openTheirSideFirst: "Open their side.",
-    headphones:
-      "Use headphones, or open the link on your phone, so the two sides don’t echo.",
+    headphones: "Use headphones, so the two sides don’t echo.",
     join: "Join",
     notNowButton: "Not now",
     leave: "Leave",
@@ -761,7 +763,7 @@ export const en = {
     joinOrNot:
       `Back on your side, press Join to talk, or Not now to let ${app.name} chat with them.`,
     headphones:
-      "Use headphones, or open their side on your phone, so the two sides don’t echo. Choose Not now to see a recap.",
+      "Use headphones, so the two sides don’t echo. Choose Not now to see a recap.",
   },
   setupReady: {
     title: "You’re ready",
