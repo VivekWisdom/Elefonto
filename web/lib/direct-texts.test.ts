@@ -332,6 +332,66 @@ test("a refused text says why in words about writing, and a missing yes is asked
   assert.ok(shown.text().includes(en.texts.wait(person.name)));
 });
 
+for (const why of ["ask", "wait"] as const) {
+  test(`what was typed is still there once both have said yes (${why})`, async () => {
+    const shown = await chat();
+    post = () => Response.json({ detail: `texts_${why}` }, { status: 409 });
+    await type(shown, "Saffron laddoos on Sunday?");
+    await shown.submit();
+    assert.equal(shown.all("textarea").length, 0);
+    answers[`${TEXTS}/agreed`] = "on";
+    if (why === "ask") await shown.press(en.texts.yes);
+    else {
+      // The other one has said it meanwhile, and the next look finds out.
+      seen();
+      tick();
+      await shown.settle();
+    }
+    assert.equal(shown.all("textarea")[0].props.value, "Saffron laddoos on Sunday?");
+  });
+}
+
+test("who waits reads where the other one finds it, by the name it has there", async () => {
+  answers[CHAT] = asks("wait");
+  const shown = await chat();
+  assert.ok(shown.text().includes(en.texts.tell));
+  for (const language of ALL_LANGUAGES) {
+    await loadWords(language);
+    const { texts, chat: its } = wordsIn(language)!;
+    assert.ok(texts.tell.includes(`“${its.title}”`), language);
+    assert.ok(texts.tell.length < 130, language);
+  }
+});
+
+/** Every invitation carries the user's own yes to texts, so they read of it above the button. */
+const inviting = async (many: boolean, me: object) => {
+  const one = { ...person, connection: "none", consent_at: null, is_adult: true, is_practice: false };
+  const mine = { ...madeUpMe(en), signed_in: true, said_adult: true, ...me };
+  if (many) {
+    const { InviteAdded } = await import("../components/invite-added.tsx");
+    const people = [{ person: one, phone: "" }, { person: { ...one, id: 99, name: "Didi" }, phone: "" }];
+    return screen(InviteAdded as never, { me: mine, people, onDone: () => null } as never, en, mine);
+  }
+  const { InviteFirst } = await import("../app/(app)/people/[id]/connection.tsx");
+  return screen(InviteFirst as never, { person: one, me: mine } as never, en, mine);
+};
+for (const many of [false, true]) {
+  test(`an invitation says that it is a yes to texts, above its button (${many ? "many" : "one"})`, async () => {
+    const line = many ? en.texts.invites : en.texts.account.togetherAbout(person.name);
+    for (const [me, writes] of [[{ can_chat: true }, true], [{ can_chat: true, paused: ["chat"] }, false]] as const) {
+      asked = [];
+      const shown = await inviting(many, me);
+      const at = shown.text().indexOf(line);
+      assert.equal(at >= 0, writes);
+      if (writes) assert.ok(at < shown.text().lastIndexOf(en.account.inviteShort));
+      post = () => Response.json({ code: "secret" });
+      await shown.press(en.account.inviteShort);
+      const [made] = asked.filter((call) => call.path.endsWith("/connect"));
+      assert.equal((made.body as unknown as { texts: boolean }).texts, writes);
+    }
+  });
+}
+
 test("a deleted text is gone and new ones stay, also when the chat can't be read again", async () => {
   const shown = await chat();
   answers[TEXTS] = [text("c", "Laddoos are ready", false, "2026-12-12T12:00:00Z")];

@@ -129,6 +129,7 @@ function Chat({ person, version, onRemoved, children }: Props) {
   /** Said here since the chat was read. */
   const [said, setSaid] = useState<{ writing: Writing; of: ChatPart | null } | null>(null);
   const direct = person.connection === "on";
+  const [draft, setDraft] = useState("");
   const writing = said?.of === data ? said.writing : (data?.writing ?? null);
 
   const readAgain = useCallback(() => {
@@ -321,6 +322,8 @@ function Chat({ person, version, onRemoved, children }: Props) {
                   </p>
                   <WriteDirectly
                     person={person}
+                    text={draft}
+                    onText={setDraft}
                     onSent={(sent) => add([sent])}
                     onNotAgreed={(now) => setSaid({ writing: now, of: data })}
                   />

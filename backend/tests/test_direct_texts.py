@@ -604,6 +604,36 @@ def test_ending_the_connection_takes_both_yeses_back(two, monkeypatch, chat_is_o
     assert why(write(one, mine)) == (409, "texts_ask")
 
 
+def heard_a_stop(person: dict, **since) -> datetime:
+    said_at = datetime.now(UTC) - timedelta(**since)
+    asyncio.run(store.may_have_stopped(person["id"], said_at))
+    return said_at
+
+
+def test_asking_after_a_stop_we_heard_leaves_the_yes_to_texts(two):
+    one, other, mine, theirs = two
+    # They were connected before that call.
+    mine["consent_at"] = mine["texts_agreed_at"] = ago(days=9)
+    said_at = heard_a_stop(mine, hours=1)
+    assert mine["stop_heard_at"]
+    assert one.post(f"/api/people/{mine['id']}/consent", json={"agreed": True}).status_code == 204
+    assert mine["stop_heard_at"] is None
+    assert (state(one, mine), state(other, theirs)) == ("on", "on")
+    assert write(one, mine).status_code == write(other, theirs).status_code == 201
+    # The same call can reach us again. The user has asked about it, so it must not count twice.
+    asyncio.run(store.may_have_stopped(mine["id"], said_at))
+    assert mine["stop_heard_at"] is None
+
+
+def test_asking_after_a_stop_is_no_yes_to_texts(before):
+    one, other, mine, theirs = before
+    agree(other, theirs)
+    mine["consent_at"], mine["texts_agreed_at"] = ago(days=2), ago(days=9)  # of an earlier one
+    heard_a_stop(mine, hours=1)
+    assert one.post(f"/api/people/{mine['id']}/consent", json={"agreed": True}).status_code == 204
+    assert (state(one, mine), state(other, theirs)) == ("ask", "wait")
+
+
 def test_an_account_that_goes_leaves_no_yes(two, world):
     one, other, _mine, theirs = two
     asyncio.run(store.forget_user(world.user(one)["id"]))
@@ -626,6 +656,8 @@ def test_without_the_chat_no_new_column_is_touched(world, monkeypatch):
     monkeypatch.setattr(store, "_send", send)
     mine, _ = connect(world, one, other, texts=True)
     one.get("/api/people")
+    heard_a_stop(mine, seconds=-1)
+    assert one.post(f"/api/people/{mine['id']}/consent", json={"agreed": True}).status_code == 204
     one.delete(f"/api/people/{mine['id']}/connection")
     asyncio.run(store.forget_user(world.user(other)["id"]))
     assert "texts" not in "".join(sent)
@@ -763,6 +795,15 @@ def test_the_kind_of_notification_is_known_everywhere():
     note = notify.Note(notify.Kind.WROTE)
     assert json.loads(note.payload("en"))["kind"] == "wrote"
     assert set(rings.WROTE) == set(Language)
+
+
+@pytest.mark.parametrize(
+    "name", ["150000_direct_texts", "160000_daily_limit", "170000_elephant_counts"]
+)
+def test_a_migration_gives_up_rather_than_hold_up_every_call(name):
+    """While it waits for a busy table, everyone who comes after it waits too."""
+    made = (ROOT / f"supabase/migrations/20261228{name}.sql").read_text("utf-8")
+    assert made.startswith("set lock_timeout = '5s';\n")
 
 
 def test_no_browser_can_reach_the_table():

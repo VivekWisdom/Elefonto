@@ -1,3 +1,5 @@
+set lock_timeout = '5s';
+
 -- How the elephant on Today does, for his maker: counts, and the sentences that users chose to send.
 -- Neither table knows a user, a person or a call. Every day in here is a day in India (Asia/Kolkata).
 

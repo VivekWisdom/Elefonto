@@ -116,6 +116,19 @@ async def texts_agreed(user_id: int, other_id: int) -> tuple[bool, bool]:
     return user_id in said, other_id in said
 
 
+async def confirm(user_id: int, person: Person) -> None:
+    """They still say yes to calls. The time has to be a new one, because a stop from an older call
+    can reach us late, or twice (`store.may_have_stopped`). That is no new connection, so a yes to
+    texts that counted goes on counting."""
+    texts = {}
+    if person.linked_user_id and chat.is_on():
+        mine, _ = await texts_agreed(user_id, person.linked_user_id)
+        if mine:
+            now = store._now()
+            texts = {"consent_at": now} | _texts(now)
+    await store.record_consent(person.id, **texts)
+
+
 async def agree_to_texts(person_id: int) -> None:
     """The user's own yes, in their own row."""
     await store._send(

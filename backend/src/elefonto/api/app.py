@@ -1046,14 +1046,14 @@ async def forget_person(person: MyPerson, user: MyUser) -> None:
 
 
 @app.post("/api/people/{person_id}/consent", status_code=204)
-async def record_consent(person: MyPerson, _said_yes: Agreed) -> None:
+async def record_consent(user: MyUser, person: MyPerson, _said_yes: Agreed) -> None:
     if person.stopped_at:
         raise HTTPException(409, Refusal.STOPPED)
     if person.linked_user_id and not person.stop_heard_at:
         raise HTTPException(409, "connected")  # they said yes themselves, in their account
     if details.missing(person):
         raise HTTPException(409, DETAILS_MISSING)
-    await store.record_consent(person.id)
+    await linked.confirm(user.id, person)
 
 
 @app.post("/api/people/{person_id}/stopped", status_code=204)
