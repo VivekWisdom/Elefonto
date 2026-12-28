@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ElephantPanel } from "@/components/elephant-panel";
 import { IncomingCall } from "@/components/incoming-call";
 import { Nav } from "@/components/nav";
 import { Screens } from "@/components/screens";
@@ -16,6 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Suspense>
             <Nav />
           </Suspense>
+          <ElephantPanel />
         </div>
       </WidePages>
     </Screens>

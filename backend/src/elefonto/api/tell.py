@@ -44,6 +44,12 @@ def speaks() -> bool:
     return is_on() and os.environ.get("TELL_SPEAKS") == "1"
 
 
+def stays() -> bool:
+    """He can also stay open over every page and listen for the next thing. Each sentence is still a
+    request of its own, with its own check for danger and its own place in the daily limit."""
+    return speaks() and os.environ.get("TELL_STAYS") == "1"
+
+
 class Someone(BaseModel):
     id: int
     name: str

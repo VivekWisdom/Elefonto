@@ -392,7 +392,8 @@ def test_without_the_elephants_card_nothing_is_listened_to(elephant):  # noqa: F
     asked = len(elephant["asked"])
     switches._heard(Kept(off=frozenset({"tell"})))
     assert tell_it(elephant).status_code == 404 and len(elephant["asked"]) == asked
-    assert elephant["client"].get("/api/me").json()["can_tell"] is False
+    me = elephant["client"].get("/api/me").json()
+    assert not (me["can_tell"] or me["tell_speaks"] or me["tell_stays"])
 
 
 def test_without_questions_from_recaps_none_is_made_or_shown(world, monkeypatch):

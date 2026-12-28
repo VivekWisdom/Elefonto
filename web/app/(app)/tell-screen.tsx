@@ -12,6 +12,7 @@ import { useMe, useWords } from "@/components/screens";
 import { ApiError, api, useLoad } from "@/lib/api";
 import { type Done, doIt, keepLate, whatToDo } from "@/lib/at-once";
 import { EMPTY } from "@/lib/calendar";
+import { goesOnAfter } from "@/lib/elephant-open";
 import { hush, say, unlock } from "@/lib/elephant-voice";
 import { goOnHere } from "@/lib/focus";
 import { hearYes } from "@/lib/hear-yes";
@@ -38,6 +39,7 @@ import type { Words } from "@/lib/words";
 import { ReminderForm } from "./calendar/reminder-form";
 import { Chat, type Exchange, withOne } from "./tell-chat";
 import { DoneScreen, inOurWords, Say } from "./tell-done";
+import { Listen } from "./tell-listen";
 import { Wrong } from "./tell-wrong";
 
 const SECONDS = 20; // one sentence. The server takes 30
@@ -51,6 +53,8 @@ type Props = {
   /** What was said here since Today was opened. Today has it, so it goes when they leave. */
   chat: Exchange[];
   onChat: (change: (chat: Exchange[]) => Exchange[]) => void;
+  /** He is open over another page, and listens again after each answer (`tell-listen.tsx`). */
+  stays?: boolean;
 };
 
 /**
@@ -62,8 +66,11 @@ type Props = {
  * With `tell_speaks` he also says it aloud. Then a complete reminder and "not today" are done at once,
  * with Undo, and "Call Mammi now?" can be answered with a spoken yes, which opens the page that the
  * press opens. He only speaks about what is on the screen already.
+ *
+ * With `stays` he is open over the other pages (`components/elephant-panel.tsx`). Then a page opens
+ * behind him while he answers, and he goes on listening unless something waits for a press.
  */
-export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
+export function TellScreen({ suggestion, onClose, chat, onChat, stays }: Props) {
   const words = useWords();
   const t = words.tell;
   const router = useRouter();
@@ -80,6 +87,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
   const [done, setDone] = useState<Done | null>(null); // without a press
   const [failed, setFailed] = useState(false); // that
   const [aside, setAside] = useState<"listening" | "checking" | "noYes" | null>(null);
+  const missed = useRef(0); // in a row
   const saidWrong = useRef(false); // then a yes is about something else, until the next sentence
 
   useEffect(() => {
@@ -90,7 +98,9 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
   }, []);
 
   // Only what became of it is counted. A suggestion that there isn't has nothing to press.
-  useEffect(() => shows(card?.task === "suggest" && !seen ? null : card), [card, seen]);
+  // Nor has a page that he has opened already.
+  const nothingToPress = (card?.task === "suggest" && !seen) || (stays && isOpened(card));
+  useEffect(() => shows(nothingToPress ? null : card), [card, nothingToPress]);
   useEffect(() => closed, []);
 
   // After it is on the screen, so 112 is there before any sound is fetched.
@@ -99,7 +109,11 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
     let here = true;
     async function answer(card: Card) {
       if (saidWrong.current && mayListen(card)) return;
-      const line = failed ? ({ line: "didnt_save" } as const) : lineFor(card, seen && asSomeone(seen.person));
+      const line = failed
+        ? ({ line: "didnt_save" } as const)
+        : stays && isOpened(card)
+          ? ({ line: "on_screen" } as const)
+          : lineFor(card, seen && asSomeone(seen.person));
       const heard = line !== null && (await say(line));
       // Without the question, a yes would answer nothing.
       if (!here || !heard || failed || !mayListen(card) || !card.person) return;
@@ -118,6 +132,14 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
         pressed();
         return router.push(callPath(card.person));
       }
+      // "No, call Ravi": he stays open, so it may be the next thing they want.
+      if (stays && found.clip && !saidWrong.current) {
+        setAside("checking");
+        const next = await ask(found.clip).catch(() => null);
+        if (!here) return next ? lateHelp(next.outcome === "danger", next.checked) : undefined;
+        setAside(null);
+        if (next && next.outcome !== "missed") return take.current(next);
+      }
       if (!saidWrong.current) setAside("noYes");
       // Then 112 is shown, and said. A new card, so nothing listens again.
       if (!found.checked) return setCard({ ...card, checked: false });
@@ -130,7 +152,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
       setAside((now) => (now === "noYes" ? now : null)); // that stays, also beside 112
       hush();
     };
-  }, [speaks, card, seen, failed, router]);
+  }, [speaks, card, seen, failed, router, stays]);
 
   function remember({ told }: Card, answer: string | null) {
     if (told && answer) onChat((before) => withOne(before, { told, answer }));
@@ -144,7 +166,10 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
     // If danger couldn't be ruled out, the page doesn't open by itself: 112 has to be seen first.
     if (found.outcome === "card" && found.task === "open" && found.page && found.checked) {
       if (found.page === "today") onClose();
-      else router.push(pathOf(found.page, found.person));
+      else {
+        router.push(pathOf(found.page, found.person));
+        if (stays) setCard(found);
+      }
       return;
     }
     // "Not today" is about the suggestion. The practice person can't be put aside, so there is
@@ -163,6 +188,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
       const did = await doIt(doing);
       if (!here.current) return keepLate(did);
       setCard(null);
+      setTurn((now) => now + 1);
       setDone(did);
       remember(found, did.text ?? inOurWords(did, words));
     } catch {
@@ -180,20 +206,38 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
     if (aside !== "listening" && aside !== "checking") hush();
   }
 
+  async function understood(found: Card) {
+    missed.current = found.outcome === "missed" ? missed.current + 1 : 0;
+    setFailed(false);
+    setDone(null);
+    setFound(found);
+    const doing = speaks && whatToDo(found, canWait ? asSomeone(seen.person) : null);
+    if (doing) await doNow(doing, found);
+    else show(found);
+  }
+  const take = useRef(understood);
+  useEffect(() => {
+    take.current = understood;
+  });
+
+  /** What `Listen` has heard. */
+  async function heard(clip: Blob | null) {
+    closed(); // whatever the card was, they have gone on
+    if (clip) return send(clip);
+    setUnsure(true);
+    show({ outcome: "missed", checked: false });
+  }
+
   async function send(clip: Blob) {
     setUnsure(false);
     saidWrong.current = false;
     try {
-      const path = `/api/tell?timezone=${encodeURIComponent(ownZone())}`;
-      const found = await api<Card>(path, { method: "POST", body: clip });
+      const found = await ask(clip);
       if (!here.current) {
         lateHelp(found.outcome === "danger", found.checked);
         return;
       }
-      setFound(found);
-      const doing = speaks && whatToDo(found, canWait ? asSomeone(seen.person) : null);
-      if (doing) await doNow(doing, found);
-      else show(found);
+      await understood(found);
     } catch (reason) {
       if (!here.current) {
         lateHelp(false, false);
@@ -218,12 +262,31 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
   const checked = !unsure && (card?.checked ?? true);
   // Where someone may need help, nothing else is said or asked.
   const calm = checked && card?.outcome !== "danger";
+  const record = (
+    <Record
+      atOnce
+      seconds={SECONDS}
+      start={words.moment.say}
+      save={words.save}
+      saving={words.oneMoment}
+      onSave={send}
+      onStart={speaks ? unlock : undefined}
+    />
+  );
+  // "Call Mammi now?" listens for its own answer first. A refused sentence, as at the daily limit, is
+  // told by `Listen` too, beside 112.
+  const goesOn = stays && (calm || unsure) && (!card || goesOnAfter(card) || (mayListen(card) && aside === "noYes"));
+  const listen = goesOn && (
+    <Listen key={turn} onSaid={heard} waits={missed.current > 1} otherwise={record} />
+  );
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <button type="button" onClick={() => onClose()} className={`${back} self-start`}>
-        <Chevron back />
-        {words.nav.today}
-      </button>
+      {!stays && (
+        <button type="button" onClick={() => onClose()} className={`${back} self-start`}>
+          <Chevron back />
+          {words.nav.today}
+        </button>
+      )}
       {/* Before the card, which may be longer than the screen. */}
       <div role="alert" className="empty:hidden">
         {!checked && (
@@ -242,7 +305,9 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
         />
       )}
       {done ? (
-        <DoneScreen done={done} onAgain={again} />
+        <DoneScreen done={done} onAgain={again}>
+          {listen || undefined}
+        </DoneScreen>
       ) : card && !["missed", "one_thing", "unknown", "not_here"].includes(card.outcome) ? (
         <Found
           key={turn}
@@ -253,19 +318,13 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
           onWho={(person) => show(chosen(card, person))}
           onAgain={again}
           onClose={onClose}
+          opened={stays && isOpened(card)}
+          listen={listen}
         />
       ) : (
         <>
           <Ask key={card ? turn : 0} card={card} />
-          <Record
-            atOnce
-            seconds={SECONDS}
-            start={words.moment.say}
-            save={words.save}
-            saving={words.oneMoment}
-            onSave={send}
-            onStart={speaks ? unlock : undefined}
-          />
+          {listen || record}
         </>
       )}
       {calm && found && (
@@ -274,6 +333,13 @@ export function TellScreen({ suggestion, onClose, chat, onChat }: Props) {
     </div>
   );
 }
+
+const ask = (clip: Blob) =>
+  api<Card>(`/api/tell?timezone=${encodeURIComponent(ownZone())}`, { method: "POST", body: clip });
+
+/** A page that opens by itself, without a press. */
+const isOpened = (card: Card | null) =>
+  card?.outcome === "card" && card.task === "open" && card.checked && card.page !== undefined;
 
 function Heading({ children, red }: { children: React.ReactNode; red?: boolean }) {
   return (
@@ -335,13 +401,17 @@ type FoundProps = Pick<Props, "suggestion" | "onClose"> & {
   aside: string | null;
   onWho: (person: Someone) => void;
   onAgain: () => void;
+  /** The page is behind him already. */
+  opened?: boolean;
+  /** In the place of "Say something else": he listens already. */
+  listen?: React.ReactNode;
 };
 
-function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose }: FoundProps) {
+function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, opened, listen }: FoundProps) {
   const words = useWords();
   const t = words.tell;
   const today = suggestion && asSomeone(suggestion.person);
-  const again = (
+  const again = listen || (
     <button type="button" onClick={onAgain} className={quiet}>
       {t.again}
     </button>
@@ -405,6 +475,7 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose }: Fou
       guide: words.guide.title,
     };
     if (!to) return null;
+    if (opened) return page(<Heading>{names[to]}</Heading>, null);
     return page(
       <Heading>{card.outcome === "by_hand" ? t.here : names[to]}</Heading>,
       to === "today" ? ( // it is this page, so a link would go nowhere

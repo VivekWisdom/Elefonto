@@ -11,36 +11,20 @@ import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
 import { NotificationOffer } from "@/components/notifications";
 import { OtherCalls } from "@/components/other-calls";
-import { type Ready, ReadyToTalk } from "@/components/ready-to-talk";
+import { ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { TourOffer } from "@/components/tour-offer";
 import { api, useLoad } from "@/lib/api";
-import { keepLate } from "@/lib/at-once";
-import { type Entry, whenText } from "@/lib/calendar";
+import { DID, keepLate } from "@/lib/at-once";
+import { whenText } from "@/lib/calendar";
+import { closeElephant, openElephant } from "@/lib/elephant-open";
 import { langOf } from "@/lib/languages";
-import type { Person } from "@/lib/people";
+import { because, type Today } from "@/lib/today";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
-import type { Words } from "@/lib/words";
 import type { Exchange } from "./tell-chat";
 import { LateDone } from "./tell-done";
 import { TellScreen } from "./tell-screen";
-
-type Suggestion = {
-  person: Person;
-  reason: "emergency" | "low" | "asked" | "chatted" | "overdue" | "never";
-  better_time: string | null;
-  question: string | null;
-};
-type Today = {
-  suggestion: Suggestion | null;
-  next_up: { name: string; in_days: number } | null;
-  /** The user's own, for today. */
-  reminders: Entry[];
-  /** They accepted an invitation, and haven't talked with the user since. */
-  ready: Ready[];
-  setup: "open" | "paused" | "done";
-};
 
 // On a wide screen the greeting and emergencies go over both columns, and who to call is on the left.
 // What is written before it, and what comes after it, are on the right. The last row takes what is
@@ -54,25 +38,6 @@ const LAST = "wide:col-start-2 wide:row-start-4";
 
 const REFRESH_MS = 30_000; // an emergency on a call shows up here too
 
-function because({ person, reason, better_time }: Suggestion, { today: t }: Words) {
-  if (person.is_practice && reason !== "emergency") return t.practice; // whatever the samples say
-  const since = person.days_since ? t.since(person.days_since) : "";
-  switch (reason) {
-    case "emergency":
-      return t.emergency;
-    case "low":
-      return `${since} ${t.low}`.trim();
-    case "asked":
-      return t.asked(better_time ?? "");
-    case "chatted":
-      return `${since} ${t.chatted}`.trim();
-    case "overdue":
-      return t.since(person.days_since ?? 0);
-    case "never":
-      return t.never;
-  }
-}
-
 export function TodayScreen() {
   const words = useWords();
   const t = words.today;
@@ -84,6 +49,7 @@ export function TodayScreen() {
   const [noted, setNoted] = useState<string>(); // what the elephant was told, and about whom
   const [chat, setChat] = useState<Exchange[]>([]); // with him. Nowhere else, so it goes with the page
   const router = useRouter();
+  const stays = useMe()?.tell_stays; // then he opens over the page
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
   useEffect(() => {
@@ -93,11 +59,19 @@ export function TodayScreen() {
   useEffect(() => {
     const timer = setInterval(reload, REFRESH_MS);
     window.addEventListener("focus", reload);
+    window.addEventListener(DID, reload);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", reload);
+      window.removeEventListener(DID, reload);
     };
   }, [reload]);
+
+  // Someone who may need help comes before anything the user is telling him.
+  const helpFirst = data?.suggestion?.reason === "emergency";
+  useEffect(() => {
+    if (helpFirst) closeElephant();
+  }, [helpFirst]);
 
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
 
@@ -125,7 +99,8 @@ export function TodayScreen() {
       <Hello
         onTell={() => {
           keepLate(null);
-          setTelling("now");
+          if (stays) openElephant();
+          else setTelling("now");
         }}
         again={telling !== "no"}
       />

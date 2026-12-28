@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TABS, tabOf } from "@/lib/tabs";
+import { ElephantButton } from "./elephant-button";
 import { Wordmark } from "./logo/wordmark";
 import { NavPeople } from "./nav-people";
 import { Small } from "./screens";
@@ -27,14 +28,14 @@ export function Nav({ at }: { at?: string }) {
         href="/"
         tabIndex={-1}
         aria-hidden
-        className="hidden wide:mb-4 wide:block wide:px-3"
+        className="hidden wide:-order-2 wide:mb-4 wide:block wide:px-3"
       >
         <Wordmark className="h-10" />
       </Link>
       <ul className="mx-auto flex max-w-md wide:contents">
         {TABS.map(({ href, name }) => {
           const open = href === tab;
-          return (
+          const page = (
             <li
               key={href}
               className={`flex-1 wide:flex-none ${name === "settings" ? "wide:order-last wide:mt-auto" : ""}`}
@@ -59,6 +60,8 @@ export function Nav({ at }: { at?: string }) {
               </Link>
             </li>
           );
+          // The elephant stands in the middle of the four, or above them on a wide screen.
+          return name === "people" ? [<ElephantButton key="elephant" />, page] : page;
         })}
       </ul>
       <NavPeople />

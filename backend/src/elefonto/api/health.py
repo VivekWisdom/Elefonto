@@ -42,7 +42,7 @@ SETTINGS = {
         *("RING_OUT_AGENT_VERSION", "RING_OUT_CONNECTION", "RING_OUT_NUMBER"),
     ),
     "more": (
-        *("CHAT", "KEEP_WORDS", "WORDS_KEY", "OWN_QUESTIONS", "TELL", "TELL_SPEAKS"),
+        *("CHAT", "KEEP_WORDS", "WORDS_KEY", "OWN_QUESTIONS", "TELL", "TELL_SPEAKS", "TELL_STAYS"),
         *("PLAN_AGENT_ID",),
     ),
 }

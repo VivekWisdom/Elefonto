@@ -114,6 +114,39 @@ body:has(> [data-urgent]) :is(.hello, .tour-offer),
   display: none;
 }
 
+/* He is not beside anything that says someone may need help. */
+.elephant-panel:has([data-urgent], [href="tel:112"]) > header > svg {
+  visibility: hidden;
+}
+.listens::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .elephant-panel {
+    animation: elephant-comes 0.25s ease-out;
+  }
+  .listens::before {
+    animation: listens 1.4s ease-in-out 21; /* he never listens for longer than this */
+  }
+}
+@keyframes elephant-comes {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+@keyframes listens {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* The tour goes from thing to thing. The elephant walks, and his bubble comes once he is there. */
 @media (prefers-reduced-motion: no-preference) {
   .tour-moves {

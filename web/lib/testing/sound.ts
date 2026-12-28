@@ -68,7 +68,7 @@ export function withSound() {
     Audio: Player,
     document: page,
     location: { pathname: "/" },
-    window: { location: { pathname: "/" }, addEventListener: () => {}, removeEventListener: () => {} },
+    window: { location: { pathname: "/" }, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true },
     setTimeout: (run: () => void, ms = 0) => real(run, ms / FAST),
   });
   Object.defineProperty(globalThis, "localStorage", {

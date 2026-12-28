@@ -101,10 +101,15 @@ function Late({ done, onChange, onUndone }: LateProps & { done: Done }) {
   );
 }
 
-type Props = { done: Done; onAgain: () => void };
+type Props = {
+  done: Done;
+  onAgain: () => void;
+  /** In the place of "Say something else": he listens already. */
+  children?: React.ReactNode;
+};
 
 /** What he did by himself, in the words he says, with Undo. */
-export function DoneScreen({ done, onAgain }: Props) {
+export function DoneScreen({ done, onAgain, children }: Props) {
   const words = useWords();
   const t = words.tell;
   const { state, undo } = useUndo(done);
@@ -125,9 +130,11 @@ export function DoneScreen({ done, onAgain }: Props) {
       </div>
       <div className="flex flex-col gap-3">
         <UndoButton done={done} state={state} undo={undo} look={primary} />
-        <button type="button" onClick={onAgain} className={quiet}>
-          {t.again}
-        </button>
+        {children ?? (
+          <button type="button" onClick={onAgain} className={quiet}>
+            {t.again}
+          </button>
+        )}
       </div>
     </>
   );

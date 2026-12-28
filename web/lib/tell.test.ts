@@ -46,7 +46,7 @@ test("whom the user chooses goes on the card and in the form", () => {
 });
 
 test("only a press saves, and only by the ordinary routes", () => {
-  const posts = [...screen.matchAll(/api(?:<\w+>)?\((path|saveAt\(task, person\)), \{ method: "(\w+)"/g)];
+  const posts = [...screen.matchAll(/api(?:<\w+>)?\((`\/api\/tell\?[^`]*`|saveAt\(task, person\)), \{ method: "(\w+)"/g)];
   assert.equal(posts.length, 2); // the recording, and `useSave`
   assert.equal([...screen.matchAll(/method: "/g)].length, 2);
   const saves = [...screen.matchAll(/(\S+ \S+ \S+ \S+) save\(task, \w+\)/g)].map(([found]) => found);
@@ -149,7 +149,7 @@ test("danger is looked at before any card, and 112 stays when nobody could check
   assert.ok(found.indexOf('"danger"') < found.indexOf('"who"'));
   assert.ok(found.indexOf('"danger"') < found.indexOf("switch (card.task)"));
   const line = screen.indexOf('{!checked && ( <a href="tel:112"');
-  assert.ok(line > 0 && line < screen.indexOf("<Found") && line < screen.indexOf("<Record"));
+  assert.ok(line > 0 && line < screen.indexOf("<Found") && line < screen.indexOf("{listen || record}"));
 });
 
 test("the button is there only when the server listens", () => {

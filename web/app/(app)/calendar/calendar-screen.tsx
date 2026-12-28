@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Chevron } from "@/components/chevron";
 import { Column, Columns, folds, sheet } from "@/components/columns";
 import { Fold } from "@/components/fold";
@@ -12,6 +12,7 @@ import { Loading } from "@/components/loading";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
 import { api, useLoad } from "@/lib/api";
+import { DID } from "@/lib/at-once";
 import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
 import type { Person } from "@/lib/people";
 import { dateIn, ownZone } from "@/lib/times";
@@ -40,6 +41,11 @@ export function CalendarScreen({ openOn, added }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [chosen, setDay] = useState(openOn);
   const [letters, setLetters] = useState(0);
+
+  useEffect(() => {
+    window.addEventListener(DID, reload);
+    return () => window.removeEventListener(DID, reload);
+  }, [reload]);
 
   if (!data || !people) {
     const error = failed ?? noPeople;

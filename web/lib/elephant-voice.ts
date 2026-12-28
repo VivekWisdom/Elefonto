@@ -100,8 +100,25 @@ const leftThePage = () => {
   if (document.visibilityState === "hidden") hush();
 };
 
+let speaking: Promise<boolean> | null = null;
+
 /** Say it. True only if it was played to its end. */
-export async function say(spoken: Spoken): Promise<boolean> {
+export function say(spoken: Spoken): Promise<boolean> {
+  const mine = speak(spoken).finally(() => {
+    if (speaking === mine) speaking = null;
+  });
+  speaking = mine;
+  return mine;
+}
+
+export const isSpeaking = () => speaking !== null;
+
+/** Until he says nothing, also when one line follows another. */
+export async function afterHim() {
+  while (speaking) await speaking;
+}
+
+async function speak(spoken: Spoken): Promise<boolean> {
   hush();
   if (isQuiet() || ringing || document.visibilityState === "hidden") return false;
   const goesOn = untilHushed();

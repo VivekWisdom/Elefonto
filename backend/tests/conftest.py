@@ -93,6 +93,7 @@ def nothing_real(monkeypatch):
         "PLAN_AGENT_ID",
         "TELL",
         "TELL_SPEAKS",
+        "TELL_STAYS",
         "KEEP_WORDS",
         "CHAT",
         "WORDS_KEY",

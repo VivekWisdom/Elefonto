@@ -38,12 +38,17 @@ export function whatToDo(card: Card, today: Someone | null): Doing | null {
   return { path: "/api/reminders", json, who: person, reminder: { date, time } };
 }
 
+/** Told to the page behind him, so that it shows what has changed. */
+export const DID = "elephant-did";
+const tellThePage = () => void window.dispatchEvent(new Event(DID));
+
 /** Saves by the ordinary route. A failure is thrown, and then nothing is said to be done. */
 export async function doIt({ path, json, who, reminder }: Doing): Promise<Done> {
   const made = await api<{ id: number } | { already: boolean } | undefined>(path, {
     method: "POST",
     json,
   });
+  tellThePage();
   // "Not today" was answered with nothing until the server could say whether they were put aside.
   const saved = made && "id" in made;
   const spoken: Spoken = saved
@@ -57,7 +62,9 @@ export async function doIt({ path, json, who, reminder }: Doing): Promise<Done> 
 }
 
 export async function takeBack({ undo }: Done) {
-  if (undo) await api(undo, { method: "DELETE" });
+  if (!undo) return;
+  await api(undo, { method: "DELETE" });
+  tellThePage();
 }
 
 // --- saved after they had left the screen. Today shows it, with Undo, also if they come back later
