@@ -8,7 +8,10 @@ export type WebProps = {
   returned: string | null;
   /** The code of an invitation between accounts that the app was opened with. */
   invite: string | null;
+  /** The page behind a line on the phone that was pressed. */
+  opens: string | null;
   onReturned: () => void;
+  onOpened: () => void;
   onAccount: (account: Account) => void;
   onLeave: () => boolean;
 };

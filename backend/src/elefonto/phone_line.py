@@ -154,7 +154,7 @@ async def on_the_phone(reached: Reached) -> None:
         tag = _on_screen(person)
         await asyncio.gather(
             notify.tell(user, notify.Note(notify.Kind.ON_LINE, person, str(live_id), tag)),
-            rings.say_on_line(user, person, tag, notify.CALL_SECONDS),
+            rings.say_on_line(user, person, live_id, tag, notify.CALL_SECONDS),
         )
     except Exception as error:  # noqa: BLE001  the call matters more
         logger.warning("nobody was told of a call (%s)", type(error).__name__)

@@ -180,6 +180,7 @@ export const mock: Services = {
   canRing: async () => true,
   pushToken: async () => "mock",
   onPushToken: () => () => undefined,
+  onPressedLine: () => () => undefined,
   saved: { read: async () => paired, write: async (next) => void (paired = next) },
   tries: Object.entries(TRIES).map(([name, what]) => ({ name, run: () => ring(what) })),
   accountTries,

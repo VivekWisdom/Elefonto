@@ -3,11 +3,13 @@ import { permissions } from "@livekit/react-native-webrtc";
 import Constants from "expo-constants";
 import * as Contacts from "expo-contacts/legacy";
 import * as system from "expo-callkit-telecom";
+import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { LogLevel, setLogLevel } from "livekit-client";
 import { PermissionsAndroid, Platform } from "react-native";
 import { serverAt } from "../logic/api";
 import { chosen, everyone } from "../logic/contacts";
+import { pageBehind } from "../logic/links";
 import { joinRoom } from "./room";
 import type { Services } from "./types";
 import { systemPhone } from "./system-phone";
@@ -51,6 +53,20 @@ function pushToken() {
     const known = system.getVoIPPushToken();
     if (known) done(known.token);
   });
+}
+
+/** Android shows these lines by itself. Only a press on one reaches us. */
+function onPressedLine(watcher: (page: string) => void) {
+  if (Platform.OS !== "android") return () => undefined;
+  const heard = (pressed: Notifications.NotificationResponse | null) => {
+    if (!pressed) return;
+    Notifications.clearLastNotificationResponse(); // once is enough
+    const page = pageBehind(pressed.notification.request.content.data);
+    if (page) watcher(page);
+  };
+  const listening = Notifications.addNotificationResponseReceivedListener(heard);
+  heard(Notifications.getLastNotificationResponse()); // the press that started the app
+  return () => listening.remove();
 }
 
 const KEY = "paired";
@@ -112,5 +128,6 @@ export const real: Services = {
   },
   pushToken,
   onPushToken,
+  onPressedLine,
   saved: kept(KEY),
 };

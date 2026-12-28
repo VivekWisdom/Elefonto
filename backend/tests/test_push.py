@@ -99,7 +99,8 @@ def test_a_plain_line_has_nothing_that_could_ring(services, with_google):
 
 
 def test_a_line_about_a_call_is_quick_and_makes_way_for_the_next(services, with_google):
-    notice = push.Notice("Didi", "On the phone.", "line:7", 300, urgent=True)
+    page = "/live#an-id"
+    notice = push.Notice("Didi", "On the phone.", "line:7", 300, urgent=True, opens=page)
     assert asyncio.run(push.show([ANDROID], notice)) == [Sent.YES]
     [request] = services["sent"]
     sent = json.loads(request.content)["message"]
@@ -108,7 +109,7 @@ def test_a_line_about_a_call_is_quick_and_makes_way_for_the_next(services, with_
         "priority": "HIGH",
         "notification": {"tag": "line:7"},
     }
-    assert "data" not in sent  # nothing that could ring
+    assert sent["data"] == {"open": page}  # nothing that could ring
 
 
 def test_a_plain_line_that_fails_breaks_nothing(services, with_google, caplog):
