@@ -124,8 +124,8 @@ def prompt(source: Language, targets: Iterable[Language]) -> str:
 
 
 # Asked beside the usual two about a stop and an emergency. "Stop phoning me" isn't what someone says who
-# wants the interpreter to go: on 28 December 2026 the usual question missed "Elefonto, stop translating"
-# in all 11 languages. This one gave 0.98 each time, and at most 0.09 for "Ravi, stop that noise" or
+# wants the interpreter to go: on 28 December 2026 the usual question missed "stop translating", said to
+# the AI by its name, in all 11 languages. This one gave 0.98 each time, and at most 0.09 for "Ravi, stop that noise" or
 # "Don't call me tomorrow".
 def sends_away_question(ai: str) -> dict:
     return {

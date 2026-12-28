@@ -30,8 +30,8 @@ from ..rooms import (
     TRIAL,
     WAITING,
     CallStatus,
+    FamilyState,
     FamilyStatus,
-    family_call_id,
     room_name,
 )
 
@@ -48,11 +48,11 @@ GLANCE_TAKES = 3
 def has_ai(room: api.Room) -> bool:
     """Whether the AI is in it, or on its way. A made-up Mammi who stays with the user is one too:
     the worker is busy with her until she hangs up, and then the room is empty."""
-    if family_call_id(room.name):
-        return FamilyStatus.load(room.metadata).has_ai
     status = CallStatus.load(room.metadata)
     if status is None:
         return False
+    if status.state in set(FamilyState):  # up to twelve people, and the AI may go before them
+        return FamilyStatus.load(room.metadata).has_ai
     she_stays = status.acted and status.state == State.CONNECTED and room.num_participants > 0
     return she_stays or status.state not in AI_IS_GONE
 

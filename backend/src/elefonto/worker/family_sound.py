@@ -16,10 +16,11 @@ SILENT_FOR = 2.0  # seconds. Saaras needs the silence after a sentence, or it ne
 BEFORE = 0.3  # seconds of what came before a sound are sent with it
 
 # How alike the loudness of two microphones is when both hear the same person. Tried on 28 December
-# 2026 with the recorded practice calls in 11 languages, through a made-up room: 98% of what a second
-# microphone picked up was found, and of 1,500 pairs of people who talked at once, 1 was taken for one.
-SAME = 0.8
-SAME_IF_SHORT = 0.85  # below two seconds, where more looks alike by chance
+# 2026 with the recorded practice calls in 11 languages, through a made-up room, with sound that arrives
+# unevenly. From two seconds on, 900 pairs of strangers who talked at once reached 0.75 at most, and the
+# same person was found 98 times in 100.
+SAME = 0.8  # smoothed over three steps, which evens out when it arrives
+SAME_IF_SHORT = 0.75  # below two seconds. There smoothing would make strangers look alike
 SHORTEST = 1.0  # seconds
 FLOOR = (
     60.0  # anything softer counts as this. Else the pauses would decide, where some send nothing
@@ -74,20 +75,26 @@ class Levels:
         return np.array([self._steps.get(first + n, 0.0) for n in range(count)])
 
 
+def _shape(loud: np.ndarray, *, smooth: bool) -> np.ndarray:
+    if smooth:
+        loud = np.convolve(loud, np.ones(3) / 3, "same")
+    return np.log(np.maximum(loud, FLOOR))
+
+
 def is_from(mine: Levels, theirs: Levels, start: float, end: float) -> bool:
     """Whether my microphone only picked up somebody else: a relative beside me with a phone of their
     own, or their voice from my loudspeaker. It goes up and down as theirs does, and theirs is
     louder. That needs no words, so it works between any two languages."""
     if end - start < SHORTEST:
         return False
-    enough = SAME if end - start >= 2 else SAME_IF_SHORT
-    a = np.log(np.maximum(mine.between(start, end), FLOOR))
+    long = end - start >= 2
+    a = _shape(mine.between(start, end), smooth=long)
     if a.std() < 0.1:
         return False
     for late in range(-2, round(LATEST / STEP) + 1):
-        b = np.log(np.maximum(theirs.between(start, end, late), FLOOR))
+        b = _shape(theirs.between(start, end, late), smooth=long)
         if b.std() < 0.1 or b.mean() <= a.mean():
             continue
-        if np.corrcoef(a, b)[0, 1] >= enough:
+        if np.corrcoef(a, b)[0, 1] >= (SAME if long else SAME_IF_SHORT):
             return True
     return False
