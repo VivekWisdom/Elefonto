@@ -6,7 +6,7 @@ from .shape import CallWords, Chat, Examples, Intro, Notes, Opening, Style
 
 WORDS = CallWords(
     companion=app_name(),
-    before_message="I'm {name}, an AI. {user} sent you a message. You'll hear it now in an AI copy of {user}'s voice.",
+    before_message="I'm an AI. {user}'s message, in a copied voice.",
     opening=Opening(
         disclosure="This is {user}'s AI assistant.",
         question="Are you free to talk?",

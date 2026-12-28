@@ -3,6 +3,7 @@
 import asyncio
 import io
 import json
+import re
 import wave
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -17,7 +18,6 @@ from elefonto.config import ROOT
 from elefonto.core import limits, message
 from elefonto.core.language import Language, code
 from elefonto.core.openings import Style, Voice
-from elefonto.core.words import CALL_WORDS
 from elefonto.sarvam import dictate, prism, translate, voice
 from elefonto.stores import messages as kept
 
@@ -229,13 +229,16 @@ def test_only_the_users_own_voice_speaks_it(world):
 
 # --- the AI's line before it
 
+COPIED = ["copied", "कॉपी", "কপি", "કૉપી", "ਕਾਪੀ", "କପି", "நகலெடுத்த", "కాపీ", "ನಕಲು", "പകർത്തിയ"]
+
 
 @pytest.mark.parametrize("language", list(Language))
-def test_the_line_before_it_says_that_it_is_an_ai_copy_in_every_language(language):
+def test_the_line_before_it_is_short_and_says_ai_and_copied_voice_in_every_language(language):
     said = message.before("Rohan", language)
-    assert said.count("AI") == 2  # who speaks, and what the voice is
-    assert said.count("Rohan") == 2
-    assert CALL_WORDS[language].companion in said
+    first, then = re.split(r"[.।] ", said, maxsplit=1)
+    assert "AI" in first and "Rohan" in then  # it is an AI, before anything else
+    assert any(copied in then for copied in COPIED)
+    assert len(said.split()) <= 11
 
 
 def test_the_line_comes_first_in_the_same_clip_so_it_cannot_be_skipped(world):

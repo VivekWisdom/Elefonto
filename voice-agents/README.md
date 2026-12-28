@@ -6,7 +6,7 @@ Nothing else in the app depends on this folder. Without the settings below, the 
 
 ## How a call flows
 
-1. The agent asks `POST /api/line/start` who is calling. The answer is only `mode` (`chat` or `message`) and the user's first name. With `LINE_ALERTS=1` the user is then told that someone on their list is on the phone.
+1. The agent asks `POST /api/line/start` who is calling. The answer is only `mode` (`chat` or `message`) and the user's first name. With `LINE_ALERTS=1` the user is then told, in the browser and in our Android app, that someone on their list is on the phone.
 2. It says the [greeting](greeting.md) and follows the [instructions](instructions.md).
 3. If someone describes an emergency, the agent first says to call 112, and then calls `POST /api/line/help`. The user is alerted at once. The live agent has this since version 5: see "The alert during a call".
 4. When the call ends, Sarvam posts it, signed, to `POST /api/line/done`. `phone_line.py` checks every reply for a stop or an emergency, writes the recap and drops the transcript. If the alert in step 3 never came, or reached nobody, it is sent now.

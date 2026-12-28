@@ -14,7 +14,7 @@ from functools import partial
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from . import faults, notify, store
+from . import faults, notify, rings, store
 from .core import decisions, incoming, limits
 from .core.flow import Event, Outcome, State
 from .core.incoming import Finished
@@ -153,14 +153,18 @@ async def on_the_phone(reached: Reached) -> None:
     try:
         live_id = await live.begin(user.id, person.id)
         tag = _on_screen(person)
-        await notify.tell(user, notify.Note(notify.Kind.ON_LINE, person, str(live_id), tag))
+        await asyncio.gather(
+            notify.tell(user, notify.Note(notify.Kind.ON_LINE, person, str(live_id), tag)),
+            rings.say_on_line(user, person, tag, notify.CALL_SECONDS),
+        )
     except Exception as error:  # noqa: BLE001  the call matters more
         logger.warning("nobody was told of a call (%s)", type(error).__name__)
 
 
 async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool) -> None:
     """The call that started then is over. `tell` if nothing else takes "They're on the phone now"
-    off the user's screen, as when they said nothing. Never raises."""
+    out of the user's browsers, as when they said nothing. On their phones only this does. Never
+    raises."""
     try:
         if line.shared:
             found = await on_lists(phone, line)
@@ -173,9 +177,13 @@ async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool
             return
         ended = await live.end([each.person.id for each in found], at)
         for user, person in ((each.user, each.person) for each in found):
-            if tell and person.id == ended:
+            if person.id != ended:
+                continue
+            telling = [rings.say_rang(user, person, _on_screen(person))]
+            if tell:
                 note = notify.Note(notify.Kind.RANG, person, replaces=_on_screen(person))
-                await notify.tell(user, note)
+                telling.append(notify.tell(user, note))
+            await asyncio.gather(*telling)
     except Exception as error:  # noqa: BLE001  its recap matters more
         logger.warning("the end of a call wasn't noted (%s)", type(error).__name__)
 
