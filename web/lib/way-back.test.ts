@@ -25,6 +25,9 @@ test("deleting everything is in Settings only, says what goes, and takes two pre
   const box = read("components/delete-everything.tsx");
   assert.ok(read("app/(app)/settings/settings-screen.tsx").includes("<DeleteEverything />"));
   assert.doesNotMatch(read("app/(app)/voice/voice-screen.tsx"), /forgetMe/);
+  // Someone whom people reach on the AI's number is told before any press, and nobody else.
+  const line = "{me?.has_line && <p className=\"text-lg font-semibold\">{t.forgetMeLine}</p>}";
+  assert.ok(box.includes(line) && box.indexOf(line) < box.indexOf("{asking ? ("));
   // The warning is there before any press, and after the first one the safe button comes first.
   assert.ok(box.indexOf("{t.forgetMeWarning}") < box.indexOf("{asking ? ("));
   assert.match(box, /setAsking\(false\)\}> \{words\.keepIt\}.*void forget\(\)/);

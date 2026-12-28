@@ -344,6 +344,7 @@ export const en = {
     forgetMe: "Delete everything about me",
     forgetMeWarning:
       "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
+    forgetMeLine: "People who ring the AI’s number will then no longer reach you.",
     forgetMeSure: "Are you sure? Nothing can be brought back.",
     forgetMeConfirm: "Delete everything",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
@@ -928,6 +929,7 @@ export const en = {
       notification: "Notifications that didn’t arrive",
       save: "Things that couldn’t be saved",
       voice: "Copied voices that were reported",
+      line: "The phone line, whose account is gone",
     },
     broken: "Something in the app isn’t working. Open it to see what.",
   },

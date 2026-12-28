@@ -33,6 +33,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from livekit import api
 from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
 from sarvamai.core.api_error import ApiError
+from starlette.background import BackgroundTask
 
 from .. import faults, notify, phone_line, push, sign_in, store
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
@@ -1472,10 +1473,25 @@ class OtherCall(BaseModel):
     connected: bool = False  # they have an account, and can be rung back
 
 
+class NobodysLine(Exception):
+    """The account behind a line was deleted. Made anew, it has another ID, so it isn't found."""
+
+
+@app.exception_handler(NobodysLine)
+async def nobody_is_there(_request: Request, _error: NobodysLine) -> JSONResponse:
+    """The agent goes on without us, and tells someone who needs help to call 112. It doesn't wait
+    until the owner of the app is told."""
+    logger.error(
+        "the account in LINE_USER_ID doesn't exist, so nobody hears of calls to its number"
+    )
+    telling = BackgroundTask(faults.note, faults.Fault.LINE)
+    return JSONResponse({"detail": "There is no phone line"}, 404, background=telling)
+
+
 async def owner_of(line: phone_line.Settings) -> store.User:
     if user := await store.find_user_by_id(line.user_id):
         return user
-    raise HTTPException(404, "There is no phone line")
+    raise NobodysLine
 
 
 @app.post("/api/line/start", response_model_exclude_none=True)

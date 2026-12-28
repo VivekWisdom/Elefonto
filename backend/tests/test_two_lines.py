@@ -10,8 +10,10 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from elefonto import phone_line, push, store
+from elefonto import notify, phone_line, push, sign_in, store
+from elefonto.api import app as module
 from elefonto.api import ring_out as ringing_out
+from elefonto.config import ROOT
 from elefonto.core import incoming
 from elefonto.core.flow import Event
 from elefonto.core.incoming import Via
@@ -47,6 +49,11 @@ def both(house, monkeypatch):  # noqa: F811
     monkeypatch.setenv("LINE_NUMBER", OWN_NUMBER)
     house.user(house.owner)["line_on"] = True
     house.user(house.other)["phone_access"] = True
+
+    async def forget_account(_account):
+        pass
+
+    monkeypatch.setattr(sign_in, "forget_account", forget_account)
     house.aai = house.person(house.other, "Aai", phone_key=KEY, phone_ending="1234")
     return house
 
@@ -541,3 +548,92 @@ def test_no_number_is_kept_or_logged(both, caplog):
     for part in (NUMBER, KEY, *FIRST, *SHARED):
         assert part not in caplog.text + str(rows(both)) + str(both.told)
     assert asyncio.run(lines.switches(both.user(both.owner)["id"])).line_on
+
+
+# --- the account behind a line was deleted
+
+
+@pytest.fixture
+def deleted(both, monkeypatch):
+    """Tara owned the first number. She deleted everything and signed in again: a new ID. Meera is
+    still the owner of the app. `faults` has what was counted, and `told` who was told of it."""
+    monkeypatch.setenv("LINE_USER_ID", str(both.user(both.other)["id"]))
+    monkeypatch.setenv("LINE_CLOSES", "1")
+    assert both.other.delete("/api/me").status_code == 204
+    both.account("Tara")
+    both.told.clear()
+
+    async def send(user, note):
+        both.told.append((user.name, json.loads(note.payload("en"))))
+        return [True]
+
+    monkeypatch.setattr(notify, "send", send)
+    monkeypatch.setattr(notify, "public_key", lambda: "a key")
+    return both
+
+
+def counted(world) -> list[str]:
+    return [each["kind"] for each in world.db.rows("faults")]
+
+
+def signed(world, line) -> int:
+    return deliver(world.sarvam, finished(), line[1])
+
+
+REQUESTS = [
+    lambda world, line: ask(world.sarvam, NUMBER, line[0]).status_code,
+    lambda world, line: need_help(world.sarvam, line[0]).status_code,
+    signed,
+]
+
+
+@pytest.mark.parametrize("request_for", REQUESTS)
+def test_a_line_without_its_account_is_noticed(deleted, caplog, request_for):
+    caplog.set_level(logging.DEBUG)
+    assert request_for(deleted, FIRST) == 404  # as before. The agent then says 112 by itself
+    assert counted(deleted) == ["line"]
+    ((name, sent),) = deleted.told
+    assert (name, sent["kind"], sent["open"]) == ("Meera", "broken", "/numbers")
+    assert "LINE_USER_ID" in caplog.text
+    for part in (NUMBER, NUMBER[-4:], KEY, "कल", "Tara"):
+        assert part not in caplog.text + str(deleted.told) + str(deleted.db.rows("faults"))
+
+
+def test_the_owner_hears_of_it_once_an_hour_and_every_request_counts(deleted):
+    for request_for in REQUESTS:
+        request_for(deleted, FIRST)
+    assert counted(deleted) == ["line"] * 3 and len(deleted.told) == 1
+
+
+@pytest.mark.parametrize("request_for", REQUESTS)
+def test_only_a_request_of_that_line_counts(deleted, request_for):
+    request_for(deleted, ("x" * 32, "y" * 32))
+    request_for(deleted, SHARED)  # that number has no account of its own, and goes on
+    assert "line" not in counted(deleted)
+
+
+def test_the_agent_has_its_answer_before_the_owner_is_told(deleted, monkeypatch):
+    """It waits 5 seconds, and counting may take longer."""
+    handler = module.app.exception_handlers[module.NobodysLine]
+    answer = asyncio.run(handler(None, module.NobodysLine()))
+    assert answer.status_code == 404 and answer.background and not counted(deleted)
+
+
+def test_when_the_owners_own_account_is_gone_it_is_still_counted(deleted):
+    """Then there is nobody to tell until the owner's space is opened again with its code."""
+    assert deleted.owner.delete("/api/me").status_code == 204
+    need_help(deleted.sarvam)
+    assert counted(deleted) == ["line"] and not deleted.told
+
+
+def test_what_the_agent_says_if_our_answer_fails_is_112():
+    text = (ROOT / "voice-agents/README.md").read_text(encoding="utf-8")
+    assert "| If it fails | `Please hang up and call 112 now.` |" in text
+
+
+def test_only_someone_with_a_line_is_warned_before_deleting(both):
+    """The screen asks `has_line`. Deleting works all the same."""
+    both.user(both.other)["line_on"] = False
+    assert both.owner.get("/api/me").json()["has_line"] is True
+    assert both.other.get("/api/me").json()["has_line"] is False
+    assert both.owner.delete("/api/me").status_code == 204
