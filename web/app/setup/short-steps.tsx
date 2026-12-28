@@ -6,6 +6,7 @@ import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { KeepSpace } from "@/components/keep-space";
+import { useMayHaveWords } from "@/components/keep-words";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { OwnHours } from "@/components/own-hours";
@@ -21,6 +22,7 @@ import type { StepProps } from "./setup-screen";
 export function Kept({ me, next }: StepProps) {
   const words = useWords();
   const t = words.setupKept;
+  const mayHaveWords = useMayHaveWords(me);
   return (
     <>
       <div className="flex flex-1 flex-col gap-6">
@@ -36,7 +38,7 @@ export function Kept({ me, next }: StepProps) {
         <section className="flex flex-col gap-2">
           <h2 className={heading}>{t.notKept}</h2>
           <ul className="flex list-disc flex-col gap-2 pl-6 text-xl">
-            <li>{me.can_keep_words ? words.kept.recordings : t.recordings}</li>
+            <li>{mayHaveWords ? words.kept.recordings : t.recordings}</li>
             <li>{t.secrets}</li>
           </ul>
         </section>

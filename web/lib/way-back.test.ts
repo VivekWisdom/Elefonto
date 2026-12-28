@@ -9,7 +9,7 @@ test("the way back is a button that can be seen, on every page inside another", 
   assert.match(read("lib/ui.ts"), /export const back = `[^`]*min-h-12[^`]*border-2/);
   for (const [page, to] of [
     ["app/(app)/voice/voice-screen.tsx", "/settings"],
-    ["app/(app)/numbers/numbers-screen.tsx", "/settings"],
+    ["app/(app)/admin/admin-screen.tsx", "/settings"],
     ["app/(app)/people/[id]/person-screen.tsx", "/people"],
     ["app/(app)/people/new/new-person.tsx", "/people"],
     ["app/(app)/calendar/week/week-screen.tsx", "/people"],

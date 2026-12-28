@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 
-from .. import store
+from .. import store, switches
 from ..core import asks, limits
 from ..core.language import Language
 from ..core.rules import Person
@@ -21,6 +21,7 @@ from ..sarvam import asks as writer
 from ..sarvam import voice
 from ..stores import asks as kept
 from ..stores.asks import Ask
+from ..switches import Feature
 from .who import MyPerson, MyUser
 
 logger = logging.getLogger("elefonto.asks")
@@ -42,7 +43,8 @@ async def read_ask(
 ) -> AskView | None:
     """`just_look` makes none. The week's plan has many people, and would use up the day's limit."""
     now = datetime.now(UTC)
-    if not is_on() or not asks.may_ask(person, now):
+    on = is_on() and switches.allows(Feature.QUESTIONS)
+    if not on or not asks.may_ask(person, now):
         return None
     saved, language = await kept.of(person.id), Language(user.language)
     ready = [one for one in saved if not one.used and now - one.created_at < asks.LASTS]

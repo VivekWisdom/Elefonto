@@ -12,6 +12,7 @@ test("every page shows the tab it is in", () => {
     "/people/new": "/people",
     "/settings": "/settings",
     "/voice": "/settings",
+    "/admin": "/settings",
     "/numbers": "/settings",
     "/live": null,
   };

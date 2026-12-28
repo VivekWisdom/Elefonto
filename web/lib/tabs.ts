@@ -11,6 +11,7 @@ type Tab = (typeof TABS)[number]["href"];
 const INSIDE: Record<string, Tab> = {
   "/": "/",
   "/voice": "/settings",
+  "/admin": "/settings",
   "/numbers": "/settings",
   "/calendar/week": "/people", // the groups are in Circles. The calendar only has a link to them
 };

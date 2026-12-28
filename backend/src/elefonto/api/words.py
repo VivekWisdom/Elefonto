@@ -17,12 +17,13 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field
 
-from .. import store
+from .. import store, switches
 from ..config import app_name
 from ..core import kept_words
 from ..core.kept_words import Keep, Line, Unreadable
 from ..core.language import Language, in_language
 from ..stores import words as saved
+from ..switches import Feature
 from .direct import MyCall, _only
 from .my_hours import _known
 from .who import MyAccount, MyPerson
@@ -111,6 +112,10 @@ async def read_choice(user: MyAccount) -> ChoiceView:
 
 @router.put("/words", status_code=204)
 async def choose(user: MyAccount, wanted: Choice) -> None:
+    paused = wanted.keep is not None and not switches.allows(Feature.WORDS)
+    # Nothing new is written down. Whoever chose a time before can still change it or end it.
+    if paused and (await saved.setting(user.id)).keep_words is None:
+        raise HTTPException(409, "paused")
     await saved.choose(user.id, wanted.keep)
 
 

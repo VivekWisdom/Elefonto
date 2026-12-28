@@ -66,16 +66,18 @@ If Sarvam's assistant writes the tool instead, check the body afterwards: an ext
 
 In `.env` and on Vercel, never here: `LINE_USER_ID` (whose line it is), `LINE_HOOK_SECRET` (the agent's bearer token), `LINE_WEBHOOK_SECRET` (shown once by Sarvam when the webhook is saved) and `PHONE_KEY_SECRET` (turns numbers into keys; changing it forgets every saved number). Each secret needs at least 24 characters.
 
-**If the account in `LINE_USER_ID` is deleted with "Delete everything" and made again, it has a new ID, so link the line again:** put the new ID into `LINE_USER_ID` on Vercel and deploy, then add your people and their numbers again. The ID is in Supabase, in the Table Editor: table `users`, the row with your email, column `id`. Until then callers hear the agent's own greeting, and nobody gets their message or an alert. `/numbers` then counts "The phone line, whose account is gone", and the owner of the app is told if they have notifications on.
+**If the account in `LINE_USER_ID` is deleted with "Delete everything" and made again, it has a new ID, so link the line again:** open `/admin`, press "Link to another account" and type your email, then add your people and their numbers again. A link made there wins over `LINE_USER_ID`. Until then callers hear the agent's own greeting, and nobody gets their message or an alert. `/numbers` then counts "Calls to the phone line that belonged to nobody, or whose message was lost around a link", and the owner of the app is told if they have notifications on.
 
-**The new account isn't the app's admin by itself either.** Without that it has no page `/numbers`, isn't told when something breaks, has the daily limits of everyone else, and can't use the shared number or let the AI ring a phone unless an admin names it. The line itself works without it. To make it the admin, set `is_owner` to `true` in the same row of `users`. Do that only for your own account.
+**After linking the line to another account, change the default of `user_name` at Sarvam to that account's first name.** The agent says the default when our server doesn't answer in time. If it is still the name of an account that had the line earlier, that call counts as one for that account, and its message is saved for nobody. The page asks for this change too, before it links. **Then put the app online again:** a server that read the old link and can't read the new one in time answers for the old account for up to a day, and a new deployment makes all servers forget it.
+
+**The new account isn't the app's admin by itself either.** Without that it has no page `/admin`, isn't told when something breaks, has the daily limits of everyone else, and can't use the shared number or let the AI ring a phone unless an admin names it. The line itself works without it. To make it the admin, set `is_owner` to `true` in Supabase, in the Table Editor: table `users`, the row with your email. Do that only for your own account.
 
 These two are off unless they are `1`:
 
 | Setting | What it does |
 |---|---|
 | `LINE_ALERTS` | When someone on the user's list rings, the user is told at once, and `/live` shows the call. The agent needs no change. First push the migration `20261228090000_accounts_live_line_club.sql` |
-| `LINE_JOINS` | The button on `/live` that puts the caller through. Needs `LINE_ALERTS` and an agent with [join.md](join.md). Only on the owner's own line |
+| `LINE_JOINS` | The button on `/live` that puts the caller through. Needs `LINE_ALERTS` and an agent with [join.md](join.md). Only on the owner's own line, and only while that belongs to the account in `LINE_USER_ID`: the phone it rings is set at Sarvam |
 
 **A second number** has its own settings, which all start with `SHARED_LINE_`. Without them there is only the first one, and nothing changes. What they are and how to set them up: "A second number" in [shared-line.md](shared-line.md). Our server tells the two apart only by the secret or the signature that comes with a request.
 
