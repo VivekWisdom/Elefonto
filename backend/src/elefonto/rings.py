@@ -1,6 +1,6 @@
 """Reaches the user's own phones: a ring for a call from another account or when someone may need
-help, and plain lines: someone they invited is ready to talk, wrote to them, or is on the phone
-line now."""
+help, and plain lines: someone they invited is ready to talk, wrote to them, is on the phone
+line now, or is on a long call."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -15,6 +15,7 @@ from .stores import my_hours, own_phones
 logger = logging.getLogger("elefonto.rings")
 
 HELP_RINGS_FOR = timedelta(seconds=30)
+LONG_CALL_WAITS = 60 * 60  # seconds. After that it is no news any more
 HOME = "Asia/Kolkata"  # for someone who never said when their phone may ring
 
 # What the phone shows under the person's name. The same as `notify.ready` in `web/lib/words`.
@@ -158,6 +159,47 @@ GUARD = {
         Language.ODIA: "କେହି ବିପଦରେ ଥାଇପାରନ୍ତି ବୋଲି ଜଣେ ଅଜଣା ଲୋକ କହୁଛନ୍ତି। ଏବେ ହିଁ ଖବର ନିଅନ୍ତୁ।",
     },
 }
+# The same as `longCalls.says`, `saysFine` and `saysOver` there. Only what is known: how long, and that
+# it is someone who isn't saved.
+LONG_CALL = {
+    Language.HINDI: "काफ़ी देर से ऐसे किसी के साथ कॉल पर हैं, जो उनके फ़ोन में सेव नहीं है। एक बार फ़ोन कर लें।",
+    Language.ENGLISH: "On a long call with someone who isn’t saved on their phone. Give them a ring.",
+    Language.BENGALI: "অনেকক্ষণ ধরে এমন কারও সঙ্গে কলে আছেন, যাঁর নম্বর ওঁর ফোনে সেভ করা নেই। একবার ফোন করুন।",
+    Language.TAMIL: "அவங்க ஃபோன்ல சேமிக்காத ஒருத்தரோட ரொம்ப நேரமா கால்ல இருக்காங்க. ஒரு தடவை ஃபோன் பண்ணுங்க.",
+    Language.TELUGU: "వాళ్ళ ఫోన్‌లో సేవ్ చేయని ఎవరితోనో చాలా సేపటి నుంచి కాల్‌లో ఉన్నారు. ఒకసారి ఫోన్ చేయండి.",
+    Language.KANNADA: "ಅವರ ಫೋನ್‌ನಲ್ಲಿ ಸೇವ್ ಆಗಿಲ್ಲದ ಒಬ್ಬರ ಜೊತೆ ಬಹಳ ಹೊತ್ತಿನಿಂದ ಕರೆಯಲ್ಲಿದ್ದಾರೆ. ಒಮ್ಮೆ ಫೋನ್ ಮಾಡಿ.",
+    Language.MALAYALAM: "അവരുടെ ഫോണിൽ സേവ് ചെയ്തിട്ടില്ലാത്ത ഒരാളുമായി ഏറെ നേരമായി കോളിലാണ്. ഒന്ന് വിളിക്കൂ.",
+    Language.MARATHI: "त्यांच्या फोनमध्ये सेव्ह नसलेल्या कोणाशी तरी बराच वेळ कॉलवर आहेत. एकदा फोन करा.",
+    Language.GUJARATI: "એમના ફોનમાં સેવ ન હોય એવા કોઈ સાથે ઘણી વારથી કૉલ પર છે. એક વાર ફોન કરો.",
+    Language.PUNJABI: "ਕਾਫ਼ੀ ਦੇਰ ਤੋਂ ਕਿਸੇ ਅਜਿਹੇ ਨਾਲ ਕਾਲ ਉੱਤੇ ਹਨ, ਜੋ ਉਹਨਾਂ ਦੇ ਫ਼ੋਨ ਵਿੱਚ ਸੇਵ ਨਹੀਂ ਹੈ। ਇੱਕ ਵਾਰ ਫ਼ੋਨ ਕਰੋ।",
+    Language.ODIA: "ତାଙ୍କ ଫୋନରେ ସେଭ୍ ନଥିବା କାହା ସହ ବହୁତ ସମୟ ହେଲା କଲରେ ଅଛନ୍ତି। ଥରେ ଫୋନ୍ କରନ୍ତୁ।",
+}
+LONG_CALL_FINE = {
+    Language.HINDI: "उन्होंने बताया कि वे ठीक हैं।",
+    Language.ENGLISH: "They say they’re fine.",
+    Language.BENGALI: "উনি জানিয়েছেন, উনি ঠিক আছেন।",
+    Language.TAMIL: "நல்லா இருக்கேன்னு சொன்னாங்க.",
+    Language.TELUGU: "వాళ్ళు బాగానే ఉన్నారని చెప్పారు.",
+    Language.KANNADA: "ತಾವು ಚೆನ್ನಾಗಿರುವುದಾಗಿ ಅವರು ತಿಳಿಸಿದ್ದಾರೆ.",
+    Language.MALAYALAM: "കുഴപ്പമൊന്നുമില്ലെന്ന് അവർ പറഞ്ഞു.",
+    Language.MARATHI: "त्यांनी सांगितलं की ते ठीक आहेत.",
+    Language.GUJARATI: "એમણે કહ્યું કે બધું બરાબર છે.",
+    Language.PUNJABI: "ਉਹਨਾਂ ਨੇ ਦੱਸਿਆ ਕਿ ਉਹ ਠੀਕ ਹਨ।",
+    Language.ODIA: "ସେ ଠିକ୍ ଅଛନ୍ତି ବୋଲି ଜଣାଇଛନ୍ତି।",
+}
+LONG_CALL_OVER = {
+    Language.HINDI: "जो उनके फ़ोन में सेव नहीं है, उसके साथ लंबी कॉल अब ख़त्म हो गई।",
+    Language.ENGLISH: "Their long call with someone who isn’t saved on their phone is over.",
+    Language.BENGALI: "সেভ করা নেই এমন কারও সঙ্গে ওঁর লম্বা কলটা শেষ হয়েছে।",
+    Language.TAMIL: "சேமிக்காத ஒருத்தரோட இருந்த அவங்க நீண்ட கால் முடிஞ்சது.",
+    Language.TELUGU: "సేవ్ చేయని ఎవరితోనో సాగిన వాళ్ళ పొడవైన కాల్ ముగిసింది.",
+    Language.KANNADA: "ಸೇವ್ ಆಗಿಲ್ಲದ ಒಬ್ಬರ ಜೊತೆಗಿನ ಅವರ ದೀರ್ಘ ಕರೆ ಮುಗಿದಿದೆ.",
+    Language.MALAYALAM: "സേവ് ചെയ്തിട്ടില്ലാത്ത ഒരാളുമായുള്ള അവരുടെ നീണ്ട കോൾ കഴിഞ്ഞു.",
+    Language.MARATHI: "सेव्ह नसलेल्या व्यक्तीसोबतचा त्यांचा लांबलेला कॉल संपला.",
+    Language.GUJARATI: "સેવ ન હોય એવી વ્યક્તિ સાથેનો એમનો લાંબો કૉલ પૂરો થયો.",
+    Language.PUNJABI: "ਸੇਵ ਨਾ ਕੀਤੇ ਕਿਸੇ ਨਾਲ ਉਹਨਾਂ ਦੀ ਲੰਬੀ ਕਾਲ ਖ਼ਤਮ ਹੋ ਗਈ।",
+    Language.ODIA: "ସେଭ୍ ନଥିବା କାହା ସହ ତାଙ୍କର ଲମ୍ବା କଲ୍ ସରିଗଲା।",
+}
 
 
 async def ring(user_id: int, call: push.Ring) -> bool:
@@ -214,6 +256,27 @@ async def say_guard(user: store.User, person: Person | None, kind: str, about: s
     language = Language(user.language)
     title = person.name if person else STRANGER[language]
     notice = push.Notice(title, GUARD[kind][language], f"guard:{about}", urgent=True)
+    return await _show(user, notice)
+
+
+async def say_long_call(user: store.User, person: Person, call_id: UUID, kind: str) -> bool:
+    """Someone who chose the user is on a long call with somebody they haven't saved, says that they
+    are fine, or has hung up. A plain line at any hour, never a ring. Each takes the place of the one
+    before."""
+    says = {
+        "long_call": LONG_CALL,
+        "long_call_fine": LONG_CALL_FINE,
+        "long_call_over": LONG_CALL_OVER,
+    }
+    text, page = says[kind][Language(user.language)], f"/long-call#{call_id}"
+    notice = push.Notice(
+        person.name,
+        text,
+        f"long:{call_id}",
+        LONG_CALL_WAITS,
+        urgent=kind == "long_call",
+        opens=page,
+    )
     return await _show(user, notice)
 
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { codeIn, connectCode, pageBehind, signInCode, startAt } from "./links.ts";
+import { codeIn, connectCode, pageBehind, pageInLink, signInCode, startAt } from "./links.ts";
 
 test("the code is found in both kinds of link, and in a pasted message", () => {
   assert.equal(codeIn("https://example.com/app?code=abc-123"), "abc-123");
@@ -61,9 +61,18 @@ test("a pressed line opens only the few pages of ours that it may", () => {
   const live = "/live#0b8f4c1e-0000-4000-8000-000000000000";
   assert.equal(pageBehind({ open: live, "google.message_id": "1" }), live);
   assert.equal(pageBehind({ open: "/people/7" }), "/people/7");
-  for (const open of ["/settings", "//elsewhere.example", "https://elsewhere.example", "/people/7?x", "/live#", 5, null]) {
+  const long = live.replace("live", "long-call");
+  assert.equal(pageBehind({ open: long }), long);
+  for (const open of ["/settings", "//elsewhere.example", "https://elsewhere.example", "/people/7?x", "/live#", "/long-call#", 5, null]) {
     assert.equal(pageBehind({ open }), null, String(open));
   }
   assert.equal(pageBehind(null), null);
   assert.equal(pageBehind({}), null);
+});
+
+test("the phone's own notice about a long call opens the page about it", () => {
+  assert.equal(pageInLink("anyscheme://long-calls", "anyscheme"), "/long-calls");
+  for (const other of [null, "", "otherscheme://long-calls", "anyscheme://long-calls/../settings", "https://example.com/long-calls"]) {
+    assert.equal(pageInLink(other, "anyscheme"), null, String(other));
+  }
 });

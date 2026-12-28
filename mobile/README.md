@@ -81,6 +81,43 @@ VoIP pushes don't reach the iPhone simulator. Until the two site files exist, th
 
 If the module doesn't work out, `react-native-callkeep` with `react-native-voip-push-notification` can take its place in `src/services/system-phone.ts` and the push token part of `real.ts`.
 
+## The alert about long calls
+
+`modules/long-calls` is a native module of our own, for Android 10 and later. It is part of an app only if `LONG_CALLS=1` was set when it was built (`plugin.ts`): `npx eas-cli build --platform android --profile phone-long-calls`. Otherwise the app asks Android for nothing new. The website needs `LONG_CALLS=1` too, or no screen speaks of it.
+
+| Part | What Android gives it | What they have to allow |
+|---|---|---|
+| `CallScreen` (`CallScreeningService`) | The number of a call that isn't in the contacts, just before it rings or, as documented, is dialled. Every call is let through | The role "caller ID and spam app". Only one app can have it, so Truecaller loses it |
+| `PhoneStates` | That a call was taken, and that the phone is free again. No number | "Phone" (`READ_PHONE_STATE`) |
+| `WhatsAppCalls` (`NotificationListenerService`) | All notices. Only those of WhatsApp are looked at, only calls, and only the title: is it a bare number, or a name with "~"? | Notification access |
+| `LookAgain` | The time for the next look | Nothing |
+
+- `Rule.kt` decides, without anything of Android. `Server.kt` is the only code that sends something: an ID that the phone made up, the minutes, and whether it is over. The number is compared with the contacts and then forgotten. It is never written down, not even on the phone.
+- In doubt nobody is told: contacts that can't be read, an end that nobody saw, or a second call during another one, because Android doesn't say which of the two they go on with.
+- **The app may be closed.** Android starts it for a call, for the phone state and for the alarm. With notification access Android keeps it running, and the alert comes on the minute. With only ordinary calls allowed it depends on an alarm that may come some minutes late.
+- **Some makers close apps for good** (Xiaomi, Oppo, Vivo, Realme and OnePlus are known for it, Samsung puts them to sleep). Then nothing is noticed until the app is opened again, and nobody hears of that. So the page says that no alert doesn't mean that all is well, and asks for "Unrestricted" under battery.
+- On a mobile network without internet during calls (2G, some 3G), the alert goes out only once the call is over, and says so.
+- Android 13 and later block notification access for an app that didn't come from a store, until "Allow restricted settings" is pressed in the app's settings.
+- Google Play: none of its restricted permissions (`READ_CALL_LOG`, exact alarms, accessibility) is used. It still wants to be told why an app reads notifications, and its review can say no.
+- An iPhone can't do any of this.
+
+`gradle -p modules/long-calls/check test` compiles the Kotlin against the real classes of Android 15 and plays made-up calls through them, without a phone or the Android SDK. Only `LongCallsModule.kt` is compiled against a stand-in for Expo.
+
+### To try on real phones
+
+Two Android phones with two connected accounts: the parent's with this build, the family's with any version. Before testing, 20 minutes can be made 2 in a build of your own: `FIRST` in `Rule.kt` and `core/long_call.py`.
+
+1. The build compiles. Settings has "Long calls with someone you haven't saved". Switch it on, and allow each of the four.
+2. A call **from** a number that isn't saved, for more than 20 minutes: the parent sees the notice, the family gets the line. Then the same with a saved number: nothing.
+3. A call **to** a number that isn't saved. Android's documentation says that we are asked about those too.
+4. A WhatsApp call, voice and video, from a number that isn't saved, then from one that is. If nothing comes, the title of its notice isn't what we expect (`Title` in `Rule.kt`).
+5. During 2 and 4, press Call on the family's phone: does the parent's phone ring, and what happens to the first call when they answer?
+6. "I'm fine" on the notice, with the app closed: the family hears of it once.
+7. All of it with the app swiped away, after an hour with a dark screen, after a restart, and on a Xiaomi, Oppo or Vivo phone.
+8. With Truecaller on the phone: what is lost, and does it say so?
+9. Internet off during the call, and on again afterwards.
+10. Switch it off: Android's settings no longer list the app for notifications.
+
 ## What is not proven
 
 Checked without a phone: the logic by tests, both bundles, `expo prebuild` (permissions, background modes, texts), the mock screens in a browser, and both `RingPush` files compiled and run alone.

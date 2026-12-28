@@ -7,9 +7,11 @@ import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { LogLevel, setLogLevel } from "livekit-client";
 import { PermissionsAndroid, Platform } from "react-native";
+import { longCalls as native } from "../../modules/long-calls";
 import { serverAt } from "../logic/api";
 import { chosen, everyone } from "../logic/contacts";
 import { pageBehind } from "../logic/links";
+import type { LongCalls } from "../logic/long-calls";
 import { joinRoom } from "./room";
 import type { Services } from "./types";
 import { systemPhone } from "./system-phone";
@@ -105,11 +107,29 @@ async function listContacts() {
 }
 
 const site: string = Constants.expoConfig?.extra?.site;
+const scheme = [Constants.expoConfig?.scheme ?? ""].flat()[0];
+
+const longCalls: LongCalls = {
+  look: async () => (native ? native.look() : { there: false }),
+  // The notices open the app by its own link.
+  start: async (key, says) => native?.start(site, key, { ...says, opens: `${scheme}://long-calls` }),
+  stop: async () => native?.stop(),
+  allow: async (what) => {
+    if (what === "whatsapp") return native?.allowWhatsApp();
+    if (what === "settings") return native?.openAppSettings();
+    const { READ_PHONE_STATE } = PermissionsAndroid.PERMISSIONS;
+    const wanted = what === "calls" ? READ_PHONE_STATE : mustAskToNotify ? NOTIFY : null;
+    const said = wanted ? await PermissionsAndroid.request(wanted) : "never_ask_again";
+    // After two times no, Android doesn't ask again: then it is in the settings of the app.
+    if (said === "never_ask_again") return native?.openAppSettings();
+    if (what === "calls" && said === "granted") await native?.allowCalls();
+  },
+};
 
 export const real: Services = {
   platform: Platform.OS === "ios" ? "ios" : "android",
   site,
-  scheme: [Constants.expoConfig?.scheme ?? ""].flat()[0],
+  scheme,
   server: serverAt(site),
   pickContacts,
   listContacts,
@@ -129,5 +149,6 @@ export const real: Services = {
   pushToken,
   onPushToken,
   onPressedLine,
+  longCalls,
   saved: kept(KEY),
 };

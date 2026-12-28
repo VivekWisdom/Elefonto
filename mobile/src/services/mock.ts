@@ -181,6 +181,12 @@ export const mock: Services = {
   pushToken: async () => "mock",
   onPushToken: () => () => undefined,
   onPressedLine: () => () => undefined,
+  longCalls: {
+    look: async () => ({ there: false }),
+    start: async () => undefined,
+    stop: async () => undefined,
+    allow: async () => undefined,
+  },
   saved: { read: async () => paired, write: async (next) => void (paired = next) },
   tries: Object.entries(TRIES).map(([name, what]) => ({ name, run: () => ring(what) })),
   accountTries,

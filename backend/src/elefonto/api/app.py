@@ -54,6 +54,7 @@ from ..core import (
     today,
     translation,
 )
+from ..core import long_call as long_calls
 from ..core.age import STARTS_SLOW, AgeGroup, is_adult
 from ..core.availability import Availability
 from ..core.flow import Outcome, State
@@ -84,6 +85,7 @@ from ..stores import guard as guarded_calls
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
+from ..stores import long_call as calls_that_were_long
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from ..switches import Feature
@@ -99,6 +101,7 @@ from . import (
     direct_texts,
     elephant,
     health,
+    long_call,
     messages,
     my_hours,
     overview,
@@ -132,6 +135,7 @@ app.include_router(direct.router)
 app.include_router(messages.router)
 app.include_router(chats.router)
 app.include_router(direct_texts.router)
+app.include_router(long_call.router)
 app.include_router(circles.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
@@ -509,6 +513,7 @@ class Me(BaseModel):
     can_chat: bool  # one chat for each person, on their page
     can_guard: bool  # have strangers answered by the guard, and try it
     sees_guard: bool  # and be told of its calls, also those of others
+    can_watch_calls: bool  # their phone can tell their family that they are on a long call
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
@@ -1847,6 +1852,7 @@ async def me(user: MyUser, key: Key) -> Me:
         can_chat=chats.is_on(),
         can_guard=guards.may_try(user),
         sees_guard=guards.guard.is_on() and (user.is_owner or user.auth_user_id is not None),
+        can_watch_calls=long_calls.is_on() and user.auth_user_id is not None,
         rings_phones=ring_out.may_use(user) is not None,
         paused=paused_for(user),
         notify_key=notify.public_key(),
@@ -2220,6 +2226,8 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         guarded_calls.forget_old,
     ):
         await by_itself(step)
+    if long_calls.is_on():  # before that, its tables may not be there
+        await by_itself(calls_that_were_long.forget_old)
     if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
     await by_itself(lambda: costs_kept.ran(costs_kept.CLEAN_UP))

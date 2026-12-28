@@ -24,6 +24,12 @@ Branch `claude/scam-guard`, off without `GUARD=1`. It needs the migration `scam_
 - **Also not tried:** real voices and noise, whether Saaras finds the caller's language by itself, a real phone that rings for it, and the new texts, which no fluent speaker has read.
 - **Known gaps:** somebody who hides what they want is put through. A number spoken in words stays in a message. A message isn't translated. When the day's money is used up, the guard doesn't answer. `/privacy` doesn't speak of it yet, which has to come before anyone but the owner has it.
 
+**Built, switched off, never on a phone:** the long-call alert (`LONG_CALLS=1`), on the branch `guard/phone`. Someone's own Android phone notices a call of 20 minutes with a number they haven't saved, on the phone or on WhatsApp, and tells the family they chose: only that it is long, and how long. One more alert after 45 minutes, "I'm fine", and a page with one button to call them.
+- Its Kotlin was compiled against the real classes of Android 15, and against Android 10 but for the few lines that only run from Android 11 on. 40 tests with made-up calls and notices ran on the real code of Android 15 (Robolectric), without a phone. The screens were seen in headless Chrome with made-up people at 360×740 and 1366×768, in 11 languages at both sizes, against the real API on a made-up database.
+- **Not known before it runs on phones:** whether Android asks us about a dialled number, what WhatsApp's notice of a call holds (a bare number?), whether our own call gets through while they are on another one, and how long each maker's phone lets the app live. The list is in `mobile/README.md`.
+- 20 and 45 minutes are a guess. How often it would be wrong for a real family was not measured. No fluent speaker has read the new texts.
+- To switch it on: run the migration `20261229110000_long_calls.sql`, set `LONG_CALLS=1` on Vercel, build the app with the profile `phone-long-calls`.
+
 ## 28 December
 
 **Wide screens and less text: online since the late evening of 28 December.**
