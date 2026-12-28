@@ -155,7 +155,7 @@ DEFAULTS = {
     "word_keys": dict,
     "saved_words": dict,
     "feedback": lambda: {"version": "", "created_at": now()},
-    "service_settings": lambda: {"is_on": None, "user_id": None},
+    "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
 
@@ -248,6 +248,8 @@ class FakeDb:
             return self._set_phone_access(**json)
         if table == "rpc/find_accounts":
             return self._find_accounts(**json)
+        if table == "rpc/forget_old_changes":
+            return self._forget_old_changes()
         if table == "rpc/choose_words":
             return self._choose_words(**json)
         if table == "rpc/forget_old_rounds":
@@ -301,6 +303,13 @@ class FakeDb:
         answers = {row["id"]: row["answers"] for row in self.rows("calls")}
         old = [row for row in self.rows("saved_words") if row["answers"] != answers[row["call_id"]]]
         self._remove("saved_words", old)
+        return len(old)
+
+    def _forget_old_changes(self) -> int:
+        """As the function in the migration."""
+        year_ago = datetime.now(UTC) - timedelta(days=365)
+        old = [r for r in self.rows("admin_log") if datetime.fromisoformat(r["at"]) < year_ago]
+        self._remove("admin_log", old)
         return len(old)
 
     def _choose_words(self, owner: int, choice: str | None) -> bool:

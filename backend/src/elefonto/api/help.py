@@ -77,6 +77,11 @@ async def someone_needs_help(
             return Alerted()
     else:
         user, person = await at_home(phone, line)
+        # The line was linked a moment ago, and this call may have begun before that.
+        before = await phone_line.for_each(await phone_line.just_had_it(line, user), phone, line)
+        if before:
+            ending = incoming.ending(phone)
+            tasks.add_task(phone_line.alert_each, call_id, ending, before, line, before=True)
         if not await told_nothing_is_kept(user, person, line):
             tasks.add_task(phone_line.alert, call_id, user, person, incoming.ending(phone))
             return Alerted()

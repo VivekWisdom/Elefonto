@@ -54,7 +54,6 @@ from .test_words import kept as written_down
 ALL = {
     "phone_alerts",
     "join",
-    "only_my_people",
     "shared_line",
     "ring_out",
     "own_voice",
@@ -115,8 +114,8 @@ def test_every_setting_on_the_server_switches_its_feature_on(shared, monkeypatch
     for name, value in settings_.items():
         monkeypatch.setenv(name, value)
     found = admin.on_the_server()
-    # On one shared number nobody can be put through, and it is for saved people anyway.
-    assert {name for name, there in found.items() if not there} == {"join", "only_my_people"}
+    # On one shared number nobody can be put through.
+    assert {name for name, there in found.items() if not there} == {"join"}
     monkeypatch.setenv("LINE_SHARED", "")
     found = admin.on_the_server()
     assert {name for name, there in found.items() if not there} == {"shared_line"}
@@ -259,16 +258,14 @@ def test_without_join_nobody_is_put_through_also_after_a_press(house):  # noqa: 
     assert press(house.owner, page) == 404
 
 
-def test_without_only_my_people_everyone_can_leave_a_message(house, monkeypatch):  # noqa: F811
+def test_only_my_people_is_the_users_own_choice_and_has_no_switch(house, monkeypatch):  # noqa: F811
+    """Switched off here, it would let in the callers that someone chose to turn away."""
     monkeypatch.setenv("LINE_CLOSES", "1")
     house.user(house.owner)["only_my_people"] = True
+    assert switch(house, "only_my_people", False).status_code == 422
+    off(house.db, *ALL, "only_my_people")  # also not by hand
     assert ring(house, OTHER)["mode"] == "closed"
-    off(house.db, "only_my_people")
-    assert ring(house, OTHER)["mode"] == "message"
-    assert house.owner.get("/api/me/line").json()["has_own"] is False
-    assert house.owner.patch("/api/me/line", json={"only_my_people": True}).status_code == 404
-    need_help(house.sarvam, phone=OTHER)
-    assert house.told[-1][1]["kind"] == "emergency"
+    assert house.owner.get("/api/me/line").json()["only_my_people"] is True
 
 
 def test_without_the_shared_number_callers_are_told_so(shared):  # noqa: F811
@@ -282,13 +279,30 @@ def test_without_the_shared_number_callers_are_told_so(shared):  # noqa: F811
     assert found["says_hi"] == incoming.says(incoming.OFF, Language.HINDI)
     line = shared.owner.get("/api/me/line").json()
     assert not line["shared"] and line["number"] is None
-    assert shared.owner.get("/api/me").json()["has_line"] is False
+    assert shared.owner.get("/api/me").json()["paused"] == ["shared_line"]
     # Someone who needs help there is still heard, and who was promised a message still leaves it.
     shared.told.clear()
     need_help(shared.sarvam)
     assert [(name, sent["kind"]) for name, sent, _ in shared.told] == [("Meera", "emergency")]
     assert deliver(shared.sarvam, finished() | {"final_agent_variables": before}) == 204
     assert shared.taken == [("Meera", "Kamla")]
+
+
+def test_without_the_shared_number_a_saved_number_shows_and_can_be_changed_and_removed(shared):  # noqa: F811
+    off(shared.db, "shared_line")
+    path = f"/api/people/{shared.kamla['id']}"
+    me = shared.owner.get("/api/me").json()
+    assert me["has_line"] is True and me["paused"] == ["shared_line"]
+    assert shared.owner.get(path).json()["phone_ending"] == "1234"
+    assert shared.owner.patch(path, json={"phone": OTHER}).status_code == 204
+    assert shared.owner.get(path).json()["phone_ending"] == OTHER[-4:]
+    assert shared.owner.patch(path, json={"phone": ""}).status_code == 204
+    assert not shared.owner.get(path).json()["phone_ending"]
+
+
+def test_the_shared_number_is_not_paused_for_whoever_has_a_line_of_their_own(house):  # noqa: F811
+    off(house.db, "shared_line")
+    assert house.owner.get("/api/me").json()["paused"] == []
 
 
 def test_without_ringing_out_no_phone_is_rung(house, monkeypatch):  # noqa: F811
@@ -445,6 +459,12 @@ class TestWords:
         off(words_home.world.db, "words")
         assert words_home.user.delete("/api/words").status_code == 204
         assert written_down(words_home) == []
+
+    def test_an_invite_doesnt_say_that_words_are_written_down(self, words_home):  # noqa: F811
+        user = asyncio.run(store.find_user_by_id(words_home.world.user(words_home.user)["id"]))
+        assert asyncio.run(words_store.does(user)) is True
+        off(words_home.world.db, "words")
+        assert asyncio.run(words_store.does(user)) is False
 
     def test_nobody_new_can_choose_it_and_whoever_did_can_end_it(self, words_home):  # noqa: F811
         off(words_home.world.db, "words")

@@ -76,6 +76,7 @@ from ..sarvam import dictate, translate, voice
 from ..sarvam import letter as reader
 from ..sarvam import month as chooser
 from ..stores import accounts as linked
+from ..stores import admin as changes_made
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
@@ -1459,7 +1460,8 @@ async def sarvam_unreachable(_request: Request, _error: httpx.HTTPError) -> JSON
 
 
 async def has_line(user: store.User) -> bool:
-    """Also while the shared number is switched off: what came in on it before stays on Today."""
+    """Also while the shared number is switched off: what came in on it before stays on Today, and
+    the numbers that they saved can be seen, changed and removed."""
     every = phone_line.every_line()
     if any(line.user_id == user.id and not line.shared for line in every):
         return True
@@ -1468,10 +1470,13 @@ async def has_line(user: store.User) -> bool:
     return phone_line.is_named(user) and (await lines.switches(user.id)).line_on
 
 
-async def can_be_rung(user: store.User) -> bool:
-    if switches.allows(Feature.SHARED_LINE):
-        return await has_line(user)
-    return any(line.user_id == user.id for line in phone_line.every_line() if not line.shared)
+def paused_for(user: store.User) -> list[Feature]:
+    """The shared number only for whoever has no line of their own."""
+    paused = [each for each in CAN_PAUSE if not switches.allows(each)]
+    own = any(line.user_id == user.id for line in phone_line.every_line() if not line.shared)
+    if not own and not switches.allows(Feature.SHARED_LINE):
+        paused.append(Feature.SHARED_LINE)
+    return paused
 
 
 def the_lines() -> tuple[phone_line.Settings, ...]:
@@ -1616,7 +1621,7 @@ async def call_is_over(
     at = sent.start_datetime
     at = at.replace(tzinfo=UTC) if at and not at.tzinfo else at
     try:
-        rest = await what_is_left(sent, at or now, line)
+        rest = await what_is_left(sent, at, now, line)
     except phone_line.WhoseLine:
         # Nothing is saved, so that Sarvam can send it again. It is only counted.
         lost = BackgroundTask(faults.note, faults.Fault.SAVE)
@@ -1640,7 +1645,7 @@ def turns_of(sent: FinishedCall) -> list[tuple[bool, str]]:
 
 
 async def what_is_left(
-    sent: FinishedCall, at: datetime, line: phone_line.Settings
+    sent: FinishedCall, at: datetime | None, now: datetime, line: phone_line.Settings
 ) -> Callable[[], Awaitable[None]] | None:
     """What there is to check and write down. The call is saved by then."""
     turns = turns_of(sent)
@@ -1649,7 +1654,7 @@ async def what_is_left(
     call = incoming.Finished(
         id=incoming.id_for(sent.interaction_id, line.via),
         phone=sent.user_phone_number,
-        at=at,
+        at=at or now,
         turns=turns,
     )
     told = sent.final_agent_variables or {}
@@ -1658,6 +1663,10 @@ async def what_is_left(
     if line.closes and told.get("mode") == incoming.Mode.CLOSED:
         return None  # they heard that no message is taken
     user, person = await at_home(call.phone, line)
+    began = at or now - live.LASTS  # in doubt, before the line was linked
+    others = await phone_line.meant_for_others(user, line, began, told)
+    if others is not None:
+        return await phone_line.after_a_link(call, line, others)
     if person:
         is_new = await store.they_rang(call.id, person.id, call.at)
     else:
@@ -1776,7 +1785,7 @@ async def me(user: MyUser, key: Key) -> Me:
         setup_step=user.setup_step,
         language=user.language,
         call_languages=list(OFFERED),
-        has_line=await can_be_rung(user),
+        has_line=await has_line(user),
         can_translate=interpreter.ON,
         can_ring_phones=bool(push.services()),
         sees_numbers=phone_access.may_enter(user, key),
@@ -1785,7 +1794,7 @@ async def me(user: MyUser, key: Key) -> Me:
         can_tell=telling.is_on() and switches.allows(Feature.TELL),
         tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
-        paused=[each for each in CAN_PAUSE if not switches.allows(each)],
+        paused=paused_for(user),
         notify_key=notify.public_key(),
     )
 
@@ -2148,6 +2157,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         own_messages.forget_old,
         circles.tidy_up,
         stops.forget_old_faults,
+        changes_made.forget_old_changes,
     ):
         await by_itself(step)
     if lost := await by_itself(stops.give_up_on_lost_recaps):

@@ -4,15 +4,20 @@ It reads accounts, and of those only what the page shows. Never anything from in
 one row for a call that comes in: whoever rings, on the list of the account that the line belongs to.
 """
 
-from collections.abc import Iterable, Mapping
+import logging
+from collections.abc import AsyncIterator, Iterable, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 
 from .. import store
 from ..core.rules import Person
 
+logger = logging.getLogger("elefonto.admin")
+
 SHOWN = 50
 LINE, FEATURE = "line:", "feature:"  # how a key begins
+FAILED = "failed:"  # before it in the log, when that change didn't go through
 
 
 @dataclass(frozen=True)
@@ -20,6 +25,7 @@ class Kept:
     off: frozenset[str] = frozenset()  # features
     # By line, the ID of its account. None: that account was deleted. Not in here: never linked.
     lines: Mapping[str, int | None] = field(default_factory=dict)
+    since: Mapping[str, datetime] = field(default_factory=dict)  # by line, when it was linked
 
 
 @dataclass(frozen=True)
@@ -58,32 +64,34 @@ ACCOUNT = "id,name,email,created_at,phone_access,is_owner"
 # --- what is kept
 
 
+KEPT = "key,is_on,user_id,changed_at"
+
+
 def _kept(rows: list[dict]) -> Kept:
+    linked = [row for row in rows if row["key"].startswith(LINE)]
     return Kept(
         off=frozenset(
             row["key"].removeprefix(FEATURE)
             for row in rows
             if row["key"].startswith(FEATURE) and row["is_on"] is False
         ),
-        lines={
-            row["key"].removeprefix(LINE): row["user_id"]
-            for row in rows
-            if row["key"].startswith(LINE)
+        lines={row["key"].removeprefix(LINE): row["user_id"] for row in linked},
+        since={
+            row["key"].removeprefix(LINE): datetime.fromisoformat(row["changed_at"])
+            for row in linked
         },
     )
 
 
 async def read() -> Kept:
-    return _kept(
-        await store._send("GET", "service_settings", params={"select": "key,is_on,user_id"})
-    )
+    return _kept(await store._send("GET", "service_settings", params={"select": KEPT}))
 
 
 async def read_for_call(line: str, phone_key: str | None) -> tuple[Kept, Home | None]:
     """The same, and in that one request whose the line is and who rings. A call waits for this, so
     nothing may be asked for one after the other. The link is named for the reason in `line.py`."""
     who = ",people!people_user_id_fkey(*)" if phone_key else ""
-    params = {"select": f"key,is_on,user_id,user:users({store.USER_COLUMNS}{who})"}
+    params = {"select": f"{KEPT},user:users({store.USER_COLUMNS}{who})"}
     if phone_key:
         params["user.people.phone_key"] = f"eq.{phone_key}"
     rows = await store._send("GET", "service_settings", params=params)
@@ -103,7 +111,7 @@ async def _keep(row: dict) -> None:
         "service_settings",
         prefer="resolution=merge-duplicates",
         params={"on_conflict": "key"},
-        json=row,
+        json=row | {"changed_at": store._now()},
     )
 
 
@@ -135,9 +143,14 @@ async def with_email(part: str) -> list[Account]:
     return [store._pick(Account, row) for row in rows]
 
 
+async def all_with(email: str) -> list[Account]:
+    """Exactly this one. Two accounts can have it, when someone made theirs anew at Google."""
+    return [one for one in await with_email(email) if (one.email or "").lower() == email]
+
+
 async def the_one_with(email: str) -> Account | None:
     """None also if there are two, because nobody could tell which is meant."""
-    exact = [one for one in await with_email(email) if (one.email or "").lower() == email]
+    exact = await all_with(email)
     return exact[0] if len(exact) == 1 else None
 
 
@@ -151,7 +164,7 @@ async def by_id(user_ids: Iterable[int]) -> dict[int, Account]:
     return {row["id"]: store._pick(Account, row) for row in rows}
 
 
-# --- the log. The database lets nobody change or delete a line, our server neither
+# --- the log. The database lets nobody change a line, or delete one of the last year, our server neither
 
 
 async def write_down(
@@ -166,6 +179,51 @@ async def write_down(
         "new_value": str(new),
     }
     await store._send("POST", "admin_log", json=row)
+
+
+@asynccontextmanager
+async def written_down(
+    by_user: int, what: str, old: object, new: object, about_users: Iterable[int | None] = (None,)
+) -> AsyncIterator[None]:
+    """Around a change. The log is written before it, and if the change then fails, a second line says
+    so: the first one can't be taken back."""
+    about = list(about_users)
+    for each in about:
+        await write_down(by_user, what, old, new, each)
+    try:
+        yield
+    except Exception:
+        try:
+            for each in about:
+                await write_down(by_user, FAILED + what, old, new, each)
+        except store.StoreError as error:
+            logger.error("nor was it written down that a change failed (%s)", type(error).__name__)
+        raise
+
+
+async def had_line(line: str, since: datetime, until: datetime) -> list[int]:
+    """Whose this line was at any moment between the two, before what it is now, as the log has it."""
+    params = {
+        "what": f"eq.{LINE}{line}",
+        "at": f"gt.{since.isoformat()}",
+        "select": "at,old_value",
+        "order": "id.asc",
+    }
+    found = []
+    for row in await store._send("GET", "admin_log", params=params):
+        if row["old_value"]:
+            found.append(int(row["old_value"]))
+        if datetime.fromisoformat(row["at"]) > until:
+            break  # whoever had it after this one never had it then
+    return list(dict.fromkeys(found))
+
+
+async def forget_old_changes() -> None:
+    """Those older than a year. Before the migration there is no log."""
+    try:
+        await store._send("POST", "rpc/forget_old_changes", json={})
+    except store.Missing:
+        pass
 
 
 async def newest_changes() -> list[Change]:

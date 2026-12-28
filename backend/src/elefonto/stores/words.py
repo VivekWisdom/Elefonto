@@ -51,8 +51,12 @@ async def setting(user_id: int) -> Setting:
 
 
 async def does(user: store.User) -> bool:
-    """Whether this user keeps the words of chats at all."""
+    """Whether this user keeps the words of chats at all. Not while that is switched off for everyone:
+    then nothing is written down, and nobody may be told that it is."""
     if not kept_words.is_on() or not user.auth_user_id:
+        return False
+    await switches.fresh()
+    if not switches.allows(Feature.WORDS):
         return False
     return (await setting(user.id)).keep_words is not None
 

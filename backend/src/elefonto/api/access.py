@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
 from pydantic import BaseModel, StringConstraints, ValidationError
 
-from .. import store
+from .. import store, switches
 from ..stores import access, admin
 
 router = APIRouter(prefix="/api")
@@ -25,16 +25,19 @@ def may_enter(user: store.User, key: str) -> bool:
 
 
 async def the_owner(space: Annotated[str | None, Cookie()] = None) -> store.User:
-    """Anyone else gets the answer of a page that isn't there, also without a space."""
-    from .app import my_user, user_key  # they import this file
+    """Anyone else gets the answer of a page that isn't there, also without a space. Nothing is read for
+    them but who they are."""
+    from .app import OWNER, my_user, user_key  # they import this file
 
     try:
         key = user_key(space)
-        user = await my_user(key)
+        # The first space is made when it is first opened.
+        user = await store.find_user(key) or (await my_user(key) if key == OWNER else None)
     except HTTPException:
         raise HTTPException(404, "Not Found") from None
-    if not may_enter(user, key):
+    if user is None or not may_enter(user, key):
         raise HTTPException(404, "Not Found")
+    await switches.fresh()
     return user
 
 
@@ -58,14 +61,25 @@ class Access(BaseModel, extra="forbid"):
 async def change(owner: TheOwner, request: Request) -> None:
     sent = await sent_as(Access, request)
     try:
-        found = await admin.the_one_with(sent.email)
+        found = await admin.all_with(sent.email)
     except store.Missing:
-        pass  # before the migration there is no log either, and this worked without one
-    else:
-        if found is None:
-            raise HTTPException(404, "unknown")
-        old, new = ("on" if each else "off" for each in (found.phone_access, sent.allowed))
-        await admin.write_down(owner.id, PHONE_ACCESS, old, new, found.id)
+        found = None  # before the migration there is no log either, and this worked without one
+    if found is None:
+        await _change(sent)
+        return
+    if not found:
+        raise HTTPException(404, "unknown")
+    if sent.allowed and len(found) > 1:
+        raise HTTPException(409, "two")  # nobody could tell which is meant. Taking it back is safe
+    old, new = "off" if sent.allowed else "on", "on" if sent.allowed else "off"
+    about = [one.id for one in found if one.phone_access is not sent.allowed]
+    if not about:
+        return
+    async with admin.written_down(owner.id, PHONE_ACCESS, old, new, about):
+        await _change(sent)
+
+
+async def _change(sent: Access) -> None:
     if not await access.change(sent.email, allowed=sent.allowed):
         raise HTTPException(404, "unknown")
 

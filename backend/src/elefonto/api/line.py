@@ -48,7 +48,7 @@ def what_is_there(user: store.User) -> LineView:
         and switches.allows(Feature.SHARED_LINE)
         and phone_line.is_named(user)
         and user.expires_at is None,
-        has_own=own and first.closes and switches.allows(Feature.ONLY_MY_PEOPLE),
+        has_own=own and first.closes,
         calls_a_day=limits.a_day(limits.Kind.LINE)[0],
     )
     if own and second:

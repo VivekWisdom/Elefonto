@@ -19,6 +19,7 @@ it fails, because nothing about a call may reach the wrong account.
 import asyncio
 import logging
 import time
+from datetime import datetime
 from enum import StrEnum
 
 from . import store
@@ -34,7 +35,6 @@ READ_WITHIN = 2  # seconds. The agent on the phone waits 5 for everything
 class Feature(StrEnum):
     ALERTS = "phone_alerts"
     JOIN = "join"
-    ONLY_MY_PEOPLE = "only_my_people"
     SHARED_LINE = "shared_line"
     RING_OUT = "ring_out"
     OWN_VOICE = "own_voice"
@@ -116,6 +116,11 @@ async def surely_allows(feature: Feature) -> bool:
 def known() -> bool:
     """Whether there ever was an answer, or it is sure that there is nothing to know yet."""
     return _memory.ever or _memory.sure
+
+
+def linked_at(line: str) -> datetime | None:
+    """When this line was linked on the page. None: never, so it is whose the server says."""
+    return _memory.kept.since.get(line)
 
 
 def account_of(line: str, otherwise: int) -> int:

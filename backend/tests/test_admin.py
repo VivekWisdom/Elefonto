@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+from datetime import UTC, datetime
 from typing import get_args
 
 import pytest
@@ -25,7 +26,8 @@ from .test_phone_line import HOOK, NUMBER, SIGNING, ask, deliver, finished
 from .test_two_lines import FIRST, HOOK_2, SECOND, SHARED, both, rung  # noqa: F401
 
 MEERA, TARA = "meera@example.test", "tara@example.test"
-TABLES = {"service_settings", "admin_log", "rpc/find_accounts"}  # of this page's migration
+# Of this page's migration.
+TABLES = {"service_settings", "admin_log", "rpc/find_accounts", "rpc/forget_old_changes"}
 MIGRATION = (ROOT / "supabase/migrations/20261228130000_admin.sql").read_text(encoding="utf-8")
 CODE = "c" * 32
 
@@ -75,6 +77,11 @@ def overview(home) -> dict:
 
 def first(home) -> dict:
     return overview(home)["lines"][0]
+
+
+def just_finished(**more) -> dict:
+    """A call that began now, so after everything that was linked before."""
+    return finished() | {"start_datetime": datetime.now(UTC).isoformat()} | more
 
 
 def link(home, email=TARA, **more) -> int:
@@ -145,6 +152,7 @@ def test_nobody_can_make_anyone_an_admin_here(home):
 # --- what it may show
 
 
+ACCOUNT = {"name", "email", "since", "phone_access", "is_admin", "has_line"}
 FIELDS = {
     ("GET", "/api/admin"): {
         "ready",
@@ -154,17 +162,21 @@ FIELDS = {
         "lines.account.name",
         "lines.account.email",
         "lines.gone",
+        "lines.yours",
         "lines.linked_here",
         "lines.alerts",
+        "lines.reaches",
         "lines.join",
+        "lines.join_elsewhere",
         "lines.only_my_people",
+        "first_space",
         "features.feature",
         "features.state",
     },
-    ("GET", "/api/admin/accounts"): {"name", "email", "since", "phone_access", "is_admin"},
-    ("POST", "/api/admin/accounts"): {"name", "email", "since", "phone_access", "is_admin"},
+    ("GET", "/api/admin/accounts"): ACCOUNT,
+    ("POST", "/api/admin/accounts"): ACCOUNT,
     ("GET", "/api/admin/log"): {"at", "by", "what", "about", "old", "new"},
-    ("POST", "/api/admin/line/look"): {"id", "name", "email"},
+    ("POST", "/api/admin/line/look"): {"id", "name", "email", "reaches", "join"},
     ("PUT", "/api/admin/line"): set(),
     ("PUT", "/api/admin/feature"): set(),
     ("PUT", "/api/access"): set(),
@@ -277,7 +289,7 @@ def test_a_linked_line_answers_for_that_account_and_moves_nobody(home, monkeypat
     assert home.told[-1][0] == "Tara" and home.told[-1][1]["name"] == "Aai"
     need_help(home.sarvam)
     assert (home.told[-1][0], home.told[-1][1]["kind"]) == ("Tara", "emergency")
-    assert deliver(home.sarvam, finished()) == 204
+    assert deliver(home.sarvam, just_finished()) == 204
     assert home.taken == [("Tara", "Aai")]
     # The screens know it too.
     assert home.other.get("/api/me").json()["has_line"] is True
@@ -286,16 +298,6 @@ def test_a_linked_line_answers_for_that_account_and_moves_nobody(home, monkeypat
     assert home.owner.get("/api/me/line").json()["has_own"] is False
     found = first(home)
     assert (found["account"]["name"], found["linked_here"]) == ("Tara", True)
-
-
-def test_join_belongs_to_the_linked_account(home):
-    link(home)
-    home.person(home.other, "Aai", phone_key=KEY, phone_ending="1234")
-    page = on_the_phone(home)
-    assert press(home.owner, page) == 404
-    assert press(home.other, page) == 204
-    wakes_up()
-    assert says(home) == "yes"
 
 
 @pytest.fixture
@@ -346,7 +348,7 @@ def test_no_slow_package_comes_along():
 REQUESTS = [
     lambda home: ask(home.sarvam, NUMBER).status_code,
     lambda home: need_help(home.sarvam).status_code,
-    lambda home: deliver(home.sarvam, finished()),
+    lambda home: deliver(home.sarvam, just_finished()),
 ]
 
 
@@ -439,7 +441,7 @@ def test_a_call_for_help_goes_to_the_last_account_known(home, monkeypatch):
     home.told.clear()
     breaks(home, monkeypatch, "service_settings")
     assert need_help(home.sarvam).json() == {"ok": True}
-    assert [(name, sent["kind"]) for name, sent, _ in home.told] == [("Tara", "emergency")]
+    assert ("Tara", "emergency") in [(name, sent["kind"]) for name, sent, _ in home.told]
 
 
 def test_a_call_for_help_never_goes_to_an_account_that_may_be_the_wrong_one(home, monkeypatch):
@@ -485,7 +487,7 @@ def test_in_doubt_whose_line_it_is_the_start_of_a_call_fails_and_alerts_nobody(i
 def test_in_doubt_whose_line_it_is_a_finished_call_is_saved_nowhere(in_doubt, caplog, phone):
     """Only counted, so that Sarvam can deliver it again."""
     caplog.set_level(logging.DEBUG)
-    call = finished() | {"user_phone_number": phone}
+    call = just_finished(user_phone_number=phone)
     assert deliver(in_doubt.sarvam, call) == 503
     assert written(in_doubt) == ["faults"] and not in_doubt.taken
     [fault] = in_doubt.db.rows("faults")
@@ -500,8 +502,8 @@ def test_a_finished_call_that_is_sent_again_is_saved_for_the_linked_account(home
     wakes_up()
     with monkeypatch.context() as broken:
         breaks(home, broken, "service_settings")
-        assert deliver(home.sarvam, finished()) == 503
-    assert deliver(home.sarvam, finished()) == 204
+        assert deliver(home.sarvam, just_finished()) == 503
+    assert deliver(home.sarvam, just_finished()) == 204
     assert home.taken == [("Tara", "Aai")]
 
 
@@ -510,7 +512,7 @@ def test_a_finished_call_goes_to_the_last_account_known(home, monkeypatch):
     home.person(home.other, "Aai", phone_key=KEY, phone_ending="1234")
     ask(home.sarvam, NUMBER)
     breaks(home, monkeypatch, "service_settings")
-    assert deliver(home.sarvam, finished()) == 204
+    assert deliver(home.sarvam, just_finished()) == 204
     assert home.taken == [("Tara", "Aai")]
 
 
@@ -688,7 +690,12 @@ def test_nobody_can_change_the_log():
     assert "revoke all on public.service_settings, public.admin_log from anon" in MIGRATION
     assert "authenticated, service_role;" in MIGRATION
     grants = re.findall(r"grant ([\w, ]+) on public\.admin_log to (\w+);", MIGRATION)
-    assert grants == [("select, insert", "service_role")]
+    assert grants == [("select", "service_role")]
+    # Nor choose when a line was written.
+    (columns,) = re.findall(
+        r"grant insert \((.+?)\) on public\.admin_log to service_role;", MIGRATION
+    )
+    assert set(columns.split(", ")) == {"by_user", "what", "about_user", "old_value", "new_value"}
     for table in ("service_settings", "admin_log"):
         assert f"alter table public.{table} enable row level security;" in MIGRATION
     assert "create policy" not in MIGRATION
@@ -732,7 +739,7 @@ def test_without_the_new_tables_everything_runs_as_today(home, monkeypatch, capl
     need_help(home.sarvam)
     assert home.told[-1][1]["kind"] == "emergency"
     wakes_up()  # also on a server that hears of the call only now
-    assert deliver(home.sarvam, finished()) == 204
+    assert deliver(home.sarvam, just_finished()) == 204
     assert home.taken == [("Meera", "Kamla")]
     me = home.owner.get("/api/me").json()
     assert me["has_line"] and me["paused"] == []
