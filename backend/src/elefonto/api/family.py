@@ -27,6 +27,7 @@ from ..rooms import FamilyNote, FamilyStatus, family_room
 from ..stores import family as calls
 from ..stores.family import FamilyCall
 from ..switches import Feature
+from . import places
 from .who import MyUser
 
 logger = logging.getLogger("elefonto.families")
@@ -34,7 +35,7 @@ logger = logging.getLogger("elefonto.families")
 TOKEN_LASTS = timedelta(minutes=2)  # a longer one would let someone back in who was taken out
 EMPTY_FOR = 10 * 60  # seconds. Longer than a token, so nobody finds the room gone on their way in
 AI_MINUTES = 35  # its place is taken so long at most, also if it breaks down
-ON_ITS_WAY = 20  # seconds in which nobody else sends for it
+ON_ITS_WAY = 30  # seconds in which nobody else sends for it. The worker may have to wake up
 TAKE_OUT_TRIES = 5
 # After these the AI doesn't come back to the people who are still talking.
 STAYS_AWAY = (FamilyNote.STOPPED, FamilyNote.REST)
@@ -184,19 +185,24 @@ async def _room(server: livekit.LiveKitAPI, call: FamilyCall) -> livekit.Room | 
 
 
 async def _people(server: livekit.LiveKitAPI, call: FamilyCall) -> list[Someone]:
-    """Without the AI. Someone who was taken out may still hold a token for a minute, and LiveKit's own
-    server takes it, so they go again as soon as anyone looks."""
+    return (await _who_is_there(server, call))[0]
+
+
+async def _who_is_there(server: livekit.LiveKitAPI, call: FamilyCall) -> tuple[list[Someone], bool]:
+    """The people, and whether the AI is with them. Someone who was taken out may still hold a token for
+    a minute, and LiveKit's own server takes it, so they go again as soon as anyone looks."""
     wanted = livekit.ListParticipantsRequest(room=family_room(call.id))
     try:
         found = (await server.room.list_participants(wanted)).participants
     except livekit.ServerError as error:
         if error.code != livekit.ServerErrorCode.NOT_FOUND:
             raise
-        return []
+        return [], False
     here = {one.identity for one in found}
     for identity in here.intersection(call.taken_out):
         await _remove(server, call, identity)
-    return [
+    agent = livekit.ParticipantInfo.Kind.AGENT
+    people = [
         Someone(
             identity=one.identity,
             name=one.name,
@@ -204,8 +210,9 @@ async def _people(server: livekit.LiveKitAPI, call: FamilyCall) -> list[Someone]
             host=one.identity == family.HOST,
         )
         for one in found
-        if one.kind != livekit.ParticipantInfo.Kind.AGENT and one.identity not in call.taken_out
+        if one.kind != agent and one.identity not in call.taken_out
     ]
+    return people, any(one.kind == agent for one in found)
 
 
 async def _remove(server: livekit.LiveKitAPI, call: FamilyCall, identity: str) -> None:
@@ -252,19 +259,22 @@ async def _say(server: livekit.LiveKitAPI, call: FamilyCall, status: FamilyStatu
 # --- the AI
 
 
-async def _with_ai(server: livekit.LiveKitAPI, call: FamilyCall, status: FamilyStatus) -> bool:
-    """Whether the AI is there or on its way. Never raises: people talk without it too."""
-    if status.has_ai:
+async def _with_ai(
+    server: livekit.LiveKitAPI, call: FamilyCall, status: FamilyStatus, is_there: bool
+) -> bool:
+    """Whether the AI is there or on its way. Never raises: people talk without it too. If it broke
+    down, the status still says that it is there, but it isn't among them."""
+    if status.has_ai and is_there:
         return True
+    if call.ai_since and (status.has_ai or status.note is None):
+        asked = datetime.now(UTC) - datetime.fromisoformat(call.ai_since)
+        if asked < timedelta(seconds=ON_ITS_WAY):
+            return True
     if status.note in STAYS_AWAY:
         return False
     await switches.fresh()  # nobody with an account has to be among them, so it wasn't read yet
     if not is_open():
         return False
-    if call.ai_since:
-        asked = datetime.now(UTC) - datetime.fromisoformat(call.ai_since)
-        if status.note is None and asked < timedelta(seconds=ON_ITS_WAY):
-            return True
     try:
         if (mine := await calls.send_for_ai(call)) is None:
             return True  # someone who came at the same moment sends for it
@@ -280,14 +290,19 @@ async def _with_ai(server: livekit.LiveKitAPI, call: FamilyCall, status: FamilyS
 async def _bring(server: livekit.LiveKitAPI, call: FamilyCall) -> bool:
     """It takes its place first and counts then, so that two calls at once can't both slip by. It is
     always a family's call, so calls that only try the app never stand in its way."""
-    from .app import active_calls, allow
+    from .app import allow
 
-    if await active_calls(server) >= limits.ai_places():
+    async def is_full() -> bool:
+        rooms = (await server.room.list_rooms(livekit.ListRoomsRequest())).rooms
+        others = [room for room in rooms if room.name != family_room(call.id)]
+        return places.taken(others)[0] >= limits.ai_places()
+
+    if await is_full():
         return False
     until = time.time() + AI_MINUTES * 60
     await _say(server, call, FamilyStatus(ai=True, until=until))
     try:
-        if await active_calls(server) > limits.ai_places():
+        if await is_full():
             raise HTTPException(429, limits.TooMany.BUSY)
         await allow(limits.Kind.FAMILY, call.host)
         await server.agent_dispatch.create_dispatch(
@@ -355,7 +370,8 @@ async def join(given: Join) -> Joined:
     identity = identity or f"p{secrets.token_hex(6)}"
     async with livekit.LiveKitAPI() as server:
         room = await _room(server, call) or await _open(server, call)
-        others = [one for one in await _people(server, call) if one.identity != identity]
+        everyone, ai_is_there = await _who_is_there(server, call)
+        others = [one for one in everyone if one.identity != identity]
         if len(others) >= family.LARGEST:  # LiveKit counts again when they really come in
             raise HTTPException(409, "full")
         status = FamilyStatus.load(room.metadata)
@@ -364,7 +380,7 @@ async def join(given: Join) -> Joined:
             status = FamilyStatus()
             await _say(server, call, status)
         languages = {one.language for one in others if one.language} | {given.language}
-        ai = family.needs_ai(languages) and await _with_ai(server, call, status)
+        ai = family.needs_ai(languages) and await _with_ai(server, call, status, ai_is_there)
     return Joined(
         id=call.id,
         url=os.environ["LIVEKIT_URL"],
@@ -383,14 +399,15 @@ async def bring_the_ai(given: Seat) -> HasAi:
     call, identity = await _find(Look(seat=given.seat))
     async with livekit.LiveKitAPI() as server:
         room = await _room(server, call)
-        languages = {one.language for one in await _people(server, call) if one.language}
+        people, ai_is_there = await _who_is_there(server, call)
+        languages = {one.language for one in people if one.language}
         if room is None or not family.needs_ai(languages):
             return HasAi(ai=False)
         status = FamilyStatus.load(room.metadata)
         if status.note == FamilyNote.STOPPED and given.again and identity == family.HOST:
             # Everyone hears its hello once more, and may send it away again.
             status = FamilyStatus(note=FamilyNote.EMPTY)
-        return HasAi(ai=await _with_ai(server, call, status))
+        return HasAi(ai=await _with_ai(server, call, status, ai_is_there))
 
 
 def _token(call: FamilyCall, identity: str, given: Join) -> str:

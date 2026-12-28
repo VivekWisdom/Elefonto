@@ -28,7 +28,6 @@ from elefonto.worker import family_sound as sound
 from .fake_sarvam import as_105b_takes_it
 
 HINDI, TAMIL, ENGLISH, BENGALI = Language.HINDI, Language.TAMIL, Language.ENGLISH, Language.BENGALI
-AGENT = rtc.ParticipantKind.PARTICIPANT_KIND_AGENT
 
 
 class Source:
@@ -376,12 +375,30 @@ def test_a_sentence_that_would_come_too_late_is_only_written(made, monkeypatch):
 def test_the_ai_isnt_heard_by_itself_through_a_loudspeaker(made):
     async def scenario(world):
         await world.talking()
+        source, meena = world.room.tracks["t:en"], world.call.members["meena"]
+        source.takes = 0.1
         world.says("ravi", "நாளை காலை வருகிறேன்")
-        await world.until(lambda: len(world.heard("t:en")) == 2)
+        await world.until(lambda: any(m["lang"] == "en" for m, _ in world.kinds("speaking")))
+        began = time.monotonic()  # her microphone hears it while it is said
+        await world.until(lambda: len(source.heard) == 2)
         before = len(world.kinds("line"))
-        world.says("meena", "en: நாளை காலை வருகிறேன்")
+        world.call._heard(meena, "en: நாளை காலை வருகிறேன்", began, time.monotonic())
         await asyncio.sleep(0.05)
         assert len(world.kinds("line")) == before
+
+
+def test_the_same_words_as_an_answer_are_no_echo(made):
+    """ "Okay" to someone who has just said "Okay"."""
+
+    async def scenario(world):
+        await world.talking()
+        world.says("ravi", "சரி")
+        await world.until(lambda: len(world.heard("t:en")) == 2)
+        [*_, played] = world.call.members["meena"].played
+        await world.until(lambda: played.ended)
+        start = played.ended + module.ECHO_AFTER + 0.2
+        world.call._heard(world.call.members["meena"], "en: சரி", start, start + 1)
+        await world.until(lambda: "en: சரி" in str(world.heard("t:ta")))
 
     made(scenario, *FAMILY)
 
@@ -780,6 +797,17 @@ def test_the_job_ends_whatever_breaks(made, monkeypatch, part):
         await world.until(lambda: world.ctx.ended)
         assert not world.status.ai and world.status.note == FamilyNote.FAILED
 
+    made(scenario, *FAMILY)
+
+
+def test_a_second_ai_leaves_the_first_one_alone(made, monkeypatch):
+    monkeypatch.setattr(module, "LEAVES_WITHIN", 0.05)
+
+    async def scenario(world):
+        await world.until(lambda: world.ctx.ended)
+        assert world.ctx.published == [] and world.room.spoken == []
+
+    monkeypatch.setattr(module, "AGENT", None)  # everyone here is taken for one
     made(scenario, *FAMILY)
 
 
