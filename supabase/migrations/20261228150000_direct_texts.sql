@@ -13,14 +13,26 @@ create table public.direct_texts (
   created_at timestamptz not null default now(),
   nonce text not null,
   ciphertext text not null, -- with the key of the owner of this row, in `word_keys`
-  constraint direct_texts_once unique (person_id, text_id, mine)
+  seen_at timestamptz, -- when the owner's own chat showed it, so that Today leaves it out
+  constraint direct_texts_once unique (person_id, text_id, mine),
+  -- What the user wrote never has it: that would tell them whether it was read.
+  constraint direct_texts_seen_is_theirs check (seen_at is null or not mine)
 );
 create index direct_texts_person_id_idx on public.direct_texts (person_id, created_at desc);
+create index direct_texts_unseen_idx on public.direct_texts (person_id, created_at desc)
+  where not mine and seen_at is null;
 
 -- No policies on purpose: browsers never reach this table.
 alter table public.direct_texts enable row level security;
 revoke all on public.direct_texts from public, anon, authenticated;
 grant select, insert, update, delete on public.direct_texts to service_role;
+
+-- Being connected isn't enough to write: many agreed to calls before there were texts. So each of
+-- the two says yes to them once, in their own row. It counts only while it isn't older than the
+-- connection itself (`consent_at`). And whether an invitation spoke of texts when it was made: then
+-- whoever sent it has said yes with it.
+alter table public.people add column texts_agreed_at timestamptz;
+alter table public.account_invites add column tells_of_texts boolean not null default false;
 
 -- What goes by a link is locked with the user's own key from now on: what they wrote with what the
 -- voice says, and apart from that the answer with its translation. Rows from before, if there are

@@ -38,11 +38,13 @@ type Props = {
   onSent?: () => void;
 };
 
-export function whyItFailed(error: unknown, words: Words) {
+/** `text`: it was something typed, so the reasons speak of writing and not of calls. */
+export function whyItFailed(error: unknown, words: Words, text = false) {
   const t = words.family;
   const detail = error instanceof ApiError ? error.detail : null;
   const known: Record<string, string> = {
     ...words.whyNot,
+    ...(text && words.texts.whyNot),
     ...{ no_voice: t.sayNoVoice, not_translated: t.sayNotTranslated, hear_again: t.sayAgain },
     who_speaks: t.sayNotTranslated, // they have just said it, so they aren't asked again
   };
@@ -372,7 +374,7 @@ type Answered = {
   wrote: boolean;
 };
 
-/** On Today: who answered one, or a text, or wrote to the user, in the last two days. */
+/** On Today: who answered one, or a text, in the last two days, and whose texts wait to be seen. */
 export function Answers() {
   const { data: me } = useLoad<Me>("/api/me");
   return me?.can_send_messages || me?.can_chat ? <AnswerList /> : null;

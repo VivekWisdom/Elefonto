@@ -1,5 +1,6 @@
 """The database, through Supabase's Data API. Server-side only: it uses the secret key."""
 
+import asyncio
 import hmac
 import os
 from collections import Counter
@@ -311,9 +312,12 @@ async def add_samples(user: User) -> None:
 # --- what visitors have used
 
 
+MOST_ROWS = 1000  # that the database gives in one answer
+
+
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
-    return _refused(kind, await _used_today(kind), user.id, user.network)
+    return limits.too_many(kind, *await _used_today(kind, user.id, user.network))
 
 
 async def use(
@@ -327,8 +331,8 @@ async def use(
     network = user.network if user else network
     row = {"kind": kind, "user_id": user and user.id, "network": network}
     mine = (await _send("POST", "usage", json=row))[0]["id"]
-    before = await _used_today(kind, id=f"lt.{mine}")
-    if refused := _refused(kind, before, user and user.id, network):
+    before = await _used_today(kind, user and user.id, network, id=f"lt.{mine}")
+    if refused := limits.too_many(kind, *before):
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
 
@@ -341,18 +345,25 @@ async def limits_reached(user_id: int) -> list[limits.Kind]:
     return [kind for kind in limits.Kind if used[kind] >= limits.a_day(kind)[0]]
 
 
-async def _used_today(kind: limits.Kind, **more: str) -> list[dict]:
+async def _used_today(
+    kind: limits.Kind, user_id: int | None, network: str | None, **more: str
+) -> tuple[int, int, int]:
+    """By this user, by all, and from this connection, as `limits.too_many` takes them."""
     since = (datetime.now(UTC) - A_DAY).isoformat()
     params = {"kind": f"eq.{kind}", "created_at": f"gte.{since}", "select": "user_id,network"}
-    return await _send("GET", "usage", params=params | more)
-
-
-def _refused(
-    kind: limits.Kind, before: list[dict], user_id: int | None, network: str | None
-) -> limits.TooMany | None:
-    mine = sum(one["user_id"] == user_id for one in before) if user_id else 0
-    networks = sum(one["network"] == network for one in before) if network else 0
-    return limits.too_many(kind, mine, len(before), networks)
+    params |= more
+    everyone = limits.a_day(kind)[1]
+    if everyone <= MOST_ROWS:
+        rows = await _send("GET", "usage", params=params)
+        mine = sum(one["user_id"] == user_id for one in rows) if user_id else 0
+        networks = sum(one["network"] == network for one in rows) if network else 0
+        return mine, len(rows), networks
+    # One answer can't hold them all. So count the user's own, and look whether the last one that
+    # is allowed was there already. Only accounts have such a limit, and no connection counts there.
+    own = params | {"user_id": f"eq.{user_id or 0}"}
+    last = params | {"order": "id.desc", "offset": everyone - 1, "limit": 1}
+    rows, full = await asyncio.gather(*(_send("GET", "usage", params=p) for p in (own, last)))
+    return len(rows), everyone if full else 0, 0
 
 
 async def forget_old_networks() -> None:

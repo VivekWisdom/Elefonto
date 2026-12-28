@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import type { Person } from "@/lib/people";
+import type { Writing as State } from "./agree-to-write";
 import type { Text } from "./chat";
 import { useWords } from "./screens";
 import { whyItFailed } from "./voice-message";
@@ -10,8 +11,15 @@ import { Writing } from "./write-text";
 
 const LONGEST = 1000; // as in core/chat.py
 
+type Props = {
+  person: Person;
+  onSent: (sent: Text) => void;
+  /** They connected anew on another page, so a yes is missing again. */
+  onNotAgreed: (now: State) => void;
+};
+
 /** To someone with an account who is connected with the user: it is in their app at once. */
-export function WriteDirectly({ person, onSent }: { person: Person; onSent: (sent: Text) => void }) {
+export function WriteDirectly({ person, onSent, onNotAgreed }: Props) {
   const words = useWords();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +41,10 @@ export function WriteDirectly({ person, onSent }: { person: Person; onSent: (sen
       onSent(sent);
       box.current?.focus(); // the button they pressed is gone
     } catch (reason) {
-      setError(whyItFailed(reason, words));
+      const detail = reason instanceof ApiError ? reason.detail : null;
+      if (detail === "texts_ask" || detail === "texts_wait") {
+        onNotAgreed(detail === "texts_ask" ? "ask" : "wait");
+      } else setError(whyItFailed(reason, words, true));
     } finally {
       setBusy(false);
     }

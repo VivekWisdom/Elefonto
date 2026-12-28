@@ -129,6 +129,7 @@ export async function screen(component: unknown, props: Props, words: unknown, m
   };
 
   const element = (tag: string) => ({
+    tag,
     focus: () => (focused = tag),
     setAttribute: () => null,
     scrollIntoView: () => null,

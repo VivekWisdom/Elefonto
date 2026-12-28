@@ -4,7 +4,6 @@ Only the user can read it. It has the AI's recaps in it, so nothing here may eve
 person it is about: what they can open is in `messages.py`, one message at a time.
 """
 
-import os
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -14,9 +13,11 @@ from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, AwareDatetime, BaseModel
 
 from .. import switches
-from ..core import kept_words
-from ..core.chat import Entry, Kind, needs_help
+from ..core import chat
+from ..core.chat import Entry, Kind, Writing, needs_help
 from ..core.language import Language
+from ..core.rules import Person, connected
+from ..stores import accounts
 from ..stores import chat as chats
 from ..switches import Feature
 from .my_hours import _known as known_timezone
@@ -26,7 +27,12 @@ router = APIRouter(prefix="/api")
 
 
 def is_on() -> bool:
-    return os.environ.get("CHAT") == "1" and kept_words.has_key()
+    return chat.is_on()
+
+
+def is_open() -> bool:
+    """New texts can be written, so what someone reads before a yes has to speak of them."""
+    return is_on() and switches.allows(Feature.CHAT)
 
 
 def only_if_on() -> None:
@@ -36,8 +42,7 @@ def only_if_on() -> None:
 
 def only_if_open() -> None:
     """For a new text. What was sent stays there to be read and answered."""
-    only_if_on()
-    if not switches.allows(Feature.CHAT):
+    if not is_open():
         raise HTTPException(404, "There is no chat")
 
 
@@ -51,6 +56,7 @@ class SentOne(BaseModel):
     in_voice: bool  # or else as text
     opened: bool
     urgent: bool  # an answer to it was a call for help, so deleting it is asked once more
+    broken: bool = False  # it can't be opened, and `text` is empty
 
 
 class AnswerOne(BaseModel):
@@ -60,6 +66,7 @@ class AnswerOne(BaseModel):
     text: str  # as they said it
     shown: str | None  # in the language of the user's screens
     urgent: bool  # they may need help, and the two haven't talked since
+    broken: bool = False
 
 
 class RecapOne(BaseModel):
@@ -81,15 +88,21 @@ class TextOne(BaseModel):
     id: UUID  # of the user's own copy
     text: str
     mine: bool  # the user wrote it
+    broken: bool = False
 
     @classmethod
     def of(cls, row: dict) -> "TextOne":
-        return cls(at=row["created_at"], id=row["id"], text=row["text"], mine=row["mine"])
+        given = {name: row[name] for name in ("id", "text", "mine")}
+        return cls(at=row["created_at"], broken=row.get("broken", False), **given)
 
 
 class ChatView(BaseModel):
     entries: list[SentOne | AnswerOne | TextOne | RecapOne | TalkedOne]  # oldest first
     more: bool  # there is something before them
+    # The next three are only with the newest part.
+    has_texts: bool  # somewhere in the whole chat, so there is something to delete
+    had_help: bool  # an answer in the whole chat was a call for help
+    writing: Writing | None  # with a connected account
 
 
 def _answer(row: dict, *, at: str, urgent: bool) -> AnswerOne:
@@ -99,6 +112,7 @@ def _answer(row: dict, *, at: str, urgent: bool) -> AnswerOne:
         text=row["answer"],
         shown=row["answer_shown"],
         urgent=urgent,
+        broken=row.get("broken", False),
     )
 
 
@@ -112,7 +126,14 @@ def _sent(row: dict) -> SentOne:
         in_voice=row["approved"] is not None,
         opened=row["opened_at"] is not None,
         urgent=row["urgent"],
+        broken=row.get("broken", False),
     )
+
+
+async def writing_with(user_id: int, person: Person) -> Writing | None:
+    if not connected(person):
+        return None
+    return chat.writing(*await accounts.texts_agreed(user_id, person.linked_user_id))
 
 
 @router.get("/people/{person_id}/chat")
@@ -125,8 +146,8 @@ async def read_chat(
     from .app import as_past_recaps
 
     only_if_on()
-    entries, more = await chats.read(user.id, person, ZoneInfo(timezone), before)
-    rows = [one.row for one in entries if one.kind is Kind.RECAP]
+    page = await chats.read(user.id, person, ZoneInfo(timezone), before)
+    rows = [one.row for one in page.entries if one.kind is Kind.RECAP]
     recaps = iter(await as_past_recaps(user, person, rows))
 
     def shown(one: Entry) -> SentOne | AnswerOne | TextOne | RecapOne | TalkedOne:
@@ -143,7 +164,13 @@ async def read_chat(
             case Kind.TALKED:
                 return TalkedOne(at=one.at)
 
-    return ChatView(entries=[shown(one) for one in entries], more=more)
+    return ChatView(
+        entries=[shown(one) for one in page.entries],
+        more=page.more,
+        has_texts=page.has_texts,
+        had_help=page.had_help,
+        writing=None if before else await writing_with(user.id, person),
+    )
 
 
 @router.delete("/people/{person_id}/chat", status_code=204)

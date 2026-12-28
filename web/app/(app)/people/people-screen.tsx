@@ -4,17 +4,17 @@ import Link from "next/link";
 import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { useLoad } from "@/lib/api";
 import { inOrder } from "@/lib/order";
-import { inShort, type Person } from "@/lib/people";
+import { accountWords, canWrite, inShort, type Person } from "@/lib/people";
 import { hint, primary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { Groups } from "./groups";
 
-function standing(person: Person, words: Words) {
+function standing(person: Person, words: Words, texts: boolean) {
   const t = words.people;
-  if (person.connection === "ended") return words.account.apart(person.name);
+  if (person.connection === "ended") return accountWords(words, texts).apart(person.name);
   if (person.stopped) return t.stopped;
   if (person.may_have_stopped) return t.mayHaveStopped;
   if (person.is_practice) return t.youPlayThem;
@@ -25,6 +25,7 @@ function standing(person: Person, words: Words) {
 export function PeopleScreen() {
   const { data, failed, reload } = useLoad<Person[]>("/api/people");
   const t = useWords();
+  const texts = canWrite(useMe());
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   return (
     <>
@@ -38,8 +39,8 @@ export function PeopleScreen() {
             >
               <span className="text-2xl font-semibold">{person.name}</span>
               {!person.is_practice && <span className={hint}>{inShort(person, t)}</span>}
-              {standing(person, t) && (
-                <span className={`text-lg ${person.may_have_stopped ? "text-danger" : "text-accent"}`}>{standing(person, t)}</span>
+              {standing(person, t, texts) && (
+                <span className={`text-lg ${person.may_have_stopped ? "text-danger" : "text-accent"}`}>{standing(person, t, texts)}</span>
               )}
             </Link>
           </li>

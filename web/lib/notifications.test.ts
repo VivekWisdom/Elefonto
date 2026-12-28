@@ -28,9 +28,9 @@ function browser() {
   runInNewContext(`(${worker})()`, { self, APP: "App", TEXTS: texts, URL });
   return {
     screen,
-    async push(kind: string, tag: string, name: string | null = "Kamla") {
+    async push(kind: string, tag: string, name: string | null = "Kamla", texts?: true) {
       const waits: Promise<unknown>[] = [];
-      const sent = { kind, name, language: "en", open: `/${kind}`, tag };
+      const sent = { kind, name, language: "en", open: `/${kind}`, tag, texts };
       heard.push({ data: { json: () => sent }, waitUntil: (one: Promise<unknown>) => waits.push(one) });
       await Promise.all(waits);
     },
@@ -62,6 +62,14 @@ test("an emergency takes it off the screen, and nothing takes the emergency off"
   await push("rang", "line:7");
   await push("on_line", "line:7");
   assert.equal(screen.get("call-emergency")?.body, en.notify.emergency);
+});
+
+test("someone who is ready can be written to, only if the server says so", async () => {
+  const { push, screen } = browser();
+  await push("ready", "ready:7");
+  assert.equal(screen.get("ready:7")?.body, en.notify.ready);
+  await push("ready", "ready:7", "Kamla", true);
+  assert.equal(screen.get("ready:7")?.body, en.texts.ready);
 });
 
 test("every kind that our server sends has a text", () => {

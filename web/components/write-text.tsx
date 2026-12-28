@@ -43,7 +43,7 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
       setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
       onSent();
     } catch (reason) {
-      setError(whyItFailed(reason, words));
+      setError(whyItFailed(reason, words, true));
     } finally {
       setBusy(false);
     }

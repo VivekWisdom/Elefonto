@@ -300,7 +300,7 @@ async def forget_answer(person: MyPerson, message_id: UUID) -> None:
 
 @router.get("/messages/answers")
 async def new_answers(user: MyUser) -> list[Answered]:
-    """For Today: who answered in the last two days, or wrote and is still waiting for a word."""
+    """For Today: who answered in the last two days, and whose texts the user hasn't seen."""
     if not is_on() and not chat.is_on():
         return []
     found: dict[int, Answered] = {}
@@ -310,7 +310,7 @@ async def new_answers(user: MyUser) -> list[Answered]:
             who["id"], Answered(person_id=who["id"], name=who["name"], urgent=False)
         )
         one.urgent = one.urgent or needs_help(row["urgent_at"], who["last_talked_at"])
-    for who in await direct_texts.wrote_lately(user.id) if chat.is_on() else ():
+    for who in await direct_texts.unseen_from(user.id) if chat.is_on() else ():
         wrote = Answered(person_id=who["id"], name=who["name"], urgent=False, wrote=True)
         found.setdefault(who["id"], wrote)
     return list(found.values())

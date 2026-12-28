@@ -201,14 +201,16 @@ def test_an_iphone_gets_no_plain_line(world, monkeypatch):
 def test_the_phone_says_what_the_browser_says():
     words = Path(__file__).parents[2] / "web/lib/words"
     texts = {"ready": rings.READY, "onLine": rings.ON_LINE, "rang": rings.RANG}
-    for key, said in (texts | {"wrote": rings.WROTE}).items():
+    texts = {f"notify.{key}": said for key, said in (texts | {"wrote": rings.WROTE}).items()}
+    for path, said in (texts | {"texts.ready": rings.READY_TO_WRITE}).items():
+        key = path.split(".")[1]
         assert set(said) == set(Language)
         for language, text in said.items():
             if language in (Language.ENGLISH, Language.BENGALI):
                 assert f'    {key}: "{text}",\n' in (words / f"{language}.ts").read_text(), language
             else:
                 flat = json.loads((words / f"more/{language}.json").read_text())
-                assert flat[f"notify.{key}"] == text, language
+                assert flat[path] == text, language
 
 
 def test_today_names_everyone_who_is_ready(world):

@@ -15,10 +15,10 @@ from pydantic import AfterValidator, BaseModel, Field
 from .. import notify, rings, store
 from ..core import limits
 from ..core.language import OFFERED, Language
-from ..core.rules import INVITES_TELL_OF_MOOD, Person, Refusal
+from ..core.rules import INVITES_TELL_OF_MOOD, Person, Refusal, connected
 from ..stores import accounts, my_hours
 from ..stores import words as kept_chats
-from . import phone
+from . import chat, phone
 from .my_hours import _known as known_zone
 from .who import MyAccount, MyPerson, me
 
@@ -32,6 +32,7 @@ Zone = Annotated[str, AfterValidator(known_zone)]
 class Sender(BaseModel, extra="forbid"):
     adult: Literal[True]  # an account is for people of 18 and over
     timezone: Zone  # for their own hours, if they haven't chosen any
+    texts: bool = False  # their page spoke of writing to each other too, so this is a yes to that
 
 
 class Invite(BaseModel):
@@ -47,6 +48,7 @@ class Found(BaseModel):
     state: Literal["open", "own", "already"]
     knows: bool  # the one looking has a row for them from before
     writes: bool = False  # chats with the AI are written down for the sender
+    texts: bool = False  # the two can write to each other too, so the page has to say so
 
 
 class Accepted(Sender):
@@ -58,11 +60,6 @@ class Accepted(Sender):
 
 class NewlyConnected(BaseModel):
     person_id: int
-
-
-def connected(person: Person) -> bool:
-    side = person.their_side
-    return bool(side and side.agreed and person.consent_at and not person.stopped_at)
 
 
 async def _they_are_adult(user: store.User, sent: Sender) -> None:
@@ -90,7 +87,7 @@ async def invite(user: MyAccount, person: MyPerson, sent: Sender) -> Invite:
     await allow(limits.Kind.INVITE, user)
     await _they_are_adult(user, sent)
     code = secrets.token_urlsafe(32)
-    await accounts.save_invite(person.id, phone.fingerprint(code))
+    await accounts.save_invite(person.id, phone.fingerprint(code), tells_of_texts=sent.texts)
     return Invite(code=code)
 
 
@@ -110,13 +107,12 @@ async def look(sent: Looking, space: Annotated[str | None, Cookie()] = None) -> 
     found = await accounts.find_invite(phone.fingerprint(sent.code))
     if found is None:
         raise GONE
+    texts = chat.is_open()
     try:
         user = await me(space)
-    except HTTPException:
+    except HTTPException:  # they sign in next
         writes = await kept_chats.does(found.user)
-        return Found(
-            name=found.user.name, state="open", knows=False, writes=writes
-        )  # they sign in next
+        return Found(name=found.user.name, state="open", knows=False, writes=writes, texts=texts)
     if found.user.id == user.id:
         return Found(name=found.user.name, state="own", knows=False)
     if not _still_open(found, user):
@@ -124,7 +120,9 @@ async def look(sent: Looking, space: Annotated[str | None, Cookie()] = None) -> 
     mine = await accounts.find_linked(user.id, found.user.id)
     state = "already" if mine and connected(mine) else "open"
     writes = await kept_chats.does(found.user)
-    return Found(name=found.user.name, state=state, knows=mine is not None, writes=writes)
+    return Found(
+        name=found.user.name, state=state, knows=mine is not None, writes=writes, texts=texts
+    )
 
 
 async def _chosen(user: store.User, sent: Accepted) -> Person | None:
@@ -172,20 +170,24 @@ async def accept(user: MyAccount, sent: Accepted) -> NewlyConnected:
     if mine and not mine.is_adult:
         raise HTTPException(409, "adults_only")
     mine = mine or await _chosen(user, sent)
-    made_at = await accounts.take_invite(code)
-    if made_at is None:
+    taken = await accounts.take_invite(code)
+    if taken is None:
         raise GONE
     mine = mine or await _add(user, found.user, sent)
     await _they_are_adult(user, sent)
     # The sender may have had another row for them, from before.
     theirs = await accounts.find_linked(found.user.id, user.id) or found.person
     # One alone lets nobody ring: `why_not_call` needs both.
-    told = made_at >= INVITES_TELL_OF_MOOD  # before that, the sender didn't know of it either
-    await accounts.link(theirs.id, user.id, told_of_mood=told)
-    await accounts.link(mine.id, found.user.id, told_of_mood=told)
+    told = taken.made_at >= INVITES_TELL_OF_MOOD  # before, the sender didn't know of it either
+    # Texts are a yes of each one's own: whoever didn't read of them is asked in the chat.
+    await accounts.link(theirs.id, user.id, told_of_mood=told, told_of_texts=taken.tells_of_texts)
+    await accounts.link(mine.id, found.user.id, told_of_mood=told, told_of_texts=sent.texts)
+    texts = taken.tells_of_texts and sent.texts and chat.is_open()
     # They read the name they gave this person themselves, and nothing else.
-    note = notify.Note(notify.Kind.READY, theirs, replaces=f"ready:{theirs.id}")
-    await asyncio.gather(rings.say_ready(found.user, theirs), notify.tell(found.user, note))
+    note = notify.Note(notify.Kind.READY, theirs, replaces=f"ready:{theirs.id}", texts=texts)
+    await asyncio.gather(
+        rings.say_ready(found.user, theirs, texts=texts), notify.tell(found.user, note)
+    )
     return NewlyConnected(person_id=mine.id)
 
 

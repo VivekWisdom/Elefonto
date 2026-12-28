@@ -4,15 +4,23 @@ Each keeps their own row about the other, with everything that hangs on it. What
 the other one's space is only what decides whether they may be rung.
 """
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 from .. import store
-from ..core import kept_words
+from ..core import chat, kept_words
 from ..core.rules import Person, TheirSide
 from . import words
 
 INVITE_LASTS = timedelta(days=7)
+
+
+@dataclass(frozen=True)
+class Taken:
+    """An invitation that was accepted just now."""
+
+    made_at: datetime
+    tells_of_texts: bool  # whoever sent it knew that the two could write to each other
 
 
 async def with_their_side(user_id: int, people: list[Person]) -> list[Person]:
@@ -55,7 +63,15 @@ async def has_any(user_id: int) -> bool:
     return bool(await store._send("GET", "people", params=params))
 
 
-async def link(person_id: int, linked_user_id: int, *, told_of_mood: bool) -> None:
+def _texts(agreed_at: str | None) -> dict:
+    """Only while there is a chat: before that the column may not be there. Nothing is lost by it,
+    because a yes from before the two were connected again doesn't count."""
+    return {"texts_agreed_at": agreed_at} if chat.is_on() else {}
+
+
+async def link(
+    person_id: int, linked_user_id: int, *, told_of_mood: bool, told_of_texts: bool
+) -> None:
     """They both said yes just now, which also takes back an earlier ending. Only for a row that
     is about nobody else's account."""
     now = store._now()
@@ -69,7 +85,7 @@ async def link(person_id: int, linked_user_id: int, *, told_of_mood: bool) -> No
         "mood_told_at": now if told_of_mood else None,
         "stopped_at": None,
         "stop_heard_at": None,
-    }
+    } | _texts(now if told_of_texts else None)
     if not await store._send("PATCH", "people", params=params, json=values):
         raise store.StoreError("this person has another account")
 
@@ -79,7 +95,32 @@ async def end(user_id: int, other_id: int) -> None:
     mine = f"and(user_id.eq.{user_id},linked_user_id.eq.{other_id})"
     theirs = f"and(user_id.eq.{other_id},linked_user_id.eq.{user_id})"
     params = {"or": f"({mine},{theirs})", "stopped_at": "is.null"}
-    await store._send("PATCH", "people", params=params, json={"stopped_at": store._now()})
+    values = {"stopped_at": store._now()} | _texts(None)
+    await store._send("PATCH", "people", params=params, json=values)
+
+
+def _counts(row: dict) -> bool:
+    agreed, connected = row["texts_agreed_at"], row["consent_at"]
+    if not agreed or not connected:
+        return False
+    return datetime.fromisoformat(agreed) >= datetime.fromisoformat(connected)
+
+
+async def texts_agreed(user_id: int, other_id: int) -> tuple[bool, bool]:
+    """Who of the two said yes to texts since they were connected: this user, and the other one."""
+    mine = f"and(user_id.eq.{user_id},linked_user_id.eq.{other_id})"
+    theirs = f"and(user_id.eq.{other_id},linked_user_id.eq.{user_id})"
+    params = {"or": f"({mine},{theirs})", "select": "user_id,consent_at,texts_agreed_at"}
+    rows = await store._send("GET", "people", params=params)
+    said = {row["user_id"] for row in rows if _counts(row)}
+    return user_id in said, other_id in said
+
+
+async def agree_to_texts(person_id: int) -> None:
+    """The user's own yes, in their own row."""
+    await store._send(
+        "PATCH", "people", params={"id": f"eq.{person_id}"}, json=_texts(store._now())
+    )
 
 
 async def leave_all(user_id: int) -> None:
@@ -89,17 +130,21 @@ async def leave_all(user_id: int) -> None:
     if kept_words.is_on():
         await words.forget_about(user_id)
     params = {"linked_user_id": f"eq.{user_id}"}
-    values = {"linked_user_id": None, "consent_at": None}
+    values = {"linked_user_id": None, "consent_at": None} | _texts(None)
     await store._send("PATCH", "people", params=params, json=values)
 
 
 # --- invites
 
 
-async def save_invite(person_id: int, code_hash: str) -> None:
+async def save_invite(person_id: int, code_hash: str, *, tells_of_texts: bool) -> None:
     """Replaces the one before, so only the newest works."""
     ends = (datetime.now(UTC) + INVITE_LASTS).isoformat()
     row = {"person_id": person_id, "code_hash": code_hash, "expires_at": ends}
+    if chat.is_on():
+        row["tells_of_texts"] = tells_of_texts
+    else:  # nothing of the one before may stay in its row
+        await forget_invite(person_id)
     await store._send(
         "POST",
         "account_invites",
@@ -127,11 +172,14 @@ async def find_invite(code_hash: str) -> store.Paired | None:
     return store.Paired(**store._paired(row)) if row else None
 
 
-async def take_invite(code_hash: str) -> datetime | None:
-    """Uses it up, and says when it was made. None if someone was first."""
+async def take_invite(code_hash: str) -> Taken | None:
+    """Uses it up. None if someone was first."""
     params = {"code_hash": f"eq.{code_hash}", "expires_at": f"gt.{store._now()}"}
     rows = await store._send("DELETE", "account_invites", params=params)
-    return datetime.fromisoformat(rows[0]["expires_at"]) - INVITE_LASTS if rows else None
+    if not rows:
+        return None
+    made_at = datetime.fromisoformat(rows[0]["expires_at"]) - INVITE_LASTS
+    return Taken(made_at, bool(rows[0].get("tells_of_texts")))
 
 
 async def forget_invite(person_id: int) -> None:

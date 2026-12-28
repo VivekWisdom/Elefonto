@@ -81,7 +81,7 @@ test("a refusal is explained, and the words stay", async () => {
   const shown = await writer();
   await type(shown, TEXT);
   await shown.submit();
-  assert.ok(shown.text().includes(en.whyNot.stopped));
+  assert.ok(shown.text().includes(en.texts.whyNot.stopped));
   assert.equal(shown.all("textarea")[0].props.value, TEXT);
 });
 

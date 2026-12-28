@@ -66,7 +66,8 @@ _A_DAY = {
     Kind.MESSAGE: (10, 100),
     Kind.HEARD: (30, 300),
     Kind.TEXT: (50, 1000),  # costs us nothing. What comes back is checked, and counts as heard
-    Kind.DIRECT_TEXT: (200, 1000),  # costs us nothing, but nobody may flood somebody's phone
+    # They cost us nothing. Nobody may flood somebody's phone, and a few may not use up everyone's.
+    Kind.DIRECT_TEXT: (200, 50_000),
     Kind.PLAN: (20, 300),
     Kind.CHANGE: (5, 20),
     Kind.LINE: (10, 50),  # ₹3.70 or more for each

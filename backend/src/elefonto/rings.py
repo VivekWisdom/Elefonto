@@ -32,6 +32,21 @@ READY = {
     Language.ODIA: "କଥା ହେବାକୁ ପ୍ରସ୍ତୁତ। ଏବେ ଆପଣମାନେ ପରସ୍ପରକୁ କଲ୍ କରିପାରିବେ।",
 }
 
+# With texts, as `texts.ready` there.
+READY_TO_WRITE = {
+    Language.HINDI: "बात के लिए तैयार। अब आप एक-दूसरे को कॉल कर सकते हैं और लिख सकते हैं।",
+    Language.ENGLISH: "Ready to talk. You can call and write to each other now.",
+    Language.BENGALI: "কথা বলার জন্য তৈরি। এখন আপনারা একে অপরকে কল করতে আর লিখতে পারেন।",
+    Language.TAMIL: "பேசத் தயார். இப்போ நீங்க ஒருத்தரை ஒருத்தர் அழைக்கலாம், எழுதலாம்.",
+    Language.TELUGU: "మాట్లాడటానికి సిద్ధం. ఇప్పుడు మీరు ఒకరికొకరు కాల్ చేసుకోవచ్చు, రాసుకోవచ్చు.",
+    Language.KANNADA: "ಮಾತಾಡಲು ಸಿದ್ಧ. ಈಗ ನೀವು ಒಬ್ಬರಿಗೊಬ್ಬರು ಕರೆ ಮಾಡಬಹುದು, ಬರೆಯಬಹುದು.",
+    Language.MALAYALAM: "സംസാരിക്കാൻ തയ്യാർ. ഇപ്പോൾ നിങ്ങൾക്ക് പരസ്പരം വിളിക്കാം, എഴുതാം.",
+    Language.MARATHI: "बोलायला तयार. आता तुम्ही एकमेकांना कॉल करू शकता आणि लिहू शकता.",
+    Language.GUJARATI: "વાત કરવા તૈયાર. હવે તમે એકબીજાને કૉલ કરી શકો છો અને લખી શકો છો.",
+    Language.PUNJABI: "ਗੱਲ ਕਰਨ ਲਈ ਤਿਆਰ। ਹੁਣ ਤੁਸੀਂ ਇੱਕ-ਦੂਜੇ ਨੂੰ ਕਾਲ ਕਰ ਸਕਦੇ ਹੋ ਅਤੇ ਲਿਖ ਸਕਦੇ ਹੋ।",
+    Language.ODIA: "କଥା ହେବାକୁ ପ୍ରସ୍ତୁତ। ଏବେ ଆପଣମାନେ ପରସ୍ପରକୁ କଲ୍ କରିପାରିବେ ଓ ଲେଖିପାରିବେ।",
+}
+
 # The same as `notify.onLine` and `notify.rang` there.
 ON_LINE = {
     Language.HINDI: "वे अभी फ़ोन पर AI से बात कर रहे हैं।",
@@ -97,9 +112,9 @@ async def _forget_gone(phones: list[store.Phone], answers: list[push.Sent]) -> N
             await own_phones.forget_phone(phone.id)
 
 
-async def say_ready(user: store.User, person: Person) -> bool:
-    """Someone accepted the user's invitation."""
-    text = READY[Language(user.language)]
+async def say_ready(user: store.User, person: Person, *, texts: bool = False) -> bool:
+    """Someone accepted the user's invitation. `texts`: the two can write to each other too."""
+    text = (READY_TO_WRITE if texts else READY)[Language(user.language)]
     return await _show(user, push.Notice(person.name, text, opens=f"/people/{person.id}"))
 
 

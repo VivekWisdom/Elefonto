@@ -113,6 +113,16 @@ export type Me = {
   notify_key: string | null;
 };
 
+/** Whether two connected accounts can write to each other here now. */
+export function canWrite(me: Me | null | undefined) {
+  return Boolean(me?.can_chat && !me.paused?.includes("chat"));
+}
+
+/** What the app says about two accounts. It speaks of writing only where they can. */
+export function accountWords(words: Words, texts: boolean): Words["account"] {
+  return texts ? { ...words.account, ...words.texts.account } : words.account;
+}
+
 type Opening = {
   style: Style;
   recorded: boolean;

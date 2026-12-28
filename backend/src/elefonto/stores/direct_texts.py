@@ -6,14 +6,15 @@ call does. Everything else asks only for the user's own rows.
 """
 
 import asyncio
+from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from .. import store
 from ..core import chat, kept_words
 from ..core.kept_words import Locked, Unreadable
-from .messages import LATELY, key_of
+from .messages import key_of
 
 _OWN = "id,mine,created_at,nonce,ciphertext"
 # The database gives a text its time before others can see it, so one can turn up a little late.
@@ -42,6 +43,14 @@ def opened(row: dict, user_id: int, key: bytes | None) -> dict:
     except Unreadable:
         raise store.StoreError("a text can't be opened") from None
     return {name: row[name] for name in ("id", "mine", "created_at")} | texts
+
+
+def shown(row: dict, user_id: int, key: bytes | None) -> dict:
+    """One that can't be opened stands there empty and marked. It hides none of the others."""
+    try:
+        return opened(row, user_id, key)
+    except store.StoreError:
+        return {name: row[name] for name in ("id", "mine", "created_at")} | chat.BROKEN
 
 
 async def add(sender: Side, other: Side, text_id: UUID, text: str) -> bool:
@@ -79,7 +88,7 @@ async def _rows(person_id: int, **more) -> list[dict]:
 async def sent(me: Side, text_id: UUID) -> dict | None:
     """The user's own copy of what they sent."""
     rows = await _rows(me.person_id, text_id=f"eq.{text_id}", mine="is.true")
-    return opened(rows[0], me.user_id, await key_of(me.user_id)) if rows else None
+    return shown(rows[0], me.user_id, await key_of(me.user_id)) if rows else None
 
 
 async def before(person_id: int, when: datetime | None) -> list[dict]:
@@ -88,12 +97,28 @@ async def before(person_id: int, when: datetime | None) -> list[dict]:
     return await _rows(person_id, order="created_at.desc", limit=chat.PAGE + 1, **more)
 
 
-async def since(me: Side, when: datetime | None) -> list[dict]:
-    """What is new for an open page, oldest first. Some of it the page may have already."""
+async def since(me: Side, when: datetime | None, have: Collection[UUID] = ()) -> list[dict]:
+    """What is new for an open page, oldest first. It names what it has already, or else the last
+    text and the key would be read again every time."""
     more = {"created_at": f"gt.{(when - LATE).isoformat()}"} if when else {}
+    if have:
+        more["id"] = f"not.in.({','.join(map(str, have))})"
     rows = await _rows(me.person_id, order="created_at.asc", limit=AT_ONCE, **more)
     key = await key_of(me.user_id) if rows else None
-    return [opened(row, me.user_id, key) for row in rows]
+    return [shown(row, me.user_id, key) for row in rows]
+
+
+async def saw(person_id: int, ids: Collection[UUID]) -> None:
+    """The user's own chat showed these. Only what the other one wrote, in the user's own rows: the
+    other one's copy says nothing of it."""
+    params = {
+        "id": f"in.({','.join(map(str, ids))})",
+        "person_id": f"eq.{person_id}",
+        "mine": "is.false",
+        "seen_at": "is.null",
+        "select": "id",
+    }
+    await store._send("PATCH", "direct_texts", params=params, json={"seen_at": store._now()})
 
 
 async def forget(person_id: int, row_id: UUID) -> None:
@@ -106,21 +131,16 @@ async def forget_all(person_id: int) -> None:
     await store._send("DELETE", "direct_texts", params={"person_id": f"eq.{person_id}"})
 
 
-async def wrote_lately(user_id: int) -> list[dict]:
-    """The people whose text is the last thing between the two of them, for Today."""
+async def unseen_from(user_id: int) -> list[dict]:
+    """For Today: whose texts the user hasn't seen, however old, the last one to write first."""
     params = {
-        "people.user_id": f"eq.{user_id}",
-        "created_at": f"gt.{(datetime.now(UTC) - LATELY).isoformat()}",
-        "select": "mine,created_at,people!inner(id,name,last_talked_at)",
-        "order": "created_at.desc",
+        "user_id": f"eq.{user_id}",
+        "select": "id,name,direct_texts!inner(created_at)",
+        "direct_texts.mine": "is.false",
+        "direct_texts.seen_at": "is.null",
+        "direct_texts.order": "created_at.desc",
+        "direct_texts.limit": 1,
     }
-    newest: dict[int, dict] = {}
-    for row in await store._send("GET", "direct_texts", params=params):
-        newest.setdefault(row["people"]["id"], row)
-
-    def waits(row: dict) -> bool:
-        talked = row["people"]["last_talked_at"]
-        since = datetime.fromisoformat(row["created_at"])
-        return not row["mine"] and not (talked and datetime.fromisoformat(talked) > since)
-
-    return [row["people"] for row in newest.values() if waits(row)]
+    found = await store._send("GET", "people", params=params)
+    last = lambda who: datetime.fromisoformat(who["direct_texts"][0]["created_at"])
+    return sorted(found, key=last, reverse=True)

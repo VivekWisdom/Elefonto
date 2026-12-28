@@ -6,17 +6,21 @@ import logging
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from elefonto import notify, push, rings, store
+from elefonto.api import app as module
 from elefonto.config import ROOT
 from elefonto.core import chat, kept_words, limits
 from elefonto.core.language import Language
 from elefonto.sarvam import prism, translate, voice
 from elefonto.stores import direct_texts as kept
+from elefonto.stores import my_hours
 
 from .test_chat import ago
-from .world import ANDROID, LOCK, NEVER, ZONE
+from .world import ALWAYS, ANDROID, LOCK, NEVER, ZONE, accept, connect, invite
 
 SECRET = "Saffron laddoos are under the bed"
 NO = "no_consent"
@@ -26,6 +30,22 @@ NO = "no_consent"
 def on(monkeypatch):
     monkeypatch.setenv("CHAT", "1")
     monkeypatch.setenv("WORDS_KEY", LOCK)
+
+
+@pytest.fixture
+def two(world):
+    """Two accounts whose phones may ring at any hour. Both read of texts before they connected."""
+    one = world.account("Meera", ring_hours=ALWAYS)
+    other = world.account("Tara", ring_hours=ALWAYS)
+    return one, other, *connect(world, one, other, texts=True)
+
+
+@pytest.fixture
+def before(world):
+    """The same two, connected before there were texts."""
+    one = world.account("Meera", ring_hours=ALWAYS)
+    other = world.account("Tara", ring_hours=ALWAYS)
+    return one, other, *connect(world, one, other)
 
 
 @pytest.fixture
@@ -64,6 +84,21 @@ def seen(client, person: dict) -> list[tuple]:
     return [(one["text"], one["mine"]) for one in entries(client, person)]
 
 
+def chat_of(client, person: dict) -> dict:
+    return client.get(page(person), params={"timezone": ZONE}).json()
+
+
+def waiting(client) -> list[str]:
+    """Who stands on Today."""
+    return [one["name"] for one in client.get("/api/messages/answers").json()]
+
+
+def look_at(client, person: dict):
+    """What the page does once the chat is on the screen."""
+    ids = [one["id"] for one in entries(client, person) if not one["mine"]]
+    return client.post(f"{page(person)}/texts/seen", json={"ids": ids})
+
+
 def why(answer) -> tuple:
     return answer.status_code, answer.json()["detail"]
 
@@ -84,14 +119,44 @@ def test_each_has_it_in_their_own_chat_exactly_as_it_was_typed(two):
 
 def test_an_answer_says_nothing_about_the_other_one(two, world):
     """No "read", no "delivered", no hours, and the same answer whatever they chose."""
-    one, other, mine, _ = two
+    one, other, mine, theirs = two
     world.phone(other)
     world.user(other)["ring_hours"] = NEVER
     quiet = write(one, mine).json()
-    entries(other, two[3])  # they read it
+    before = one.get(page(mine), params={"timezone": ZONE}).content, new(one, mine).content
+    assert look_at(other, theirs).status_code == 204
+    assert before == (
+        one.get(page(mine), params={"timezone": ZONE}).content,
+        new(one, mine).content,
+    )
     world.user(other)["ring_hours"] = None
-    assert set(quiet) == {"kind", "at", "id", "text", "mine"} == set(write(one, mine).json())
-    assert all(set(each) == set(quiet) for each in entries(one, mine) + new(one, mine).json())
+    known = {"kind", "at", "id", "text", "mine", "broken"}
+    assert set(quiet) == known == set(write(one, mine).json())
+    assert all(set(each) == known for each in entries(one, mine) + new(one, mine).json())
+
+
+def test_the_answer_is_out_before_their_hours_and_phones_are_looked_up(two, world, monkeypatch):
+    """Else how long it takes would tell the sender about them."""
+    one, _, mine, _ = two
+    happened = []
+
+    async def read(user_id):
+        happened.append("their hours")
+        return await real(user_id)
+
+    async def watched(scope, receive, send):
+        async def out(message):
+            await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                happened.append("the answer")
+
+        await module.app(scope, receive, out)
+
+    real = my_hours.read
+    monkeypatch.setattr(my_hours, "read", read)
+    watching = TestClient(watched, base_url=str(one.base_url), cookies=one.cookies)
+    assert write(watching, mine).status_code == 201
+    assert happened == ["the answer", "their hours"] and len(world.told) == 1
 
 
 def test_an_open_page_gets_what_is_new_and_a_late_one_too(two, world):
@@ -117,17 +182,102 @@ def test_a_text_sent_twice_arrives_once_and_tells_them_once(two, world):
     assert sum(row["kind"] == "direct_text" for row in world.db.rows("usage")) == 1
 
 
-def test_two_at_the_same_moment_are_one_too(two, world):
+def test_two_at_the_same_moment_are_one_too(two, world, monkeypatch):
+    """Both have looked and found nothing before either is saved, as after an impatient second
+    press."""
     one, other, mine, theirs = two
-    me = kept.Side(world.user(one)["id"], mine["id"])
-    them = kept.Side(world.user(other)["id"], theirs["id"])
-    text_id = uuid4()
+    text_id, real = uuid4(), store._send
+    write(one, mine, "The keys are there")
 
     async def both():
-        return [await kept.add(me, them, text_id, SECRET) for _ in range(2)]
+        together = asyncio.Barrier(2)
 
-    assert asyncio.run(both()) == [True, False]  # so they are told once
-    assert seen(other, theirs) == [(SECRET, False)]
+        async def send(method, table, **request):
+            if (method, table) == ("POST", "direct_texts"):
+                await asyncio.wait_for(together.wait(), 5)
+            return await real(method, table, **request)
+
+        monkeypatch.setattr(store, "_send", send)
+        cookies = {"space": one.cookies["space"]}
+        through = httpx.ASGITransport(module.app)
+        address = str(one.base_url)
+        async with httpx.AsyncClient(transport=through, base_url=address, cookies=cookies) as web:
+            sent = {"id": str(text_id), "text": SECRET}
+            return await asyncio.gather(*(web.post(f"{page(mine)}/texts", json=sent) for _ in "ab"))
+
+    first, second = asyncio.run(both())
+    monkeypatch.setattr(store, "_send", real)
+    assert (first.status_code, second.status_code) == (201, 201) and first.json() == second.json()
+    assert seen(other, theirs)[1:] == [(SECRET, False)] and seen(one, mine)[1:] == [(SECRET, True)]
+    assert len(world.told) == 2  # the first text, and this one once
+
+
+def test_one_that_arrived_is_known_after_the_switch_went_off(two, world):
+    """The page didn't hear the first answer, and sends it again."""
+    one, _, mine, _ = two
+    text_id = uuid4()
+    first = write(one, mine, text_id=text_id)
+    world.db._add("service_settings", {"key": "feature:chat", "is_on": False}, "", {})
+    from elefonto import switches
+
+    switches.forget()
+    again = write(one, mine, text_id=text_id)
+    assert again.status_code == 201 and again.json() == first.json()
+    assert write(one, mine).status_code == 404
+
+
+def test_looking_again_reads_no_key_and_no_text_while_nothing_is_new(two, world):
+    one, other, mine, theirs = two
+    write(one, mine, "First")
+    write(one, mine, "Second")
+    [first, second] = entries(other, theirs)
+    have = [first["id"], second["id"]]
+    world.db.asked.clear()
+    assert new(other, theirs, after=second["at"], have=have).json() == []
+    assert "word_keys" not in {table for table, _ in world.db.asked}
+    # Only what the page names is left out: one that turned up late comes, however close it was.
+    [late] = new(other, theirs, after=second["at"], have=[second["id"]]).json()
+    assert late["text"] == "First"
+    assert new(other, theirs, have=["nonsense"]).status_code == 422
+
+
+def test_one_that_cant_be_opened_hides_none_of_the_others(two, world):
+    one, other, mine, theirs = two
+    write(one, mine, "First")
+    write(one, mine, "Second")
+    broken = next(row for row in world.db.rows("direct_texts") if not row["mine"])
+    broken["ciphertext"] = "AAAA"
+    row = {"person_id": theirs["id"], "language": "hi", "nonce": "AAAA", "ciphertext": "AAAA"}
+    row |= {"answer_nonce": "AAAA", "answer_ciphertext": "AAAA", "answered_at": ago(days=1)}
+    world.db._add("messages", row | {"code_key": "k", "created_at": ago(days=2)}, "", {})
+    found = chat_of(other, theirs)
+    known = [(one["kind"], one["text"], one["broken"]) for one in found["entries"]]
+    assert known == [
+        ("message", "", True),
+        ("answer", "", True),
+        ("text", "", True),
+        ("text", "Second", False),
+    ]
+    assert found["has_texts"]
+    assert [one["broken"] for one in new(other, theirs).json()] == [True, False]
+    assert other.delete(f"{page(theirs)}/texts/{broken['id']}").status_code == 204
+    assert [one["text"] for one in new(other, theirs).json()] == ["Second"]
+
+
+def test_the_chat_says_what_deleting_all_would_take_also_from_before(two, world):
+    """The newest part is full of days on which they talked."""
+    one, _, mine, _ = two
+    asked = lambda: [chat_of(one, mine)[name] for name in ("has_texts", "had_help")]
+    for day in range(chat.PAGE + 5):
+        world.db._add("talks", {"person_id": mine["id"], "talked_at": ago(days=day)}, "", {})
+    assert asked() == [False, False]
+    row = {"person_id": mine["id"], "language": "hi", "wrote": "a", "says": "a"}
+    old = {"created_at": ago(days=90), "answered_at": ago(days=89), "answer": "b"}
+    world.db._add("messages", row | old | {"code_key": "k", "urgent": True}, "", {})
+    assert asked() == [True, True]
+    assert {one["kind"] for one in chat_of(one, mine)["entries"]} == {"talked"}
+    one.delete(page(mine))
+    assert asked() == [False, False]
 
 
 def test_the_other_one_may_use_the_same_id(two):
@@ -250,6 +400,21 @@ def test_without_the_setting_or_the_key_there_is_none(two, world, monkeypatch, o
     assert "direct_texts" not in {table for table, _ in world.db.asked}
 
 
+def test_a_few_accounts_cant_use_up_everyones_day(two, world, monkeypatch):
+    each, everyone = limits.a_day(limits.Kind.DIRECT_TEXT)
+    assert each == 200 and everyone >= 100 * each
+    # More than the database gives in one answer, so nothing may count the rows it gets.
+    one, other, mine, theirs = two
+    monkeypatch.setattr(store, "MOST_ROWS", 3)
+    monkeypatch.setitem(limits._A_DAY, limits.Kind.DIRECT_TEXT, (3, 5))
+    asked = world.db.asked
+    assert [write(one, mine).status_code for _ in range(4)] == [201, 201, 201, 429]
+    asked.clear()
+    assert [write(other, theirs).status_code for _ in range(3)] == [201, 201, 429]
+    usage = [params for table, params in asked if table == "usage" and "select" in params]
+    assert usage and all("user_id" in one or one["limit"] == 1 for one in usage)
+
+
 def test_the_daily_limit_holds_for_accounts(two, world, monkeypatch):
     one, other, mine, theirs = two
     monkeypatch.setitem(limits._A_DAY, limits.Kind.DIRECT_TEXT, (2, 100))
@@ -297,21 +462,185 @@ def test_someone_who_chose_no_hours_is_told_at_any(two, world):
     assert len(world.told) == 1
 
 
-def test_today_shows_it_until_they_write_back_or_talk_or_two_days_are_over(two, world):
+def test_today_has_what_wasnt_seen_however_old_and_nothing_that_was(two, world):
     one, other, mine, theirs = two
-    waits = lambda: len(other.get("/api/messages/answers").json())
-    write(one, mine)
-    assert waits() == 1 and one.get("/api/messages/answers").json() == []
-    theirs["last_talked_at"] = datetime.now(UTC).isoformat()
-    assert waits() == 0
-    write(one, mine)
-    assert waits() == 1
-    write(other, theirs, "Yes")
-    assert waits() == 0
+    world.user(other)["ring_hours"] = NEVER  # so nothing told them
     write(one, mine)
     for row in world.db.rows("direct_texts"):
-        row["created_at"] = ago(days=3)
-    assert waits() == 0
+        row["created_at"] = ago(days=40)
+    theirs["last_talked_at"] = datetime.now(UTC).isoformat()  # perhaps not about this
+    assert waiting(other) == [theirs["name"]] and waiting(one) == []
+    entries(other, theirs)  # the page was opened, but the chat is further down
+    assert waiting(other) == [theirs["name"]]
+    assert look_at(other, theirs).status_code == 204
+    assert waiting(other) == []
+    write(one, mine, "Another")
+    assert waiting(other) == [theirs["name"]]
+
+
+def test_the_last_one_to_write_stands_first_on_today_and_each_once(two, world):
+    one, other, mine, theirs = two
+    third = world.account("Rohan", ring_hours=ALWAYS)
+    to_other, from_third = connect(world, third, other, texts=True)
+    from_third["name"] = "Rohan"
+    write(third, to_other)
+    write(one, mine)
+    write(one, mine)
+    assert waiting(other) == [theirs["name"], "Rohan"]
+    write(third, to_other)
+    assert waiting(other) == ["Rohan", theirs["name"]]
+
+
+def test_that_it_was_seen_stands_only_in_the_row_of_who_saw_it(two, world):
+    one, other, mine, theirs = two
+    write(one, mine)
+    rows = {row["mine"]: row for row in world.db.rows("direct_texts")}
+    # The sender can't set it: not in their own copy, and not in the other one's.
+    ids = {"ids": [rows[True]["id"], rows[False]["id"]]}
+    assert one.post(f"{page(mine)}/texts/seen", json=ids).status_code == 204
+    assert one.post(f"{page(theirs)}/texts/seen", json=ids).status_code == 404
+    assert rows[True]["seen_at"] is rows[False]["seen_at"] is None
+    look_at(other, theirs)
+    assert rows[False]["seen_at"] and rows[True]["seen_at"] is None
+    first = rows[False]["seen_at"]
+    look_at(other, theirs)
+    assert rows[False]["seen_at"] == first
+
+
+# --- a yes of each one's own
+
+
+def state(client, person: dict) -> str:
+    asked = client.get(f"{page(person)}/texts/agreed").json()["writing"]
+    assert chat_of(client, person)["writing"] == asked
+    return asked
+
+
+def agree(client, person: dict):
+    return client.post(f"{page(person)}/texts/agreed")
+
+
+def test_an_old_connection_needs_a_yes_from_each_once(before, world):
+    one, other, mine, theirs = before
+    assert (state(one, mine), state(other, theirs)) == ("ask", "ask")
+    assert why(write(one, mine)) == why(write(other, theirs)) == (409, "texts_ask")
+    assert agree(one, mine).json() == {"writing": "wait"}
+    assert (state(one, mine), state(other, theirs)) == ("wait", "ask")
+    assert why(write(one, mine)) == (409, "texts_wait")
+    assert why(write(other, theirs)) == (409, "texts_ask")
+    assert world.db.rows("direct_texts") == world.told == []
+    assert agree(other, theirs).json() == {"writing": "on"} == agree(other, theirs).json()
+    assert state(one, mine) == "on"
+    assert write(one, mine).status_code == write(other, theirs).status_code == 201
+
+
+def test_each_yes_stands_in_ones_own_row(before):
+    one, _other, mine, theirs = before
+    agree(one, mine)
+    assert mine["texts_agreed_at"] and theirs["texts_agreed_at"] is None
+    assert agree(one, theirs).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("sender", "accepts", "states"),
+    [
+        (True, True, ("on", "on")),
+        (True, False, ("wait", "ask")),
+        (False, True, ("ask", "wait")),
+        (False, False, ("ask", "ask")),
+    ],
+)
+def test_a_new_connection_is_a_yes_only_of_who_read_of_texts(world, sender, accepts, states):
+    one, other = world.account("Meera"), world.account("Tara")
+    mine = world.person(one, "Didi", timezone=ZONE)
+    theirs = {
+        "id": accept(other, invite(one, mine, texts=sender), texts=accepts).json()["person_id"]
+    }
+    assert (state(one, mine), state(other, theirs)) == states
+    [ready] = world.told
+    assert ready[1].get("texts", False) is (sender and accepts)
+
+
+def test_ready_speaks_of_writing_only_if_they_can(world, shown):
+    one = world.account("Meera")
+    world.phone(one)
+    for texts, words in ((True, rings.READY_TO_WRITE), (False, rings.READY)):
+        connect(world, one, world.account("Tara"), texts=texts)
+        assert shown.pop()[1].body == words[Language.ENGLISH]
+    assert set(rings.READY_TO_WRITE) == set(Language)
+
+
+def test_the_page_of_an_invite_speaks_of_texts_only_while_they_can_be_written(world, monkeypatch):
+    one, other = world.account("Meera"), world.account("Tara")
+    code = invite(one, world.person(one, "Didi", timezone=ZONE), texts=True)
+    look = lambda who: who.post("/api/connect/look", json={"code": code}).json()["texts"]
+    assert look(other) is look(world.browser()) is True
+    monkeypatch.delenv("CHAT")
+    assert look(other) is look(world.browser()) is False
+
+
+def test_an_invite_made_again_without_the_chat_says_nothing_of_texts(world, monkeypatch):
+    one, other = world.account("Meera"), world.account("Tara")
+    mine = world.person(one, "Didi", timezone=ZONE)
+    invite(one, mine, texts=True)
+    monkeypatch.delenv("CHAT")
+    code = invite(one, mine)
+    monkeypatch.setenv("CHAT", "1")
+    accept(other, code, texts=True)
+    assert state(one, mine) == "ask"
+
+
+@pytest.mark.parametrize("chat_is_on", [True, False])
+def test_ending_the_connection_takes_both_yeses_back(two, monkeypatch, chat_is_on):
+    one, other, mine, theirs = two
+    if not chat_is_on:
+        monkeypatch.delenv("CHAT")
+    assert other.delete(f"/api/people/{theirs['id']}/connection").status_code == 204
+    if chat_is_on:
+        assert mine["texts_agreed_at"] is theirs["texts_agreed_at"] is None
+    assert accept(other, invite(one, mine)).status_code == 200  # neither read of texts
+    monkeypatch.setenv("CHAT", "1")
+    assert (state(one, mine), state(other, theirs)) == ("ask", "ask")
+    assert why(write(one, mine)) == (409, "texts_ask")
+
+
+def test_an_account_that_goes_leaves_no_yes(two, world):
+    one, other, _mine, theirs = two
+    asyncio.run(store.forget_user(world.user(one)["id"]))
+    assert theirs["texts_agreed_at"] is None and chat_of(other, theirs)["writing"] is None
+
+
+def test_without_the_chat_no_new_column_is_touched(world, monkeypatch):
+    """This code can be online before the migration."""
+    monkeypatch.delenv("CHAT")
+    one, other = world.account("Meera"), world.account("Tara")
+    for table, column in (("people", "texts_agreed_at"), ("account_invites", "tells_of_texts")):
+        given = world.db.rows(table)
+        assert all(column not in row or not row[column] for row in given)
+    sent, real = [], store._send
+
+    async def send(method, table, **request):
+        sent.append(repr(request))
+        return await real(method, table, **request)
+
+    monkeypatch.setattr(store, "_send", send)
+    mine, _ = connect(world, one, other, texts=True)
+    one.get("/api/people")
+    one.delete(f"/api/people/{mine['id']}/connection")
+    asyncio.run(store.forget_user(world.user(other)["id"]))
+    assert "texts" not in "".join(sent)
+
+
+def test_nobody_can_say_yes_where_nothing_can_be_written(before, world, monkeypatch):
+    one, other, mine, theirs = before
+    mother = world.person(one, "Mammi", consent_at=ago(days=9))
+    assert why(agree(one, mother)) == (409, NO)
+    monkeypatch.delenv("CHAT")
+    assert agree(one, mine).status_code == 404
+    monkeypatch.setenv("CHAT", "1")
+    other.delete(f"/api/people/{theirs['id']}/connection")
+    assert why(agree(one, mine)) == (409, "stopped")
+    assert mine["texts_agreed_at"] is None
 
 
 # --- deleting
@@ -442,3 +771,4 @@ def test_no_browser_can_reach_the_table():
     assert "revoke all on public.direct_texts from public, anon, authenticated" in made
     assert "create policy" not in made
     assert "unique (person_id, text_id, mine)" in made
+    assert "check (seen_at is null or not mine)" in made  # so no sender's copy can ever say it

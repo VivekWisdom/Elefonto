@@ -81,6 +81,12 @@ class Refusal(StrEnum):
     OUTSIDE_HOURS = "outside_hours"
 
 
+def connected(person: Person) -> bool:
+    """Both have an account, and neither has ended it."""
+    side = person.their_side
+    return bool(side and side.agreed and person.consent_at and not person.stopped_at)
+
+
 def in_calling_hours(person: Person, when: datetime) -> bool:
     """With an account, the hours they chose there, or any if they chose none. Without one, 9 AM to
     8 PM where they live."""

@@ -15,13 +15,20 @@ import { OwnHours } from "@/components/own-hours";
 import { LanguageChoice, useWords } from "@/components/screens";
 import { ApiError, api, explain, useLoad } from "@/lib/api";
 import { appLink, getsApp } from "@/lib/invitation";
-import { type Me, type Person, RELATIONS, relationName } from "@/lib/people";
+import { accountWords, type Me, type Person, RELATIONS, relationName } from "@/lib/people";
 import { inPhoneApp } from "@/lib/phone-app";
 import { ownZone } from "@/lib/times";
 import { hint, primary, secondary, title } from "@/lib/ui";
 
 const KEPT = "connect"; // the code, while they are at Google
-type Found = { name: string; state: "open" | "own" | "already"; knows: boolean; writes: boolean };
+type Found = {
+  name: string;
+  state: "open" | "own" | "already";
+  knows: boolean;
+  writes: boolean;
+  /** The two can write to each other too, so this page says so before their yes. */
+  texts: boolean;
+};
 type Loaded = { code: string; found: Found | null; me: Me | null; people: Person[] };
 
 /** The code is after the # in the link. It stays in this tab, and goes once it has been used. */
@@ -86,7 +93,7 @@ export function ConnectScreen() {
         <>
           <header className="flex flex-col gap-3">
             <h1 className={title}>{t.wants(found.name)}</h1>
-            <p className="text-xl">{t.means}</p>
+            <p className="text-xl">{accountWords(words, found.texts).means}</p>
             {found.writes && <p className="text-xl">{words.kept.invite(found.name)}</p>}
           </header>
           {me?.signed_in ? (
@@ -194,7 +201,7 @@ function Accept({
     try {
       await api("/api/connect/accept", {
         method: "POST",
-        json: { code, agreed: true, adult, timezone: ownZone(), ...them },
+        json: { code, agreed: true, adult, timezone: ownZone(), texts: found.texts, ...them },
       });
       sessionStorage.removeItem(KEPT);
       // They have begun nothing else, so nothing is left to set up. If this fails, setup opens.

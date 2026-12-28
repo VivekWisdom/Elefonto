@@ -101,6 +101,7 @@ DEFAULTS = {
         "phone_key": None,
         "words_refused_at": None,
         "words_deleted_at": None,
+        "texts_agreed_at": None,
         "created_at": now(),
     },
     "calls": lambda: {
@@ -161,7 +162,8 @@ DEFAULTS = {
         "urgent": False,
         "urgent_at": None,
     },
-    "direct_texts": lambda: {"created_at": now()},
+    "direct_texts": lambda: {"created_at": now(), "seen_at": None},
+    "account_invites": lambda: {"created_at": now(), "tells_of_texts": False},
     "word_keys": dict,
     "saved_words": dict,
     "feedback": lambda: {
@@ -282,10 +284,12 @@ class FakeDb(Costs):
             ]
         embeds = params.pop("select", "*")
         order, limit = params.pop("order", None), params.pop("limit", None)
+        offset = int(params.pop("offset", 0))
         found = [row for row in self.rows(table) if self._fits(table, row, embeds, params)]
         for part in reversed(order.split(",") if order else []):
             column, _, way = part.partition(".")
             found.sort(key=lambda row: row[column], reverse=way == "desc")
+        found = found[offset:]
         found = found[: int(limit)] if limit else found
         if method == "PATCH":
             for row in found:
@@ -424,6 +428,10 @@ class FakeDb(Costs):
             deeper = {k: v for k, v in wanted.items() if "." in k}
             wanted = {k: v for k, v in wanted.items() if "." not in k}
             found = [one for one in found if _is(one, wanted)]
+            column, _, way = params.get(f"{name}.order", "").partition(".")
+            if column:
+                found.sort(key=lambda one: one[column], reverse=way == "desc")
+            found = found[: int(params.get(f"{name}.limit", len(found)))]
             inside = [self._show(other, one, columns, deeper) for one in found]
             shown[name] = (inside[0] if inside else None) if single else inside
         return shown

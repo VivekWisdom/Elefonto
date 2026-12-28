@@ -632,6 +632,32 @@ const TO_CONNECT: Record<CallLanguage, (name: string) => string> = {
     `ନମସ୍କାର ${name}! ଆମେ ପରସ୍ପରକୁ ସିଧା କଲ୍ କରିପାରିବା ପାଇଁ ଏହି ଲିଙ୍କ ଖୋଲନ୍ତୁ, ସାଇନ୍ ଇନ୍ କରନ୍ତୁ ଓ ରାଜି ହୁଅନ୍ତୁ। ଏହି ଲିଙ୍କ 7 ଦିନ କାମ କରିବ।`,
 };
 
+/** The same where the two can also write to each other in the app. */
+const TO_WRITE: Record<CallLanguage, (name: string) => string> = {
+  hi: (name) =>
+    `नमस्ते ${name}! हम दोनों एक-दूसरे को सीधे कॉल कर सकें और लिख सकें, इसके लिए यह लिंक खोलिए, साइन इन कीजिए और मंज़ूरी दीजिए। यह लिंक 7 दिन चलेगा।`,
+  en: (name) =>
+    `Hello ${name}! I’d like us to be able to ring and write to each other. Please open this link, sign in and agree. It works for 7 days.`,
+  bn: (name) =>
+    `নমস্কার ${name}! আমরা যাতে একে অপরকে সরাসরি কল করতে আর লিখতে পারি, তার জন্য এই লিংকটা খুলুন, সাইন ইন করুন আর রাজি হলে জানান। লিংকটা ৭ দিন কাজ করবে।`,
+  ta: (name) =>
+    `வணக்கம் ${name}! நாம ஒருத்தரை ஒருத்தர் நேரடியா அழைக்க, எழுத, இந்த லிங்கை திறந்து, சைன் இன் பண்ணி, சம்மதம் சொல்லுங்க. இது 7 நாள் வேலை செய்யும்.`,
+  te: (name) =>
+    `నమస్కారం ${name}! మనం ఒకరికొకరు నేరుగా కాల్ చేసుకోవడానికి, రాసుకోవడానికి, ఈ లింక్ తెరిచి, సైన్ ఇన్ చేసి, సమ్మతి తెలపండి. ఇది 7 రోజులు పనిచేస్తుంది.`,
+  kn: (name) =>
+    `ನಮಸ್ಕಾರ ${name}! ನಾವು ಒಬ್ಬರಿಗೊಬ್ಬರು ನೇರವಾಗಿ ಕರೆ ಮಾಡಲು, ಬರೆಯಲು, ಈ ಲಿಂಕ್ ತೆರೆದು, ಸೈನ್ ಇನ್ ಮಾಡಿ, ಒಪ್ಪಿಗೆ ಕೊಡಿ. ಇದು 7 ದಿನ ಕೆಲಸ ಮಾಡುತ್ತದೆ.`,
+  ml: (name) =>
+    `നമസ്കാരം ${name}! നമുക്ക് പരസ്പരം നേരിട്ട് വിളിക്കാനും എഴുതാനും, ഈ ലിങ്ക് തുറന്ന്, സൈൻ ഇൻ ചെയ്ത്, സമ്മതം തരൂ. ഇത് 7 ദിവസം പ്രവർത്തിക്കും.`,
+  mr: (name) =>
+    `नमस्कार ${name}! आपल्याला एकमेकांना थेट कॉल करता यावा आणि लिहिता यावं, म्हणून ही लिंक उघडा, साइन इन करा आणि संमती द्या. ही लिंक 7 दिवस चालेल.`,
+  gu: (name) =>
+    `નમસ્તે ${name}! આપણે એકબીજાને સીધો કૉલ કરી શકીએ અને લખી શકીએ, એ માટે આ લિંક ખોલો, સાઇન ઇન કરો અને મંજૂરી આપો. આ લિંક 7 દિવસ ચાલશે.`,
+  pa: (name) =>
+    `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${name}! ਅਸੀਂ ਇੱਕ-ਦੂਜੇ ਨੂੰ ਸਿੱਧੀ ਕਾਲ ਕਰ ਸਕੀਏ ਅਤੇ ਲਿਖ ਸਕੀਏ, ਇਸ ਲਈ ਇਹ ਲਿੰਕ ਖੋਲ੍ਹੋ, ਸਾਈਨ ਇਨ ਕਰੋ ਅਤੇ ਮਨਜ਼ੂਰੀ ਦਿਓ। ਇਹ ਲਿੰਕ 7 ਦਿਨ ਚੱਲੇਗਾ।`,
+  od: (name) =>
+    `ନମସ୍କାର ${name}! ଆମେ ପରସ୍ପରକୁ ସିଧା କଲ୍ କରିପାରିବା ଓ ଲେଖିପାରିବା ପାଇଁ ଏହି ଲିଙ୍କ ଖୋଲନ୍ତୁ, ସାଇନ୍ ଇନ୍ କରନ୍ତୁ ଓ ରାଜି ହୁଅନ୍ତୁ। ଏହି ଲିଙ୍କ 7 ଦିନ କାମ କରିବ।`,
+};
+
 /** The same once there is an app to get. The link itself comes after it, on a line of its own. */
 const TO_CONNECT_IN_APP: Record<CallLanguage, (name: string, app: string) => string> = {
   hi: (name, app) =>
@@ -658,9 +684,42 @@ const TO_CONNECT_IN_APP: Record<CallLanguage, (name: string, app: string) => str
     `ନମସ୍କାର ${name}! ଆସନ୍ତୁ, ପରସ୍ପରକୁ କଲ୍ କରିବା। Android ଫୋନରେ ପ୍ରଥମେ ଆପ୍ ନିଅନ୍ତୁ: ${app}\nତା'ପରେ ଏହି ଲିଙ୍କ ଖୋଲନ୍ତୁ। ଏହା 7 ଦିନ କାମ କରିବ।`,
 };
 
-/** `app`: where to download it. Null until there is one, and then no app is spoken of. */
-export function messageToConnect(language: CallLanguage, name: string, app: string | null) {
-  return app ? TO_CONNECT_IN_APP[language](name, app) : TO_CONNECT[language](name);
+/** The same, with texts. */
+const TO_WRITE_IN_APP: Record<CallLanguage, (name: string, app: string) => string> = {
+  hi: (name, app) =>
+    `नमस्ते ${name}! चलिए, एक-दूसरे को कॉल करें और लिखें। Android फ़ोन पर पहले ऐप लीजिए: ${app}\nफिर यह लिंक खोलिए। यह 7 दिन चलेगा।`,
+  en: (name, app) =>
+    `Hello ${name}! Let’s call and write to each other. On Android, first get the app: ${app}\nThen open this link. It works for 7 days.`,
+  bn: (name, app) =>
+    `নমস্কার ${name}! চলুন, একে অপরকে কল করি আর লিখি। Android ফোনে আগে অ্যাপটা নিন: ${app}\nতারপর এই লিংকটা খুলুন। লিংকটা ৭ দিন কাজ করবে।`,
+  ta: (name, app) =>
+    `வணக்கம் ${name}! நாம ஒருத்தரை ஒருத்தர் அழைக்கலாம், எழுதலாம். Android போன்ல முதல்ல ஆப்பை எடுத்துக்கோங்க: ${app}\nஅப்புறம் இந்த லிங்கைத் திறங்க. இது 7 நாள் வேலை செய்யும்.`,
+  te: (name, app) =>
+    `నమస్కారం ${name}! మనం ఒకరికొకరు కాల్ చేసుకుందాం, రాసుకుందాం. Android ఫోన్‌లో ముందు యాప్ తీసుకోండి: ${app}\nతర్వాత ఈ లింక్ తెరవండి. ఇది 7 రోజులు పనిచేస్తుంది.`,
+  kn: (name, app) =>
+    `ನಮಸ್ಕಾರ ${name}! ನಾವು ಒಬ್ಬರಿಗೊಬ್ಬರು ಕರೆ ಮಾಡೋಣ, ಬರೆಯೋಣ. Android ಫೋನ್‌ನಲ್ಲಿ ಮೊದಲು ಆ್ಯಪ್ ಪಡೆಯಿರಿ: ${app}\nನಂತರ ಈ ಲಿಂಕ್ ತೆರೆಯಿರಿ. ಇದು 7 ದಿನ ಕೆಲಸ ಮಾಡುತ್ತದೆ.`,
+  ml: (name, app) =>
+    `നമസ്കാരം ${name}! നമുക്ക് പരസ്പരം വിളിക്കാം, എഴുതാം. Android ഫോണിൽ ആദ്യം ആപ്പ് എടുക്കൂ: ${app}\nഎന്നിട്ട് ഈ ലിങ്ക് തുറക്കൂ. ഇത് 7 ദിവസം പ്രവർത്തിക്കും.`,
+  mr: (name, app) =>
+    `नमस्कार ${name}! चला, एकमेकांना कॉल करूया आणि लिहूया. Android फोनवर आधी अ‍ॅप घ्या: ${app}\nमग ही लिंक उघडा. ती 7 दिवस चालेल.`,
+  gu: (name, app) =>
+    `નમસ્તે ${name}! ચાલો, એકબીજાને કૉલ કરીએ અને લખીએ. Android ફોન પર પહેલાં એપ લો: ${app}\nપછી આ લિંક ખોલો. એ 7 દિવસ ચાલશે.`,
+  pa: (name, app) =>
+    `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${name}! ਆਓ, ਇੱਕ-ਦੂਜੇ ਨੂੰ ਕਾਲ ਕਰੀਏ ਅਤੇ ਲਿਖੀਏ। Android ਫ਼ੋਨ ਉੱਤੇ ਪਹਿਲਾਂ ਐਪ ਲਓ: ${app}\nਫਿਰ ਇਹ ਲਿੰਕ ਖੋਲ੍ਹੋ। ਇਹ 7 ਦਿਨ ਚੱਲੇਗਾ।`,
+  od: (name, app) =>
+    `ନମସ୍କାର ${name}! ଆସନ୍ତୁ, ପରସ୍ପରକୁ କଲ୍ କରିବା ଓ ଲେଖିବା। Android ଫୋନରେ ପ୍ରଥମେ ଆପ୍ ନିଅନ୍ତୁ: ${app}\nତା'ପରେ ଏହି ଲିଙ୍କ ଖୋଲନ୍ତୁ। ଏହା 7 ଦିନ କାମ କରିବ।`,
+};
+
+/** `app`: where to download it. Null until there is one, and then no app is spoken of. `texts`: the
+ * two can write to each other there too. */
+export function messageToConnect(
+  language: CallLanguage,
+  name: string,
+  app: string | null,
+  texts = false,
+) {
+  if (app) return (texts ? TO_WRITE_IN_APP : TO_CONNECT_IN_APP)[language](name, app);
+  return (texts ? TO_WRITE : TO_CONNECT)[language](name);
 }
 
 type MessagePage = {

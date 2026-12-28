@@ -2,6 +2,7 @@
 itself."""
 
 import asyncio
+from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -28,35 +29,64 @@ async def _messages(
     return await store._send("GET", "messages", params=params)
 
 
+@dataclass(frozen=True)
+class Page:
+    entries: list[Entry]  # oldest first
+    more: bool  # there is something before them
+    # Of the whole chat, also what isn't in these entries. Only with the newest part.
+    has_texts: bool = False  # there is something to delete
+    had_help: bool = False  # an answer in it was a call for help
+
+
+def _shown(row: dict, user_id: int, key: bytes | None) -> dict:
+    """One that can't be opened stands there empty and marked. It hides none of the others."""
+    try:
+        return messages.opened(row, user_id, key)
+    except store.StoreError:
+        empty = (
+            {"wrote": "", "says": ""} if "wrote" in row else {"answer": "", "answer_shown": None}
+        )
+        return row | empty | chat.BROKEN
+
+
+async def _had_help(person_id: int) -> bool:
+    params = {"person_id": f"eq.{person_id}", "urgent": "is.true", "select": "id", "limit": 1}
+    return bool(await store._send("GET", "messages", params=params))
+
+
+async def _no() -> bool:
+    return False
+
+
 def _entries(kind: Kind, rows: list[dict], by: str) -> list[Entry]:
     return [Entry(kind, datetime.fromisoformat(row[by]), row) for row in rows]
 
 
 async def read(
     user_id: int, person: Person, zone: ZoneInfo, before: datetime | None = None
-) -> tuple[list[Entry], bool]:
-    """The newest part of it, or the part before a moment. Oldest first."""
-    sent, answers, texts, recaps, talked, key = await asyncio.gather(
+) -> Page:
+    """The newest part of it, or the part before a moment."""
+    sent, answers, texts, recaps, talked, had_help, key = await asyncio.gather(
         _messages(person.id, _SENT, "created_at", before),
         _messages(person.id, _ANSWER, "answered_at", before),
         direct_texts.before(person.id, before),
         store.past_recaps(person.id, before=before, at_most=chat.PAGE + 1),
         store.every_talk_of(person.id),
+        _no() if before else _had_help(person.id),
         messages.key_of(user_id),
     )
-    sent, answers = (
-        [messages.opened(row, user_id, key) for row in rows] for rows in (sent, answers)
-    )
-    texts = [direct_texts.opened(row, user_id, key) for row in texts]
+    sent, answers = ([_shown(row, user_id, key) for row in rows] for rows in (sent, answers))
+    texts = [direct_texts.shown(row, user_id, key) for row in texts]
     # The user plays the practice person, so the two of them never talked.
     days = [] if person.is_practice else chat.talks(talked, zone)
-    return chat.newest(
+    entries, more = chat.newest(
         _entries(Kind.MESSAGE, sent, "created_at")
         + _entries(Kind.ANSWER, answers, "answered_at")
         + _entries(Kind.TEXT, texts, "created_at")
         + _entries(Kind.RECAP, recaps, "created_at")
         + [one for one in days if before is None or one.at < before]
     )
+    return Page(entries, more, bool(sent or texts), had_help)
 
 
 async def forget(person_id: int) -> None:

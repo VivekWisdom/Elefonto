@@ -142,8 +142,8 @@ ALWAYS = {
 NEVER = dict.fromkeys(ALWAYS)
 
 
-def invite(client, person: dict) -> str:
-    answer = client.post(f"/api/people/{person['id']}/connect", json=YES)
+def invite(client, person: dict, **values) -> str:
+    answer = client.post(f"/api/people/{person['id']}/connect", json=YES | values)
     assert answer.status_code == 200, answer.text
     return answer.json()["code"]
 
@@ -153,10 +153,10 @@ def accept(client, code: str, **values):
     return client.post("/api/connect/accept", json=sent)
 
 
-def connect(world, one, other) -> tuple[dict, dict]:
-    """Returns the row each of them has about the other."""
+def connect(world, one, other, *, texts: bool = False) -> tuple[dict, dict]:
+    """Returns the row each of them has about the other. `texts`: both read of them."""
     mine = world.person(one, "Didi", timezone=ZONE)
-    answer = accept(other, invite(one, mine))
+    answer = accept(other, invite(one, mine, texts=texts), texts=texts)
     assert answer.status_code == 200, answer.text
     theirs = next(p for p in world.db.rows("people") if p["id"] == answer.json()["person_id"])
     world.told.clear()  # that they are ready to talk; see test_invites.py
