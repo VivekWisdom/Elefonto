@@ -6,7 +6,7 @@ import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang, langOf } from "@/lib/languages";
 import { watchScreen } from "@/lib/on-screen";
 import type { Person } from "@/lib/people";
-import { dayAndMonth, ownZone } from "@/lib/times";
+import { clockIn, dayAndMonth, ownZone } from "@/lib/times";
 import { heading, hint, secondary } from "@/lib/ui";
 import { Chevron } from "./chevron";
 import { LoadFailed } from "./load-failed";
@@ -224,18 +224,23 @@ function Chat({ person, version, onRemoved, children }: Props) {
           ))}
         <VoiceMessage person={person} inChat onSent={readAgain} />
         {entries.some((one) => ["message", "answer", "text"].includes(one.kind)) && (
-          <RemoveMessage
-            ask={t.removeAll}
-            warning={[
-              t.removeAllWarning,
-              entries.some((one) => one.kind === "text") && t.ownCopy,
-              entries.some((one) => "urgent" in one && one.urgent) && t.removeHelp,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            busy={busy}
-            onRemove={() => remove()}
-          />
+          // As far down as "Send" is high: that goes once a text is sent, and a second tap there
+          // must not land here.
+          <div className="mt-16 flex flex-col">
+            <RemoveMessage
+              small
+              ask={t.removeAll}
+              warning={[
+                t.removeAllWarning,
+                entries.some((one) => one.kind === "text") && t.ownCopy,
+                entries.some((one) => "urgent" in one && one.urgent) && t.removeHelp,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              busy={busy}
+              onRemove={() => remove()}
+            />
+          </div>
         )}
       </section>
     </>
@@ -320,7 +325,7 @@ function Direct({ text, name, busy, onRemove }: { text: Text; name: string } & R
         <span className="sr-only">{text.mine ? words.thread.you : name}: </span>
         {text.text}
       </p>
-      <More at={text.at}>
+      <More at={text.at} state={clockIn(ownZone(), new Date(text.at), words)}>
         <p className="pb-2 text-lg">{words.chat.ownCopy}</p>
         <RemoveMessage ask={words.family.sayRemove} busy={busy} onRemove={onRemove} />
       </More>

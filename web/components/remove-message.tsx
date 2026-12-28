@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { danger, secondary } from "@/lib/ui";
+import { danger, quiet, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
 
 type Props = {
@@ -10,11 +10,13 @@ type Props = {
   /** What has to be read first. Without it one press is enough. */
   warning?: string | false;
   busy: boolean;
+  /** No real button to begin with. */
+  small?: boolean;
   onRemove: () => void;
 };
 
 /** Deletes one message, one answer or the whole chat. */
-export function RemoveMessage({ ask, warning, busy, onRemove }: Props) {
+export function RemoveMessage({ ask, warning, busy, small, onRemove }: Props) {
   const words = useWords();
   const [asking, setAsking] = useState(false);
   if (!asking) {
@@ -22,7 +24,7 @@ export function RemoveMessage({ ask, warning, busy, onRemove }: Props) {
       <button
         type="button"
         disabled={busy}
-        className={secondary}
+        className={small ? quiet : secondary}
         onClick={() => (warning ? setAsking(true) : onRemove())}
       >
         {ask}

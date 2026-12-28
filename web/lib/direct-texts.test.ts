@@ -162,6 +162,8 @@ test("one text is deleted from the user's own chat only, and that is said beside
 
 test("the whole chat goes only after a second press, and the safe button comes first", async () => {
   const shown = await chat();
+  const small = shown.all("button").find((one) => one.text === en.chat.removeAll)!;
+  assert.match(String(small.props.className), /underline/); // it must not look like "Send"
   await shown.press(en.chat.removeAll);
   assert.ok(!asked.some((one) => one.method === "DELETE"));
   assert.ok(shown.text().includes(en.chat.removeAllWarning) && shown.text().includes(en.chat.ownCopy));
