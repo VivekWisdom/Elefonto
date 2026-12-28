@@ -108,7 +108,7 @@ export type Me = {
   /** One chat for each person, on their page. */
   can_chat: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */
-  paused?: ("own_voice" | "chat" | "words")[];
+  paused?: ("own_voice" | "chat" | "words" | "shared_line")[];
   /** For this browser's notifications. Null: there are none. */
   notify_key: string | null;
 };

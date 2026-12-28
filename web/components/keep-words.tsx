@@ -194,11 +194,37 @@ export function AboutMe() {
   );
 }
 
-/** Whether the message that asks someone for their yes has to say it. While we don't know, it does. */
+/**
+ * What setup and the guide say about the words of chats. False: none are kept, so the plain sentence
+ * is true. While it is paused, that is so only for someone who never chose it and has none.
+ */
+export function useMayHaveWords(me: Me | null): boolean {
+  const paused = Boolean(me?.can_keep_words && isPaused(me));
+  const [has, setHas] = useState(true);
+  useEffect(() => {
+    if (!paused) return;
+    let active = true;
+    api<Choice>(PATH).then(
+      ({ keep, any_saved }) => active && setHas(keep !== null || any_saved),
+      () => null,
+    );
+    return () => {
+      active = false;
+    };
+  }, [paused]);
+  return Boolean(me?.can_keep_words) && (!paused || has);
+}
+
+const isPaused = (me: Me) => Boolean(me.paused?.includes("words"));
+
+/**
+ * Whether the message that asks someone for their yes has to say it. While we don't know, it does. Not
+ * while it is paused: nothing is written down then, and the AI says so itself once it is again.
+ */
 export function useKeepsWords(): boolean {
   const { data: me } = useLoad<Me>("/api/me");
   const [keeps, setKeeps] = useState(true);
-  const can = Boolean(me?.can_keep_words);
+  const can = Boolean(me?.can_keep_words && !isPaused(me));
   useEffect(() => {
     if (!can) return;
     let active = true;
