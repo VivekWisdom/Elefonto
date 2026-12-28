@@ -7,13 +7,14 @@ in one way (`_leave`), and then the people are still connected to each other.
 """
 
 import asyncio
+import contextlib
 import io
 import json
 import logging
 import time
 import wave
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Iterator
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from uuid import UUID, uuid4
@@ -49,12 +50,14 @@ from .unread import Turn, Unread
 
 logger = logging.getLogger("elefonto.family")
 
+AGENT = rtc.ParticipantKind.PARTICIPANT_KIND_AGENT
 SAMPLE_RATE = 24000
 LISTEN_RATE = 16000
 TICK = 0.05
 
 EMPTY_SECONDS = 20  # everyone has gone. They may only have lost the connection
 ONE_LANGUAGE_SECONDS = 120  # then its place is free for other calls. It can come back
+LEAVES_WITHIN = 12  # for an AI that was here before
 BEGINS_WITHIN = 60  # or it never will
 AT_MOST_SECONDS = (family.MINUTES + 4) * 60 + 30  # whatever happens, within the API's `AI_MINUTES`
 AFTER_THE_CALL = (60, 120)  # seconds for what Prism hasn't read
@@ -69,6 +72,8 @@ HURRIES_FROM = 2.5  # seconds of speech that wait already
 HURRIED = 1.2  # times the usual pace
 LETTERS_A_SECOND = 14
 CAPTIONS_SECONDS = 20  # that the page says so, after the last sentence that was only written
+
+ECHO_AFTER = 0.6  # seconds until the last of it has come from their loudspeaker and back
 
 # Trouble
 MAX_FAILURES = 3  # sentences in a row in which no model answered
@@ -87,6 +92,20 @@ WAITS = (1, 2, 4, 8)  # seconds between tries to listen
 # on talking at once, the two go together, unless there is enough already to make sense alone.
 JOINS_BELOW = 80  # letters
 JOINS_FOR = 4  # seconds
+
+
+@dataclass(eq=False)
+class Played:
+    """Something that came from someone's loudspeaker."""
+
+    text: str
+    began: float
+    ended: float | None = None  # it goes on
+
+    def is_in(self, since: float, now: float) -> bool:
+        """Whether what began at `since` can be its echo. Whoever answers "Okay" to "Okay" waits for
+        its end."""
+        return self.began <= since <= (self.ended or now) + ECHO_AFTER
 
 
 @dataclass(eq=False)
@@ -109,7 +128,7 @@ class Member:
     greeted: bool = False  # they were told that an AI hears them. Only then are they translated
     deaf: bool = False  # we can't hear them at the moment
     levels: Levels = field(default_factory=Levels)
-    played: deque[tuple[str, float]] = field(default_factory=lambda: deque(maxlen=16))
+    played: deque[Played] = field(default_factory=lambda: deque(maxlen=8))
     said: list[str] = field(default_factory=list)  # not translated yet
     begun: list[float] = field(
         default_factory=list
@@ -230,6 +249,10 @@ class FamilyCall:
             async with asyncio.timeout(AT_MOST_SECONDS):
                 # Nobody is heard before `_arrange` says so.
                 await self.ctx.connect(auto_subscribe=AutoSubscribe.SUBSCRIBE_NONE)
+                if await self._is_second():
+                    logger.warning("another AI was first")
+                    self.status = self.published = FamilyStatus()  # that one says how it is
+                    return
                 for who in list(room.remote_participants.values()):
                     self._came(who)
                 self._run(self._watch())
@@ -245,6 +268,16 @@ class FamilyCall:
                 self.status = FamilyStatus(note=FamilyNote.FAILED, help=self.status.help)
                 await self._publish()
             self.ctx.shutdown(reason="the family call is over for the AI")
+
+    async def _is_second(self) -> bool:
+        """The one before may be on its way out."""
+        there = self.ctx.room.remote_participants
+        until = time.monotonic() + LEAVES_WITHIN
+        while any(who.kind == AGENT for who in there.values()):
+            if time.monotonic() > until:
+                return True
+            await asyncio.sleep(TICK)
+        return False
 
     async def _watch(self) -> None:
         while not self.leaving:
@@ -392,7 +425,7 @@ class FamilyCall:
         return Language(value) if value in set(Language) else None
 
     def _came(self, who: rtc.RemoteParticipant) -> None:
-        if who.kind == rtc.ParticipantKind.PARTICIPANT_KIND_AGENT or self.leaving:
+        if who.kind == AGENT or self.leaving:
             return
         if who.identity in self.removed:
             # LiveKit still takes the token of someone whom the host took out.
@@ -590,21 +623,26 @@ class FamilyCall:
         go_on: Callable[[], bool],
     ) -> bool:
         """Whether they got all of it."""
-        self._is_heard(listeners, clip.text)
-        async for frame in audio_frames_from_file(str(clip.path), sample_rate=SAMPLE_RATE):
-            if not go_on():
-                to.source.clear_queue()
-                return False
-            await to.source.capture_frame(frame)
-        await to.source.wait_for_playout()
-        self._is_heard(listeners, clip.text)
+        with self._is_heard(listeners, clip.text):
+            async for frame in audio_frames_from_file(str(clip.path), sample_rate=SAMPLE_RATE):
+                if not go_on():
+                    to.source.clear_queue()
+                    return False
+                await to.source.capture_frame(frame)
+            await to.source.wait_for_playout()
         return True
 
     @staticmethod
-    def _is_heard(listeners: list[Member], text: str) -> None:
-        """So that we know it again if a microphone picks it up. When it begins and when it ends."""
+    @contextlib.contextmanager
+    def _is_heard(listeners: list[Member], text: str) -> Iterator[None]:
+        """So that we know it again if a microphone picks it up."""
+        played = Played(text, time.monotonic())
         for one in listeners:
-            one.played.append((text, time.monotonic()))
+            one.played.append(played)
+        try:
+            yield
+        finally:
+            played.ended = time.monotonic()
 
     def _who_speaks(self, language: Language) -> list[Member]:
         return [one for one in self.here if one.language is language]
@@ -723,7 +761,9 @@ class FamilyCall:
     def _heard(self, member: Member, said: str, start: float, end: float) -> None:
         if not said:
             return
-        if interpreter.is_echo(said, member.played, time.monotonic()):
+        now = time.monotonic()
+        echoes = [(one.text, now) for one in member.played if one.is_in(start, now)]
+        if interpreter.is_echo(said, echoes, now):
             logger.info("heard ourselves, ignored")
             return
         self._run(self._check(member, said), self.saves)  # safety first, whatever we are doing
@@ -1041,18 +1081,17 @@ class FamilyCall:
                 "lang": lane.language,
                 "id": one.id,
             }
-            self._is_heard(listeners, one.text)
             await self._send(speaking | {"on": True}, listeners)
             try:
-                for frame in frames:
-                    if lane.lines or self.leaving or self.paused_since:
-                        to.source.clear_queue()
-                        return False
-                    await to.source.capture_frame(frame)
-                await to.source.wait_for_playout()
+                with self._is_heard(listeners, one.text):
+                    for frame in frames:
+                        if lane.lines or self.leaving or self.paused_since:
+                            to.source.clear_queue()
+                            return False
+                        await to.source.capture_frame(frame)
+                    await to.source.wait_for_playout()
             finally:
                 await self._send(speaking | {"on": False}, listeners)
-            self._is_heard(listeners, one.text)
             return True
 
 

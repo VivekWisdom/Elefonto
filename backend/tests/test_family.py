@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
+from livekit import api as livekit
 
 from elefonto import store
 from elefonto.api import family as routes
@@ -408,6 +409,27 @@ def test_an_ordinary_call_still_finds_its_place_beside_a_family(world, monkeypat
         asyncio.run(places.open_room(uuid4()))
 
 
+def test_an_ai_that_broke_down_is_sent_for_again(home):
+    call = starts(home)
+    first = joins(home, call, "Asha", "hi")
+    joins(home, call)
+
+    def asks():
+        return home.anyone.post("/api/family/ai", json={"seat": first["seat"]}).json()["ai"]
+
+    assert asks() and len(home.livekit.sent_for) == 1  # it may be on its way
+    row = home.db.rows("family_calls")[0]
+    row["ai_since"] = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+    agent = livekit.ParticipantInfo(identity="agent-1", kind=livekit.ParticipantInfo.Kind.AGENT)
+    home.livekit.family[family_room(call["id"])].append(agent)
+    assert asks() and len(home.livekit.sent_for) == 1
+    assert looks(home, code=call["code"])["people"] == 2  # it is none of them
+    home.livekit.family[family_room(call["id"])].remove(agent)
+    for n in range(limits.ACTIVE_CALLS - 1):  # its own old place doesn't stand in its way
+        home.livekit.put(f"call-{n}", "companion")
+    assert asks() and len(home.livekit.sent_for) == 2
+
+
 @pytest.mark.parametrize("note", [FamilyNote.STOPPED, FamilyNote.REST])
 def test_sent_away_it_stays_away_until_everyone_has_gone(home, note):
     call = starts(home)
@@ -459,8 +481,6 @@ def test_if_the_ai_cant_be_sent_for_they_still_get_in(home, monkeypatch):
         raise TimeoutError
 
     monkeypatch.setattr(home.livekit, "create_dispatch", down)
-    from livekit import api as livekit
-
     livekit.LiveKitAPI.agent_dispatch.create_dispatch = down
     assert joins(home, call)["ai"] is False
     assert not status(home, call).has_ai
