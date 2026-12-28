@@ -925,11 +925,11 @@ async def as_past_recaps(
 
 
 @app.get("/api/people/{person_id}")
-async def read_person(person: MyPerson, user: MyUser) -> PersonDetail:
+async def read_person(person: MyPerson, user: MyUser, beside_chat: bool = False) -> PersonDetail:
     rows = await store.past_recaps(person.id)
     moods = [recap.Mood(row["mood"]) for row in rows if row["mood"]]
-    # With a chat the recaps are read there, which has them translated.
-    recaps = await as_past_recaps(user, person, rows, ask=not chats.is_on())
+    # Beside a chat the recaps are read there, which has them translated.
+    recaps = await as_past_recaps(user, person, rows, ask=not (beside_chat and chats.is_on()))
     calls = await store.latest_calls(person.id)
     better = today.better_time(person, calls, datetime.now(UTC))
     if better and better.said:

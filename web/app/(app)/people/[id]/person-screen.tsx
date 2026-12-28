@@ -54,7 +54,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
   const words = useWords();
   const t = words.person;
   const path = `/api/people/${encodeURIComponent(id)}`;
-  const { data: person, failed, reload } = useLoad<Detail>(path);
+  const { data: person, failed, reload } = useLoad<Detail>(`${path}?beside_chat=true`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);

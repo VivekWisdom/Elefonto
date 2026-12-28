@@ -230,10 +230,12 @@ def test_one_page_asks_for_the_translations_once(home, monkeypatch):
 
     monkeypatch.setattr(translate, "into", into)
     page = f"/api/people/{home.mother['id']}"
-    assert home.me.get(page).is_success and asked == []
+    beside = f"{page}?beside_chat=true"
+    assert home.me.get(beside).is_success and asked == []
     assert read(home).is_success and len(asked) == 1
+    assert home.me.get(page).is_success and len(asked) == 2  # "last time" on Today has no chat
     monkeypatch.delenv("CHAT")
-    assert home.me.get(page).is_success and len(asked) == 2  # there it is the only place
+    assert home.me.get(beside).is_success and len(asked) == 3  # there it is the only place
 
 
 def test_the_page_stores_nothing(home):
