@@ -50,7 +50,7 @@ body {
 /* How wide the menu is, and two columns together: beside the menu, with some room around them. */
 [data-wide] {
   --menu: clamp(17rem, 22vw, 20rem);
-  --wide: min(72rem, 100vw - var(--menu) - 4.5rem);
+  --wide: min(80rem, 100vw - var(--menu) - 4.5rem);
 }
 
 /* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */

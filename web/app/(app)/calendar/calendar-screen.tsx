@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Chevron } from "@/components/chevron";
-import { Column, Columns, folds, sheet } from "@/components/columns";
+import { above, Column, Columns, folds, sheet } from "@/components/columns";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { LetterFromHome } from "@/components/letter-from-home";
@@ -17,7 +17,7 @@ import { DID } from "@/lib/at-once";
 import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
 import type { Person } from "@/lib/people";
 import { dateIn, ownZone } from "@/lib/times";
-import { heading, hint, primary, quiet, secondary } from "@/lib/ui";
+import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PlannedCard, Suggested, TalkedCard, TheirCard } from "./cards";
 import { Days } from "./days";
 import { beside, Close, OverMonth, type Place } from "./over-month";
@@ -176,7 +176,8 @@ export function CalendarScreen({ openOn, added }: Props) {
   }
 
   return (
-    <Columns>
+    <Columns className="wide:gap-y-6">
+      <h1 className={`${title} ${above}`}>{words.nav.calendar}</h1>
       <Column>
         {added.yours + added.others > 0 && (
           <p role="status" className="text-xl">

@@ -72,7 +72,7 @@ export function Days({ day, today, marks, onDay, onPress }: Props) {
   });
 
   const month = (
-    <h1 className={heading}>
+    <h2 className={heading}>
       <button
         type="button"
         aria-expanded={whole}
@@ -89,7 +89,7 @@ export function Days({ day, today, marks, onDay, onPress }: Props) {
           <polyline points="5 9 12 16 19 9" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-    </h1>
+    </h2>
   );
 
   if (!whole) {

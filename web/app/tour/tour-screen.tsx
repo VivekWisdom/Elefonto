@@ -7,6 +7,7 @@ import { CalendarScreen } from "@/app/(app)/calendar/calendar-screen";
 import { PersonScreen } from "@/app/(app)/people/[id]/person-screen";
 import { SettingsScreen } from "@/app/(app)/settings/settings-screen";
 import { TodayScreen } from "@/app/(app)/today-screen";
+import { page as inPage } from "@/components/columns";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { Nav } from "@/components/nav";
 import { BelongsTo, useAsked, useMe, useWords } from "@/components/screens";
@@ -219,7 +220,7 @@ function Tour() {
         <BelongsTo me={madeUpMe(words)}>
           {/* On long pages there is room below, so that what is meant can go to the top. */}
           <main
-            className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 pt-6 wide:max-w-xl wide:pt-8 ${ABOUT[screen] ? "pb-[70dvh]" : "pb-10"}`}
+            className={`${inPage} flex flex-1 flex-col gap-8 ${ABOUT[screen] ? "pb-[70dvh]" : "pb-10"}`}
           >
             <Shown key={screen} screen={screen} />
           </main>

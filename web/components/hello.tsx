@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { goOnHere } from "@/lib/focus";
 import { greeted, greeting } from "@/lib/greeting";
 import type { Me } from "@/lib/people";
-import { heading, hint } from "@/lib/ui";
+import { hint, title } from "@/lib/ui";
 import { LogoMark } from "./logo/logo-mark";
 import { Petals } from "./petals";
 import { useMe, useWords } from "./screens";
@@ -18,7 +18,7 @@ export function Hello({ onTell, again }: { onTell?: () => void; again?: boolean 
   const me = useMe();
   // It keeps its place, so nothing jumps under a finger when the name is known.
   return (
-    <div className={`hello ${me?.tell_stays ? "min-h-10" : "min-h-16"}`}>
+    <div className={`hello ${me?.tell_stays ? "min-h-12 wide:min-h-15" : "min-h-16"}`}>
       {me && <Greet me={me} again={again} onTell={me.can_tell ? onTell : undefined} />}
     </div>
   );
@@ -33,7 +33,7 @@ function Greet({ me, onTell, again }: Greeting) {
   useEffect(greeted, []);
   const waves = now !== "still";
   const hello = me.name_is_made_up ? t.helloThere : t.hello(me.name);
-  const big = `${heading} min-w-0 origin-left break-words ${waves ? "hello-words" : ""}`;
+  const big = `${title} wide:text-5xl min-w-0 origin-left break-words ${waves ? "hello-words" : ""}`;
 
   return (
     <div className="relative flex items-center gap-4">

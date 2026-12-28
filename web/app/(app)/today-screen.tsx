@@ -146,7 +146,7 @@ export function TodayScreen() {
   );
   if (!suggestion) {
     return (
-      <div className="flex flex-1 flex-col justify-center gap-4 wide:block">
+      <div className="flex flex-col gap-4 wide:block">
         <OnTheLineSaid {...onTheLine} />
         <OtherCalls>
           {({ urgent, rang, others }) => (

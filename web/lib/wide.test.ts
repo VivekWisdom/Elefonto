@@ -30,7 +30,10 @@ test("each of these pages uses the width: none stands there as narrow as on a ph
     "voice/voice-screen",
     "admin/admin-screen",
   ]) {
-    assert.match(readFileSync(path.join(web, `app/(app)/${page}.tsx`), "utf8"), /<Columns/, page);
+    const code = readFileSync(path.join(web, `app/(app)/${page}.tsx`), "utf8");
+    assert.match(code, /<Columns/, page);
+    // Each starts with its title. On Today that is the greeting.
+    assert.match(code, page === "today-screen" ? /<Hello/ : /<h1 className=\{`?(\$\{)?title/, page);
   }
   const form = readFileSync(path.join(web, "app/(app)/calendar/reminder-form.tsx"), "utf8");
   assert.match(form, /wideForm/);
