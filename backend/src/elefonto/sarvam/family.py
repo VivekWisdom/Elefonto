@@ -4,7 +4,7 @@ call between two (`translate.live`): a wrong time or amount is worse than no tra
 import asyncio
 import json
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Coroutine, Sequence
 from typing import NamedTuple
 
 import httpx
@@ -20,10 +20,17 @@ from .recap import MODEL, fields_of
 
 logger = logging.getLogger("elefonto.family")
 
-ALL_SECONDS = 4  # for one request with up to ten languages, usually answered in 1.2
+ALL_SECONDS = (
+    5  # for one request with up to ten languages, usually answered in 1.2, with both tries
+)
+AGAIN_AFTER = (
+    2.0  # seconds without an answer. Then it is asked once more, and the first answer counts
+)
 SECOND_SECONDS = 1.5  # for the other model, which does one language at a time
 SECOND_AT_MOST = 4  # languages. If more failed, it is better to ask for the sentence again
-CHECK_SECONDS = 0.8  # everyone waits, and for ten languages it takes a little longer than for one
+CHECK_SECONDS = (
+    1.5  # the voice is made meanwhile, which takes about as long. 0.8 was too short for ten
+)
 FAILURES = (ApiError, httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError, IndexError)
 
 
@@ -62,31 +69,53 @@ async def _all_at_once(
     sarvam: AsyncSarvamAI, source: Language, targets: Sequence[Language], said: str
 ) -> dict[Language, str]:
     names = [target.name.lower() for target in targets]
-    response = await asyncio.wait_for(
-        sarvam.chat.completions(
-            model=MODEL,
-            reasoning_effort=None,
-            temperature=0.1,
-            max_tokens=400 * len(targets),
-            messages=[
-                {"role": "system", "content": family.prompt(source, targets)},
-                {"role": "user", "content": said},
-            ],
-            response_format={
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "said",
-                    "strict": True,
-                    "schema": fields_of(**{name: {"type": "string"} for name in names}),
-                },
+    response = await sarvam.chat.completions(
+        model=MODEL,
+        reasoning_effort=None,
+        temperature=0.1,
+        max_tokens=400 * len(targets),
+        messages=[
+            {"role": "system", "content": family.prompt(source, targets)},
+            {"role": "user", "content": said},
+        ],
+        response_format={
+            "type": "json_schema",
+            "json_schema": {
+                "name": "said",
+                "strict": True,
+                "schema": fields_of(**{name: {"type": "string"} for name in names}),
             },
-        ),
-        ALL_SECONDS,
+        },
     )
     answer = json.loads(response.choices[0].message.content or "")
     return {
         target: " ".join(answer[name].split()) for target, name in zip(targets, names, strict=True)
     }
+
+
+async def _first_answer(
+    ask: Callable[[], Coroutine[None, None, dict[Language, str]]], again: Callable[[], bool]
+) -> dict[Language, str]:
+    """One slow answer would lose the sentence for everyone, so another is asked for beside it, if there
+    is a request to spare. The same after a refusal or an answer that made no sense."""
+    async with asyncio.timeout(ALL_SECONDS):
+        tries = {asyncio.create_task(ask())}
+        try:
+            done, _ = await asyncio.wait(tries, timeout=AGAIN_AFTER)
+            if not any(one.exception() is None for one in done) and again():
+                tries.add(asyncio.create_task(ask()))
+            waiting = set(tries)
+            while True:
+                done, waiting = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
+                for one in done:
+                    if one.exception() is None:
+                        return one.result()
+                if not waiting:
+                    return done.pop().result()  # raises its error
+        finally:
+            for one in tries:
+                one.cancel()
+            await asyncio.gather(*tries, return_exceptions=True)
 
 
 async def _one(
@@ -144,14 +173,16 @@ async def for_all(
     said: str,
     may_ask: Callable[[], bool] = lambda: True,
     begin: Callable[[dict[Language, str]], None] = lambda _texts: None,
+    again: Callable[[], bool] = lambda: True,
 ) -> Told:
     """`may_ask`: whether Prism has time for this, or only for what is urgent. `begin` gets what has
-    only its meaning left to check, so that its voice can be made meanwhile. Never raises."""
+    only its meaning left to check, so that its voice can be made meanwhile. `again`: whether 105B may be
+    asked a second time. Never raises."""
     said = numbers.in_digits(said, source)
     answered = False
     found: dict[Language, str] = {}
     try:
-        written = await _all_at_once(sarvam, source, targets, said)
+        written = await _first_answer(lambda: _all_at_once(sarvam, source, targets, said), again)
         answered = True
         found = await _checked(sarvam, source, said, written, may_ask, begin)
     except FAILURES as error:
