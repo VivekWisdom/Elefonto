@@ -174,6 +174,17 @@ def test_a_finished_call_needs_the_signature_of_a_line(both, secret):
     assert not both.taken
 
 
+def test_the_address_may_look_different_for_the_second_webhook(both):
+    """`?line=2`, in case Sarvam doesn't save one address twice. It decides nothing."""
+    post = both.sarvam.post
+    both.sarvam.post = lambda path, **values: post(f"{path}?line=2", **values)
+    ring(both, SHARED)
+    hang_up(both, SHARED)
+    hang_up(both, FIRST)
+    found = [incoming.via_of(UUID(each["id"])) for each in saved(both)]
+    assert found == [Via.SECOND, Via.FIRST]
+
+
 def test_every_line_is_compared_whichever_it_was(both):
     every, compared = phone_line.every_line(), []
 
@@ -637,3 +648,9 @@ def test_only_someone_with_a_line_is_warned_before_deleting(both):
     assert both.owner.get("/api/me").json()["has_line"] is True
     assert both.other.get("/api/me").json()["has_line"] is False
     assert both.owner.delete("/api/me").status_code == 204
+
+
+@pytest.mark.parametrize("name", [*SECOND, "SHARED_LINE_ALERTS"])
+def test_every_setting_of_the_second_line_is_explained(name):
+    assert f"\n{name}=\n" in (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert f"`{name}" in (ROOT / "voice-agents/shared-line.md").read_text(encoding="utf-8")

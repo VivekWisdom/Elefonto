@@ -21,7 +21,8 @@ A **second** agent, because the first is told that the user called. Copy the fir
 | Greeting | Ours replaces it for each call (`opening()` in `core/ring_out.py`). Put the English one there too, with "the person who asked for this call" as the name |
 | Variables | `user_name`, and `ring`, which must not be sent to the model |
 | On-start tool | None |
-| `alert_someone` | The same, with one more field in its body: `"ring": <ring>` |
+| Webhook for finished calls | None. The outcome comes another way, see below. If one is left on by mistake, our server knows by `ring` that the AI placed the call, and doesn't take it for a call to your number |
+| `alert_someone` | The same, with one more field in its body: `"ring": <ring>`. The secret of either number works, because the ticket in `ring` alone says whose call it is |
 | Voicemail check | On: hang up and leave nothing. A connected voicemail is billed |
 
 In its instructions, replace "Environment & Situation", "Objective" and the steps:
@@ -41,7 +42,9 @@ Keep every guardrail. For a stop request, say: "Okay, this app won't call you ag
 
 ## Settings of our server
 
-`RING_OUT=1`, `RING_OUT_KEY` (from Voice Agents, Settings, API Key), `RING_OUT_ORG`, `RING_OUT_WORKSPACE`, `RING_OUT_AGENT`, `RING_OUT_AGENT_VERSION`, `RING_OUT_CONNECTION` and `RING_OUT_NUMBER` (the number it rings from, with +91).
+`RING_OUT=1`, `RING_OUT_KEY` (from Voice Agents, Settings, API Key), `RING_OUT_ORG`, `RING_OUT_WORKSPACE`, `RING_OUT_AGENT`, `RING_OUT_AGENT_VERSION`, `RING_OUT_CONNECTION` and `RING_OUT_NUMBER` (the number it rings from, with +91). `RING_OUT_CONNECTION` has to belong to that same number.
+
+It can be the second, shared number ([shared-line.md](shared-line.md)). If people mark it as spam, your own number isn't harmed. Someone who rings it back reaches the shared number's agent, which knows them only if the user switched that number on.
 
 Sarvam posts the outcome to `/api/line/rang`. Its page doesn't say that these are signed, so each call carries a ticket that only our server can make.
 

@@ -58,7 +58,7 @@ If Sarvam's assistant writes the tool instead, check the body afterwards: an ext
 
 ## Not on the live agent yet, and switched off
 
-- [shared-line.md](shared-line.md): "Only my people", and one number for everyone.
+- [shared-line.md](shared-line.md): "Only my people", and one number for everyone, also as a second number beside the owner's.
 - [ring-out.md](ring-out.md): Elefonto rings an ordinary phone when the user presses for it.
 - [join.md](join.md): the user presses a button during the call, and the agent puts the caller through.
 
@@ -74,6 +74,8 @@ These two are off unless they are `1`:
 |---|---|
 | `LINE_ALERTS` | When someone on the user's list rings, the user is told at once, and `/live` shows the call. The agent needs no change. First push the migration `20261228090000_accounts_live_line_club.sql` |
 | `LINE_JOINS` | The button on `/live` that puts the caller through. Needs `LINE_ALERTS` and an agent with [join.md](join.md). Only on the owner's own line |
+
+**A second number** has its own settings, which all start with `SHARED_LINE_`. Without them there is only the first one, and nothing changes. What they are and how to set them up: "A second number" in [shared-line.md](shared-line.md). Our server tells the two apart only by the secret or the signature that comes with a request.
 
 The shared number and the AI ringing an ordinary phone work only for the owner and for accounts that the owner named (`users.phone_access`). Everyone else sees nothing of them, and no caller is ever matched to them.
 
