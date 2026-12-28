@@ -2,7 +2,7 @@
 
 Sarvam 105B or the word lists look at each turn at once (`sarvam/safety.py`), and Prism is asked again
 in the background until it answers. Whatever turns up goes to the call (`Call.read_late`). With Prism
-well, nothing here runs and nothing more is asked.
+well, nothing here runs.
 """
 
 import asyncio
