@@ -70,8 +70,8 @@ export const CHECKS: [string, string, string][] = [
   ],
   [
     "Questions made from recaps",
-    "29 shown, none about an illness, money, a death or a secret",
-    "27 December"
+    "28 shown, none about an illness, money, a death or a secret",
+    "28 December"
   ],
   [
     "\"I will come\" as a man or a woman says it, in 4 languages",
