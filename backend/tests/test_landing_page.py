@@ -122,5 +122,5 @@ def test_privacy_says_what_the_app_keeps():
 
 def test_privacy_lists_the_alert_during_a_phone_call_with_what_is_on():
     page = (ROOT / "web/app/privacy/page.tsx").read_text(encoding="utf-8")
-    assert page.count("You get an alert while someone you saved is on the phone") == 1
-    assert page.index("You get an alert while") < page.index("All of this is off for now. One")
+    assert page.count("You may get an alert while someone you saved is on the phone") == 1
+    assert page.index("You may get an alert while") < page.index("All of this is off for now. One")
