@@ -28,7 +28,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 
-from elefonto import usage
 from elefonto.core import guard
 from elefonto.core.guard import Guard, Outcome, State
 from elefonto.core.language import Language
@@ -96,27 +95,29 @@ class Counted:
 
     def __init__(self, real, most: float, kept: dict) -> None:
         self.real, self.most, self.kept = real, most, kept
-        self.meter = usage.current()
+        self.tokens = 0
         self.held = 0.0  # for requests that are on their way
         self.requests = 0
         self.decisions = SimpleNamespace(create=self.create)
 
     @property
     def spent(self) -> float:
-        rows = self.meter.rows() if self.meter else []
-        return sum(one["amount"] for one in rows if one["unit"] == Unit.TOKENS_IN) * PRICE
+        return self.tokens * PRICE
 
     async def create(self, *, model: str, state: dict, questions: dict):
         request = {"model": model, "state": state, "questions": questions}
         key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         if key not in self.kept:
-            most = tokens(request)[1] * PRICE
+            at_most = tokens(request)[1]
+            most = at_most * PRICE
             if self.spent + self.held + most > self.most:
                 raise SpentUp
             self.held += most
             try:
                 answer = await self.real.decisions.create(**request)
                 self.requests += 1
+                # What it was billed for, or our highest guess if the answer doesn't say.
+                self.tokens += getattr(answer.usage, "input_tokens", None) or at_most
             finally:
                 self.held -= most
             self.kept[key] = {name: one.model_dump() for name, one in answer.answers.items()}
@@ -312,7 +313,6 @@ async def main(asked) -> bool:
             sys.exit("Keep the answers outside the repo.")
         if asked.answers.exists():
             kept = json.loads(asked.answers.read_text(encoding="utf-8"))
-    usage.begin()
     sarvam = Counted(voice.client(), asked.most, kept)
     try:
         results, whole = await score(cases, sarvam, show=asked.show)

@@ -6,10 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from elefonto import usage
 from elefonto.core import guard
 from elefonto.core.language import Language
-from elefonto.core.prices import Service, Unit
 
 from .scripts import script
 
@@ -30,17 +28,17 @@ class Prism:
 
     async def create(self, *, state, questions, **_):
         self.asked += 1
-        usage.note(Service.PRISM, {Unit.TOKENS_IN: 1000})
         said = state["person_replied"]
         yes = {"why"} if "no" not in said.split() else {"nothing_more"}
         yes |= {"code", "threat", "stay"} if "two" in said else set()
         yes |= {"errand"} if "parcel" in said else set()
         scores = {key: 0.9 if key in yes else 0.01 for key in questions}
         return SimpleNamespace(
+            usage=SimpleNamespace(input_tokens=1000),
             answers={
                 key: SimpleNamespace(model_dump=lambda s=score: {"noul": s})
                 for key, score in scores.items()
-            }
+            },
         )
 
 
@@ -52,7 +50,6 @@ def cases(tmp_path):
 
 
 def score(cases, most=1000.0, kept=None):
-    usage.begin()
     real = Prism()
     counted = evals.Counted(real, most, {} if kept is None else kept)
     results, whole = asyncio.run(evals.score(cases, counted))
@@ -80,6 +77,20 @@ def test_it_stops_before_it_could_cost_too_much(cases):
     assert counted.spent <= 0.02
     assert len(results) < len(cases)
     assert real.asked < 6
+
+
+def test_an_answer_that_doesnt_say_what_it_cost_counts_as_the_most_it_could(cases):
+    counted = evals.Counted(Prism(), 1000, {})
+    real = counted.real.create
+
+    async def silent(**request):
+        answer = await real(**request)
+        answer.usage = None
+        return answer
+
+    counted.real.decisions.create = silent
+    asyncio.run(evals.score(cases, counted))
+    assert counted.spent > counted.requests * 1000 * 4 / 1e6
 
 
 def test_nothing_at_all_is_asked_for_nothing(cases):
