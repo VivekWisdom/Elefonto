@@ -97,8 +97,8 @@ const KEPT: [string, string][] = [
     "It answers for the maker and for accounts that the maker has named, and only once you switch it on in Settings. It says your first name to anyone who rings from a number you have saved, or who fakes it. If several of you have saved the same number, the caller hears each first name and says who the call is for. Only that person gets the notes, but a call for help, or a wish for no more calls, counts for all of you. Of such a call we keep the same as on the first number. If nobody has saved the caller’s number, no message is taken, and we keep nothing of the call except the mark that its length was counted.",
   ],
   [
-    "What the first phone number could do later",
-    "This is off for now. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
+    "If the maker joins a call on the first phone number",
+    "Join, on trial and only for the maker’s own number: the maker presses it on that alert, and we keep that with it. The AI puts the caller through and leaves, and gets no words from then on. But Sarvam records that talk too, and keeps it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
@@ -157,7 +157,7 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   "Recordings of calls. The app switches recording off. The one exception is a call to a phone number that the AI answers: Sarvam records it and keeps it for a day, and says so at the start. The app never fetches that recording.",
   "The words of a call, unless you switched that on for your chats with the AI. Otherwise they stay in memory during the call, and are dropped once the recap is written. After a call to a phone number, Sarvam sends the app the words, and they are always dropped in the same way.",
-  "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the phone number would be different, as described above. That is off for now.",
+  "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. If you asked it to translate, it hears you both, but it writes no notes and no recap from that. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
