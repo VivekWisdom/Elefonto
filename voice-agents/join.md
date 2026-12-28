@@ -1,6 +1,6 @@
 # Join: the agent puts the caller through to you
 
-**Built on our server and on a copy of the agent, never tried on a real call.** The copy at Sarvam is called "Elefonto join trial". On 28 December it was tried in text chats only (see "What the text chats showed"). It has no number, no phone to transfer to and no committed version yet. Leave `LINE_JOINS` out of `.env` and Vercel until the trial below has worked. It is only for the owner's own line, never for the shared number. If you have both, set this up only on the agent of your own number: our server always answers `no` to the other one.
+**Built on our server and on a copy of the agent, never tried on a real call.** The copy at Sarvam is called "Elefonto join trial". On 28 December it was tried in text chats only (see "What the text chats showed"). It has a committed version and a phone to transfer to. It had the owner's number for part of that day, but the trial was postponed, so the number is back on the usual agent. Leave `LINE_JOINS` out of `.env` and Vercel until the trial below has worked. It is only for the owner's own line, never for the shared number. If you have both, set this up only on the agent of your own number: our server always answers `no` to the other one.
 
 ## What happens
 

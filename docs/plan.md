@@ -1,6 +1,6 @@
 # Plan
 
-Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M40 are online since 28 December, except step 4 of M39 and of M40. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
+Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M40 are online since 28 December, except step 4 of M40. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
 
 ## Transport
 
@@ -1007,7 +1007,7 @@ Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admi
 
 **The daily limit is online** since 28 December: two amounts in rupees on `/admin`, for everyone together and for each account. Once one is reached, what costs money and is new stops until midnight in India. Calls that go on, 112, alerts, direct calls and texts don't. It was tested only with made-up people and a made-up database. Until an amount is set nothing changes.
 
-## M39: the elephant answers aloud, and we see how he understands (online except steps 4 to 6)
+## M39: the elephant answers aloud, and we see how he understands (online)
 
 **State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there.
 
@@ -1032,11 +1032,11 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **3. "That's wrong" on a card. Built.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default. The names we know are taken out before it is shown. It isn't saved who sent it, though with few users the owner may be able to guess, and it goes after 30 days.
 
-**4. Moving or deleting a reminder, and two tasks in one sentence. Built on 28 December with step 6, switched off.** The user asked for it before there were counts.
+**4. Moving or deleting a reminder, and two tasks in one sentence. Online since 28 December with step 6.** The user asked for it before there were counts.
 
-**5. One elephant everywhere, who listens again. Built, switched off (`TELL_STAYS=1`).** A button in the menu opens him over the page. After each answer he listens again by himself, until he is closed or nobody has spoken for 8 seconds.
+**5. One elephant everywhere, who listens again. Online since 28 December (`TELL_STAYS=1`).** A button in the menu opens him over the page. After each answer he listens again by himself, until he is closed or nobody has spoken for 8 seconds.
 
-**6. A conversation. Built, switched off (`TELL_TALKS=1`).**
+**6. A conversation. Online since 28 December (`TELL_TALKS=1`).**
 - They may speak up while he does, and he stops. Only where the browser takes his own voice out of the microphone.
 - "No, make it seven" and "Undo that" are about the reminder he has just saved, and are done at once. "At seven" fills in a reminder that is still open.
 - "Move my reminder for Nani to seven" and "Delete my reminder for Nani" show a card and wait for a press.
@@ -1047,7 +1047,7 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **Order:** the spoken answer, then step 1, because it is useful alone and touches no one's data.
 
-**To decide:** when to switch steps 5 and 6 on. First the owner tries them on a real phone. Then say in the guide (`remindSpoken`, 11 languages) that he can be told things on every page.
+**Still to do:** steps 5 and 6 on a real phone with real people, and in Safari. The user switched them on before that. **To decide:** whether 30 sentences a day are enough now that a talk takes several.
 
 ## M40: one chat for each person (steps 1 to 3 online)
 
