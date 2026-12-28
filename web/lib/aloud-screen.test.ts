@@ -222,7 +222,7 @@ test("not today is for whoever was suggested when they spoke", async () => {
 
 test("the practice person isn't put aside by itself: this is what the server answers", async () => {
   const path = new URL("../../backend/tests/practice_answer.json", import.meta.url);
-  const card = JSON.parse(readFileSync(path, "utf8")) as Card; // `test_answers.py` compares it
+  const card = JSON.parse(readFileSync(path, "utf8")) as Card; // `test_aloud.py` compares it
   assert.equal(card.person?.is_practice, undefined); // so the browser couldn't know
   assert.equal(whatToDo(card, null), null);
   const page = await telling();

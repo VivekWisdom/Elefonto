@@ -20,7 +20,7 @@ def nothing_real(monkeypatch):
         monkeypatch.setenv(key, "")
     for key in ("LINE_ALERTS", "LINE_JOINS"):
         monkeypatch.delenv(key, raising=False)
-    off = ("LINE_CLOSES", "LINE_SHARED", "LINE_NUMBER", "RING_OUT")
+    off = ("LINE_CLOSES", "LINE_SHARED", "LINE_NUMBER", "SHARED_LINE_ON", "RING_OUT")
     for key in (
         *off,
         "OWN_QUESTIONS",
@@ -29,6 +29,7 @@ def nothing_real(monkeypatch):
         "TELL",
         "TELL_SPEAKS",
         "KEEP_WORDS",
+        "CHAT",
         "WORDS_KEY",
     ):
         monkeypatch.delenv(key, raising=False)

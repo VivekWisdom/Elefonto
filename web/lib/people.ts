@@ -105,6 +105,8 @@ export type Me = {
   can_tell: boolean;
   /** And he answers aloud. */
   tell_speaks: boolean;
+  /** One chat for each person, on their page. */
+  can_chat: boolean;
   /** For this browser's notifications. Null: there are none. */
   notify_key: string | null;
 };

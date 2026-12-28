@@ -1,6 +1,6 @@
 # Join: the agent puts the caller through to you
 
-**Built on our server, not on the live agent, and never tried.** Leave `LINE_JOINS` out of `.env` and Vercel until the trial below has worked. It is only for the owner's own line, never for the shared number.
+**Built on our server, not on the live agent, and never tried.** Leave `LINE_JOINS` out of `.env` and Vercel until the trial below has worked. It is only for the owner's own line, never for the shared number. If you have both, set this up only on the agent of your own number: our server always answers `no` to the other one.
 
 ## What happens
 

@@ -278,6 +278,24 @@ export const en = {
     deleteEverything: "Delete everything",
   },
 
+  /** One chat for each person. Only with `can_chat`. */
+  chat: {
+    title: "Chat",
+    recap: "The AI’s recap",
+    onlyYou: "Only you see this",
+    talked: "You two talked",
+    older: "Show earlier ones",
+    empty: "Nothing here yet.",
+    write: "Write a message",
+    send: "Send",
+    sendLink: "Now send them the link.",
+    another: "Write another",
+    opened: "Opened",
+    unopened: "Not opened yet",
+    olderFailed: "Those couldn’t load. Try again.",
+    removeHelp: "The answer to it may be a call for help. That goes too.",
+  },
+
   askFirst: {
     /** What to tell them. A mood is noted only for adults. */
     adult:
@@ -326,8 +344,10 @@ export const en = {
     forgetMe: "Delete everything about me",
     forgetMeWarning:
       "This deletes your voices here and at Sarvam, and everyone you added with all their calls and memories. It can’t be undone.",
+    forgetMeLine: "People who ring the AI’s number will then no longer reach you.",
     forgetMeSure: "Are you sure? Nothing can be brought back.",
     forgetMeConfirm: "Delete everything",
+    forgotten: "Everything was deleted.",
     forgetMeFailed: "Not everything could be deleted. Try again in a moment.",
     howItWorks: "How it works",
     /** These three pages are in English, so the other languages say so. */
@@ -910,6 +930,7 @@ export const en = {
       notification: "Notifications that didn’t arrive",
       save: "Things that couldn’t be saved",
       voice: "Copied voices that were reported",
+      line: "The phone line, whose account is gone",
     },
     broken: "Something in the app isn’t working. Open it to see what.",
   },
@@ -1085,6 +1106,7 @@ export const en = {
     share: "My people can ring the AI’s number",
     shareHint: "They can ring from any phone when you can’t talk. The AI knows them by the number you save on their page, and says your first name to anyone who rings from it. Sarvam records these calls and keeps them for a day.",
     number: (number: string) => `Give your people this number: ${number}`,
+    mine: (number: string) => `The number that is only yours: ${number}`,
     limit: (calls: number) => `Calls that the AI takes for you in a day, at most: ${calls}`,
     only: "Only my people",
     onlyHint: "Someone whose number you haven’t saved is told that they can’t leave a message, and to call 112 in an emergency. Nothing about the call is kept here. A hidden number, or a relative on someone else’s phone, counts as not saved.",

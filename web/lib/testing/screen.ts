@@ -29,8 +29,12 @@ const instead: Record<string, string> = {
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
-    export const useMe = () => globalThis.testHooks.me;
-    export const Small = () => null;`),
+    export const Small = () => null;
+    export const remembered = () => globalThis.testHooks.words.language;
+    export const useChosenLanguage = remembered;
+    export const useMe = () => globalThis.testHooks.me;`),
+  // A drawing that moves, which is tested by itself.
+  "@/components/logo/logo-mark": fake("export const LogoMark = () => null;"),
   // Only for someone without a space, and it brings half the app with it.
   "./welcome": fake("export const Welcome = () => null;"),
 };
@@ -58,8 +62,9 @@ registerHooks({
     return next(name, context);
   },
   load(url, context, next) {
-    if (/\/app\.config\.json$/.test(url)) {
-      const source = `export default ${readFileSync(new URL(url), "utf8")}`; // Next needs no attribute
+    // Next reads a JSON file without being told that it is one. Node wants to be told.
+    if (/^file:[^?]*\.json$/.test(url) && !url.includes("/node_modules/") && !context.importAttributes?.type) {
+      const source = `export default ${readFileSync(new URL(url), "utf8")}`;
       return { format: "module", source, shortCircuit: true };
     }
     if (!ours(url) || !/\.tsx?$/.test(url)) return next(url, context);

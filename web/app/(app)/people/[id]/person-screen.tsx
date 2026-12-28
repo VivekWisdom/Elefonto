@@ -6,12 +6,14 @@ import { useState } from "react";
 import { Back } from "@/components/back";
 import { AskFirst } from "@/components/ask-first";
 import { CallsWith } from "@/components/calls-with";
+import { ChatBelow } from "@/components/chat";
 import { Confirm } from "@/components/confirm";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
 import { type Mood, type Recap, RecapBody } from "@/components/recap-body";
 import { Loading } from "@/components/loading";
 import { Moments } from "@/components/moments";
+import { NeedsHelp } from "@/components/needs-help";
 import { useWords } from "@/components/screens";
 import { SearchWords } from "@/components/search-words";
 import { Thread } from "@/components/thread";
@@ -35,16 +37,28 @@ type Detail = Person & {
 };
 
 export function PersonScreen({ id }: { id: string }) {
+  const { data: me, failed } = useLoad<Me>("/api/me");
+  const [turn, setTurn] = useState(0);
+  return (
+    // `contents`: a long name breaks everywhere on this page, and the layout stays as it is.
+    <div className="contents wrap-anywhere">
+      {/* Also when we couldn't ask whether there is a chat: then the server says so. */}
+      {(me ? me.can_chat : failed) && <NeedsHelp person={id} turn={turn} />}
+      <OnePerson id={id} me={me} onChange={() => setTurn((now) => now + 1)} />
+    </div>
+  );
+}
+
+function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: () => void }) {
   const router = useRouter();
   const words = useWords();
   const t = words.person;
   const path = `/api/people/${encodeURIComponent(id)}`;
-  const { data: person, failed, reload } = useLoad<Detail>(path);
+  const { data: person, failed, reload } = useLoad<Detail>(`${path}?beside_chat=true`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [changes, setChanges] = useState(0); // to what they kept
-  const { data: me } = useLoad<Me>("/api/me");
 
   if (!person) {
     if (failed instanceof ApiError && [404, 422].includes(failed.status)) {
@@ -81,12 +95,24 @@ export function PersonScreen({ id }: { id: string }) {
 
   const day = (iso: string) => dayAndMonth(new Date(iso), words);
   const talked = lastTalked(person.days_since, words);
-  const [newest, ...older] = person.recaps;
+  const inChat = me?.can_chat; // then the recaps are in it
+  const [newest, ...older] = inChat ? [] : person.recaps;
   const sampled = person.recaps.some((recap) => recap.is_sample);
   const marks = (recap: Detail["recaps"][number]) => (
     <>
       {recap.is_sample && <span className={`${hint} font-normal`}> · {t.sample}</span>}
       {recap.incoming && <span className={`${hint} font-normal`}> · {words.line.rang}</span>}
+    </>
+  );
+
+  const moods = (
+    <>
+      <p className="text-xl">
+        {person.trend
+          .map((mood, i) => (i ? words.moods[mood].toLowerCase() : words.moods[mood]))
+          .join(words.recap.then)}
+      </p>
+      <p className={hint}>{t.moodLatelyHint}</p>
     </>
   );
 
@@ -109,68 +135,83 @@ export function PersonScreen({ id }: { id: string }) {
         </p>
       )}
 
-      {person.may_have_stopped && (
-        <section className="flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4">
-          <h2 className={heading}>{t.didTheyStop}</h2>
-          <p className="text-xl">{t.didTheyStopText}</p>
-          <AskFirst person={person} again={person.consent_at !== null} onDone={reload} />
-          <Confirm
-            red
-            ask={t.noMoreCalls}
-            warning={t.noMoreCallsWarning(person.name)}
-            confirm={t.noMoreCallsYes}
-            busy={busy}
-            onConfirm={() => send(() => api(`${path}/stopped`, { method: "POST" }), reload)}
-          />
-        </section>
-      )}
-      {!person.is_practice &&
-        !person.stopped &&
-        !person.may_have_stopped &&
-        !person.consent_at &&
-        me &&
-        (invitesFirst(person, me) ? (
-          <div data-tour="yes" className="flex flex-col gap-4">
-            <InviteFirst person={person} me={me} />
-            {/* A call by link is for someone without an account, and still needs a yes. */}
-            <Fold title={t.withoutAccount}>
-              <AskFirst person={person} onDone={reload} />
-            </Fold>
-          </div>
-        ) : (
-          <section data-tour="yes" className="flex flex-col gap-4">
-            <h2 className={heading}>{t.askFirst}</h2>
-            <AskFirst person={person} onDone={reload} />
+      <ChatBelow
+        on={inChat}
+        person={person}
+        version={String(person.days_since)}
+        onRemoved={onChange}
+      >
+        {person.may_have_stopped && (
+          <section className="flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4">
+            <h2 className={heading}>{t.didTheyStop}</h2>
+            <p className="text-xl">{t.didTheyStopText}</p>
+            <AskFirst person={person} again={person.consent_at !== null} onDone={reload} />
+            <Confirm
+              red
+              ask={t.noMoreCalls}
+              warning={t.noMoreCallsWarning(person.name)}
+              confirm={t.noMoreCallsYes}
+              busy={busy}
+              onConfirm={() => send(() => api(`${path}/stopped`, { method: "POST" }), reload)}
+            />
           </section>
-        ))}
+        )}
+        {!person.is_practice &&
+          !person.stopped &&
+          !person.may_have_stopped &&
+          !person.consent_at &&
+          me &&
+          (invitesFirst(person, me) ? (
+            <div data-tour="yes" className="flex flex-col gap-4">
+              <InviteFirst person={person} me={me} />
+              {/* A call by link is for someone without an account, and still needs a yes. */}
+              <Fold title={t.withoutAccount}>
+                <AskFirst person={person} onDone={reload} />
+              </Fold>
+            </div>
+          ) : (
+            <section data-tour="yes" className="flex flex-col gap-4">
+              <h2 className={heading}>{t.askFirst}</h2>
+              <AskFirst person={person} onDone={reload} />
+            </section>
+          ))}
 
-      <div className="flex flex-col gap-3">
-        {person.cannot_ring ? (
-          person.cannot_ring !== "no_consent" &&
-          person.cannot_ring !== "may_have_stopped" &&
-          person.connection !== "ended" && (
-            <p className="text-xl">{words.whyNot[person.cannot_ring]}</p>
-          )
-        ) : (
-          <Link href={`/ring?person=${person.id}`} className={primary}>
-            {person.is_practice
-              ? words.practiceCall
-              : person.connection === "on"
-                ? words.ring.call(person.name)
-                : words.sendLink}
-          </Link>
-        )}
-        {person.days_since !== 0 && (
-          <button
-            type="button"
-            disabled={busy}
-            className={secondary}
-            onClick={() => send(() => api(`${path}/talked`, { method: "POST" }))}
-          >
-            {t.talkedToday}
-          </button>
-        )}
-      </div>
+        <div className="flex flex-col gap-3">
+          {person.cannot_ring ? (
+            person.cannot_ring !== "no_consent" &&
+            person.cannot_ring !== "may_have_stopped" &&
+            person.connection !== "ended" && (
+              <p className="text-xl">{words.whyNot[person.cannot_ring]}</p>
+            )
+          ) : (
+            <Link href={`/ring?person=${person.id}`} className={primary}>
+              {person.is_practice
+                ? words.practiceCall
+                : person.connection === "on"
+                  ? words.ring.call(person.name)
+                  : words.sendLink}
+            </Link>
+          )}
+          {person.days_since !== 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              className={secondary}
+              onClick={() =>
+                send(
+                  () => api(`${path}/talked`, { method: "POST" }),
+                  () => {
+                    reload();
+                    onChange();
+                  },
+                )
+              }
+            >
+              {t.talkedToday}
+            </button>
+          )}
+        </div>
+      </ChatBelow>
 
       {newest && (
         <section data-tour="recap" className="flex flex-col gap-3">
@@ -183,7 +224,7 @@ export function PersonScreen({ id }: { id: string }) {
       )}
 
       <div>
-        <VoiceMessage person={person} />
+        {!inChat && <VoiceMessage person={person} />}
 
         <Thread
           person={person}
@@ -221,18 +262,17 @@ export function PersonScreen({ id }: { id: string }) {
 
         {person.recaps.some((recap) => recap.has_words) && <SearchWords person={person} />}
 
-        {(older.length > 0 || stories.length > 0 || person.trend.length > 0) && (
+        {inChat && person.trend.length > 0 && (
+          <Fold title={t.moodLately}>{moods}</Fold>
+        )}
+
+        {!inChat && (older.length > 0 || stories.length > 0 || person.trend.length > 0) && (
           <Fold title={t.chats}>
             {sampled && <p className={hint}>{t.samples}</p>}
             {person.trend.length > 0 && (
               <section className="flex flex-col gap-1">
                 <h2 className={heading}>{t.moodLately}</h2>
-                <p className="text-xl">
-                  {person.trend
-                    .map((mood, i) => (i ? words.moods[mood].toLowerCase() : words.moods[mood]))
-                    .join(words.recap.then)}
-                </p>
-                <p className={hint}>{t.moodLatelyHint}</p>
+                {moods}
               </section>
             )}
 

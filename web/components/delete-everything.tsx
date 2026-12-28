@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { api, explain } from "@/lib/api";
+import { api, explain, useLoad } from "@/lib/api";
+import { sayGoodbye } from "@/lib/farewell";
+import { forgetGreeting } from "@/lib/greeting";
 import { stopHere } from "@/lib/notify";
+import type { Me } from "@/lib/people";
 import { danger, secondary } from "@/lib/ui";
 import { leavePhoneApp } from "./phone-app";
 import { remember, useWords } from "./screens";
@@ -11,6 +14,7 @@ import { remember, useWords } from "./screens";
 export function DeleteEverything() {
   const words = useWords();
   const t = words.voice;
+  const { data: me } = useLoad<Me>("/api/me");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
@@ -22,8 +26,11 @@ export function DeleteEverything() {
       await api("/api/me", { method: "DELETE" });
       await stopHere();
       leavePhoneApp();
+      forgetGreeting();
+      sayGoodbye(t.forgotten);
       remember("en");
-      window.location.reload(); // so that Back can't show pages kept from before
+      // The front page, loaded afresh and in place of this one, so that Back can't show it again.
+      window.location.replace("/");
     } catch (reason) {
       setFailed(reason);
     } finally {
@@ -40,6 +47,7 @@ export function DeleteEverything() {
         <span className="min-w-0 wrap-anywhere">{t.forgetMe}</span>
       </h2>
       <p className="text-lg">{t.forgetMeWarning}</p>
+      {me?.has_line && <p className="text-lg font-semibold">{t.forgetMeLine}</p>}
       {asking ? (
         <>
           <p role="status" className="text-xl font-semibold">

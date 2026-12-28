@@ -47,6 +47,7 @@ export function madeUpMe({ language }: Words): Me {
     sees_numbers: false,
     can_send_messages: false,
     can_keep_words: false,
+    can_chat: false, // its stop at the recap shows the page without the chat
     notify_key: null,
     ...ON,
   };

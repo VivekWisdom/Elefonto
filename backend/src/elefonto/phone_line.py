@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from . import faults, notify, rings, store
 from .core import decisions, incoming, limits
 from .core.flow import Event, Outcome, State
-from .core.incoming import Finished
+from .core.incoming import Finished, Via
 from .core.rules import Person
 from .sarvam import prism, recap, voice
 from .stores import help as alerts
@@ -31,6 +31,8 @@ CHECK_SECONDS = 25  # nobody is waiting on the line, and a missed stop would mat
 AT_ONCE = 4
 A_CALLER = "The caller"
 HOME = "Asia/Kolkata"  # for a caller we know nothing about
+SECRET_LENGTH = 24  # at least
+NOBODY = 0  # no user has this ID
 
 
 @dataclass(frozen=True)
@@ -47,19 +49,75 @@ class Settings:
     # The agent can put a caller through (voice-agents/join.md). It knows only one number for that, the
     # owner's, so never on the shared line.
     joins: bool = False
+    number: str | None = None  # what Settings shows to those it is meant for
+    via: Via = Via.FIRST
+
+
+def _secret(name: str) -> str:
+    """Whoever copies one easily takes a space or a line break along, which no request has."""
+    return (os.environ.get(name) or "").strip()
 
 
 def settings() -> Settings | None:
-    names = ("LINE_USER_ID", "LINE_HOOK_SECRET", "LINE_WEBHOOK_SECRET", "PHONE_KEY_SECRET")
-    user, *secrets = (os.environ.get(name) or "" for name in names)
-    if not user.isdecimal() or any(len(secret) < 24 for secret in secrets):
+    """The first number: the owner's own. Nothing works without it, because it brings the key that
+    turns numbers into keys, and there must be only one."""
+    # The key for numbers stays exactly as it is set, also with a space. Any change to it would forget
+    # every number that was saved.
+    user, key = (os.environ.get(name) or "" for name in ("LINE_USER_ID", "PHONE_KEY_SECRET"))
+    secrets = _secret("LINE_HOOK_SECRET"), _secret("LINE_WEBHOOK_SECRET"), key
+    if not user.isdecimal() or any(len(secret) < SECRET_LENGTH for secret in secrets):
         return None
     switches = ("LINE_CLOSES", "LINE_SHARED", "LINE_ALERTS", "LINE_JOINS")
     closes, shared, alerts, joins = (os.environ.get(name) == "1" for name in switches)
     shared = closes and shared
     return Settings(
-        int(user), *secrets, closes=closes, shared=shared, alerts=alerts, joins=joins and not shared
+        int(user),
+        *secrets,
+        closes=closes,
+        shared=shared,
+        alerts=alerts,
+        joins=joins and not shared,
+        number=os.environ.get("LINE_NUMBER") or None,
     )
+
+
+def every_line() -> tuple[Settings, ...]:
+    """The first number, and the shared one beside it if there is one."""
+    first = settings()
+    if first is None:
+        return ()
+    second = _beside(first)
+    return (first, second) if second else (first,)
+
+
+def _beside(first: Settings) -> Settings | None:
+    """The second number. Off unless all of it is set, and nothing it has is the first one's: a
+    request shows only its secret, so with the same one nobody could tell which number it is about."""
+    hook, webhook = _secret("SHARED_LINE_HOOK_SECRET"), _secret("SHARED_LINE_WEBHOOK_SECRET")
+    number = (os.environ.get("SHARED_LINE_NUMBER") or "").strip()
+    if os.environ.get("SHARED_LINE_ON") != "1" or first.shared or not number:
+        return None
+    theirs = {first.hook_secret, first.webhook_secret, first.phone_secret.strip()}
+    if min(len(hook), len(webhook)) < SECRET_LENGTH or theirs & {hook, webhook}:
+        return None
+    return Settings(
+        NOBODY,
+        hook,
+        webhook,
+        first.phone_secret,
+        closes=True,
+        shared=True,
+        alerts=os.environ.get("SHARED_LINE_ALERTS") == "1",
+        number=number,
+        via=Via.SECOND,
+    )
+
+
+def whose(every: Sequence[Settings], fits: Callable[[Settings], bool]) -> Settings | None:
+    """The line a request belongs to. `fits` compares the secret or the signature that came with it.
+    Each line is compared, so that the time it takes doesn't say which one it was."""
+    right = [line for line in every if fits(line)]
+    return right[0] if len(right) == 1 else None
 
 
 def is_named(user: store.User) -> bool:
@@ -140,18 +198,18 @@ async def turned_away(user: store.User) -> None:
 # --- while they are on the phone
 
 
-def _on_screen(person: Person) -> str:
-    """One notification for each person who rings: that they are on the phone, and then that they
-    rang. We hear of a call's own ID only when it is over."""
-    return f"line:{person.id}"
+def _on_screen(person: Person, via: Via) -> str:
+    """One notification for each person who rings a number: that they are on the phone, and then that
+    they rang. We hear of a call's own ID only when it is over."""
+    return f"{'line' if via is Via.FIRST else via}:{person.id}"
 
 
-async def on_the_phone(reached: Reached) -> None:
+async def on_the_phone(reached: Reached, via: Via) -> None:
     """Tell the user at once. The agent has its answer by now. Never raises."""
     user, person = reached.user, reached.person
     try:
-        live_id = await live.begin(user.id, person.id)
-        tag = _on_screen(person)
+        live_id = await live.begin(user.id, person.id, via)
+        tag = _on_screen(person, via)
         await asyncio.gather(
             notify.tell(user, notify.Note(notify.Kind.ON_LINE, person, str(live_id), tag)),
             rings.say_on_line(user, person, live_id, tag, notify.CALL_SECONDS),
@@ -174,13 +232,14 @@ async def hung_up(phone: str, at: datetime | None, line: Settings, *, tell: bool
             found = [Reached(user, who)] if who and user else []
         if not found:
             return
-        ended = await live.end([each.person.id for each in found], at)
+        ended = await live.end([each.person.id for each in found], at, line.via)
         for user, person in ((each.user, each.person) for each in found):
             if person.id != ended:
                 continue
-            telling = [rings.say_rang(user, person, _on_screen(person))]
+            tag = _on_screen(person, line.via)
+            telling = [rings.say_rang(user, person, tag)]
             if tell:
-                note = notify.Note(notify.Kind.RANG, person, replaces=_on_screen(person))
+                note = notify.Note(notify.Kind.RANG, person, replaces=tag)
                 telling.append(notify.tell(user, note))
             await asyncio.gather(*telling)
     except Exception as error:  # noqa: BLE001  its recap matters more
@@ -243,14 +302,13 @@ async def alert(call_id: UUID, user: store.User, person: Person | None, ending: 
 
 def alert_id(call_id: UUID, user: store.User, line: Settings) -> UUID:
     """One call to the shared number can alert several users, each once."""
-    return uuid5(call_id, str(user.id)) if line.shared else call_id
+    each = uuid5(call_id, str(user.id)) if line.shared else call_id
+    return incoming.marked(each, line.via)
 
 
-async def alert_whoever(call_id: UUID, phone: str, line: Settings) -> None:
+async def alert_each(call_id: UUID, ending: str, found: Sequence[Reached], line: Settings) -> None:
     """During a call to the shared number. Everyone it may be for is told: a false alarm costs less
     than a miss."""
-    ending = incoming.ending(phone)
-    found = await on_lists(phone, line)
     await asyncio.gather(
         *(alert(alert_id(call_id, e.user, line), e.user, e.person, ending) for e in found)
     )
@@ -329,7 +387,8 @@ async def take(
             logger.error("and it couldn't be marked either")
         await faults.note(faults.Fault.RECAP)
     if kind:
-        tag = _on_screen(person) if person and not call.by_us else ""
+        via = incoming.via_of(call.id)
+        tag = _on_screen(person, via) if person and not call.by_us else ""
         await notify.tell(user, notify.Note(kind, person, str(call.id), tag))
 
 

@@ -749,8 +749,8 @@ Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/depl
 1. **Alert.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. It comes in browsers with notifications on, and as a line in our Android app (no new build). From version 0.4.2 a press there opens `/live`, with Join on it once that is on. Older versions open Today. Test 12 in [phone-line-tests.md](phone-line-tests.md).
 2. **"Only my people".** Try the newer agent in Sarvam's text chat, then one real call in each mode. Then `LINE_CLOSES=1`.
 3. **Join.** The trial in [join.md](../voice-agents/join.md), on a copy, with two phones. It stays off if the transcript holds your own talk after the transfer, or if "call 112" comes late.
-4. **Two lines in our code.** Today the server knows one line. It has to know two, by the secret that the agent sends, each with its own switches. Tests: nothing from one line reaches the other.
-5. **The shared number.** Number 2 with its own agent, then `LINE_SHARED=1`. The owner names accounts on `/numbers`, and each switches it on in Settings.
+4. **Two lines in our code. Built on 28 December, second line off.** The secret that the agent sends says which line a request is about, each has its own switches, and tests show that nothing from one reaches the other. Tried only with made-up calls.
+5. **The shared number.** Number 2 with its own agent, then `SHARED_LINE_ON=1`, in the steps of [shared-line.md](../voice-agents/shared-line.md). Not `LINE_SHARED=1`: that would make the owner's own number the shared one. `/privacy` has to change with it. The owner names accounts on `/numbers`, and each switches it on in Settings.
 6. **Ringing out.** Only after Sarvam has declared the number, in writing (see "Law first" in [phone-line.md](phone-line.md)). Then `RING_OUT=1`, and first to the owner's own phone.
 
 **Still true:** Sarvam keeps these calls for at least a day. So only the owner, accounts the owner named, and callers who hear it in the greeting. `/privacy` has to say that the recording goes on after Join, before anyone but the owner has it.
@@ -1032,7 +1032,9 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **To decide:** whether step 3 is wanted at all, and which of the "Later" tasks matters most.
 
-## M40: one chat for each person (planned)
+## M40: one chat for each person (steps 1 and 2 built, switched off)
+
+**State on 28 December:** the chat view and typed texts through the link are built, reviewed twice by someone who didn't write them, and tested only with made-up people. Before `CHAT=1`: run the migration on the live database, score Prism on typed answers (also in Latin letters), and have the new words read by fluent speakers. Open: locking texts in the database, a time the user chooses (now fixed at 30 days), reporting a text, `/terms` and the guide.
 
 Asked for on 28 December: messages should look like a chat that goes both ways, with text too, and the AI puts its recaps in it. Today a person's page has messages, recaps, kept things and the thread in separate places.
 
