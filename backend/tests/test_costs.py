@@ -9,8 +9,8 @@ import httpx
 import pytest
 
 from elefonto import store, usage
+from elefonto.api import app, health
 from elefonto.api import costs as page
-from elefonto.api import health
 from elefonto.config import ROOT
 from elefonto.core.prices import LATEST_PRICE, Feature, Service, Unit
 from elefonto.stores import costs, feedback
@@ -18,6 +18,7 @@ from elefonto.stores import costs, feedback
 from .fake_costs import today
 from .test_admin import TARA, home, send  # noqa: F401
 from .test_live import house  # noqa: F401
+from .test_texts import at_noon
 
 MIGRATION = (ROOT / "supabase/migrations/20261228140000_costs.sql").read_text(encoding="utf-8")
 
@@ -219,13 +220,14 @@ def test_nobody_without_an_account_gets_a_last_day(home):  # noqa: F811
     assert home.db.rows("users")[-1]["last_used_on"] is None
 
 
-def test_whoever_answers_a_link_doesnt_make_its_owner_active(home):  # noqa: F811
+def test_whoever_answers_a_link_doesnt_make_its_owner_active(home, monkeypatch):  # noqa: F811
     kamla = home.person(home.other, "Kamla", consent_at=datetime.now(UTC).isoformat())
     home.db.rows("calls").clear()
     call = str(uuid4())
     home.db._add("calls", {"id": call, "person_id": kamla["id"]}, "", {})
     home.user(home.other)["last_used_on"] = None
     usage._Seen.accounts.clear()
+    monkeypatch.setattr(app, "why_not_call", at_noon)  # or it fails after 8 PM
     answered = home.browser().post(f"/api/calls/{call}/answer")
     assert answered.status_code == 200, answered.text
     assert home.user(home.other)["last_used_on"] is None

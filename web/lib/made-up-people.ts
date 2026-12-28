@@ -158,6 +158,7 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
       setup: "done",
     },
     "/api/line/calls": [],
+    "/api/live": [],
     "/api/messages/answers": [],
     "/api/feedback/replies": [],
     "/api/people": [agreed, notYet],

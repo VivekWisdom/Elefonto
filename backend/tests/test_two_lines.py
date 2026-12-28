@@ -154,7 +154,7 @@ def test_without_a_second_line_every_answer_is_as_it_was(both, monkeypatch):
 
 def test_only_the_secret_says_which_line_it_is(both):
     lies = {"phone": NUMBER, "line": "second", "shared": True, "mode": "closed"}
-    for line, mode in ((FIRST, None), (SHARED, "Meera gets a summary")):
+    for line, mode in ((FIRST, None), (SHARED, "What shall I tell Meera?")):
         headers = {"Authorization": f"Bearer {line[0]}"}
         found = both.sarvam.post("/api/line/start", json=lies, headers=headers).json()
         assert found["mode"] == "chat" and (mode or "") in found.get("says_en", "")

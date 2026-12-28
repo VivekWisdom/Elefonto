@@ -40,6 +40,12 @@ class LiveView(BaseModel):
     help: UUID | None = None  # they may need help: the alert to open instead of this page
 
 
+class OnTheLine(BaseModel):
+    id: UUID  # of the page about this call
+    name: str
+    help: UUID | None  # they may need help: the alert to open instead
+
+
 def may_join(user: store.User, live_id: UUID) -> bool:
     """Only a call to the user's own number."""
     line = phone_line.settings()
@@ -63,6 +69,23 @@ async def my_live(live_id: UUID, user: store.User) -> Live:
     if call := await live.find(user.id, live_id):
         return call
     raise HTTPException(404, "No such call")
+
+
+@router.get("/api/live")
+async def who_is_on(user: MyUser) -> list[OnTheLine]:
+    """For Today, because the alert is easy to miss. One line for each person. Someone who may need
+    help stays for a while after the call too: Today knows of it by itself only once the call has
+    been checked."""
+    calls = await live.lately(user.id)
+    helps = await asyncio.gather(*(_needs_help(call, user) for call in calls))
+    found: dict[int, OnTheLine] = {}
+    for call, help_id in zip(calls, helps, strict=True):
+        one = OnTheLine(id=call.id, name=call.name, help=help_id)
+        if help_id:
+            found[call.person_id] = one
+        elif not call.ended_at and not call.told_agent_at:
+            found.setdefault(call.person_id, one)
+    return list(found.values())
 
 
 @router.get("/api/live/{live_id}")

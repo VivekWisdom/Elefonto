@@ -19,8 +19,8 @@ Decided on 26 December 2026. Facts about Sarvam come from its docs, read that da
 
 ## Joining a call that is going on (built, switched off)
 
-1. **The alert at the start.** When someone on your list is on the phone with the AI, you are told at once. Needs `LINE_ALERTS=1`.
-2. **Join.** You press a button, and the agent puts them through to your phone. Never tried: [voice-agents/join.md](../voice-agents/join.md) has the trial, and what Sarvam's docs leave open.
+1. **The alert at the start.** When someone on your list is on the phone with the AI, you are told at once. Today shows it too, as a line at the top that opens the same page. Needs `LINE_ALERTS=1`.
+2. **Join.** You press a button, and the agent puts them through to your phone. On trial since 28 December: [voice-agents/join.md](../voice-agents/join.md) has what worked and what is untried.
 
 ## Number 2: the AI rings you back (after the hackathon)
 

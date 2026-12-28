@@ -223,9 +223,11 @@ test("he stops when the screen goes, and when a call rings", () => {
   assert.match(read("app/(app)/tell-done.tsx"), /void say\([^)]*\); return hush;/);
   assert.match(read("components/incoming-call.tsx"), /whileRinging\(rings\)/);
   // Someone who may need help takes the place of the whole screen.
+  const today = read("app/(app)/today-screen.tsx");
+  assert.match(today, /telling === "now" && !helpFirst/);
   assert.match(
-    read("app/(app)/today-screen.tsx"),
-    /telling === "now" && suggestion\?\.reason !== "emergency"/,
+    today,
+    /helpFirst = data\?\.suggestion\?\.reason === "emergency" \|\| onTheLine\.help\.length > 0/,
   );
 });
 

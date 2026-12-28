@@ -6,7 +6,9 @@ It follows Sarvam's own order of sections. It has no rule about languages, becau
 
 **Short on purpose.** On the first real calls Elefonto spoke five times as many words as the caller: it said every message back twice, asked for a time to call back, and then asked if there was anything else.
 
-It no longer asks whether anything should stay private: the greeting says that a summary is passed on, the check after the call leaves out what they asked to keep private, and the question kept people on the line after "okay, bye".
+It no longer asks whether anything should stay private: the greeting asks what to pass on, the check after the call leaves out what they asked to keep private, and the question kept people on the line after "okay, bye".
+
+The prompt still says that the greeting spoke of a summary and that {{user_name}} can't talk. Since the evening of 28 December the greeting only asks "What shall I tell {{user_name}}?", because it took ten seconds. That changes nothing in what the agent has to do, so the prompt stays as it is at Sarvam.
 
 In an emergency it also calls a tool of ours, `alert_someone`, so that {{user_name}} is alerted while the caller is still on the line. The words "call 112" come first, because a tool can make the line go quiet for a moment. How it is set up: "The alert during a call" in the README.
 

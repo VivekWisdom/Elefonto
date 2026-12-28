@@ -273,6 +273,62 @@ def test_a_call_counts_as_over_after_ten_minutes(house):
     assert says(house) == "no"
 
 
+def on_today(client) -> list[dict]:
+    answer = client.get("/api/live")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_today_says_who_is_on_the_phone_and_only_to_their_user(house):
+    assert on_today(house.owner) == []
+    live_id = on_the_phone(house)
+    assert on_today(house.owner) == [{"id": live_id, "name": "Kamla", "help": None}]
+    assert on_today(house.other) == []
+    assert house.browser().get("/api/live").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "over",
+    [{"ended_at": ago(seconds=1)}, {"started_at": ago(minutes=10)}, {"told_agent_at": ago()}],
+)
+def test_today_says_it_only_while_the_ai_has_them(house, over):
+    on_the_phone(house)
+    rows(house)[0] |= over
+    assert on_today(house.owner) == []
+
+
+@pytest.mark.parametrize("then", [{}, {"ended_at": ago(seconds=1)}, {"told_agent_at": ago()}])
+def test_today_says_at_once_that_they_may_need_help_also_after_the_call(house, then):
+    live_id = on_the_phone(house)
+    need_help(house.sarvam)
+    rows(house)[0] |= then
+    help_id = look(house.owner, live_id)["help"]
+    assert help_id and on_today(house.owner) == [{"id": live_id, "name": "Kamla", "help": help_id}]
+    assert on_today(house.other) == []
+
+
+def test_a_new_call_does_not_hide_that_they_needed_help_in_the_last_one(house):
+    first = on_the_phone(house)
+    need_help(house.sarvam)
+    rows(house)[0] |= {"started_at": ago(minutes=2), "ended_at": ago(minutes=1)}
+    house.db.rows("help_alerts")[0]["created_at"] = ago(seconds=90)
+    on_the_phone(house)
+    (one,) = on_today(house.owner)
+    assert one["id"] == first and one["help"]
+
+
+def test_today_has_one_line_for_each_person_with_their_newest_call(house):
+    on_the_phone(house)
+    rows(house)[0]["started_at"] = ago(minutes=2)
+    newest = on_the_phone(house)
+    assert [each["id"] for each in on_today(house.owner)] == [newest]
+
+
+def test_today_says_it_for_the_shared_number_too(shared):
+    live_id = on_the_phone(shared)
+    assert [each["id"] for each in on_today(shared.owner)] == [live_id]
+
+
 # --- Join
 
 

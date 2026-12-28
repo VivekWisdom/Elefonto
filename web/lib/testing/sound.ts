@@ -72,7 +72,7 @@ class Player {
 
 /** Time goes 20 times as fast from here on. */
 export function withSound() {
-  const page = { visibilityState: "visible", activeElement: null, body: {}, addEventListener: () => {} };
+  const page = { visibilityState: "visible", activeElement: null, body: {}, addEventListener: () => {}, removeEventListener: () => {} };
   Object.assign(globalThis, {
     AudioContext: Meter,
     OfflineAudioContext: Reader,

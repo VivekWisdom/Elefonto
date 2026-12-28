@@ -1,6 +1,13 @@
 # Join: the agent puts the caller through to you
 
-**Built on our server and on a copy of the agent, never tried on a real call.** The copy at Sarvam is called "Elefonto join trial". On 28 December it was tried in text chats only (see "What the text chats showed"). It has a committed version and a phone to transfer to. It had the owner's number for part of that day, but the trial was postponed, so the number is back on the usual agent. Leave `LINE_JOINS` out of `.env` and Vercel until the trial below has worked. It is only for the owner's own line, never for the shared number. If you have both, set this up only on the agent of your own number: our server always answers `no` to the other one.
+**On trial on the owner's own number since the evening of 28 December.** The copy at Sarvam is called "Elefonto join trial", and `LINE_JOINS=1` is set on Vercel. On real calls with made-up news:
+
+- The transfer worked. The owner's phone showed the rented number, and the two heard each other.
+- Sarvam's transcript ended with "I'll try to connect you", so nothing of the talk that followed can reach a recap.
+- An emergency before the press, and one after it, got "call 112" at once and no transfer.
+- Not tried: news and an emergency in one breath, an emergency during the pause (step 6), a declined transfer, and one that nobody picks up.
+
+It is only for the owner's own line, never for the shared number. If you have both, set this up only on the agent of your own number: our server always answers `no` to the other one.
 
 ## What happens
 
@@ -97,11 +104,9 @@ You need two phones: yours, and one whose number is saved on a made-up person's 
 Read on 27 December 2026: [transfers](https://docs.sarvam.ai/voice-agents/build/tools/call-transfer.md), [API tools](https://docs.sarvam.ai/voice-agents/build/tools/https-tool.md), [variables](https://docs.sarvam.ai/voice-agents/build/variables-personalization.md).
 
 - What the caller hears while your phone rings, and for how long it rings.
-- Which number your phone shows.
 - How the agent learns that a transfer failed. The page says to plan what it says then, but the prices say it is off the call by then. If it can't speak any more, the caller hears nothing from step 5.
 - Whether a call that your phone forwards to the AI counts as answered.
 - When the finished call is posted to `/api/line/done`: at the transfer, or after your talk. So for 45 seconds after the agent was told, `/live` says that your phone should ring, even if the call is reported as over. If it is posted only after your talk, `/live` says "That didn't go through" while you are talking.
-- Whether the transcript we get has your talk in it. If it has, **don't switch this on**: it would be read for the recap.
 - Whether the number it forwards to comes back to us with the finished call. We read only `mode`, `user_name`, `choices` and `for_whom` from it, and log and keep none.
 - Whether the longest call of 5 minutes also ends a transferred one.
 - Whether an API tool may run in the same reply as spoken words and a transfer. `alert_someone` does run after words.

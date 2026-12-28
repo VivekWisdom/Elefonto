@@ -101,10 +101,10 @@ def test_privacy_says_what_the_app_keeps():
         "How messages in your voice speak of you, as a man or as a woman, only if you choose it",
         "for the maker of this app, or for one other account that the maker has linked it to",
         "for accounts that the maker has named, and only once you switch it on in Settings",
-        "This is off for now. Join, only for the maker",
+        "Join, on trial and only for the maker’s own number",
         "who it is and when it began and ended, until the daily clean-up once it’s a day old",
-        "you press it on that alert, which we would keep with it",
-        "Sarvam may record your talk too",
+        "presses it on that alert, and we keep that with it",
+        "But Sarvam records that talk too, and keeps it for a day",
         "whether your account may use the phone line",
         "a club’s training and match times",
         "feedback and questions made from recaps",
@@ -121,15 +121,13 @@ def test_privacy_says_what_the_app_keeps():
     assert "only your first name" not in page
     # Online since the switches are on, so the page may not call them off.
     assert "off for now" not in page.split("How messages in your voice")[0][-80:].lower()
-    assert page.index("With “Only my people” switched on") < page.index("This is off for now. Join")
+    assert page.index("With “Only my people” switched on") < page.index("Join, on trial")
     # The shared number is on, so it stands apart from what is off.
-    assert page.index("If you share the second phone number") < page.index(
-        "This is off for now. Join"
-    )
+    assert page.index("If you share the second phone number") < page.index("Join, on trial")
     assert "could do later" not in page.split("If you share the second phone number")[0]
 
 
 def test_privacy_lists_the_alert_during_a_phone_call_with_what_is_on():
     page = (ROOT / "web/app/privacy/page.tsx").read_text(encoding="utf-8")
     assert page.count("You may get an alert while someone you saved is on the phone") == 1
-    assert page.index("You may get an alert while") < page.index("This is off for now. Join")
+    assert page.index("You may get an alert while") < page.index("Join, on trial")
