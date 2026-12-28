@@ -1103,6 +1103,7 @@ export const en = {
     share: "My people can ring the AI’s number",
     shareHint: "They can ring from any phone when you can’t talk. The AI knows them by the number you save on their page, and says your first name to anyone who rings from it. Sarvam records these calls and keeps them for a day.",
     number: (number: string) => `Give your people this number: ${number}`,
+    mine: (number: string) => `The number that is only yours: ${number}`,
     limit: (calls: number) => `Calls that the AI takes for you in a day, at most: ${calls}`,
     only: "Only my people",
     onlyHint: "Someone whose number you haven’t saved is told that they can’t leave a message, and to call 112 in an emergency. Nothing about the call is kept here. A hidden number, or a relative on someone else’s phone, counts as not saved.",
