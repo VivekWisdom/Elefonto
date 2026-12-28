@@ -31,14 +31,23 @@ test("while writing down is switched off, someone new isn't offered it", async (
   assert.ok((await keepWords(false, null)).text().includes(en.kept.title));
 });
 
-test("someone who chose it can still end it, and delete and download what is there", async () => {
+test("someone who chose it reads that nothing new is saved, also while it is shut", async () => {
+  for (const [keep, any_saved] of [["year", true], ["year", false], [null, true]] as const) {
+    const shown = await keepWords(true, keep, any_saved);
+    assert.ok(shown.all("summary")[0].text.includes(en.kept.paused));
+    assert.ok(!shown.text().includes(en.kept.about) && !shown.text().includes(en.kept.onlyNew));
+  }
+  assert.ok(!(await keepWords(false, "year", true)).text().includes(en.kept.paused));
+});
+
+test("what they have can still be downloaded and deleted, and the choice ended", async () => {
   for (const keep of [null, "year"]) {
     const shown = await keepWords(true, keep, true);
     assert.ok(shown.all("button").some((one) => one.text === en.kept.remove));
     assert.ok(shown.all("a").some((one) => one.text === en.kept.download));
-    assert.ok(shown.all("label").some((one) => one.text === en.kept.off));
+    // Someone who ended it can't begin again now, so nothing offers it.
+    assert.equal(shown.all("label").some((one) => one.text === en.kept.off), keep !== null);
   }
-  assert.ok((await keepWords(true, "year")).all("label").length > 0);
 });
 
 const messages = async (paused: string[], sent: object[]) => {

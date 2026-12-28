@@ -14,9 +14,11 @@ Asked for on 27 December 2026. The first part was built on 28 December: "What is
 - **How it's going** and **What people wrote,** as they were on `/numbers`.
 - **Changes:** who changed what and when, written down before the change. It holds only the numbers of accounts, so nothing about a deleted one stays, and the database refuses to change or delete a line.
 
-**Off stops what is new.** What is there can still be read, answered, downloaded and deleted. A stop and a call for help always count.
+**By hand, on 28 December 2026:** the owner's account was made an admin (`is_owner`), and the first number was linked to it on the server. A link made on the page wins over that one.
 
-How the switches are read (`backend/src/elefonto/switches.py`): beside the user or beside the look-up of a phone call, never after it, and kept for 5 seconds. If they can't be read, the last known answer counts, and a server that has none goes by its settings. Only writing down the words of chats needs a sure answer. Before the migration `20261228130000_admin.sql` everything is as the server's settings say, and the page changes nothing but who may use the phone line.
+**Off stops what is new.** What is there can still be read, answered, downloaded and deleted. A stop and a call for help always count. Someone who had chosen to save the words of chats reads in Settings that it is paused.
+
+How the switches are read (`backend/src/elefonto/switches.py`): beside the user or beside the look-up of a phone call, never after it, and kept for 5 seconds. If they can't be read, the last known answer counts, and a server that has none goes by its settings. Two things need a sure answer: writing down the words of chats, and whom to alert when a caller needs help. Without one nothing is written down, and the agent gets a 503 and says 112 again. Before the migration `20261228130000_admin.sql` everything is as the server's settings say, and the page changes nothing but who may use the phone line.
 
 ## The rule for everything here
 

@@ -1288,6 +1288,7 @@ export const en = {
     always: "Until I delete them",
     earlier: "This also counts for what is already saved.",
     onlyNew: "For new chats.",
+    paused: "Paused for now. Nothing new is saved.",
     download: "Download everything",
     remove: "Delete it all",
     removeWarning: "Everything that was said is deleted now. Your recaps stay.",
