@@ -90,7 +90,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "What that phone number could do later",
-    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all, except the mark that its length was counted. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
+    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away and the mark that its length was counted. A shared number would keep nothing of it at all, except the mark that its length was counted. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
