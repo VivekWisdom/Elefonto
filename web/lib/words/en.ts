@@ -1185,6 +1185,8 @@ export const en = {
     busyText: `${app.name} chats with them, always as an AI and never as you. Afterwards you get a recap. It doesn’t chat with anyone under 18.`,
     remind: "Set a reminder",
     remindText: "Type it, or say who to call and when. You check it before it’s saved. A reminder never calls anyone by itself.",
+    /** Instead of that, while a reminder said on Today is saved at once. */
+    remindSpoken: "Type it in the calendar, or say who to call and when. There you check it before it’s saved. Said on Today, it’s saved at once if all of it is clear, and you can undo it. A reminder never calls anyone by itself.",
     secret: "Private things",
     secretText: "What they ask to keep private is left out of the recap. If they say “stop calling me”, the app’s calls to them stop.",
     help: "If someone needs help",
@@ -1254,6 +1256,16 @@ export const en = {
     notedNotToday: (name: string) => `Noted: not ${name} today.`,
     tour: "Show me around",
     again: "Say something else",
+    /** Only while he answers aloud (`tell_speaks`). */
+    done: "Done",
+    undo: "Undo",
+    undone: "Taken back",
+    listening: "I’m listening. Say yes, or press the button.",
+    noYes: "I didn’t hear a clear yes. Nobody was called.",
+    aloud: "Spoken answers",
+    aloudAbout: "When you tell me something on Today, I answer aloud. I never read out a recap.",
+    aloudOn: "Aloud",
+    aloudOff: "Only on the screen",
   },
 
   /** The words of chats with the AI, once the user keeps them. */

@@ -8,10 +8,13 @@ import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { type Recap, RecapBody } from "@/components/recap-body";
 import { Record } from "@/components/record";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { ApiError, api, useLoad } from "@/lib/api";
+import { type Done, doIt, whatToDo } from "@/lib/at-once";
 import { EMPTY } from "@/lib/calendar";
+import { hush, say, unlock } from "@/lib/elephant-voice";
 import { goOnHere } from "@/lib/focus";
+import { hearYes } from "@/lib/hear-yes";
 import { lastTalked, type Person, relationName } from "@/lib/people";
 import {
   apart,
@@ -19,6 +22,8 @@ import {
   type Card,
   callPath,
   chosen,
+  lineFor,
+  mayListen,
   pathOf,
   SAVED_AT,
   saveAt,
@@ -28,6 +33,7 @@ import { dayAndMonth, ownZone } from "@/lib/times";
 import { back, danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { ReminderForm } from "./calendar/reminder-form";
+import { DoneScreen, inOurWords, Say } from "./tell-done";
 
 const SECONDS = 20; // one sentence. The server takes 30
 
@@ -36,6 +42,8 @@ type Props = {
   suggestion: { person: Person; why: string } | null;
   /** Back to Today. `noted` says what was saved, and about whom. */
   onClose: (noted?: string) => void;
+  /** Something was done without a press, and they left before it could be shown here. */
+  onLate: (noted: string) => void;
 };
 
 /**
@@ -43,8 +51,12 @@ type Props = {
  * through. Whatever calls, saves or changes something waits for a press, and goes the ordinary way.
  * Asked who is meant, the press on a name is that press, except for "we talked": it can't be taken
  * back, so it is confirmed once with the name in the question.
+ *
+ * With `tell_speaks` he also says it aloud. Then a complete reminder and "not today" are done at once,
+ * with Undo, and "Call Mammi now?" can be answered with a spoken yes, which opens the page that the
+ * press opens. He only speaks about what is on the screen already.
  */
-export function TellScreen({ suggestion, onClose }: Props) {
+export function TellScreen({ suggestion, onClose, onLate }: Props) {
   const words = useWords();
   const t = words.tell;
   const router = useRouter();
@@ -53,6 +65,15 @@ export function TellScreen({ suggestion, onClose }: Props) {
   const [unsure, setUnsure] = useState(false); // nobody listened, so danger may have been missed
   const here = useRef(true);
   const canWait = suggestion && !suggestion.person.is_practice;
+  const speaks = useMe()?.tell_speaks ?? false;
+  const [done, setDone] = useState<Done | null>(null); // without a press
+  const [failed, setFailed] = useState(false); // that
+  const [aside, setAside] = useState<"listening" | "noYes" | null>(null);
+  const today = suggestion && asSomeone(suggestion.person);
+  const latest = useRef(today); // the page asks for Today again every half minute
+  useEffect(() => {
+    latest.current = today;
+  });
 
   useEffect(() => {
     here.current = true;
@@ -60,6 +81,34 @@ export function TellScreen({ suggestion, onClose }: Props) {
       here.current = false; // an answer that comes late opens nothing
     };
   }, []);
+
+  // After it is on the screen, so 112 is there before any sound is fetched.
+  useEffect(() => {
+    if (!speaks || !card) return;
+    let here = true;
+    async function answer(card: Card) {
+      const line = failed ? ({ line: "didnt_save" } as const) : lineFor(card, latest.current);
+      const heard = line !== null && (await say(line));
+      // Without the question, a yes would answer nothing.
+      if (!here || !heard || failed || !mayListen(card) || !card.person) return;
+      const found = await hearYes(card.person.id, () => setAside("listening")).catch(() => null);
+      if (!here) return;
+      setAside(null);
+      if (found?.answer === "danger") return setCard({ outcome: "danger", checked: true });
+      // Then 112 is shown, and said. A new card, so nothing listens again.
+      if (found && !found.checked) return setCard({ ...card, checked: false });
+      if (found?.answer === "yes") return router.push(callPath(card.person));
+      if (found?.answer !== "unclear") return;
+      setAside("noYes");
+      void say({ line: "no_yes" });
+    }
+    void answer(card);
+    return () => {
+      here = false;
+      setAside(null);
+      hush();
+    };
+  }, [speaks, card, failed, router]);
 
   function show(found: Card) {
     setTurn((now) => now + 1);
@@ -79,12 +128,29 @@ export function TellScreen({ suggestion, onClose }: Props) {
     setCard(found);
   }
 
+  /** What needs no press. If it can't be saved, the card is shown and waits for one. */
+  async function doNow(doing: NonNullable<ReturnType<typeof whatToDo>>, found: Card) {
+    try {
+      const did = await doIt(doing);
+      if (!here.current) return onLate(did.text ?? inOurWords(did, words));
+      setCard(null);
+      setDone(did);
+    } catch {
+      if (!here.current) return;
+      setFailed(true);
+      show(found);
+    }
+  }
+
   async function send(clip: Blob) {
     setUnsure(false);
     try {
       const path = `/api/tell?timezone=${encodeURIComponent(ownZone())}`;
       const found = await api<Card>(path, { method: "POST", body: clip });
-      if (here.current) show(found);
+      if (!here.current) return;
+      const doing = speaks && whatToDo(found, canWait ? today : null);
+      if (doing) await doNow(doing, found);
+      else show(found);
     } catch (reason) {
       if (!here.current) return;
       setUnsure(true);
@@ -92,6 +158,12 @@ export function TellScreen({ suggestion, onClose }: Props) {
       if (reason instanceof ApiError && [422, 429].includes(reason.status)) throw reason;
       show({ outcome: "missed", checked: false });
     }
+  }
+
+  function again() {
+    setDone(null);
+    setFailed(false);
+    setCard(null);
   }
 
   const checked = card ? card.checked : !unsure;
@@ -108,14 +180,19 @@ export function TellScreen({ suggestion, onClose }: Props) {
             {t.inDanger}
           </a>
         )}
+        {failed && <DidntSave />}
       </div>
-      {card && !["missed", "one_thing", "unknown", "not_here"].includes(card.outcome) ? (
+      {done ? (
+        <DoneScreen done={done} onAgain={again} />
+      ) : card && !["missed", "one_thing", "unknown", "not_here"].includes(card.outcome) ? (
         <Found
           key={turn}
           card={card}
           suggestion={suggestion}
+          speaks={speaks}
+          aside={aside && t[aside]}
           onWho={(person) => show(chosen(card, person))}
-          onAgain={() => setCard(null)}
+          onAgain={again}
           onClose={onClose}
         />
       ) : (
@@ -128,6 +205,7 @@ export function TellScreen({ suggestion, onClose }: Props) {
             save={words.save}
             saving={words.oneMoment}
             onSave={send}
+            onStart={speaks ? unlock : undefined}
           />
         </>
       )}
@@ -187,9 +265,16 @@ function Ask({ card }: { card: Card | null }) {
   );
 }
 
-type FoundProps = Props & { card: Card; onWho: (person: Someone) => void; onAgain: () => void };
+type FoundProps = Omit<Props, "onLate"> & {
+  card: Card;
+  speaks: boolean;
+  /** Beside "Call Mammi?": that he listens, or that he heard no yes. */
+  aside: string | null;
+  onWho: (person: Someone) => void;
+  onAgain: () => void;
+};
 
-function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
+function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose }: FoundProps) {
   const words = useWords();
   const t = words.tell;
   const today = suggestion && asSomeone(suggestion.person);
@@ -265,7 +350,7 @@ function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
         </button>
       ) : (
         <Link href={pathOf(to, person)} className={primary}>
-          {names[to]}
+          <span className="min-w-0 wrap-anywhere">{names[to]}</span>
         </Link>
       ),
     );
@@ -280,11 +365,24 @@ function Found({ card, suggestion, onWho, onAgain, onClose }: FoundProps) {
         page(
           <Heading>{person.cannot_ring ? words.ring.cannotCall(person.name) : t.call(person.name)}</Heading>,
           <CallThem person={person} />,
-          person.beside && <p className={hint}>{person.beside}</p>,
+          <>
+            {person.beside && <p className={hint}>{person.beside}</p>}
+            {speaks && (
+              <p role="status" className="text-xl empty:hidden">
+                {aside}
+              </p>
+            )}
+          </>,
         )
       );
     case "last_time":
-      return person && <LastTime person={person}>{again}</LastTime>;
+      return (
+        person && (
+          <LastTime person={person} speaks={speaks && card.checked}>
+            {again}
+          </LastTime>
+        )
+      );
     case "talked":
       return (
         person &&
@@ -343,7 +441,7 @@ function CallThem({ person }: { person: Someone }) {
     <>
       <p className="text-xl">{words.whyNot[person.cannot_ring]}</p>
       <Link href={`/people/${person.id}`} className={secondary}>
-        {person.name}
+        <span className="min-w-0 wrap-anywhere">{person.name}</span>
       </Link>
     </>
   );
@@ -516,7 +614,7 @@ function Who({ card, onShow, onSaved, children }: WhoProps) {
         onClick={() => (task === "talked" ? save(task, one) : pick(one))}
         className={primary}
       >
-        {yes}
+        <span className="min-w-0 wrap-anywhere">{yes}</span>
       </button>
       {other}
     </>,
@@ -557,7 +655,7 @@ function Names({ people, busy, onPick }: NamesProps) {
       )}
       {[...same].map((name) => (
         <Link key={name} href="/people" className={secondary}>
-          {name}
+          <span className="min-w-0 wrap-anywhere">{name}</span>
         </Link>
       ))}
       {people.length === 0 && (
@@ -616,10 +714,11 @@ function Remind({ card, onCancel }: { card: Card; onCancel: () => void }) {
   );
 }
 
+type LastTimeProps = { person: Someone; speaks: boolean; children: React.ReactNode };
 type Past = { recaps: (Recap & { created_at: string; is_sample: boolean })[] };
 
 /** Their last recap, as their own page shows it. Never read aloud: others may be near. */
-function LastTime({ person, children }: { person: Someone; children: React.ReactNode }) {
+function LastTime({ person, speaks, children }: LastTimeProps) {
   const words = useWords();
   const { data, failed, reload } = useLoad<Past>(`/api/people/${person.id}`);
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
@@ -631,6 +730,7 @@ function LastTime({ person, children }: { person: Someone; children: React.React
         {!last && <p className="text-xl">{words.tell.noRecap}</p>}
         {last && (
           <>
+            {speaks && <Say line="on_screen" />}
             <p className={hint}>
               {dayAndMonth(new Date(last.created_at), words)}
               {last.is_sample && ` · ${words.person.sample}`}
@@ -641,7 +741,7 @@ function LastTime({ person, children }: { person: Someone; children: React.React
       </div>
       <div className="flex flex-col gap-3">
         <Link href={`/people/${person.id}`} className={secondary}>
-          {words.setupReady.see(person.name)}
+          <span className="min-w-0 wrap-anywhere">{words.setupReady.see(person.name)}</span>
         </Link>
         {children}
       </div>

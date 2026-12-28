@@ -14,6 +14,7 @@ import { OwnHoursSettings } from "@/components/own-hours";
 import { PhoneLine } from "@/components/phone-line";
 import { LanguageChoice, useWords } from "@/components/screens";
 import { ShareApp } from "@/components/share-app";
+import { SpokenAnswers } from "@/components/spoken-answers";
 import { TourLink } from "@/components/tour-offer";
 import { useLoad } from "@/lib/api";
 import type { Me } from "@/lib/people";
@@ -44,6 +45,8 @@ export function SettingsScreen() {
       <div data-tour="hours">
         <OwnHoursSettings />
       </div>
+
+      {me.tell_speaks && <SpokenAnswers />}
 
       {me.can_keep_words && <KeepWords />}
       {me.can_keep_words && <AboutMe />}

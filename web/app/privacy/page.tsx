@@ -5,6 +5,7 @@ import { Footer } from "@/components/footer";
 import { en } from "@/lib/words/en";
 import app from "../../../app.config.json";
 import { Promises } from "./promises";
+import { SpokenAnswers } from "./spoken";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -264,6 +265,7 @@ export default function PrivacyPage() {
               <dd className="text-muted">{text}</dd>
             </div>
           ))}
+          <SpokenAnswers />
         </dl>
       </Section>
 

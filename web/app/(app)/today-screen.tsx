@@ -99,6 +99,10 @@ export function TodayScreen() {
           setCalling(false);
           reload();
         }}
+        onLate={(saved) => {
+          setNoted(saved);
+          reload();
+        }}
       />
     );
   }
@@ -106,7 +110,7 @@ export function TodayScreen() {
     <>
       <Hello onTell={() => setTelling("now")} again={telling !== "no"} />
       {noted && (
-        <p role="status" className="text-xl">
+        <p role="status" className="text-xl wrap-anywhere">
           {noted}
         </p>
       )}
@@ -164,6 +168,7 @@ export function TodayScreen() {
     setBusy(true);
     setError(false);
     setTelling("no");
+    setNoted(undefined); // it was about something else
     try {
       await api(`/api/people/${person.id}/${action}`, { method: "POST" });
       setCalling(false);
@@ -182,7 +187,7 @@ export function TodayScreen() {
         className="flex flex-1 flex-col justify-center gap-4"
         aria-live="polite"
       >
-        <h1 className={`${title} ${urgent ? "text-danger" : ""}`}>
+        <h1 className={`${title} wrap-anywhere ${urgent ? "text-danger" : ""}`}>
           {calling
             ? t.didYouTalk(person.name)
             : urgent
