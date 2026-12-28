@@ -61,9 +61,9 @@ test("the user's own lines don't show whether they are a man or a woman", () => 
   }
 });
 
-test("the translation is labelled as an example, off until switched on, and for adults", () => {
+test("the translation is labelled as an example, on until switched off, and for adults", () => {
   assert.match(en.how.translates, /^An example\./);
-  assert.equal(en.how.off, "Off until you switch it on for someone. For adults only.");
+  assert.equal(en.how.off, "On when your languages differ, until you switch it off for someone. For adults only.");
   assert.match(file("translated.tsx"), /\{how\.translates\}.*\{how\.off\}/);
   assert.match(file("both.tsx"), /lang=\{htmlLang\(first\[0\]\)\}.*lang=\{htmlLang\(second\[0\]\)\}/);
 });

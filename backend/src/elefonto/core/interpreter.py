@@ -1,7 +1,7 @@
 """Translating between two people on a call. No network here.
 
-The AI stays on the call only for this, and only when the user has asked for it. Nothing said is
-kept: it isn't in the recap, the memories, the mood or the logs.
+The AI stays on the call only for this, and only until the user switches it off for that person.
+Nothing said is kept: it isn't in the recap, the memories, the mood or the logs.
 """
 
 from collections.abc import Iterable
@@ -32,6 +32,7 @@ def wanted(person: Person, user_language: Language) -> bool:
         ON
         and person.translate_calls
         and person.may_chat
+        and not person.is_practice  # the user plays them
         and Language(person.language) is not Language(user_language)
     )
 

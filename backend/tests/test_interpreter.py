@@ -31,6 +31,7 @@ def test_it_stays_only_if_the_user_asked_for_it():
 
 def test_it_never_stays_for_one_language_or_for_a_child(monkeypatch):
     asked = {"language": "bn", "translate_calls": True}
+    assert not interpreter.wanted(person(**asked, is_practice=True), ENGLISH)
     assert not interpreter.wanted(person(**asked), "bn")  # as it comes from the database
     assert not interpreter.wanted(person(**asked, is_adult=False), ENGLISH)
     monkeypatch.setattr(interpreter, "ON", False)
@@ -322,3 +323,12 @@ def test_the_films_captions_are_what_its_narrator_says():
     spoken = runpy.run_path(str(REPO / "scripts/video/script.py"))["NARRATION"].values()
     cues = (REPO / "web/public/how-it-works.vtt").read_text().replace("’", "'").split("\n\n")[1:]
     assert " ".join(cue.split("\n")[1] for cue in cues) == " ".join(spoken)
+
+
+def test_it_is_on_for_whoever_is_added_and_never_for_the_practice_person(world):
+    user = world.account("Rohan")
+    added = world.person(user, "Mammi", language="ta")
+    assert added["translate_calls"] is True
+    user.get("/api/today")  # makes the practice person
+    [practice] = [row for row in world.db.rows("people") if row.get("is_practice")]
+    assert practice["translate_calls"] is False

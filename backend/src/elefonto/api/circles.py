@@ -509,6 +509,9 @@ def the_week(
         people=tuple(people),
         callers=callers,
         taken=frozenset((line.person_id, line.day) for one in others for line in one.lines),
+        taken_at=frozenset(
+            (line.person_id, line.at) for one in others for line in one.lines if line.at
+        ),
         last_pairs=frozenset((line.person_id, line.caller) for one in before for line in one.lines),
         busy=circle.busy,
     )

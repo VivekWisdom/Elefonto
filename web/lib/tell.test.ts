@@ -46,15 +46,18 @@ test("whom the user chooses goes on the card and in the form", () => {
 });
 
 test("only a press saves, and only by the ordinary routes", () => {
-  const posts = [...screen.matchAll(/api(?:<\w+>)?\((`\/api\/tell(?:\/typed)?\$\{about\}`|saveAt\(task, person\)), \{ method: "(\w+)"/g)];
-  assert.equal(posts.length, 3); // what they typed, the recording, and `useSave`
-  // The fourth takes a reminder away, and has a button of its own.
-  assert.equal([...screen.matchAll(/method: "/g)].length, 4);
+  const posts = [...screen.matchAll(/api(?:<\w+>)?\((`\/api\/tell\?[^`]*`|saveAt\(task, person\)), \{ method: "(\w+)"/g)];
+  assert.equal(posts.length, 2); // the recording, and `useSave`
+  // The third takes a reminder away, and has a button of its own.
+  assert.equal([...screen.matchAll(/method: "/g)].length, 3);
   assert.match(screen, /\/api\/reminders\/\$\{card\.was\?\.id\}`, \{ method: "DELETE" \}/);
   assert.equal([...screen.matchAll(/\bremove\(\)|\{remove\}/g)].length, 2); // itself, and that press
   const saves = [...screen.matchAll(/(\S+ \S+ \S+ \S+) save\(task, \w+\)/g)].map(([found]) => found);
   assert.equal(saves.length, 3); // `Note`, "Not today" beside a name, and "Yes, we talked"
-  assert.equal([...screen.matchAll(/\bsave\(/g)].length, 4); // and `save` itself
+  // `save` itself, and the one of the reminder in one line, which only its own button calls.
+  assert.equal([...screen.matchAll(/\bsave\(/g)].length, 5);
+  assert.equal([...screen.matchAll(/onClick=\{save\}/g)].length, 1);
+  assert.equal([...screen.matchAll(/saveReminder\(/g)].length, 1);
   assert.match(screen, /onClick=\{\(\) => save\(task, person\)\}/);
   assert.match(screen, /onClick=\{\(\) => \(task === "talked" \? save\(task, one\) : pick\(one\)\)\}/);
   assert.match(screen, /onClick=\{\(\) => onPick\(one\)\}/);
@@ -152,7 +155,7 @@ test("danger is looked at before any card, and 112 stays when nobody could check
   assert.ok(found.indexOf('"danger"') < found.indexOf('"who"'));
   assert.ok(found.indexOf('"danger"') < found.indexOf("switch (card.task)"));
   const line = screen.indexOf('{!checked && ( <a href="tel:112"');
-  assert.ok(line > 0 && line < screen.indexOf("<Found") && line < screen.indexOf("{typing || listen || record}"));
+  assert.ok(line > 0 && line < screen.indexOf("<Found") && line < screen.indexOf("{listen || record}"));
 });
 
 test("the button is there only when the server listens", () => {

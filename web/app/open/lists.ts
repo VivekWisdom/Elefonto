@@ -2,7 +2,7 @@
 
 export const RULES: string[] = [
   "Every call opens with a fixed line that says it's an AI. No model writes or skips it.",
-  "Nobody real is called without recorded consent, or outside 9 AM to 8 PM where they live. People with their own account can be rung at any time, or only in the hours they choose.",
+  "Nobody real is called without recorded consent. Calls can come at any time. People with their own account can choose hours, and are never rung outside them. For anyone else the user notes what suits them, and the app asks before calling at another time.",
   "A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.",
   "A reminder never calls anyone. Someone who said \"stop calling me\" drops out of the calendar.",
   "Calling outside the times that suit them needs the user to confirm first.",
@@ -13,7 +13,7 @@ export const RULES: string[] = [
   "Mood comes from words, never tone, and only for adults. When unsure, it says \"not sure\". They are told beforehand, and can refuse.",
   "You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.",
   "Whoever got a call can report a copied voice. The copy is deleted at once.",
-  "The words of a chat with the AI are kept only for someone who signed in and switched that on. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.",
+  "The words of a chat with the AI are kept only for someone who signed in, for 30 days unless they choose otherwise or switch it off. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.",
   "Where the chat is switched on, no AI reads what two people with accounts write to each other. A notification says who wrote, never what. Each has their own locked copy, which stays until they delete it."
 ];
 

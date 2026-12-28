@@ -171,8 +171,18 @@ def test_a_better_time_is_offered_as_one_hour():
         (person(availability=on(4, "17:00", "20:00")), [busy()]),  # already among their times
         (person(availability={"away": [{"from": "2026-12-25", "to": "2026-12-25"}]}), [busy()]),
         (person(is_practice=True), [busy()]),
-        (person(timezone="America/New_York"), [busy()]),  # 7:30 in the morning there
     ],
 )
 def test_no_better_time_is_offered_when_it_would_not_help(them, calls):
     assert better_time(them, calls, NOON) is None
+
+
+def test_a_talk_past_midnight_belongs_to_the_evening_it_began():
+    """For someone who works at night. Else a weekly call slips by a week each time."""
+    nights = {"usual": [{"days": [4], "from": "22:00", "to": "04:00"}], "once": [], "away": []}
+    saturday_at_one = NOON.replace(day=26, hour=1)
+    them = person(every_days=7, availability=nights, last_talked_at=saturday_at_one.isoformat())
+    assert days_since(them, saturday_at_one + timedelta(minutes=30)) == 0
+    assert next_up([(them, [])], saturday_at_one + timedelta(hours=9)) == (them, 6)
+    friday = NOON + timedelta(days=7, hours=10)  # 10 PM
+    assert why_call(them, [], friday).reason is Reason.OVERDUE

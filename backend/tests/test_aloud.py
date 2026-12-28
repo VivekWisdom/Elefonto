@@ -5,6 +5,7 @@ import json
 import logging
 import re
 from asyncio import run
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -160,23 +161,72 @@ def test_112_is_told_and_no_help_is_promised(language):
     + [("हाँ जी, लगाओ", "hi"), ("हां मम्मी को कॉल करो", "hi"), ("Yes please", "ta")]
     + [("ஆமா", "ta"), ("ஆமாம், போன் பண்ணுங்க", "ta"), ("അതെ", "ml"), ("অবশ্যই, হ্যাঁ", "bn")]
     + [("అవును", "te"), ("ಹೌದು", "kn"), ("હા", "gu"), ("ਹਾਂ ਜੀ", "pa"), ("ହଁ", "od"), ("हो", "mr")]
-    + [("haan ji", "hi"), ("हाँ", "te")],
+    + [("haan ji", "hi"), ("हाँ", "te"), ("हाँ, लगा दो", "hi"), ("कर दो", "hi"), ("जी", "hi")]
+    + [("ठीक है", "hi"), ("Okay", "en"), ("Go ahead", "en"), ("Of course, call her", "en")]
+    + [("ঠিক আছে", "bn"), ("ठीक आहे", "mr"), ("சரி", "ta"), ("సరే", "te"), ("ಸರಿ", "kn")]
+    + [("ശരി", "ml"), ("બરાબર", "gu"), ("ਠੀਕ ਹੈ", "pa"), ("ଠିକ୍ ଅଛି", "od")],
 )
 def test_a_clear_yes(said, language):
     assert answers.is_yes([said, said], MAMMI, Language(language))
+    # Dictate ends each sentence, and in Hindi, Bengali, Punjabi and Odia with this sign.
+    assert answers.is_yes([f"{said.rstrip('.')}।", f"{said}!"], MAMMI, Language(language))
 
 
 @pytest.mark.parametrize(
     "said",
-    ["", "No", "Okay", "Hmm", "Yes, but later", "Yes no", "No yes", "Yes, call Papa", "Call"]
+    ["", "No", "Hmm", "Yes, but later", "Yes no", "No yes", "Yes, call Papa", "Call"]
     + ["Yes?", "Yes, tomorrow", "Yesterday", "Don't call", "Yes, don't call her", "I said yes"]
-    + ["हाँ नहीं", "नहीं", "हाँ, कल करना", "ठीक है", "मत करो", "हाँ पापा को", "Not sure", "Sure not"]
-    + ["Mammi", "जी", "Yes she fell down", "Is that a yes", "வேண்டாம்", "সরি", "அப்புறம் ஆமா"],
+    + [
+        "हाँ नहीं",
+        "नहीं",
+        "हाँ, कल करना",
+        "मत करो",
+        "Okay, but later",
+        "Okay, Papa",
+        "ठीक है, बाद में",
+        "Do",
+        "दो",
+        "हाँ पापा को",
+        "Not sure",
+        "Sure not",
+    ]
+    + [
+        "Mammi",
+        "ठीक",
+        "Go",
+        "Of",
+        "Yes she fell down",
+        "Is that a yes",
+        "வேண்டாம்",
+        "সরি",
+        "அப்புறம் ஆமா",
+    ],
 )
 def test_anything_else_is_no_yes(said):
     for language in Language:
         assert not answers.is_yes([said], MAMMI, language), language
         assert not answers.is_yes(["Yes", said] if said else [], MAMMI, language)
+
+
+@pytest.mark.parametrize(
+    ("name", "said"),
+    [
+        ("Matt", "मत करो"),
+        ("Matt", "phone mat karo"),
+        ("Kal", "कल करो"),
+        ("Kal", "ठीक है, कल"),
+        ("Kali", "କାଲି କର"),
+        ("Kale", "ઠીક છે, કાલે"),
+        ("मम्मी", "मम्मी जी"),
+        ("Papa", "Papa ji"),
+        ("मम्मी", "ಫೋನ್ ಮಾಡಿ ಆಯ್ತು"),
+        ("मम्मी", "വിളിച്ചോ"),
+    ],
+)
+def test_a_name_never_turns_a_refusal_into_a_yes(name, said):
+    person = replace(MAMMI, name=name, relation="")
+    for language in Language:
+        assert not answers.is_yes([said, f"{said}।"], person, language), language
 
 
 # --- what is done without a press
@@ -505,7 +555,8 @@ def test_he_stays_open_only_where_he_also_speaks(elephant, monkeypatch):  # noqa
     assert client.get("/api/me").json()["tell_stays"] is True
 
 
-def test_a_certain_card_may_be_done_at_once(aloud):
+def test_a_certain_card_may_be_done_at_once(aloud, monkeypatch):
+    monkeypatch.setattr(at_once, "FIRST_HOUR", 0)  # from midnight to 3 he always asks first
     filled = tomorrow() | {"part_of_day": "evening"}
     assert aloud["client"].get("/api/me").json()["tell_speaks"] is True
     assert say(aloud, CERTAIN, **filled).json()["at_once"] is True
@@ -696,7 +747,7 @@ def test_only_a_clear_yes_is_a_yes(aloud):
     assert reply(aloud, "Yes") == {"answer": "yes", "checked": True}
     assert reply(aloud, "Yes, call Nani") == {"answer": "yes", "checked": True}
     assert reply(aloud, "No") == {"answer": "unclear", "checked": True}
-    assert reply(aloud, "Okay") == {"answer": "unclear", "checked": True}
+    assert reply(aloud, "Hmm") == {"answer": "unclear", "checked": True}
     assert reply(aloud, "Yes", "yes but later") == {"answer": "unclear", "checked": True}
 
 

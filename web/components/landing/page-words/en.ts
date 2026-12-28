@@ -87,7 +87,7 @@ export const en = {
     /** The translated call. In the other languages Mammi speaks that language. */
     speaks: ["Mammi speaks Hindi.", "You speak English."],
     translates: "An example. The AI stays and translates.",
-    off: "Off until you switch it on for someone. For adults only.",
+    off: "On when your languages differ, until you switch it off for someone. For adults only.",
   },
 
   film: {

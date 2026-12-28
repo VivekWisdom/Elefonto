@@ -16,6 +16,7 @@ import { ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
 import { useMe, useWords } from "@/components/screens";
 import { TourOffer } from "@/components/tour-offer";
+import { WordsKept } from "@/components/words-kept";
 import { api, useLoad } from "@/lib/api";
 import { DID, keepLate } from "@/lib/at-once";
 import { whenText } from "@/lib/calendar";
@@ -51,7 +52,8 @@ export function TodayScreen() {
   const [noted, setNoted] = useState<string>(); // what the elephant was told, and about whom
   const [chat, setChat] = useState<Exchange[]>([]); // with him. Nowhere else, so it goes with the page
   const router = useRouter();
-  const stays = useMe()?.tell_stays; // then he has one button on every page, and none here
+  const me = useMe();
+  const stays = me?.tell_stays; // then he has one button on every page, and none here
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
   useEffect(() => {
@@ -121,6 +123,7 @@ export function TodayScreen() {
           {noted}
         </p>
       )}
+      {me && <WordsKept me={me} />}
     </>
   );
   const unfinished = data.setup === "paused" && (

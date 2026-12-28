@@ -2,7 +2,7 @@
 
 Call the ones you miss.
 
-You send someone you love a call link. When they open it, an AI says hello first, in a copy of your voice. If you're both free, it connects you and the AI leaves. If you're busy, an AI companion keeps them company, takes a message, and sends you a recap so that your next call is easy. If you speak different languages, you can ask the AI to stay and translate. The aim is more real conversations between people, not more minutes with an AI.
+You send someone you love a call link. When they open it, an AI says hello first, in a copy of your voice. If you're both free, it connects you and the AI leaves. If you're busy, an AI companion keeps them company, takes a message, and sends you a recap so that your next call is easy. If you speak different languages, the AI can stay and translate. The aim is more real conversations between people, not more minutes with an AI.
 
 Built for the Sarvam Year-End Hackathon, "Call Family More" track.
 
@@ -23,11 +23,11 @@ Real screens of the app, with made-up people: Today, a call that waits for you t
 1. You send the person a link, by WhatsApp or any other app. They open it in a browser, with nothing to install, and hear an opening **in a copy of your voice**. It says straight away that it's an AI.
 2. It checks that they're free. If not, it asks for a better time and says goodbye.
 3. You get 25 seconds to join.
-4. **You join:** the AI says one line and leaves the room. It hears nothing after that. The one exception is live translation, which is off until you switch it on for someone: the AI tells you both that it stays, keeps nothing, and either of you can send it away.
+4. **You join:** the AI says one line and leaves the room. It hears nothing after that. The one exception is live translation, which is on for new people when your languages differ, until you switch it off for someone: the AI tells you both that it stays, keeps nothing, and either of you can send it away.
 5. **You don't:** the AI takes over. It's also called Elefonto, has its own voice, and says that it's an AI. It chats, takes messages, and remembers earlier calls. How it talks depends on their age group, and you can have it speak slower or wait longer.
 6. You get a recap: mood and the reason for it, what they shared, what to ask next, and a good time to call.
 
-The Today screen then suggests one person to call, and says why. The calendar shows each month: who to call on which day, and when you talked. You can add a reminder by saying "call Mammi on Sunday at six", and keep one thing from a call, or a letter that you photograph. The AI never uses what you keep, unless you switch that on for one thing. "This month" puts the best of those lines on one page.
+The Today screen then suggests one person to call, and says why. The calendar shows each month: who to call on which day, and when you talked. You can add a reminder by saying "call Mammi on Sunday at six", and keep one thing from a call, or a letter that you photograph. The AI never uses what you keep, except for a line you left ticked for that when you saved it. "This month" puts the best of those lines on one page.
 
 "Who calls whom this week" shares the calls out in a family or among friends, so that they don't all fall on Sunday. Plain code makes the plan from when everyone is free. Once you choose it, your own calls become reminders, and the others' turns show in your calendar in a lighter style. The app contacts nobody in it, and never says whether someone else's call took place.
 
@@ -64,7 +64,7 @@ The call is a plain Python state machine (`backend/src/elefonto/core/flow.py`). 
 Each of these has automated tests.
 
 - Every call opens with a fixed line that says it's an AI. No model writes or skips it.
-- Nobody real is called without recorded consent, or outside 9 AM to 8 PM where they live. People with their own account can be rung at any time, or only in the hours they choose.
+- Nobody real is called without recorded consent. Calls can come at any time. People with their own account can choose hours, and are never rung outside them. For anyone else the user notes what suits them, and the app asks before calling at another time.
 - A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.
 - A reminder never calls anyone. Someone who said "stop calling me" drops out of the calendar.
 - Calling outside the times that suit them needs the user to confirm first.
@@ -75,7 +75,7 @@ Each of these has automated tests.
 - Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". They are told beforehand, and can refuse.
 - You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.
 - Whoever got a call can report a copied voice. The copy is deleted at once.
-- The words of a chat with the AI are kept only for someone who signed in and switched that on. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.
+- The words of a chat with the AI are kept only for someone who signed in, for 30 days unless they choose otherwise or switch it off. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.
 - Where the chat is switched on, no AI reads what two people with accounts write to each other. A notification says who wrote, never what. Each has their own locked copy, which stays until they delete it.
 
 ## Run it

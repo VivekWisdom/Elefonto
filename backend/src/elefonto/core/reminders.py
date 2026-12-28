@@ -5,6 +5,7 @@ A reminder never calls anyone. It only shows, and `rules` still decides who may 
 
 import json
 import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -13,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from . import details
 from .availability import is_away, nearest_usual
-from .rules import Person, in_calling_hours
+from .rules import Person
 from .today import PastCall, Reason, days_until, talked_at, why_call
 
 DAYS_AHEAD = 14  # for what the app works out. The user's own reminders always show
@@ -52,7 +53,6 @@ class Entry:
     day: date
     at: time | None = None
     reminder: Reminder | None = None
-    outside_hours: bool = False  # the app can't ring them then. The user still can
 
 
 def next_day(reminder: Reminder, person: Person, now: datetime) -> date | None:
@@ -71,13 +71,6 @@ def next_day(reminder: Reminder, person: Person, now: datetime) -> date | None:
     if reminder.repeat is Repeat.DAILY:
         return earliest
     return earliest + timedelta(days=(first - earliest).days % 7)
-
-
-def outside_hours(person: Person, day: date, at: time | None, zone: ZoneInfo) -> bool:
-    # Someone with an account chose their own hours. Answering for any day and time would show them.
-    if at is None or person.is_practice or person.linked_user_id:
-        return False
-    return not in_calling_hours(person, datetime.combine(day, at, zone))
 
 
 # --- the same time every week
@@ -149,9 +142,7 @@ def coming(
         mine = []
         for reminder in reminders:
             if reminder.person_id == person.id and (day := next_day(reminder, person, now)):
-                there = ZoneInfo(reminder.timezone)
-                outside = outside_hours(person, day, reminder.at_time, there)
-                mine.append(Entry(person, Kind.REMINDER, day, reminder.at_time, reminder, outside))
+                mine.append(Entry(person, Kind.REMINDER, day, reminder.at_time, reminder))
         practice = person.is_practice and has_real
         found = None if practice else _worked_out(person, calls, now, zone)
         # A guess is of no use once the user has planned a call. A time they asked for is.
@@ -224,23 +215,66 @@ def form_rules(people: Sequence[Person], now: datetime) -> str:
     return f"{FORM_STARTS}\n{{\n{keys}\n}}"
 
 
-def _clock(said: object, part: object) -> time | None:
+def am_or_pm(texts: Sequence[str]) -> set[str]:
+    """ "7 AM", "7am" and "7 a.m.", and not "I am"."""
+    found = (re.findall(r"(?<!i )(?<![^\W\d_])([ap])\.? ?m\b", one.casefold()) for one in texts)
+    return {f"{half}m" for each in found for half in each}
+
+
+def _clock(said: object, part: object, texts: Sequence[str] = ()) -> time | None:
     """The time they said, or a usual one for "in the evening"."""
     usual = PARTS.get(part) if isinstance(part, str) else None
     if not isinstance(said, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", said):
         return usual
     at = time.fromisoformat(said)
-    # "Six in the evening" is never 6 AM, and nobody plans a call for five in the morning.
+    # "Six in the evening" is never 6 AM, and nobody plans a call for seven in the morning, unless
+    # they say so.
     in_the_morning = part == "morning" or (part == "night" and at.hour < 5)
     if at.hour < 12 and part in ("afternoon", "evening", "night") and not in_the_morning:
         return at.replace(hour=at.hour + 12)
-    if part is None and 1 <= at.hour < 7:
+    if part is None and 1 <= at.hour < 8 and "am" not in am_or_pm(texts):
         return at.replace(hour=at.hour + 12)
     return at
 
 
-def read_form(text: str | None, people: Sequence[Person], now: datetime) -> Draft:
-    """Only what plain code can confirm. `now` is the user's local time."""
+# "कल" and "কাল" are yesterday and tomorrow alike, and one word is the day before yesterday or the day
+# after tomorrow. Dictate often takes the day that is over, and nobody plans a call for that.
+_EITHER_WAY = {
+    1: "कल kal কাল কালকে ਕੱਲ ਕੱਲ੍ਹ કાલે કાલ କାଲି",
+    2: "परसों parso parson परवा পরশু ਪਰਸੋਂ પરમદિવસે ପଅରଦିନ",
+}
+
+TOMORROW = """
+tomorrow कल उद्या उद्याच কাল কালকে কালই আগামীকাল நாளை நாளைக்கு நாளைக்கே రేపు రేపే ನಾಳೆ ನಾಳೆಯೇ
+നാളെ કાલે કાલ ਕੱਲ ਕੱਲ੍ਹ ਭਲਕੇ କାଲି ଆସନ୍ତାକାଲି
+"""
+_TODAY = "today tonight आज aaj আজ আজকে ਅੱਜ આજે આજ ଆଜି"
+
+
+def _words(text: str) -> set[str]:
+    return set(re.split(r"[\s.,!?।]+", unicodedata.normalize("NFC", text).casefold()))
+
+
+def _to_come(day: date, today: date, texts: Sequence[str]) -> date | None:
+    """The day that they meant, if the form has one that is over."""
+    # Towards the end of a year Dictate wrote 2007 for 2027.
+    for one in (today + timedelta(days=ahead) for ahead in range(8)):
+        if (one.month, one.day) == (day.month, day.day):
+            return one
+    ago = (today - day).days
+    return today + timedelta(days=ago) if ago in _either_way(texts) else None
+
+
+def _either_way(texts: Sequence[str]) -> set[int]:
+    said = set().union(*map(_words, texts))
+    return {days for days, words in _EITHER_WAY.items() if said & _words(words)}
+
+
+def read_form(
+    text: str | None, people: Sequence[Person], now: datetime, texts: Sequence[str] = ()
+) -> Draft:
+    """Only what plain code can confirm. `now` is the user's local time, and `texts` the sentence, as it
+    was tidied and as it was heard. A day that was said is never taken for today instead."""
     try:
         said = json.loads(text or "")
     except ValueError:
@@ -253,18 +287,26 @@ def read_form(text: str | None, people: Sequence[Person], now: datetime) -> Draf
         if sum(one.name.casefold() == person.name.casefold() for one in people) > 1:
             person = None  # two people have this name, so the user has to say which
     today = now.date()
-    at = _clock(said.get("time"), said.get("part_of_day"))
+    at = _clock(said.get("time"), said.get("part_of_day"), texts)
     repeat = said.get("repeat")
     repeat = Repeat(repeat) if repeat in list(Repeat) else None
+    said_day = said.get("date")
     try:
-        day = date.fromisoformat(said.get("date"))
+        day = date.fromisoformat(said_day)
     except (TypeError, ValueError):
         day = None
-    if day and not today <= day <= today + timedelta(days=LAST_DAY):
+    # "At six" alone is the next six o'clock. Beside a day that we couldn't read it isn't.
+    named = isinstance(said_day, str) or bool(_either_way(texts))
+    named = named or any(_words(TOMORROW) & _words(text) - {""} for text in texts)
+    if day and day < today:
+        day = _to_come(day, today, texts)
+    elif day == today and _either_way(texts) and not any(_words(_TODAY) & _words(t) for t in texts):
+        day = None  # once it took "कल शाम छह बजे" for today
+    if day and day > today + timedelta(days=LAST_DAY):
         day = None
-    if day is None and at and repeat is not Repeat.WEEKLY:
+    if day is None and at and repeat is not Repeat.WEEKLY and not named:
         day = today if at > now.time() else today + timedelta(days=1)  # the next time it is
-    elif day is None and repeat is Repeat.DAILY:
+    elif day is None and repeat is Repeat.DAILY and not named:
         day = today
     note = said.get("note")
     return Draft(

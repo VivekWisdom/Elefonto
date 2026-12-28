@@ -499,7 +499,7 @@ def test_outside_their_times_the_user_must_confirm(client, database, monkeypatch
     [
         ({"stopped_at": "2026-12-25T10:00:00+00:00"}, 12, "stopped"),
         ({"consent_at": None}, 12, "no_consent"),
-        ({}, 21, "outside_hours"),
+        ({"consent_at": None}, 23, "no_consent"),
     ],
 )
 def test_confirming_never_gets_past_a_hard_rule(
@@ -510,6 +510,20 @@ def test_confirming_never_gets_past_a_hard_rule(
         database["person"] = person(**now_true, availability=times)
         response = client.post("/api/calls", json={"person_id": 1, "confirmed": True})
         assert (response.status_code, response.json()["detail"]) == (409, reason)
+
+
+def test_at_night_a_call_goes_through_and_asks_first_only_if_their_times_say_so(
+    client, database, monkeypatch
+):
+    at(monkeypatch, NOON.replace(hour=2))
+    database["person"] = person(availability=SAID_NOTHING)
+    assert client.post("/api/calls", json={"person_id": 1}).status_code == 200
+    night = {"days": list(range(7)), "from": "22:00", "to": "04:00"}
+    database["person"] = person(availability={"usual": [night]})
+    assert client.post("/api/calls", json={"person_id": 1}).status_code == 200
+    at(monkeypatch, NOON)
+    asleep = client.post("/api/calls", json={"person_id": 1})
+    assert (asleep.status_code, asleep.json()["detail"]) == (409, "outside_their_times")
 
 
 def test_with_no_times_set_a_call_is_allowed_and_the_app_says_it_does_not_know(

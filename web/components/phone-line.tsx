@@ -16,7 +16,7 @@ type Line = {
   own_number?: string | null; // only for whoever has a number of their own beside the shared one
 };
 
-/** The user's switches for the numbers that the AI answers. All are off until pressed. */
+/** The user's switches for the numbers that the AI answers. All are off until pressed, except "Only my people". */
 export function PhoneLine() {
   const words = useWords();
   const t = words.aiLine;

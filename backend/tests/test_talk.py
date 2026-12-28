@@ -9,7 +9,7 @@ from elefonto.api import tell as module
 from elefonto.core import talk, tell
 from elefonto.core.language import Language
 from elefonto.core.reminders import Reminder, Repeat
-from elefonto.core.tell import Outcome, Task
+from elefonto.core.tell import Outcome, Task, Understood
 from elefonto.sarvam import dictate
 from elefonto.sarvam import tell as listener
 
@@ -299,7 +299,8 @@ def say(talking, said, follows="", **filled):
     return found.json()
 
 
-def test_a_correction_has_the_old_and_the_new(talking):
+def test_a_correction_has_the_old_and_the_new(talking, monkeypatch):
+    monkeypatch.setattr(talk, "FIRST_HOUR", 0)  # from midnight to 3 he always asks first
     card = say(
         talking, "No, make it seven", "&follows=done&reminder_id=7", task="move", time="07:00"
     )
@@ -339,6 +340,38 @@ def test_a_time_alone_fills_in_the_open_form(talking):
     day = talking["day"]
     card = say(talking, f"On {day:%A}", "&follows=form", task="move", date=day.isoformat())
     assert card["draft"]["date"] == day.isoformat() and "time" not in card["draft"]
+
+
+def test_seven_after_six_in_the_evening_is_in_the_evening_too(talking):
+    after_six = "&follows=form&shown_at=18:00"
+    card = say(talking, "Make it seven", after_six, task="move", time="07:00")
+    assert card["draft"]["time"] == "19:00"
+    card = say(talking, "Seven in the morning", after_six, time="07:00", part_of_day="morning")
+    assert card["draft"]["time"] == "07:00"
+
+
+@pytest.mark.parametrize(
+    ("said", "clock", "old", "expected"),
+    [
+        ("Make it two", "14:00", "10:00", "14:00"),
+        ("Make it twelve", "12:00", "11:00", "12:00"),
+        ("Make it five", "05:00", "09:00", "17:00"),
+        ("Make it 7 a.m.", "07:00", "18:00", "07:00"),
+        ("Make it 5 p.m.", "17:00", "10:00", "17:00"),
+        ("Make it eleven", "11:00", "10:00", "11:00"),
+    ],
+)
+def test_no_time_ends_up_in_the_night(talking, said, clock, old, expected):
+    card = say(talking, said, f"&follows=form&shown_at={old}", task="move", time=clock)
+    assert card["draft"]["time"] == expected
+
+
+def test_a_suggestion_comes_after_what_is_done_first():
+    found = [
+        listener.Answer("", Understood(Outcome.CARD, task), True)
+        for task in (Task.CALL, Task.SUGGEST, Task.OPEN)
+    ]
+    assert [one.found.task for one in talk.in_order(found)] == [Task.OPEN, Task.SUGGEST, Task.CALL]
 
 
 def test_both_cards_come_back_and_nothing_is_saved(talking):

@@ -422,10 +422,9 @@ def test_the_pause_starts_only_when_nothing_can_come_any_more():
 
 
 def test_what_the_user_can_put_right_is_said_at_any_hour():
-    """Outside 9 to 8 nobody is rung, whatever they agreed to."""
     who, night = person(phone_ending="1234"), NOON.replace(hour=23)
     assert why_not_ring(who, night, told_at=None) == NoRing.NOT_TOLD
-    assert why_not_ring(who, night, told_at=NOON) == rules.Refusal.OUTSIDE_HOURS
+    assert why_not_ring(who, night, told_at=NOON) is None
     assert why_not_ring(who, NOON, told_at=NOON) is None
 
 

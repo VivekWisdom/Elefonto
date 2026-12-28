@@ -1,7 +1,6 @@
 """The AI ringing an ordinary phone, when the user presses for it. No network here.
 
-India's rules count this as an automated call, so it stays off until the phone company knows about
-it: see docs/phone-line.md.
+India's rules on automated calls, and why the owner decided to go ahead: docs/phone-line.md.
 """
 
 from dataclasses import replace
@@ -74,8 +73,7 @@ def why_not_ring(
     unclear_at: datetime | None = None,
 ) -> Refusal | NoRing | None:
     """`why_not_call` comes first and always counts, also for the practice person: a real phone would
-    ring. So without their recorded yes, after a stop or outside 9 to 8, there is no call. Only the
-    hour waits until the end, because the user can put the rest right at any time.
+    ring. So without their recorded yes, or after a stop, there is no call.
 
     `told_at`: when they said yes to a message that spoke of these calls. It counts only if no other
     yes came later. `unclear_at`: when their phone rang last, if we don't know how that went. A yes
@@ -102,7 +100,7 @@ def why_not_ring(
     return reason
 
 
-# Shorter than any night between 8 PM and 9 AM, so it never holds up the next day's call.
+# So that two tries never fall on either side of midnight.
 APART = timedelta(hours=12)
 
 

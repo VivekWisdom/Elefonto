@@ -4,7 +4,7 @@
 
 | Setting | What it allows |
 |---|---|
-| `LINE_CLOSES=1` | The agent below is live, so it can turn someone away. "Only my people" appears in the owner's Settings, switched off |
+| `LINE_CLOSES=1` | The agent below is live, so it can turn someone away. "Only my people" appears in the owner's Settings, switched on until they switch it off |
 | `LINE_SHARED=1` | Turns the first number into one for the owner and the accounts that the owner named. Needs `LINE_CLOSES`. Each of them, the owner too, first switches it on in their own Settings. **Leave it out if you have a second number** |
 | `LINE_NUMBER` | The number that Settings shows to those who switched it on. With a second number: your own, shown only to you |
 

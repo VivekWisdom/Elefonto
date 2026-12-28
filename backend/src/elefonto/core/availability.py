@@ -11,17 +11,9 @@ from zoneinfo import ZoneInfo
 
 from pydantic import AfterValidator, BaseModel, Field, StrictInt, model_validator
 
-from .hours import FIRST_HOUR, LAST_HOUR
 from .rules import Person
 
 DAYS_AHEAD = 366  # the furthest date the user may set, and how far we look
-OPENS, CLOSES = f"{FIRST_HOUR:02}:00", f"{LAST_HOUR:02}:00"
-
-
-def _in_calling_hours(value: str) -> str:
-    if not OPENS <= value <= CLOSES:
-        raise ValueError("outside calling hours")
-    return value
 
 
 def _real(value: str) -> str:
@@ -30,9 +22,7 @@ def _real(value: str) -> str:
 
 
 # Kept as text, because these are their clock and calendar, not moments. ISO text sorts correctly.
-Clock = Annotated[
-    str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$"), AfterValidator(_in_calling_hours)
-]
+Clock = Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
 Day = Annotated[str, Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"), AfterValidator(_real)]
 Weekday = Annotated[StrictInt, Field(ge=0, le=6)]  # Monday is 0
 
@@ -43,9 +33,14 @@ class _Times(BaseModel, extra="forbid", frozen=True):
 
     @model_validator(mode="after")
     def _in_order(self) -> Self:
-        if self.end <= self.start:
-            raise ValueError("it must end after it starts")
+        if self.end == self.start:
+            raise ValueError("it must end at another time than it starts")
         return self
+
+    @property
+    def into_next_day(self) -> bool:
+        """For someone who works at night: 22:00 to 04:00 belongs to the day it starts."""
+        return self.end < self.start
 
 
 class Usual(_Times):
@@ -60,6 +55,11 @@ class Usual(_Times):
 
 class Once(_Times):
     date: Day
+
+    @property
+    def ends(self) -> tuple[str, str]:
+        day = date.fromisoformat(self.date) + timedelta(days=self.into_next_day)
+        return day.isoformat(), self.end
 
 
 class Away(BaseModel, extra="forbid", frozen=True):
@@ -94,7 +94,7 @@ def without_past(times: Availability, zone: ZoneInfo, now: datetime) -> Availabi
     today, clock = local.date().isoformat(), local.strftime("%H:%M")
     return Availability(
         usual=times.usual,
-        once=[one for one in times.once if (one.date, one.end) > (today, clock)],
+        once=[one for one in times.once if one.ends > (today, clock)],
         away=[one for one in times.away if one.end >= today],
     )
 
@@ -105,30 +105,51 @@ def too_far(times: Availability, now: datetime) -> bool:
 
 
 def _on(times: Availability, zone: ZoneInfo, day: date) -> list[Slot]:
-    """That day's good times, in order, with overlapping ones joined."""
+    """That day's good times from midnight to midnight, in order, with overlapping ones joined."""
+    if times.avoids(day.isoformat()):
+        return []
+    pairs = [(one.start, "24:00" if one.into_next_day else one.end) for one in _of_day(times, day)]
+    before = _of_day(times, day - timedelta(days=1))
+    pairs += [("00:00", one.end) for one in before if one.into_next_day and one.end > "00:00"]
+    joined: list[tuple[str, str]] = []
+    for start, end in sorted(pairs):
+        if joined and start <= joined[-1][1]:
+            start, until = joined.pop()
+            end = max(end, until)
+        joined.append((start, end))
+    return [Slot(*(_moment(day, at, zone) for at in pair)) for pair in joined]
+
+
+def _of_day(times: Availability, day: date) -> list[_Times]:
+    """The ones that start on that day."""
     iso = day.isoformat()
     if times.avoids(iso):
         return []
-    that_day = [one for one in times.usual if day.weekday() in one.days]
-    that_day += [one for one in times.once if one.date == iso]
-    joined: list[tuple[str, str]] = []
-    for start, end in sorted((one.start, one.end) for one in that_day):
-        if joined and start <= joined[-1][1]:
-            start, before = joined.pop()
-            end = max(end, before)
-        joined.append((start, end))
-    return [
-        Slot(*(datetime.combine(day, time.fromisoformat(at), zone) for at in pair))
-        for pair in joined
-    ]
+    usual = [one for one in times.usual if day.weekday() in one.days]
+    return usual + [one for one in times.once if one.date == iso]
+
+
+def _moment(day: date, at: str, zone: ZoneInfo) -> datetime:
+    if at == "24:00":
+        return datetime.combine(day + timedelta(days=1), time(), zone)
+    return datetime.combine(day, time.fromisoformat(at), zone)
+
+
+def _past_midnight(times: Availability, zone: ZoneInfo, slot: Slot) -> Slot:
+    """To its real end, if it goes on into the next day."""
+    if slot.end.time() != time():
+        return slot
+    later = _on(times, zone, slot.end.date())
+    return Slot(slot.start, later[0].end) if later and later[0].start == slot.end else slot
 
 
 def _left_on_day_of(times: Availability, zone: ZoneInfo, now: datetime) -> list[Slot] | None:
-    times = without_past(times, zone, now)
-    today = now.astimezone(zone).date()
-    if not (times.usual or times.once or times.avoids(today.isoformat())):
+    ahead, today = without_past(times, zone, now), now.astimezone(zone).date()
+    if not (ahead.usual or ahead.once or ahead.avoids(today.isoformat())):
         return None
-    return [slot for slot in _on(times, zone, today) if slot.end > now.astimezone(UTC)]
+    # From here on with what is over: a night they were away yesterday isn't theirs after midnight.
+    left = [slot for slot in _on(times, zone, today) if slot.end > now.astimezone(UTC)]
+    return [_past_midnight(times, zone, slot) for slot in left]
 
 
 def _of(person: Person) -> tuple[Availability, ZoneInfo]:
@@ -164,7 +185,8 @@ def next_good(person: Person, now: datetime) -> Slot | None:
     slots = (
         s for ahead in range(DAYS_AHEAD + 1) for s in _on(times, zone, today + timedelta(ahead))
     )
-    return next((slot for slot in slots if slot.end > now), None)
+    found = next((slot for slot in slots if slot.end > now), None)
+    return found and _past_midnight(times, zone, found)
 
 
 def _usual_on(person: Person, day: date) -> list[Slot]:
@@ -198,12 +220,23 @@ def nearest_usual(person: Person, moment: datetime) -> datetime:
 
 
 def good_times_on(person: Person, day: date, now: datetime) -> list[Slot] | None:
-    """Their good times on one day. None when we don't know, as in `good_today`."""
+    """Their good times on one day, the last one to its real end if that is after midnight. None when
+    we don't know, as in `good_today`."""
     times, zone = _of(person)
-    times = without_past(times, zone, now)
-    if not (times.usual or times.once or times.avoids(day.isoformat())):
+    ahead = without_past(times, zone, now)
+    if not (ahead.usual or ahead.once or ahead.avoids(day.isoformat())):
         return None
-    return _on(times, zone, day)
+    return [_past_midnight(times, zone, slot) for slot in _on(times, zone, day)]
+
+
+def day_of(person: Person, moment: datetime) -> date:
+    """The date where they live. In a good time that goes on past midnight, the evening it began:
+    for someone who works at night, a talk at one on Saturday was Friday's."""
+    times, zone = _of(person)
+    local = moment.astimezone(zone)
+    clock, before = local.strftime("%H:%M"), local.date() - timedelta(days=1)
+    still = any(one.into_next_day and clock < one.end for one in _of_day(times, before))
+    return before if still else local.date()
 
 
 def avoids(person: Person, day: date) -> bool:
@@ -227,11 +260,9 @@ def days_until_possible(person: Person, start: datetime) -> int | None:
     return None
 
 
-def an_hour_from(moment: datetime, person: Person) -> Once | None:
-    """A one-off time starting then. None if that isn't inside calling hours where they live."""
+def an_hour_from(moment: datetime, person: Person) -> Once:
+    """A one-off time starting then, on their clock."""
     local = moment.astimezone(ZoneInfo(person.timezone))
     start = local.strftime("%H:%M")
-    if not OPENS <= start < CLOSES:
-        return None
-    end = min((local + timedelta(hours=1)).strftime("%H:%M"), CLOSES)
+    end = (local + timedelta(hours=1)).strftime("%H:%M")
     return Once(**{"date": local.date().isoformat(), "from": start, "to": end})

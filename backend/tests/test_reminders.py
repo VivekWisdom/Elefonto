@@ -50,18 +50,6 @@ def test_someone_who_asked_for_calls_to_stop_is_never_in_the_calendar():
     assert reminders.coming([(stopped, [call])], [reminder()], NOW, INDIA) == []
 
 
-@pytest.mark.parametrize(("at", "outside"), [(8, True), (9, False), (19, False), (20, True)])
-def test_a_reminder_outside_calling_hours_says_so(at, outside):
-    [entry] = ahead([person()], [reminder(at_time=time(at))])
-    assert entry.outside_hours is outside
-
-
-def test_calling_hours_are_theirs_and_not_the_users():
-    far = person(timezone="America/New_York")  # 10 in the evening in India is 11:30 AM there
-    assert ahead([far], [reminder(at_time=time(22))])[0].outside_hours is False
-    assert ahead([far], [reminder(at_time=time(11))])[0].outside_hours is True
-
-
 # --- which day
 
 
@@ -126,10 +114,10 @@ def test_today_shows_only_the_users_own_for_today():
 PEOPLE = [person(), person(id=5, name="Nani"), person(id=7, name="Ravi")]
 
 
-def heard(people=PEOPLE, **said):
+def heard(people=PEOPLE, texts=(), now=NOW, **said):
     form = {"person": 1, "date": "2026-12-27", "time": "18:00", "part_of_day": None}
     form |= {"repeat": None, "note": None} | said
-    return reminders.read_form(json.dumps(form), people, NOW.replace(tzinfo=None))
+    return reminders.read_form(json.dumps(form), people, now.replace(tzinfo=None), texts)
 
 
 def test_a_spoken_reminder_fills_the_form():
@@ -157,7 +145,9 @@ def test_an_impossible_day_is_left_for_the_user(day):
     ("said", "part", "expected"),
     [
         ("06:00", "evening", time(18)),
-        ("06:00", None, time(18)),  # nobody plans a call for six in the morning
+        ("06:00", None, time(18)),  # nobody plans a call for seven in the morning
+        ("07:00", None, time(19)),
+        ("08:00", None, time(8)),
         ("06:00", "morning", time(6)),
         ("10:30", None, time(10, 30)),
         (None, "evening", time(18)),
@@ -169,6 +159,41 @@ def test_an_impossible_day_is_left_for_the_user(day):
 )
 def test_the_time_is_checked(said, part, expected):
     assert heard(time=said, part_of_day=part).at_time == expected
+
+
+@pytest.mark.parametrize(
+    ("said", "day", "expected"),
+    [
+        ("कल शाम छह बजे मम्मी को फ़ोन करना याद दिलाना", "2026-12-25", date(2026, 12, 27)),
+        ("কাল সন্ধ্যায় মাম্মিকে ফোন করার কথা মনে করিয়ে দিও।", "2026-12-25", date(2026, 12, 27)),
+        ("કાલે સાંજે મમ્મીને ફોન કરવાનું યાદ કરાવજે", "2026-12-25", date(2026, 12, 27)),
+        ("ਕੱਲ੍ਹ ਸ਼ਾਮ ਮੰਮੀ ਨੂੰ ਫ਼ੋਨ ਕਰਨਾ ਯਾਦ ਕਰਾਉਣਾ", "2026-12-25", date(2026, 12, 27)),
+        ("परसों शाम को मम्मी को फ़ोन करना याद दिलाना", "2026-12-24", date(2026, 12, 28)),
+        ("Remind me to call her on Thursday evening", "2006-12-31", date(2026, 12, 31)),
+        ("Remind me to call her on Friday evening", "2026-01-01", date(2027, 1, 1)),
+        ("कल शाम मम्मी को फ़ोन करना याद दिलाना", None, None),
+        ("Remind me on Friday evening, she was ill yesterday", "2026-12-25", None),
+        ("कल शाम मम्मी को फ़ोन करना याद दिलाना", "2026-12-20", None),
+        ("कल शाम छह बजे मम्मी को फ़ोन करना याद दिलाना", "2026-12-26", None),
+        ("कल बात नहीं हुई, आज शाम को याद दिलाना", "2026-12-26", TODAY),
+        ("Remind me at six", "soon", None),
+    ],
+)
+def test_a_day_that_was_said_never_becomes_today(said, day, expected):
+    assert heard(texts=(said, ""), date=day, part_of_day="evening").on_date == expected
+
+
+def test_every_day_from_a_day_that_was_said_isnt_from_today():
+    for said, day in (("every day from 15 January", "2007-01-15"), ("कल से रोज़ शाम छह बजे", None)):
+        assert heard(texts=(said,), date=day, repeat="daily").on_date is None, said
+    for said in ("Tomorrow at six", "उद्या सहा वाजता", "நாளை ஆறு மணிக்கு"):
+        assert heard(texts=(said,), date=None).on_date is None, said
+
+
+def test_seven_am_stays_in_the_morning():
+    for said in ("Call Mammi at 7 AM", "Call Mammi at 7 a.m.", "Call Mammi at 7am"):
+        assert heard(texts=(said,), time="07:00").at_time == time(7)
+    assert heard(texts=("I am free at 7",), time="07:00").at_time == time(19)
 
 
 def test_a_time_without_a_day_means_the_next_time_it_is():

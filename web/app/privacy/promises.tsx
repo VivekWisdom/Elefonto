@@ -14,7 +14,7 @@ const PROMISES: Card[] = [
   {
     icon: ["M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18Z", "M12 7v5l3.5 2"],
     title: "You choose how long.",
-    text: "The words of a chat with the AI are kept only if you switch that on. For 30 days, a year, or until you delete them.",
+    text: "With an account, the words of a chat with the AI are kept for 30 days. Make it a year, until you delete them, or not at all.",
   },
   {
     icon: ["M8 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8Z", "M12 12h9v4", "M17 12v3"],

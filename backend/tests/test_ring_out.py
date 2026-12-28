@@ -162,9 +162,14 @@ def test_the_rules_say_no(out, client, database, values, reason):  # noqa: F811
     assert not out["placed"]
 
 
-def test_no_phone_rings_at_night():
-    night = datetime(2026, 12, 26, 18, 0, tzinfo=UTC)  # 11:30 PM in India
-    assert why_not_ring(person(phone_ending="1234"), night) is Refusal.OUTSIDE_HOURS
+def test_outside_the_times_that_suit_them_it_asks_first(out, client, database):  # noqa: F811
+    """No hour is barred, so this is what keeps a phone from ringing at a bad time."""
+    away = {"usual": [], "once": [], "away": [{"from": "2020-01-01", "to": "2090-01-01"}]}
+    database["person"] = person(phone_ending="1234", availability=away)
+    response = press(client)
+    assert (response.status_code, response.json()["detail"]) == (409, "outside_their_times")
+    assert not out["placed"]
+    assert press(client, confirmed=True).status_code < 300 and out["placed"]
 
 
 def test_whatever_stops_a_call_in_the_app_stops_this_one_too():
@@ -478,7 +483,7 @@ def test_another_time_zone_gives_no_second_try(out, client, database, zone):  # 
     assert not out["placed"]
 
 
-def test_the_next_morning_is_a_new_day():
+def test_two_tries_are_twelve_hours_apart():
     who = person()
     evening = datetime(2026, 12, 26, 14, 29, tzinfo=UTC)  # 7:59 PM in India
     morning = datetime(2026, 12, 27, 3, 30, tzinfo=UTC)  # 9 AM

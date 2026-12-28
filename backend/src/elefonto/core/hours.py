@@ -1,7 +1,8 @@
 """When someone's own phone may ring: the hours they chose, on their own clock. No network here.
 
-Only people with an account can choose. Until they have, their phone may ring at any time. Someone
-without an account can't choose, so for them it is `usual`: 9 AM to 8 PM. A phone that may not ring stays silent, and the caller is offered the AI instead.
+Only people with an account can choose. Until they have, their phone may ring at any time, and so may
+that of someone without an account: what suits them is noted by the user (`availability`). A phone
+that may not ring stays silent, and the caller is offered the AI instead.
 """
 
 from datetime import datetime, timedelta
@@ -10,7 +11,6 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, ValidationError
 
-FIRST_HOUR, LAST_HOUR = 9, 20  # from 9 AM until 8 PM
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 Clock = Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
@@ -41,11 +41,6 @@ class RingHours(BaseModel, extra="forbid", frozen=True):
 
     def on(self, day: datetime) -> Span | None:
         return getattr(self, DAYS[day.weekday()])
-
-
-def usual(timezone: str, when: datetime) -> bool:
-    """9 AM to 8 PM there, for someone who has no way to choose."""
-    return FIRST_HOUR <= when.astimezone(ZoneInfo(timezone)).hour < LAST_HOUR
 
 
 def allow(chosen: dict | None, timezone: str, when: datetime) -> bool:

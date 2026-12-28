@@ -62,21 +62,14 @@ def test_stop_always_blocks(practice):
     assert why_not_call(stopped, NOON) is Refusal.STOPPED
 
 
-@pytest.mark.parametrize(
-    ("hour", "minute", "allowed"),
-    [(8, 59, False), (9, 0, True), (19, 59, True), (20, 0, False), (2, 0, False)],
-)
-def test_calls_only_between_9_and_8(hour, minute, allowed):
-    now = NOON.replace(hour=hour, minute=minute)
-    assert why_not_call(person(), now) is (None if allowed else Refusal.OUTSIDE_HOURS)
+@pytest.mark.parametrize("hour", [0, 2, 8, 9, 12, 20, 23])
+@pytest.mark.parametrize("zone", ["Asia/Kolkata", "America/New_York"])
+def test_calls_at_any_hour_unless_they_chose_some(hour, zone):
+    """Some people work at night. What suits them is asked about, not decided here."""
+    assert why_not_call(person(timezone=zone), NOON.replace(hour=hour)) is None
 
 
-def test_calling_hours_follow_their_time_zone_not_ours():
-    # Noon in India is the middle of the night in New York.
-    assert why_not_call(person(timezone="America/New_York"), NOON) is Refusal.OUTSIDE_HOURS
-
-
-def test_only_a_person_you_play_yourself_skips_consent_and_hours():
+def test_only_a_person_you_play_yourself_skips_consent():
     practice = person(is_practice=True, consent_at=None)
     assert why_not_call(practice, NOON.replace(hour=2)) is None
 
@@ -125,14 +118,12 @@ def test_nobody_is_called_in_a_language_that_is_switched_off(monkeypatch, practi
     [
         ({}, 12, True),
         ({}, 9, True),
-        ({}, 8, False),
-        ({}, 20, False),
+        ({}, 2, True),
+        ({}, 23, True),
         ({"stopped_at": "2026-12-02T10:00:00+00:00"}, 12, False),
         ({"consent_at": None}, 12, False),
     ],
 )
-def test_a_phone_rings_only_with_consent_and_in_the_day_whoever_it_is(
-    practice, change, hour, allowed
-):
+def test_a_phone_rings_only_with_consent_whoever_it_is(practice, change, hour, allowed):
     """Anyone's phone can be paired with the practice person, so the rules can't skip it."""
     assert may_ring(person(is_practice=practice, **change), NOON.replace(hour=hour)) is allowed

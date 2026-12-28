@@ -11,8 +11,6 @@ export type Usual = Times["usual"];
 export type Slot = { start: string; end: string };
 
 export const NO_TIMES: Times = { usual: [], once: [], away: [] };
-export const OPENS = "09:00";
-export const CLOSES = "20:00";
 export const INDIA = "Asia/Kolkata";
 const DAY_MS = 86_400_000;
 
@@ -197,16 +195,11 @@ export function nextDate(days: number[], zone: string) {
 }
 
 /** What to put right before saving, or null. The API checks again. */
-export function problemWith(
-  { usual, once, away }: Times,
-  { times: t }: Words,
-  anyHour = false, // for someone who makes calls, where it may be night for the other
-) {
+export function problemWith({ usual, once, away }: Times, { times: t }: Words) {
   if (usual.some(({ days }) => !days.length)) return t.noDays;
   for (const { from, to } of [...usual, ...once]) {
     if (!from || !to) return t.noClock;
-    if (!anyHour && (from < OPENS || to > CLOSES)) return t.outsideHours;
-    if (to <= from) return t.wrongOrder;
+    if (to === from) return t.wrongOrder; // an earlier end is on the next day
   }
   if (once.some(({ date }) => !date)) return t.noDate;
   if (away.some(({ from, to }) => !from || !to)) return t.noDates;

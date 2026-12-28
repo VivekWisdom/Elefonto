@@ -246,7 +246,9 @@ test("only a call to someone certain waits for a yes", () => {
   assert.equal(mayListen(card(call)), true);
   assert.equal(mayListen(card({ ...call, checked: false })), false);
   assert.equal(mayListen(card({ ...call, person: { ...nani, cannot_ring: "stopped" } })), false);
-  assert.equal(mayListen(card({ ...call, outcome: "who", person: undefined, could_be: [nani] })), false);
+  assert.equal(mayListen(card({ ...call, outcome: "who", person: undefined, could_be: [nani] })), true);
+  assert.equal(mayListen(card({ ...call, outcome: "who", person: undefined, could_be: [nani, nani] })), false);
+  assert.equal(mayListen(card({ ...call, outcome: "unknown", could_be: [nani] })), false);
   for (const task of ["talked", "remind", "not_today", "suggest", "last_time", "open"] as const) {
     assert.equal(mayListen(card({ task, person: nani })), false, task);
   }
@@ -259,12 +261,13 @@ test("a yes opens the page that the press opens, and danger comes first", () => 
     return after.indexOf(text);
   };
   const yes = at('if (found.checked && found.answer === "yes") {');
-  assert.match(after, /"yes"\) \{\s*pressed\(\);\s*return router\.push\(callPath\(card\.person\)\);\s*\}/);
+  assert.match(after, /"yes"\) \{\s*pressed\(\);\s*return router\.push\(callPath\(asked\)\);\s*\}/);
   assert.ok(at('answer === "danger") return setCard({ outcome: "danger", checked: true })') < yes);
   assert.ok(at(".catch(() => null)") < yes);
   assert.equal([...after.matchAll(/router\.push/g)].length, 1);
   // He listens only if his question was heard to its end.
-  assert.match(screen, /if \(!here \|\| !heard \|\| failed \|\| !mayListen\(card\)/);
+  const guard = screen.indexOf('if (!heard) return setAside("unasked")');
+  assert.ok(guard > 0 && guard < screen.indexOf("await hearYes("));
 });
 
 test("silence never leaves the browser, and words are sent after a pause", () => {
@@ -276,6 +279,10 @@ test("silence never leaves the browser, and words are sent after a pause", () =>
   assert.equal(goOn([0, 0, ...quiet(48)]), "drop");
   assert.equal(goOn([...quiet(5), ...words(4), ...quiet(5)]), "on");
   assert.equal(goOn([...quiet(5), ...words(4), ...quiet(9)]), "send");
+  // A television goes on talking in the next room.
+  assert.equal(goOn([...quiet(5), ...words(6), ...Array(9).fill(0.01)]), "send");
+  // A door, and then somebody who speaks softly.
+  assert.equal(goOn([...quiet(5), ...Array(3).fill(0.3), ...Array(12).fill(0.06)]), "on");
   assert.equal(goOn([...words(3), ...quiet(9)]), "on"); // the server wants a full second
   assert.equal(goOn([...quiet(5), ...words(45)]), "send");
   // A browser that no longer says how loud it is could send a silence.
@@ -353,7 +360,7 @@ test("if saving fails nothing is said to be done", async () => {
 // --- off, and the claims
 
 test("while it is off nothing speaks, saves by itself or mentions it", () => {
-  assert.match(screen, /const speaks = \(useMe\(\)\?\.tell_speaks \?\? false\) && !types;/);
+  assert.match(screen, /const speaks = useMe\(\)\?\.tell_speaks \?\? false;/);
   assert.match(screen, /const doing = speaks && whatToDo\(/);
   assert.match(screen, /onStart=\{speaks \? unlock : undefined\}/);
   assert.match(read("app/(app)/settings/settings-screen.tsx"), /\{me\.tell_speaks && <SpokenAnswers \/>\}/);

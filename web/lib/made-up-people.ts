@@ -138,7 +138,6 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     kind: "reminder",
     date: today,
     time: "18:00",
-    outside_hours: false,
     ask_time: false,
     reminder: { id: 1, starts: today, note: null, repeat: "weekly" },
   };
@@ -173,7 +172,7 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     [`/api/people/${NOT_YET}/thread`]: [],
     [`/api/people/${AGREED}/moments`]: [],
     [`/api/people/${NOT_YET}/moments`]: [],
-    "/api/words": { keep: null, any_saved: false, endless: false },
+    "/api/words": { keep: null, undecided: false, any_saved: false, endless: false },
     "/api/words/about-me": { any: false },
     "/api/calendar": calendar,
   };

@@ -194,7 +194,6 @@ export function PlannedCard({ entry, isToday, onChange, onDone }: PlannedProps) 
       {!reminder && time && <p className={hint}>{why}</p>}
       {reminder?.note && <p className="text-xl">{reminder.note}</p>}
       {entry.ask_time && <p className={hint}>{words.family.askTime}</p>}
-      {entry.outside_hours && <p className={hint}>{t.outside}</p>}
       {error && (
         <p role="alert" className="text-xl text-danger">
           {words.didntSave}

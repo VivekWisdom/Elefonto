@@ -117,7 +117,7 @@ export function PersonForm({ person, busy, submit, short, pairs, onSubmit }: Pro
   const adult = age ? !MINORS.includes(age) : (person?.is_adult ?? null);
   const asksAgain = Boolean(person?.consent_at) && adult !== person?.is_adult;
   const [slower, setSlower] = useState(person?.speak_slower ?? false);
-  const [translate, setTranslate] = useState(person?.translate_calls ?? false);
+  const [translate, setTranslate] = useState(person?.translate_calls ?? true);
   const [longer, setLonger] = useState(person?.wait_longer ?? false);
   // The AI speaks the user's screen language to them, so with one language there's nothing to do.
   const canTranslate = Boolean(me?.can_translate && adult && me.language !== language);
@@ -150,10 +150,10 @@ export function PersonForm({ person, busy, submit, short, pairs, onSubmit }: Pro
       timezone: zone,
     };
     if (age) values.age_group = age;
+    if (canTranslate) values.translate_calls = translate;
     if (!short) {
       values.speak_slower = slower;
       values.wait_longer = longer;
-      if (canTranslate) values.translate_calls = translate;
       values.every_days = Number(form.get("every_days"));
       values.opening_style = style;
     }
@@ -313,14 +313,6 @@ export function PersonForm({ person, busy, submit, short, pairs, onSubmit }: Pro
           <Fold title={t.howItTalks}>
             <Tick name={t.slower} note={t.slowerHint} on={slower} onChange={setSlower} />
             <Tick name={t.longer} note={t.longerHint} on={longer} onChange={setLonger} />
-            {canTranslate && (
-              <Tick
-                name={t.translate}
-                note={t.translateHint}
-                on={translate}
-                onChange={setTranslate}
-              />
-            )}
             <Row
               name={t.opens}
               note={
@@ -354,6 +346,17 @@ export function PersonForm({ person, busy, submit, short, pairs, onSubmit }: Pro
               />
             </Fold>
           )}
+        </div>
+      )}
+      {/* In sight, because it is on by itself and changes every call the two have. */}
+      {canTranslate && (
+        <div className={above}>
+          <Tick
+            name={t.translate}
+            note={t.translateHint}
+            on={translate}
+            onChange={setTranslate}
+          />
         </div>
       )}
       {adult &&

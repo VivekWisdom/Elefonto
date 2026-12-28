@@ -20,11 +20,16 @@ export type Heard = {
 
 const STEP_MS = 100;
 const SHORTEST = 13; // steps. The server refuses less than a second
-/** In steps: the end in any case, the silence after some words, and how long nobody may say a word. */
-type Limits = { longest: number; pause: number; patience: number };
-const YES: Limits = { longest: 50, pause: 9, patience: 50 };
-/** People stop to think in the middle of a sentence. The server takes 30 seconds. */
-export const SENTENCE: Limits = { longest: 270, pause: 14, patience: 80 };
+/**
+ * In steps: the end in any case, the silence after some words, the same after hardly any, and how long
+ * nobody may say a word.
+ */
+type Limits = { longest: number; pause: number; begun: number; patience: number };
+const YES: Limits = { longest: 50, pause: 9, begun: 9, patience: 50 };
+/** People stop to think in the middle of a sentence, and longer after "Umm…". */
+export const SENTENCE: Limits = { longest: 150, pause: 14, begun: 22, patience: 80 };
+const HARDLY_ANY = 6; // steps with a voice in them
+const OTHERS = 0.25; // a television is quieter than this part of whoever speaks to him
 const QUIETEST = 0.004; // below this it is never a voice
 const SETTLE_MS = 300; // the last of his own words is still in the room
 const ANSWER_MS = 30_000; // the server gives up sooner. Without a network nobody says so
@@ -38,16 +43,21 @@ export function goOn(levels: (number | null)[], limits = YES): "on" | "send" | "
   if (levels.includes(null)) return "drop";
   const over = levels.length >= limits.longest;
   const all = levels as number[];
-  const last = lastWord(all);
+  const spoken = wordsIn(all);
+  const last = spoken.lastIndexOf(true);
   if (last < 0) return levels.length >= limits.patience ? "drop" : "on"; // nobody spoke, so nothing leaves the browser
-  const paused = all.length >= SHORTEST && all.length - 1 - last >= limits.pause;
+  const pause = spoken.filter(Boolean).length < HARDLY_ANY ? limits.begun : limits.pause;
+  const paused = all.length >= SHORTEST && all.length - 1 - last >= pause;
   return over || paused ? "send" : "on";
 }
 
-/** The last step in which somebody spoke, or -1. */
-function lastWord(levels: number[]) {
+/** In which steps they spoke: louder than the room, and than somebody talking further away. */
+function wordsIn(levels: number[]) {
   const room = Math.min(...levels.filter((level) => level > 0)); // 0 is before the first sound arrives
-  return levels.map((level) => level > Math.max(QUIETEST, room * 3)).lastIndexOf(true);
+  const heard = levels.filter((level) => level > Math.max(QUIETEST, room * 3));
+  // The fourth loudest: a door or a cough is short.
+  const theirs = heard.sort((one, other) => other - one)[3] ?? 0;
+  return levels.map((level) => level > Math.max(QUIETEST, room * 3, theirs * OTHERS));
 }
 
 /**
@@ -55,7 +65,7 @@ function lastWord(levels: number[]) {
  * as soon as it is long enough for the server, because it may have been a call for help.
  */
 export function goOnUnwanted(levels: (number | null)[]): "on" | "send" | "drop" {
-  if (levels.includes(null) || lastWord(levels as number[]) < 0) return "drop";
+  if (levels.includes(null) || !wordsIn(levels as number[]).includes(true)) return "drop";
   return levels.length >= SHORTEST ? "send" : "on";
 }
 

@@ -57,6 +57,7 @@ class Choice(BaseModel, extra="forbid"):
 
 
 class ChoiceView(Choice):
+    undecided: bool  # nobody told them yet, so nothing is kept. The app does, and switches it on
     any_saved: bool
     endless: bool  # some of it has no end yet, so choosing a year makes it shorter
 
@@ -105,6 +106,7 @@ async def read_choice(user: MyAccount) -> ChoiceView:
     mine = await saved.setting(user.id)
     return ChoiceView(
         keep=mine.keep_words,
+        undecided=mine.undecided,
         any_saved=await saved.has_any("user_id", user.id),
         endless=await saved.has_any("user_id", user.id, delete_at="is.null"),
     )

@@ -11,6 +11,7 @@ import { en } from "./words/en.ts";
 withSound();
 const { hush, say } = await import("./elephant-voice.ts");
 const { goesOnAfter } = await import("./elephant-open.ts");
+const { dayHeading } = await import("./calendar.ts");
 const { closeEar, hearSentence } = await import("./hear-yes.ts");
 const { isHisOwn, whatToDo } = await import("./at-once.ts");
 const { keepHelp } = await import("./late.ts");
@@ -213,9 +214,17 @@ test("a time alone fills in the open reminder, and only Save saves it", async ()
   await speak(page, 1);
   await speak(page, 2);
   assert.match(asked[1], /&follows=form$/);
-  await until(page, () => page.all("input").some(({ props }) => props.value === "19:00"), "it isn't filled in");
-  assert.ok(page.all("input").some(({ props }) => props.value === six.date), "the day was lost");
+  const line = () => page.all("h1").map(({ text }) => text).join();
+  await until(page, () => line().includes("7 PM"), "it isn't filled in");
+  assert.equal(line(), `Nani · ${dayHeading(six.date, en)} · 7 PM`);
   assert.equal(sent.length, 0);
+  await speak(page, 3);
+  assert.match(asked[2], /&follows=form&shown_at=19%3A00$/);
+  await page.press(en.save);
+  await until(page, () => sent.length === 1, "it isn't saved");
+  assert.equal(sent[0].key, "POST /api/reminders");
+  const { person_id, date, time: at } = { ...sent[0].json };
+  assert.deepEqual([person_id, date, at], [3, six.date, "19:00"]);
 });
 
 test("he listens beside an open reminder only in a conversation, and never beside 112", () => {
@@ -232,7 +241,9 @@ test("what wasn't understood beside an open reminder is said, and the reminder s
   await speak(page, 1);
   await speak(page, 2);
   await until(page, () => lines.includes("missed"), "he says nothing");
-  assert.ok(page.all("input").some(({ props }) => props.value === six.date), "the form is gone");
+  assert.ok(button(page, en.save), "the reminder is gone");
+  await page.press(en.calendar.change);
+  await until(page, () => page.all("input").some(({ props }) => props.value === six.date), "there is no form");
 });
 
 // --- two things

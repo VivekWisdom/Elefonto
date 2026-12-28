@@ -114,6 +114,7 @@ WORDS = CallWords(
         hour="{part} {clock} बजे",
         minutes="{part} {clock} बजे",
         yes="हाँ हाँजी haan haanji",
-        beside_yes="जी ji कॉल फ़ोन फोन call phone को ko अभी abhi करो करें करिए कीजिए कर दो दीजिए लगाओ लगाइए मिलाओ मिलाइए karo karen kar do lagao बिल्कुल ज़रूर जरूर ठीक है theek hai ओके प्लीज़ प्लीज",
+        beside_yes="जी ji कॉल फ़ोन फोन call phone को ko अभी abhi करो करें करिए कीजिए कर दो दीजिए लगाओ लगाइए मिलाओ मिलाइए karo karen kar do lagao बिल्कुल ज़रूर जरूर ठीक है theek hai ओके प्लीज़ प्लीज लगा लगाना लगाइएगा मिला कीजिएगा दीजिएगा दे laga mila de हां",
+        do_it="जी, ji, ठीक है, theek hai, ओके, कर दो, कर दीजिए, करो, करिए, कीजिए, लगाओ, लगाइए, लगा दो, लगा दीजिए, मिलाओ, मिलाइए, मिला दो, मिला दीजिए, बिल्कुल, ज़रूर, जरूर, kar do, laga do, lagao, karo",
     ),
 )

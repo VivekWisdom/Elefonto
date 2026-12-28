@@ -47,7 +47,7 @@ async function ask(path: string, method = "GET", json?: object) {
 
 /**
  * For whoever talks to the AI: that the chat is written down, a no to it, and deleting what is there.
- * Nothing shows when the user never switched it on.
+ * Nothing shows when the user doesn't keep them.
  */
 export function WrittenDown({
   language,

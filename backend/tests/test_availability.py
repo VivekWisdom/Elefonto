@@ -45,17 +45,17 @@ def at(slot):
 # --- what may be set
 
 
-def test_the_edges_of_the_day_are_allowed():
-    whole = Availability.model_validate({"usual": [usual(*range(7), start="09:00", end="20:00")]})
+@pytest.mark.parametrize(
+    ("start", "end"), [("00:00", "23:59"), ("22:00", "04:00"), ("18:00", "00:00")]
+)
+def test_any_hours_of_the_day_are_allowed_also_past_midnight(start, end):
+    whole = Availability.model_validate({"usual": [usual(*range(7), start=start, end=end)]})
     assert whole.usual[0].days == list(range(7))
 
 
 @pytest.mark.parametrize(
     "bad",
     [
-        {"usual": [usual(MON, start="08:59")]},
-        {"usual": [usual(MON, end="20:01")]},
-        {"usual": [usual(MON, start="19:00", end="17:00")]},
         {"usual": [usual(MON, start="17:00", end="17:00")]},
         {"usual": [usual(MON, start="9:00")]},
         {"usual": [usual(MON, start="17:60")]},
@@ -74,7 +74,6 @@ def test_the_edges_of_the_day_are_allowed():
         {"once": [once("2026-02-29")]},
         {"once": [once("20261225")]},
         {"once": [once("2026-12-25T10:00")]},
-        {"once": [once("2026-12-25", start="07:00")]},
         {"once": [once("2026-12-25")] * 21},
         {"away": [away("2026-12-26", "2026-12-25")]},
         {"away": [away("2026-12-26", "soon")]},
@@ -109,6 +108,44 @@ def test_the_next_time_is_the_one_we_are_in_or_the_first_to_come():
     assert at(next_good(them, NOON)) == ("Fri 25 17:00", "19:00")
     assert at(next_good(them, NOON.replace(hour=18))) == ("Fri 25 17:00", "19:00")
     assert at(next_good(them, NOON.replace(hour=19))) == ("Sun 27 10:00", "11:00")
+
+
+# --- someone who works at night
+
+
+NIGHT = usual(FRI, start="22:00", end="04:00")
+
+
+@pytest.mark.parametrize(
+    ("day", "hour", "suits"),
+    [(25, 3, False), (25, 21, False), (25, 22, True), (26, 0, True), (26, 3, True), (26, 4, False)],
+)
+def test_a_time_past_midnight_belongs_to_the_day_it_starts(day, hour, suits):
+    assert suits_now(who(usual=[NIGHT]), NOON.replace(day=day, hour=hour)) is suits
+
+
+def test_a_time_past_midnight_is_shown_whole():
+    them = who(usual=[NIGHT])
+    assert at(next_good(them, NOON)) == ("Fri 25 22:00", "04:00")
+    assert [at(slot) for slot in good_today(them, NOON)] == [("Fri 25 22:00", "04:00")]
+    assert at(next_good(them, NOON.replace(day=26, hour=2))) == ("Sat 26 00:00", "04:00")
+    every = who(usual=[usual(*range(7), start="22:00", end="04:00")])
+    assert [at(slot) for slot in good_today(every, NOON.replace(hour=2))] == [
+        ("Fri 25 00:00", "04:00"),
+        ("Fri 25 22:00", "04:00"),
+    ]
+
+
+def test_a_date_to_avoid_takes_the_night_that_starts_on_it_and_what_goes_on_into_it():
+    late = NOON.replace(day=26, hour=2)
+    for day in ("2026-12-25", "2026-12-26"):
+        assert not suits_now(who(usual=[NIGHT], away=[away(day, day)]), late)
+
+
+def test_a_single_night_is_kept_until_it_is_over():
+    them = who(once=[once("2026-12-25", start="22:00", end="04:00")])
+    for hour, left in ((3, 1), (4, 0)):
+        assert len(current(them, NOON.replace(day=26, hour=hour)).once) == left
 
 
 def test_a_single_day_comes_round_again_next_week():
@@ -236,12 +273,12 @@ def test_times_do_not_apply_to_the_practice_person():
     ("moment", "start", "end"),
     [
         (NOON, "12:00", "13:00"),
-        (NOON.replace(hour=19, minute=30), "19:30", "20:00"),
-        (NOON.replace(hour=20), None, None),
-        (NOON.replace(hour=8), None, None),
+        (NOON.replace(hour=19, minute=30), "19:30", "20:30"),
+        (NOON.replace(hour=23, minute=30), "23:30", "00:30"),
+        (NOON.replace(hour=8), "08:00", "09:00"),
         (datetime(2026, 12, 25, 4, 0, tzinfo=UTC), "09:30", "10:30"),
     ],
 )
-def test_a_better_time_lasts_an_hour_inside_calling_hours(moment, start, end):
+def test_a_better_time_lasts_an_hour_at_any_time(moment, start, end):
     found = an_hour_from(moment, person())
-    assert (found and (found.start, found.end)) == (start and (start, end))
+    assert (found.start, found.end) == (start, end)

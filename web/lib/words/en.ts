@@ -109,7 +109,6 @@ export const en = {
     stopped: "They asked for no more calls from this app, so you can’t call them here.",
     may_have_stopped: "They may have asked us to stop calling. Ask them yourself first.",
     no_consent: "You can call them from here once they’ve said yes to it.",
-    outside_hours: "Calls from here are only between 9 AM and 8 PM where they live.",
     language_off:
       "Calls in their language are switched off for now. You can choose another one in their details.",
   },
@@ -470,6 +469,7 @@ export const en = {
     aiLeft: "The AI has left the call.",
     translating: "The AI is translating. It hears you both and keeps nothing.",
     withoutAi: "Talk without the AI",
+    staysOff: "The AI won’t translate your next calls either. You can switch it on again on their page.",
     emergencyTogether: "The AI told them to call 112 and left. You’re both still on the line.",
 
     // How it ended.
@@ -575,8 +575,7 @@ export const en = {
     weekends: "Weekends",
     noDays: "Choose at least one day for each usual time.",
     noClock: "Fill in both times, or remove that one.",
-    outsideHours: "Calls are only between 9 AM and 8 PM where they live.",
-    wrongOrder: "Each time has to end after it starts.",
+    wrongOrder: "The two times can’t be the same.",
     noDate: "Choose a date, or remove that one.",
     noDates: "Fill in both dates, or remove them.",
     wrongDates: "The last date has to come after the first.",
@@ -601,7 +600,7 @@ export const en = {
   },
 
   timesEditor: {
-    ask: "Ask them: “Which days and times suit you for a call?” Use the time where they live, between 9 AM and 8 PM.",
+    ask: "Ask them: “Which days and times suit you for a call?” Use the time where they live.",
     from: "From",
     to: "To",
     usual: "Usual times",
@@ -820,8 +819,6 @@ export const en = {
     remove: "Remove this reminder",
     toPhone: "Add to your phone’s calendar",
     never: "A reminder only shows here. It never calls anyone by itself.",
-    outside:
-      "The app can’t call them at this time, because it isn’t between 9 AM and 8 PM where they live. You can still call them yourself.",
     asked: "They asked for a call then",
     suggested: "A good day to talk",
   },
@@ -896,6 +893,7 @@ export const en = {
     where: "Only you can see this. The AI won’t use it unless you allow that later, on their page.",
     ai: "The AI may bring this up",
     aiHint: "It may then say it aloud to them on a call. Leave it off for anything private or a surprise.",
+    aiHintOn: "It may then say it aloud to them on a call. Take the tick away for anything private or a surprise.",
     aiNote: "What the AI will know",
     aiCheck: "The AI gets only this, not the letter. Correct it if you like.",
     told: (date: string) =>
@@ -1317,6 +1315,8 @@ export const en = {
     title: "What shall I do?",
     you: "You can say",
     sayCall: "Call Mammi",
+    /** Beside "I'm listening", on one line. Without a word before it, it looked like what he heard. */
+    example: (say: string) => `Try: “${say}”`,
     sayRemind: "Remind me to call Nani on Sunday evening",
     sayLast: "What did Papa say last time?",
     saySuggest: "Who should I call today?",
@@ -1347,9 +1347,6 @@ export const en = {
     listening: "I’m listening. Say yes, or press the button.",
     /** The same while he stays open. Beside it is room for one line. */
     hears: "I’m listening",
-    /** For whoever can’t speak just now, and the way back. */
-    type: "Type instead",
-    speak: "Speak instead",
     noYes: "I didn’t hear a clear yes. Nobody was called.",
     aloud: "Spoken answers",
     aloudAbout: "When you tell me something, I answer aloud. I never read out a recap.",
@@ -1386,8 +1383,10 @@ export const en = {
     nothing: "Nothing found.",
     mine: "What was written down when I talked to the AI",
     mineWarning: "It’s deleted for everyone who has it. Nobody is told.",
-    /** In `setupKept`, for someone who can switch it on. */
-    recordings: "Recordings of calls, or their words unless you switch that on",
+    /** The first in `setupKept`, for someone who has an account. The next two in `words-kept.tsx`. */
+    recordings: "Recordings of calls",
+    words: "What people tell the AI is kept as text for 30 days. You can change that in Settings.",
+    dont: "Don’t keep them",
     invite: (name: string) => `The AI writes chats down for ${name}. You can say no.`,
   },
 };

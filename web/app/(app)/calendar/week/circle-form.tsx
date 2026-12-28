@@ -161,7 +161,7 @@ export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
                 data-busy
                 className={`flex flex-col gap-3 ${matches.length >= MOST_BUSY ? "[&>button]:hidden" : ""}`}
               >
-                <UsualTimes anyHour value={matches} onChange={setMatches} />
+                <UsualTimes value={matches} onChange={setMatches} />
               </div>
             </section>
           )}

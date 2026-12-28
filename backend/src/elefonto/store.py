@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import httpx
 
 from .config import VISITOR_NAMES, demo_names
-from .core import limits, samples
+from .core import kept_words, limits, samples
 from .core.companion import Memory
 from .core.month import LASTS, Choice
 from .core.openings import Style, Voice
@@ -215,6 +215,9 @@ async def keep_space(user: User, auth_user_id: UUID) -> None:
     Many people can share one connection, so someone with an account no longer counts for it."""
     values = {"auth_user_id": str(auth_user_id), "expires_at": None, "key": f"kept:{uuid4()}"}
     values["network"] = None
+    if kept_words.is_on():
+        # With no choice beside it: they haven't been told yet. See `stores/words.Setting`.
+        values["keep_words_since"] = _now()
     params = {"id": f"eq.{user.id}", "auth_user_id": "is.null", "is_owner": "is.false"}
     if not await _send("PATCH", "users", params=params, json=values):
         raise StoreError("the space was kept by someone else first")
@@ -276,6 +279,7 @@ async def add_samples(user: User) -> None:
         name=VISITOR_NAMES[1],
         relation=samples.RELATION,
         is_practice=True,
+        translate_calls=False,  # the user plays them
         last_talked_at=(now - timedelta(days=samples.LAST_TALKED_DAYS_AGO)).isoformat(),
     )
     calls, memories = [], []
@@ -504,7 +508,7 @@ async def practice_person(user: User) -> Person:
         return _pick(Person, rows[0])
     name = (VISITOR_NAMES if user.is_visitor else demo_names())[1]
     try:
-        return await add_person(user.id, name=name, is_practice=True)
+        return await add_person(user.id, name=name, is_practice=True, translate_calls=False)
     except StoreError:  # another request got there first: there can be only one
         rows = await _send("GET", "people", params=params)
         if not rows:
@@ -928,8 +932,10 @@ async def for_jumbo(person_id: int) -> list[Allowed]:
     return [Allowed(row["id"], row["for_jumbo"]) for row in rows]
 
 
-async def keep_moment(person_id: int, text: str, is_letter: bool) -> None:
-    row = {"person_id": person_id, "text": text, "is_letter": is_letter}
+async def keep_moment(
+    person_id: int, text: str, is_letter: bool, for_jumbo: str | None = None
+) -> None:
+    row = {"person_id": person_id, "text": text, "is_letter": is_letter, "for_jumbo": for_jumbo}
     await _send("POST", "moments", json=row)
 
 

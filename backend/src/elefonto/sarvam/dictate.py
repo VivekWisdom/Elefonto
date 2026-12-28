@@ -16,7 +16,7 @@ from ..core.prices import Service, Unit
 
 URL = "https://api.sarvam.ai/v2/dictate"
 SECONDS = 20
-RETRY_AFTER = 1.0  # seconds; what its page says to wait when it is busy
+RETRY_AFTER = (1.0, 3.0)  # seconds. Its page says to wait one when it is busy
 BUSY = {429, 503}
 
 
@@ -37,13 +37,13 @@ async def write_down(clip: bytes, names: Iterable[str], rules: str | None = None
         fields["output_rules"] = rules
     headers = {"api-subscription-key": os.environ["SARVAM_API_KEY"]}
     async with httpx.AsyncClient(headers=headers, timeout=SECONDS) as http:
-        for last in (False, True):
+        for wait in (*RETRY_AFTER, None):
             response = await http.post(
                 URL, data=fields, files={"file": ("said.wav", clip, "audio/wav")}
             )
-            if response.status_code not in BUSY or last:
+            if response.status_code not in BUSY or wait is None:
                 break
-            await asyncio.sleep(RETRY_AFTER)
+            await asyncio.sleep(wait)
     response.raise_for_status()
     found = response.json()
     if found.get("degraded") is None:  # otherwise it isn't billed

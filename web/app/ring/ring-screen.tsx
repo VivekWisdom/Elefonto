@@ -17,6 +17,7 @@ import { KeepMoment } from "@/components/keep-moment";
 import { AskThem, TheirAnswer, useOwnQuestion } from "@/components/one-question";
 import { OurTime } from "@/components/our-time";
 import { useWords } from "@/components/screens";
+import { mayTranslate, TranslateTick } from "@/components/translate-tick";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
@@ -159,6 +160,7 @@ export function RingScreen({
   const [call, setCall] = useState<Call | null>(null);
   const [status, setStatus] = useState<CallStatus>(WAITING);
   const [busy, setBusy] = useState(false);
+  const [staysOff, setStaysOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(false);
@@ -280,6 +282,7 @@ export function RingScreen({
       setStatus(WAITING);
       setSettled(false);
       setCaption(null);
+      setStaysOff(false);
       setCopied(false);
       setSent(false);
       setRangOut(false);
@@ -310,7 +313,19 @@ export function RingScreen({
     if (!call) return;
     setBusy(true);
     setError(null);
-    await talkWithoutAi(call.id).catch(() => setError(t.didntGoThrough));
+    try {
+      await talkWithoutAi(call.id);
+      // It is on by itself, so their own press ends it for this person. The other one's doesn't.
+      const json = { translate_calls: false };
+      if (person) {
+        await api(`/api/people/${person.id}`, { method: "PATCH", json }).then(
+          () => setStaysOff(true),
+          () => setError(words.didntSave), // the AI has left all the same
+        );
+      }
+    } catch {
+      setError(t.didntGoThrough);
+    }
     setBusy(false);
   }
 
@@ -457,6 +472,11 @@ export function RingScreen({
           </p>
         )}
         {note && <p className="text-xl text-muted">{note}</p>}
+        {staysOff && !translating && talking && (
+          <p role="status" className={hint}>
+            {t.staysOff}
+          </p>
+        )}
         {translating && caption && (
           <p lang={langOf(caption)} className="border-l-4 border-accent pl-4 text-2xl">
             {caption}
@@ -500,6 +520,10 @@ export function RingScreen({
         <PracticeLanguage practice={practice} offered={me.call_languages} disabled={busy} />
       )}
 
+      {/* In sight before every call, because the AI would stay between the two. */}
+      {!call && !cannot && !confirming && me?.can_translate && mayTranslate(person, me) && (
+        <TranslateTick key={person.id} person={person} />
+      )}
       {/* Who, and one button. How to open and what to ask are a tap away. */}
       {!call && !cannot && !confirming && me && (
         <div>

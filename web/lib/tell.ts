@@ -86,7 +86,12 @@ export type Card = {
 };
 
 /** What stood on the screen when they spoke: something he had just done, or a form that isn't saved. */
-export type Before = { follows?: "done" | "form"; reminder_id?: number };
+export type Before = {
+  follows?: "done" | "form";
+  reminder_id?: number;
+  /** In that form. After six in the evening, "make it seven" is in the evening too. */
+  time?: string;
+};
 
 export function pathOf(page: PageName, person?: Someone) {
   return page === "person" && person ? `/people/${person.id}` : PAGES[page];
@@ -185,11 +190,17 @@ export function lineFor(card: Card, today: Someone | null): Spoken | null {
   }
 }
 
-/** Whether a spoken yes may answer: only for a call to someone who is certain. */
-export function mayListen(card: Card) {
-  const { outcome, task, person, checked } = card;
-  return outcome === "card" && task === "call" && checked && !!person && !person.cannot_ring;
+/**
+ * Whom a spoken yes may be about: only a call, to the one his question names. That is someone certain,
+ * the only one it may be ("Call Nani?" is the same question), or `today`, the suggestion.
+ */
+export function askedAbout({ outcome, task, person, could_be, checked }: Card, today: Someone | null = null) {
+  const maybe = could_be?.length === 1 ? could_be[0] : null;
+  const call = outcome === "card" ? person : outcome === "who" ? maybe : null;
+  const one = task === "call" ? call : task === "suggest" && outcome === "card" ? today : null;
+  return checked && one && !one.cannot_ring ? one : null;
 }
+export const mayListen = (card: Card, today: Someone | null = null) => askedAbout(card, today) !== null;
 
 /** What he answered, in one line, as the heading of his card says it. null where 112 comes first. */
 export function hisAnswer(card: Card, today: Someone | null, words: Words): string | null {
