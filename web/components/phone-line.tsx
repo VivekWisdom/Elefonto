@@ -41,7 +41,11 @@ export function PhoneLine() {
   return (
     <section className="flex flex-col gap-4">
       <h2 className={heading}>{t.title}</h2>
-      {line.own_number && <p className="text-xl font-semibold">{t.mine(line.own_number)}</p>}
+      {line.own_number && (
+        <p className="text-xl font-semibold">
+          <InOnePiece text={t.mine(line.own_number)} number={line.own_number} />
+        </p>
+      )}
       {line.has_own && (
         <Switch
           on={line.only_my_people}
@@ -60,7 +64,11 @@ export function PhoneLine() {
       )}
       {line.shared && line.on && (
         <p className="text-xl">
-          {line.number && <span className="block font-semibold">{t.number(line.number)}</span>}
+          {line.number && (
+            <span className="block font-semibold">
+              <InOnePiece text={t.number(line.number)} number={line.number} />
+            </span>
+          )}
           {t.limit(line.calls_a_day)}
         </p>
       )}
@@ -70,6 +78,18 @@ export function PhoneLine() {
         </p>
       )}
     </section>
+  );
+}
+
+/** The sentence, with its number on one line, however narrow the screen. */
+function InOnePiece({ text, number }: { text: string; number: string }) {
+  const at = text.indexOf(number);
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="whitespace-nowrap">{number}</span>
+      {text.slice(at + number.length)}
+    </>
   );
 }
 

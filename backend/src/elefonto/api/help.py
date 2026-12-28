@@ -46,8 +46,10 @@ async def someone_needs_help(
     request: Request, tasks: BackgroundTasks, authorization: Annotated[str, Header()] = ""
 ) -> Alerted:
     """The agent has just told a caller to call 112. It waits for our answer, so the notification
-    goes out after it. The same call can ask again without a second alert."""
+    goes out after it. But first we look up whom to alert: if that fails, so does our answer, and the
+    agent says 112 again. The same call can ask again without a second alert."""
     from .app import at_home, body_of, the_lines
+    from .ring_out import ring_of
 
     every = the_lines()
     line = phone_line.whose(
@@ -62,18 +64,25 @@ async def someone_needs_help(
         needed = Needed.model_validate_json(await body_of(request))
     except ValidationError:
         raise HTTPException(422, "Not a call") from None  # its text would repeat what was sent
-    if needed.ring:
-        # Its agent may have the secret of either number. The ticket alone says whose call it is.
-        await placed_by_us(needed.ring, needed.interaction, every[0], tasks)
+    # The agent of a call that the AI placed may have the secret of either number. Our ticket alone says
+    # whose call it is. Without a right one it is a call to this number, like any other.
+    if needed.ring and (ring_id := ring_of(needed.ring, every[0])):
+        await placed_by_us(ring_id, needed.interaction, tasks)
         return Alerted()
     phone, call_id = needed.phone or "", incoming.id_for(needed.interaction, line.via)
     if line.shared:
-        tasks.add_task(phone_line.alert_whoever, call_id, phone, line)
-        return Alerted()
-    user, person = await at_home(phone, line)
-    if not await told_nothing_is_kept(user, person, line):
-        tasks.add_task(phone_line.alert, call_id, user, person, incoming.ending(phone))
-    return Alerted()
+        if found := await phone_line.on_lists(phone, line):
+            ending = incoming.ending(phone)
+            tasks.add_task(phone_line.alert_each, call_id, ending, found, line)
+            return Alerted()
+    else:
+        user, person = await at_home(phone, line, surely=True)
+        if not await told_nothing_is_kept(user, person, line):
+            tasks.add_task(phone_line.alert, call_id, user, person, incoming.ending(phone))
+            return Alerted()
+    if needed.ring:
+        raise nobody_to_alert()
+    return Alerted()  # a stranger on a line that takes no messages, who has heard that
 
 
 async def told_nothing_is_kept(
@@ -88,15 +97,21 @@ async def told_nothing_is_kept(
         return False
 
 
-async def placed_by_us(
-    ticket: str, interaction: str, line: phone_line.Settings, tasks: BackgroundTasks
-) -> None:
-    from .ring_out import ring_behind
+def nobody_to_alert() -> HTTPException:
+    """On a call that the AI seems to have placed. The agent then says 112 again."""
+    logger.error("someone on a call that we placed may need help, and nobody could be alerted")
+    return HTTPException(404, "No such call")
 
-    if ring := await ring_behind(ticket, line):
-        call_id = incoming.id_for(interaction, incoming.Via.RING_OUT)
-        ending = ring.person.phone_ending or ""
-        tasks.add_task(phone_line.alert, call_id, ring.user, ring.person, ending)
+
+async def placed_by_us(ring_id: UUID, interaction: str, tasks: BackgroundTasks) -> None:
+    from .ring_out import rings
+
+    ring = await rings.find(ring_id)
+    if ring is None:
+        raise nobody_to_alert()
+    call_id = incoming.id_for(interaction, incoming.Via.RING_OUT)
+    ending = ring.person.phone_ending or ""
+    tasks.add_task(phone_line.alert, call_id, ring.user, ring.person, ending)
 
 
 # --- the screen behind the notification

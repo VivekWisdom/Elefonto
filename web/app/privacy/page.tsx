@@ -86,11 +86,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "If people can ring a phone number that the AI answers",
-    "For now only the maker of this app has this. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days.",
+    "For now only the maker of this app has this. For someone you add, a scrambled form of their number and its last four digits, never the number itself. For each call, when it was, whether it sounded like an emergency, whether they may have asked for calls to stop, and the same short notes, without a mood. You get an alert while someone you saved is on the phone with the AI. For that we keep who it is and when it began and ended, until the daily clean-up once it’s a day old. A call from a number you haven’t saved is kept with its last four digits, and deleted after 30 days. If a caller seems to need help, also when you were alerted and those four digits, for 30 days.",
   ],
   [
     "What that phone number could do later",
-    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all. An alert while someone you saved is on the phone with the AI: we would keep who it is, when it began and ended, and whether you pressed Join, until the daily clean-up once it’s a day old. Join, only for the maker: the AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
+    "All of this is off for now. One number for accounts that the maker named: it would answer for you only once you switch it on in Settings, and say your first name to anyone who rings from a number you have saved, or who fakes it. “Only my people”: a call from a number that isn’t saved would leave nothing but a count of those turned away. A shared number would keep nothing of it at all. Join, only for the maker: you press it on that alert, which we would keep with it. The AI puts the caller through and leaves, but Sarvam may record your talk too, and keep it for a day.",
   ],
   [
     "If the AI rings someone’s ordinary phone for you",

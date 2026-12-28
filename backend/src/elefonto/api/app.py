@@ -1523,9 +1523,11 @@ async def nobody_is_there(_request: Request, _error: NobodysLine) -> JSONRespons
     return JSONResponse({"detail": "There is no phone line"}, 404, background=telling)
 
 
-async def at_home(phone: str, line: phone_line.Settings) -> tuple[store.User, Person | None]:
-    """Whose line it is, and who rings."""
-    user, person = await phone_line.reach(phone, line)
+async def at_home(
+    phone: str, line: phone_line.Settings, *, surely: bool = False
+) -> tuple[store.User, Person | None]:
+    """Whose line it is, and who rings. `surely`: in doubt it fails."""
+    user, person = await phone_line.reach(phone, line, surely=surely)
     if user is None:
         raise NobodysLine
     return user, person

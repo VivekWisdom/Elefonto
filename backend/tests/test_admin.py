@@ -5,6 +5,7 @@ All people, emails and numbers are made up. The switches for features are in `te
 import asyncio
 import json
 import logging
+import os
 import re
 from typing import get_args
 
@@ -21,7 +22,7 @@ from elefonto.stores import feedback
 from .test_help import need_help
 from .test_live import KEY, house, on_the_phone, press, says  # noqa: F401
 from .test_phone_line import HOOK, NUMBER, SIGNING, ask, deliver, finished
-from .test_two_lines import SECOND, both  # noqa: F401
+from .test_two_lines import FIRST, HOOK_2, SECOND, SHARED, both, rung  # noqa: F401
 
 MEERA, TARA = "meera@example.test", "tara@example.test"
 TABLES = {"service_settings", "admin_log", "rpc/find_accounts"}  # of this page's migration
@@ -400,6 +401,95 @@ def test_when_the_link_cant_be_read_the_last_one_known_counts(home, monkeypatch)
     assert ask(home.sarvam, NUMBER).json()["user_name"] == "Tara"
     wakes_up()  # and one that never knew it goes by the server's settings
     assert ask(home.sarvam, NUMBER).json()["user_name"] == "Meera"
+
+
+# --- a call for help. The agent hears "ok" only if we know whom to alert, or else it says 112 again
+
+
+def breaks(home, monkeypatch, *tables) -> None:
+    """These can't be read any more. None named: nothing can."""
+    real = home.db.send
+
+    async def broken(method, table, **request):
+        if not tables or table in tables:
+            raise store.StoreError("no")
+        return await real(method, table, **request)
+
+    monkeypatch.setattr(store, "_send", broken)
+
+
+@pytest.mark.parametrize("linked", [True, False])
+@pytest.mark.parametrize("woke_up", [True, False])
+@pytest.mark.parametrize("phone", [NUMBER, None])
+def test_if_nothing_can_be_looked_up_a_call_for_help_isnt_answered_ok(
+    home, monkeypatch, linked, woke_up, phone
+):
+    if linked:
+        link(home)
+    ask(home.sarvam, NUMBER)
+    if woke_up:
+        wakes_up()
+    home.told.clear()
+    breaks(home, monkeypatch)
+    assert need_help(home.sarvam, phone=phone).status_code == 503
+    assert not home.told
+
+
+def test_a_call_for_help_goes_to_the_last_account_known(home, monkeypatch):
+    link(home)
+    ask(home.sarvam, NUMBER)
+    home.told.clear()
+    breaks(home, monkeypatch, "service_settings")
+    assert need_help(home.sarvam).json() == {"ok": True}
+    assert [(name, sent["kind"]) for name, sent, _ in home.told] == [("Tara", "emergency")]
+
+
+def test_a_call_for_help_never_goes_to_an_account_that_may_be_the_wrong_one(home, monkeypatch):
+    """A server that just woke up, and can't read what the line is linked to."""
+    link(home)
+    wakes_up()
+    breaks(home, monkeypatch, "service_settings")
+    assert need_help(home.sarvam).status_code == 503
+    assert not home.told
+
+
+def test_before_the_migration_a_call_for_help_goes_where_the_server_says(home):
+    home.db.missing |= TABLES
+    wakes_up()
+    assert need_help(home.sarvam).json() == {"ok": True}
+    assert [name for name, *_ in home.told] == ["Meera"]
+
+
+def everything_off(home) -> None:
+    for feature in switches.Feature:
+        home.db._add("service_settings", {"key": f"feature:{feature}", "is_on": False}, "", {})
+    switches.forget()
+
+
+def test_on_the_shared_line_help_is_looked_up_first_whatever_is_switched_off(both, monkeypatch):  # noqa: F811
+    everything_off(both)
+    assert need_help(both.sarvam, HOOK_2).json() == {"ok": True}
+    assert [(name, sent["kind"]) for name, sent, _ in both.told] == [("Meera", "emergency")]
+    both.told.clear()
+    breaks(both, monkeypatch, "people")
+    assert need_help(both.sarvam, HOOK_2, interaction="call-2").status_code == 503
+    assert not both.told
+
+
+@pytest.mark.parametrize("line", [FIRST, SHARED])
+def test_help_on_a_call_that_the_ai_placed_counts_whatever_is_switched_off(rung, line):  # noqa: F811
+    rung.user(rung.other)["email"] = TARA
+    link(rung)
+    everything_off(rung)
+    assert need_help(rung.sarvam, line[0], ring=rung.ticket).json() == {"ok": True}
+    # For the one whose person was rung, not for the one with the line.
+    assert [(name, sent["name"]) for name, sent, _ in rung.told] == [("Meera", "Kamla")]
+
+
+def test_spaces_around_a_secret_dont_make_it_missing(both, monkeypatch):  # noqa: F811
+    for name in ("LINE_HOOK_SECRET", "SHARED_LINE_HOOK_SECRET", "SHARED_LINE_NUMBER"):
+        monkeypatch.setenv(name, f" {os.environ[name]}\n")
+    assert [line["missing"] for line in overview(both)["lines"]] == [[], []]
 
 
 def test_a_link_that_takes_too_long_is_not_waited_for(home, monkeypatch):

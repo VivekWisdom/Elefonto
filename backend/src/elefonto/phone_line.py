@@ -57,27 +57,32 @@ class Settings:
 
 FIRST_NEEDS = ("LINE_USER_ID", "LINE_HOOK_SECRET", "LINE_WEBHOOK_SECRET", "PHONE_KEY_SECRET")
 SECOND_NEEDS = ("SHARED_LINE_HOOK_SECRET", "SHARED_LINE_WEBHOOK_SECRET", "SHARED_LINE_NUMBER")
+# The key for numbers stays exactly as it is set, also with a space. Any change to it would forget
+# every number that was saved.
+AS_IT_IS = ("LINE_USER_ID", "PHONE_KEY_SECRET")
+
+
+def _value(name: str) -> str:
+    """Whoever copies a secret easily takes a space or a line break along, which no request has."""
+    value = os.environ.get(name) or ""
+    return value if name in AS_IT_IS else value.strip()
 
 
 def missing(via: Via) -> list[str]:
     """The settings that keep this number off: not there, too short, or a secret used twice. Only
     their names."""
-
-    def value(name: str) -> str:
-        return os.environ.get(name) or ""
-
     if via is Via.FIRST:
         user, *secrets = FIRST_NEEDS
-        wrong = [] if value(user).isdecimal() else [user]
-        return wrong + [name for name in secrets if len(value(name)) < SECRET_LENGTH]
+        wrong = [] if _value(user).isdecimal() else [user]
+        return wrong + [name for name in secrets if len(_value(name)) < SECRET_LENGTH]
     *secrets, number = SECOND_NEEDS
     # A request shows only its secret, so with the same one nobody could tell which number it is
     # about.
-    firsts = {value(name) for name in FIRST_NEEDS}
-    wrong = [n for n in secrets if len(value(n)) < SECRET_LENGTH or value(n) in firsts]
-    if not value(number):
+    firsts = {_value(name).strip() for name in FIRST_NEEDS}
+    wrong = [n for n in secrets if len(_value(n)) < SECRET_LENGTH or _value(n) in firsts]
+    if not _value(number):
         wrong.append(number)
-    return wrong if value("SHARED_LINE_ON") == "1" else [*wrong, "SHARED_LINE_ON"]
+    return wrong if os.environ.get("SHARED_LINE_ON") == "1" else [*wrong, "SHARED_LINE_ON"]
 
 
 def settings() -> Settings | None:
@@ -85,7 +90,7 @@ def settings() -> Settings | None:
     turns numbers into keys, and there must be only one."""
     if missing(Via.FIRST):
         return None
-    user, *secrets = (os.environ[name] for name in FIRST_NEEDS)
+    user, *secrets = (_value(name) for name in FIRST_NEEDS)
     may = ("LINE_CLOSES", "LINE_SHARED", "LINE_ALERTS", "LINE_JOINS")
     closes, shared, alerts, joins = (os.environ.get(name) == "1" for name in may)
     shared = closes and shared
@@ -113,7 +118,7 @@ def _beside(first: Settings) -> Settings | None:
     """The second number. Off unless all of it is set, and nothing it has is the first one's."""
     if first.shared or missing(Via.SECOND):
         return None
-    hook, webhook, number = (os.environ[name] for name in SECOND_NEEDS)
+    hook, webhook, number = (_value(name) for name in SECOND_NEEDS)
     return Settings(
         NOBODY,
         hook,
@@ -151,12 +156,16 @@ async def who_rang(phone: str, line: Settings) -> Person | None:
     return await store.find_by_phone(line.user_id, key) if key else None
 
 
-async def reach(phone: str, line: Settings) -> tuple[store.User | None, Person | None]:
+async def reach(
+    phone: str, line: Settings, *, surely: bool = False
+) -> tuple[store.User | None, Person | None]:
     """Whose this line is, and who rings. No user: that account is gone.
 
     A server that has just woken up doesn't know yet what the line is linked to, and the agent waits
     5 seconds. So everything is asked at once, also for the account in the server's settings, and
-    that answer counts only if the line was never linked or the link can't be read."""
+    that answer counts only if the line was never linked or the link can't be read. `surely`: not
+    even then, if this server never knew it. An alert must not go to a wrong account as if it were
+    the right one."""
     home, *otherwise = await asyncio.gather(
         switches.home_of(line.via, _key(phone, line)),
         store.find_user_by_id(line.user_id),
@@ -168,6 +177,8 @@ async def reach(phone: str, line: Settings) -> tuple[store.User | None, Person |
     for error in (home, *otherwise):
         if isinstance(error, BaseException):
             raise error
+    if surely and not switches.known():
+        raise store.StoreError("nobody knows whose line this is")
     user, person = otherwise
     return user, person
 
@@ -348,11 +359,9 @@ def alert_id(call_id: UUID, user: store.User, line: Settings) -> UUID:
     return incoming.marked(each, line.via)
 
 
-async def alert_whoever(call_id: UUID, phone: str, line: Settings) -> None:
+async def alert_each(call_id: UUID, ending: str, found: Sequence[Reached], line: Settings) -> None:
     """During a call to the shared number. Everyone it may be for is told: a false alarm costs less
     than a miss."""
-    ending = incoming.ending(phone)
-    found = await on_lists(phone, line)
     await asyncio.gather(
         *(alert(alert_id(call_id, e.user, line), e.user, e.person, ending) for e in found)
     )

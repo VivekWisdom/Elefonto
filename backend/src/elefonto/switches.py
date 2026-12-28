@@ -112,6 +112,11 @@ async def surely_allows(feature: Feature) -> bool:
     return _memory.sure and allows(feature)
 
 
+def known() -> bool:
+    """Whether there ever was an answer, or it is sure that there is nothing to know yet."""
+    return _memory.ever or _memory.sure
+
+
 def account_of(line: str, otherwise: int) -> int:
     """The account that a line is linked to: on the page, or `otherwise` on the server. 0 is nobody:
     a line whose account was deleted never goes back to an older one by itself."""
