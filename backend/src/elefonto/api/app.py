@@ -83,6 +83,7 @@ from ..stores import trust as stops
 from ..stores import words as kept_chats
 from . import access as phone_access
 from . import accounts, asks, circles, direct, messages, my_hours, own_phone, phone, ring_out, trust
+from . import chat as chats
 from . import feedback as thoughts
 from . import help as helping
 from . import line as line_switches
@@ -101,6 +102,7 @@ app.include_router(my_hours.router)
 app.include_router(accounts.router)
 app.include_router(direct.router)
 app.include_router(messages.router)
+app.include_router(chats.router)
 app.include_router(circles.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
@@ -450,6 +452,7 @@ class Me(BaseModel):
     can_send_messages: bool  # in their own cloned voice
     can_keep_words: bool  # whether the words of chats can be written down for them
     can_tell: bool  # tell the elephant on Today what to do
+    can_chat: bool  # one chat for each person, on their page
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -903,12 +906,11 @@ async def add_person(user: MyUser, new: NewPerson) -> PersonView:
     return PersonView(**view(added))
 
 
-@app.get("/api/people/{person_id}")
-async def read_person(person: MyPerson, user: MyUser) -> PersonDetail:
-    rows = await in_their_language(user, person, await store.past_recaps(person.id))
-    moods = [recap.Mood(row["mood"]) for row in rows if row["mood"]]
+async def as_past_recaps(user: store.User, person: Person, rows: list[dict]) -> list[PastRecap]:
+    """In the language of the user's screens. Only for the user, never for the person."""
+    rows = await in_their_language(user, person, rows)
     written_down = await with_words(user, rows)
-    recaps = [
+    return [
         PastRecap(
             **{key: row[key] for key in ("id", "created_at", "is_sample", "incoming")},
             **recap_fields(row),
@@ -916,6 +918,13 @@ async def read_person(person: MyPerson, user: MyUser) -> PersonDetail:
         )
         for row in rows
     ]
+
+
+@app.get("/api/people/{person_id}")
+async def read_person(person: MyPerson, user: MyUser) -> PersonDetail:
+    rows = await store.past_recaps(person.id)
+    moods = [recap.Mood(row["mood"]) for row in rows if row["mood"]]
+    recaps = await as_past_recaps(user, person, rows)
     calls = await store.latest_calls(person.id)
     better = today.better_time(person, calls, datetime.now(UTC))
     if better and better.said:
@@ -1663,6 +1672,7 @@ async def me(user: MyUser) -> Me:
         can_send_messages=messages.is_on(),
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
         can_tell=telling.is_on(),
+        can_chat=chats.is_on(),
         notify_key=notify.public_key(),
     )
 
