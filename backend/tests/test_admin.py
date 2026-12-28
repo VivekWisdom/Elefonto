@@ -267,6 +267,7 @@ def test_a_linked_line_answers_for_that_account_and_moves_nobody(home, monkeypat
     before = [dict(row) for row in home.db.rows("people")]
     assert link(home).status_code == 204
     assert home.db.rows("people") == before
+    assert home.other.get("/api/me").json()["has_line"] is True  # at once, on this server
     # Kamla is on Meera's list, so for Tara she is a stranger.
     assert ask(home.sarvam, NUMBER).json()["user_name"] == "Tara"
     assert ask(home.sarvam, NUMBER).json()["mode"] == "message"

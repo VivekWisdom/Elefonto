@@ -327,6 +327,7 @@ class TestMessages:
         path = f"/api/people/{texts.mother['id']}/messages"
         text = {"wrote": "Hi", "says": "Hi"}
         for last, sent in (
+            ("/say", None),
             ("/draft", {"text": "Hi"}),
             ("/hear", text),
             ("", text | {"approval": "x"}),
