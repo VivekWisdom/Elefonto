@@ -245,6 +245,14 @@ FIELDS = {
         ),
     },
     ("PUT", "/api/admin/feedback/{which}"): set(),
+    # How the elephant does. Counts say nothing about anyone, and a sentence is one that somebody
+    # chose to send, without who it was.
+    ("GET", "/api/elephant"): {
+        *("counts.since", "counts.all", "counts.languages", "counts.tasks"),
+        *("counts.days.day", "counts.days.told", "counts.days.understood"),
+        *(f"sentences.{name}" for name in ("id", "day", "said", "language", "outcome", "task")),
+    },
+    ("DELETE", "/api/elephant/sentences/{number}"): set(),
     ("GET", "/api/feedback"): {
         "ready",
         *("written.id", "written.wrote", "written.version", "written.language"),
@@ -280,11 +288,15 @@ def test_every_answer_has_only_the_fields_on_this_list():
             access.router,
             trust.router,
             module.thoughts.router,
+            module.elephant.owners,
         )
         for route in router.routes
         if isinstance(route, APIRoute) and route.endpoint.__name__ != "nothing_else"
         for method in route.methods
     }
+    # The bench shows the owner what is in their own space: `test_elephant.py`.
+    for bench in ("hear", "read"):
+        found.pop(("POST", f"/api/elephant/{bench}"))
     # For everyone. The replies are to what they wrote themselves.
     for theirs in (("POST", ""), ("GET", "/replies"), ("POST", "/replies/read")):
         found.pop((theirs[0], f"/api/feedback{theirs[1]}"))

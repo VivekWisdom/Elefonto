@@ -121,6 +121,7 @@ NEVER_ASK = {
     },
     "api/app.py": {"forget_voices", "delete_voice"},  # which is free
     "api/asks.py": {"write"},  # after `make` has asked
+    "api/elephant.py": {"hear", "read_typed"},  # only for the owner, whom the limit never stops
 }
 ASKS_SARVAM = re.compile(
     r"voice\.client\(\)|dictate\.write_down\(|planner\.understand\(|ring_out\.place\("

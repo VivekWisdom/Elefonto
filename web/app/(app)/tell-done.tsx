@@ -20,7 +20,7 @@ export function Say({ line, person_id, reminder_id }: Spoken) {
 }
 
 /** The same, if his own words couldn't be fetched. */
-function inOurWords({ who, reminder }: Done, words: Words) {
+export function inOurWords({ who, reminder }: Done, words: Words) {
   const { tell: t } = words;
   if (!reminder) return t.notedNotToday(who.name);
   const when = [dayHeading(reminder.date, words), clockText(reminder.time, words)];

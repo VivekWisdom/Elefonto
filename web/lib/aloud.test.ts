@@ -138,7 +138,7 @@ test("the rest of the cards", () => {
 
 test("a request names a line, and never words", async () => {
   const saying = say({ line: "call", person_id: 3 });
-  await settle();
+  for (let tries = 0; !players.length && tries < 50; tries++) await settle(); // a busy computer
   assert.deepEqual(asked.map(({ path, body }) => [path, body]), [
     ["/api/tell/speak", { line: "call", person_id: 3 }],
   ]);
@@ -251,7 +251,8 @@ test("a yes opens the page that the press opens, and danger comes first", () => 
     assert.ok(after.includes(text), text);
     return after.indexOf(text);
   };
-  const yes = at('if (found.checked && found.answer === "yes") return router.push(callPath(card.person));');
+  const yes = at('if (found.checked && found.answer === "yes") {');
+  assert.match(after, /"yes"\) \{\s*pressed\(\);\s*return router\.push\(callPath\(card\.person\)\);\s*\}/);
   assert.ok(at('answer === "danger") return setCard({ outcome: "danger", checked: true })') < yes);
   assert.ok(at(".catch(() => null)") < yes);
   assert.equal([...after.matchAll(/router\.push/g)].length, 1);

@@ -15,6 +15,7 @@ from elefonto import store
 from elefonto.core.rules import Person
 
 from .fake_costs import FUNCTIONS, Costs
+from .fake_elephant import ITS_FUNCTIONS, Elephant, sentence
 
 # Many to one: the column of a table, and what it points to. As in the migrations.
 PARENTS = {
@@ -167,6 +168,7 @@ DEFAULTS = {
         "reply_read_at": None,
     },
     "last_runs": dict,
+    "elephant_sentences": sentence,
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
     "daily_limits": lambda: {
         "changed_at": now(),
@@ -245,7 +247,7 @@ def _is(row: dict, wanted: dict) -> bool:
     return all(_any(row, w) if c == "or" else _compare(row[c], w) for c, w in wanted.items())
 
 
-class FakeDb(Costs):
+class FakeDb(Costs, Elephant):
     def __init__(self) -> None:
         self.tables: dict[str, list[dict]] = {}
         self.ids = count(1)
@@ -264,6 +266,8 @@ class FakeDb(Costs):
         params = dict(params or {})
         if table in FUNCTIONS:
             return getattr(self, FUNCTIONS[table])(**(json or {}))
+        if table in ITS_FUNCTIONS:
+            return getattr(self, ITS_FUNCTIONS[table])(**json)
         if table == "rpc/set_phone_access":
             return self._set_phone_access(**json)
         if table == "rpc/find_accounts":

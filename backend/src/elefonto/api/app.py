@@ -79,6 +79,7 @@ from ..sarvam import month as chooser
 from ..stores import accounts as linked
 from ..stores import admin as changes_made
 from ..stores import costs as costs_kept
+from ..stores import elephant as told_him
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
@@ -95,6 +96,7 @@ from . import (
     circles,
     costs,
     direct,
+    elephant,
     health,
     messages,
     my_hours,
@@ -151,6 +153,8 @@ def only_if_told(_user: who.MyUser) -> None:
 
 
 app.include_router(telling.router, dependencies=[Depends(only_if_told)])
+app.include_router(elephant.router, dependencies=[Depends(only_if_told)])
+app.include_router(elephant.owners)
 # Not this one: it only goes on with what began on the card, and one of its answers may be a danger.
 app.include_router(answers.router)
 
@@ -2196,6 +2200,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         stops.forget_old_faults,
         changes_made.forget_old_changes,
         costs_kept.forget_old,
+        told_him.forget_old,
     ):
         await by_itself(step)
     if lost := await by_itself(stops.give_up_on_lost_recaps):
