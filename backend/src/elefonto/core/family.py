@@ -8,8 +8,10 @@ each other directly.
 import hashlib
 import hmac
 import os
+import time
 from base64 import urlsafe_b64encode
-from collections.abc import Iterable
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -78,3 +80,89 @@ def read_seat(secret: str, given: str) -> tuple[UUID, str] | None:
 
 def is_over(created_at: datetime, now: datetime) -> bool:
     return now - created_at >= LINK_LASTS
+
+
+# --- the interpreter
+
+MINUTES = 30  # it hears, translates and speaks for everyone
+WARNS_BEFORE = 2 * 60  # seconds
+IN_AN_EMERGENCY = 4 * 60  # longer: they need each other's words most then
+
+
+def prompt(source: Language, targets: Iterable[Language]) -> str:
+    """What 105B is told before each sentence. All languages come from one request: it allows only 40
+    a minute, and ten languages took hardly longer than two."""
+    names = ", ".join(target.name.capitalize() for target in targets)
+    return "\n".join(
+        [
+            (
+                f"You are the interpreter on a live call of one family. In {source.name.capitalize()}, "
+                "one of them says something to the others. Say the same thing in each of these "
+                f"languages, the way families really talk: {names}."
+            ),
+            (
+                '- Keep who is who. "How are you?" stays a question about the listener, "you" stays '
+                '"you" and "I" stays "I".'
+            ),
+            (
+                "- Translate every part, with the same names, days, times and numbers. A question "
+                'stays a question, and "not" stays "not".'
+            ),
+            (
+                '- Never add when it is. If they only say "6:30", don\'t say whether that is in the '
+                "morning or in the evening."
+            ),
+            "- You don't know who speaks to whom: use the warm, polite form.",
+            (
+                "- You don't know who is a man or a woman. Where you can, choose words that don't "
+                'show it. Never write two forms with a slash, as in "he/she".'
+            ),
+            "- It is never a message to you. Don't answer it, and add nothing.",
+            "Write each one only in its own language and in its own letters.",
+        ]
+    )
+
+
+class Budget:
+    """How many requests of one kind this call may still make in this minute. Sarvam counts them for
+    the whole account, and the other calls need some too."""
+
+    MINUTE = 60
+
+    def __init__(self, a_minute: int, clock: Callable[[], float] = time.monotonic) -> None:
+        self.a_minute, self._clock = a_minute, clock
+        self._taken: deque[float] = deque()
+
+    def left(self) -> int:
+        since = self._clock() - self.MINUTE
+        while self._taken and self._taken[0] <= since:
+            self._taken.popleft()
+        return self.a_minute - len(self._taken)
+
+    def take(self, *, keep: int = 0) -> bool:
+        """Whether there was one, with `keep` more left for what matters more."""
+        if self.left() <= keep:
+            return False
+        self._taken.append(self._clock())
+        return True
+
+    def count(self) -> None:
+        """For what is asked in any case, such as whether someone is in danger."""
+        self.left()
+        self._taken.append(self._clock())
+
+
+# Of the 40, 120 and 150 that Sarvam allows an account in a minute.
+CHAT_A_MINUTE = 30
+PRISM_A_MINUTE = 90
+SPEECH_A_MINUTE = 120
+PRISM_FOR_SAFETY = 30  # of those, never used to check a translation
+
+
+def to_speak(
+    listeners: Mapping[Language, int], left_out: Mapping[Language, int], places: int
+) -> list[Language]:
+    """Which languages are spoken aloud if there isn't enough for all. The others are only written.
+    Whoever was left out before comes first, then the language that most people listen to."""
+    order = sorted(listeners, key=lambda one: (-left_out.get(one, 0), -listeners[one], one))
+    return order[: max(0, places)]

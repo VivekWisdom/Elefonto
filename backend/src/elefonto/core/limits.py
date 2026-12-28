@@ -76,7 +76,8 @@ _A_DAY = {
     Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
-    Kind.FAMILY: (3, 10),  # dearer than any other call: see docs/plan.md
+    # Half an hour costs about ₹150 with four people in three languages, and ₹600 with twelve in all.
+    Kind.FAMILY: (2, 5),
 }
 
 
@@ -84,8 +85,12 @@ def people(signed_in: bool) -> int:
     return PEOPLE_OF_AN_ACCOUNT if signed_in else PEOPLE
 
 
-# These two can be changed without a code change: they decide the cost, and how full the database gets.
-_SETTINGS = {Kind.CALL: "VISITOR_CALLS_A_DAY", Kind.VISIT: "VISITORS_A_DAY"}
+# These can be changed without a code change: they decide the cost, and how full the database gets.
+_SETTINGS = {
+    Kind.CALL: "VISITOR_CALLS_A_DAY",
+    Kind.VISIT: "VISITORS_A_DAY",
+    Kind.FAMILY: "FAMILY_CALLS_A_DAY",
+}
 
 
 def a_day(kind: Kind) -> tuple[int, int]:
