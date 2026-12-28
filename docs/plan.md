@@ -484,7 +484,7 @@ One line the user picks becomes an image for the phone's share menu, with a prev
 
 ## M27: family together: messages in your voice, circles, the week plan (week plan online, the rest built)
 
-**Both versions of the week plan are online.** Online since the night of 27 December: the club, the question "a man or a woman?" for messages in the user's own voice, and questions made from recaps. Messages in the user's own voice are on since 28 December. Those questions are switched off.
+**Both versions of the week plan are online.** Online since the night of 27 December: the club, the question "a man or a woman?" for messages in the user's own voice, and questions made from recaps. Messages in the user's own voice are on since 28 December, and so are those questions.
 - **Messages** work as below, off until `OWN_VOICE_MESSAGES=1`. They arrive by a link, not yet in the phone app, and go to one person, not to a circle. No sound is kept: it is made again each time, at most 5 times for each message.
 - **Family and Friends** with the plan in plain code, under Calendar. The People tab keeps its name.
 - **The whole plan in the calendar** (second version). "Use this plan" makes reminders of the user's own calls, as before, and shows the others' calls on their day in a lighter style.
