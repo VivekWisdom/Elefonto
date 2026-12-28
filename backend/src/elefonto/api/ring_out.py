@@ -206,16 +206,16 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
         usage.count_for(ring.user)
         usage.doing(For.RING_OUT)
         usage.on_the_phone(sent.duration)
+        if not turns:  # not even our opening
+            # Someone picked up, and nobody can check whether they asked us to stop or needed help.
+            logger.error("a phone we rang was answered, but what was said never came")
+            tasks.add_task(faults.note, faults.Fault.RECAP)
 
 
 async def they_spoke(
     ring: rings.Rung, interaction: str, turns: list[tuple[bool, str]], tasks: BackgroundTasks
 ) -> None:
     """What was said on a call that the AI placed. Taken once, however often it reaches us."""
-    if not turns:  # not even our opening
-        # Someone picked up, and nobody can check whether they asked us to stop or needed help.
-        logger.error("a phone we rang was answered, but what was said never came")
-        tasks.add_task(faults.note, faults.Fault.RECAP)
     if not any(by_them for by_them, _ in turns):
         return
     call = incoming.Finished(

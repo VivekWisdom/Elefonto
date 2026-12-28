@@ -69,7 +69,7 @@ def out(monkeypatch, line, database):  # noqa: F811
 
     async def end(ring_id, state):
         line["ended"].append((ring_id, state))
-        return True
+        return len(line["ended"]) == 1  # new only the first time
 
     async def latest(_person_id):
         return line.get("latest")
@@ -418,8 +418,9 @@ def test_an_answered_call_without_its_words_is_counted_as_a_fault(taken, client,
     monkeypatch.setattr(api.faults, "note", note)
     press(client)
     body = json.dumps(documented(taken, "connected", duration=12.5, interaction_id="20261228/1"))
-    assert client.post("/api/line/rang", content=body).status_code == 204
-    assert api.faults.Fault.RECAP in seen
+    for _ in range(2):  # Sarvam may deliver it more than once
+        assert client.post("/api/line/rang", content=body).status_code == 204
+    assert seen.count(api.faults.Fault.RECAP) == 1
 
 
 # --- attempts to get round the rules
