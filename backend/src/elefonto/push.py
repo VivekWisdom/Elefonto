@@ -75,6 +75,9 @@ class Notice:
 
     title: str
     body: str
+    replaces: str = ""  # a later one with the same words here takes its place on the screen
+    waits: int = NOTICE_WAITS_SECONDS
+    urgent: bool = False  # wakes a sleeping phone
 
 
 class Service(Protocol):
@@ -134,9 +137,14 @@ class Google:
 
     async def show(self, http: httpx.AsyncClient, push_token: str, notice: Notice) -> Sent:
         """Without data, so that nothing in it could be taken for a ring."""
+        android: dict = {"ttl": f"{notice.waits}s"}
+        if notice.urgent:
+            android["priority"] = "HIGH"
+        if notice.replaces:
+            android["notification"] = {"tag": notice.replaces}
         message = {
             "notification": {"title": notice.title, "body": notice.body},
-            "android": {"ttl": f"{NOTICE_WAITS_SECONDS}s"},
+            "android": android,
         }
         return await self._post(http, push_token, message)
 
