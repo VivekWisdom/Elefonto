@@ -746,7 +746,7 @@ Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/depl
 
 **In this order. Each step is useful alone, and a step that fails stays off.**
 
-1. **Alert.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. It comes in browsers with notifications on, and as a line in our Android app (no new build). From version 0.4.2 a press there opens `/live`, with Join on it once that is on. Older versions open Today. Test 12 in [phone-line-tests.md](phone-line-tests.md).
+1. **Alert. On since 28 December, and seen by the user on real calls, in the app and in a browser.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. It comes in browsers with notifications on, and as a line in our Android app (no new build). From version 0.4.2 a press there opens `/live`, with Join on it once that is on. Older versions open Today. Test 12 in [phone-line-tests.md](phone-line-tests.md).
 2. **"Only my people".** Try the newer agent in Sarvam's text chat, then one real call in each mode. Then `LINE_CLOSES=1`.
 3. **Join.** The trial in [join.md](../voice-agents/join.md), on a copy, with two phones. It stays off if the transcript holds your own talk after the transfer, or if "call 112" comes late.
 4. **Two lines in our code. Built on 28 December, second line off.** The secret that the agent sends says which line a request is about, each has its own switches, and tests show that nothing from one reaches the other. Tried only with made-up calls.
