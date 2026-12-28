@@ -512,7 +512,7 @@ Asked for on 26 December, as part of this milestone.
 - The voice says exactly what was approved, and nothing is sent without that press. Nothing is written or suggested by a model.
 - The fixed line can't be skipped or reworded.
 - Only to people who agreed to calls. A stop blocks messages too. Their quiet hours hold.
-- Only the user's own voice, with the consent that is already needed. Deleting the voice also deletes every message made with it.
+- Only the user's own voice, with the consent that is already needed. Without the voice its messages can't be heard any more. Their written line stays in the user's chat (since 28 December).
 - An answer is checked for a stop and an emergency, like anything said to the AI.
 - A daily limit, because each message costs speech.
 
@@ -1034,9 +1034,9 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **To decide:** whether step 3 is wanted at all, and which of the "Later" tasks matters most.
 
-## M40: one chat for each person (steps 1 and 2 built, switched off)
+## M40: one chat for each person (steps 1 to 3 built, switched off)
 
-**State on 28 December:** the chat view and typed texts through the link are built, reviewed twice by someone who didn't write them, and tested only with made-up people. Before `CHAT=1`: run the migration on the live database, score Prism on typed answers (also in Latin letters), and have the new words read by fluent speakers. Open: locking texts in the database, a time the user chooses (now fixed at 30 days), reporting a text, `/terms` and the guide.
+**State on 28 December:** the chat view, typed texts through the link and texts between two connected accounts are built, and tested only with made-up people on a made-up database. Texts are locked with the user's key and stay until their owner deletes them. Before `CHAT=1`: `WORDS_KEY` has to be set, both migrations (`chat_texts`, `direct_texts`) run on the live database, Prism scored on typed answers (also in Latin letters), the new words read by fluent speakers, and one text sent between two real phones. Open: reporting a text, and the elephant's own chat (step 4).
 
 Asked for on 28 December: messages should look like a chat that goes both ways, with text too, and the AI puts its recaps in it. Today a person's page has messages, recaps, kept things and the thread in separate places.
 
@@ -1060,16 +1060,17 @@ Asked for on 28 December: messages should look like a chat that goes both ways, 
 **Rules**
 
 - No AI reads or suggests a text between two people, as no AI is in their calls. Answers that come by the link are still checked for a stop and an emergency.
-- The same consent as a call, 18 or over, never after a stop. Either can block, and report.
+- The same consent as a call, 18 or over, never after a stop. Either can end the connection, which stops texts both ways at once. Reporting a text isn't built.
 - Each account has its own copy (two rows, as with calls), so nobody reads the other one's space. Deleting takes away your copy, and the screen says so.
-- Locked in the database like kept words, never logged, deleted after a time the user chooses.
+- Locked in the database like kept words, never logged, and kept until their owner deletes them.
+- No "read", "delivered" or "typing". Outside someone's hours there is no notification, and the sender isn't told.
 - `/privacy`, `/terms`, the guide and "nothing said between you two is kept" have to change with it.
 
 **In this order:** 1. the chat view with what exists already: messages in your voice, answers, recap cards, "you talked". 2. Text through the link, both ways. 3. Text between two accounts, with notifications. 4. The elephant's own chat, where voice messages to him and his answers stand (M39).
 
 **Behind a switch, off by default.** Step 1 stores nothing new, so it is the safe one before the deadline.
 
-**To decide:** how long texts are kept (recommended: 30 days, a year or until deleted, as with kept words).
+**Decided on 28 December:** texts stay until their owner deletes them. A link still ends after 7 days.
 
 ## Order
 
