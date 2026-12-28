@@ -104,7 +104,9 @@ function Form({ now, onChange }: { now: Budget; onChange: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Amount name={t.forEveryone} value={everyone} onChange={setEveryone} />
         <Amount name={t.forEach} value={each} onChange={setEach} />
-        <p className={hint}>{t.noneIfEmpty}</p>
+        <p className={hint}>
+          {t.visitorsToo} {t.noneIfEmpty}
+        </p>
         <button type="submit" disabled={busy} className={secondary}>
           {t.save}
         </button>

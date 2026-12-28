@@ -7,7 +7,9 @@ create table public.daily_limits (
   changed_at timestamptz not null default now(),
   -- The last day on which the owner was told how much of it is used, and how much that was, in percent.
   told_on date,
-  told_percent smallint check (told_percent in (80, 100))
+  told_percent smallint check (told_percent in (80, 100)),
+  -- After a notification that reached nobody: not before this moment again.
+  tell_after timestamptz
 );
 
 -- No policies on purpose: browsers never reach this table.
@@ -50,7 +52,8 @@ grant execute on function public.read_daily_limits(jsonb) to service_role;
 
 -- 80 or 100 if everyone together has just come that far, and 0 otherwise. It is marked in the same
 -- step, so of two calls that end at once only one is answered: the other waits for the row, and then
--- finds it marked. Changing the amount clears the mark.
+-- finds it marked. Changing the amount clears the mark, and the server takes it back if its notification
+-- reached nobody.
 create function public.news_of_daily_limit(prices jsonb)
 returns smallint
 language plpgsql
@@ -79,6 +82,7 @@ begin
   set told_on = today, told_percent = reached
   where l.whose = 'everyone'
     and l.rupees = most
+    and (l.tell_after is null or l.tell_after <= now())
     and (l.told_on is distinct from today or l.told_percent < reached);
   return case when found then reached else 0 end;
 end;

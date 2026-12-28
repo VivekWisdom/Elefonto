@@ -727,7 +727,9 @@ async def answer(call_id: UUID) -> Access:
     async with api.LiveKitAPI() as livekit:
         if await active_calls(livekit) >= limits.ACTIVE_CALLS:
             raise HTTPException(429, limits.TooMany.BUSY)
-    # Somebody who comes back after the line dropped goes on with their call.
+    # Somebody whose line dropped has to get back in: they may need help. The row can't tell that from
+    # a chat that was over, because both are saved as ended, so either can begin again, three times in
+    # all.
     await allow(limits.Kind.CALL, call.user, goes_on=call.answers > 0)
     if not await store.take_answer(call):
         raise HTTPException(404, "This link has just been answered")

@@ -884,6 +884,7 @@ def test_a_call_waits_when_every_line_is_in_use(client, database):
     assert database["answers"] == 0
 
 
+@pytest.mark.usefixtures("no_database")
 def test_cleaning_up_deletes_expired_spaces_and_their_voices(visitors, sarvam, writes, monkeypatch):
     cleaned = []
 

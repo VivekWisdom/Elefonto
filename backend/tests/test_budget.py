@@ -6,7 +6,6 @@ migration were never run here."""
 import ast
 import asyncio
 import re
-import socket
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -15,6 +14,7 @@ from elefonto import budget, notify, store, usage
 from elefonto.api import admin as admin_page
 from elefonto.api import direct as direct_routes
 from elefonto.config import ROOT
+from elefonto.core.flow import Event, Flow, Outcome, State
 from elefonto.core.limits import GOES_ON, Kind, TooMany
 from elefonto.core.prices import LATEST_PRICE, Feature, Service, Unit, without_price
 from elefonto.sarvam import tell as listener
@@ -30,6 +30,7 @@ from .test_costs import use
 from .test_help import need_help
 from .test_live import NUMBER, OTHER, house, ring, shared  # noqa: F401
 from .test_phone_line import deliver, finished
+from .test_slow_database import Jumping
 from .test_texts import answer as write_back
 from .test_texts import opened, texts  # noqa: F401
 from .test_texts import send as send_text
@@ -44,16 +45,6 @@ STOPS = {
     Kind.ASK,
 }
 DAY = (429, "day_limit")
-
-
-@pytest.fixture(autouse=True)
-def no_network(monkeypatch):
-    """A check that isn't replaced below would go out to Sarvam, with a key that is none."""
-
-    def nowhere(host, *_given, **_more):
-        raise OSError(f"a test wanted to reach {host}")
-
-    monkeypatch.setattr(socket, "getaddrinfo", nowhere)
 
 
 def limit(place, **rupees) -> None:
@@ -175,6 +166,7 @@ def test_only_one_place_decides():
         ("app.py", "answer"),
         ("direct.py", "leave_a_message"),
         ("answers.py", "hear_yes"),
+        ("phone_line.py", "answer_shared"),  # it looked at the money just before
     }
 
 
@@ -207,7 +199,12 @@ def test_each_kind_stops_or_goes_on(place, kind, known):
 def test_the_screens_that_cost_money_say_that_the_day_is_over(place, monkeypatch):
     for name in ("TELL", "TELL_SPEAKS"):
         monkeypatch.setenv(name, "1")
-    monkeypatch.setattr(voice, "client", lambda: pytest.fail("nothing may be asked"))
+
+    class Nobody:
+        def __getattr__(self, name):
+            raise AssertionError(f"Sarvam was asked for {name}")
+
+    monkeypatch.setattr(voice, "client", Nobody)
     limit(place, everyone=10)
     tara, clip = place.other, {"content": wav(3)}
     zone = "timezone=Asia/Kolkata"
@@ -220,9 +217,9 @@ def test_the_screens_that_cost_money_say_that_the_day_is_over(place, monkeypatch
             f"/api/people/{place.aai['id']}/letters/read", content=b"\xff\xd8\xff" + b"x" * 9
         ),
         tara.post(f"/api/tell?{zone}", **clip),
-        tara.post("/api/tell/speak", json={"line": "nothing_known"}),
+        tara.post("/api/tell/speak", json={"line": "unknown"}),
     ):
-        assert answer.status_code == 422 or said(answer) == DAY, answer.text
+        assert said(answer) == DAY, answer.text
 
 
 def test_a_link_that_is_opened_after_that_says_no_more_than_that(place):
@@ -277,6 +274,22 @@ def test_somebody_whose_line_dropped_gets_back_into_their_call(place):
     assert pick_up(place, link).status_code == 200
     # As often as any link, and no more.
     assert [pick_up(place, link).status_code for _ in range(2)] == [200, 404]
+
+
+def test_a_line_that_dropped_is_saved_like_a_chat_that_was_over(place):
+    """So the row can't say who may come back after the limit, and whoever may need help does."""
+    ended = []
+    for last in (Event.HUNG_UP, Event.TIME_LIMIT):
+        flow = Flow()
+        flow.state = State.COMPANION
+        flow.handle(last)
+        ended.append((flow.state, flow.outcome))
+    assert ended == [(State.ENDED, Outcome.COMPANION)] * 2
+    link = call_link(place.other, place.aai)
+    assert pick_up(place, link).status_code == 200
+    asyncio.run(store.finish_call(link, Outcome.COMPANION))
+    limit(place, everyone=10)
+    assert [pick_up(place, link).status_code for _ in range(3)] == [200, 200, 404]
 
 
 def test_two_accounts_still_ring_each_other_and_only_the_ai_waits(place, monkeypatch):
@@ -419,6 +432,32 @@ def test_a_caller_never_waits_longer_for_it(shared, rounds):  # noqa: F811
     assert rounds["deepest"] == 1 and "rpc/read_daily_limits" in rounds["asked"]
 
 
+@pytest.mark.parametrize("before", [False, True], ids=["never known", "known"])
+def test_a_limit_that_cant_be_read_holds_up_no_call(shared, monkeypatch, before):  # noqa: F811
+    shared.user(shared.owner)["line_on"] = False
+    on_taras_list_too(shared)
+    limit(shared, everyone=10)
+    spend(shared, None, 10)
+    if before:
+        assert ring(shared)["mode"] == "full"
+        budget.forget()
+    else:
+        budget.forget_everything()
+    real, ask_again = shared.db.send, []
+
+    async def hangs(method, table, **request):
+        if table == "rpc/read_daily_limits":
+            ask_again.append(table)
+            await asyncio.sleep(60)
+        return await real(method, table, **request)
+
+    monkeypatch.setattr(store, "_send", hangs)
+    shared.sarvam.async_backend["backend_options"] = {"loop_factory": Jumping}
+    began = Jumping.ahead
+    assert ring(shared)["mode"] == ("full" if before else "chat")
+    assert 0.4 < Jumping.ahead - began < 0.6 and len(ask_again) == 1
+
+
 def test_a_database_that_hangs_is_given_up_within_two_seconds(monkeypatch):
     async def hangs():
         await asyncio.sleep(60)
@@ -495,6 +534,34 @@ def test_if_it_cant_be_read_the_last_answer_counts(clock, saved):
     saved["kept"] = Kept()
     clock["at"] += budget.LASTS
     assert not reached()
+
+
+GOOD = {"day": "2026-12-28", "everyone": 10, "each": None, "spent": 10, "over": []}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        *([], {}, None, "x", 3),
+        *(GOOD | {"day": None}, GOOD | {"day": "today"}, GOOD | {"over": None}),
+        *(GOOD | {"over": ["x"]}, GOOD | {"spent": None}, GOOD | {"spent": "a lot"}),
+        GOOD | {"everyone": "none"},
+    ],
+    ids=repr,
+)
+def test_a_strange_answer_is_no_answer(clock, monkeypatch, answer):
+    now = GOOD
+
+    async def says(*_given, **_more):
+        return now
+
+    monkeypatch.setattr(store, "_send", says)
+    now = answer
+    assert not reached()
+    now, clock["at"] = GOOD, clock["at"] + 60
+    assert reached()
+    now, clock["at"] = answer, clock["at"] + 60
+    assert reached()  # the last one that could be read
 
 
 @pytest.mark.parametrize("error", [DOWN, store.Missing("not yet")])
@@ -644,6 +711,81 @@ def test_a_failure_to_tell_breaks_nothing_and_is_no_lost_cost(place, monkeypatch
     breaks(place, monkeypatch, breaking)
     used_now(10)
     assert not place.told and not place.db.rows("faults")
+
+
+@pytest.fixture
+def unreachable(place, monkeypatch):
+    """`answers` is what the owner's browsers say, one for each try. Then they are reached."""
+    tries = {"answers": [], "sent": []}
+
+    async def tell(_user, note, *, only=None):
+        tries["sent"].append(note.kind)
+        return tries["answers"].pop(0) if tries["answers"] else True
+
+    monkeypatch.setattr(notify, "tell", tell)
+    return tries
+
+
+def a_minute_later(place) -> None:
+    (row,) = place.db.rows("daily_limits")
+    assert row["told_on"] is None and row["tell_after"]
+    row["tell_after"] = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+
+
+def test_when_nobody_was_reached_it_is_tried_again_a_minute_later(place, unreachable):
+    unreachable["answers"] = [False, False]
+    limit(place, everyone=20)
+    used_now(10)
+    for _ in range(3):
+        used_now(1)
+    assert unreachable["sent"] == ["spent"]  # not at once, however much is used
+    a_minute_later(place)
+    used_now(1)
+    used_now(1)
+    assert unreachable["sent"] == ["spent"] * 2
+    a_minute_later(place)
+    for _ in range(3):
+        used_now(1)
+    assert unreachable["sent"] == ["spent"] * 3  # and then they knew
+
+
+def test_a_mark_that_somebody_else_made_since_is_left_alone(place, monkeypatch):
+    """The 80 reached nobody, and meanwhile the 100 did."""
+    limit(place, everyone=20)
+    sent = []
+
+    async def tell(_user, note, *, only=None):
+        sent.append(note.kind)
+        if note.kind != "nearly_spent":
+            return True
+        (row,) = place.db.rows("daily_limits")
+        row["told_percent"] = 100
+        return False
+
+    monkeypatch.setattr(notify, "tell", tell)
+    used_now(6)
+    used_now(10)
+    assert sent == ["nearly_spent"]
+    (row,) = place.db.rows("daily_limits")
+    assert (row["told_percent"], row["tell_after"]) == (100, None)
+
+
+def test_a_mark_of_the_day_before_stays(place, monkeypatch, unreachable):
+    unreachable["answers"] = [False]
+    limit(place, everyone=20)
+    monkeypatch.setattr(budget, "today", lambda: today() + timedelta(days=1))  # midnight passed
+    used_now(10)
+    (row,) = place.db.rows("daily_limits")
+    assert row["told_on"] == today().isoformat() and row["tell_after"] is None
+
+
+def test_a_new_amount_doesnt_wait_for_the_minute(place, unreachable):
+    unreachable["answers"] = [False]
+    limit(place, everyone=20)
+    used_now(10)
+    assert change(place, everyone=15, each=None).status_code == 204
+    used_now(1)
+    assert unreachable["sent"] == ["spent"] * 2
 
 
 def test_without_notifications_nothing_is_marked_as_told(place, monkeypatch):

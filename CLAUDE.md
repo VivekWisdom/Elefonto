@@ -97,7 +97,7 @@ Each rule needs an automated test.
 - 105B translates the notes. What the person said themselves (`better_time`) goes to `sarvam-translate`.
 - Both models get spoken times wrong in words ("quarter to nine"), and right in digits. `core/numbers.py` turns them into digits first, then plain code compares numbers and weekdays. In live translation it also takes out a time of day only the model added, and Prism checks that the meaning is the same. If both models fail, whoever spoke is asked to say it again.
 - Sample chats have translations written by hand in `core/words/samples.py`. A changed sample line needs all ten.
-- Tests can't reach real services (`tests/conftest.py`). Keep it that way: `.env` holds the live keys.
+- Tests can't reach real services (`tests/conftest.py`). Keep it that way: `.env` holds the live keys. A test that tries to leave this computer fails, also when the app swallows the error. One that isn't about the database says so with `no_database`.
 - `core/language.py` lists the 11 languages and which of them calls are offered in. One stays off while its Prism set misses any stop request or emergency. Everything said in a language is in `core/words/<language>.py`.
 - People switch to Hindi on calls in other languages, so those also ask Prism about a stop in Hindi. "Phone mat karo" in any script lowers the bar to 0.1 (`says_dont_phone`). `STOP` is 0.35 in the eight newest languages, because a plain stop once got 0.42.
 - Sarvam calls Odia `od-IN`, except for live listening (`or-IN`, `live_code()`). Browsers call it `or`. Chrome has no Odia or Punjabi dates, so `lib/times.ts` has its own. Node has both, so a test there can't notice.

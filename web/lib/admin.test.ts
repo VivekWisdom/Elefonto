@@ -594,6 +594,8 @@ test("the page says that a limit is an estimate, what it leaves out, and what go
   const text = fold().text;
   assert.ok(text.includes("our own estimate, without Sarvam’s latest TTS model, copying voices, the week plan’s agent, and LiveKit, which have no price here"));
   assert.match(text, /known only after use, so a limit is always passed by a little/);
+  assert.ok(text.indexOf(t.forEach) < text.indexOf(t.visitorsToo));
+  assert.match(t.visitorsToo, /Visitors have no amount of their own and count only in the one for everyone/);
   assert.match(t.whatStops, /until midnight in India/);
   assert.match(t.whatGoesOn, /calls that have begun, 112 and alerts, calls between two accounts, texts, your own number, and your account/);
   assert.match(t.uncounted(""), /our own estimate\. /);

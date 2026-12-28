@@ -34,6 +34,7 @@ logger = logging.getLogger("elefonto.budget")
 
 LASTS = 10  # seconds that an answer counts
 READ_WITHIN = 2  # seconds
+CALL_WITHIN = 0.5  # while a phone call waits for its first word
 TELL_WITHIN = 12
 
 
@@ -67,14 +68,14 @@ def today() -> date:
     return datetime.now(INDIA).date()
 
 
-async def fresh() -> None:
-    """Read it again if the last answer is too old. Never raises."""
+async def fresh(within: float | None = None) -> None:
+    """Read it again if the last answer is too old. Never raises, whatever the database says."""
     if _is_fresh():
         return
     try:
-        async with asyncio.timeout(READ_WITHIN):
+        async with asyncio.timeout(within or READ_WITHIN):
             _heard(await budget.read())
-    except (store.StoreError, TimeoutError) as error:
+    except Exception as error:  # noqa: BLE001
         _memory.at = time.monotonic()
         if not isinstance(error, store.Missing):  # before its migration nothing can be set
             logger.warning("the daily limit couldn't be read (%s)", type(error).__name__)
@@ -120,20 +121,40 @@ async def used_up(kind: limits.Kind, user: store.User) -> TooMany | None:
 
 async def after_use() -> None:
     """Costs were just saved. Tells the owner at 80 and at 100 percent of the amount for everyone,
-    each once a day. Nobody waits for it, and it never raises."""
-    from . import notify  # it uses `faults`, which this may not wait for
-    from .stores import trust
-
-    told = {80: notify.Kind.NEARLY_SPENT, 100: notify.Kind.SPENT}
+    each once a day. If nobody was reached, it is tried again when costs are saved, a minute later at
+    the earliest. Nobody waits for it, and it never raises."""
+    reached, told = 0, False
     try:
         async with asyncio.timeout(TELL_WITHIN):
-            await fresh()
-            if _memory.kept.everyone is None and _memory.kept.each is None:
-                return
-            forget()  # what was just used counts for the next one
-            if _memory.kept.everyone is None or not notify.public_key():
-                return
-            if (reached := await budget.news()) and (owner := await trust.owner()):
-                await notify.tell(owner, notify.Note(told[reached], replaces="daily_limit"))
+            reached = await _news()
+            told = bool(reached) and await _tell(reached)
     except Exception as error:  # noqa: BLE001
         logger.warning("the owner wasn't told of the daily limit (%s)", type(error).__name__)
+    if not reached or told:
+        return
+    try:
+        async with asyncio.timeout(READ_WITHIN):
+            await budget.not_told(reached, today())
+    except Exception as error:  # noqa: BLE001
+        logger.warning("nor will they be today (%s)", type(error).__name__)
+
+
+async def _news() -> int:
+    """80 or 100 if that was just reached. The database has then marked it as told."""
+    from . import notify  # it uses `faults`, which this may not wait for
+
+    await fresh()
+    kept = _memory.kept
+    if kept.everyone is None and kept.each is None:
+        return 0
+    forget()  # what was just used counts for the next one
+    return await budget.news() if kept.everyone is not None and notify.public_key() else 0
+
+
+async def _tell(reached: int) -> bool:
+    from . import notify
+    from .stores import trust
+
+    kind = notify.Kind.SPENT if reached == 100 else notify.Kind.NEARLY_SPENT
+    owner = await trust.owner()
+    return bool(owner) and await notify.tell(owner, notify.Note(kind, replaces="daily_limit"))

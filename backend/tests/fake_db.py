@@ -168,7 +168,12 @@ DEFAULTS = {
     },
     "last_runs": dict,
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
-    "daily_limits": lambda: {"changed_at": now(), "told_on": None, "told_percent": None},
+    "daily_limits": lambda: {
+        "changed_at": now(),
+        "told_on": None,
+        "told_percent": None,
+        "tell_after": None,
+    },
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
 

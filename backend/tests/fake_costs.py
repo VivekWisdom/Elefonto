@@ -124,6 +124,8 @@ class Costs:
         now = today().isoformat()
         if reached is None or (row["told_on"] == now and row["told_percent"] >= reached):
             return 0
+        if row["tell_after"] and datetime.fromisoformat(row["tell_after"]) > datetime.now(UTC):
+            return 0
         row |= {"told_on": now, "told_percent": reached}
         return reached
 

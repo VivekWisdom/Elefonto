@@ -144,6 +144,8 @@ export const t = {
     "No limit can be set yet: the database doesn’t have the table for it. Run “supabase db push” first.",
   forEveryone: "Everyone together, rupees a day",
   forEach: "Each account, rupees a day",
+  visitorsToo:
+    "Visitors have no amount of their own and count only in the one for everyone.",
   noneIfEmpty: "Empty means no limit.",
   usedToday: (cost: string) => `${cost} used today by everyone.`,
   wholeRupees: "Use whole rupees, from 1 to 10,00,000, or leave it empty.",

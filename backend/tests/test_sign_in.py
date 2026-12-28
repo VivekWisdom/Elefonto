@@ -22,7 +22,7 @@ REAL_CLIENT = httpx.AsyncClient
 
 
 @pytest.fixture
-def world(monkeypatch):
+def world(monkeypatch, no_database):
     """Spaces and sessions in memory, and a Google that knows two people."""
     monkeypatch.delenv("LOCAL_OWNER", raising=False)
     monkeypatch.delenv("OWNER_CODE", raising=False)
