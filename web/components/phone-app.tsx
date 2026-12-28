@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ownApi } from "@/lib/api";
 import type { Me } from "@/lib/people";
-import { hearApp, inPhoneApp, tellApp } from "@/lib/phone-app";
+import { hearApp, inPhoneApp, mayGo, tellApp } from "@/lib/phone-app";
 import { useChosenLanguage } from "./screens";
 import { enter } from "./try-it";
 
@@ -68,6 +68,10 @@ function Talk() {
     () =>
       hearApp((message) => {
         if (message.type === "signed-in") void finishSignIn(message.code, message.verifier);
+        // A plain load, because the page reads the call's ID from the address.
+        if (message.type === "open" && mayGo(message.page, window.location.pathname)) {
+          window.location.assign(message.page);
+        }
         // If this fails, the app sends it again with the next page.
         if (message.type === "push-token") {
           keepPhone(message.platform, message.token).catch(() => null);

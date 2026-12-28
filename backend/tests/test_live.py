@@ -11,11 +11,12 @@ from uuid import uuid4
 
 import pytest
 
-from elefonto import faults, notify, phone_line, store
+from elefonto import faults, notify, phone_line, push, rings, store
 from elefonto.api import app as module
 from elefonto.api import live as api
 from elefonto.config import ROOT
 from elefonto.core import incoming
+from elefonto.core.language import Language
 from elefonto.notify import Kind, Note
 from elefonto.stores import line as lines
 from elefonto.stores import live
@@ -118,6 +119,54 @@ def test_the_user_is_told_who_is_on_the_phone(house):
     assert (name, sent["kind"], sent["name"]) == ("Meera", "on_line", "Kamla")
     assert sent["open"] == f"/live#{row['id']}"
     assert waits < notify.WAITS_SECONDS  # no news once the call is over
+
+
+@pytest.fixture
+def lines_shown(house, monkeypatch):
+    """What the owner's Android phone shows. Tara has a phone too."""
+    shown = []
+
+    async def show(tokens, notice):
+        shown.append((tokens, notice))
+        return [push.Sent.YES] * len(tokens)
+
+    monkeypatch.setattr(push, "show", show)
+    house.phone(house.owner)
+    house.phone(house.other, "made-up:another-token")
+    return shown
+
+
+@pytest.mark.parametrize("silent", [False, True])
+def test_the_app_shows_it_too_and_then_that_they_rang(house, lines_shown, silent):
+    ring(house)
+    hang_up(house, **({"interaction_transcript": []} if silent else {}))
+    (first, on), (second, rang) = lines_shown
+    assert first == second == ["made-up:android-token"]
+    said = rings.ON_LINE[Language.ENGLISH], rings.RANG[Language.ENGLISH]
+    assert (on.title, on.body, rang.title, rang.body) == ("Kamla", said[0], "Kamla", said[1])
+    assert on.replaces == rang.replaces != ""  # the second takes the place of the first
+    assert on.waits == notify.CALL_SECONDS and on.urgent and not rang.urgent
+    (row,) = rows(house)
+    assert (on.opens, rang.opens) == (f"/live#{row['id']}", f"/people/{house.kamla['id']}")
+    assert house.pushed == []  # it never rings
+
+
+def test_the_app_shows_nothing_of_a_stranger_or_without_the_switch(house, lines_shown, monkeypatch):
+    ring(house, OTHER)
+    monkeypatch.delenv("LINE_ALERTS")
+    ring(house)
+    hang_up(house)
+    assert lines_shown == []
+
+
+def test_a_line_in_the_app_that_fails_changes_nothing(house, lines_shown, monkeypatch):
+    async def fails(*_args):
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(push, "show", fails)
+    assert ring(house) == {"mode": "chat", "user_name": "Meera"}
+    hang_up(house)
+    assert len(house.told) == 1 and len(house.taken) == 1
 
 
 @pytest.mark.parametrize("phone", [OTHER, "", "anonymous"])

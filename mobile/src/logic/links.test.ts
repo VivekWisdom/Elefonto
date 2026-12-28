@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { codeIn, connectCode, signInCode, startAt } from "./links.ts";
+import { codeIn, connectCode, pageBehind, signInCode, startAt } from "./links.ts";
 
 test("the code is found in both kinds of link, and in a pasted message", () => {
   assert.equal(codeIn("https://example.com/app?code=abc-123"), "abc-123");
@@ -55,4 +55,15 @@ test("an invitation between accounts opens our own page, from our own address on
   assert.equal(code("https://example.com/app?code=Ab_1-x"), null);
   assert.equal(startAt("https://example.com", "Ab_1-x"), "https://example.com/connect#Ab_1-x");
   assert.equal(startAt("https://example.com", null), "https://example.com/");
+});
+
+test("a pressed line opens only the few pages of ours that it may", () => {
+  const live = "/live#0b8f4c1e-0000-4000-8000-000000000000";
+  assert.equal(pageBehind({ open: live, "google.message_id": "1" }), live);
+  assert.equal(pageBehind({ open: "/people/7" }), "/people/7");
+  for (const open of ["/settings", "//elsewhere.example", "https://elsewhere.example", "/people/7?x", "/live#", 5, null]) {
+    assert.equal(pageBehind({ open }), null, String(open));
+  }
+  assert.equal(pageBehind(null), null);
+  assert.equal(pageBehind({}), null);
 });

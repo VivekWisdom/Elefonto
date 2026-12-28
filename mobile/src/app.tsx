@@ -44,6 +44,8 @@ export function App() {
   const [returned, setReturned] = useState<string | null>(null);
   /** An invitation from another account. `turn` makes the same one open again when it is pressed. */
   const [invite, setInvite] = useState<{ code: string; turn: number } | null>(null);
+  /** The page behind a line on the phone that was pressed. */
+  const [opens, setOpens] = useState<string | null>(null);
   const [phoneSpeaks] = useState(phoneLanguage);
 
   const openInvite = useCallback((invited: string) => {
@@ -70,6 +72,15 @@ export function App() {
     const opened = Linking.addEventListener("url", ({ url }) => open(url));
     return () => opened.remove();
   }, [openInvite]);
+
+  useEffect(
+    () =>
+      services.onPressedLine((page) => {
+        setOpens(page);
+        setInApp(true);
+      }),
+    [],
+  );
 
   // A keyboard left open would cover the call screen's buttons.
   const ringing = call !== null;
@@ -158,6 +169,8 @@ export function App() {
               hidden={ringing}
               returned={returned}
               onReturned={() => setReturned(null)}
+              opens={opens}
+              onOpened={() => setOpens(null)}
               onAccount={setAccount}
               onLeave={leaveWeb}
             />
