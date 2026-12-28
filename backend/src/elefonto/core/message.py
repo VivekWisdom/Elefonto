@@ -41,8 +41,7 @@ def clean(text: str) -> str:
 
 def before(user: str, language: Language) -> str:
     """What the AI says first: it is an AI, and this is a copy of the user's voice."""
-    words = CALL_WORDS[language]
-    return words.before_message.format(user=clean_name(user), name=words.companion)
+    return CALL_WORDS[language].before_message.format(user=clean_name(user))
 
 
 def fingerprint(message: Message) -> str:
