@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, useLoad } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
 import type { Person } from "@/lib/people";
 import { messageAsking } from "@/lib/to-them";
@@ -15,11 +15,13 @@ type Props = {
   person: Person;
   /** They agreed before, so they know what it is about. */
   again?: boolean;
+  /** Asked where the AI rings their ordinary phone: what it is about is written there already. */
+  forPhone?: boolean;
   onDone: () => void;
 };
 
 /** Consent comes from the person. The user only notes it here. */
-export function AskFirst({ person, again, onDone }: Props) {
+export function AskFirst({ person, again, forPhone, onDone }: Props) {
   const words = useWords();
   const t = words.askFirst;
   const [saidYes, setSaidYes] = useState(false);
@@ -27,7 +29,14 @@ export function AskFirst({ person, again, onDone }: Props) {
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const written = useKeepsWords();
-  const text = messageAsking(person.language, person.name, person.is_adult, app.name, written);
+  // Whether the AI could ring their ordinary phone for this user. Then they have to know it before they
+  // say yes. Until the server has answered there is no message, so that nobody copies the wrong one.
+  const path = `/api/people/${person.id}`;
+  const asks = !again && !forPhone && person.is_adult;
+  const ring = useLoad<{ asks?: boolean }>(asks ? `${path}/phone-ring` : null);
+  const known = !asks || Boolean(ring.data || ring.failed);
+  const phone = forPhone || ring.data?.asks === true;
+  const text = messageAsking(person.language, person.name, person.is_adult, app.name, written, phone);
 
   if (person.details_missing) return <AboutThem person={person} onDone={onDone} />;
 
@@ -35,7 +44,8 @@ export function AskFirst({ person, again, onDone }: Props) {
     setBusy(true);
     setFailed(false);
     try {
-      await api(`/api/people/${person.id}/consent`, { method: "POST", json: { agreed: true } });
+      const to = phone ? "phone-ring/yes" : "consent";
+      await api(`${path}/${to}`, { method: "POST", json: { agreed: true } });
       onDone();
     } catch {
       setFailed(true);
@@ -46,8 +56,9 @@ export function AskFirst({ person, again, onDone }: Props) {
 
   return (
     <>
-      {!again && <p className="text-xl">{person.is_adult ? t.adult : t.minor}</p>}
-      {!again && (
+      {!again && !forPhone && <p className="text-xl">{person.is_adult ? t.adult : t.minor}</p>}
+      {!again && phone && <p className="text-xl">{words.aiLine.tell}</p>}
+      {!again && known && (
         <details className="flex flex-col gap-3">
           <summary className="cursor-pointer py-2.5 text-xl font-semibold">{t.message}</summary>
           <p lang={htmlLang(person.language)} className="border-l-4 border-accent py-1 pl-4 text-xl">
@@ -80,10 +91,10 @@ export function AskFirst({ person, again, onDone }: Props) {
           {words.didntSave}
         </p>
       )}
-      <button type="button" disabled={busy || !saidYes} className={primary} onClick={save}>
+      <button type="button" disabled={busy || !saidYes || !known} className={primary} onClick={save}>
         {t.save}
       </button>
-      {!again && <p className={hint}>{t.untilThen}</p>}
+      {!again && !forPhone && <p className={hint}>{t.untilThen}</p>}
     </>
   );
 }

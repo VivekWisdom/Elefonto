@@ -1,17 +1,18 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { AskFirst } from "@/components/ask-first";
 import { Fold } from "@/components/fold";
 import { useWords } from "@/components/screens";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import type { Person, Refusal } from "@/lib/people";
 import { field, hint, label, secondary } from "@/lib/ui";
 
-type OnlyHere = "adults_only" | "other_language" | "no_number";
+type OnlyHere = "adults_only" | "other_language" | "no_number" | "not_told" | "not_checked";
 type State = "ringing" | "connected" | "no_answer" | "busy" | "failed" | "unknown";
 type Ring = { on: boolean; cannot: Refusal | OnlyHere | null; state: State | null };
 
-const ONLY_HERE: string[] = ["adults_only", "other_language", "no_number"];
+const ONLY_HERE: string[] = ["adults_only", "other_language", "no_number", "not_told", "not_checked"];
 
 /** The AI rings an ordinary phone, once, for this one press. Hidden until the server allows it. */
 export function RingTheirPhone({ person }: { person: Person }) {
@@ -54,10 +55,20 @@ export function RingTheirPhone({ person }: { person: Person }) {
     }
   }
 
+  // A call that nobody could check comes before how it seemed to go. A yes can wait until tomorrow, if
+  // today's try is gone.
+  const unchecked = ring.cannot === "not_checked";
+  const asks = unchecked || (ring.cannot === "not_told" && !ring.state);
   const said = ring.state ?? (ring.cannot as OnlyHere | null);
   return (
-    <Fold title={t.ringTitle} open={Boolean(ring.state)}>
-      {said ? (
+    <Fold title={t.ringTitle} open={unchecked || Boolean(ring.state)}>
+      {asks ? (
+        <>
+          <p className="text-xl">{unchecked ? t.not_checked : t.not_told}</p>
+          {/* Whoever was rung knew of it, so after such a call the question is only whether it may go on. */}
+          <AskFirst person={person} forPhone again={unchecked} onDone={reload} />
+        </>
+      ) : said ? (
         <p role="status" className="text-xl">
           {t[said]}
         </p>
