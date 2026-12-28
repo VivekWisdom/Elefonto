@@ -15,7 +15,7 @@ import pytest
 from elefonto import store
 from elefonto.api import answers as module
 from elefonto.api import tell as telling
-from elefonto.core import answers, at_once, limits, tell
+from elefonto.core import answers, at_once, limits, tell, why
 from elefonto.core.language import Language
 from elefonto.core.words import CALL_WORDS
 from elefonto.core.words.shape import Answer
@@ -25,7 +25,7 @@ from elefonto.sarvam import tell as listener
 from .test_api import client, database  # noqa: F401
 from .test_lines import SCRIPTS, every_language
 from .test_rules import person
-from .test_tell import MAMMI, NANI, NOW, PEOPLE, elephant, form, say  # noqa: F401
+from .test_tell import MAMMI, NANI, NOW, PEOPLE, card, elephant, form, say  # noqa: F401
 from .test_voice import wav
 
 TODAY = date(2026, 12, 26)  # a Saturday
@@ -187,7 +187,10 @@ IN_EVENING = EVENING | {"part_of_day": "evening"}
 
 def may(said, heard="", people=PEOPLE, **filled):
     found = tell.understand(form(**filled), said, heard, people, NOW)
-    return at_once.may_do(found, form(**filled), said, heard, NOW)
+    may_do = at_once.may_do(found, form(**filled), said, heard, NOW)
+    # The bench of the admin page explains it, and must never say something else.
+    assert (why.alone(found, form(**filled), said, heard, NOW)[0] is None) is may_do
+    return may_do
 
 
 @pytest.mark.parametrize(
@@ -512,11 +515,11 @@ def test_the_practice_person_is_never_put_aside_by_itself(aloud, monkeypatch):
 
     monkeypatch.setattr(store, "people_of", people_of)
     asked = {"task": "not_today", "person": 1, "name": "Mammi"}
-    answer = say(aloud, "Not Mammi today", **asked).json()
+    answer = card(say(aloud, "Not Mammi today", **asked))
     assert answer == json.loads(PRACTICE.read_text(encoding="utf-8"))
     real = person(id=21, name="Mammi", relation="mother")
     monkeypatch.setattr(store, "people_of", lambda _user_id: _found([(real, [])]))
-    assert say(aloud, "Not Mammi today", **asked).json() == answer | {"at_once": True}
+    assert card(say(aloud, "Not Mammi today", **asked)) == answer | {"at_once": True}
 
 
 async def _found(people):

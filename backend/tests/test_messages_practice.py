@@ -4,13 +4,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-ZONE = "Asia/Kolkata"
+from .world import LOCK, ZONE
 
 
 @pytest.fixture
 def practice(world, monkeypatch):
     monkeypatch.setenv("CHAT", "1")
     monkeypatch.setenv("OWN_VOICE_MESSAGES", "1")
+    monkeypatch.setenv("WORDS_KEY", LOCK)
     client = world.account("Meera")
     values = {"timezone": ZONE, "age_group": "60_74", "relation": "mother"}
     person = world.person(client, "Sunita Aunty", is_practice=True, **values)

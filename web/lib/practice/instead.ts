@@ -1,6 +1,6 @@
 import type { CallLanguage } from "../call-languages";
 
-const FULL = ["busy", "visitor_limit", "network_limit", "everyone_limit"] as const;
+const FULL = ["busy", "visitor_limit", "network_limit", "everyone_limit", "day_limit"] as const;
 /** Why there is no live call right now, as the API says it. All but `busy` last until tomorrow. */
 export type Full = (typeof FULL)[number];
 

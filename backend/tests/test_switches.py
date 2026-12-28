@@ -48,6 +48,7 @@ from .test_texts import send as send_text
 from .test_words import finish, models, on, write  # noqa: F401
 from .test_words import home as words_home  # noqa: F401
 from .test_words import kept as written_down
+from .world import LOCK
 
 # Every switch there is. What protects people is in code and has none: the AI's disclosure, consent,
 # "stop calling me", calling hours, 112, the rules under 18, and what is private.
@@ -126,6 +127,7 @@ def test_every_setting_on_the_server_switches_its_feature_on(shared, monkeypatch
 
 def test_a_switch_goes_off_and_on_again_and_is_written_down(admin_home, monkeypatch):  # noqa: F811
     monkeypatch.setenv("CHAT", "1")
+    monkeypatch.setenv("WORDS_KEY", LOCK)
     me = lambda: admin_home.other.get("/api/me").json()
     assert me()["paused"] == []
     for on_, state, paused in ((False, "off", ["chat"]), (True, "on", [])):
@@ -139,6 +141,7 @@ def test_a_switch_goes_off_and_on_again_and_is_written_down(admin_home, monkeypa
 
 def test_only_the_owner_can_switch(admin_home, monkeypatch):  # noqa: F811
     monkeypatch.setenv("CHAT", "1")
+    monkeypatch.setenv("WORDS_KEY", LOCK)
     assert switch(admin_home, "chat", False, admin_home.other).status_code == 404
     assert states(admin_home)["chat"] == "on"
 

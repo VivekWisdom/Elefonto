@@ -150,6 +150,7 @@ GIVE_NOTHING = {
     "rpc/used_today",
     "rpc/write_feedback",
     "rpc/read_replies",
+    "rpc/count_elephant",
 }
 
 
@@ -359,24 +360,38 @@ async def add_samples(user: User) -> None:
 # --- what visitors have used
 
 
+MOST_ROWS = 1000  # that the database gives in one answer
+
+
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
     return await _refused(*limits.counted_as(kind, user.is_kept), user.id, user.network)
 
 
 async def use(
-    kind: limits.Kind, user: User | None, network: str | None = None
+    kind: limits.Kind,
+    user: User | None,
+    network: str | None = None,
+    *,
+    beside: Callable[[], Awaitable[limits.TooMany | None]] | None = None,
 ) -> limits.TooMany | None:
     """Count one use by a visitor, or say why not. Counting first means a burst can't slip by.
 
     `network` is for someone without a space yet. Otherwise the one that opened the space counts,
-    because it is the called person who answers, on a connection of their own.
+    because it is the called person who answers, on a connection of their own. `beside` is asked while
+    we count, and can refuse too.
     """
     network = user.network if user else network
     kind, trial = limits.counted_as(kind, user is not None and user.is_kept)
     row = {"kind": limits.written_as(kind, trial), "user_id": user and user.id, "network": network}
-    mine = (await _send("POST", "usage", json=row))[0]["id"]
-    if refused := await _refused(kind, trial, user and user.id, network, id=f"lt.{mine}"):
+    if beside:
+        added, refused = await asyncio.gather(_send("POST", "usage", json=row), beside())
+    else:
+        added, refused = await _send("POST", "usage", json=row), None
+    mine = added[0]["id"]
+    if not refused:
+        refused = await _refused(kind, trial, user and user.id, network, id=f"lt.{mine}")
+    if refused:
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
 
@@ -605,9 +620,10 @@ async def change_person(person_id: int, **values) -> None:
     await _set_person(person_id, **values)
 
 
-async def record_consent(person_id: int) -> None:
-    """Never for someone who has asked us to stop, even if that arrives at the same moment."""
-    again = {"consent_at": _now(), "stop_heard_at": None}
+async def record_consent(person_id: int, **more) -> None:
+    """Never for someone who has asked us to stop, even if that arrives at the same moment. For
+    someone who may have an account, `accounts.confirm` calls this."""
+    again = {"consent_at": _now(), "stop_heard_at": None} | more
     await _set_person(person_id, {"stopped_at": "is.null"}, **again)
 
 

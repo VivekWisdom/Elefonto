@@ -91,6 +91,44 @@ class Costs:
             "parts": [parts[key] for key in sorted(parts)],
         }
 
+    # --- the day's money
+
+    def _limit(self, whose: str) -> dict | None:
+        return next((row for row in self.rows("daily_limits") if row["whose"] == whose), None)
+
+    def read_daily_limits(self, prices: list[dict]) -> dict:
+        everyone, each = self._limit("everyone"), self._limit("each")
+        limited = bool(everyone or each)
+        over = [
+            row["id"]
+            for row in self.rows("users")
+            if each
+            and not row["is_owner"]
+            and (used := self.read_costs(prices, row["id"])["rupees_today"])
+            and used >= each["rupees"]
+        ]
+        return {
+            "day": today().isoformat(),
+            "everyone": everyone and everyone["rupees"],
+            "each": each and each["rupees"],
+            "spent": self.read_costs(prices)["rupees_today"] if limited else 0,
+            "over": sorted(over),
+        }
+
+    def news_of_daily_limit(self, prices: list[dict]) -> int:
+        row = self._limit("everyone")
+        if row is None:
+            return 0
+        spent = self.read_costs(prices)["rupees_today"]
+        reached = 100 if spent >= row["rupees"] else 80 if spent >= row["rupees"] * 0.8 else None
+        now = today().isoformat()
+        if reached is None or (row["told_on"] == now and row["told_percent"] >= reached):
+            return 0
+        if row["tell_after"] and datetime.fromisoformat(row["tell_after"]) > datetime.now(UTC):
+            return 0
+        row |= {"told_on": now, "told_percent": reached}
+        return reached
+
     def used_today(self, who: int) -> None:
         for row in self.rows("users"):
             if row["id"] == who:

@@ -15,7 +15,7 @@ from functools import partial
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from . import faults, notify, rings, store, switches, usage
+from . import budget, faults, notify, rings, store, switches, usage
 from .core import decisions, incoming, limits
 from .core.flow import Event, Outcome, State
 from .core.incoming import Finished, Via
@@ -302,7 +302,9 @@ async def only_my_people(user: store.User) -> bool:
 
 async def answer_shared(phone: str, line: Settings) -> Answer:
     """On the shared number. Someone on no list is told so, and nothing is kept."""
-    found, _ = await asyncio.gather(on_lists(phone, line), switches.fresh())
+    # The agent waits, so the daily limit gets half a second. After that the last answer counts.
+    limit = budget.fresh(budget.CALL_WITHIN)
+    found, *_ = await asyncio.gather(on_lists(phone, line), switches.fresh(), limit)
     if not switches.allows(Feature.SHARED_LINE):
         return Answer(incoming.Mode.CLOSED, "", incoming.OFF)
     if not found:
@@ -310,10 +312,13 @@ async def answer_shared(phone: str, line: Settings) -> Answer:
     names = [each.user.name for each in found]
     if len(found) > 1 and incoming.cannot_choose(names):
         return Answer(incoming.Mode.CLOSED, "", incoming.UNCLEAR)
+    if any(budget.is_reached(each.user) for each in found):
+        return Answer(incoming.Mode.FULL, "", incoming.FULL)
     # Counted for each of them, because nobody knows yet whom it is for. If one has none left, the
-    # others must not get a call that may be meant for that one.
+    # others must not get a call that may be meant for that one. The money was looked at above.
+    visitors = [each.user for each in found if each.user.is_visitor]
     used = await asyncio.gather(
-        *(store.use(limits.Kind.LINE, each.user) for each in found if each.user.is_visitor)
+        *(budget.use(limits.Kind.LINE, user, goes_on=True) for user in visitors)
     )
     if any(used):
         return Answer(incoming.Mode.FULL, "", incoming.FULL)

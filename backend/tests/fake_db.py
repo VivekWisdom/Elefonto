@@ -15,6 +15,7 @@ from elefonto import store
 from elefonto.core.rules import Person
 
 from .fake_costs import FUNCTIONS, Costs
+from .fake_elephant import ITS_FUNCTIONS, Elephant, sentence
 
 # Many to one: the column of a table, and what it points to. As in the migrations.
 PARENTS = {
@@ -44,6 +45,7 @@ PARENTS = {
     ("feedback", "users"): ("user_id", "id"),
     ("messages", "people"): ("person_id", "id"),
     ("messages", "voices"): ("voice_id", "voice_id"),
+    ("direct_texts", "people"): ("person_id", "id"),
     ("word_keys", "users"): ("user_id", "id"),
     ("saved_words", "users"): ("user_id", "id"),
     ("saved_words", "people"): ("person_id", "id"),
@@ -51,7 +53,10 @@ PARENTS = {
     ("service_settings", "users"): ("user_id", "id"),
     ("family_calls", "users"): ("user_id", "id"),
 }
-STAYS = {("service_settings", "users")}  # "on delete set null", and not "cascade"
+STAYS = {
+    ("service_settings", "users"),
+    ("messages", "voices"),
+}  # "on delete set null", and not "cascade"
 
 DEFAULTS = {
     "users": lambda: {
@@ -98,6 +103,7 @@ DEFAULTS = {
         "phone_key": None,
         "words_refused_at": None,
         "words_deleted_at": None,
+        "texts_agreed_at": None,
         "created_at": now(),
     },
     "calls": lambda: {
@@ -143,8 +149,10 @@ DEFAULTS = {
     "asks": lambda: {"texts": {}, "created_at": now(), "used_at": None},
     "messages": lambda: {
         "id": str(uuid4()),
-        "voice_id": None,  # a text
-        "approved": None,
+        "voice_id": None,
+        "approved": None,  # a text
+        **dict.fromkeys(("wrote", "says", "nonce", "ciphertext")),
+        **dict.fromkeys(("answer_nonce", "answer_ciphertext")),
         "created_at": now(),
         "opens": 0,
         "opened_at": None,
@@ -156,6 +164,8 @@ DEFAULTS = {
         "urgent": False,
         "urgent_at": None,
     },
+    "direct_texts": lambda: {"created_at": now(), "seen_at": None},
+    "account_invites": lambda: {"created_at": now(), "tells_of_texts": False},
     "word_keys": dict,
     "saved_words": dict,
     "feedback": lambda: {
@@ -168,8 +178,15 @@ DEFAULTS = {
         "reply_read_at": None,
     },
     "last_runs": dict,
+    "elephant_sentences": sentence,
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
     "family_calls": lambda: {"links": 0, "taken_out": [], "ai_since": None, "created_at": now()},
+    "daily_limits": lambda: {
+        "changed_at": now(),
+        "told_on": None,
+        "told_percent": None,
+        "tell_after": None,
+    },
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
 
@@ -244,7 +261,7 @@ def _is(row: dict, wanted: dict) -> bool:
     return all(_any(row, w) if c == "or" else _compare(row[c], w) for c, w in wanted.items())
 
 
-class FakeDb(Costs):
+class FakeDb(Costs, Elephant):
     def __init__(self) -> None:
         self.tables: dict[str, list[dict]] = {}
         self.ids = count(1)
@@ -263,6 +280,8 @@ class FakeDb(Costs):
         params = dict(params or {})
         if table in FUNCTIONS:
             return getattr(self, FUNCTIONS[table])(**(json or {}))
+        if table in ITS_FUNCTIONS:
+            return getattr(self, ITS_FUNCTIONS[table])(**json)
         if table == "rpc/set_phone_access":
             return self._set_phone_access(**json)
         if table == "rpc/find_accounts":
@@ -280,6 +299,7 @@ class FakeDb(Costs):
             ]
         embeds = params.pop("select", "*")
         order, limit = params.pop("order", None), params.pop("limit", None)
+        offset = int(params.pop("offset", 0))
         found = [row for row in self.rows(table) if self._fits(table, row, embeds, params)]
         for part in reversed(order.split(",") if order else []):
             column, _, way = part.partition(".")
@@ -288,6 +308,7 @@ class FakeDb(Costs):
             assert "count=exact" in prefer, "without it there is no count to read"
             return [{"count": len(found)}]
         assert "count=" not in prefer, "read a count with HEAD, which brings no rows"
+        found = found[offset:]
         if method == "GET":
             found = found[:MOST_ROWS]
         found = found[: int(limit)] if limit else found
@@ -428,6 +449,10 @@ class FakeDb(Costs):
             deeper = {k: v for k, v in wanted.items() if "." in k}
             wanted = {k: v for k, v in wanted.items() if "." not in k}
             found = [one for one in found if _is(one, wanted)]
+            column, _, way = params.get(f"{name}.order", "").partition(".")
+            if column:
+                found.sort(key=lambda one: one[column], reverse=way == "desc")
+            found = found[: int(params.get(f"{name}.limit", len(found)))]
             inside = [self._show(other, one, columns, deeper) for one in found]
             shown[name] = (inside[0] if inside else None) if single else inside
         return shown

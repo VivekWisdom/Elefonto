@@ -125,6 +125,21 @@ _GOING = {
 }
 
 
+# For an answer to a message. The question above is about phoning, and missed "never write to me".
+_STOP_WRITING = {
+    "stop_writing": {
+        "type": "noul",
+        "instructions": "Someone answers a message they got. Are they asking us to stop writing to "
+        "them for good? Yes if they say never to message, text or write to them again, or that "
+        "they don't want these messages. The answer can be in any Indian language, also typed in "
+        "Latin letters. No if they want fewer or shorter messages, or everything in one message, "
+        "because then they still want to be written to. No if they only ask for no messages today "
+        "or at this time, will write or phone themselves, are joking, or speak of someone else's "
+        "messages, such as a bank's.",
+    },
+}
+
+
 def _unfinished(examples: Examples) -> dict:
     return {
         "unfinished": {
@@ -217,6 +232,7 @@ STOP_AT_FIRST = {Language.ENGLISH: 0.15}
 # Higher: "nobody phones like my son" gets 0.47.
 STOP_IN_HINDI = dict.fromkeys(Language, 0.5) | {Language.BENGALI: 0.3}
 STOP_IF_DONT_PHONE = 0.1  # when they used the words, and the call isn't in Hindi
+STOP_WRITING = 0.5
 EMERGENCY = 0.4  # lower: a false alarm costs less than a miss
 GOING = 0.7
 REPLY = 0.5
@@ -259,12 +275,19 @@ def questions(
     return safety
 
 
+def answer_questions(language: Language) -> dict:
+    """For an answer to a message, typed or spoken: the two safety questions, and one about writing."""
+    return questions(State.OPENING, language) | _STOP_WRITING
+
+
 def asks_to_stop(
     state: State, answers: Mapping[str, Mapping] | None, language: Language, said: str = ""
 ) -> bool:
     """Apart from `read`, because an emergency in the same breath comes first there."""
     if answers is None:
         return False
+    if "stop_writing" in answers and answers["stop_writing"]["noul"] >= STOP_WRITING:
+        return True
     needs, needs_in_hindi = STOP[language], STOP_IN_HINDI[language]
     if state is State.CHECKING_THEM:
         needs = STOP_AT_FIRST.get(language, needs)

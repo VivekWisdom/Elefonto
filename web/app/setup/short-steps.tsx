@@ -8,6 +8,8 @@ import { useMayHaveWords } from "@/components/keep-words";
 import { OwnHours } from "@/components/own-hours";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
+import { useLoad } from "@/lib/api";
+import { accountWords, canWrite, type Person } from "@/lib/people";
 import { AgreeToTerms } from "@/components/agree-to-terms";
 import { heading, hint, primary, title } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
@@ -76,14 +78,14 @@ export function Sound({ next }: StepProps) {
 }
 
 /** Skipping it leaves any time. */
-export function Hours({ next }: StepProps) {
+export function Hours({ next, me }: StepProps) {
   const words = useWords();
   return (
     <div className="flex flex-1 flex-col gap-5">
       <h1 className={title}>{words.account.hours}</h1>
       <OwnHours save={words.next} onSaved={next} />
       <Fold title={words.declutter.help}>
-        <p className="text-xl">{words.account.hoursAbout}</p>
+        <p className="text-xl">{accountWords(words, canWrite(me)).hoursAbout}</p>
       </Fold>
     </div>
   );

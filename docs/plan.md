@@ -1,6 +1,6 @@
 # Plan
 
-Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M37 and the first part of M38 are online since 28 December. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
+Status, 28 December 2026: M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. The rest of M27, M31 and M32 is online since the night of 27 December, partly switched off. M34 to M40 are online since 28 December, except step 4 of M39 and of M40. `PROGRESS.md` says what was tested and how. The order is under "Order". Docs checked the same day.
 
 ## Transport
 
@@ -520,7 +520,7 @@ One line the user picks becomes an image for the phone's share menu, with a prev
 
 ## M27: family together: messages in your voice, circles, the week plan (week plan online, the rest built)
 
-**Both versions of the week plan are online.** Online since the night of 27 December: the club, the question "a man or a woman?" for messages in the user's own voice, and questions made from recaps. Messages and those questions are switched off.
+**Both versions of the week plan are online.** Online since the night of 27 December: the club, the question "a man or a woman?" for messages in the user's own voice, and questions made from recaps. Messages in the user's own voice are on since 28 December. Those questions are switched off.
 - **Messages** work as below, off until `OWN_VOICE_MESSAGES=1`. They arrive by a link, not yet in the phone app, and go to one person, not to a circle. No sound is kept: it is made again each time, at most 5 times for each message.
 - **Family and Friends** with the plan in plain code, under Calendar. The People tab keeps its name.
 - **The whole plan in the calendar** (second version). "Use this plan" makes reminders of the user's own calls, as before, and shows the others' calls on their day in a lighter style.
@@ -548,7 +548,7 @@ Asked for on 26 December, as part of this milestone.
 - The voice says exactly what was approved, and nothing is sent without that press. Nothing is written or suggested by a model.
 - The fixed line can't be skipped or reworded.
 - Only to people who agreed to calls. A stop blocks messages too. Their quiet hours hold.
-- Only the user's own voice, with the consent that is already needed. Deleting the voice also deletes every message made with it.
+- Only the user's own voice, with the consent that is already needed. Without the voice its messages can't be heard any more. Their written line stays in the user's chat (since 28 December).
 - An answer is checked for a stop and an emergency, like anything said to the AI.
 - A daily limit, because each message costs speech.
 
@@ -618,7 +618,7 @@ Sources: Sarvam's pages on [structured outputs](https://docs.sarvam.ai/managed-a
 
 ## M28: only my people reach the AI (merged into M32)
 
-Asked for on 26 December. Step 2 is built in M32, switched off.
+Asked for on 26 December. Step 2 is online since 28 December as "Only my people" (M32), and each user of the line switches it on.
 
 **Why.** The user may get 100 calls a day. With forwarding on, every one they miss goes to the AI. Only family and others saved in the app should.
 
@@ -682,11 +682,11 @@ Asked for on 26 December. Built for all six screens. The film of 27 December sho
 
 **When:** with step 1 of M31, because the Android app will show the same screens.
 
-## M30: someone needs help, first (steps 1 and 2 online)
+## M30: someone needs help, first (closed)
 
-Asked for on 26 December, to come before other work. Steps 1 and 2 are online. Step 3 came with M31.
+Asked for on 26 December, to come before other work. Steps 1 and 2 are online. Step 3 came with M31. **Closed by the user on 28 December.** Proven: made-up emergencies in tests, in text chats and on calls with made-up voices, and one real call with the alert. Not proven: a real person in need, and a locked phone ringing for help.
 
-**As built.** During a phone call the agent says "call 112" and then calls `POST /api/line/help`, which alerts once for each call. The check after the call sends the alert only if none reached the user. The agent at Sarvam still has to be given this tool: `voice-agents/README.md` has the steps. The notification opens `/help`. On a link call the AI says the 112 line to its end and leaves, and the line stays open for 5 minutes. Only then does the button appear. If they have gone, or rang from an ordinary phone, the screen says to ring them, that a busy line may mean they are talking to 112, and when to call 112 oneself. It never rings anyone by itself, not even their app: that would get in the way of their own call to 112.
+**As built.** During a phone call the agent says "call 112" and then calls `POST /api/line/help`, which alerts once for each call. The check after the call sends the alert only if none reached the user. The live agent has this tool since 26 December (`voice-agents/README.md`). The notification opens `/help`. On a link call the AI says the 112 line to its end and leaves, and the line stays open for 5 minutes. Only then does the button appear. If they have gone, or rang from an ordinary phone, the screen says to ring them, that a busy line may mean they are talking to 112, and when to call 112 oneself. It never rings anyone by itself, not even their app: that would get in the way of their own call to 112.
 
 **Before this.** The AI says to call 112 and ends the chat. The user gets a notification at once if they switched it on. Three gaps:
 
@@ -741,9 +741,9 @@ The AI opening the call in the user's cloned voice stays, for relatives who have
 
 **To decide:** from what age someone may have their own account. Suggested: 18 for now. Younger people are still reached as today.
 
-## M32: a phone number for everyone (built, switched off)
+## M32: a phone number for everyone (built, in part online)
 
-**Built on 26 December, on our server and the screens.** The agent at Sarvam doesn't have it, and no call was made. All of it is off without its own settings. **Added on 27 December, switched off:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
+**Built on 26 December, on our server and the screens.** All of it is off without its own settings. **On 28 December** "Only my people" went online for the owner's number, and a second agent for the shared number was made at Sarvam. The user tried the first with a real call that day. The second has had none. **Added on 27 December, switched off:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
 
 - One shared number, "Only my people" (M28, step 2) and the AI ringing an ordinary phone on a press (M14, route B).
 - Not built: a number for each user, M28's steps 3 and 4, and forwarding a call to the user.
@@ -783,7 +783,7 @@ Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/depl
 **In this order. Each step is useful alone, and a step that fails stays off.**
 
 1. **Alert. On since 28 December, and seen by the user on real calls, in the app and in a browser.** `LINE_ALERTS=1` on Vercel. Nothing changes at Sarvam. It comes in browsers with notifications on, and as a line in our Android app (no new build). From version 0.4.2 a press there opens `/live`, with Join on it once that is on. Older versions open Today. Test 12 in [phone-line-tests.md](phone-line-tests.md).
-2. **"Only my people".** Try the newer agent in Sarvam's text chat, then one real call in each mode. Then `LINE_CLOSES=1`.
+2. **"Only my people".** **On since 28 December.** Version 7 of the agent did well in Sarvam's text chat. Still to do: one real call in each mode.
 3. **Join.** The trial in [join.md](../voice-agents/join.md), on a copy, with two phones. It stays off if the transcript holds your own talk after the transfer, or if "call 112" comes late.
 4. **Two lines in our code. Built on 28 December, second line off.** The secret that the agent sends says which line a request is about, each has its own switches, and tests show that nothing from one reaches the other. Tried only with made-up calls.
 5. **The shared number.** Number 2 with its own agent, then `SHARED_LINE_ON=1`, in the steps of [shared-line.md](../voice-agents/shared-line.md). Not `LINE_SHARED=1`: that would make the owner's own number the shared one. `/privacy` has to change with it. The owner names accounts on `/numbers`, and each switches it on in Settings.
@@ -791,7 +791,9 @@ Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/depl
 
 **Still true:** Sarvam keeps these calls for at least a day. So only the owner, accounts the owner named, and callers who hear it in the greeting. `/privacy` has to say that the recording goes on after Join, before anyone but the owner has it.
 
-## M33: trust and quality (online)
+## M33: trust and quality (closed)
+
+**Closed by the user on 28 December.** What needs people stays on the list in `docs/checks-with-people.md`: older voices, noise and strong accents, and the texts added since the fluent speakers looked.
 
 New on 26 December. It gathers what no other milestone covers. Built on 26 December: steps 1, 2 and 4, the second try and the test sets of step 3, and the script of step 7. **Scored on 27 December** in the eight newest languages: 69 of 72 clean (88 to 99%), nothing private let through. So 95% is possible but not shown, and the prompts are unchanged. Spoken numbers were right in 55 of 55. With made-up noise 19 of 19 calls passed. Steps 5 and 6 need people: `docs/checks-with-people.md` is the list to follow.
 
@@ -987,7 +989,7 @@ Build in this order: reminder and opening pages, then calls, then the rest.
 | "Move Sunday's call to Monday", "Delete that reminder" | It must find the right entry among several. First in line |
 | "Call Mammi at seven, and remind me to ask about her knee" | Two tasks in one sentence. Needs way B |
 | "Papa is travelling till Thursday, change our week" | The week-plan agent (M27) has to be good enough first |
-| "Tell Mammi I'll be late" | Messages in the user's voice (M27) are switched off |
+| "Tell Mammi I'll be late" | Messages in the user's voice (M27) have to be heard and approved first |
 | "Add my friend Asha" | The number has to be typed or picked, and she has to agree herself |
 | A spoken answer, and a talk back and forth | Way C, once recording can be switched off |
 | "Hey Elefonto", without a press | Would have to listen all the time. The website can't, and it isn't wanted now |
@@ -1035,13 +1037,17 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 **Done when** the called person was told and could refuse, a test shows that nothing private is stored in any language, and deleting really removes it.
 
-## M38: an admin app (first part online, second part built)
+## M38: an admin app (two parts online)
 
-Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet. The second part (costs, one account, health, answers to feedback) is built and not online. It needs the migration `20261228140000_costs.sql` first.
+Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet. The second part (costs, one account, health, answers to feedback) went online later that day, tested only with made-up people. The costs count from then on, and were never compared with a bill from Sarvam. What is still to come stands under "Later" there.
 
-## M39: the elephant answers aloud, and we see how he understands (first part built, switched off)
+**The daily limit is online** since 28 December: two amounts in rupees on `/admin`, for everyone together and for each account. Once one is reached, what costs money and is new stops until midnight in India. Calls that go on, 112, alerts, direct calls and texts don't. It was tested only with made-up people and a made-up database. Until an amount is set nothing changes.
 
-**State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there. Steps 1 to 4 below aren't built.
+## M39: the elephant answers aloud, and we see how he understands (online except step 4)
+
+**State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there.
+
+**Also built on 28 December, tried only with made-up people and made-up answers from Sarvam:** steps 1 to 3 below, and the last few things the two said as a short chat on Today. They need the migration `20261228170000_elephant_counts.sql`, which nobody has run yet. Without it he works as before and nothing is counted. **Step 4 waits** for what the counts show: moving or deleting a reminder, and two tasks in one sentence, aren't built.
 
 Asked for on 28 December. **First, he speaks.** You send him a voice message, and he answers with one, saying what he did.
 
@@ -1056,23 +1062,23 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **Then, see how he works.** M36 works, but nobody can see why he understood something, how often he had to ask, or where he fails. Only the test script shows that, with made-up voices.
 
-**1. A bench for the maker, on `/numbers`.** Say or type one sentence and see each step: what Dictate wrote down, the form it filled in, how the person was matched and how sure that is, what the check for danger said, how long each took, and the card that comes out. It has the owner's people, does nothing, and keeps nothing.
+**1. A bench for the maker, on `/admin`. Built.** Say or type one sentence and see each step: what Dictate wrote down, the form it filled in, how the person was matched and how sure that is, what the check for danger said, how long each took, and the card that comes out. It has the owner's people, does nothing, and keeps nothing. Dictate only takes sound, so for a typed sentence there is no form and no card, and the page says so.
 
-**2. Counts from real use, for the owner only.** How often he understood at once, asked who was meant, asked for something else, said "I can't do that" or heard nothing, and how often the card was pressed or closed. By language and task, never by user. Never the words, a name or the recording.
+**2. Counts from real use, for the owner only. Built.** How often he understood at once, asked who was meant, asked for something else, said "I can't do that" or heard nothing, and how often the card was pressed or closed. By language and task, never by user. Never the words, a name or the recording. Language and task are added up apart, and one with fewer than five sentences in four weeks shows as "Others".
 
-**3. "That's wrong" on a card.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default.
+**3. "That's wrong" on a card. Built.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default. The names we know are taken out before it is shown. It isn't saved who sent it, though with few users the owner may be able to guess, and it goes after 30 days.
 
-**4. Then better, by what the counts show.** The likely first ones, from the "Later" table of M36: move or delete a reminder, and two tasks in one sentence. Each change has to pass `eval_tell.py` again: no wrong person offered as certain, no danger missed.
+**4. Then better, by what the counts show. Not yet: it waits for them.** The likely first ones, from the "Later" table of M36: move or delete a reminder, and two tasks in one sentence. Each change has to pass `eval_tell.py` again: no wrong person offered as certain, no danger missed.
 
-**Changes a rule:** "never keep or log the recording or the words" stays for steps 1 and 2. Step 3 needs an exception for a sentence that the user chose to send, and `/privacy` has to say so.
+**Changes a rule:** "never keep or log the recording or the words" stays for steps 1 and 2. Step 3 has an exception for a sentence that the user chose to send, and `/privacy` says so.
 
 **Order:** the spoken answer, then step 1, because it is useful alone and touches no one's data.
 
-**To decide:** whether step 3 is wanted at all, and which of the "Later" tasks matters most.
+**To decide:** which of the "Later" tasks matters most, once there are counts.
 
-## M40: one chat for each person (steps 1 and 2 built, switched off)
+## M40: one chat for each person (steps 1 to 3 online)
 
-**State on 28 December:** the chat view and typed texts through the link are built, reviewed twice by someone who didn't write them, and tested only with made-up people. Before `CHAT=1`: run the migration on the live database, score Prism on typed answers (also in Latin letters), and have the new words read by fluent speakers. Open: locking texts in the database, a time the user chooses (now fixed at 30 days), reporting a text, `/terms` and the guide.
+**State on 28 December:** the chat view, typed texts through the link and texts between two connected accounts are online, and tested only with made-up people on a made-up database. Texts are locked with the user's key and stay until their owner deletes them. Prism was scored on typed answers, also in Latin letters: 317 of 318. Still to do: one text between two real phones, and fluent speakers reading the new words. Open: reporting a text, and the elephant's own chat (step 4).
 
 Asked for on 28 December: messages should look like a chat that goes both ways, with text too, and the AI puts its recaps in it. Today a person's page has messages, recaps, kept things and the thread in separate places.
 
@@ -1096,16 +1102,17 @@ Asked for on 28 December: messages should look like a chat that goes both ways, 
 **Rules**
 
 - No AI reads or suggests a text between two people, as no AI is in their calls. Answers that come by the link are still checked for a stop and an emergency.
-- The same consent as a call, 18 or over, never after a stop. Either can block, and report.
+- A yes of its own from each of the two, once: many were connected before there were texts. Whoever read of writing in the invite has said it with that. 18 or over, never after a stop. Either can end the connection, which stops texts both ways at once and takes back both yeses. Every screen that makes an invite says so above its button. Nothing tells someone that the other one waits for their yes, so whoever waits reads where the other one finds it. Reporting a text isn't built.
 - Each account has its own copy (two rows, as with calls), so nobody reads the other one's space. Deleting takes away your copy, and the screen says so.
-- Locked in the database like kept words, never logged, deleted after a time the user chooses.
+- Locked in the database like kept words, never logged, and kept until their owner deletes them.
+- No "read", "delivered" or "typing". Outside someone's hours there is no notification, and the sender isn't told. Today shows who wrote until their chat was on the screen.
 - `/privacy`, `/terms`, the guide and "nothing said between you two is kept" have to change with it.
 
 **In this order:** 1. the chat view with what exists already: messages in your voice, answers, recap cards, "you talked". 2. Text through the link, both ways. 3. Text between two accounts, with notifications. 4. The elephant's own chat, where voice messages to him and his answers stand (M39).
 
 **Behind a switch, off by default.** Step 1 stores nothing new, so it is the safe one before the deadline.
 
-**To decide:** how long texts are kept (recommended: 30 days, a year or until deleted, as with kept words).
+**Decided on 28 December:** texts stay until their owner deletes them. A link still ends after 7 days.
 
 ## M41: a family call (built, switched off)
 

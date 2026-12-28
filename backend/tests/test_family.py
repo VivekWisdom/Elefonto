@@ -8,7 +8,7 @@ import jwt
 import pytest
 from livekit import api as livekit
 
-from elefonto import store
+from elefonto import budget, store
 from elefonto.api import family as routes
 from elefonto.core import family, limits
 from elefonto.rooms import FamilyNote, FamilyStatus, family_room
@@ -573,6 +573,35 @@ def test_the_ai_can_come_back_after_everyone_spoke_the_same(home):
     room.metadata = FamilyStatus(note=FamilyNote.ONE_LANGUAGE).dump()
     assert joins(home, call, "Meena", "te")["ai"] is True
     assert len(home.livekit.sent_for) == 2
+
+
+def day_is_used_up(home) -> None:
+    home.db._add("daily_limits", {"whose": "everyone", "rupees": 0}, "", {"on_conflict": "whose"})
+    budget.forget()
+
+
+def test_when_the_days_money_is_used_up_they_talk_without_it(home):
+    call = starts(home)
+    day_is_used_up(home)
+    answer = home.host.post("/api/family", json={"language": "hi"})
+    assert (answer.status_code, answer.json()["detail"]) == (429, "day_limit")
+    joins(home, call, "Asha", "hi")
+    assert joins(home, call)["ai"] is False
+    assert not home.livekit.sent_for and status(home, call).note == FamilyNote.NO_PLACE
+
+
+@pytest.mark.parametrize(("minutes", "comes"), [(20, True), (45, False)])
+def test_a_talk_it_was_translating_is_not_cut_off_by_the_days_money(home, minutes, comes):
+    call = starts(home)
+    joins(home, call, "Asha", "hi")
+    joins(home, call)
+    room = home.livekit.rooms[family_room(call["id"])]
+    room.metadata = FamilyStatus(note=FamilyNote.ONE_LANGUAGE).dump()
+    [row] = home.db.rows("family_calls")
+    row["ai_since"] = (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
+    day_is_used_up(home)
+    assert joins(home, call, "Meena", "te")["ai"] is comes
+    assert len(home.livekit.sent_for) == 1 + comes
 
 
 def test_if_the_ai_cant_be_sent_for_they_still_get_in(home, monkeypatch):

@@ -7,7 +7,7 @@ import { api, explain } from "@/lib/api";
 import { whatsAppDigits } from "@/lib/contacts";
 import { goOnHere } from "@/lib/focus";
 import { type Added, type Invitation, makeInvitation, mayBeInvited } from "@/lib/invitation";
-import type { Me } from "@/lib/people";
+import { canWrite, type Me } from "@/lib/people";
 import { inPhoneApp } from "@/lib/phone-app";
 import { ownZone } from "@/lib/times";
 import { heading, hint, primary } from "@/lib/ui";
@@ -31,6 +31,7 @@ export function InviteAdded({ me, people, onDone, aboveTabs }: Props) {
   const words = useWords();
   const t = words.contactFile;
   const [adult, setAdult] = useState(me.said_adult);
+  const texts = canWrite(me);
   return (
     <section className="flex flex-1 flex-col gap-5">
       <h2 ref={goOnHere} tabIndex={-1} className={`${heading} outline-none`}>
@@ -38,13 +39,15 @@ export function InviteAdded({ me, people, onDone, aboveTabs }: Props) {
       </h2>
       {me.signed_in ? (
         <>
+          {/* Each invitation is also the user's own yes to texts. */}
+          {texts && <p className="text-xl">{words.texts.invites}</p>}
           <p className={hint}>{t.inviteHint}</p>
           <p className={hint}>{words.account.ifToAi}</p>
           {!me.said_adult && <Adult on={adult} onChange={setAdult} />}
           <ul className="flex flex-col divide-y divide-foreground/10">
             {mayBeInvited(people).map((one) => (
               <li key={one.person.id} className="flex flex-col gap-4 py-4">
-                <InviteOne one={one} adult={adult} />
+                <InviteOne one={one} adult={adult} texts={texts} />
               </li>
             ))}
           </ul>
@@ -67,7 +70,7 @@ export function InviteAdded({ me, people, onDone, aboveTabs }: Props) {
 const small =
   "flex min-h-12 min-w-28 max-w-[55%] shrink-0 items-center justify-center rounded-full px-4 py-2 text-center text-lg font-semibold disabled:opacity-60 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground";
 
-function InviteOne({ one, adult }: { one: Added; adult: boolean }) {
+function InviteOne({ one, adult, texts }: { one: Added; adult: boolean; texts: boolean }) {
   const words = useWords();
   const t = words.account;
   const { person, phone } = one;
@@ -87,7 +90,7 @@ function InviteOne({ one, adult }: { one: Added; adult: boolean }) {
     try {
       const { chat, ...rest } = await makeInvitation(
         one,
-        { adult, timezone: ownZone() },
+        { adult, timezone: ownZone(), texts },
         (path, json) => api(path, { method: "POST", json }),
         window.location.href,
         words.language,

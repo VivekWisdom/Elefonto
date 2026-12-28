@@ -40,6 +40,18 @@ test("the invitation to connect names them and says how long it works, in every 
   assert.equal(new Set(seen).size, ALL_LANGUAGES.length);
 });
 
+test("it speaks of writing too only where they can, and is hardly longer", () => {
+  for (const app of [null, "https://example.com/app.apk"]) {
+    const seen = ALL_LANGUAGES.map((language) => {
+      const [calls, both] = [false, true].map((texts) => messageToConnect(language, "Mammi", app, texts));
+      assert.equal(messageToConnect(language, "Mammi", app), calls);
+      assert.ok(both.length > calls.length && both.length < calls.length + 25, language);
+      return both;
+    });
+    assert.equal(new Set(seen).size, ALL_LANGUAGES.length);
+  }
+});
+
 test("a message in the user's voice says before and after the press that an AI speaks", () => {
   for (const language of ALL_LANGUAGES) {
     const page = MESSAGE_PAGE[language];
@@ -52,12 +64,21 @@ test("a message in the user's voice says before and after the press that an AI s
   }
 });
 
+test("whoever answers reads beforehand that the other one keeps it until they delete it", () => {
+  for (const language of ALL_LANGUAGES) {
+    for (const said of [MESSAGE_PAGE[language].answerAbout("Rohan"), TEXT_PAGE[language].about("Rohan")]) {
+      assert.equal(said.split("Rohan").length, 3, said);
+      assert.doesNotMatch(said, /30|৩০|३०/);
+    }
+  }
+});
+
 test("a text says who gets the answer and that an AI checks it, and its link never speaks of a voice", () => {
   const seen = new Set<string>();
   for (const language of ALL_LANGUAGES) {
     const page = TEXT_PAGE[language];
     assert.match(page.about("Rohan"), /AI.*Rohan/, language);
-    assert.ok(page.about("Rohan").length <= 100, language);
+    assert.ok(page.about("Rohan").length <= 160, language);
     assert.match(page.invite("Mammi"), /Mammi[^]*7/, language);
     assert.doesNotMatch(page.invite("Mammi"), /AI|undefined/, language); // nothing speaks it
     assert.ok(page.send.length <= 16 && page.write.length <= 24, language);

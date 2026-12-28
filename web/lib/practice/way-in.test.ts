@@ -78,7 +78,7 @@ test("whoever opens a space after the call isn't shown it again", async () => {
 });
 
 test("each refusal of a call is known, and an unknown one counts as busy", () => {
-  for (const why of ["busy", "visitor_limit", "network_limit", "everyone_limit"]) {
+  for (const why of ["busy", "visitor_limit", "network_limit", "everyone_limit", "day_limit"]) {
     assert.equal(whyFull(new ApiError(429, why)), why);
   }
   assert.equal(whyFull(new ApiError(429, "something new")), "busy");

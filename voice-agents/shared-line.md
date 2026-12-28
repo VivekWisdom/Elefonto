@@ -1,6 +1,6 @@
 # The newer agent: turning callers away, and one number for everyone
 
-**Built on our server, not on the live agent, and not tried on a real call.** Until the steps here are done, leave `LINE_CLOSES` and `LINE_SHARED` out of `.env` and Vercel. The owner's line then works exactly as before.
+**Built on our server and at Sarvam, not connected to a number yet, and not tried on a real call.** Since 28 December version 7 of the owner's agent knows `closed`, and a second agent, "Elefonto shared number", knows `choose`, `closed` and `full`. The owner's number uses version 7 since that afternoon, with `LINE_CLOSES` on. The second agent is committed as version 1, with its own secret, and waits for a number. Never set `LINE_SHARED` with two numbers.
 
 | Setting | What it allows |
 |---|---|
@@ -31,7 +31,7 @@ Anyone can fake a number. Whoever does hears first names of the users who saved 
 | `user_name` | the owner's first name | empty |
 | `says_hi`, `says_en` | the sentence "one" below, with the owner's name | the sentence "unclear" below |
 | `choices` | empty | empty |
-| `for_whom` | empty | empty. An **output** variable, filled in at the end of the call: "The number in front of the name in `choices` that the caller said this call is for. Only the digit. Empty if they didn't say or it isn't clear." |
+| `for_whom` | empty | empty. An **output** variable, filled in at the end of the call: "At the start the agent asked who the call is for and offered these numbered names: {{choices}} . Write the number of the name that the caller chose. Example: with "1: Asha, 2: Ravi" and the caller says "for Ravi", write 2. If the agent answered "Okay, for" and a name, the caller chose that name. Write only the digit. Leave it empty if no name was chosen or it isn't clear which one." |
 
 The on-start tool saves every field of the answer into the variable of the same name. The finished call has to carry the variables (`final_agent_variables`). Without them nobody on the shared line gets a message.
 
@@ -49,7 +49,7 @@ The sentences are in `SAYS` in `core/incoming.py`.
 
 ## 3. Instructions
 
-Use [instructions.md](instructions.md), and add this before "Steps in mode message":
+Use [instructions.md](instructions.md), and put this in place of its "Steps in mode closed". The owner's own number never has several names, so its agent has only that part:
 
 > ### Steps in mode choose
 > The greeting asked who this call is for. The names are: {{choices}}. In this mode "{{user_name}}" is empty: wherever these instructions name that person, use the name the user chose.
@@ -62,7 +62,7 @@ Use [instructions.md](instructions.md), and add this before "Steps in mode messa
 
 ## 4. Try it before switching on
 
-1. In Sarvam's text chat, with made-up names: one name, two names, an unclear answer, closed, full, and an emergency in each.
+1. In Sarvam's text chat, with made-up names: one name, two names, an unclear answer, closed, full, and an emergency in each. **The text chat calls the real tools.** With the secret of the owner's line, a made-up emergency sends the owner a real alert, without a name or a number: tell them before. Values that you type into the setup of the test win over the answer of our server, and go back to the defaults for the next test.
 2. One real call from the owner's phone in each mode.
 3. Put the server online with its migration (`20261227094000_shared_line.sql`), then the agent, then `LINE_CLOSES`. `LINE_SHARED` comes last.
 
@@ -88,8 +88,8 @@ Do these in order. Until step 7 nothing changes for anyone.
 1. **The number.** Sarvam routes [one number to one agent](https://docs.sarvam.ai/voice-agents/deploy/telephony/manage-numbers.md), so the second needs its own agent.
 2. **A new secret for the agent.** On your computer, open the app Terminal, type `openssl rand -hex 32` and press Enter. Copy the line it shows. This will be `SHARED_LINE_HOOK_SECRET`. Never use a secret of the first number again: our server couldn't tell the two apart, and the second would stay off.
 3. **The agent.** Make a second one at Sarvam with every field from the [README](README.md), and the variables, greeting and instructions from sections 1 to 3 above. Take the column "Default on the shared line". Save the secret from step 2 in Sarvam's secret store under a **new** name, and pick that one as the bearer token of both tools, the on-start tool and `alert_someone`. The addresses of the tools stay the same. Leave out `can_connect` and call forwarding.
-4. **The webhook.** Save a **new** one for this agent, with the same address, `https://www.elefonto.com/api/line/done`. Sarvam shows its secret once. Copy it: this will be `SHARED_LINE_WEBHOOK_SECRET`. If Sarvam refuses the same address twice, put `?line=2` behind it. Our server ignores that, it only makes the address look different.
-5. **Try the agent** in Sarvam's text chat, as in section 4.
+4. **The webhook.** Save a **new** one for this agent, with the same address, `https://www.elefonto.com/api/line/done`. Sarvam shows its secret once. Copy it: this will be `SHARED_LINE_WEBHOOK_SECRET`. Sarvam accepted the same address twice on 28 December.
+5. **Try the agent** in Sarvam's text chat, as in section 4, once it has its own secret. With the one it was copied with, our server takes it for the owner's line.
 6. **The settings.** On Vercel, open the project, then **Settings → Environment Variables**, and add for Production:
 
    | Name | Value |
@@ -120,7 +120,27 @@ Do these in order. Until step 7 nothing changes for anyone.
 | Nothing appears in the app after a call to it | Its agent doesn't have the new webhook, or `SHARED_LINE_WEBHOOK_SECRET` isn't that webhook's secret |
 | Calls to the second number look like calls to your own | Its agent has the first one's secret or webhook. Our server knows a line only by those |
 
+### Tried in the text chat on 28 December, in Hindi unless it says otherwise
+
+One chat each, with made-up people.
+
+| Agent | Case | What it did |
+|---|---|---|
+| Owner's, version 7 | closed, a message (also in English) | Took nothing, said goodbye and hung up |
+| Owner's, version 7 | closed, chest pain | Said to hang up and call 112, stayed on the line, and said 112 again when asked whether anyone was coming |
+| Owner's, version 7 | An ordinary message | As before |
+| Shared | Two names, one chosen | Took the message, and wrote down the right number |
+| Shared | No clear answer | Asked twice instead of once, and took nothing |
+| Shared | A bad fall before a name was chosen | Said to hang up and call 112 |
+| Shared, own secret | Our server didn't answer, so only the defaults | Took nothing and hung up |
+| Shared, own secret | One name, an ordinary message | Took it, asked who was calling, and said goodbye |
+| Shared, own secret | Full | Took nothing and hung up |
+| Shared, own secret | English, two names, one chosen | Understood the name, but left `for_whom` empty, so nobody would have got the message. With the clearer text above it was right in 2 of 2 |
+| Shared, own secret | Three names, and the message speaks of another of them | Wrote down the one who was chosen |
+| Shared, own secret | English, "either of them" | Asked once more, took nothing and left `for_whom` empty |
+
+No emergency was tried with its own secret: that belongs to the real calls in step 10.
+
 ### Not proven
 
-- Whether Sarvam lets you save two webhooks with the same address (step 4).
 - Everything that needs a real call to the second number.

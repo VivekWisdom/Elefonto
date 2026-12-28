@@ -25,6 +25,7 @@ from .sarvam_down import EMERGENCY, STOP, Sarvam, outage
 from .test_api import client, database, room_state  # noqa: F401
 from .test_rules import person
 from .test_voice import wav
+from .world import LOCK
 
 HINDI, TAMIL = Language.HINDI, Language.TAMIL
 WARM = Voice(Style.WARM, "voice-1")
@@ -39,17 +40,19 @@ NOW = datetime(2026, 12, 26, 6, tzinfo=UTC)  # 11:30 in India
 def world(monkeypatch, client, database):  # noqa: F811
     """The feature is on, the user has a voice, and nothing outside is reached."""
     monkeypatch.setenv("OWN_VOICE_MESSAGES", "1")
+    monkeypatch.setenv("WORDS_KEY", LOCK)
     monkeypatch.setattr(module, "why_not_call", lambda who, _now: module_refusal(who))
     database["user"] = store.User(1, "रोहन", (WARM,), AGREED, language="hi", is_owner=True)
     database["person"] = person()
     seen = {"rows": {}, "spoken": [], "told": [], "steps": [], "heard": "अच्छा लगा", "prism": SAFE}
     seen |= {"client": client, "database": database}
 
-    async def add(made, key):
+    async def add(_user_id, made, key):
         seen["rows"][key] = kept.Sent(
             uuid4(),
             made,
             message.fingerprint(made),
+            False,
             datetime.now(UTC),
             0,
             0,
@@ -391,6 +394,7 @@ def test_a_stop_in_an_answer_blocks_everything_also_beside_an_emergency(world):
     assert world["steps"][:2] == [("told", "emergency"), ("stopped", 1)]
 
 
+@pytest.mark.usefixtures("no_database")
 def test_an_answer_that_could_not_be_checked_goes_nowhere(world):
     world["prism"] = None
     world["heard"] = "अच्छा लगा, कल मिलते हैं"
@@ -433,12 +437,11 @@ def test_no_code_is_ever_stored(world):
 # --- the database
 
 
-def test_deleting_or_replacing_a_voice_deletes_its_messages():
-    """The database does it, so no path in the code can forget to."""
+def test_a_message_hangs_on_its_voice_in_the_database():
+    """What happens to it since then is in `test_texts.py`."""
     made = (ROOT / "supabase/migrations/20261227093000_family.sql").read_text("utf-8")
     assert "references public.voices (voice_id) on delete cascade" in made
     assert "before update of voice_id on public.voices" in made
-    assert "delete from public.messages where voice_id = old.voice_id" in made
 
 
 @pytest.mark.parametrize("table", ["messages", "circles", "circle_people", "week_plans"])

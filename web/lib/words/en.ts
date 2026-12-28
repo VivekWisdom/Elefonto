@@ -59,6 +59,8 @@ export const en = {
       "Your internet connection has reached today’s limit for this demo. Sign in with Google to go on, or try again tomorrow.",
     everyone_limit: "This demo has reached its limit for today. Try again tomorrow.",
     busy: "All lines are busy right now. Try again in a few minutes.",
+    day_limit:
+      "The AI has reached its limit for today. It goes on after midnight in India. You can still ring people you’re connected with.",
   },
 
   today: {
@@ -335,6 +337,48 @@ export const en = {
     unopened: "Not opened yet",
     olderFailed: "Those couldn’t load. Try again.",
     removeHelp: "The answer to it may be a call for help. That goes too.",
+    /** Under what one writes to someone with an account. */
+    noAi: "No AI reads this. In an emergency, call [112].",
+    /** The same: each of the two has a copy. */
+    ownCopy: "Only your copy goes. Theirs stays.",
+    removeAnswer: "Delete this answer",
+    mayBeHelp: "This may be a call for help.",
+    removeAll: "Delete the whole chat",
+    removeAllWarning: "Every message and answer here goes, and links you sent stop working. The AI’s recaps stay. It can’t be undone.",
+  },
+
+  /** Between two accounts, only while they can write to each other here too. */
+  texts: {
+    /** Asked once, of those who were connected before there were texts. */
+    ask: "You can write to each other here too. Only you two see it here.",
+    yes: "Yes, let’s write",
+    wait: (name: string) => `${name} hasn’t switched it on yet. You can write once they do.`,
+    /** Below it. With `chat.title` as it stands on the screen. */
+    tell: "Tell them when you talk: it’s on your page in their app, under “Chat”.",
+    /** Above the invitations to several people. */
+    invites: "You and whoever accepts can then call and write to each other, with no AI in between.",
+    broken: "This one can’t be opened.",
+    ready: "Ready to talk. You can call and write to each other now.",
+    /** These stand in the place of the ones in `account`, as `accountWords` puts them. */
+    account: {
+      means:
+        "You can then call and write to each other, with no AI in between. If you talk to the AI, what you say and how you seem is passed on only to them. Either of you can end this at any time.",
+      togetherAbout: (name: string) =>
+        `If ${name} has an account too, you can call and write to each other, with no AI in between. Neither of you sees what the other keeps here.`,
+      connected: (name: string) => `You and ${name} can call and write to each other.`,
+      apart: (name: string) =>
+        `You and ${name} are no longer connected. To call or write to each other again, send a new invitation.`,
+      endWarning: (name: string) =>
+        `After this, you and ${name} can’t call or write to each other here. Only a new invitation can change that.`,
+      hoursAbout:
+        "Only people you are connected with can ring you or write to you here. If you choose hours, your phone stays silent at other times, and the AI takes a message.",
+    },
+    /** And these in the place of the ones in `whyNot`, under a text that was refused. */
+    whyNot: {
+      no_consent: "You can write to them from here once they’ve said yes to it.",
+      stopped:
+        "They asked for no more calls or messages from this app, so you can’t write to them here.",
+    },
   },
 
   askFirst: {
@@ -546,6 +590,7 @@ export const en = {
     asked: "They were busy, and named a better time.",
     ready: "Ready to talk. You can call each other now.",
     onLine: "They’re on the phone with the AI now.",
+    wrote: "A new message for you.",
     works: "Notifications work. This is how they look.",
   },
 
@@ -967,6 +1012,8 @@ export const en = {
       line: "Calls to the phone line that belonged to nobody, or whose message was lost around a link",
     },
     broken: "Something in the app isn’t working. Open it to see what.",
+    nearlySpent: "80% of today’s limit is used.",
+    allSpent: "Today’s limit is reached. The AI starts nothing new until midnight in India.",
   },
   /** People with an account of their own, who ring each other. */
   account: {
@@ -1240,6 +1287,9 @@ export const en = {
     addText: "Tell them that an AI speaks first. You can call them from here once they’ve said yes.",
     call: "Call them",
     callText: "Send them the link. When they tap it, the AI says hello and asks if they’re free.",
+    /** Only while there is a chat (`can_chat`). */
+    write: "Write to them",
+    writeText: "Write on their page. If you two can call each other here, it’s in their app at once. Otherwise you send them a link. It stays in your chat until you delete it.",
     busy: "When you can’t talk",
     busyText: `${app.name} chats with them, always as an AI and never as you. Afterwards you get a recap. It doesn’t chat with anyone under 18.`,
     remind: "Set a reminder",
@@ -1331,6 +1381,14 @@ export const en = {
     aloudAbout: "When you tell me something on Today, I answer aloud. I never read out a recap.",
     aloudOn: "Aloud",
     aloudOff: "Only on the screen",
+    /** “That’s wrong”, and then whether that one sentence may be sent. */
+    wrong: "That’s wrong",
+    counted: "Thank you.",
+    maySend: "May the maker of this app read this sentence, to make me better?",
+    sendHint: "Only these words go, with their language, the day and what I made of them, and not who said them. Names I recognise are left out. It’s deleted after 30 days.",
+    sendNo: "No",
+    sendYes: "Yes, send it",
+    before: "What we said before",
   },
 
   /** The words of chats with the AI, once the user keeps them. */

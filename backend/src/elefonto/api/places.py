@@ -225,7 +225,9 @@ async def bring_in(call: store.Call, pays: store.User) -> bool:
     opened = False
     try:
         opened = await open_room(call.id, trial=trial, again=again, looked=not again)
-        await allow(counts_as(trial), pays)
+        # Somebody whose line dropped has to get back in: they may need help. The row can't tell that
+        # from a chat that was over, so either can begin again, three times in all.
+        await allow(counts_as(trial), pays, goes_on=again)
     except Exception:
         with contextlib.suppress(store.StoreError):
             await store.give_answer_back(call)

@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from livekit import api as livekit
 from pydantic import AfterValidator, BaseModel, Field
 
-from .. import store, switches
+from .. import budget, store, switches
 from ..config import agent_name
 from ..core import family, limits
 from ..core.language import Language
@@ -310,6 +310,15 @@ async def _with_ai(
     return False
 
 
+def _goes_on(call: FamilyCall) -> bool:
+    """Whether the AI translated for them a moment ago. Then the day's money doesn't stop it in the
+    middle of a talk, but it does stop a new one on the same link hours later."""
+    if not call.ai_since:
+        return False
+    since = datetime.now(UTC) - datetime.fromisoformat(call.ai_since)
+    return since < timedelta(minutes=AI_MINUTES)
+
+
 async def _bring(server: livekit.LiveKitAPI, call: FamilyCall) -> bool:
     """It takes its place first and counts then, so that two calls at once can't both slip by. It is
     always a family's call, so calls that only try the app never stand in its way."""
@@ -327,7 +336,7 @@ async def _bring(server: livekit.LiveKitAPI, call: FamilyCall) -> bool:
     try:
         if await is_full():
             raise HTTPException(429, limits.TooMany.BUSY)
-        await allow(limits.Kind.FAMILY, call.host)
+        await allow(limits.Kind.FAMILY, call.host, goes_on=_goes_on(call))
         await server.agent_dispatch.create_dispatch(
             livekit.CreateAgentDispatchRequest(
                 agent_name=agent_name(), room=family_room(call.id), metadata=""
@@ -351,7 +360,7 @@ async def start(user: MyUser, new: NewCall) -> Started:
         raise HTTPException(404, "There are no family calls")
     if not user.is_kept:
         raise HTTPException(403, "sign_in_first")
-    if user.is_visitor and (reason := await store.used_up(limits.Kind.FAMILY, user)):
+    if user.is_visitor and (reason := await budget.used_up(limits.Kind.FAMILY, user)):
         raise HTTPException(429, reason)
     if await calls.open_ones(user.id) >= family.LINKS_AT_ONCE:
         raise HTTPException(429, limits.TooMany.YOURS)

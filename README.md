@@ -56,7 +56,7 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 | Sarvam Dictate | Writes down a reminder, a moment or what you tell the elephant to do, and fills in the form. Nothing is saved until you check it. |
 | Document AI | Reads a photographed letter or recipe from home. You correct the text, and the photo isn't saved. |
 | Cowork (Managed Agents), an agent on Sarvam 105B | Turns a change to the week plan, such as "Kavya is travelling till Thursday", into changes from a fixed list. It sees labels instead of the group's names. Our code checks each change and makes the plan. |
-| Voice Agents | Answers a real phone number when the user can't pick up, says that it's an AI, and takes a message. Our code then checks the call and turns it into notes for the user ([how](docs/phone-line.md)). It works only for the maker's phone so far. |
+| Voice Agents | Answers a real phone number when the user can't pick up, says that it's an AI, and takes a message. Our code then checks the call and turns it into notes for the user ([how](docs/phone-line.md)). So far it works only for the maker and for accounts that the maker names. |
 | DeepSeek V4.1 Flash, an open model on Sarvam's Token Factory | Picks the moments for "This month" and gives them a title. |
 
 Every model runs on Sarvam. The open model gets only lines you can already see, and chooses them by number, so it can't make up a memory. Prism checks its title.
@@ -84,11 +84,12 @@ Each of these has automated tests.
 - Every reply is read for a stop request and an emergency. If Prism doesn't answer, Sarvam 105B and word lists in 11 languages look at it instead, and Prism is asked again.
 - Private things are dropped before anything is saved. Mood reasons and suggested questions are built only from what is left.
 - Under 18, the AI companion never chats and no mood is noted. The app only connects the two people.
-- A message in your own voice (switched off for now) never guesses if a man or a woman is speaking. If the language needs it, the app asks.
+- A message in your own voice never guesses if a man or a woman is speaking. If the language needs it, the app asks.
 - Mood comes from words, never tone, and only for adults. When unsure, it says "not sure". They are told beforehand, and can refuse.
 - You can copy only your own voice: tick a box, then read aloud a short text that says you agree, with three new words each time. The copy is made from that recording and no other. Deleting a voice deletes it at Sarvam too.
 - Whoever got a call can report a copied voice. The copy is deleted at once.
 - The words of a chat with the AI are kept only for someone who signed in and switched that on. The other person is told first, and can say no and still talk. What they ask to keep private is left out, and so is every line that can't be checked.
+- Where the chat is switched on, no AI reads what two people with accounts write to each other. A notification says who wrote, never what. Each has their own locked copy, which stays until they delete it.
 
 ## Run it
 
@@ -140,7 +141,7 @@ The wording and thresholds were tuned on most of these same sets, so expect lowe
 
 - Calls with a link are in the browser, in 11 languages. Your own screens are in the same 11, and a recap is translated into yours by an AI, which can get things wrong. Fluent speakers have checked the languages, but not every text added since. You send a link and they open it. Keep your page open, because that is where you join.
 - Their phone rings by itself only with our app (`mobile/`). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.
-- The AI can also answer a real phone number when you can't pick up ([how](docs/phone-line.md)). So far only the maker of this app has one, and can give single accounts access. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.
+- The AI can also answer a real phone number when you can't pick up ([how](docs/phone-line.md)). The maker of this app has two such numbers. One is only the maker's, the other is for single accounts that the maker names. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.
 - It hasn't been tested with many real people, real noisy rooms or strong accents.
 - A family call for up to 12 people, each in their own language, is built but switched off. It has never been tried with real people. A translation is heard about five seconds after someone has finished.
 - We can't prove that a voice is yours. You read a new text aloud each time and the copy is made only from that, but nothing checks who is speaking.
@@ -148,7 +149,8 @@ The wording and thresholds were tuned on most of these same sets, so expect lowe
 - An emergency reaches you while the app is open, or as a notification where you switched those on. If neither works, nobody is told. It is not a safety service.
 - About one recap in seven has a mistake, usually a missed note. When someone keeps one worry private, a harmless one may be held back too.
 - What someone asks to keep private is forgotten by the AI too.
-- The kept words of a chat are locked with a key for each user, but the service holds that key, so this is not end-to-end encryption. AI models decide which lines are private, and they can miss one.
+- The kept words of a chat, and texts, are locked with a key for each user, but the service holds that key, so this is not end-to-end encryption. AI models decide which lines are private, and they can miss one.
+- Nothing checks a text between two accounts, so a call for help in one alerts nobody but the person who reads it.
 - It can't check anyone's age, or that a parent said yes. It trusts the user.
 
 See [PROGRESS.md](PROGRESS.md) for the full list.

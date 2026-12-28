@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -723,14 +724,21 @@ def test_it_is_off_unless_switched_on(elephant, monkeypatch):
     assert elephant["asked"] == []
 
 
+def card(answer) -> dict:
+    """Without the user's own words, which go back to them (`test_elephant.py`)."""
+    found = answer.json()
+    found.pop("told")
+    return found
+
+
 def test_a_card_has_no_more_than_it_needs(elephant):
-    assert say(elephant).json() == {
+    assert card(say(elephant)) == {
         "outcome": "card",
         "checked": True,
         "task": "call",
         "person": {"id": NANI.id, "name": "Nani", "connected": False},
     }
-    assert say(elephant, "What did Nani say?", task="last_time", person=2).json() == {
+    assert card(say(elephant, "What did Nani say?", task="last_time", person=2)) == {
         "outcome": "card",
         "checked": True,
         "task": "last_time",
@@ -824,6 +832,6 @@ def test_the_module_can_neither_save_nor_call_nor_log():
     source = Path(module.__file__).read_text(encoding="utf-8")
     assert "logg" not in Path(listener.__file__).read_text(encoding="utf-8").split('"""')[2]
     assert "import logging" not in source and "print(" not in source
-    assert [line for line in source.split("\n") if "store." in line] == [
-        "    people = tell.who_may_be_meant([person for person, _ in await store.people_of(user.id)])"
+    assert [line for line in source.split("\n") if re.search(r"\bstore\.(?!User)", line)] == [
+        "    everyone = [person for person, _ in await store.people_of(user.id)]",
     ]

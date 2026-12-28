@@ -72,8 +72,10 @@ class Room:
 
 
 @pytest.fixture
-def sarvam(tmp_path, monkeypatch):
+def sarvam(tmp_path, monkeypatch, no_database):
     fake = Sarvam()
+    # Making the companion's model opens a connection to Sarvam at once.
+    monkeypatch.setattr(agent.sarvam.LLM, "prewarm", lambda *_, **__: None)
     monkeypatch.setenv("SARVAM_API_KEY", "x")
     monkeypatch.setattr(voice, "CLIPS", tmp_path)
     monkeypatch.setattr(voice, "client", lambda: fake)

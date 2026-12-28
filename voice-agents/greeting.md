@@ -6,10 +6,12 @@ Sarvam translates the English text by itself whenever that is saved, and its Hin
 
 **Hindi (starting language)**
 
-नमस्ते! मैं एलेफ़ोंटो हूँ, एक AI। {{user_name}} से अभी बात नहीं हो पाएगी। कॉल रिकॉर्ड होगी, और सार {{user_name}} को मिलेगा। बताइए, क्या कहना है?
+नमस्ते! मैं एलेफ़ोंटो हूँ, एक AI। यह कॉल रिकॉर्ड होगी। {{says_hi}}
 
 **English**
 
-Hello! I'm Elefonto, an AI. {{user_name}} can't talk right now. This call is recorded, and {{user_name}} gets a summary. What would you like to say?
+Hello! I'm Elefonto, an AI. This call is recorded. {{says_en}}
+
+The last sentence comes from our server (`SAYS` in `core/incoming.py`), because it depends on who rings. If our server doesn't answer, the agent uses its default, the one for the owner.
 
 Other languages stay off until someone has read their greeting.

@@ -10,7 +10,7 @@ import { useWords } from "@/components/screens";
 import { api, explain, useLoad } from "@/lib/api";
 import { goOnHere } from "@/lib/focus";
 import { ANDROID_APP, canInvite } from "@/lib/invitation";
-import type { Me, Person } from "@/lib/people";
+import { accountWords, canWrite, type Me, type Person } from "@/lib/people";
 import { ownZone } from "@/lib/times";
 import { messageToConnect } from "@/lib/to-them";
 import { heading, hint, primary, quiet, secondary } from "@/lib/ui";
@@ -53,8 +53,8 @@ export function InviteFirst({ person, me }: { person: Person; me: Me }) {
 /** For two people with an account each. Only accepting an invitation connects them. */
 export function Connection({ person, onDone }: Props) {
   const words = useWords();
-  const t = words.account;
   const { data: me } = useLoad<Me>("/api/me");
+  const t = accountWords(words, canWrite(me));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const { connection, name } = person;
@@ -119,7 +119,7 @@ function Invite({ person, me, first }: { person: Person; me: Me; first?: boolean
     try {
       const { code } = await api<{ code: string }>(`/api/people/${person.id}/connect`, {
         method: "POST",
-        json: { adult, timezone: ownZone() },
+        json: { adult, timezone: ownZone(), texts: canWrite(me) },
       });
       // After the # so that it never reaches a server log.
       setLink(new URL(`/connect#${code}`, window.location.href).href);
@@ -134,7 +134,7 @@ function Invite({ person, me, first }: { person: Person; me: Me; first?: boolean
     return (
       <div ref={goOnHere} tabIndex={-1} className="flex flex-col gap-4 outline-none">
         <SendLink
-          message={messageToConnect(words.language, person.name, ANDROID_APP)}
+          message={messageToConnect(words.language, person.name, ANDROID_APP, canWrite(me))}
           language={words.language}
           link={link}
           note={t.inviteHint}
@@ -144,6 +144,11 @@ function Invite({ person, me, first }: { person: Person; me: Me; first?: boolean
   }
   return (
     <>
+      {/* The invitation is also the user's own yes to texts, so this stands above its button. In the
+          other place, `Connection` says it. */}
+      {first && canWrite(me) && (
+        <p className="text-xl">{words.texts.account.togetherAbout(person.name)}</p>
+      )}
       <p className={hint}>
         {t.theySee(me.name)}{" "}
         <Link href="/voice" className={quiet}>

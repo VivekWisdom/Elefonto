@@ -141,7 +141,7 @@ class World:
 
 
 @pytest.fixture
-def made(monkeypatch):
+def made(monkeypatch, no_database):
     """A call without a network. Translations are "<language>: <what was said>"."""
     monkeypatch.setenv("FAMILY_CALL", "1")
     monkeypatch.setenv("SARVAM_API_KEY", "none")

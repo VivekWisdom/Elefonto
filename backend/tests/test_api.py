@@ -769,9 +769,12 @@ def visitors(client, monkeypatch, writes, sarvam):
     async def forget_old_invites():
         kept["invites_swept"] = True
 
+    async def forget_plain_spaces(_after=0):
+        return 0, None
+
     for fake in (find_user, new_user, add_samples, use, expired_users):
         monkeypatch.setattr(store, fake.__name__, fake)
-    for fake in (forget_old_sessions, forget_old_invites):
+    for fake in (forget_old_sessions, forget_old_invites, forget_plain_spaces):
         monkeypatch.setattr(store, fake.__name__, fake)
     return kept
 
@@ -826,6 +829,7 @@ def test_an_expired_space_opens_nothing(client, database):
     assert client.post(f"/api/calls/{call['id']}/answer").status_code == 404
 
 
+@pytest.mark.usefixtures("no_database")
 def test_a_visitor_over_the_limit_cannot_bring_the_ai_in(client, database, monkeypatch):
     call = client.post("/api/calls").json()
     answer = f"/api/calls/{call['id']}/answer"
@@ -884,6 +888,7 @@ def test_a_call_waits_when_every_line_is_in_use(client, database):
     assert database["answers"] == 0
 
 
+@pytest.mark.usefixtures("no_database")
 def test_cleaning_up_deletes_expired_spaces_and_their_voices(visitors, sarvam, writes, monkeypatch):
     cleaned = []
 
@@ -908,7 +913,6 @@ def test_cleaning_up_deletes_expired_spaces_and_their_voices(visitors, sarvam, w
     monkeypatch.setattr(module.stops, "give_up_on_lost_recaps", nothing_lost)
     monkeypatch.setattr(own_phones, "forget_old_codes", forget_old_others)
     monkeypatch.setattr(accounts, "forget_old_invites", forget_old_others)
-    monkeypatch.setattr(module.own_messages, "forget_old", nothing_lost)
     monkeypatch.setattr(module.circles, "tidy_up", nothing_lost)
     visitors["expired"] = [with_voices(Style.WARM)]
     assert browser().get("/api/clean-up").status_code == 403

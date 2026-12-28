@@ -140,6 +140,41 @@ export const t = {
     other: "Something else",
   },
 
+  dailyLimit: "Daily limit",
+  noTable:
+    "No limit can be set yet: the database doesn’t have the table for it. Run “supabase db push” first.",
+  forEveryone: "Everyone together, rupees a day",
+  forEach: "Each account, rupees a day",
+  visitorsToo:
+    "Visitors have no amount of their own and count only in the one for everyone.",
+  noneIfEmpty: "Empty means no limit.",
+  usedToday: (cost: string) => `${cost} used today by everyone.`,
+  wholeRupees: "Use whole rupees, from 1 to 10,00,000, or leave it empty.",
+  save: "Save",
+  saved: "Saved. It counts within a few seconds.",
+  /** `names`: what has no price today. */
+  uncounted: (names: string) =>
+    `This is our own estimate${names && `, without ${names}, which have no price here`}. Costs are known only after use, so a limit is always passed by a little.`,
+  whatStops:
+    "Once it is reached, nothing new that costs money starts until midnight in India: AI calls, copying a voice, dictation, letters, translations.",
+  whatGoesOn:
+    "Always go on: calls that have begun, 112 and alerts, calls between two accounts, texts, your own number, and your account.",
+  askLimit: (most: string, cost: string) => `Set ${most} a day? ${cost} is used today already.`,
+  stopsNow: "Then nothing new that costs money starts for anyone but you until midnight in India.",
+  setIt: "Set it",
+  usedOf: (cost: string, most: string, percent: number) =>
+    `${cost} of ${most} used today (${percent}%)`,
+  limitReached:
+    "Today’s limit is reached. For everyone but you, nothing new that costs money starts until midnight in India.",
+  spentToday: "Today’s limit reached",
+  /** In the middle of a sentence. */
+  unpriced: {
+    latest_speech: "Sarvam’s latest TTS model",
+    voice_copy: "copying voices",
+    plan_agent: "the week plan’s agent",
+    livekit: "LiveKit",
+  } as Record<string, string>,
+
   accounts: "Accounts",
   search: "Search by email",
   find: "Search",
@@ -178,6 +213,7 @@ export const t = {
     message: "messages in their own voice",
     heard: "messages heard or answered",
     text: "texts",
+    direct_text: "texts to other accounts",
     plan: "week plans",
     change: "changes to a week plan",
     line: "calls to the shared number",
@@ -185,6 +221,7 @@ export const t = {
     feedback: "feedback",
     tell: "telling the elephant",
     speak: "the elephant’s spoken answers",
+    card: "pressing or closing the elephant’s card",
     ask: "questions from recaps",
     trial_call: "practice calls",
     family: "family calls",
@@ -242,6 +279,138 @@ export const t = {
   deleted: "a deleted account",
 };
 
+/** The section about the elephant on Today. The names are those of the API. */
+export const elephant = {
+  title: "The elephant",
+  notReady:
+    "Nothing is counted yet: the database doesn’t have the tables for it. Run “supabase db push” first. Trying a sentence works.",
+  about: (since: string) =>
+    `Counted since ${since}, for everyone together. Never who, never the words. Where someone may have been in danger, nothing is counted.`,
+  nothingYet: "Nobody has told him anything in this time.",
+  sentences: (count: number) => (count === 1 ? "1 sentence" : `${count.toLocaleString("en-IN")} sentences`),
+  ofThem: (understood: number, told: number) => `${understood} of ${told} understood`,
+  afterwards: "What they did then",
+  what: {
+    understood: "Understood at once",
+    who: "Asked who was meant",
+    again: "Asked for something else",
+    cannot: "Said he can’t do that",
+    silent: "Heard nothing",
+    pressed: "Pressed the card",
+    closed: "Closed the card",
+    wrong: "Said “That’s wrong”",
+  },
+  byDay: "By day",
+  byLanguage: "By language",
+  byTask: "By task",
+  few: "Others",
+  fewHint:
+    "One with fewer than five sentences is only in “Others”. Five can still all be from one person.",
+  tasks: {
+    call: "Call",
+    remind: "Reminder",
+    suggest: "Who to call",
+    last_time: "Last time",
+    talked: "We talked",
+    not_today: "Not today",
+    open: "Open a page",
+    help: "Help",
+    none: "No task",
+  },
+  outcomes: {
+    danger: "Danger",
+    card: "A card",
+    who: "Asks who",
+    unknown: "Name not on the list",
+    by_hand: "Only by hand, with a link",
+    not_here: "Can’t do that",
+    one_thing: "One thing at a time",
+    missed: "Not understood",
+  },
+
+  sent: (count: number) => `Sentences sent to you (${count})`,
+  sentAbout:
+    "Someone said that he was wrong, and chose to send this one sentence. It isn’t saved who it was. With few users you may still be able to guess. Each goes by itself after 30 days.",
+  askDelete: "Delete this sentence?",
+  delete: "Delete",
+  deleted: "A sentence sent about the elephant: deleted",
+  failed: "That didn’t work. Try again.",
+
+  bench: "Try a sentence",
+  benchAbout:
+    "It takes the same steps as for a user, with your own people. Nothing is done, saved, counted or logged. It costs what a sentence of yours costs.",
+  language: "Language of the screens",
+  languageHint: "The language of the sentence is told from its letters, as for a user. This one counts when they don’t say.",
+  say: "Say a sentence",
+  working: "Working…",
+  type: "Or type one",
+  typeHint: "Dictate only takes sound, so for a typed one there is no form and no card.",
+  read: "Look at it",
+  ms: (ms: number) => `${ms} ms`,
+  written: "1. Written down",
+  leftOut: "Left out: Dictate only takes sound. This is what you typed.",
+  tidied: "Tidied",
+  rough: "It couldn’t be tidied, so this is what was heard",
+  raw: "As heard, before names were spelled our way",
+  noRaw: "Nothing apart from that",
+  tookFor: (language: string) => `Taken for ${language}`,
+  danger: "2. The check for danger",
+  found: {
+    danger: "Danger. 112 comes first, and he looks at nothing else.",
+    no_danger: "No danger",
+    unsure: "Nobody could tell, so 112 stands above the card and he does nothing by himself.",
+  },
+  howSure: (sure: string, from: string) => `Prism: ${sure}. From ${from} it counts as danger.`,
+  noAnswer: "Prism gave no answer in time.",
+  form: "3. The form Dictate filled in",
+  noForm: "Empty",
+  formPeople: (names: string) => `“person” counts: ${names || "nobody"}`,
+  who: "4. Who was meant",
+  notLooked: "Not looked at after danger.",
+  nobody: "Nobody on your list.",
+  practice: "for practice",
+  chosen: "chosen in the form",
+  inTidied: "As tidied:",
+  inRaw: "As heard:",
+  named: { sure: "named", maybe: "sounds like it", no: "not named" },
+  clear: "beyond doubt",
+  notClear: "not beyond doubt",
+  alone: "5. Would he do it by himself?",
+  wouldDo: "Yes",
+  wouldAsk: "No, it waits for a press",
+  onlyShape: "Only the shape of the sentence, without a form to compare it with",
+  silentNow: "Spoken answers are off on the server, so for users it always waits for a press.",
+  fits: (pattern: string) => `Fits: ${pattern}`,
+  fitsNone: "Fits none of his patterns",
+  patterns: {
+    time_first: "a reminder, the time before the name",
+    name_first: "a reminder, the name before the time",
+    not_today: "not today",
+    not_them_today: "not them today",
+  },
+  whyNot: {
+    danger: "Danger was found, or nobody could tell.",
+    no_card: "He asks something or can’t do it.",
+    task: "This task always waits for a press.",
+    practice: "The practice person can’t be put aside.",
+    no_person: "It isn’t clear who is meant.",
+    repeat: "It repeats.",
+    note: "It has a note, which can be anything.",
+    no_day: "There is no day.",
+    no_time: "There is no time.",
+    night: "It is for the hours after midnight, or was said then.",
+    past: "That time is over.",
+    unclear: "It is a question, breaks off, or has a sign that isn’t clear.",
+    no_pattern: "Something in the sentence is left over.",
+    other_time: "The words can mean another day or time than the form.",
+  },
+  card: "6. The card",
+  noCard: "None without the form.",
+  noText: "It opens a page.",
+  fromToday: "About whoever Today suggests.",
+  couldBe: (names: string) => `Could be: ${names}`,
+};
+
 export type FeatureName =
   | "phone_alerts"
   | "join"
@@ -281,12 +450,12 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
   own_voice: {
     name: "Messages in one’s own voice",
     stops: "Nobody can make a new one. Links that were sent still work, and answers still come.",
-    needs: "OWN_VOICE_MESSAGES",
+    needs: "OWN_VOICE_MESSAGES and WORDS_KEY",
   },
   chat: {
     name: "Texts in the chat",
     stops: "Nobody can send a new text. What is there stays, and answers still come.",
-    needs: "CHAT",
+    needs: "CHAT and WORDS_KEY",
   },
   tell: {
     name: "The elephant’s card on Today",
@@ -348,6 +517,12 @@ export function changed(change: Change): string {
     const number = key === "first" ? t.first : t.shared;
     return `${number}: ${old ?? t.deleted} → ${now ?? t.deleted}`;
   }
+  if (kind === "budget") {
+    const amount = (value: string | null) => (/^\d+$/.test(value ?? "") ? `₹${value}` : value);
+    const name = key === "everyone" ? t.forEveryone : t.forEach;
+    return `${name}: ${amount(old)} → ${amount(now)}`;
+  }
+  if (kind === "sentence") return elephant.deleted;
   if (kind === "feedback") return `Feedback ${key}: ${now}`;
   if (what === "phone_access") return `Phone line for ${about ?? t.deleted}: ${old} → ${now}`;
   return `${what}: ${old} → ${now}`;

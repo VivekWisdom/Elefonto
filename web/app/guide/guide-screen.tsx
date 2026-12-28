@@ -56,6 +56,12 @@ export function GuideScreen() {
           {me && <Open to="/ring">{words.practiceCall}</Open>}
           {!me && asked && <TryLink />}
         </Fold>
+        {me?.can_chat && (
+          <Fold title={t.write}>
+            <p className="text-xl">{t.writeText}</p>
+            {me && <Open to="/people">{words.nav.people}</Open>}
+          </Fold>
+        )}
         <Fold title={t.busy}>
           <Picture of="busy" them={them} />
           <p className="text-xl">{t.busyText}</p>

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import { madeUpMe } from "./made-up-people.ts";
+import { OUTCOMES, TASKS } from "./tell.ts";
+import { ownZone } from "./times.ts";
 import { screen } from "./testing/screen.ts";
 import { en } from "./words/en.ts";
 import { bn } from "./words/bn.ts";
@@ -32,7 +34,7 @@ const overview = {
     { feature: "plan_agent", state: "not_set_up" },
   ],
 };
-const account = { id: 2, last_used_on: "2026-12-20", rupees: 12.5, name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
+const account = { id: 2, last_used_on: "2026-12-20", rupees: 12.5, spent_today: false, name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
 const tara = { id: 2, name: "Tara", email: TARA, reaches: true, join: true };
 
 const days = Array.from({ length: 28 }, (_, n) => ({ day: `2026-12-${String(n + 1).padStart(2, "0")}`, rupees: n }));
@@ -48,7 +50,11 @@ const spent = {
 };
 const numbers = {
   accounts: 5000, new_week: 12, active_today: 80, active_7: 310, active_28: 900, calls_today: 44,
-  rupees_today: 27, rupees_month: 1234.5, open_feedback: 3, faults_today: 0,
+  rupees_today: 27, rupees_month: 1234.5, rupees_a_day: null as number | null, open_feedback: 3, faults_today: 0,
+};
+const budget = {
+  ready: true, everyone: null as number | null, each: null as number | null, used: 27,
+  not_counted: ["latest_speech", "voice_copy", "plan_agent", "livekit"],
 };
 const health = {
   database_ms: 42, faults: { call: 2 }, cleaned_at: "2026-12-28T03:00:00Z", clean_up_late: false,
@@ -67,6 +73,24 @@ const replies = [
 const costs = {
   ...spent, ready: true, prices_of: "2026-12-28", nobodys: 12,
   most: [{ id: 2, name: "Tara", email: TARA, rupees: 300 }],
+};
+const elephant = {
+  counts: {
+    since: "2026-12-07",
+    all: { understood: 7, who: 2, silent: 1, pressed: 6, wrong: 1 },
+    days: [{ day: "2026-12-28", told: 10, understood: 7 }],
+    languages: { ta: { understood: 6, wrong: 1 }, other: { understood: 1, who: 2, silent: 1 } },
+    tasks: { call: { understood: 7 }, other: { who: 2 }, none: { silent: 1 } },
+  },
+  sentences: [{ id: "a1", day: "2026-12-27", said: "Call … now", language: "en", outcome: "missed", task: null }],
+};
+const steps = {
+  typed: false, said: "Call Nani", heard: "call nani", rough: false, language: "en", form: '{"task": "call"}',
+  form_people: ["Nani", "Ravi"],
+  matches: [{ name: "Nani", is_practice: false, chosen: true, said: "sure", heard: "maybe", clear: false }],
+  danger: 0.02, danger_from: 0.35, found: "no_danger", at_once: false, speaks: false, why_not: "task", fits: [],
+  took: { write: 1200, check: 300, decide: 2 },
+  card: { outcome: "card", checked: true, task: "call", person: { id: 3, name: "Nani" }, could_be: null, word: null },
 };
 
 beforeEach(() => {
@@ -88,8 +112,10 @@ beforeEach(() => {
     "GET /api/admin/costs": costs,
     "GET /api/admin/overview": { numbers },
     "GET /api/admin/health": health,
+    "GET /api/admin/budget": budget,
     "GET /api/feedback": { ready: true, written: thoughts },
     "GET /api/feedback/replies": replies,
+    "GET /api/elephant": elephant,
   };
   Object.assign(globalThis, {
     window: { location: { pathname: "/admin", search: "", origin: "https://example.test" } },
@@ -246,11 +272,11 @@ test("before the database is ready nothing can be pressed, and the page says why
 });
 
 test("the numbers come first, the rest is folded, and the log is last", async () => {
-  const { t } = await texts();
+  const { elephant, t } = await texts();
   const shown = await page();
   // Without the accounts, which are folds in a fold.
   const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
-  assert.deepEqual(folds, [t.costs, t.featuresOff(1), t.accounts, t.going, t.health, t.wrote, t.changes]);
+  assert.deepEqual(folds, [t.costs, t.dailyLimit, t.featuresOff(1), t.accounts, t.going, elephant.title, t.health, t.wrote, t.changes]);
   assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.search));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });
@@ -523,6 +549,122 @@ test("everything that the API can name has a text", async () => {
   assert.deepEqual([...Object.keys(t.units), "seconds"].sort(), named("Unit").sort());
 });
 
+// --- the daily limit
+
+const limited = async (now = budget) => {
+  const { t } = await texts();
+  answers["GET /api/admin/budget"] = now;
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/budget")); // not before it is opened
+  await open(shown, t.dailyLimit);
+  const fold = () => shown.all("details").find((one) => one.text.startsWith(t.dailyLimit))!;
+  const fill = async (everyone: string, each: string) => {
+    for (const [at, value] of [everyone, each].entries()) {
+      const field = shown.all("input").filter((one) => one.props.inputMode === "numeric")[at];
+      (field.props.onChange as (event: object) => void)({ target: { value } });
+      await shown.settle();
+    }
+    const form = shown.all("form").find((one) => one.text.includes(t.forEveryone))!;
+    (form.props.onSubmit as (event: object) => void)({ preventDefault: () => null });
+    await shown.settle();
+  };
+  return { t, shown, fold, fill };
+};
+
+test("two amounts are saved together, and an empty one is no limit", async () => {
+  const { t, shown, fold, fill } = await limited();
+  assert.ok(fold().text.includes(t.usedToday("₹27.00")) && fold().text.includes(t.noneIfEmpty));
+  await fill(" ₹1,500 ", "");
+  await fill("1500", "20");
+  assert.deepEqual(changes(), [
+    { path: "/api/admin/budget", method: "PUT", json: { everyone: 1500, each: null } },
+    { path: "/api/admin/budget", method: "PUT", json: { everyone: 1500, each: 20 } },
+  ]);
+  assert.ok(fold().text.includes(t.saved));
+  assert.ok(sent.filter(({ path }) => path === "/api/admin/log").length > 1);
+  assert.ok(!shown.all("p").some((one) => one.props.role === "alert"));
+});
+
+test("what is no amount is never sent", async () => {
+  const { t, fold, fill } = await limited();
+  for (const wrong of ["0", "-5", "1.5", "1e3", "ten", "1000001"]) {
+    for (const [everyone, each] of [[wrong, ""], ["", wrong]]) {
+      await fill(everyone, each);
+      assert.ok(fold().text.includes(t.wholeRupees), wrong);
+    }
+  }
+  assert.deepEqual(changes(), []);
+});
+
+test("an amount that is used up already asks once more, the safe button first", async () => {
+  const { t, shown, fill } = await limited();
+  await fill("20", "5");
+  assert.deepEqual(changes(), []);
+  const question = asked(shown)!;
+  assert.ok(question.text.startsWith(t.askLimit("₹20", "₹27.00")) && question.text.includes(t.stopsNow));
+  assert.ok(question.text.indexOf(t.keep) < question.text.indexOf(t.setIt));
+  await shown.press(t.keep);
+  assert.deepEqual(changes(), []);
+  await fill("20", "5");
+  await shown.press(t.setIt);
+  assert.deepEqual(changes().map(({ json }) => json), [{ everyone: 20, each: 5 }]);
+});
+
+test("the page says that a limit is an estimate, what it leaves out, and what goes on", async () => {
+  const { t, fold } = await limited();
+  const text = fold().text;
+  assert.ok(text.includes("our own estimate, without Sarvam’s latest TTS model, copying voices, the week plan’s agent, and LiveKit, which have no price here"));
+  assert.match(text, /known only after use, so a limit is always passed by a little/);
+  assert.ok(text.indexOf(t.forEach) < text.indexOf(t.visitorsToo));
+  assert.match(t.visitorsToo, /Visitors have no amount of their own and count only in the one for everyone/);
+  assert.match(t.whatStops, /until midnight in India/);
+  assert.match(t.whatGoesOn, /calls that have begun, 112 and alerts, calls between two accounts, texts, your own number, and your account/);
+  assert.match(t.uncounted(""), /our own estimate\. /);
+  // Whatever the API may name there has a text.
+  const source = readFileSync(new URL("../../backend/src/elefonto/core/prices.py", import.meta.url), "utf8");
+  assert.match(source, /def without_price/);
+  assert.ok(Object.keys(t.unpriced).every((one) => one in t.services));
+});
+
+test("before its migration no amount can be typed, and a failure is said", async () => {
+  const before = await limited({ ...budget, ready: false });
+  assert.ok(before.fold().text.includes(before.t.noTable));
+  assert.ok(!before.shown.all("input").some((one) => one.props.inputMode === "numeric"));
+  sent = [];
+  refused["PUT /api/admin/budget"] = [503, "x"];
+  const { t, fold, fill } = await limited();
+  await fill("500", "");
+  assert.ok(fold().text.includes(t.failed) && !fold().text.includes(t.saved));
+});
+
+test("how much of today's amount is used stands above everything else", async () => {
+  const { t } = await texts();
+  assert.ok(!(await page()).text().includes("used today"));
+  for (const [most, percent] of [[500, 5], [33, 81], [27, 100], [20, 135]]) {
+    answers["GET /api/admin/overview"] = { numbers: { ...numbers, rupees_a_day: most } };
+    const text = (await page()).text();
+    const says = `₹27.00 of ₹${most} used today (${percent}%)`;
+    assert.ok(text.includes(says) && text.indexOf(says) < text.indexOf(t.newWeek), says);
+    assert.equal(text.includes(t.limitReached), percent >= 100);
+  }
+});
+
+test("the list names who reached their amount, and the log says which amount was changed", async () => {
+  const { t } = await texts();
+  answers["GET /api/admin/accounts?sort=newest&page=0"] = {
+    total: 2, accounts: [{ ...account, spent_today: true }, { ...account, id: 3, name: "Kiran" }],
+  };
+  const at = { at: "2026-12-28T12:00:00Z", by: MEERA, about: null };
+  answers["GET /api/admin/log"] = [
+    { ...at, what: "budget:everyone", old: "no limit", new: "500" },
+    { ...at, what: "budget:each", old: "20", new: "no limit" },
+  ];
+  const shown = await page();
+  assert.equal(shown.text().split(t.spentToday).length, 2);
+  assert.ok(shown.text().includes(`${t.forEveryone}: no limit → ₹500`));
+  assert.ok(shown.text().includes(`${t.forEach}: ₹20 → no limit`));
+});
+
 // --- accounts
 
 test("accounts can be sorted and turned over, and a search is turned over too", async () => {
@@ -585,6 +727,15 @@ test("every daily limit has a name", async () => {
   const kinds = source.split("class Kind(StrEnum):")[1].split("\n\n\n")[0];
   const names = [...kinds.matchAll(/^    [A-Z_]+ = "(\w+)"/gm)].map(([, name]) => name);
   assert.deepEqual(Object.keys(t.limits).sort(), names.sort());
+});
+
+test("whatever limit is reached, the user reads which one", () => {
+  const source = readFileSync(new URL("../../backend/src/elefonto/core/limits.py", import.meta.url), "utf8");
+  const reasons = source.split("class TooMany(StrEnum):")[1].split("\n\n\n")[0];
+  const codes = [...reasons.matchAll(/^    [A-Z_]+ = "(\w+)"/gm)].map(([, code]) => code);
+  assert.deepEqual(Object.keys(en.limits).sort(), codes.sort());
+  assert.match(en.limits.day_limit, /ring people you’re connected with/);
+  assert.doesNotMatch(en.limits.day_limit, /rupee|money|cost|₹/);
 });
 
 test("the first numbers stand above everything that can be pressed", async () => {
@@ -690,4 +841,74 @@ test("without an answer Settings is as it was, and says who reads it before anyt
     const words = JSON.parse(readFileSync(new URL(`./words/more/${file}.json`, import.meta.url), "utf8"));
     assert.ok(words["about.hint"].includes(says), file);
   }
+});
+
+// --- the elephant
+
+test("the elephant's counts are read once somebody opens them, and say who is in “Others”", async () => {
+  const { elephant: t } = await texts();
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path.startsWith("/api/elephant")));
+  await open(shown, t.title);
+  const text = shown.text();
+  for (const each of [t.sentences(10), t.what.understood, t.ofThem(7, 10), "Tamil", t.few, t.fewHint, t.tasks.none]) {
+    assert.ok(text.includes(each), each);
+  }
+  assert.ok(text.indexOf("Tamil") < text.indexOf(t.few, text.indexOf(t.fewHint) + t.fewHint.length));
+  assert.ok(text.includes("Call … now"));
+});
+
+test("a sentence is deleted only after a second press, and the log has no word of it", async () => {
+  const { changed, elephant: t } = await texts();
+  const shown = await page();
+  await open(shown, t.title);
+  await shown.press(t.delete);
+  assert.ok(!sent.some(({ method }) => method === "DELETE"));
+  const [first] = shown.all("button").slice(shown.all("button").findIndex(({ props }) => props.autoFocus));
+  assert.equal(first.text, (await texts()).t.keep);
+  await shown.press(t.delete);
+  assert.deepEqual(sent.filter(({ method }) => method === "DELETE").map(({ path }) => path), ["/api/elephant/sentences/a1"]);
+  assert.equal(changed({ at: "", by: null, what: "sentence", about: null, old: null, new: "deleted" }), t.deleted);
+});
+
+test("the bench shows a typed sentence without a form, and says why", async () => {
+  const { elephant: t } = await texts();
+  const query = `timezone=${encodeURIComponent(ownZone())}&language=en`;
+  const typed = { ...steps, typed: true, form: null, card: null, took: { ...steps.took, write: null } };
+  answers[`POST /api/elephant/read?${query}`] = typed;
+  const shown = await page();
+  await open(shown, t.title);
+  const input = shown.all("input").find(({ props }) => props.maxLength === 500)!;
+  (input.props.onChange as (event: object) => void)({ target: { value: "Call Nani" } });
+  await shown.sized(0);
+  const form = shown.all("form").find((one) => one.text.includes(t.read))!; // the first is a search
+  (form.props.onSubmit as (event: object) => void)({ preventDefault: () => null });
+  await shown.settle();
+  assert.deepEqual(sent.at(-1)?.json, { said: "Call Nani" });
+  const text = shown.text();
+  for (const each of [t.leftOut, t.noCard, t.onlyShape, t.whyNot.task, t.silentNow, "Nani"]) {
+    assert.ok(text.includes(each), each);
+  }
+  assert.ok(!text.includes(t.form));
+});
+
+test("before the migration the bench is there, and the counts say what is missing", async () => {
+  const { elephant: t } = await texts();
+  answers["GET /api/elephant"] = { counts: null, sentences: [] };
+  const shown = await page();
+  await open(shown, t.title);
+  assert.ok(shown.text().includes(t.notReady) && shown.text().includes(t.benchAbout));
+});
+
+test("everything that the bench and the counts can name has a text", async () => {
+  const { elephant: t } = await texts();
+  const read = (path: string) => readFileSync(new URL(`../../backend/src/elefonto/${path}`, import.meta.url), "utf8");
+  const named = (source: string, kind: string) =>
+    [...source.split(`class ${kind}(StrEnum):`)[1].split(/\n\n\n|\n\n@/)[0].matchAll(/^    [A-Z_]+ = "(\w+)"/gm)].map(([, name]) => name);
+  const why = read("core/why.py");
+  assert.deepEqual(Object.keys(t.whyNot).sort(), named(why, "WhyNot").sort());
+  assert.deepEqual(Object.keys(t.patterns).sort(), named(why, "Pattern").sort());
+  assert.deepEqual(Object.keys(t.what).sort(), named(read("core/elephant.py"), "What").sort());
+  assert.deepEqual(Object.keys(t.outcomes).sort(), [...OUTCOMES].sort());
+  assert.deepEqual(Object.keys(t.tasks).sort(), [...TASKS, "none"].sort());
 });

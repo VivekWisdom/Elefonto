@@ -52,13 +52,13 @@ On the live agent since 26 December 2026 (version 5). For a new agent, put the s
    Never add the call transcript, or a field that the model fills in. Our server reads only those two fields and ignores the rest, so nothing a caller says can reach a notification.
 2. Press **Test**. It should answer `{"ok": true}`, and a test alert reaches the owner's browsers.
 3. Switch the tool on for the agent, and copy [instructions.md](instructions.md) into it, below its line.
-4. Try it in Sarvam's text chat, in Hindi and English, with made-up emergencies. Check that the words "call 112" come first, that the tool runs once, and that the agent doesn't promise anything. Then do the same on one real call from your own phone.
+4. Try it in Sarvam's text chat, in Hindi and English, with made-up emergencies. **Tell the owner before:** the text chat calls the real tools, so each one sends them a real alert, without a name or a number. Check that the words "call 112" come first, that the tool runs once, and that the agent doesn't promise anything. Then do the same on one real call from your own phone.
 
 If Sarvam's assistant writes the tool instead, check the body afterwards: an extra field would send Sarvam's side more than it needs.
 
 ## Not on the live agent yet, and switched off
 
-- [shared-line.md](shared-line.md): "Only my people", and one number for everyone, also as a second number beside the owner's.
+- [shared-line.md](shared-line.md): one number for everyone, also as a second number beside the owner's. "Only my people" in it is on the live agent since 28 December.
 - [ring-out.md](ring-out.md): Elefonto rings an ordinary phone when the user presses for it.
 - [join.md](join.md): the user presses a button during the call, and the agent puts the caller through.
 

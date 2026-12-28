@@ -6,12 +6,12 @@ import { Back } from "@/components/back";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { OurTime } from "@/components/our-time";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { WrittenDown } from "@/components/written-down";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
 import { goIn, leave, stateOf, WATCH_MS } from "@/lib/direct";
-import type { Person } from "@/lib/people";
+import { accountWords, canWrite, type Person } from "@/lib/people";
 import { CALL_PAGE } from "@/lib/to-them";
 import { danger, primary, secondary } from "@/lib/ui";
 import { Now, useLine } from "./line";
@@ -48,7 +48,8 @@ export function TalkScreen({ personId }: { personId: string }) {
 
 function Ring({ person }: { person: Person }) {
   const words = useWords();
-  const { ring, account: t } = words;
+  const { ring } = words;
+  const t = accountWords(words, canWrite(useMe()));
   const { name } = person;
   const [phase, setPhase] = useState<Phase>("ready");
   const [call, setCall] = useState<string | null>(null);

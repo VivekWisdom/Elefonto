@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { LoadFailed } from "@/components/load-failed";
 import { useLoad } from "@/lib/api";
 import { hint } from "@/lib/ui";
-import { rupees } from "./money";
+import { rupees, whole } from "./money";
 import { Figure } from "./spent";
 import { t } from "./texts";
 
@@ -17,9 +17,13 @@ type Numbers = {
   calls_today: number;
   rupees_today: number;
   rupees_month: number;
+  /** The most for everyone together. Null: no limit. */
+  rupees_a_day: number | null;
   open_feedback: number;
   faults_today: number;
 };
+
+const NEARLY = 80; // percent, when a notification comes too
 
 /** How the service is doing, before anything can be pressed. `of`: read again when new. */
 export function Numbers({ of }: { of: object }) {
@@ -36,6 +40,8 @@ export function Numbers({ of }: { of: object }) {
   const found = data.numbers;
   if (!found) return <p className={hint}>{t.notMeasured}</p>;
   const count = (many: number) => many.toLocaleString("en-IN");
+  const most = found.rupees_a_day;
+  const share = most ? Math.floor((found.rupees_today / most) * 100) : 0;
   const all: [string, string][] = [
     [t.inAll, count(found.accounts)],
     [t.newWeek, count(found.new_week)],
@@ -49,10 +55,20 @@ export function Numbers({ of }: { of: object }) {
     [t.faultsToday, count(found.faults_today)],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-      {all.map(([name, value]) => (
-        <Figure key={name} name={name} value={value} />
-      ))}
-    </dl>
+    <>
+      {most !== null && (
+        <div className={share < NEARLY ? "" : "border-l-4 border-danger pl-4"}>
+          <p className="text-lg font-semibold">
+            {t.usedOf(rupees(found.rupees_today), whole(most), share)}
+          </p>
+          {share >= 100 && <p className="text-lg">{t.limitReached}</p>}
+        </div>
+      )}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+        {all.map(([name, value]) => (
+          <Figure key={name} name={name} value={value} />
+        ))}
+      </dl>
+    </>
   );
 }

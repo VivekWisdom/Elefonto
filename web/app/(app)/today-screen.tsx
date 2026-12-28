@@ -21,6 +21,7 @@ import { langOf } from "@/lib/languages";
 import type { Person } from "@/lib/people";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
+import type { Exchange } from "./tell-chat";
 import { LateDone } from "./tell-done";
 import { TellScreen } from "./tell-screen";
 
@@ -70,6 +71,7 @@ export function TodayScreen() {
   const [error, setError] = useState(false);
   const [telling, setTelling] = useState<"no" | "now" | "done">("no");
   const [noted, setNoted] = useState<string>(); // what the elephant was told, and about whom
+  const [chat, setChat] = useState<Exchange[]>([]); // with him. Nowhere else, so it goes with the page
   const router = useRouter();
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
@@ -102,6 +104,8 @@ export function TodayScreen() {
           setCalling(false);
           reload();
         }}
+        chat={chat}
+        onChat={setChat}
       />
     );
   }

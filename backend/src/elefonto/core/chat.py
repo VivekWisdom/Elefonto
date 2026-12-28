@@ -1,12 +1,22 @@
 """One conversation with one person, made from what is kept already. No network here."""
 
+import os
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
+from . import kept_words
+
 PAGE = 20  # how much of it is read at once
+LONGEST = 1000  # letters of a text between two accounts
+BROKEN = {"text": "", "broken": True}  # stands for one that can't be opened
+
+
+def is_on() -> bool:
+    """CHAT=1 and a key to lock it with. Its columns are there then: the migration comes first."""
+    return os.environ.get("CHAT") == "1" and kept_words.has_key()
 
 
 class Kind(StrEnum):
@@ -14,6 +24,21 @@ class Kind(StrEnum):
     ANSWER = "answer"  # what they said back
     RECAP = "recap"  # written by the AI, for the user alone
     TALKED = "talked"  # the two of them, on that day
+    TEXT = "text"  # between two accounts, from either of them
+
+
+class Writing(StrEnum):
+    """Between two connected accounts. Each says yes to it once."""
+
+    ASK = "ask"  # the user hasn't yet
+    WAIT = "wait"  # the other one hasn't yet
+    ON = "on"
+
+
+def writing(mine: bool, theirs: bool) -> Writing:
+    if not mine:
+        return Writing.ASK
+    return Writing.ON if theirs else Writing.WAIT
 
 
 @dataclass(frozen=True)

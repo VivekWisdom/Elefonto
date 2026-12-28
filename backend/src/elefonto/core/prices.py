@@ -100,6 +100,12 @@ def latest_price() -> Decimal | None:
     return price / _THOUSAND if price.is_finite() and price >= 0 else None
 
 
+def without_price() -> list[Service]:
+    """What isn't in any sum of rupees today. A model that nobody knows has no name to show."""
+    priced = {service for service, _ in prices()}
+    return [each for each in Service if each not in priced and each is not Service.UNKNOWN]
+
+
 def prices() -> Mapping[tuple[Service, Unit], Decimal]:
     latest = latest_price()
     if latest is None:

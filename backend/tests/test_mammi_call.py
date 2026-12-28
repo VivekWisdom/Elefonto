@@ -560,6 +560,7 @@ def test_if_saving_the_call_breaks_she_still_hangs_up(acted, monkeypatch):
     run(scenario())
 
 
+@pytest.mark.usefixtures("no_database")
 @pytest.mark.parametrize("outcome", [Outcome.CONNECTED, Outcome.COMPANION, Outcome.FAILED])
 def test_it_never_counts_as_a_talk(acted, saved, outcome):  # noqa: F811
     acted.flow.outcome = outcome

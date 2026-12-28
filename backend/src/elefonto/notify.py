@@ -58,9 +58,16 @@ class Kind(StrEnum):
     DIRECT = "direct"  # another account is ringing right now
     ASKED = "asked"  # they were busy and named a better time
     ANSWERED = "answered"  # they answered a message in the user's voice
+    WROTE = "wrote"  # another account wrote a text, which nobody but the two reads
     READY = "ready"  # they accepted an invitation, so the two can call each other
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
+    # Only for the owner too: 80 and 100 percent of the day's money (budget.py).
+    NEARLY_SPENT = "nearly_spent"
+    SPENT = "spent"
+
+
+ABOUT_US = {Kind.BROKEN: "/numbers", Kind.NEARLY_SPENT: "/admin", Kind.SPENT: "/admin"}
 
 
 @dataclass(frozen=True)
@@ -72,17 +79,18 @@ class Note:
     joinable: bool = True  # False when it wasn't said on a call, so there is no line to join
     name: str = ""  # of someone on a family call. They may not be on the user's list
     page: str = ""  # to open, if it isn't the usual one
+    texts: bool = False  # of READY: the two can write to each other too
 
     def payload(self, language: str) -> bytes:
         """Everything a browser is told."""
-        about_us = self.kind is Kind.BROKEN
+        about_us = self.kind in ABOUT_US
         found = {
             "kind": self.kind,
             "name": app_name() if about_us else self._name(),
             "language": language,
             "open": self._page(),
             "tag": self._tag(),
-        }
+        } | ({"texts": True} if self.texts else {})
         return json.dumps(found, ensure_ascii=False).encode()
 
     def _name(self) -> str | None:
@@ -104,8 +112,8 @@ class Note:
             return f"/live#{self.call_id}"
         if self.kind is Kind.EMERGENCY and self.call_id and self.joinable:
             return f"/help#{self.call_id}"
-        if self.kind is Kind.BROKEN:
-            return "/numbers"
+        if self.kind in ABOUT_US:
+            return ABOUT_US[self.kind]
         return f"/people/{self.person.id}" if self.person else "/"
 
     @property
