@@ -1,8 +1,12 @@
-"""Messages in the user's own cloned voice, for one person. Off unless OWN_VOICE_MESSAGES=1.
+"""Messages for one person: in the user's own cloned voice (off unless OWN_VOICE_MESSAGES=1), and
+texts (off unless there is a chat, CHAT=1).
 
 The user types or says it, sees it in the other language, hears it, and only then can send it. The
 person opens a link, hears the AI and then the message as one clip, and answers by talking. No sound
 is kept on either side, and nothing here logs a word.
+
+A text goes the same way without the voice. No AI writes, reads or translates it. Only the answer is
+checked, for a stop and an emergency.
 """
 
 import logging
@@ -26,6 +30,7 @@ from ..core.openings import pick_voice
 from ..core.rules import Person, why_not_call, why_not_reach
 from ..sarvam import dictate, prism, translate, voice
 from ..stores import messages as sent_ones
+from . import chat
 from .phone import fingerprint
 from .who import MyPerson, MyUser
 
@@ -56,6 +61,12 @@ Words = Annotated[str, Field(max_length=message.LONGEST), AfterValidator(_words)
 
 class Typed(BaseModel, extra="forbid"):
     text: Words
+
+
+class Written(BaseModel, extra="forbid"):
+    """Kept exactly as it was typed."""
+
+    text: Annotated[str, Field(max_length=message.LONGEST), AfterValidator(message.exact)]
 
 
 class Draft(BaseModel):
@@ -105,10 +116,15 @@ class Code(BaseModel, extra="forbid"):
     code: Annotated[str, Field(min_length=1, max_length=200)]
 
 
+class WrittenBack(Written, Code):
+    pass
+
+
 class Waiting(BaseModel):
     user_name: str
     language: Language
     can_answer: bool
+    text: str | None = None  # only for a text. A message in a voice is asked for with `listen`
 
 
 class Understood(BaseModel):
@@ -223,6 +239,31 @@ async def send(user: MyUser, person: MyPerson, wanted: ToSend) -> Link:
     return Link(code=code, language=found.language)
 
 
+def refuse_text(person: Person) -> None:
+    if not person.is_adult:
+        raise HTTPException(409, "adults_only")
+    from .app import hides_hours
+
+    reason = why_not_call(person, datetime.now(UTC))
+    # A link rings nobody, and saying so would give away the hours they chose in their account.
+    if reason and not hides_hours(person, reason):
+        raise HTTPException(409, reason)
+
+
+@router.post("/people/{person_id}/texts", status_code=201)
+async def send_text(user: MyUser, person: MyPerson, typed: Written) -> Link:
+    """Makes the link, which the user sends themselves."""
+    from .app import allow
+
+    chat.only_if_on()
+    refuse_text(person)
+    await allow(limits.Kind.TEXT, user)
+    code = secrets.token_urlsafe(32)
+    made = Message(person.id, typed.text, typed.text, person.language, voice_id=None)
+    await sent_ones.add(made, fingerprint(code))
+    return Link(code=code, language=person.language)
+
+
 @router.get("/people/{person_id}/messages")
 async def read_sent(person: MyPerson) -> list[SentView]:
     only_if_on()
@@ -238,10 +279,10 @@ async def take_back(person: MyPerson, message_id: UUID) -> None:
 @router.get("/messages/answers")
 async def new_answers(user: MyUser) -> list[Answered]:
     """For Today: who answered in the last two days."""
-    if not is_on():
+    if not is_on() and not chat.is_on():
         return []
     found: dict[int, Answered] = {}
-    for row in await sent_ones.answered_lately(user.id):
+    for row in await sent_ones.answered_lately(user.id, texts=chat.is_on()):
         who = row["people"]
         one = found.setdefault(
             who["id"], Answered(person_id=who["id"], name=who["name"], urgent=False)
@@ -253,25 +294,37 @@ async def new_answers(user: MyUser) -> list[Answered]:
 # --- the person who got it. The code from the link is all they need
 
 
-async def waiting(code: str) -> sent_ones.Sent:
-    only_if_on()
+async def waiting(code: str, *, text: bool | None = None) -> sent_ones.Sent:
+    """`text`: only a text, or only a message in a voice."""
+    if not chat.is_on():
+        only_if_on()
     found = await sent_ones.find(fingerprint(code))
     now = datetime.now(UTC)
     if found is None or found.user.expired or now - found.created_at > message.LINK_LASTS:
         raise HTTPException(404, "This link has expired")
+    is_text = found.message.is_text
+    if text not in (None, is_text):
+        raise HTTPException(404, "This link has expired")
+    (chat.only_if_on if is_text else only_if_on)()
     if reason := why_not_reach(found.person, now):
         raise HTTPException(409, reason)
+    if is_text and not found.person.is_adult:
+        raise HTTPException(409, "adults_only")
     return found
 
 
-@router.post("/messages/open")
+@router.post("/messages/open", response_model_exclude_none=True)
 async def open_it(sent: Code) -> Waiting:
+    """Who it is from. A text is read here too, so that counts as opening it."""
     found = await waiting(sent.code)
-    language = found.message.language
+    language, is_text = found.message.language, found.message.is_text
+    if is_text and not await sent_ones.take_open(found):
+        raise HTTPException(429, limits.TooMany.YOURS)
     return Waiting(
         user_name=in_language(found.user.name, language),
         language=language,
         can_answer=found.answers < message.ANSWERS,
+        text=found.message.wrote if is_text else None,
     )
 
 
@@ -279,7 +332,7 @@ async def open_it(sent: Code) -> Waiting:
 async def listen(sent: Code) -> Response:
     from .app import allow
 
-    found = await waiting(sent.code)
+    found = await waiting(sent.code, text=False)
     if message.fingerprint(found.message) != found.approved:
         logger.error("a message is not what its sender approved, so it isn't spoken")
         raise HTTPException(404, "This link has expired")
@@ -304,25 +357,52 @@ async def answer(request: Request, x_code: Annotated[str, Header()]) -> Understo
     if not written.text:
         raise voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
     language = incoming.language_of(written.text, found.message.language)  # they may switch
-    emergency, stopped = await _safety(written.text, language, found.message.says)
+    return await pass_on(found, written.text, language)
+
+
+@router.post("/messages/write-back")
+async def write_back(sent: WrittenBack) -> Understood:
+    """The same for an answer that they typed under a text."""
+    from .app import allow
+
+    found = await waiting(sent.code, text=True)
+    await allow(limits.Kind.HEARD, found.user)
+    if not await sent_ones.take_answer(found):
+        raise HTTPException(429, limits.TooMany.YOURS)
+    return await pass_on(
+        found, sent.text, message.language_typed(sent.text, found.message.language)
+    )
+
+
+async def pass_on(found: sent_ones.Sent, said: str, language: Language) -> Understood:
+    """Checked first, whichever way they answered."""
+    is_text = found.message.is_text
+    # Without what they were asked, if that was a text: no AI reads it.
+    emergency, stopped = await _safety(said, language, "" if is_text else found.message.says)
     if emergency:
         # Before anything is saved, so that nothing can hold it up.
         about = notify.Note(notify.Kind.EMERGENCY, found.person, str(found.id), joinable=False)
         await notify.tell(found.user, about)
     if stopped:
         await store.stop_calls(found.person.id)
-    await sent_ones.save_answer(found, written.text, urgent=emergency)
+    await sent_ones.save_answer(found, said, urgent=emergency)
     if not emergency:
         await notify.tell(
             found.user, notify.Note(notify.Kind.ANSWERED, found.person, str(found.id))
         )
-    whole = "\n".join(filter(None, [found.answer, written.text]))
+    # Two people who write to each other chose a language that both read.
+    if not is_text:
+        await _translate(found, said, language)
+    return Understood(text=said, emergency=emergency, stopped=stopped)
+
+
+async def _translate(found: sent_ones.Sent, said: str, language: Language) -> None:
+    whole = "\n".join(filter(None, [found.answer, said]))
     theirs = Language(found.user.language)
     if theirs is not language and (
         shown := await translate.message(voice.client(), language, theirs, whole)
     ):
         await sent_ones.save_translation(found, shown)
-    return Understood(text=written.text, emergency=emergency, stopped=stopped)
 
 
 async def _safety(text: str, language: Language, asked: str) -> tuple[bool, bool]:

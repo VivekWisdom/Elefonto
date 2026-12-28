@@ -134,6 +134,8 @@ DEFAULTS = {
     "asks": lambda: {"texts": {}, "created_at": now(), "used_at": None},
     "messages": lambda: {
         "id": str(uuid4()),
+        "voice_id": None,  # a text
+        "approved": None,
         "created_at": now(),
         "opens": 0,
         "opened_at": None,

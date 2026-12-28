@@ -1,4 +1,7 @@
-"""Messages in the user's own voice, and the answers to them. Words only: no sound is kept."""
+"""Messages in the user's own voice, texts, and the answers to them. Words only: no sound is kept.
+
+No AI's memory, recap or question may ever be made from this table. Only `api/messages.py` and the
+chat read it, and a test looks for others."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -16,7 +19,7 @@ _ALL = "*,people(*,users(*,voices(*)))"
 class Sent:
     id: UUID
     message: Message
-    approved: str  # the fingerprint of what the user heard
+    approved: str | None  # the fingerprint of what the user heard. None: a text
     created_at: datetime
     opens: int
     answers: int
@@ -32,7 +35,7 @@ async def add(message: Message, code_key: str) -> None:
         "language": message.language,
         "wrote": message.wrote,
         "says": message.says,
-        "approved": fingerprint(message),
+        "approved": None if message.is_text else fingerprint(message),
         "code_key": code_key,
     }
     await store._send("POST", "messages", json=row)
@@ -93,8 +96,10 @@ async def save_translation(sent: Sent, text: str) -> None:
 
 
 async def sent_to(person_id: int) -> list[dict]:
+    """In the user's voice. Texts are only in the chat."""
     params = {
         "person_id": f"eq.{person_id}",
+        "voice_id": "not.is.null",
         "select": "id,wrote,created_at,opened_at,answer,answer_shown,answered_at,urgent",
         "order": "created_at.desc",
         "limit": 20,
@@ -107,13 +112,15 @@ async def forget(person_id: int, message_id: UUID) -> None:
     await store._send("DELETE", "messages", params=params)
 
 
-async def answered_lately(user_id: int) -> list[dict]:
+async def answered_lately(user_id: int, *, texts: bool) -> list[dict]:
     params = {
         "people.user_id": f"eq.{user_id}",
         "answered_at": f"gt.{(datetime.now(UTC) - LATELY).isoformat()}",
         "select": "urgent,people!inner(id,name)",
         "order": "answered_at.desc",
     }
+    if not texts:
+        params["voice_id"] = "not.is.null"
     return await store._send("GET", "messages", params=params)
 
 

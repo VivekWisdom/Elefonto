@@ -38,6 +38,7 @@ class SentOne(BaseModel):
     text: str  # as the user wrote it
     says: str | None  # what the voice said, if that was a translation
     language: Language  # of `says`
+    in_voice: bool  # or else as text
     opened: bool
 
 
@@ -84,6 +85,7 @@ def _sent(row: dict) -> SentOne:
         text=row["wrote"],
         says=row["says"] if row["says"] != row["wrote"] else None,
         language=row["language"],
+        in_voice=row["voice_id"] is not None,
         opened=row["opened_at"] is not None,
     )
 

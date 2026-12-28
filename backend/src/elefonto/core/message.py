@@ -1,5 +1,5 @@
 """A message in the user's own cloned voice: what may be sent, and that only approved words are
-spoken. No network here.
+spoken. And a text, which nothing speaks and no AI reads. No network here.
 
 The user hears the message before sending it. What they heard is tied to a key made from the text,
 the language and the voice, so changing any of them means hearing it again.
@@ -10,6 +10,7 @@ import hmac
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from . import incoming
 from .language import Language
 from .lines import clean_name
 from .words import CALL_WORDS
@@ -31,12 +32,31 @@ class Message:
     wrote: str
     says: str
     language: Language  # of `says`
-    voice_id: str
+    voice_id: str | None  # None: a text
+
+    @property
+    def is_text(self) -> bool:
+        return self.voice_id is None
 
 
 def clean(text: str) -> str:
     """One line. It happens before the user sees and hears it, so nothing changes afterwards."""
     return " ".join(text.translate(_MARKUP).split())
+
+
+def exact(text: str) -> str:
+    """A text stays as it was typed. The database can't hold the one letter that is refused."""
+    if not text.strip() or "\0" in text:
+        raise ValueError("nothing to send")
+    return text
+
+
+def language_typed(text: str, theirs: Language) -> Language:
+    """In which language a typed answer is checked. Many type their own language in Latin letters.
+    Then it is checked as that one, where less is needed to find a stop. The questions for English
+    also ask about Hindi in Latin letters."""
+    found = incoming.language_of(text, theirs)
+    return theirs if found is Language.ENGLISH and theirs is not Language.HINDI else found
 
 
 def before(user: str, language: Language) -> str:

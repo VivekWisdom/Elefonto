@@ -30,7 +30,8 @@ class Kind(StrEnum):
     INVITE = "invite"  # a link that connects two accounts
     DIRECT = "direct"  # ringing another account. No AI, but their phone rings
     MESSAGE = "message"  # a message spoken in the user's voice, for them to hear and approve
-    HEARD = "heard"  # that message played to the person who got it, or their answer written down
+    HEARD = "heard"  # that message played to the person who got it, or their answer checked
+    TEXT = "text"  # a link to something the user wrote. No AI reads it
     PLAN = "plan"  # a week shared out between callers
     CHANGE = "change"  # a change to that week in the user's own words. The agent costs credits
     LINE = "line"  # a call to the shared phone number
@@ -62,6 +63,7 @@ _A_DAY = {
     Kind.DIRECT: (40, 1000),
     Kind.MESSAGE: (10, 100),
     Kind.HEARD: (30, 300),
+    Kind.TEXT: (50, 1000),  # costs us nothing. What comes back is checked, and counts as heard
     Kind.PLAN: (20, 300),
     Kind.CHANGE: (5, 20),
     Kind.LINE: (10, 50),  # ₹3.70 or more for each

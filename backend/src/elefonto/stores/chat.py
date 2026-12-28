@@ -9,7 +9,7 @@ from ..core import chat
 from ..core.chat import Entry, Kind
 from ..core.rules import Person
 
-_SENT = "id,wrote,says,language,created_at,opened_at"
+_SENT = "id,wrote,says,language,voice_id,created_at,opened_at"
 _ANSWER = "id,answer,answer_shown,answered_at,urgent"
 
 
