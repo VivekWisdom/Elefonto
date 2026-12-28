@@ -14,7 +14,8 @@
 
 **The elephant everywhere, and a conversation with him (M39, steps 4 to 6): built, switched off, on the branch `elephant-sessions`.** `TELL_STAYS=1` puts a button for him in the menu of every page with tabs, and he listens again after each answer. `TELL_TALKS=1` adds: speaking up while he does, "no, make it seven", "undo that", filling in an open reminder by voice, moving or deleting a reminder, and two things in one sentence.
 - **Tried with Sarvam's real services and a stock voice:** 10 sentences in each of 11 languages (`eval_talk.py`): 106 of 110 right, and in the other 4 he asked or didn't understand. Nothing done wrongly by himself, no call for help missed.
-- **That run found two faults the made-up tests couldn't:** "Remind me to call Mammi at six and ask Nani about her knee" was saved without its end, and "Call Nani and Ravi" became two calls. Now he asks.
+- **The older sentences with the longer form** (`eval_tell.py --talks`): 573 of 583 right, all 11 languages pass. Nobody wrong was offered as certain, nothing done wrongly by himself, no call for help missed. The other 10 were mostly misheard names, or he asked.
+- **The first runs found two faults the made-up tests couldn't:** "Remind me to call Mammi at six and ask Nani about her knee" was saved without its end, and "Call Nani and Ravi" became two calls. Now he asks.
 - **Tried in headless Chrome with a made-up microphone, voice and server:** a reminder saved, moved and taken back by voice, at 360×740 and 1366×768. He stopped when somebody spoke over him.
 - **Not tried:** a real person, a real microphone, a phone, the Android app, Safari, his own voice coming back from a loudspeaker.
 
