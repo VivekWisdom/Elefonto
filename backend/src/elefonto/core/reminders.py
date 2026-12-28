@@ -249,6 +249,8 @@ _EITHER_WAY = {
     2: "परसों parso parson परवा পরশু ਪਰਸੋਂ પરમદિવસે ପଅରଦିନ",
 }
 
+_TODAY = "today tonight आज aaj আজ আজকে ਅੱਜ આજે આજ ଆଜି"
+
 
 def _words(text: str) -> set[str]:
     return set(re.split(r"[\s.,!?।]+", unicodedata.normalize("NFC", text).casefold()))
@@ -298,6 +300,8 @@ def read_form(
     named = isinstance(said_day, str) or bool(_either_way(texts))
     if day and day < today:
         day = _to_come(day, today, texts)
+    elif day == today and _either_way(texts) and not any(_words(_TODAY) & _words(t) for t in texts):
+        day = None  # once it took "कल शाम छह बजे" for today
     if day and day > today + timedelta(days=LAST_DAY):
         day = None
     if day is None and at and repeat is not Repeat.WEEKLY and not named:

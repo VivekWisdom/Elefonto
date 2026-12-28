@@ -186,6 +186,8 @@ def test_the_time_is_checked(said, part, expected):
         ("कल शाम मम्मी को फ़ोन करना याद दिलाना", None, None),
         ("Remind me on Friday evening, she was ill yesterday", "2026-12-25", None),
         ("कल शाम मम्मी को फ़ोन करना याद दिलाना", "2026-12-20", None),
+        ("कल शाम छह बजे मम्मी को फ़ोन करना याद दिलाना", "2026-12-26", None),
+        ("कल बात नहीं हुई, आज शाम को याद दिलाना", "2026-12-26", TODAY),
         ("Remind me at six", "soon", None),
     ],
 )
