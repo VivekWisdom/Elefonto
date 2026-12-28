@@ -8,6 +8,7 @@ very text that is saved, without the names we know. No network here.
 import hashlib
 import hmac
 import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -71,13 +72,37 @@ def without_names(said: str, people: Sequence[Person], me: str, word: str | None
     known = [names.Known(f"P{n}", one.name, one.relation or "") for n, one in enumerate(people, 1)]
     known.append(names.Known(f"P{len(known) + 1}", me))
     text = re.sub(r"P\d+", LEFT_OUT, said)  # it would read as one of our labels
+    text, everyday = _set_aside(text, people, me)
     while (found := names.hide(text, known)).unclear:
         text = found.text.replace(found.unclear, LEFT_OUT)
     text = re.sub(r"P\d+", LEFT_OUT, found.text)
     more = {one for one in certain.tokens(text) if not certain.others(one, people)}
     for one in filter(None, (*more, word)):
         text = re.sub(rf"(?<!\w){re.escape(one)}", LEFT_OUT, text, flags=re.IGNORECASE)
+    text = re.sub(f"[{_FIRST}-{_LAST}]", lambda mark: everyday[ord(mark[0]) - ord(_FIRST)], text)
     return " ".join(text.split())
+
+
+_FIRST, _LAST = "\ue000", "\uf8ff"  # signs that no text has, and that are no letters
+
+
+def _set_aside(text: str, people: Sequence[Person], me: str) -> tuple[str, list[str]]:
+    """A sign for each everyday word that sounds like a name, as "மணிக்கு" does, so that it isn't left
+    out. Not if somebody has that name: `certain.leave_out` knows which those are."""
+    text = re.sub(f"[{_FIRST}-{_LAST}]", "", unicodedata.normalize("NFC", text))
+    kept: list[str] = []
+
+    def mark(word: re.Match) -> str:
+        before = text[: word.start()][-2:]
+        alone = f"{before if before[:1].isdigit() else ''}{word[0]}"
+        mine = names.hide(word[0], [names.Known("P1", me)])
+        is_name = mine.unclear or mine.text != word[0]
+        if is_name or word[0] in certain.leave_out(alone, people) or len(kept) > 999:
+            return word[0]
+        kept.append(word[0])
+        return chr(ord(_FIRST) + len(kept) - 1)
+
+    return re.sub(r"[^\W\d_][\w\u0900-\u0d7f\u200c\u200d]*", mark, text), kept
 
 
 @dataclass(frozen=True)

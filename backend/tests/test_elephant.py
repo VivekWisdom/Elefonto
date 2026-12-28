@@ -356,6 +356,15 @@ def test_the_user_and_unclear_words_are_left_out_too():
     assert "apa" not in elephant.without_names("Call Papa now", papa, "Rohan")
 
 
+def test_everyday_words_that_sound_like_a_name_stay_unless_somebody_has_it():
+    said = "நாளைக்கு மாலை 6 மணிக்கு மம்மிக்கு போன் பண்ண ஞாபகப்படுத்து"
+    text = elephant.without_names(said, PEOPLE, "Rohan")
+    assert "6 மணிக்கு" in text and "மம்மி" not in text
+    mani = person(id=9, name="மணி", relation="friend")
+    for people, me in ([*PEOPLE, mani], "Rohan"), (PEOPLE, "மணி"):
+        assert "மணிக்கு" not in elephant.without_names("மணிக்கு போன் பண்ணு", people, me)
+
+
 def test_the_owner_reads_and_deletes_it_and_the_log_has_no_word_of_it(home):
     said = f"Play {SECRET} for Nani"
     send(home, to_send(say(home, said, task=None).json()))

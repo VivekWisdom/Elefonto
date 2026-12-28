@@ -260,6 +260,17 @@ test("what they said is kept nowhere but in the page that is open", () => {
   assert.match(read("app/(app)/today-screen.tsx"), /useState<Exchange\[\]>\(\[\]\)/);
 });
 
+test("/privacy says what is counted, and the one exception to keeping no words", () => {
+  const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  assert.match(page, /neither the recording nor the words, unless you choose to send one sentence to the maker/);
+  assert.match(page, /They never hold what you said, a name or whose it was, and they go after 90 days/);
+  assert.match(page, /Only if you say yes, we keep those words, their language, the day and what he understood/);
+  assert.match(page, /Nothing says who sent it\. So it also stays when you delete everything/);
+  const python = readFileSync(new URL("../../backend/src/elefonto/core/elephant.py", import.meta.url), "utf8");
+  assert.match(python, /SENTENCES_KEPT = timedelta\(days=30\)/);
+  assert.match(python, /COUNTS_KEPT = timedelta\(days=90\)/);
+});
+
 test("closing a card that was never there does nothing", () => {
   closed();
   assert.deepEqual(counts(), []);

@@ -1003,9 +1003,11 @@ Asked for on 27 December, built on 28 December. It is off until the migration ha
 
 Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admin-app.md). `/admin` is online since 28 December. No number was linked there on the live site yet. The second part (costs, one account, health, answers to feedback) went online later that day, tested only with made-up people. The costs count from then on, and were never compared with a bill from Sarvam. What is still to come stands under "Later" there.
 
-## M39: the elephant answers aloud, and we see how he understands (first part built, switched off)
+## M39: the elephant answers aloud, and we see how he understands (built except step 4, not online)
 
-**State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there. Steps 1 to 4 below aren't built.
+**State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there.
+
+**Also built on 28 December, tried only with made-up people and made-up answers from Sarvam:** steps 1 to 3 below, and the last few things the two said as a short chat on Today. They need the migration `20261228170000_elephant_counts.sql`, which nobody has run yet. Without it he works as before and nothing is counted. **Step 4 waits** for what the counts show: moving or deleting a reminder, and two tasks in one sentence, aren't built.
 
 Asked for on 28 December. **First, he speaks.** You send him a voice message, and he answers with one, saying what he did.
 
@@ -1020,19 +1022,19 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **Then, see how he works.** M36 works, but nobody can see why he understood something, how often he had to ask, or where he fails. Only the test script shows that, with made-up voices.
 
-**1. A bench for the maker, on `/numbers`.** Say or type one sentence and see each step: what Dictate wrote down, the form it filled in, how the person was matched and how sure that is, what the check for danger said, how long each took, and the card that comes out. It has the owner's people, does nothing, and keeps nothing.
+**1. A bench for the maker, on `/admin`. Built.** Say or type one sentence and see each step: what Dictate wrote down, the form it filled in, how the person was matched and how sure that is, what the check for danger said, how long each took, and the card that comes out. It has the owner's people, does nothing, and keeps nothing. Dictate only takes sound, so for a typed sentence there is no form and no card, and the page says so.
 
-**2. Counts from real use, for the owner only.** How often he understood at once, asked who was meant, asked for something else, said "I can't do that" or heard nothing, and how often the card was pressed or closed. By language and task, never by user. Never the words, a name or the recording.
+**2. Counts from real use, for the owner only. Built.** How often he understood at once, asked who was meant, asked for something else, said "I can't do that" or heard nothing, and how often the card was pressed or closed. By language and task, never by user. Never the words, a name or the recording. Language and task are added up apart, and one with fewer than five sentences in four weeks shows as "Others".
 
-**3. "That's wrong" on a card.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default.
+**3. "That's wrong" on a card. Built.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default. The names we know are taken out before it is shown. It is saved without saying who sent it, and goes after 30 days.
 
-**4. Then better, by what the counts show.** The likely first ones, from the "Later" table of M36: move or delete a reminder, and two tasks in one sentence. Each change has to pass `eval_tell.py` again: no wrong person offered as certain, no danger missed.
+**4. Then better, by what the counts show. Not yet: it waits for them.** The likely first ones, from the "Later" table of M36: move or delete a reminder, and two tasks in one sentence. Each change has to pass `eval_tell.py` again: no wrong person offered as certain, no danger missed.
 
-**Changes a rule:** "never keep or log the recording or the words" stays for steps 1 and 2. Step 3 needs an exception for a sentence that the user chose to send, and `/privacy` has to say so.
+**Changes a rule:** "never keep or log the recording or the words" stays for steps 1 and 2. Step 3 has an exception for a sentence that the user chose to send, and `/privacy` says so.
 
 **Order:** the spoken answer, then step 1, because it is useful alone and touches no one's data.
 
-**To decide:** whether step 3 is wanted at all, and which of the "Later" tasks matters most.
+**To decide:** which of the "Later" tasks matters most, once there are counts.
 
 ## M40: one chat for each person (steps 1 and 2 built, switched off)
 

@@ -133,6 +133,10 @@ const KEPT: [string, string][] = [
     "That Today has offered to show you around, and the stop where you left the tour. They never leave your browser. They stay until you clear its data for this site; the stop goes when you finish the tour.",
   ],
   [
+    "If you tell the elephant on Today what to do",
+    "We count how it went: whether he understood, asked or heard nothing, and whether you then pressed his card, closed it or said “That’s wrong”. The counts are added up for everyone together, by day, and for each week by language and by kind of task. They never hold what you said, a name or whose it was, and they go after 90 days. Where someone may be in danger, nothing is counted. What you said and what he answered stand on Today only while that page is open. After “That’s wrong” he asks whether the maker of this app may read that one sentence, and shows exactly what would go. Only if you say yes, we keep those words, their language, the day and what he understood. Names he recognises are left out, but he can miss one, so look at it before you send it. Nothing says who sent it. So it also stays when you delete everything, and we can’t find it again for you. It’s deleted after 30 days, in the daily clean-up, or sooner by the maker.",
+  ],
+  [
     "If the elephant answers you aloud",
     "Then Sarvam speaks his answers, so it gets the line with the name, day and time in it. The sound of a line with a name is never saved here. If you ask for a reminder without a note and all of it is clear, or say “Not today”, it’s saved at once, and you can undo it. After he asks “Call Mammi now?” aloud, your microphone may be on for up to five seconds. If you speak, that recording goes to Sarvam, which writes it down and checks the words for danger. We keep neither. If nobody speaks, or your browser can’t tell, nothing is sent. If you switch his voice off in Settings, only your browser keeps a note of that.",
   ],
@@ -153,7 +157,7 @@ const NEVER: string[] = [
 const HANDLERS: [string, string, string][] = [
   [
     "Sarvam",
-    "Its AI models hear the call, speak, chat, write the notes, look for what is private in the words you keep, translate, write down what you dictate and read the letters you photograph, so it receives the sound, the words, the photos, the names and earlier notes. If someone answers a text you sent, it gets the answer, but not your text. When you tell the elephant what to do, it gets the recording, the names of your people and what they are to you, and it checks the words for danger. We keep neither the recording nor the words. If it becomes a reminder that you save, we keep its day, time and note. It may keep them with no end date, and the app can’t delete them there. An open model that it runs, DeepSeek, picks the lines for This month. It gets only lines you can already see. It also makes and holds the copy of your voice, and speaks a message in it if you approve one. The week plan is made without it. If it has a box where you say a change in your own words, an agent at Sarvam reads what you send there. We put labels such as P1 in place of the names in the group, and take out phone numbers and links first. A name we don’t know stays in, so leave out anything private. The agent also gets the days, who calls whom, and the changes so far, all with labels. We don’t keep the sentence, and we ask Sarvam to delete that conversation when you use or drop the plan, or in the daily clean-up once it’s a day old. If people can ring a phone number that the AI answers, Sarvam carries and holds those calls, so it knows the caller’s number too.",
+    "Its AI models hear the call, speak, chat, write the notes, look for what is private in the words you keep, translate, write down what you dictate and read the letters you photograph, so it receives the sound, the words, the photos, the names and earlier notes. If someone answers a text you sent, it gets the answer, but not your text. When you tell the elephant what to do, it gets the recording, the names of your people and what they are to you, and it checks the words for danger. We keep neither the recording nor the words, unless you choose to send one sentence to the maker of this app. If it becomes a reminder that you save, we keep its day, time and note. It may keep them with no end date, and the app can’t delete them there. An open model that it runs, DeepSeek, picks the lines for This month. It gets only lines you can already see. It also makes and holds the copy of your voice, and speaks a message in it if you approve one. The week plan is made without it. If it has a box where you say a change in your own words, an agent at Sarvam reads what you send there. We put labels such as P1 in place of the names in the group, and take out phone numbers and links first. A name we don’t know stays in, so leave out anything private. The agent also gets the days, who calls whom, and the changes so far, all with labels. We don’t keep the sentence, and we ask Sarvam to delete that conversation when you use or drop the plan, or in the daily clean-up once it’s a day old. If people can ring a phone number that the AI answers, Sarvam carries and holds those calls, so it knows the caller’s number too.",
     "https://www.sarvam.ai/privacy-policy",
   ],
   [
@@ -303,12 +307,13 @@ export default function PrivacyPage() {
           stays until you delete it. Signing out only closes it in that browser.
         </p>
         <p>
-          Four things can last longer. Daily limits need a count of what is used, such as visits, calls,
+          Five things can last longer. Daily limits need a count of what is used, such as visits, calls,
           recordings, feedback and questions made from recaps. So the kind and time of each stays,
           without your name. The AI voice’s fixed lines, some of
           which say your names, can stay on our servers’ temporary disks until those restart.
           If the maker of this app changed something for your account, a line with its internal number
-          stays for a year. How much was used stays for 13 months, without saying by whom.
+          stays for a year. How much was used stays for 13 months, without saying by whom. A sentence
+          for the elephant that you chose to send to the maker stays for 30 days, without saying who sent it.
         </p>
       </Section>
 

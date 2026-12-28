@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import { madeUpMe } from "./made-up-people.ts";
 import { OUTCOMES, TASKS } from "./tell.ts";
+import { ownZone } from "./times.ts";
 import { screen } from "./testing/screen.ts";
 import { en } from "./words/en.ts";
 import { bn } from "./words/bn.ts";
@@ -742,7 +743,7 @@ test("a sentence is deleted only after a second press, and the log has no word o
 
 test("the bench shows a typed sentence without a form, and says why", async () => {
   const { elephant: t } = await texts();
-  const query = `timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}&language=en`;
+  const query = `timezone=${encodeURIComponent(ownZone())}&language=en`;
   const typed = { ...steps, typed: true, form: null, card: null, took: { ...steps.took, write: null } };
   answers[`POST /api/elephant/read?${query}`] = typed;
   const shown = await page();
