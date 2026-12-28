@@ -8,13 +8,11 @@ import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import type { Person, Refusal } from "@/lib/people";
 import { field, hint, label, secondary } from "@/lib/ui";
 
-type OnlyHere = "has_account" | "adults_only" | "other_language" | "no_number" | "not_told" | "not_checked";
+type OnlyHere = "adults_only" | "other_language" | "no_number" | "not_told" | "not_checked";
 type State = "ringing" | "connected" | "no_answer" | "busy" | "failed" | "unknown";
 type Ring = { on: boolean; cannot: Refusal | OnlyHere | null; state: State | null };
 
-const ONLY_HERE: string[] = [
-  "has_account", "adults_only", "other_language", "no_number", "not_told", "not_checked",
-];
+const ONLY_HERE: string[] = ["adults_only", "other_language", "no_number", "not_told", "not_checked"];
 
 /** The AI rings an ordinary phone, once, for this one press. Hidden until the server allows it. */
 export function RingTheirPhone({ person }: { person: Person }) {
@@ -36,6 +34,8 @@ export function RingTheirPhone({ person }: { person: Person }) {
     if (!(error instanceof ApiError)) return words.didntSave;
     if (error.status === 422) return words.line.wrong;
     const { detail } = error;
+    // Someone with an account chose hours. As for a call in the app, only a press says so.
+    if (detail === "silent") return words.account.silent(person.name);
     return detail === "other_number" || detail === "other_country" ? t[detail] : null;
   }
 

@@ -275,8 +275,11 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         )}
 
         <Connection person={person} onDone={reload} />
-        {/* Read again after a new number or a new yes. */}
-        <RingTheirPhone key={`${who} ${person.phone_ending} ${person.consent_at}`} person={person} />
+        {/* Read again after a new number, a new yes or the end of a connection. */}
+        <RingTheirPhone
+          key={`${who} ${person.phone_ending} ${person.consent_at} ${person.connection}`}
+          person={person}
+        />
 
         <Fold title={words.moment.title}>
           <Moments person={person} onChange={() => setChanges((now) => now + 1)} />

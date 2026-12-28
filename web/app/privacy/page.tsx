@@ -102,7 +102,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If the AI rings someone’s ordinary phone for you",
-    "This is off for now, and would work only for the maker and the accounts that the maker has named. The app would keep when that person agreed to such calls, when it rang and whether anyone picked up, when what was said had been checked for a wish for no more calls, and the same short notes. You type the number for each call. It goes to Sarvam, which places the call, and the app doesn’t keep it. Sarvam records the call and keeps it for a day.",
+    "This works only for the maker and the accounts that the maker has named, and only once that person has agreed to such calls. Someone with an account is asked for this apart from calls in the app, and isn’t rung outside the hours they chose. The app keeps when they agreed, when it rang and whether anyone picked up, when what was said was checked for a wish for no more calls, and the same short notes. You type the number for each call. It goes to Sarvam, which places the call, and the app doesn’t keep it. Sarvam records the call and keeps it for a day.",
   ],
   [
     "If you turn on notifications",
@@ -155,7 +155,7 @@ const KEPT: [string, string][] = [
 ];
 
 const NEVER: string[] = [
-  "Recordings of calls. The app switches recording off. The one exception is a call on an ordinary phone line: one to a phone number that the AI answers and, once that is on, one that the AI places. Sarvam records it and keeps it for a day, and the AI says at the start that it is recorded. The app never fetches that recording.",
+  "Recordings of calls. The app switches recording off. The one exception is a call on an ordinary phone line: one to a phone number that the AI answers, or one that the AI places. Sarvam records it and keeps it for a day, and the AI says at the start that it is recorded. The app never fetches that recording.",
   "The words of a call, except those of your chats with the AI while that is on. Otherwise they stay in memory during the call, and are dropped once the recap is written. After such a call on a phone line, Sarvam sends the app the words, and they are always dropped in the same way.",
   "What you say to each other on a call. What you write to each other is kept, as described above. The AI leaves when you join. It stays to translate if you two speak different languages, unless you switched that off for someone. Then it says so, hears you both and can be sent away by either of you, but it writes no notes and no recap from that. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.",
   "Anything they ask the AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.",

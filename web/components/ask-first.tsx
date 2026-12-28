@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
 import type { Person } from "@/lib/people";
-import { messageAsking } from "@/lib/to-them";
+import { messageAboutPhone, messageAsking } from "@/lib/to-them";
 import { hint, primary, secondary } from "@/lib/ui";
 import app from "../../app.config.json";
 import { AboutThem } from "./about-them";
@@ -40,7 +40,12 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
   const ring = useLoad<{ asks?: boolean }>(asks ? `${path}/phone-ring` : null);
   const known = !mayAsk || (asked && (!asks || Boolean(ring.data || ring.failed)));
   const phone = forPhone || (asks && ring.data?.asks === true);
-  const text = messageAsking(person.language, person.name, person.is_adult, app.name, written, phone);
+  // Someone with an account agreed to calls in the app, so there it is only about their ordinary phone.
+  const connected = person.connection === "on";
+  const text =
+    connected && forPhone
+      ? messageAboutPhone(person.language, person.name, app.name)
+      : messageAsking(person.language, person.name, person.is_adult, app.name, written, phone);
 
   if (person.details_missing) return <AboutThem person={person} onDone={onDone} />;
 
@@ -61,7 +66,12 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
   return (
     <>
       {!again && !forPhone && <p className="text-xl">{person.is_adult ? t.adult : t.minor}</p>}
-      {!again && phone && <p className="text-xl">{words.aiLine.tell}</p>}
+      {!again && phone && (
+        <p className="text-xl">
+          {words.aiLine.tell}
+          {connected && ` ${words.aiLine.tellAccount}`}
+        </p>
+      )}
       {!again && known && (
         <details className="flex flex-col gap-3">
           <summary className="cursor-pointer py-2.5 text-xl font-semibold">{t.message}</summary>

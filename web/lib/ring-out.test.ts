@@ -5,7 +5,8 @@ import app from "../../app.config.json" with { type: "json" };
 import { ALL_LANGUAGES } from "./languages.ts";
 import { AGREED, madeUpSpace } from "./made-up-people.ts";
 import { screen } from "./testing/screen.ts";
-import { messageAsking } from "./to-them.ts";
+import type { Person } from "./people.ts";
+import { messageAboutPhone, messageAsking } from "./to-them.ts";
 import { bn } from "./words/bn.ts";
 import { en } from "./words/en.ts";
 
@@ -21,15 +22,17 @@ const off: Ring = { on: false, asks: false, cannot: null, state: null };
 let ring: Ring | null | "never";
 let sent: string[];
 let read: string[];
+let refused: string | null;
 const CAN = { rings_phones: true };
 
 beforeEach(() => {
-  [ring, sent, read] = [off, [], []];
+  [ring, sent, read, refused] = [off, [], [], null];
   Object.assign(globalThis, {
     window: { location: { pathname: "/people", search: "", origin: "https://example.test" } },
     fetch: async (path: string, ask?: { method?: string }) => {
       if (ask?.method === "POST") {
         sent.push(path);
+        if (refused) return Response.json({ detail: refused }, { status: 409 });
         return new Response(null, { status: 204 });
       }
       read.push(path);
@@ -146,7 +149,7 @@ test("an answer from before an edit is never used", async () => {
   const page = readFileSync(new URL("../app/(app)/people/[id]/person-screen.tsx", import.meta.url), "utf8");
   assert.match(page, /const who = `\$\{person\.language\} \$\{person\.is_adult\}`;/);
   assert.equal(page.match(/<AskFirst\s/g)?.length, page.match(/<AskFirst\s+key=\{who\}/g)?.length);
-  assert.match(page, /<RingTheirPhone key=\{`\$\{who\} /);
+  assert.match(page, /<RingTheirPhone\s+key=\{`\$\{who\} [^`]*\$\{person\.connection\}`/);
 });
 
 test("a yes after a stop we heard was to calls, and says nothing about their phone", async () => {
@@ -155,10 +158,10 @@ test("a yes after a stop we heard was to calls, and says nothing about their pho
   assert.deepEqual(sent, [`/api/people/${AGREED}/consent`]);
 });
 
-const fold = async (now: Partial<Ring>, me: unknown = CAN) => {
+const fold = async (now: Partial<Ring>, me: unknown = CAN, who: object = person) => {
   const { RingTheirPhone } = await import("../app/(app)/people/[id]/ring-their-phone.tsx");
   ring = { ...off, on: true, asks: true, ...now };
-  return screen(RingTheirPhone, { person }, en, me);
+  return screen(RingTheirPhone, { person: who }, en, me);
 };
 
 test("before they know of it, the page asks for that yes instead of a number", async () => {
@@ -191,9 +194,49 @@ test("a try that was today is shown before anything is asked, and a ready person
   assert.deepEqual(read, []);
 });
 
-test("it says why someone can't be rung this way, instead of hiding it", async () => {
-  const account = await fold({ cannot: "has_account" });
-  assert.ok(account.text().includes(en.aiLine.has_account) && !account.text().includes(en.aiLine.ringNow));
+test("before their yes it says why they can't be rung this way, instead of hiding it", async () => {
   const noYes = await fold({ cannot: "no_consent" });
   assert.ok(noYes.text().includes(en.whyNot.no_consent) && !noYes.text().includes(en.aiLine.ringNow));
+});
+
+test("someone with an account is asked only about their ordinary phone", async () => {
+  const theirs = { ...person, connection: "on" } as unknown as Person;
+  const shown = await fold({ cannot: "not_told", asks: false }, CAN, theirs);
+  assert.ok(shown.text().includes(messageAboutPhone("en", person.name, app.name)) && !shown.text().includes(says(true)));
+  assert.ok(shown.text().includes(en.aiLine.tellAccount)); // also for whoever never opens the message
+  assert.ok(!(await fold({ cannot: "not_told" })).text().includes(en.aiLine.tellAccount));
+  await agree(shown);
+  assert.deepEqual(sent, [`${RING}/yes`]);
+});
+
+test("that message says what the longer one says of such calls, and that a stop ends the connection", () => {
+  const seen = new Set<string>();
+  for (const language of ALL_LANGUAGES) {
+    const text = messageAboutPhone(language, "Mammi", app.name);
+    const [links, both] = [false, true].map((phone) => messageAsking(language, "Mammi", true, app.name, false, phone));
+    let from = 0;
+    while (links[from] === both[from]) from++;
+    const more = both.slice(from, from + both.length - links.length).trim();
+    assert.ok(text.includes(more), language);
+    assert.match(text, /Mammi[^]*AI[^]*Sarvam[^]*AI/, language);
+    assert.ok(text.length < both.length, language);
+    seen.add(text);
+  }
+  assert.equal(seen.size, ALL_LANGUAGES.length);
+});
+
+test("that their phone is silent now shows only after a press", async () => {
+  const shown = await fold({});
+  assert.ok(!shown.text().includes(en.account.silent(person.name)));
+  refused = "silent";
+  const [form, FormDataHere] = [shown.all("form")[0], globalThis.FormData];
+  Object.assign(globalThis, { FormData: class { get() { return "+915550000009"; } } });
+  try {
+    await (form.props.onSubmit as (event: object) => Promise<void>)({ preventDefault() {}, currentTarget: null });
+  } finally {
+    globalThis.FormData = FormDataHere;
+  }
+  await shown.settle();
+  assert.deepEqual(sent, [RING]);
+  assert.ok(shown.text().includes(en.account.silent(person.name)));
 });

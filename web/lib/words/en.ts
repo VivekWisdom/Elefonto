@@ -1171,12 +1171,13 @@ export const en = {
     unknown: "We don’t know how today’s call went. The AI won’t try again before tomorrow.",
     other_number: "That isn’t the number you saved for them.",
     other_country: "The AI can only ring numbers in India.",
-    has_account: "They have an account, so you ring them in the app. The AI rings only people without one.",
     adults_only: "The AI only rings the phones of adults.",
     other_language: "The AI can only ring a phone in Hindi or English so far.",
     no_number: "Save their number first. Then the AI can ring it.",
     /** What to tell them beside what they hear about links (`askFirst.adult`). */
     tell: "Tell them that an AI may also ring their ordinary phone, that you get a summary of the call, and that Sarvam records it.",
+    /** Added for someone with an account. */
+    tellAccount: "If they tell the AI that they don’t want such calls, that also ends the connection between you two here.",
     not_told: "They haven’t said yes to this yet.",
     /** The outcome never came, or what was said couldn’t be checked. Never say that they said stop. */
     not_checked: "We don’t know how the last call to their phone went, so the AI won’t ring it again for now. Ask them first if such calls are still all right.",

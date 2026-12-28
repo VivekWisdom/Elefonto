@@ -20,7 +20,6 @@ class NoRing(StrEnum):
     ADULTS_ONLY = "adults_only"
     OTHER_LANGUAGE = "other_language"
     NO_NUMBER = "no_number"  # the user must save it first, so that a wrong one is noticed
-    HAS_ACCOUNT = "has_account"  # they agreed to calls in the app, and the screen says so
     NOT_TOLD = "not_told"  # their yes was to a message that spoke only of a link
     # Nobody knows whether they asked us to stop on the last one. It says nothing about them, so it
     # is no `MAY_HAVE_STOPPED`, and only these calls wait until the user has asked them.
@@ -53,7 +52,11 @@ def opening(user: str, language: Language) -> str:
 def is_offered(person: Person) -> bool:
     """Whether the message that asks for their yes speaks of these calls too. Only where they could
     happen, so that nobody is asked for something that isn't there."""
-    return person.linked_user_id is None and person.may_chat and person.language in OPENING
+    return person.linked_user_id is None and can_be_asked(person)
+
+
+def can_be_asked(person: Person) -> bool:
+    return person.may_chat and person.language in OPENING
 
 
 HEARD_WITHIN = timedelta(minutes=10)  # the longest call, and the time Sarvam takes to tell us
@@ -79,19 +82,18 @@ def why_not_ring(
     yes came later. `unclear_at`: when their phone rang last, if we don't know how that went. A yes
     from after it ends the pause.
 
-    Someone with an account agreed to calls in the app, not to an AI on their ordinary phone. The
-    hours they chose may be any, and they are never shown to the user, so this answer comes instead."""
+    Someone with an account agreed to calls in the app, so they too are asked about these first. The
+    hours they chose there count, and are never shown to the user: OUTSIDE_HOURS comes last, only for
+    them, and may be told only after a press."""
     reason = why_not_call(replace(person, is_practice=False), now)
     if reason and reason is not Refusal.OUTSIDE_HOURS:
         return reason
-    if person.linked_user_id is not None:
-        return NoRing.HAS_ACCOUNT
     if not person.may_chat:
         return NoRing.ADULTS_ONLY
     if person.language not in OPENING:
         return NoRing.OTHER_LANGUAGE
     said_yes = datetime.fromisoformat(person.consent_at)
-    if unclear_at and said_yes <= unclear_at:
+    if unclear_at and max(said_yes, told_at or said_yes) <= unclear_at:
         return NoRing.NOT_CHECKED
     if not person.phone_ending:
         return NoRing.NO_NUMBER

@@ -463,6 +463,39 @@ export function messageAsking(
   return ASKING[language](name, CALL_PAGE[language].talk, adult, more, ai);
 }
 
+/**
+ * For someone with an account, who agreed to calls in the app: only about their ordinary phone. A stop said
+ * to the AI also ends the connection between the two, with their calls and what they write, so it says that.
+ */
+const ABOUT_PHONE: Record<CallLanguage, (name: string, more: string, ai: string) => string> = {
+  hi: (name, more) =>
+    `नमस्ते ${name}! ${more} AI से कह दें कि ऐसी कॉल नहीं चाहिए, तो एलेफ़ोंटो ऐप में हमारा जुड़ाव भी ख़त्म हो जाएगा। क्या यह आपको ठीक लगेगा?`,
+  en: (name, more, ai) =>
+    `Hello ${name}! ${more} If you tell the AI you don’t want such calls, that also ends our connection in the ${ai} app. Would that be all right with you?`,
+  bn: (name, more) =>
+    `নমস্কার ${name}! ${more} AI-কে এমন কল চাই না বললে এলেফোন্টো অ্যাপে আমাদের যোগাযোগও শেষ হয়ে যাবে। এতে কি আপনি রাজি?`,
+  ta: (name, more) =>
+    `வணக்கம் ${name}! ${more} இந்த மாதிரி அழைப்பு வேண்டாம்னு AI-கிட்ட சொன்னா, எலெஃபோன்டோ ஆப்ல நம்ம இணைப்பும் முடிஞ்சிடும். இது உங்களுக்கு சரியா?`,
+  te: (name, more) =>
+    `నమస్కారం ${name}! ${more} ఇలాంటి కాల్స్ వద్దని AI తో అంటే, ఎలెఫోంటో యాప్‌లో మన కనెక్షన్ కూడా ముగిసిపోతుంది. ఇది మీకు సరేనా?`,
+  kn: (name, more) =>
+    `ನಮಸ್ಕಾರ ${name}! ${more} ಇಂಥ ಕರೆ ಬೇಡ ಎಂದು AI ಗೆ ಹೇಳಿದರೆ, ಎಲೆಫೋಂಟೋ ಆ್ಯಪ್‌ನಲ್ಲಿ ನಮ್ಮ ಸಂಪರ್ಕವೂ ಮುಗಿಯುತ್ತದೆ. ಇದು ನಿಮಗೆ ಒಪ್ಪಿಗೆಯಾ?`,
+  ml: (name, more) =>
+    `നമസ്കാരം ${name}! ${more} ഇത്തരം കോൾ വേണ്ടെന്ന് AI-യോട് പറഞ്ഞാൽ, എലെഫോന്റോ ആപ്പിൽ നമ്മുടെ ബന്ധിപ്പിക്കലും അവസാനിക്കും. ഇത് നിങ്ങൾക്ക് സമ്മതമാണോ?`,
+  mr: (name, more) =>
+    `नमस्कार ${name}! ${more} असे कॉल नकोत असं AI ला सांगितलं, तर एलिफोंटो अ‍ॅपमधली आपली जोडणीही संपेल. हे तुम्हाला चालेल का?`,
+  gu: (name, more) =>
+    `નમસ્તે ${name}! ${more} AI ને કહેશો કે આવા કૉલ નથી જોઈતા, તો એલેફોન્ટો ઍપમાં આપણું જોડાણ પણ પૂરું થઈ જશે. શું આ તમને બરાબર લાગે છે?`,
+  pa: (name, more) =>
+    `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${name}! ${more} AI ਨੂੰ ਕਹੋਗੇ ਕਿ ਅਜਿਹੀਆਂ ਕਾਲਾਂ ਨਹੀਂ ਚਾਹੀਦੀਆਂ, ਤਾਂ ਏਲੇਫ਼ੋਂਟੋ ਐਪ ਵਿੱਚ ਸਾਡਾ ਜੋੜ ਵੀ ਖ਼ਤਮ ਹੋ ਜਾਵੇਗਾ। ਕੀ ਇਹ ਤੁਹਾਨੂੰ ਠੀਕ ਲੱਗੇਗਾ?`,
+  od: (name, more) =>
+    `ନମସ୍କାର ${name}! ${more} ଏପରି କଲ୍ ଦରକାର ନାହିଁ ବୋଲି AI କୁ କହିଲେ, ଏଲେଫୋଣ୍ଟୋ ଆପ୍‌ରେ ଆମ ସଂଯୋଗ ମଧ୍ୟ ଶେଷ ହୋଇଯିବ। ଏଥିରେ କ'ଣ ଆପଣ ରାଜି?`,
+};
+
+export function messageAboutPhone(language: CallLanguage, name: string, ai: string) {
+  return ABOUT_PHONE[language](name, RINGS_PHONE[language], ai);
+}
+
 type AppPage = {
   ready: (user: string) => string;
   about: string;
