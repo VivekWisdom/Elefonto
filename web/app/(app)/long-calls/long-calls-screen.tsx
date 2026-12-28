@@ -130,7 +130,7 @@ function Alert({ alert, onChange }: { alert: MyAlert; onChange: () => void }) {
         {alert.at && new Date(alert.at).toLocaleTimeString(words.locale, { timeStyle: "short" })} ·{" "}
         {t.lasted(alert.minutes)}
       </p>
-      <p className="text-xl">{alert.state === "fine" ? t.saidFine : t.alert(alert.told.join(", "))}</p>
+      <p className="text-xl">{alert.state === "fine" ? t.saidFine : (goesOn ? t.alert : t.toldOf)(alert.told.join(", "))}</p>
       {goesOn && (
         <button type="button" disabled={state === "busy"} onClick={fine} className={primary}>
           {t.fine}

@@ -1101,6 +1101,7 @@
   "longCalls.appSettings": "ଆପର ସେଟିଂ ଖୋଲନ୍ତୁ",
   "longCalls.today": "ଗତ ଗୋଟିଏ ଦିନର ସୂଚନା",
   "longCalls.alert": "ଏହି ଫୋନରେ ସେଭ୍ ନଥିବା କାହା ସହ ଆପଣ ଲମ୍ବା କଲରେ ଅଛନ୍ତି। ଏମାନଙ୍କୁ ଜଣାଯାଇଛି: {0}।",
+  "longCalls.toldOf": "ଏମାନଙ୍କୁ ଜଣାଯାଇଛି: {0}।",
   "longCalls.lasted": "{0} ମିନିଟ୍",
   "longCalls.fine": "ମୁଁ ଠିକ୍ ଅଛି",
   "longCalls.saidFine": "ଆପଣ ଠିକ୍ ଅଛନ୍ତି ବୋଲି ସେମାନଙ୍କୁ ଜଣାଇ ଦିଆଗଲା।",

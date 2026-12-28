@@ -12,7 +12,7 @@ from elefonto.config import ROOT
 from elefonto.core import long_call
 from elefonto.core.language import Language
 
-from .world import NEVER, YES, accept, connect, invite
+from .world import NEVER, accept, connect, invite
 
 PATH = "/api/long-calls"
 ON_LONG = "/long-call#"
@@ -137,8 +137,8 @@ def test_the_one_who_is_told_sees_how_long_and_no_more(world, two, parent):
     for client in (stranger, one):
         assert client.get(f"{PATH}/told/{call}").status_code == 404
         assert client.get(f"{PATH}/told").json() == []
-    parent.say(call, 33, over=True)
-    assert other.get(f"{PATH}/told/{call}").json()["state"] == "over"
+    parent.say(call, 39, over=True)
+    assert other.get(f"{PATH}/told/{call}").json() == seen | {"minutes": 39, "state": "over"}
     assert other.get(f"{PATH}/told").json() == []
 
 
@@ -190,6 +190,10 @@ def test_i_am_fine_ends_it(world, two, parent, by):
     parent.say(call, 50, over=True)
     assert kinds(world) == [("Tara", "long_call"), ("Tara", "long_call_fine")]
     assert other.get(f"{PATH}/told/{call}").json()["state"] == "fine"
+    # From then on we hear nothing, so it isn't counted on.
+    [row] = world.db.rows("long_calls")
+    row |= {"started_at": ago(minutes=60), "heard_at": ago(minutes=40), "fine_at": ago(minutes=35)}
+    assert other.get(f"{PATH}/told/{call}").json()["minutes"] == 25
     # The next call is another one.
     parent.say(uuid4(), 20)
     assert kinds(world)[-1] == ("Tara", "long_call")
@@ -381,8 +385,7 @@ def test_switching_off_ends_it_at_once(world, two, parent):
     assert not world.db.rows("long_calls") and not world.db.rows("long_calls_told")
 
 
-def test_signing_out_on_that_phone_ends_it(world, two, parent):
-    one, _, _, _ = two
+def test_signing_out_on_that_phone_ends_it(world, parent):
     world.db._remove("sessions", world.db.rows("sessions")[:1])
     assert not world.db.rows("long_call_watches")
     assert parent.say(uuid4(), 20).status_code == 401
@@ -407,6 +410,7 @@ def test_a_call_is_gone_after_a_day(world, two, parent, monkeypatch):
     world.db.rows("long_calls")[0]["created_at"] = ago(hours=25)
     assert other.get(f"{PATH}/told/{call}").status_code == 404
     assert one.get(PATH).json()["alerts"] == []
+    assert parent.fine(call).status_code == 404
     monkeypatch.setenv("CRON_SECRET", "made-up")
     answer = one.get("/api/clean-up", headers={"Authorization": "Bearer made-up"})
     assert answer.status_code == 200
@@ -428,7 +432,11 @@ def test_the_phone_counts_as_the_server_does():
 
 
 def test_what_a_phone_shows_is_what_a_browser_shows():
-    names = {"says": rings.LONG_CALL, "saysFine": rings.LONG_CALL_FINE, "saysOver": rings.LONG_CALL_OVER}
+    names = {
+        "says": rings.LONG_CALL,
+        "saysFine": rings.LONG_CALL_FINE,
+        "saysOver": rings.LONG_CALL_OVER,
+    }
     words = ROOT / "web/lib/words"
     for language in Language:
         for name, texts in names.items():

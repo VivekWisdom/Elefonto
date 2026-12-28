@@ -202,6 +202,12 @@ test("an alert that goes on stands first, with one button to say that they are f
   await page.press(t.fine);
   assert.ok(page.text().includes(t.saidFine));
   assert.ok(!page.all("button").some(({ text }) => text === t.fine));
+  // One from before doesn't say that they are on a call.
+  answers[`GET ${PATH}`] = { ...told, alerts: [{ ...alert, state: "over" }] };
+  inApp({ on: true, calls: true });
+  page.leave();
+  await open("LongCallsScreen");
+  assert.ok(page.text().includes(t.toldOf("Meera")) && !page.text().includes(t.alert("Meera")));
 });
 
 const seen: Told = { id: CALL, person_id: 7, name: "Amma", minutes: 32, state: "on" };

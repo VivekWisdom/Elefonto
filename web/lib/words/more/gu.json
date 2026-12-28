@@ -1101,6 +1101,7 @@
   "longCalls.appSettings": "એપનું સેટિંગ ખોલો",
   "longCalls.today": "છેલ્લા એક દિવસની સૂચનાઓ",
   "longCalls.alert": "આ ફોનમાં સેવ ન હોય એવી વ્યક્તિ સાથે તમે લાંબા કૉલ પર છો. આમને જણાવ્યું: {0}.",
+  "longCalls.toldOf": "આમને જણાવ્યું: {0}.",
   "longCalls.lasted": "{0} મિનિટ",
   "longCalls.fine": "બધું બરાબર છે",
   "longCalls.saidFine": "તમે ઠીક છો, એ એમને જણાવી દીધું.",

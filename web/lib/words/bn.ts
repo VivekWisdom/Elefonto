@@ -1393,6 +1393,7 @@ export const bn: Words = {
     appSettings: "অ্যাপের সেটিংস খুলুন",
     today: "গত এক দিনের খবর",
     alert: (names: string) => `আপনি এমন কারও সঙ্গে লম্বা কলে আছেন, যাঁর নম্বর এই ফোনে সেভ করা নেই। জানানো হয়েছে: ${names}।`,
+    toldOf: (names: string) => `জানানো হয়েছে: ${names}।`,
     lasted: (minutes: number) => `${minutes} মিনিট`,
     fine: "আমি ঠিক আছি",
     saidFine: "তাঁদের জানানো হয়েছে যে আপনি ঠিক আছেন।",

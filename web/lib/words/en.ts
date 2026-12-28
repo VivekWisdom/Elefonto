@@ -1422,6 +1422,7 @@ export const en = {
     appSettings: "Open the app’s settings",
     today: "Alerts in the last day",
     alert: (names: string) => `You’re on a long call with someone who isn’t saved on this phone. Told of it: ${names}.`,
+    toldOf: (names: string) => `Told of it: ${names}.`,
     lasted: (minutes: number) => `${minutes} minutes`,
     fine: "I’m fine",
     saidFine: "They were told that you’re fine.",

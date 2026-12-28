@@ -16,13 +16,14 @@ class LongCall:
     id: UUID
     user_id: int
     started_at: datetime
+    created_at: datetime
     heard_at: datetime
     again_at: datetime | None
     ended_at: datetime | None
     fine_at: datetime | None
 
 
-_TIMES = ("started_at", "heard_at", "again_at", "ended_at", "fine_at")
+_TIMES = ("started_at", "created_at", "heard_at", "again_at", "ended_at", "fine_at")
 
 
 def _call(row: dict) -> LongCall:
@@ -153,11 +154,10 @@ async def find(user_id: int, call_id: UUID) -> LongCall | None:
     return _call(rows[0]) if rows else None
 
 
-async def heard(call_id: UUID, *, over: bool) -> None:
+async def heard(call_id: UUID, *, ended_at: datetime | None) -> None:
     """The phone said that it goes on, or that it is over. It can go on again after a short break."""
-    now = store._now()
     params = {"id": f"eq.{call_id}", "fine_at": "is.null"}
-    values = {"heard_at": now, "ended_at": now if over else None}
+    values = {"heard_at": store._now(), "ended_at": ended_at and ended_at.isoformat()}
     await store._send("PATCH", "long_calls", params=params, json=values)
 
 

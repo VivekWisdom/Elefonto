@@ -1101,6 +1101,7 @@
   "longCalls.appSettings": "ऐप की सेटिंग खोलें",
   "longCalls.today": "पिछले एक दिन की सूचनाएँ",
   "longCalls.alert": "आप ऐसे किसी के साथ लंबी कॉल पर हैं, जो इस फ़ोन में सेव नहीं है। इन्हें बताया गया: {0}।",
+  "longCalls.toldOf": "इन्हें बताया गया: {0}।",
   "longCalls.lasted": "{0} मिनट",
   "longCalls.fine": "सब ठीक है",
   "longCalls.saidFine": "उन्हें बता दिया गया कि आप ठीक हैं।",

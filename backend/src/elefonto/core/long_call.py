@@ -49,8 +49,14 @@ def state_of(
 
 
 def lasted(
-    now: datetime, *, started_at: datetime, heard_at: datetime, ended_at: datetime | None
+    now: datetime,
+    *,
+    started_at: datetime,
+    heard_at: datetime,
+    ended_at: datetime | None,
+    fine_at: datetime | None,
 ) -> timedelta:
-    """As far as we know: a call whose phone went silent is counted only to its last word."""
-    until = ended_at or (heard_at if now - heard_at > SILENT else now)
+    """As far as we know: a call whose phone went silent is counted only to its last word. After "I'm
+    fine" the phone says no more."""
+    until = ended_at or fine_at or (heard_at if now - heard_at > SILENT else now)
     return max(until - started_at, timedelta())

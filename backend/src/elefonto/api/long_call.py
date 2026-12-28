@@ -136,7 +136,11 @@ async def _choose(user: store.User, wanted: list[int]) -> None:
 
 def _minutes(call: kept.LongCall, now: datetime) -> int:
     spent = long_call.lasted(
-        now, started_at=call.started_at, heard_at=call.heard_at, ended_at=call.ended_at
+        now,
+        started_at=call.started_at,
+        heard_at=call.heard_at,
+        ended_at=call.ended_at,
+        fine_at=call.fine_at,
     )
     return spent // timedelta(minutes=1)
 
@@ -157,7 +161,7 @@ async def read_mine(user: MyAccount) -> Mine:
         alerts.append(
             MyAlert(
                 id=call.id,
-                at=call.started_at + long_call.FIRST,
+                at=call.created_at,
                 minutes=_minutes(call, now),
                 state=_state(call, now),
                 twice=call.again_at is not None,
@@ -247,13 +251,15 @@ async def hear_word(
             return Said(told=[], alerts=0)
         await kept.note_told(word.call, [one.theirs.id for one in hears])
         if word.over:
-            await kept.heard(word.call, over=True)
+            await kept.heard(word.call, ended_at=datetime.now(UTC))
         _tell(later, word.call, hears, OVER if word.over else LONG)
         return Said(told=_names(hears), alerts=1)
     told, alerts = [one for one in hears if one.theirs.id in rows], 1 + bool(call.again_at)
     if call.fine_at:
         return Said(told=_names(told), alerts=alerts, fine=True)
-    await kept.heard(word.call, over=word.over)
+    # By the phone's own count, because it may tell us only later.
+    ended = call.started_at + timedelta(minutes=word.minutes) if word.over else None
+    await kept.heard(word.call, ended_at=ended)
     if word.over:
         if not call.ended_at:
             _tell(later, word.call, told, OVER)
