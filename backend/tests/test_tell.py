@@ -12,7 +12,7 @@ import pytest
 
 from elefonto import store
 from elefonto.api import tell as module
-from elefonto.core import decisions, limits, numbers, reminders, tell, which_day
+from elefonto.core import decisions, limits, numbers, reminders, talk, tell, which_day
 from elefonto.core.flow import State
 from elefonto.core.language import Language
 from elefonto.core.tell import Outcome, Page, Task
@@ -643,7 +643,12 @@ def test_what_is_never_done_by_voice_only_gives_a_page(task):
 def test_no_task_on_the_list_is_one_that_is_never_done_by_voice():
     assert not set(tell.BY_HAND) & set(Task)
     rules = tell.form_rules(PEOPLE, NOW)
-    assert all(f'"{one}"' in rules for one in [*Task, *tell.BY_HAND, *Page])
+    alone = [one for one in Task if one not in (Task.MOVE, Task.DROP)]
+    assert all(f'"{one}"' in rules for one in [*alone, *tell.BY_HAND, *Page])
+    # The other two are only for a conversation. Without it the form doesn't know them.
+    assert not any(word in rules for word in ('"move"', '"drop"', '"second"'))
+    talks = tell.form_rules(PEOPLE, NOW, tasks=talk.TASKS, second=talk.SECOND)
+    assert all(f'"{one}"' in talks for one in [*Task, *tell.BY_HAND, *Page, "second"])
 
 
 def test_the_reminders_form_is_asked_for_in_the_same_words():
@@ -833,5 +838,6 @@ def test_the_module_can_neither_save_nor_call_nor_log():
     assert "logg" not in Path(listener.__file__).read_text(encoding="utf-8").split('"""')[2]
     assert "import logging" not in source and "print(" not in source
     assert [line for line in source.split("\n") if re.search(r"\bstore\.(?!User)", line)] == [
+        "        for one in await store.reminders_of(user.id)",  # only read
         "    everyone = [person for person, _ in await store.people_of(user.id)]",
     ]

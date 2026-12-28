@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Chevron } from "@/components/chevron";
+import { Column, Columns, folds, sheet } from "@/components/columns";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { LetterFromHome } from "@/components/letter-from-home";
@@ -11,6 +12,7 @@ import { Loading } from "@/components/loading";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
 import { api, useLoad } from "@/lib/api";
+import { DID } from "@/lib/at-once";
 import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
 import type { Person } from "@/lib/people";
 import { dateIn, ownZone } from "@/lib/times";
@@ -39,6 +41,11 @@ export function CalendarScreen({ openOn, added }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [chosen, setDay] = useState(openOn);
   const [letters, setLetters] = useState(0);
+
+  useEffect(() => {
+    window.addEventListener(DID, reload);
+    return () => window.removeEventListener(DID, reload);
+  }, [reload]);
 
   if (!data || !people) {
     const error = failed ?? noPeople;
@@ -104,107 +111,111 @@ export function CalendarScreen({ openOn, added }: Props) {
   const [entries, before, calls] = [planned(day), talks(day), theirs(day)];
   const later = ahead.filter((entry) => !entry.reminder && !entries.includes(entry));
   return (
-    <>
-      {added.yours + added.others > 0 && (
-        <p role="status" className="text-xl">
-          {words.family.added(added.yours, added.others)}
-        </p>
-      )}
-      <Days day={day} today={today} marks={marks} onDay={setDay} />
-
-      <section className="flex flex-col gap-3">
-        <header className="flex items-center justify-between gap-4">
-          <h2 className={heading}>{dayHeading(day, words)}</h2>
-          {day !== today && (
-            <button type="button" onClick={() => setDay(today)} className={quiet}>
-              {words.nav.today}
-            </button>
-          )}
-        </header>
-        {!entries.length && !before.length && !calls.length && <p className="text-xl">{t.empty}</p>}
-        <ul className="flex flex-col gap-3">
-          {entries.map((entry) => (
-            <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
-              <PlannedCard
-                entry={entry}
-                isToday={day === today}
-                onChange={setDraft}
-                onDone={refresh}
-              />
-            </li>
-          ))}
-          {calls.map((call) => (
-            <li key={`theirs-${call.circle_id}-${call.person_id}-${call.their_day}`}>
-              <TheirCard call={call} onGone={refresh} />
-            </li>
-          ))}
-          {before.map((talk) => (
-            <li key={`talked-${talk.person_id}`}>
-              <TalkedCard talk={talk} />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* One button, by voice or by hand. */}
-      <Foot aboveTabs>
-        <details data-tour="add" className="group">
-          <summary
-            className={`${primary} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
-          >
-            {words.declutter.add}
-          </summary>
-          <div className="flex flex-col gap-3 pt-3">
-            <Record
-              atOnce
-              calm
-              seconds={28}
-              start={t.say}
-              save={words.save}
-              saving={t.writing}
-              onSave={async (clip) => {
-                const path = `/api/reminders/hear?timezone=${zone}`;
-                setDraft(await api<Heard>(path, { method: "POST", body: clip }));
-              }}
-            />
-            <p className={hint}>
-              {t.example} {t.notKept}
-            </p>
-            <button
-              type="button"
-              onClick={() => setDraft({ ...EMPTY, date: day < today ? null : day })}
-              className={secondary}
-            >
-              {t.type}
-            </button>
-          </div>
-        </details>
-      </Foot>
-
-      <div>
-        {later.length > 0 && (
-          <Fold title={t.suggestions}>
-            <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
-          </Fold>
+    <Columns>
+      <Column className={sheet}>
+        {added.yours + added.others > 0 && (
+          <p role="status" className="text-xl">
+            {words.family.added(added.yours, added.others)}
+          </p>
         )}
-        <Link
-          href="/calendar/week"
-          className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
-        >
-          <span className="min-w-0 flex-1 font-display text-xl font-semibold">
-            {words.family.weekTitle}
-          </span>
-          <span className="text-muted">
-            <Chevron />
-          </span>
-        </Link>
-        <Fold title={words.letter.title}>
-          <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
-        </Fold>
-        <Fold title={words.month.title}>
-          <ThisMonth key={letters} />
-        </Fold>
-      </div>
-    </>
+        <Days day={day} today={today} marks={marks} onDay={setDay} />
+      </Column>
+
+      <Column>
+        <section className="flex flex-col gap-3">
+          <header className="flex items-center justify-between gap-4">
+            <h2 className={heading}>{dayHeading(day, words)}</h2>
+            {day !== today && (
+              <button type="button" onClick={() => setDay(today)} className={quiet}>
+                {words.nav.today}
+              </button>
+            )}
+          </header>
+          {!entries.length && !before.length && !calls.length && <p className="text-xl">{t.empty}</p>}
+          <ul className="flex flex-col gap-3">
+            {entries.map((entry) => (
+              <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
+                <PlannedCard
+                  entry={entry}
+                  isToday={day === today}
+                  onChange={setDraft}
+                  onDone={refresh}
+                />
+              </li>
+            ))}
+            {calls.map((call) => (
+              <li key={`theirs-${call.circle_id}-${call.person_id}-${call.their_day}`}>
+                <TheirCard call={call} onGone={refresh} />
+              </li>
+            ))}
+            {before.map((talk) => (
+              <li key={`talked-${talk.person_id}`}>
+                <TalkedCard talk={talk} />
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* One button, by voice or by hand. */}
+        <Foot aboveTabs>
+          <details data-tour="add" className="group">
+            <summary
+              className={`${primary} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+            >
+              {words.declutter.add}
+            </summary>
+            <div className="flex flex-col gap-3 pt-3">
+              <Record
+                atOnce
+                calm
+                seconds={28}
+                start={t.say}
+                save={words.save}
+                saving={t.writing}
+                onSave={async (clip) => {
+                  const path = `/api/reminders/hear?timezone=${zone}`;
+                  setDraft(await api<Heard>(path, { method: "POST", body: clip }));
+                }}
+              />
+              <p className={hint}>
+                {t.example} {t.notKept}
+              </p>
+              <button
+                type="button"
+                onClick={() => setDraft({ ...EMPTY, date: day < today ? null : day })}
+                className={secondary}
+              >
+                {t.type}
+              </button>
+            </div>
+          </details>
+        </Foot>
+
+        <div className={folds}>
+          {later.length > 0 && (
+            <Fold title={t.suggestions}>
+              <Suggested entries={later.slice(0, SUGGESTED)} people={people} onChange={setDraft} />
+            </Fold>
+          )}
+          <Link
+            href="/calendar/week"
+            className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
+          >
+            <span className="min-w-0 flex-1 font-display text-xl font-semibold">
+              {words.family.weekTitle}
+            </span>
+            <span className="text-muted">
+              <Chevron />
+            </span>
+          </Link>
+          <Fold title={words.letter.title}>
+            <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
+          </Fold>
+          <Fold title={words.month.title}>
+            <ThisMonth key={letters} />
+          </Fold>
+        </div>
+      </Column>
+    </Columns>
   );
 }

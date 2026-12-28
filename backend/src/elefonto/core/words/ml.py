@@ -84,6 +84,7 @@ WORDS = CallWords(
         lines={
             Answer.SAVED: "കുറിച്ചു. {day} {time}, {person:-നെ|-യെ} വിളിക്കണം.",
             Answer.PUT_ASIDE: "കുറിച്ചു. ഇന്ന് {person:-നെ|-യെ} വിളിക്കേണ്ട.",
+            Answer.TAKEN_BACK: "തിരിച്ചെടുത്തു.",
             Answer.DIDNT_SAVE: "ഇത് സേവ് ആയില്ല. വീണ്ടും ശ്രമിക്കൂ.",
             Answer.CALL: "ഇപ്പോൾ {person:-നെ|-യെ} വിളിക്കണോ?",
             Answer.TALKED: "ഇന്ന് {person:-നോട്|-യോട്} സംസാരിച്ചോ?",

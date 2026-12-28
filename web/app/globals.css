@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* A computer's window, and only on the app's own pages with tabs. Never on a phone, on the tour, in
+   a call or in the setup: they have no `data-wide`. */
+@custom-variant wide {
+  @media (width >= 64rem) {
+    &:is([data-wide], [data-wide] *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   /* For the scripts that the first font in a list lacks. */
   --font-scripts:
@@ -35,6 +45,11 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-mukta), var(--font-scripts), sans-serif;
+}
+
+/* How wide two columns are together: beside the menu, with some room around them. */
+[data-wide] {
+  --wide: min(72rem, 100vw - 20.5rem);
 }
 
 /* A field that is reached by keyboard stops above the button that stays in view (`Foot`). */
@@ -97,6 +112,39 @@ main:has([data-urgent]) :is(.hello, .tour-offer),
 body:has(> [data-urgent]) :is(.hello, .tour-offer),
 [data-screens]:has(> [role="alertdialog"]) .tour-offer {
   display: none;
+}
+
+/* He is not beside anything that says someone may need help. */
+.elephant-panel:has([data-urgent], [href="tel:112"]) > header > svg {
+  visibility: hidden;
+}
+.listens::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .elephant-panel {
+    animation: elephant-comes 0.25s ease-out;
+  }
+  .listens::before {
+    animation: listens 1.4s ease-in-out 21; /* he never listens for longer than this */
+  }
+}
+@keyframes elephant-comes {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+@keyframes listens {
+  50% {
+    opacity: 0.35;
+  }
 }
 
 /* The tour goes from thing to thing. The elephant walks, and his bubble comes once he is there. */

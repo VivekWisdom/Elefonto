@@ -8,7 +8,7 @@ export function Foot({ aboveTabs, children }: { aboveTabs?: boolean; children: R
   return (
     <div
       data-foot={aboveTabs ? "tabs" : ""}
-      className={`sticky z-10 -my-3 flex flex-col gap-3 bg-background py-3 ${aboveTabs ? "bottom-16" : "bottom-0"}`}
+      className={`sticky z-10 -my-3 flex flex-col gap-3 bg-background py-3 ${aboveTabs ? "bottom-16 wide:bottom-0" : "bottom-0"}`}
     >
       {children}
     </div>

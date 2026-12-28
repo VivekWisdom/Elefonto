@@ -10,7 +10,7 @@ to the page that sent them, with a ticket in case the user wants the maker to re
 
 import asyncio
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -18,9 +18,10 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask, BackgroundTasks
 
 from .. import store, usage
-from ..core import elephant, limits, reminders, tell
+from ..core import elephant, limits, reminders, talk, tell
 from ..core.language import Language
 from ..core.prices import Feature as For
+from ..core.reminders import Reminder
 from ..core.rules import Person, Refusal, why_not_call
 from ..core.tell import Outcome, Page, Task
 from ..sarvam import tell as listener
@@ -44,6 +45,17 @@ def speaks() -> bool:
     return is_on() and os.environ.get("TELL_SPEAKS") == "1"
 
 
+def stays() -> bool:
+    """He can also stay open over every page and listen for the next thing. Each sentence is still a
+    request of its own, with its own check for danger and its own place in the daily limit."""
+    return speaks() and os.environ.get("TELL_STAYS") == "1"
+
+
+def talks() -> bool:
+    """And a sentence may be about the one before (`core/talk.py`), or ask for two things."""
+    return stays() and os.environ.get("TELL_TALKS") == "1"
+
+
 class Someone(BaseModel):
     id: int
     name: str
@@ -57,6 +69,7 @@ class Someone(BaseModel):
 class ToRemind(BaseModel):
     """For the calendar's own form. Nothing is saved until the user sends it."""
 
+    id: int | None = None  # of one that is there already
     person_id: int | None
     date: date | None
     time: str | None
@@ -86,6 +99,8 @@ class Card(BaseModel):
     said: str | None = None  # only where the user has to see what was heard
     at_once: bool | None = None  # the screen may do it without a press. Only while he speaks
     told: Told | None = None  # never where someone may be in danger
+    # Only in a conversation.
+    was: ToRemind | None = None  # the reminder as it is now, for Undo
 
 
 def someone(person: Person, task: Task | None, *, to_choose: bool = False) -> Someone:
@@ -99,6 +114,10 @@ def someone(person: Person, task: Task | None, *, to_choose: bool = False) -> So
         shown.connected = connected(person)
         shown.cannot_ring = None if hides_hours(person, reason) else reason
     return shown
+
+
+class Cards(Card):
+    then: Card | None = None  # the second thing they asked for
 
 
 def card_for(found: tell.Understood, said: str, *, checked: bool, at_once: bool = False) -> Card:
@@ -126,6 +145,67 @@ def card_for(found: tell.Understood, said: str, *, checked: bool, at_once: bool 
     )
 
 
+def _to_remind(one: Reminder, on_date: date, at_time: time | None) -> ToRemind:
+    return ToRemind(
+        id=one.id,
+        person_id=one.person_id,
+        date=on_date,
+        time=at_time and f"{at_time:%H:%M}",
+        note=one.note,
+        repeat=one.repeat,
+    )
+
+
+async def about_a_reminder(
+    answer: listener.Answer,
+    everyone: list[Person],
+    user: store.User,
+    now: datetime,
+    follows: talk.Follows | None,
+    last_id: int | None,
+) -> Card:
+    """Another day or time, or away with it. Which one it is has to be clear, or they see them all."""
+    found, may = answer.found, answer.checked and speaks()
+    if found.task is Task.DROP and follows and talk.takes_back(answer.texts):
+        # The page knows what he did last. Beside a form that isn't saved, it only closes that.
+        if not may:  # without the check for danger he does nothing by himself
+            return Card(outcome=Outcome.MISSED, checked=answer.checked)
+        return Card(outcome=Outcome.CARD, checked=True, task=Task.DROP, at_once=True)
+    if found.task is Task.MOVE and follows is talk.Follows.FORM:
+        card = card_for(found, answer.said, checked=answer.checked)
+        card.draft.person_id = found.person and found.person.id
+        card.draft.date = talk.said_day(found, answer.form, answer.texts)
+        return card
+    people = {person.id: person for person in everyone if not person.stopped_at}
+    coming = [
+        (one, day)
+        for one in await store.reminders_of(user.id)
+        if one.person_id in people
+        and (day := reminders.next_day(one, people[one.person_id], now.astimezone(UTC)))
+    ]
+    meant = talk.which(found, coming, last_id)
+    if not meant:
+        page = Card(outcome=Outcome.BY_HAND, checked=answer.checked, page=Page.CALENDAR)
+        return page
+    old, day = meant
+    shown_on = old.on_date if old.repeat else day
+    card = Card(
+        outcome=Outcome.CARD,
+        checked=answer.checked,
+        task=found.task,
+        person=someone(people[old.person_id], found.task),
+        was=_to_remind(old, shown_on, old.at_time),
+        said=answer.said,
+    )
+    if found.task is Task.MOVE:
+        on_date = talk.said_day(found, answer.form, answer.texts) or shown_on
+        at_time = talk.new_time(found, answer.form, answer.texts, old.at_time)
+        card.draft = _to_remind(old, on_date, at_time)
+        if may and old.id == last_id and talk.may_move(answer.texts, old, on_date, at_time, now):
+            card.at_once = True
+    return card
+
+
 async def told(answer: listener.Answer, everyone: list[Person], user: store.User) -> Told | None:
     """Without a ticket the page doesn't ask whether the sentence may be sent. The card matters more, so
     it never waits long for one, and never fails with it."""
@@ -145,10 +225,16 @@ async def told(answer: listener.Answer, everyone: list[Person], user: store.User
     return shown.model_copy(update={"to_send": ticket and said, "ticket": ticket})
 
 
-@router.post("/tell", response_model=Card, response_model_exclude_none=True)
+@router.post("/tell", response_model=Cards, response_model_exclude_none=True)
 async def tell_the_elephant(
-    request: Request, user: MyUser, timezone: TimeZone, after: BackgroundTasks
+    request: Request,
+    user: MyUser,
+    timezone: TimeZone,
+    after: BackgroundTasks,
+    follows: talk.Follows | None = None,
+    reminder_id: int | None = None,
 ) -> Card | Response:
+    """In a conversation, `follows` is what was on the screen, and `reminder_id` what he saved last."""
     from .app import allow, bad_recording, spoken
 
     if not is_on():
@@ -159,7 +245,9 @@ async def tell_the_elephant(
     await allow(limits.Kind.TELL, user)
     now, usual = datetime.now(ZoneInfo(timezone)), Language(user.language)
     usage.doing(For.ELEPHANT)
-    answer = await listener.listen(voice.client(), clip, people, now, usual, alone=speaks())
+    talking = talks()
+    more = {"talks": True, "follows": follows} if talking else {}
+    answer = await listener.listen(voice.client(), clip, people, now, usual, alone=speaks(), **more)
     if not answer.said:
         silent = voice.BadRecording(voice.Problem.SILENT, "We couldn't hear anything. Try again.")
         refused = await bad_recording(request, silent)  # raised, nothing could run after it
@@ -167,6 +255,14 @@ async def tell_the_elephant(
         return refused
     if what := elephant.what_came(answer.found, checked=answer.checked):
         after.add_task(count, what, answer.language, answer.found.task)
-    card = card_for(answer.found, answer.said, checked=answer.checked, at_once=answer.at_once)
+
+    async def shown(one: listener.Answer) -> Card:
+        if one.found.outcome is Outcome.CARD and one.found.task in (Task.MOVE, Task.DROP):
+            return await about_a_reminder(one, everyone, user, now, follows, reminder_id)
+        return card_for(one.found, one.said, checked=one.checked, at_once=one.at_once)
+
+    card = Cards(**dict(await shown(answer)))
+    if answer.then:
+        card.then = await shown(answer.then)
     card.told = await told(answer, everyone, user)
     return card

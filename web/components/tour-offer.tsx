@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { TOUR } from "@/lib/made-up";
 import { answered, cameBackTo, offered, offersTour, startedFrom } from "@/lib/tour";
 import { secondary } from "@/lib/ui";
+import { boxed } from "./columns";
 import { useWords } from "./screens";
 
 /** Starts the tour. Whoever comes back from it goes on here, also with a keyboard. */
@@ -66,7 +67,7 @@ export function TourOffer() {
     <section
       ref={box}
       aria-labelledby="tour-offer"
-      className="tour-offer flex flex-col gap-3 rounded-2xl border-2 border-foreground/20 px-5 py-4"
+      className={`tour-offer flex flex-col gap-3 rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed}`}
     >
       <h2 id="tour-offer" className="text-xl font-semibold">
         {t.ask}

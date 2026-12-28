@@ -707,7 +707,7 @@ The AI opening the call in the user's cloned voice stays, for relatives who have
 
 ## M32: a phone number for everyone (built, in part online)
 
-**Built on 26 December, on our server and the screens.** All of it is off without its own settings. **On 28 December** "Only my people" went online for the owner's number, and a second agent for the shared number was made at Sarvam. The user tried the first with a real call that day. The second has had none. **Added on 27 December, switched off:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
+**Built on 26 December, on our server and the screens.** All of it is off without its own settings. **On 28 December** "Only my people" went online for the owner's number, and a second agent for the shared number was made at Sarvam. The user tried the first with a real call that day. The second answers its own number since that afternoon, and the user tried that with real calls too. **Added on 27 December, switched off:** an alert and Join while someone on the list is on the phone, and access only for accounts the owner names. Join was never tried at Sarvam. Setup: [join.md](../voice-agents/join.md), [shared-line.md](../voice-agents/shared-line.md) and [ring-out.md](../voice-agents/ring-out.md).
 
 - One shared number, "Only my people" (M28, step 2) and the AI ringing an ordinary phone on a press (M14, route B).
 - Not built: a number for each user, M28's steps 3 and 4, and forwarding a call to the user.
@@ -1007,7 +1007,7 @@ Asked for on 27 December. The plan, and what is there, is in [admin-app.md](admi
 
 **The daily limit is online** since 28 December: two amounts in rupees on `/admin`, for everyone together and for each account. Once one is reached, what costs money and is new stops until midnight in India. Calls that go on, 112, alerts, direct calls and texts don't. It was tested only with made-up people and a made-up database. Until an amount is set nothing changes.
 
-## M39: the elephant answers aloud, and we see how he understands (online except step 4)
+## M39: the elephant answers aloud, and we see how he understands (online except steps 4 to 6)
 
 **State on 28 December:** he speaks, does plain reminders and "not today" by himself with Undo, and hears a yes. Reviewed twice by someone who didn't write it, tested only with made-up answers. A reminder with a note is always asked. Before `TELL_SPEAKS=1`: run `eval_tell.py` for real (it costs credits), listen to him, and try it on real phones. Safari probably won't let him listen without a press, so only the button would be left there.
 
@@ -1032,13 +1032,22 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **3. "That's wrong" on a card. Built.** One press counts it. A second, separate question asks whether this one sentence may be sent to the maker, shows it first, and is no by default. The names we know are taken out before it is shown. It isn't saved who sent it, though with few users the owner may be able to guess, and it goes after 30 days.
 
-**4. Then better, by what the counts show. Not yet: it waits for them.** The likely first ones, from the "Later" table of M36: move or delete a reminder, and two tasks in one sentence. Each change has to pass `eval_tell.py` again: no wrong person offered as certain, no danger missed.
+**4. Moving or deleting a reminder, and two tasks in one sentence. Built on 28 December with step 6, switched off.** The user asked for it before there were counts.
+
+**5. One elephant everywhere, who listens again. Built, switched off (`TELL_STAYS=1`).** A button in the menu opens him over the page. After each answer he listens again by himself, until he is closed or nobody has spoken for 8 seconds.
+
+**6. A conversation. Built, switched off (`TELL_TALKS=1`).**
+- They may speak up while he does, and he stops. Only where the browser takes his own voice out of the microphone.
+- "No, make it seven" and "Undo that" are about the reminder he has just saved, and are done at once. "At seven" fills in a reminder that is still open.
+- "Move my reminder for Nani to seven" and "Delete my reminder for Nani" show a card and wait for a press.
+- "Open the calendar and call Mammi" does one after the other, a call last. If the second half isn't something he can do, he takes the sentence as one and asks.
+- **Not a live room.** The first idea was the live talk of the calls (LiveKit). One sentence at a time keeps his fixed lines, the check for danger before anything is done, and the rules that are tested already.
 
 **Changes a rule:** "never keep or log the recording or the words" stays for steps 1 and 2. Step 3 has an exception for a sentence that the user chose to send, and `/privacy` says so.
 
 **Order:** the spoken answer, then step 1, because it is useful alone and touches no one's data.
 
-**To decide:** which of the "Later" tasks matters most, once there are counts.
+**To decide:** when to switch steps 5 and 6 on. First the owner tries them on a real phone. Then say in the guide (`remindSpoken`, 11 languages) that he can be told things on every page.
 
 ## M40: one chat for each person (steps 1 to 3 online)
 
