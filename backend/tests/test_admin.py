@@ -14,7 +14,7 @@ import pytest
 from fastapi.routing import APIRoute
 
 from elefonto import phone_line, sign_in, store, switches
-from elefonto.api import access, admin, costs, health, trust
+from elefonto.api import access, admin, budget, costs, health, trust
 from elefonto.api import app as module
 from elefonto.api import overview as first_numbers
 from elefonto.config import ROOT
@@ -36,6 +36,7 @@ LATER = {
     *("rpc/read_feedback", "rpc/write_feedback", "rpc/answer_feedback"),
     *("rpc/my_replies", "rpc/read_replies"),
     "last_runs",
+    *("daily_limits", "rpc/read_daily_limits", "rpc/news_of_daily_limit"),
 }
 MIGRATION = (ROOT / "supabase/migrations/20261228130000_admin.sql").read_text(encoding="utf-8")
 CODE = "c" * 32
@@ -49,12 +50,14 @@ LOOKS = [
     ("GET", "/costs", None),
     ("GET", "/overview", None),
     ("GET", "/health", None),
+    ("GET", "/budget", None),
     ("POST", "/accounts", {"email": TARA}),
     ("POST", "/line/look", {"email": TARA}),
 ]
 CHANGES = [
     ("PUT", "/line", {"email": TARA, "id": 2}),
     ("PUT", "/feature", {"feature": "chat", "on": False}),
+    ("PUT", "/budget", {"everyone": 500, "each": 20}),
     ("PUT", "/feedback/1", {"done": True, "reply": "Thank you"}),
 ]
 NOTHING = [
@@ -63,6 +66,7 @@ NOTHING = [
     ("PUT", "/feature", {}),
     ("GET", "/feedback/1", None),
     ("GET", "/line", None),
+    ("DELETE", "/budget", None),
     ("DELETE", "/log", None),
     ("PATCH", "/accounts", {"is_owner": True}),
     ("OPTIONS", "", None),
@@ -170,7 +174,7 @@ def test_nobody_can_make_anyone_an_admin_here(home):
 
 ACCOUNT = {
     *("id", "name", "email", "since", "phone_access", "is_admin", "has_line"),
-    *("last_used_on", "rupees"),
+    *("last_used_on", "rupees", "spent_today"),
 }
 ACCOUNTS = {"total", *(f"accounts.{name}" for name in ACCOUNT)}
 COSTS = {
@@ -209,9 +213,11 @@ FIELDS = {
     ("GET", "/api/admin/overview"): {
         *("numbers.accounts", "numbers.new_week", "numbers.calls_today"),
         *("numbers.active_today", "numbers.active_7", "numbers.active_28"),
-        *("numbers.rupees_today", "numbers.rupees_month"),
+        *("numbers.rupees_today", "numbers.rupees_month", "numbers.rupees_a_day"),
         *("numbers.open_feedback", "numbers.faults_today"),
     },
+    ("GET", "/api/admin/budget"): {"ready", "everyone", "each", "used", "not_counted"},
+    ("PUT", "/api/admin/budget"): set(),
     ("GET", "/api/admin/health"): {
         *("database_ms", "faults", "cleaned_at", "clean_up_late"),
         *("settings.group", "settings.settings.name", "settings.settings.there"),
@@ -268,6 +274,7 @@ def test_every_answer_has_only_the_fields_on_this_list():
         for router in (
             admin.router,
             costs.router,
+            budget.router,
             first_numbers.router,
             health.router,
             access.router,
@@ -407,7 +414,7 @@ def test_a_server_that_just_woke_up_asks_everything_at_once(
 
 
 def test_no_slow_package_comes_along():
-    for path in ("switches.py", "stores/admin.py", "api/admin.py"):
+    for path in ("switches.py", "budget.py", "stores/admin.py", "api/admin.py"):
         text = (ROOT / "backend/src/elefonto" / path).read_text(encoding="utf-8")
         assert not re.search(
             r"^(import|from) (livekit|sarvam_managed|cryptography)", text, re.MULTILINE

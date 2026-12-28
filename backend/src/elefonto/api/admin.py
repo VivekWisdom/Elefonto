@@ -18,7 +18,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
-from .. import notify, phone_line, store, switches
+from .. import budget, notify, phone_line, store, switches
 from ..core import kept_words, limits
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
@@ -78,6 +78,7 @@ class AccountView(Who):
     # None before the migration for costs, and for a day also while they haven't been here since.
     last_used_on: date | None = None  # a day, and never a time
     rupees: float | None = None  # what they cost in the last 28 days
+    spent_today: bool = False  # they have reached the amount that each account may cost in a day
 
 
 class AccountsPage(BaseModel):
@@ -338,6 +339,7 @@ def _shown(one: admin.Account) -> dict:
         "has_line": own is not None and own.user_id == one.id,
         "last_used_on": getattr(one, "last_used_on", None),
         "rupees": getattr(one, "rupees", None),
+        "spent_today": budget.is_over(one.id),
     }
 
 
@@ -346,7 +348,9 @@ async def _page(
 ) -> AccountsPage:
     """`before` finds them as long as the migration for costs isn't there."""
     try:
-        found = await admin.page_of_accounts(sorted_by, page, wanted)
+        found, _ = await asyncio.gather(
+            admin.page_of_accounts(sorted_by, page, wanted), budget.fresh()
+        )
         total, accounts = found.total, found.accounts
     except store.Missing:
         total, accounts = None, await before()
@@ -376,8 +380,11 @@ async def read_account(
 ) -> OneAccount:
     """How much one account uses, and nothing of what is in its space."""
     try:
-        found, spent, reached = await asyncio.gather(
-            admin.one(user_id), costs.read(user_id), store.limits_reached(user_id)
+        found, spent, reached, _ = await asyncio.gather(
+            admin.one(user_id),
+            costs.read(user_id),
+            store.limits_reached(user_id),
+            budget.fresh(),
         )
     except store.Missing:
         raise NOT_READY from None

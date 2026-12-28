@@ -214,7 +214,7 @@ async def leave_a_message(mine: MyCall) -> Access:
     if not may_leave_message(person, now):
         raise HTTPException(409, Refusal.NO_CONSENT)
     await _room_for_one_more()
-    await allow(limits.Kind.CALL, call.caller.user)
+    await allow(limits.Kind.CALL, call.caller.user, goes_on=call.rung.answers > 0)
     message = store.Call(
         call.rung.call_id, call.created_at, person, call.rung.user, call.rung.answers, "direct"
     )

@@ -1,5 +1,6 @@
 """The database, through Supabase's Data API. Server-side only: it uses the secret key."""
 
+import asyncio
 import hmac
 import os
 from collections import Counter
@@ -317,18 +318,29 @@ async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
 
 
 async def use(
-    kind: limits.Kind, user: User | None, network: str | None = None
+    kind: limits.Kind,
+    user: User | None,
+    network: str | None = None,
+    *,
+    beside: Callable[[], Awaitable[limits.TooMany | None]] | None = None,
 ) -> limits.TooMany | None:
     """Count one use by a visitor, or say why not. Counting first means a burst can't slip by.
 
     `network` is for someone without a space yet. Otherwise the one that opened the space counts,
-    because it is the called person who answers, on a connection of their own.
+    because it is the called person who answers, on a connection of their own. `beside` is asked while
+    we count, and can refuse too.
     """
     network = user.network if user else network
     row = {"kind": kind, "user_id": user and user.id, "network": network}
-    mine = (await _send("POST", "usage", json=row))[0]["id"]
-    before = await _used_today(kind, id=f"lt.{mine}")
-    if refused := _refused(kind, before, user and user.id, network):
+    if beside:
+        added, refused = await asyncio.gather(_send("POST", "usage", json=row), beside())
+    else:
+        added, refused = await _send("POST", "usage", json=row), None
+    mine = added[0]["id"]
+    if not refused:
+        before = await _used_today(kind, id=f"lt.{mine}")
+        refused = _refused(kind, before, user and user.id, network)
+    if refused:
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
 

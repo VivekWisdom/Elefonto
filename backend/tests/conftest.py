@@ -1,7 +1,8 @@
 import pytest
 
-from elefonto import switches, usage
+from elefonto import budget, switches, usage
 from elefonto.stores.admin import Kept
+from elefonto.stores.budget import Kept as NoLimit
 
 from .world import two, world  # noqa: F401  accounts on a made-up database
 
@@ -24,6 +25,8 @@ def nothing_real(monkeypatch):
     # As if the database had just said that nothing is switched off. Not what an earlier test did.
     switches.forget_everything()
     switches._heard(Kept())
+    budget.forget_everything()
+    budget._heard(NoLimit())
     usage._Seen.day = None  # nobody was here yet
     for key in ("LINE_ALERTS", "LINE_JOINS"):
         monkeypatch.delenv(key, raising=False)

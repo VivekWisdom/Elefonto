@@ -281,7 +281,7 @@ def watched(meter: Meter, seconds: float, **more) -> httpx.AsyncClient:
 
 async def save(meter: Meter) -> None:
     """Once, at the end, and never a second try: added twice would be wrong too."""
-    from . import faults
+    from . import budget, faults
     from .store import Missing
     from .stores import costs
 
@@ -290,6 +290,7 @@ async def save(meter: Meter) -> None:
     try:
         if rows:
             await costs.add(rows)
+            await budget.after_use()
     except Missing:
         return  # its migration isn't there yet
     except Exception as error:  # noqa: BLE001

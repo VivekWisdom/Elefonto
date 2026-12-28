@@ -14,7 +14,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import notify, phone_line, store, switches, usage
+from .. import budget, notify, phone_line, store, switches, usage
 from ..core import availability, incoming, limits
 from ..core.language import Language, in_language
 from ..core.prices import Feature as For
@@ -141,7 +141,7 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
     if ring_id is None:
         raise HTTPException(409, "rang_today")
     # `allow` lets the owner through. These calls have a limit for everyone.
-    if reason := await store.use(limits.Kind.RING_OUT, user):
+    if reason := await budget.use(limits.Kind.RING_OUT, user):
         await rings.give_back(ring_id)
         raise HTTPException(429, reason)
     language = Language(person.language)
