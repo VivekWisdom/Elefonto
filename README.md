@@ -131,6 +131,7 @@ All with made-up conversations and synthetic voices:
 | Numbers and times read aloud | 55 of 55, in 11 languages. The AI spoke, and Sarvam wrote it down | 27 December |
 | Questions made from recaps | 29 shown, none about an illness, money, a death or a secret | 27 December |
 | "I will come" as a man or a woman says it, in 4 languages | 79 of 80 right and 1 refused, once the user has chosen | 27 December |
+| Clock times in live translation, in 11 languages | right ones refused: 1 in 500 of 80,000. Wrong ones let through: well under 1 in 1,000 | 28 December |
 | Delay before a reply | about 1.5 s | 27 December |
 
 The wording and thresholds were tuned on most of these same sets, so expect lower numbers with real speech.
@@ -141,6 +142,7 @@ The wording and thresholds were tuned on most of these same sets, so expect lowe
 - Their phone rings by itself only with our app (`mobile/`). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.
 - The AI can also answer a real phone number when you can't pick up ([how](docs/phone-line.md)). So far only the maker of this app has one, and can give single accounts access. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.
 - It hasn't been tested with many real people, real noisy rooms or strong accents.
+- A family call for up to 12 people, each in their own language, is built but switched off. It has never been tried with real people. A translation is heard about five seconds after someone has finished.
 - We can't prove that a voice is yours. You read a new text aloud each time and the copy is made only from that, but nothing checks who is speaking.
 - Someone who is deleted and added again keeps their "stop calling me" only if their phone number was saved both times. Without a number, nothing is left to know them by.
 - An emergency reaches you while the app is open, or as a notification where you switched those on. If neither works, nobody is told. It is not a safety service.
