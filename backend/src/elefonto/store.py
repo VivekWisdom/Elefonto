@@ -142,6 +142,7 @@ GIVE_NOTHING = {
     "rpc/used_today",
     "rpc/write_feedback",
     "rpc/read_replies",
+    "rpc/count_elephant",
 }
 
 
