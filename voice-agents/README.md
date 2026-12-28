@@ -58,7 +58,7 @@ If Sarvam's assistant writes the tool instead, check the body afterwards: an ext
 
 ## Not on the live agent yet, and switched off
 
-- [shared-line.md](shared-line.md): "Only my people", and one number for everyone, also as a second number beside the owner's.
+- [shared-line.md](shared-line.md): one number for everyone, also as a second number beside the owner's. "Only my people" in it is on the live agent since 28 December.
 - [ring-out.md](ring-out.md): Elefonto rings an ordinary phone when the user presses for it.
 - [join.md](join.md): the user presses a button during the call, and the agent puts the caller through.
 

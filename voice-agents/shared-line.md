@@ -1,6 +1,6 @@
 # The newer agent: turning callers away, and one number for everyone
 
-**Built on our server and at Sarvam, not connected to a number yet, and not tried on a real call.** Since 28 December version 7 of the owner's agent knows `closed`, and a second agent, "Elefonto shared number", knows `choose`, `closed` and `full`. The owner's number still uses version 6. Until the steps here are done, leave `LINE_CLOSES` and `LINE_SHARED` out of `.env` and Vercel. The owner's line then works exactly as before.
+**Built on our server and at Sarvam, not connected to a number yet, and not tried on a real call.** Since 28 December version 7 of the owner's agent knows `closed`, and a second agent, "Elefonto shared number", knows `choose`, `closed` and `full`. The owner's number uses version 7 since that afternoon. Until the steps here are done, leave `LINE_CLOSES` and `LINE_SHARED` out of `.env` and Vercel. The owner's line then works exactly as before.
 
 | Setting | What it allows |
 |---|---|
@@ -49,7 +49,7 @@ The sentences are in `SAYS` in `core/incoming.py`.
 
 ## 3. Instructions
 
-Use [instructions.md](instructions.md), and add this before "Steps in mode message". The owner's own number never has several names, so its agent has only the second part, with the heading "Steps in mode closed":
+Use [instructions.md](instructions.md), and put this in place of its "Steps in mode closed". The owner's own number never has several names, so its agent has only that part:
 
 > ### Steps in mode choose
 > The greeting asked who this call is for. The names are: {{choices}}. In this mode "{{user_name}}" is empty: wherever these instructions name that person, use the name the user chose.
