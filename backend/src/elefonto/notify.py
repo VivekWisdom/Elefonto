@@ -59,6 +59,10 @@ class Kind(StrEnum):
     ASKED = "asked"  # they were busy and named a better time
     ANSWERED = "answered"  # they answered a message in the user's voice
     WROTE = "wrote"  # another account wrote a text, which nobody but the two reads
+    # Their own phone noticed it (core/long_call.py): how long, never with whom.
+    LONG_CALL = "long_call"
+    LONG_CALL_FINE = "long_call_fine"  # and they said that they are fine
+    LONG_CALL_OVER = "long_call_over"
     READY = "ready"  # they accepted an invitation, so the two can call each other
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
@@ -68,6 +72,8 @@ class Kind(StrEnum):
 
 
 ABOUT_US = {Kind.BROKEN: "/numbers", Kind.NEARLY_SPENT: "/admin", Kind.SPENT: "/admin"}
+
+LONG_CALLS = (Kind.LONG_CALL, Kind.LONG_CALL_FINE, Kind.LONG_CALL_OVER)
 
 
 @dataclass(frozen=True)
@@ -103,6 +109,8 @@ class Note:
             return f"/talk#{self.call_id}"
         if self.kind is Kind.ON_LINE:
             return f"/live#{self.call_id}"
+        if self.kind in LONG_CALLS:
+            return f"/long-call#{self.call_id}"
         if self.kind is Kind.EMERGENCY and self.call_id and self.joinable:
             return f"/help#{self.call_id}"
         if self.kind in ABOUT_US:
@@ -113,6 +121,7 @@ class Note:
     def waits(self) -> int:
         """Seconds. Being rung is no news once it is over, and neither is a call that goes on."""
         short = {Kind.DIRECT: RINGS_SECONDS, Kind.ON_LINE: CALL_SECONDS}
+        short |= dict.fromkeys(LONG_CALLS, rings.LONG_CALL_WAITS)
         return short.get(self.kind, WAITS_SECONDS)
 
 
