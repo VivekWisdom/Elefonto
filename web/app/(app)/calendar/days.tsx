@@ -33,15 +33,13 @@ type Props = {
   /** All of the month, or only a week. */
   whole: boolean;
   onWhole: (whole: boolean) => void;
-  /** A day was pressed, not only passed by while swiping. */
-  onPress?: (cell: HTMLElement, day: string) => void;
 };
 
 const ROW = 3.25; // the height of a week in the month, in rem
 const WIDE_ROW = 5.25; // with names in the days
 
 /** A week from today on, to swipe through. The name of the month opens all of it. */
-export function Days({ day, today, marks, onDay, whole, onWhole, onPress }: Props) {
+export function Days({ day, today, marks, onDay, whole, onWhole }: Props) {
   const words = useWords();
   const wide = useWide();
   const row = wide ? WIDE_ROW : ROW;
@@ -63,10 +61,7 @@ export function Days({ day, today, marks, onDay, whole, onWhole, onPress }: Prop
     marks: marks(date),
     chosen: date === day,
     isToday: date === today,
-    onChoose: (cell: HTMLElement) => {
-      onDay(date);
-      onPress?.(cell, date);
-    },
+    onChoose: () => onDay(date),
     named: wide && whole, // a week has them right below it
   });
 
@@ -150,7 +145,7 @@ type DayProps = {
   marks: Marks;
   chosen: boolean;
   isToday: boolean;
-  onChoose: (cell: HTMLElement) => void;
+  onChoose: () => void;
   /** With room for the names. */
   named?: boolean;
   children?: React.ReactNode;
@@ -164,7 +159,7 @@ function Day({ date, column, marks, chosen, isToday, onChoose, named, children }
   return (
     <button
       type="button"
-      onClick={(event) => onChoose(event.currentTarget)}
+      onClick={onChoose}
       aria-pressed={chosen}
       aria-current={isToday ? "date" : undefined}
       aria-label={[dateText(date, words), ...marks.names].join(", ")}

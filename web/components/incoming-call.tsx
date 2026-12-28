@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { whileRinging } from "@/lib/elephant-voice";
 import { ASK_MS, leave, type Rings, whoRings } from "@/lib/direct";
-import { closeOver, ON_TOP } from "@/lib/over-page";
 import type { Me } from "@/lib/people";
 import { primary, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
@@ -56,7 +55,6 @@ export function IncomingCall() {
   const rings = call !== null && call.id !== gone;
   useEffect(() => {
     whileRinging(rings);
-    if (rings) closeOver();
     return () => whileRinging(false);
   }, [rings]);
 
@@ -65,7 +63,6 @@ export function IncomingCall() {
     <div
       role="alertdialog"
       aria-label={t.rings(call.name)}
-      {...ON_TOP}
       className="fixed inset-x-0 top-0 z-50 border-b-4 border-accent bg-white shadow-lg"
     >
       <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-6 py-5">

@@ -44,17 +44,6 @@ test("each of these pages uses the width: none stands there as narrow as on a ph
 
 test("in the calendar the days stand first, then their people and the suggestions", () => {
   const code = readFileSync(path.join(web, "app/(app)/calendar/calendar-screen.tsx"), "utf8");
-  const [month, over, people, suggested] = ["<Days", "<OverMonth", "{onDay(shown)}", "<Suggested"].map((part) => code.indexOf(part));
-  assert.ok(month > 0 && month < over && over < people && people < suggested);
-  // A pressed day lies over the month only where there is room for it.
-  assert.match(code, /if \(!month\) return;\n\s+if \(canLieOver\(\)\) setOver/);
-  assert.match(code, /month = wide && whole;\n  const shown = month \? today : day;/);
-});
-
-test("nothing may lie above an incoming call or 112", () => {
-  for (const file of ["incoming-call", "late-help"]) {
-    const code = readFileSync(path.join(web, `components/${file}.tsx`), "utf8");
-    assert.match(code, /ON_TOP\}|ON_TOP\)\}/, file);
-    assert.match(code, /closeOver\(\)/, file);
-  }
+  const [days, people, suggested] = ["<Days", "{dayHeading(day", "<Suggested"].map((part) => code.indexOf(part));
+  assert.ok(days > 0 && days < people && people < suggested);
 });

@@ -11,17 +11,14 @@ import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
-import { useWide } from "@/components/wide";
 import { api, useLoad } from "@/lib/api";
 import { DID } from "@/lib/at-once";
 import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
-import { canLieOver } from "@/lib/over-page";
 import type { Person } from "@/lib/people";
 import { dateIn, ownZone } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PlannedCard, Suggested, TalkedCard, TheirCard } from "./cards";
 import { Days } from "./days";
-import { beside, Close, OverMonth, type Place } from "./over-month";
 import { ReminderForm } from "./reminder-form";
 import { ThisMonth } from "./this-month";
 
@@ -38,28 +35,18 @@ type Props = {
 export function CalendarScreen({ openOn, added }: Props) {
   const words = useWords();
   const t = words.calendar;
-  const wide = useWide();
   const zone = encodeURIComponent(ownZone());
   const { data, failed, reload } = useLoad<Calendar>(`/api/calendar?timezone=${zone}`);
   const { data: people, failed: noPeople, reload: again } = useLoad<Person[]>("/api/people");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [chosen, setDay] = useState(openOn);
-  /** A day to show below the month: an address or a saved reminder opened it. */
-  const [asked, setAsked] = useState(openOn);
   const [whole, setWhole] = useState(false);
-  /** Where the pressed day lies over the month, on a wide screen. */
-  const [over, setOver] = useState<Place | null>(null);
   const [letters, setLetters] = useState(0);
 
   useEffect(() => {
     window.addEventListener(DID, reload);
     return () => window.removeEventListener(DID, reload);
   }, [reload]);
-  useEffect(() => {
-    const close = () => setOver(null); // its day has moved
-    window.addEventListener("resize", close);
-    return () => window.removeEventListener("resize", close);
-  }, []);
 
   if (!data || !people) {
     const error = failed ?? noPeople;
@@ -81,10 +68,7 @@ export function CalendarScreen({ openOn, added }: Props) {
   }
 
   function close(savedOn?: string) {
-    if (savedOn) {
-      setDay(savedOn);
-      setAsked(savedOn);
-    }
+    if (savedOn) setDay(savedOn);
     setDraft(null);
     refresh();
   }
@@ -126,63 +110,9 @@ export function CalendarScreen({ openOn, added }: Props) {
     };
   }
 
-  const month = wide && whole;
-  const shown = month ? today : day;
-  const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, shown));
+  const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, day));
 
-  /** Everything on one day, under its name. `lies` over the month, or stands below it. */
-  function onDay(date: string, lies = false) {
-    const [entries, before, calls] = [planned(date), talks(date), theirs(date)];
-    return (
-      <section className="flex flex-col gap-3">
-        <header className="flex items-center justify-between gap-4">
-          <h2 className={heading}>{dayHeading(date, words)}</h2>
-          {lies ? (
-            <Close />
-          ) : (
-            date !== today && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDay(today);
-                  setAsked(null);
-                }}
-                className={quiet}
-              >
-                {words.nav.today}
-              </button>
-            )
-          )}
-        </header>
-        {!entries.length && !before.length && !calls.length && <p className="text-xl">{t.empty}</p>}
-        <ul className="flex flex-col gap-3">
-          {entries.map((entry) => (
-            <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
-              <PlannedCard
-                entry={entry}
-                isToday={date === today}
-                onChange={(changed) => {
-                  setOver(null);
-                  setDraft(changed);
-                }}
-                onDone={refresh}
-              />
-            </li>
-          ))}
-          {calls.map((call) => (
-            <li key={`theirs-${call.circle_id}-${call.person_id}-${call.their_day}`}>
-              <TheirCard call={call} onGone={refresh} />
-            </li>
-          ))}
-          {before.map((talk) => (
-            <li key={`talked-${talk.person_id}`}>
-              <TalkedCard talk={talk} />
-            </li>
-          ))}
-        </ul>
-      </section>
-    );
-  }
+  const [entries, before, calls] = [planned(day), talks(day), theirs(day)];
 
   return (
     <Columns className="wide:gap-y-6">
@@ -198,38 +128,44 @@ export function CalendarScreen({ openOn, added }: Props) {
             day={day}
             today={today}
             marks={marks}
-            onDay={(date) => {
-              setDay(date);
-              setAsked(null);
-              setOver(null); // also when another month was opened
-            }}
+            onDay={setDay}
             whole={whole}
-            onWhole={(open) => {
-              setWhole(open);
-              setOver(null);
-            }}
-            onPress={(cell, date) => {
-              if (!month) return;
-              if (canLieOver()) setOver(beside(cell));
-              else setAsked(date);
-            }}
+            onWhole={setWhole}
           />
         </Column>
-        {/* A week has its people right below it. Below a whole month they would be out of sight on a
-            wide screen, so there they lie over it, and today's stay below. */}
-        {month && over && (
-          <OverMonth
-            key={`${day} ${over.left}`}
-            name={dayHeading(day, words)}
-            place={over}
-            // By then another day may have been pressed, which stays.
-            onClose={() => setOver((now) => (now === over ? null : now))}
-          >
-            {onDay(day, true)}
-          </OverMonth>
-        )}
-        {month && asked && asked !== today && onDay(asked)}
-        {onDay(shown)}
+        <section className="flex flex-col gap-3">
+          <header className="flex items-center justify-between gap-4">
+            <h2 className={heading}>{dayHeading(day, words)}</h2>
+            {day !== today && (
+              <button type="button" onClick={() => setDay(today)} className={quiet}>
+                {words.nav.today}
+              </button>
+            )}
+          </header>
+          {!entries.length && !before.length && !calls.length && <p className="text-xl">{t.empty}</p>}
+          <ul className="flex flex-col gap-3">
+            {entries.map((entry) => (
+              <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
+                <PlannedCard
+                  entry={entry}
+                  isToday={day === today}
+                  onChange={setDraft}
+                  onDone={refresh}
+                />
+              </li>
+            ))}
+            {calls.map((call) => (
+              <li key={`theirs-${call.circle_id}-${call.person_id}-${call.their_day}`}>
+                <TheirCard call={call} onGone={refresh} />
+              </li>
+            ))}
+            {before.map((talk) => (
+              <li key={`talked-${talk.person_id}`}>
+                <TalkedCard talk={talk} />
+              </li>
+            ))}
+          </ul>
+        </section>
         {later.length > 0 && (
           <section className="flex flex-col gap-3">
             <h2 className={heading}>{t.suggestions}</h2>

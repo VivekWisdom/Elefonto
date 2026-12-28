@@ -79,15 +79,13 @@ function Clock() {
 export function TalkedCard({ talk }: { talk: Talked }) {
   const words = useWords();
   return (
-    <div className="flex items-stretch overflow-hidden rounded-3xl bg-white shadow-sm shadow-foreground/10">
-      <span className="flex w-16 shrink-0 items-center justify-center bg-accent text-white">
+    <div className={`${card} flex items-center gap-3`}>
+      <Who id={talk.person_id} name={talk.name}>
+        {words.calendar.talked}
+      </Who>
+      <span className="flex size-12 items-center justify-center rounded-full bg-accent/15 text-accent">
         <Tick />
       </span>
-      <div className="flex min-w-0 flex-1 px-4 py-3">
-        <Who id={talk.person_id} name={talk.name}>
-          {words.calendar.talked}
-        </Who>
-      </div>
     </div>
   );
 }
