@@ -32,6 +32,8 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   const [repeat, setRepeat] = useState(draft.repeat);
   const [note, setNote] = useState(draft.note ?? "");
   const [tried, setTried] = useState(false);
+  // In his box Save lies over the end of the form, so what gets the keyboard has to stop above it.
+  const reached = page ? field : `${field} scroll-mb-28`;
   const [whoField, dayField] = [useRef<HTMLSelectElement>(null), useRef<HTMLInputElement>(null)];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
         <span className={label}>{t.who}</span>
         <select
           ref={whoField}
-          className={field}
+          className={reached}
           value={who ?? ""}
           onChange={(event) => setWho(event.target.value ? Number(event.target.value) : null)}
         >
@@ -106,7 +108,7 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
         <input
           ref={dayField}
           type="date"
-          className={field}
+          className={reached}
           value={day}
           min={today}
           max={laterDate(today, LAST_DAY)}

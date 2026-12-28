@@ -36,6 +36,8 @@ export function Switch({ to, onPress }: { to: "type" | "speak"; onPress: () => v
 }
 
 type Props = {
+  /** What they typed before, if he didn't understand it or it didn't arrive. */
+  first: string;
   /** A rejection is shown, and what they typed stays. */
   onTyped: (text: string) => Promise<void>;
   /** The keyboard comes up at once. Not beside an answer, which it would cover on a phone. */
@@ -44,9 +46,9 @@ type Props = {
 };
 
 /** For whoever can't speak just now. The microphone is off meanwhile, and he says nothing aloud. */
-export function TypeIt({ onTyped, atOnce, onSpeak }: Props) {
+export function TypeIt({ first, onTyped, atOnce, onSpeak }: Props) {
   const words = useWords();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(first);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

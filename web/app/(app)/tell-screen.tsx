@@ -101,6 +101,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays, types, on
   const [failed, setFailed] = useState(false); // that
   const [aside, setAside] = useState<"listening" | "checking" | "noYes" | null>(null);
   const [missed, setMissed] = useState(0); // in a row
+  const [typedText, setTypedText] = useState(""); // kept until he has understood it
   const [beside, setBeside] = useState(false); // "I didn't understand" while a form stays open
   const saidWrong = useRef(false); // then a yes is about something else, until the next sentence
 
@@ -234,6 +235,12 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays, types, on
       return setTurn((now) => now + 1); // he heard himself, so nothing was said
     }
     setFound(found);
+    if (found.outcome !== "missed") setTypedText("");
+    // What he did before can still be undone.
+    if (types && calm && done?.undo && found.outcome === "missed") {
+      setTurn((now) => now + 1);
+      return setBeside(true);
+    }
     if (talks && calm && isForm(card)) {
       // The form stays, whatever wasn't understood beside it.
       if (found.outcome === "missed") {
@@ -339,6 +346,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays, types, on
 
   async function typed(text: string) {
     closed();
+    setTypedText(text);
     await send(text);
   }
 
@@ -378,14 +386,21 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays, types, on
     ) : (
       <Listen key={turn} onSaid={heard} waits={missed > 1} overHim={talks} otherwise={record} example={card ? undefined : t.sayCall} onType={type} />
     ));
-  // The microphone is off, so it may stand beside anything. A form has fields of its own.
+  // The microphone is off, so it may stand beside anything but danger, also below 112 where nobody
+  // could check. A form has fields of its own.
   const typing =
     types &&
-    (calm || unsure) &&
+    card?.outcome !== "danger" &&
     (isForm(card) ? (
       <Switch to="speak" onPress={() => onTypes?.(false)} />
     ) : (
-      <TypeIt key={turn} onTyped={typed} atOnce={card ? card.outcome === "missed" : !done} onSpeak={() => onTypes?.(false)} />
+      <TypeIt
+        key={turn}
+        first={typedText}
+        onTyped={typed}
+        atOnce={calm && (card ? card.outcome === "missed" : !done)}
+        onSpeak={() => onTypes?.(false)}
+      />
     ));
   return (
     <div className="told flex flex-1 flex-col gap-6">
@@ -414,7 +429,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays, types, on
       )}
       {calm && beside && found && (
         <>
-          <Say key={turn} line="missed" />
+          {!types && <Say key={turn} line="missed" />}
           <p className="text-xl">{hisAnswer(found, null, words)}</p>
         </>
       )}
@@ -427,6 +442,7 @@ export function TellScreen({ suggestion, onClose, chat, onChat, stays, types, on
           done={done}
           onUndone={talks ? tookBack : undefined}
           onAgain={again}
+          silent={types}
         >
           {typing || listen || undefined}
         </DoneScreen>
@@ -667,7 +683,7 @@ function Found({ card, suggestion, speaks, aside, onWho, onAgain, onClose, stays
             {person.beside && <p className={hint}>{person.beside}</p>}
             {/* There from the start, or a screen reader wouldn't say what appears in it. */}
             {speaks && (
-              <p role="status" className="min-h-7 text-xl">
+              <p role="status" className={`${aside === t.listening ? "listens" : ""} min-h-7 text-xl`}>
                 {aside}
               </p>
             )}

@@ -45,6 +45,8 @@ globalThis.fetch = (async (path: string, { method = "GET", body }: RequestInit =
     return new Response("sound");
   }
   if (key === "POST /api/people/3/not-today") return Response.json({ already: false });
+  if (key === "POST /api/reminders") return Response.json({ id: 9 });
+  if (key === "DELETE /api/reminders/9") return new Response(null, { status: 204 });
   if (key === "GET /api/today") return Response.json({ suggestion: null, reminders: [], ready: [] });
   return new Response("{}", { status: 404 });
 }) as typeof fetch;
@@ -362,7 +364,7 @@ test("what is typed may be a call for help, and one that nobody could check show
   const refused = Response.json({ detail: { code: "limit" } }, { status: 429 });
   for (const [answer, box] of [
     [{ outcome: "danger", checked: true } as Card, 0],
-    [card({ outcome: "missed", checked: false }), 0],
+    [card({ outcome: "missed", checked: false }), 1],
     [new Response("{}", { status: 502 }), 1],
     [refused, 1],
   ] as const) {
@@ -372,9 +374,8 @@ test("what is typed may be a call for help, and one that nobody could check show
     await until(page, () => has112(page), "there is no 112");
     assert.equal(page.all("input").length, box);
     assert.deepEqual([sound.opened, lines], [0, []]);
-    if (!button(page, en.tell.again)) continue;
-    await page.press(en.tell.again);
-    assert.equal(page.all("input").length, 1);
+    // What they typed is still there, to send it again.
+    if (box) assert.equal(page.all("input")[0].props.value, "Nani fell");
   }
 });
 
@@ -391,4 +392,27 @@ test("one press goes from speaking to typing, and one back", async () => {
   assert.deepEqual(chosen, [true, false]);
   await wait(50);
   assert.deepEqual([sent, sound.open], [[], 0]);
+});
+
+test("he did something by himself, then they type: Undo stays and is pressed in silence", async () => {
+  const reminder = { person_id: 3, date: "2026-12-30", time: "18:00", note: "", repeat: null };
+  const props = { stays: true, suggestion: null, onClose: () => {}, chat: [], onChat: () => {}, types: false };
+  says = [card({ task: "remind", person: { id: 3, name: "Nani" }, draft: reminder, at_once: true } as Partial<Card>)];
+  const { TellScreen } = await import("../app/(app)/tell-screen.tsx");
+  const page = await screen(TellScreen, props, en, me);
+  open.push(page);
+  await until(page, () => hears(page), "he doesn't listen");
+  speak();
+  await until(page, () => button(page, en.tell.undo), "nothing is done");
+  props.types = true;
+  await page.sized(0); // drawn again
+  lines = [];
+  says = [card({ outcome: "missed" })];
+  await write(page, "Undo that");
+  await until(page, () => page.text().includes(en.tell.missed), "he says nothing");
+  assert.ok(button(page, en.tell.undo));
+  await page.press(en.tell.undo);
+  await until(page, () => page.text().includes(en.tell.undone), "it isn't undone");
+  await wait(80);
+  assert.deepEqual(lines, []);
 });
