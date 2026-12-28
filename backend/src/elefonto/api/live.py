@@ -2,7 +2,7 @@
 
 Join never rings anyone from here. It only answers the agent's question whether the user wants to be
 put through. The number that the agent then transfers to is set at Sarvam, so this works only on the
-owner's own line. Once an emergency is noted nobody is put through: they were told to hang up and
+owner's own line, never for a call to the shared number. Once an emergency is noted nobody is put through: they were told to hang up and
 call 112. The page then opens the alert, whoever's line it is.
 """
 
@@ -17,6 +17,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import phone_line, store
+from ..core.incoming import via_of
 from ..stores import live
 from ..stores.live import Live
 from .help import MyUser
@@ -37,9 +38,11 @@ class LiveView(BaseModel):
     help: UUID | None = None  # they may need help: the alert to open instead of this page
 
 
-def may_join(user: store.User) -> bool:
+def may_join(user: store.User, live_id: UUID) -> bool:
+    """Only a call to the user's own number."""
     line = phone_line.settings()
-    return line is not None and line.joins and line.user_id == user.id
+    own = line is not None and line.joins and line.user_id == user.id
+    return own and via_of(live_id) is line.via
 
 
 def state_of(call: Live, now: datetime) -> str:
@@ -62,10 +65,10 @@ async def my_live(live_id: UUID, user: store.User) -> Live:
 @router.get("/api/live/{live_id}")
 async def read_live(live_id: UUID, user: MyUser) -> LiveView:
     call = await my_live(live_id, user)
-    help_id = await live.needs_help(user.id, call.person_id, call.started_at)
+    help_id = await _needs_help(call, user)
     state, can_join = state_of(call, datetime.now(UTC)), False
     if state in ("on", "joining") and not call.told_agent_at:
-        if not help_id and may_join(user) and await is_only_one(call, user):
+        if not help_id and may_join(user, live_id) and await is_only_one(call, user):
             can_join = state == "on"
         else:
             state = "on"  # also if they had pressed: nobody is put through now
@@ -74,20 +77,22 @@ async def read_live(live_id: UUID, user: MyUser) -> LiveView:
     )
 
 
+async def _needs_help(call: Live, user: store.User) -> UUID | None:
+    return await live.needs_help(user.id, call.person_id, call.started_at, via_of(call.id))
+
+
 async def is_only_one(call: Live, user: store.User) -> bool:
-    one = live.only_one(await live.recent(user.id, call.person_id))
+    one = live.only_one(await live.recent(user.id, call.person_id, via_of(call.id)))
     return one is not None and one.id == call.id
 
 
 @router.post("/api/live/{live_id}/join", status_code=204)
 async def put_them_through(live_id: UUID, user: MyUser) -> None:
     """The agent hears of it when it asks next."""
-    if not may_join(user):
+    if not may_join(user, live_id):
         raise HTTPException(404, "Nobody can be put through here")
     call = await my_live(live_id, user)
-    if await live.needs_help(user.id, call.person_id, call.started_at) or not await is_only_one(
-        call, user
-    ):
+    if await _needs_help(call, user) or not await is_only_one(call, user):
         raise HTTPException(409, "They can't be put through now")
     await live.press_join(user.id, live_id)
 
@@ -110,10 +115,15 @@ async def shall_i_connect(
     request: Request, authorization: Annotated[str, Header()] = ""
 ) -> Connect:
     """Whether the user pressed Join for the call that this caller is on. In doubt, no."""
-    from .app import body_of, the_line
+    from .app import body_of, the_lines
 
-    line = the_line()
-    if not hmac.compare_digest(authorization.encode(), f"Bearer {line.hook_secret}".encode()):
+    line = phone_line.whose(
+        the_lines(),
+        lambda one: hmac.compare_digest(
+            authorization.encode(), f"Bearer {one.hook_secret}".encode()
+        ),
+    )
+    if line is None:
         raise HTTPException(403, "Not allowed")
     try:
         async with asyncio.timeout(ANSWERS_WITHIN):
@@ -127,9 +137,9 @@ async def shall_i_connect(
 
 async def wants_them(phone: str, line: phone_line.Settings) -> bool:
     person = await phone_line.who_rang(phone, line)
-    call = live.only_one(await live.recent(line.user_id, person.id)) if person else None
+    call = live.only_one(await live.recent(line.user_id, person.id, line.via)) if person else None
     if call is None or call.join_pressed_at is None or call.told_agent_at:
         return False
-    if await live.needs_help(line.user_id, person.id, call.started_at):
+    if await live.needs_help(line.user_id, person.id, call.started_at, line.via):
         return False
     return await live.tell_agent(call.id)

@@ -48,27 +48,43 @@ async def someone_needs_help(
     request: Request, tasks: BackgroundTasks, authorization: Annotated[str, Header()] = ""
 ) -> Alerted:
     """The agent has just told a caller to call 112. It waits for our answer, so the notification
-    goes out after it. The same call can ask again without a second alert."""
-    from .app import body_of, owner_of, the_line
+    goes out after it. But first we look up whom to alert: if that fails, so does our answer, and the
+    agent says 112 again. The same call can ask again without a second alert."""
+    from .app import body_of, owner_of, the_lines
+    from .ring_out import ring_of
 
-    line = the_line()
-    if not hmac.compare_digest(authorization.encode(), f"Bearer {line.hook_secret}".encode()):
+    every = the_lines()
+    line = phone_line.whose(
+        every,
+        lambda one: hmac.compare_digest(
+            authorization.encode(), f"Bearer {one.hook_secret}".encode()
+        ),
+    )
+    if line is None:
         raise HTTPException(403, "Not allowed")
     try:
         needed = Needed.model_validate_json(await body_of(request))
     except ValidationError:
         raise HTTPException(422, "Not a call") from None  # its text would repeat what was sent
-    phone, call_id = needed.phone or "", incoming.id_for(needed.interaction)
-    if needed.ring:
-        await placed_by_us(needed.ring, call_id, line, tasks)
+    # The agent of a call that the AI placed may have the secret of either number. Our ticket alone says
+    # whose call it is. Without a right one it is a call to this number, like any other.
+    if needed.ring and (ring_id := ring_of(needed.ring, every[0])):
+        await placed_by_us(ring_id, needed.interaction, tasks)
         return Alerted()
+    phone, call_id = needed.phone or "", incoming.id_for(needed.interaction, line.via)
     if line.shared:
-        tasks.add_task(phone_line.alert_whoever, call_id, phone, line)
-        return Alerted()
-    user, person = await asyncio.gather(owner_of(line), phone_line.who_rang(phone, line))
-    if not await told_nothing_is_kept(user, person, line):
-        tasks.add_task(phone_line.alert, call_id, user, person, incoming.ending(phone))
-    return Alerted()
+        if found := await phone_line.on_lists(phone, line):
+            ending = incoming.ending(phone)
+            tasks.add_task(phone_line.alert_each, call_id, ending, found, line)
+            return Alerted()
+    else:
+        user, person = await asyncio.gather(owner_of(line), phone_line.who_rang(phone, line))
+        if not await told_nothing_is_kept(user, person, line):
+            tasks.add_task(phone_line.alert, call_id, user, person, incoming.ending(phone))
+            return Alerted()
+    if needed.ring:
+        raise nobody_to_alert()
+    return Alerted()  # a stranger on a line that takes no messages, who has heard that
 
 
 async def told_nothing_is_kept(
@@ -83,15 +99,21 @@ async def told_nothing_is_kept(
         return False
 
 
-async def placed_by_us(
-    ticket: str, call_id: UUID, line: phone_line.Settings, tasks: BackgroundTasks
-) -> None:
-    from .ring_out import ring_of, rings
+def nobody_to_alert() -> HTTPException:
+    """On a call that the AI seems to have placed. The agent then says 112 again."""
+    logger.error("someone on a call that we placed may need help, and nobody could be alerted")
+    return HTTPException(404, "No such call")
 
-    ring_id = ring_of(ticket, line)
-    if ring := await rings.find(ring_id) if ring_id else None:
-        ending = ring.person.phone_ending or ""
-        tasks.add_task(phone_line.alert, call_id, ring.user, ring.person, ending)
+
+async def placed_by_us(ring_id: UUID, interaction: str, tasks: BackgroundTasks) -> None:
+    from .ring_out import rings
+
+    ring = await rings.find(ring_id)
+    if ring is None:
+        raise nobody_to_alert()
+    call_id = incoming.id_for(interaction, incoming.Via.RING_OUT)
+    ending = ring.person.phone_ending or ""
+    tasks.add_task(phone_line.alert, call_id, ring.user, ring.person, ending)
 
 
 # --- the screen behind the notification
