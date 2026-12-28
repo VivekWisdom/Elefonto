@@ -1,5 +1,5 @@
 """Reaches the user's own phones: a ring for a call from another account or when someone may need
-help, and a plain line once someone they invited is ready to talk."""
+help, and plain lines: someone they invited is ready to talk, or is on the phone line now."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -31,6 +31,34 @@ READY = {
     Language.ODIA: "କଥା ହେବାକୁ ପ୍ରସ୍ତୁତ। ଏବେ ଆପଣମାନେ ପରସ୍ପରକୁ କଲ୍ କରିପାରିବେ।",
 }
 
+# The same as `notify.onLine` and `notify.rang` there.
+ON_LINE = {
+    Language.HINDI: "वे अभी फ़ोन पर AI से बात कर रहे हैं।",
+    Language.ENGLISH: "They’re on the phone with the AI now.",
+    Language.BENGALI: "উনি এখন ফোনে AI-এর সঙ্গে কথা বলছেন।",
+    Language.TAMIL: "அவங்க இப்போ ஃபோன்ல AI-கிட்ட பேசிட்டிருக்காங்க.",
+    Language.TELUGU: "వాళ్ళు ఇప్పుడు ఫోన్‌లో AIతో మాట్లాడుతున్నారు.",
+    Language.KANNADA: "ಅವರು ಈಗ ಫೋನ್‌ನಲ್ಲಿ AI ಜೊತೆ ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ.",
+    Language.MALAYALAM: "അവർ ഇപ്പോൾ ഫോണിൽ AI-യോട് സംസാരിക്കുന്നു.",
+    Language.MARATHI: "ते आत्ता फोनवर AI शी बोलत आहेत.",
+    Language.GUJARATI: "તેઓ અત્યારે ફોન પર AI સાથે વાત કરે છે.",
+    Language.PUNJABI: "ਉਹ ਹੁਣ ਫ਼ੋਨ ਉੱਤੇ AI ਨਾਲ ਗੱਲ ਕਰ ਰਹੇ ਹਨ।",
+    Language.ODIA: "ସେ ଏବେ ଫୋନରେ AI ସହ କଥା ହେଉଛନ୍ତି।",
+}
+RANG = {
+    Language.HINDI: "उन्होंने आपको फ़ोन किया था। AI ने बात की।",
+    Language.ENGLISH: "They rang you, and the AI answered.",
+    Language.BENGALI: "উনি আপনাকে ফোন করেছিলেন। AI কথা বলেছে।",
+    Language.TAMIL: "அவங்க உங்களுக்கு போன் பண்ணாங்க. AI பேசுச்சு.",
+    Language.TELUGU: "వాళ్ళు మీకు ఫోన్ చేశారు. AI మాట్లాడింది.",
+    Language.KANNADA: "ಅವರು ನಿಮಗೆ ಫೋನ್ ಮಾಡಿದ್ದರು. AI ಮಾತಾಡಿತು.",
+    Language.MALAYALAM: "അവർ നിങ്ങളെ വിളിച്ചിരുന്നു. AI സംസാരിച്ചു.",
+    Language.MARATHI: "त्यांनी तुम्हाला फोन केला होता. AI ने उत्तर दिलं.",
+    Language.GUJARATI: "એમણે તમને ફોન કર્યો હતો. AI એ વાત કરી.",
+    Language.PUNJABI: "ਉਹਨਾਂ ਨੇ ਤੁਹਾਨੂੰ ਫ਼ੋਨ ਕੀਤਾ ਸੀ। AI ਨੇ ਗੱਲ ਕੀਤੀ।",
+    Language.ODIA: "ସେ ଆପଣଙ୍କୁ ଫୋନ୍ କରିଥିଲେ। AI କଥା ହେଲା।",
+}
+
 
 async def ring(user_id: int, call: push.Ring) -> bool:
     """Whether at least one phone was sent it. Never raises: what it is about goes on without."""
@@ -55,8 +83,28 @@ async def _forget_gone(phones: list[store.Phone], answers: list[push.Sent]) -> N
 
 
 async def say_ready(user: store.User, person: Person) -> bool:
-    """Someone accepted the user's invitation: a line on their phone, never a ring. Says only who.
-    Whether at least one phone was sent it. Never raises."""
+    """Someone accepted the user's invitation."""
+    text = READY[Language(user.language)]
+    return await _show(user, push.Notice(person.name, text, opens=f"/people/{person.id}"))
+
+
+async def say_on_line(
+    user: store.User, person: Person, live_id: UUID, about: str, waits: int
+) -> bool:
+    """Someone on their list is on the phone line. After `waits` seconds it is no news any more."""
+    text, page = ON_LINE[Language(user.language)], f"/live#{live_id}"
+    return await _show(user, push.Notice(person.name, text, about, waits, urgent=True, opens=page))
+
+
+async def say_rang(user: store.User, person: Person, about: str) -> bool:
+    """That call is over: takes the place of `say_on_line` on the screen."""
+    text, page = RANG[Language(user.language)], f"/people/{person.id}"
+    return await _show(user, push.Notice(person.name, text, about, opens=page))
+
+
+async def _show(user: store.User, notice: push.Notice) -> bool:
+    """A line on the user's Android phones, never a ring. Says only who and what happened. Whether at
+    least one phone was sent it. Never raises."""
     if not push.services():
         return False
     try:
@@ -64,7 +112,6 @@ async def say_ready(user: store.User, person: Person) -> bool:
         phones = [one for one in every if one.platform == push.Platform.ANDROID]
         if not phones:
             return False
-        notice = push.Notice(person.name, READY[Language(user.language)])
         answers = await push.show([one.push_token for one in phones], notice)
         await _forget_gone(phones, answers)
     except store.StoreError as error:

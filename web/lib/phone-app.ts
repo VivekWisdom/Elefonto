@@ -21,7 +21,9 @@ type FromApp =
   | { type: "signed-in"; code: string; verifier: string }
   | { type: "contacts"; people: Picked[] }
   | { type: "contact-list"; allowed: boolean; people: Picked[] }
-  | { type: "version"; version: string };
+  | { type: "version"; version: string }
+  /** A line on the phone was pressed. From 0.4.2. */
+  | { type: "open"; page: string };
 
 type Bridge = { postMessage: (message: string) => void };
 
@@ -39,17 +41,28 @@ export function tellApp(message: ToApp) {
   bridge()?.postMessage(JSON.stringify(message));
 }
 
+/** What a line on the phone may open. The same list as in `mobile/src/logic/links.ts`. */
+const PAGE = /^(\/live#[0-9a-f-]{36}|\/people\/\d{1,12})$/;
+/** A call may be going on there, or someone may need help, so a press elsewhere leaves them alone. */
+const STAYS = /^\/(ring|talk|call|help)(\/|$)/;
+
+/** Whether the page may go there now. */
+export function mayGo(page: string, pathname: string) {
+  return PAGE.test(page) && !STAYS.test(pathname);
+}
+
 const text = (value: unknown): value is string => typeof value === "string" && value !== "";
 
 /** The message, if it is one we know and has all its parts. Anything else is ignored. */
 export function read(detail: unknown): FromApp | null {
   if (typeof detail !== "object" || detail === null) return null;
   const found = detail as Record<string, unknown>;
-  const { type, platform, token, code, verifier, people, version, allowed } = found;
+  const { type, platform, token, code, verifier, people, version, allowed, page } = found;
   if (type === "push-token" && (platform === "android" || platform === "ios") && text(token)) {
     return { type, platform, token };
   }
   if (type === "signed-in" && text(code) && text(verifier)) return { type, code, verifier };
+  if (type === "open" && text(page) && PAGE.test(page)) return { type, page };
   if (type === "version" && text(version) && /^[\d.]{1,20}$/.test(version)) {
     return { type, version };
   }

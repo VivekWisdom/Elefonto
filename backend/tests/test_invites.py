@@ -178,7 +178,10 @@ def test_their_android_phone_shows_a_line_and_never_rings(world, monkeypatch):
     world.phone(other, "made-up:another-token")
     assert accept(other, invite(one, add(one))).status_code == 200
     body = rings.READY[Language.BENGALI]
-    assert shown == [(["made-up:android-token"], push.Notice("Didi", body))]
+    ((tokens, notice),) = shown
+    assert tokens == ["made-up:android-token"]
+    assert notice == push.Notice("Didi", body, opens=notice.opens)
+    assert re.fullmatch(r"/people/\d+", notice.opens)
     assert world.pushed == []  # no ring
 
 
@@ -197,13 +200,14 @@ def test_an_iphone_gets_no_plain_line(world, monkeypatch):
 
 def test_the_phone_says_what_the_browser_says():
     words = Path(__file__).parents[2] / "web/lib/words"
-    assert set(rings.READY) == set(Language)
-    for language, text in rings.READY.items():
-        if language in (Language.ENGLISH, Language.BENGALI):
-            assert f'    ready: "{text}",\n' in (words / f"{language}.ts").read_text(), language
-        else:
-            flat = json.loads((words / f"more/{language}.json").read_text())
-            assert flat["notify.ready"] == text, language
+    for key, said in (("ready", rings.READY), ("onLine", rings.ON_LINE), ("rang", rings.RANG)):
+        assert set(said) == set(Language)
+        for language, text in said.items():
+            if language in (Language.ENGLISH, Language.BENGALI):
+                assert f'    {key}: "{text}",\n' in (words / f"{language}.ts").read_text(), language
+            else:
+                flat = json.loads((words / f"more/{language}.json").read_text())
+                assert flat[f"notify.{key}"] == text, language
 
 
 def test_today_names_everyone_who_is_ready(world):

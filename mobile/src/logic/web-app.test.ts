@@ -98,6 +98,22 @@ test("only a signed-in page is given the push token, and its device token is kep
   assert.equal(told().length, 2);
 });
 
+test("a pressed line waits for the page, is handed over once, and only to someone signed in", async () => {
+  const { bridge, page, told } = setUp();
+  const opened = () => told().filter(({ type }) => type === "open");
+  bridge.openPage("/people/7"); // the press started the app
+  assert.deepEqual(opened(), []);
+  await page(ready(true));
+  await page(ready(true));
+  assert.deepEqual(opened(), [{ type: "open", page: "/people/7" }]);
+  bridge.openPage("/people/8");
+  assert.equal(opened().length, 2);
+  await page({ type: "signed-out" });
+  bridge.openPage("/people/9");
+  await page(ready(true)); // whoever signs in next doesn't get it
+  assert.equal(opened().length, 2);
+});
+
 test("the page hears the app's version only when it asks", async () => {
   const { page, told } = setUp();
   await page(ready(false)); // all that an older website says

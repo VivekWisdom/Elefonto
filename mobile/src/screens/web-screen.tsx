@@ -43,6 +43,8 @@ function Page({
   hidden,
   returned,
   onReturned,
+  opens,
+  onOpened,
   onAccount,
   onLeave,
   onAgain,
@@ -88,6 +90,12 @@ function Page({
     void bridge.signedIn(returned);
     onReturned();
   }, [bridge, returned, onReturned]);
+
+  useEffect(() => {
+    if (!opens) return;
+    bridge.openPage(opens);
+    onOpened();
+  }, [bridge, opens, onOpened]);
 
   useEffect(() => {
     if (hidden) return;

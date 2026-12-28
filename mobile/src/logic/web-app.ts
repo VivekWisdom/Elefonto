@@ -36,6 +36,8 @@ export function webApp(needs: Needs) {
   let signingIn: Language | null = null;
   /** A code that came back before the page was there to hear it. */
   let waiting: string | null = null;
+  /** The page behind a line that was pressed, until the website is there to open it. */
+  let toOpen: string | null = null;
 
   const say = (message: ToPage) => needs.run(toPage(message, site));
 
@@ -46,6 +48,13 @@ export function webApp(needs: Needs) {
 
   function sayPushToken(token: string | null) {
     if (token && ready && signedIn) say({ type: "push-token", platform: needs.platform, token });
+  }
+
+  function openPage() {
+    if (!ready || !toOpen) return;
+    const page = toOpen;
+    toOpen = null;
+    if (signedIn) say({ type: "open", page });
   }
 
   async function handOver() {
@@ -70,6 +79,7 @@ export function webApp(needs: Needs) {
         signedIn = message.signed_in;
         await keep({ language: message.language });
         await handOver();
+        openPage();
         if (signedIn) sayPushToken(await needs.pushToken());
         break;
       case "sign-in":
@@ -118,6 +128,11 @@ export function webApp(needs: Needs) {
     signedIn: async (code: string) => {
       waiting = code;
       await handOver();
+    },
+    /** A line on the phone was pressed. */
+    openPage: (page: string) => {
+      toOpen = page;
+      openPage();
     },
     newPushToken: sayPushToken,
   };
