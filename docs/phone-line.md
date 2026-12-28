@@ -1,6 +1,6 @@
 # The phone line: two numbers on Sarvam Voice Agents
 
-Decided on 26 December 2026. Facts about Sarvam come from its docs, read that day. Anything marked **test** isn't proven yet.
+Decided on 26 December 2026. Facts about Sarvam come from its docs, read that day unless another day is named. Anything marked **test** isn't proven yet.
 
 ## Number 1: the AI answers when you can't (live since 26 December 2026)
 
@@ -27,7 +27,7 @@ Decided on 26 December 2026. Facts about Sarvam come from its docs, read that da
 1. After a call on number 1, the AI rings you: "Mammi called and is free at 7. Shall I connect you now?"
 2. If you say yes, it transfers you to her, so a message becomes a real conversation.
 
-**Before building:** ask Sarvam whether India's rules on automated calls cover this, and test what you hear if she doesn't pick up. Number 1 may be able to make these calls too. If so, cancel the second number.
+**Before building:** the declaration under "Law first" below counts for these calls too. Test what you hear if she doesn't pick up.
 
 ## Does ringing out need another number?
 
@@ -36,7 +36,24 @@ Read on 26 December 2026. **No, not technically.** Sarvam lets one rented number
 - **Cost:** a second one is ₹59 for 30 days, from the 11, 79 or 80 series, after an identity check. Calls cost ₹3.50 a minute and ₹0.20 for each 30 seconds ([prices](https://docs.sarvam.ai/voice-agents/pricing.md)).
 - **Why take one anyway:** if people mark the calls as spam, the number that family rings isn't harmed.
 - **140 and 1600** are for promotional calls, and for service, transactional and government calls. A call to one's own family seems to be neither.
-- **Law first.** Since 18 September 2026, whoever makes calls by software or with an artificial voice must tell the phone company beforehand, with the numbers used, or the calls count as spam ([TRAI](https://www.trai.gov.in/sites/default/files/2026-09/PR_No119of2026.pdf)). It doesn't say whether private calls to family are covered. Sarvam leaves this to its customers ([campaigns](https://docs.sarvam.ai/voice-agents/deploy/campaigns/create-campaign.md)). So **ask Sarvam to declare the number before the first call.**
+- **Law first: not cleared.** See the next section.
+
+## Law first
+
+Read on 28 December 2026. This isn't legal advice.
+
+**What is written**
+- An "A2P call" is one that software starts "without direct human dialling", also with an artificial voice. Every sender has to declare its use to the phone company the call starts from, **in advance**, with the numbers. An undeclared call counts as spam, and the company has to act against the sender (regulations 2(ea) and 4, [TRAI's consolidated text](https://www.trai.gov.in/sites/default/files/2026-11/CR_10112026.pdf) of November 2026; [press release](https://www.trai.gov.in/sites/default/files/2026-09/PR_No119of2026.pdf), 18 September 2026).
+- Someone asked TRAI to limit the declaration to commercial calls. It refused: the rules "apply to all A2P calls". This is in the notes to the amendment of 18 September. We know them only from search extracts of [a copy](https://www.medianama.com/wp-content/uploads/2026/09/trai-amendments-unsolicited-communications.pdf) and from [a summary](https://www.smsgatewaycenter.com/blog/voice-call-compliance-india-140-1600-1601-a2p-pre-dial-gate/) (2 December), not from the whole document.
+- The declaration is due 60 days after publication, so since the second half of November ([one reading](https://bolcho.pro/news/trai-a2p-ai-voice-calls-declaration/); we didn't see the exact date in the gazette).
+- Newer: the [fourth amendment](https://www.trai.gov.in/sites/default/files/2026-11/Regulation_TCCCPR_04112026.pdf) of 4 November only puts off a charge between phone companies. We found nothing that frees private calls.
+- Sarvam: the customer is "solely responsible" for licences, registrations and consents under TRAI's rules, and calls by machine need "appropriate human authorisation and consent" ([terms](https://www.sarvam.ai/terms-of-service), 10.2 and 12.4, 29 July 2026). Its pages on [renting](https://docs.sarvam.ai/voice-agents/deploy/telephony/rent-from-sarvam.md) name an identity check, but no declaration.
+
+**Our reading**
+- The user presses, but Sarvam's software dials and an AI speaks, so this is an A2P call.
+- "Sender" and "commercial communication" are defined around business, and a call to one's own family isn't that. So one can argue that no duty exists. TRAI's answer above points the other way, and we shouldn't rely on the argument.
+
+**Open:** who the phone company is for a number rented through Sarvam, who declares, whether it was done for ours, and whether a registration as a sender is needed. **So ask Sarvam, and place no call before a written answer.** The message to send is in [ring-out.md](../voice-agents/ring-out.md), under "Switching it on".
 
 ## Compared with LiveKit
 
