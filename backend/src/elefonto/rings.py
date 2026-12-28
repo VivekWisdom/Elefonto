@@ -1,5 +1,6 @@
 """Reaches the user's own phones: a ring for a call from another account or when someone may need
-help, and plain lines: someone they invited is ready to talk, or is on the phone line now."""
+help, and plain lines: someone they invited is ready to talk, wrote to them, or is on the phone
+line now."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -58,6 +59,20 @@ RANG = {
     Language.PUNJABI: "ਉਹਨਾਂ ਨੇ ਤੁਹਾਨੂੰ ਫ਼ੋਨ ਕੀਤਾ ਸੀ। AI ਨੇ ਗੱਲ ਕੀਤੀ।",
     Language.ODIA: "ସେ ଆପଣଙ୍କୁ ଫୋନ୍ କରିଥିଲେ। AI କଥା ହେଲା।",
 }
+# The same as `notify.wrote` there.
+WROTE = {
+    Language.HINDI: "आपके लिए नया संदेश।",
+    Language.ENGLISH: "A new message for you.",
+    Language.BENGALI: "আপনার জন্য নতুন মেসেজ।",
+    Language.TAMIL: "உங்களுக்கு ஒரு புதிய செய்தி.",
+    Language.TELUGU: "మీకు కొత్త సందేశం.",
+    Language.KANNADA: "ನಿಮಗೆ ಹೊಸ ಸಂದೇಶ.",
+    Language.MALAYALAM: "നിങ്ങൾക്ക് ഒരു പുതിയ സന്ദേശം.",
+    Language.MARATHI: "तुमच्यासाठी नवीन निरोप.",
+    Language.GUJARATI: "તમારા માટે નવો સંદેશો.",
+    Language.PUNJABI: "ਤੁਹਾਡੇ ਲਈ ਨਵਾਂ ਸੁਨੇਹਾ।",
+    Language.ODIA: "ଆପଣଙ୍କ ପାଇଁ ନୂଆ ବାର୍ତ୍ତା।",
+}
 
 
 async def ring(user_id: int, call: push.Ring) -> bool:
@@ -86,6 +101,12 @@ async def say_ready(user: store.User, person: Person) -> bool:
     """Someone accepted the user's invitation."""
     text = READY[Language(user.language)]
     return await _show(user, push.Notice(person.name, text, opens=f"/people/{person.id}"))
+
+
+async def say_wrote(user: store.User, person: Person) -> bool:
+    """Another account wrote to the user. A later one takes the place of the line before."""
+    text, page = WROTE[Language(user.language)], f"/people/{person.id}"
+    return await _show(user, push.Notice(person.name, text, f"wrote:{person.id}", opens=page))
 
 
 async def say_on_line(

@@ -82,7 +82,6 @@ from ..stores import costs as costs_kept
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
-from ..stores import messages as own_messages
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from ..switches import Feature
@@ -95,6 +94,7 @@ from . import (
     circles,
     costs,
     direct,
+    direct_texts,
     health,
     messages,
     my_hours,
@@ -126,6 +126,7 @@ app.include_router(accounts.router)
 app.include_router(direct.router)
 app.include_router(messages.router)
 app.include_router(chats.router)
+app.include_router(direct_texts.router)
 app.include_router(circles.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
@@ -2185,7 +2186,6 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         live.forget_old,
         own_phones.forget_old_codes,
         linked.forget_old_invites,
-        own_messages.forget_old,
         circles.tidy_up,
         stops.forget_old_faults,
         changes_made.forget_old_changes,

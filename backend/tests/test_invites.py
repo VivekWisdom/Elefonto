@@ -200,7 +200,8 @@ def test_an_iphone_gets_no_plain_line(world, monkeypatch):
 
 def test_the_phone_says_what_the_browser_says():
     words = Path(__file__).parents[2] / "web/lib/words"
-    for key, said in (("ready", rings.READY), ("onLine", rings.ON_LINE), ("rang", rings.RANG)):
+    texts = {"ready": rings.READY, "onLine": rings.ON_LINE, "rang": rings.RANG}
+    for key, said in (texts | {"wrote": rings.WROTE}).items():
         assert set(said) == set(Language)
         for language, text in said.items():
             if language in (Language.ENGLISH, Language.BENGALI):

@@ -1,4 +1,5 @@
-"""The saved words of chats, locked, and who may have them. The key of a user never leaves here.
+"""The saved words of chats, locked, and who may have them. The key of a user never leaves the
+stores: the chat with one person is locked with it too (`messages.py`, `direct_texts.py`).
 
 Every read asks for the user's own rows, and only of a call whose recap could be written.
 """

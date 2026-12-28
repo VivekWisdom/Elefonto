@@ -44,13 +44,17 @@ PARENTS = {
     ("feedback", "users"): ("user_id", "id"),
     ("messages", "people"): ("person_id", "id"),
     ("messages", "voices"): ("voice_id", "voice_id"),
+    ("direct_texts", "people"): ("person_id", "id"),
     ("word_keys", "users"): ("user_id", "id"),
     ("saved_words", "users"): ("user_id", "id"),
     ("saved_words", "people"): ("person_id", "id"),
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
 }
-STAYS = {("service_settings", "users")}  # "on delete set null", and not "cascade"
+STAYS = {
+    ("service_settings", "users"),
+    ("messages", "voices"),
+}  # "on delete set null", and not "cascade"
 
 DEFAULTS = {
     "users": lambda: {
@@ -142,8 +146,10 @@ DEFAULTS = {
     "asks": lambda: {"texts": {}, "created_at": now(), "used_at": None},
     "messages": lambda: {
         "id": str(uuid4()),
-        "voice_id": None,  # a text
-        "approved": None,
+        "voice_id": None,
+        "approved": None,  # a text
+        **dict.fromkeys(("wrote", "says", "nonce", "ciphertext")),
+        **dict.fromkeys(("answer_nonce", "answer_ciphertext")),
         "created_at": now(),
         "opens": 0,
         "opened_at": None,
@@ -155,6 +161,7 @@ DEFAULTS = {
         "urgent": False,
         "urgent_at": None,
     },
+    "direct_texts": lambda: {"created_at": now()},
     "word_keys": dict,
     "saved_words": dict,
     "feedback": lambda: {

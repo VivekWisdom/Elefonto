@@ -15,9 +15,9 @@ from elefonto.stores import messages as kept
 
 from .test_chat import AGREED, add, home, needs_help, read  # noqa: F401
 from .test_chat import message as in_a_voice
-from .test_texts import answer, at_noon, opened, row, send, texts, their  # noqa: F401
+from .test_texts import answer, at_noon, opened, row, send, texts, their, words_of  # noqa: F401
 from .test_voice import wav
-from .world import NEVER, two, world  # noqa: F401
+from .world import LOCK, NEVER, two, world  # noqa: F401
 
 
 @pytest.fixture(params=["text", "voice"])
@@ -73,7 +73,7 @@ def test_what_failed_beside_an_emergency_is_tried_once_more(link, monkeypatch):
 
         monkeypatch.setattr(where, name, once_broken)
     link.reply("मैं गिर गई")
-    assert link.mother["stopped_at"] and row(link)["answer"] == "मैं गिर गई"
+    assert link.mother["stopped_at"] and words_of(link)["answer"] == "मैं गिर गई"
     assert row(link)["urgent"] is True
 
 
@@ -96,7 +96,7 @@ def test_112_never_waits_for_a_translation(texts, monkeypatch):  # noqa: F811
     found = their(texts, "answer", content=wav(3), headers={"X-Code": "code"})
     assert found.json()["emergency"] is True
     assert steps == ["answered", "translated"]
-    assert row(texts)["answer_shown"] == "I fell"
+    assert words_of(texts)["answer_shown"] == "I fell"
 
 
 # --- a failure gives the answer back
@@ -180,11 +180,14 @@ def test_two_answers_close_together_both_stay(link):
         one = await kept.save_answer(first, "I fell", urgent=True)
         both = await kept.save_answer(second, "ok", urgent=False)
         await kept.save_translation(first, one, "only the first")
-        assert row(link)["answer_shown"] is None  # it is no longer the whole answer
+        key = await kept.key_of(first.user.id)
+        assert (
+            kept.opened(row(link), first.user.id, key)["answer_shown"] is None
+        )  # it is no longer the whole answer
         await kept.save_translation(second, both, "both")
 
     asyncio.run(at_once())
-    found = row(link)
+    found = words_of(link)
     assert (found["answer"], found["answer_shown"], found["answers"]) == ("I fell\nok", "both", 2)
     assert found["urgent"] is True
 
@@ -200,13 +203,13 @@ def test_an_answer_that_comes_between_reading_and_writing_is_not_overwritten(lin
 
     monkeypatch.setattr(store, "_send", slow)
     link.reply("ok")
-    assert row(link)["answer"] == "I fell\nok"
+    assert words_of(link)["answer"] == "I fell\nok"
 
 
 def test_the_words_of_an_answer_are_never_in_an_address(link):
     link.reply("पहला राज़")
     link.reply("दूसरा")
-    assert "राज़" in row(link)["answer"]
+    assert "राज़" in words_of(link)["answer"]
     assert not any("राज़" in str(params) for _, params in link.db.asked)
 
 
@@ -255,6 +258,7 @@ def test_nobody_under_18_gets_one_in_a_voice_either(link):
 
 def test_hours_are_never_given_away_by_a_message_in_a_voice(two, world, monkeypatch):  # noqa: F811
     monkeypatch.setenv("OWN_VOICE_MESSAGES", "1")
+    monkeypatch.setenv("WORDS_KEY", LOCK)
     monkeypatch.setattr(voice, "client", lambda: None)
     one, other, mine, _ = two
     world.user(other)["ring_hours"] = NEVER
@@ -292,6 +296,7 @@ def test_the_button_works_also_when_nothing_else_on_the_link_does(link, changed)
 
 def test_the_button_ends_it_for_both_when_they_have_accounts(two, world, monkeypatch):  # noqa: F811
     monkeypatch.setenv("CHAT", "1")
+    monkeypatch.setenv("WORDS_KEY", LOCK)
     one, _, mine, theirs = two
     code = one.post(f"/api/people/{mine['id']}/texts", json={"text": "Hello"}).json()["code"]
     assert world.browser().post("/api/messages/stop", json={"code": code}).status_code == 204

@@ -7,6 +7,7 @@ from enum import StrEnum
 from zoneinfo import ZoneInfo
 
 PAGE = 20  # how much of it is read at once
+LONGEST = 1000  # letters of a text between two accounts
 
 
 class Kind(StrEnum):
@@ -14,6 +15,7 @@ class Kind(StrEnum):
     ANSWER = "answer"  # what they said back
     RECAP = "recap"  # written by the AI, for the user alone
     TALKED = "talked"  # the two of them, on that day
+    TEXT = "text"  # between two accounts, from either of them
 
 
 @dataclass(frozen=True)

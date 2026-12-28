@@ -1,5 +1,6 @@
 """Two or more accounts on a made-up database, for tests of what each may see and do."""
 
+import base64
 import json
 from types import SimpleNamespace
 from uuid import uuid4
@@ -15,6 +16,7 @@ from .fake_db import FakeDb
 
 SITE = "https://example.test"
 ANDROID = "made-up:android-token"
+LOCK = base64.b64encode(b"k" * 32).decode()  # a WORDS_KEY
 
 
 class World:

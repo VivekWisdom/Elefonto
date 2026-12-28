@@ -626,7 +626,6 @@ STEPS = [
     (live, "forget_old"),
     (module.own_phones, "forget_old_codes"),
     (module.linked, "forget_old_invites"),
-    (module.own_messages, "forget_old"),
     (module.circles, "tidy_up"),
     (module.stops, "forget_old_faults"),
     (module.stops, "give_up_on_lost_recaps"),

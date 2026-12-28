@@ -14,7 +14,7 @@ from elefonto.core import chat
 from elefonto.sarvam import translate
 from elefonto.store import StoreError
 
-from .world import SITE, ZONE, world  # noqa: F401
+from .world import LOCK, SITE, ZONE, world  # noqa: F401
 
 NOW = datetime.now(UTC)
 AGREED = "2026-12-01T10:00:00+00:00"
@@ -33,6 +33,7 @@ def ago(**time) -> str:
 def home(world, monkeypatch):  # noqa: F811
     """The chat is on, and the user has one person who agreed."""
     monkeypatch.setenv("CHAT", "1")
+    monkeypatch.setenv("WORDS_KEY", LOCK)
 
     async def into(_sarvam, _language, _person, lines, said):
         return {}

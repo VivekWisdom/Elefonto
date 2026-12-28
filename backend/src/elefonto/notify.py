@@ -58,6 +58,7 @@ class Kind(StrEnum):
     DIRECT = "direct"  # another account is ringing right now
     ASKED = "asked"  # they were busy and named a better time
     ANSWERED = "answered"  # they answered a message in the user's voice
+    WROTE = "wrote"  # another account wrote a text, which nobody but the two reads
     READY = "ready"  # they accepted an invitation, so the two can call each other
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
