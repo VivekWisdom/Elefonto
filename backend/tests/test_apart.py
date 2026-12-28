@@ -150,7 +150,8 @@ def test_a_room_says_which_kind_it_is_also_after_the_worker_wrote_to_it(world, r
         call.trial = is_trial
         service = SimpleNamespace(update_room_metadata=update_room_metadata)
         call.ctx = SimpleNamespace(
-            api=SimpleNamespace(room=service), job=SimpleNamespace(room=SimpleNamespace(name=room.name))
+            api=SimpleNamespace(room=service),
+            job=SimpleNamespace(room=SimpleNamespace(name=room.name)),
         )
         asyncio.run(call.publish(CallStatus(State.COMPANION)))
         now = CallStatus.load(rooms.rooms[room.name].metadata)

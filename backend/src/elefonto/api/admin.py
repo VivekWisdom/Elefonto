@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, model_validator
 
 from .. import notify, phone_line, store, switches
-from ..core import kept_words
+from ..core import kept_words, mammi
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
 from ..stores import admin
@@ -131,6 +131,7 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.WORDS: kept_words.is_on(),
         Feature.QUESTIONS: asks.is_on(),
         Feature.PLAN_AGENT: planner.agent_id() is not None,
+        Feature.LIVE_MAMMI: mammi.is_on(),
     }
 
 

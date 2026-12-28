@@ -26,16 +26,16 @@ def rooms(world, monkeypatch):
 
 
 def links(world, how_many: int) -> list[str]:
-    """Each from a visitor of their own."""
-    found = []
+    """Practice calls, each of a visitor of their own, who alone can answer it."""
+    world.whose = {}
     for n in range(how_many):
         client, _ = visit(world, f"49.37.{n}.4")
-        found.append(client.post("/api/calls").json()["id"])
-    return found
+        world.whose[client.post("/api/calls").json()["id"]] = client
+    return list(world.whose)
 
 
 def answer(world, call_id: str):
-    return world.browser().post(f"/api/calls/{call_id}/answer")
+    return world.whose[call_id].post(f"/api/calls/{call_id}/answer")
 
 
 def used(world) -> int:
@@ -136,7 +136,8 @@ def test_a_burst_gets_no_more_than_the_places(world, rooms, apart):
 
             async def one(n, call_id):
                 await asyncio.sleep(n * apart / speed)
-                got = await http.post(f"/api/calls/{call_id}/answer")
+                space = {"Cookie": f"space={world.whose[call_id].cookies['space']}"}
+                got = await http.post(f"/api/calls/{call_id}/answer", headers=space)
                 if got.status_code == 200:
                     await asyncio.sleep(1.5 / speed)
                     rooms.put(f"call-{call_id}", "opening", people=1, trial=True)

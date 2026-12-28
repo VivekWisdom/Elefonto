@@ -79,7 +79,7 @@ def _is_waiting(room: api.Room) -> bool:
 def _comes_before(room: api.Room, mine: api.Room) -> bool:
     """Whether it has the better right to a place. Two rooms made in the same moment each count for
     the other, or both could believe that they were first."""
-    if room.name == mine.name:
+    if not has_ai(room) or room.name == mine.name:
         return False
     return not _is_waiting(room) or _made_at(room) <= _made_at(mine)
 

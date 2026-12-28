@@ -250,7 +250,7 @@ def test_a_reply_that_never_came_is_none():
 
 @pytest.mark.parametrize(
     ("switch", "practice", "may"),
-    [("1", True, True), ("1", False, False), ("", True, False), ("0", True, False)],
+    [("1", True, True), ("1", False, False), ("", True, True), ("0", True, False)],
 )
 def test_only_the_practice_person_and_only_with_the_switch(monkeypatch, switch, practice, may):
     from elefonto.worker import agent
@@ -312,7 +312,7 @@ def test_an_ordinary_practice_call_stays_as_it_was(world, actor):
     client, _ = visit(world)
     call = client.post("/api/calls").json()
     assert world.livekit.rooms == {}
-    assert world.browser().post(f"/api/calls/{call['id']}/answer").status_code == 200
+    assert client.post(f"/api/calls/{call['id']}/answer").status_code == 200
     assert [sent.metadata for sent in world.livekit.sent_for] == ["trial"]
 
 

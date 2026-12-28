@@ -755,3 +755,35 @@ def test_the_worker_decides_who_answers_and_keeps_no_words(monkeypatch, practice
         assert (ran, closed) == ([(True, None)], [])
     else:
         assert (ran, closed) == ([], [name])
+
+
+@pytest.mark.parametrize("found", ["the call", "none", "no answer"])
+def test_she_does_not_pick_up_for_a_page_that_gave_up(acted, monkeypatch, found):
+    """It went on to the recorded call and deleted this one. Two AIs would talk to each other."""
+    joined, closed = [], []
+
+    async def prepared(_self):
+        pass
+
+    async def find_call(_call_id):
+        if found == "no answer":
+            raise store.StoreError("down")
+        return acted.record if found == "the call" else None
+
+    async def join():
+        joined.append(True)
+        raise NoClip("far enough")
+
+    async def nobody_came():
+        closed.append(True)
+
+    async def give_up():
+        pass
+
+    monkeypatch.setattr(agent.Call, "prepare_lines", prepared)
+    monkeypatch.setattr(store, "find_call", find_call)
+    monkeypatch.setattr(acted.mammi, "join", join)
+    monkeypatch.setattr(acted, "nobody_came", nobody_came)
+    monkeypatch.setattr(acted, "give_up", give_up)
+    run(acted.run())
+    assert (joined, closed) == (([], [True]) if found == "none" else ([True], []))

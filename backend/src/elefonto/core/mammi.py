@@ -29,8 +29,10 @@ NOT_OVER = f"{ACTED}not_over"  # until the worker has saved how it went, or for 
 
 
 def is_on() -> bool:
-    """The API and the worker each need the switch."""
-    return os.environ.get("PRACTICE_ACTOR") == "1"
+    """Unless PRACTICE_ACTOR=0 switches her off, for the API and the worker apart. The two never go
+    online at the same moment, so the page doesn't rely on her: if she doesn't pick up within seconds,
+    the recorded call takes over (`MAMMI_MS` in `ring-screen.tsx`)."""
+    return os.environ.get("PRACTICE_ACTOR") != "0"
 
 
 def may_answer(person: Person) -> bool:

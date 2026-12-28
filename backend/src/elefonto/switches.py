@@ -46,6 +46,7 @@ class Feature(StrEnum):
     WORDS = "words"
     QUESTIONS = "questions"
     PLAN_AGENT = "plan_agent"
+    LIVE_MAMMI = "live_mammi"
 
 
 class _Memory:

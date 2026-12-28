@@ -500,6 +500,10 @@ async def _events(spoken: AsyncIterable):
         yield event
 
 
+class NobodyWaits(Exception):
+    """The visitor went on to the recorded call before she could pick up."""
+
+
 class ActedCall(Call):
     """The real call, except that nothing it learns from Mammi counts as someone's own decision."""
 
@@ -516,10 +520,27 @@ class ActedCall(Call):
         every = theirs | hers
         return Clips({key: every[key] for key in dict.fromkeys((*soon, *every))})
 
+    async def run(self) -> None:
+        try:
+            await super().run()
+        except NobodyWaits:
+            self.clips.stop()
+            await self.nobody_came()
+
     async def prepare_lines(self) -> None:
         """She picks up once the AI can speak."""
         await super().prepare_lines()
+        if not await self.is_waited_for():
+            raise NobodyWaits
         await self.mammi.join()
+
+    async def is_waited_for(self) -> bool:
+        """The page gives up after some seconds and deletes the call. Without this look, the two AIs
+        would open its room again and talk to each other."""
+        try:
+            return await store.find_call(self.record.id) is not None
+        except store.StoreError:
+            return True
 
     def keep_decision(self, write: Callable[[], Awaitable[None]]) -> None:
         """Her lines are ours, so a stop in them would only be Prism's mistake."""
