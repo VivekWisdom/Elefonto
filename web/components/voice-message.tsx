@@ -30,7 +30,12 @@ type Sent = {
   answer_shown: string | null;
   urgent: boolean;
 };
-type Props = { person: Person };
+type Props = {
+  person: Person;
+  /** In the chat, which shows what was sent. Here is only the way to make one. */
+  inChat?: boolean;
+  onSent?: () => void;
+};
 
 function whyItFailed(error: unknown, words: Words) {
   const t = words.family;
@@ -44,10 +49,31 @@ function whyItFailed(error: unknown, words: Words) {
 }
 
 /** Messages in the user's own voice, on someone's page. Only where they are switched on. */
-export function VoiceMessage({ person }: Props) {
+export function VoiceMessage({ person, inChat, onSent }: Props) {
+  const words = useWords();
   const { data: me } = useLoad<Me>("/api/me");
   if (!me?.can_send_messages) return null;
-  return <Section person={person} hasVoice={me.styles.some((style) => style.recorded)} />;
+  const hasVoice = me.styles.some((style) => style.recorded);
+  if (!inChat) return <Section person={person} hasVoice={hasVoice} />;
+  if (person.cannot_ring) return null;
+  return (
+    <Fold title={words.family.sayTitle}>
+      <Make person={person} hasVoice={hasVoice} onSent={onSent} />
+    </Fold>
+  );
+}
+
+function Make({ person, hasVoice, onSent }: Props & { hasVoice: boolean }) {
+  const words = useWords();
+  if (hasVoice) return <Compose person={person} onSent={onSent} />;
+  return (
+    <>
+      <p className="text-xl">{words.family.sayNoVoice}</p>
+      <Link href="/voice" className={secondary}>
+        {words.voice.title}
+      </Link>
+    </>
+  );
 }
 
 function Section({ person, hasVoice }: Props & { hasVoice: boolean }) {
@@ -60,23 +86,13 @@ function Section({ person, hasVoice }: Props & { hasVoice: boolean }) {
   return (
     // Open by itself once they answered: an answer may ask for help.
     <Fold title={t.sayTitle} open={sent?.some((one) => one.answer || one.urgent)}>
-      {!person.cannot_ring &&
-        (hasVoice ? (
-          <Compose person={person} onSent={reload} />
-        ) : (
-          <>
-            <p className="text-xl">{t.sayNoVoice}</p>
-            <Link href="/voice" className={secondary}>
-              {words.voice.title}
-            </Link>
-          </>
-        ))}
+      {!person.cannot_ring && <Make person={person} hasVoice={hasVoice} onSent={reload} />}
       {sent && sent.length > 0 && <SentOnes sent={sent} path={path} onChange={reload} />}
     </Fold>
   );
 }
 
-function Compose({ person, onSent }: Props & { onSent: () => void }) {
+function Compose({ person, onSent }: Props) {
   const words = useWords();
   const t = words.family;
   const path = `/api/people/${person.id}/messages`;
@@ -244,7 +260,7 @@ function Compose({ person, onSent }: Props & { onSent: () => void }) {
               clip.stop();
               // The code sits after the # so that it never reaches a server log.
               setLink(`${window.location.origin}/message?in=${draft.language}#${code}`);
-              onSent();
+              onSent?.();
             })
           }
         >

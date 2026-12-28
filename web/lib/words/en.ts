@@ -278,6 +278,16 @@ export const en = {
     deleteEverything: "Delete everything",
   },
 
+  /** One chat for each person. Only with `can_chat`. */
+  chat: {
+    title: "Chat",
+    recap: "The AI’s recap",
+    onlyYou: "Only you see this",
+    talked: "You two talked",
+    older: "Show earlier ones",
+    empty: "Nothing here yet.",
+  },
+
   askFirst: {
     /** What to tell them. A mood is noted only for adults. */
     adult:
