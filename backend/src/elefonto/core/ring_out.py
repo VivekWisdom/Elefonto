@@ -5,7 +5,7 @@ it: see docs/phone-line.md.
 """
 
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
@@ -21,6 +21,7 @@ class NoRing(StrEnum):
     ADULTS_ONLY = "adults_only"
     OTHER_LANGUAGE = "other_language"
     NO_NUMBER = "no_number"  # the user must save it first, so that a wrong one is noticed
+    HAS_ACCOUNT = "has_account"  # they agreed to calls in the app. The screen then shows nothing
 
 
 # Said by the agent as its first words. It starts with what it is, says that the call is recorded, and
@@ -49,14 +50,30 @@ def opening(user: str, language: Language) -> str:
 
 def why_not_ring(person: Person, now: datetime) -> Refusal | NoRing | None:
     """`why_not_call` comes first and always counts, also for the practice person: a real phone would
-    ring. So without their recorded yes, after a stop or outside 9 to 8, there is no call."""
-    if reason := why_not_call(replace(person, is_practice=False), now):
+    ring. So without their recorded yes, after a stop or outside 9 to 8, there is no call.
+
+    Someone with an account agreed to calls in the app, not to an AI on their ordinary phone. The
+    hours they chose may be any, and they are never shown to the user, so this answer comes instead."""
+    reason = why_not_call(replace(person, is_practice=False), now)
+    if person.linked_user_id is not None and reason in (None, Refusal.OUTSIDE_HOURS):
+        return NoRing.HAS_ACCOUNT
+    if reason:
         return reason
     if not person.may_chat:
         return NoRing.ADULTS_ONLY
     if person.language not in OPENING:
         return NoRing.OTHER_LANGUAGE
     return None if person.phone_ending else NoRing.NO_NUMBER
+
+
+# Shorter than any night between 8 PM and 9 AM, so it never holds up the next day's call.
+APART = timedelta(hours=12)
+
+
+def used_today(person: Person, last: datetime, now: datetime) -> bool:
+    """Whether the day's one try is gone. The user can change the time zone of a person, and with it
+    the date there, so the hours since the last try count too."""
+    return day_of(person, last) == day_of(person, now) or now - last < APART
 
 
 def day_of(person: Person, now: datetime) -> date:
