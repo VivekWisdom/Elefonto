@@ -1047,7 +1047,7 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **Order:** the spoken answer, then step 1, because it is useful alone and touches no one's data.
 
-**Still to do:** steps 5 and 6 on a real phone with real people, and in Safari. The user switched them on before that. **To decide:** whether 30 sentences a day are enough now that a talk takes several.
+**Still to do:** steps 5 and 6 on a real phone with real people, and in Safari. The user switched them on before that. **Decided on 28 December:** the limit stays at 30 sentences a day for each person.
 
 ## M40: one chat for each person (steps 1 to 3 online)
 
