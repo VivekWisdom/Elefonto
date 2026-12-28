@@ -162,7 +162,7 @@ def made(monkeypatch):
     async def says(_sarvam, text, language, speaker, _rate, _pace):
         return [(speaker, text)]
 
-    async def for_all(_sarvam, _source, targets, said, _may_ask, begin):
+    async def for_all(_sarvam, _source, targets, said, _may_ask, begin, _again):
         texts = {one: f"{one}: {said}" for one in targets}
         begin(texts)
         return translator.Told(texts, answered=True)
@@ -386,6 +386,50 @@ def test_the_ai_isnt_heard_by_itself_through_a_loudspeaker(made):
     made(scenario, *FAMILY)
 
 
+def test_a_sentence_with_a_pause_in_it_is_translated_as_one(made, monkeypatch):
+    """ "Take two tablets after dinner," and "not three" once became two, and the second nonsense."""
+
+    async def scenario(world):
+        await world.talking()
+        meena = world.call.members["meena"]
+        meena.begun.append(time.monotonic())  # she goes on already
+        world.says("meena", "Take two tablets after dinner,")
+        await asyncio.sleep(0.03)
+        assert len(world.heard("t:hi")) == 1
+        meena.begun.clear()
+        world.says("meena", "not three.")
+        await world.until(lambda: len(world.heard("t:hi")) == 2)
+        assert world.heard("t:hi")[1][1] == "hi: Take two tablets after dinner, not three."
+        # Also if she goes on only once the first part is being translated.
+        quick = translator.for_all
+
+        async def for_all(*args):
+            await asyncio.sleep(0.03)
+            return await quick(*args)
+
+        monkeypatch.setattr(translator, "for_all", for_all)
+        world.says("meena", "Come at six,")
+        await asyncio.sleep(0.015)
+        meena.begun.append(time.monotonic())
+        await asyncio.sleep(0.05)
+        assert len(world.heard("t:hi")) == 2
+        meena.begun.clear()
+        world.says("meena", "not at seven.")
+        await world.until(lambda: len(world.heard("t:hi")) == 3)
+        assert world.heard("t:hi")[2][1] == "hi: Come at six, not at seven."
+        texts = [line["text"] for line, to in world.kinds("line") if to == ["meena"]]
+        assert texts[-1] == "Come at six, not at seven." and "Come at six," not in texts
+        # A long one isn't held up, and nobody waits long for a noise that never becomes a word.
+        meena.begun.append(time.monotonic())
+        world.says("meena", "long " * 20)
+        await world.until(lambda: len(world.heard("t:hi")) == 4)
+        monkeypatch.setattr(module, "JOINS_FOR", 0.05)
+        world.says("meena", "short")
+        await world.until(lambda: len(world.heard("t:hi")) == 5)
+
+    made(scenario, *FAMILY)
+
+
 # --- who comes, goes and changes
 
 
@@ -577,7 +621,7 @@ def test_the_words_of_the_newcomer_are_checked_while_they_are_greeted(made, monk
 
 
 def tells(monkeypatch, *failing, answered=True):
-    async def for_all(_sarvam, _source, targets, said, _may_ask, begin):
+    async def for_all(_sarvam, _source, targets, said, _may_ask, begin, _again):
         texts = {one: f"{one}: {said}" for one in targets if one not in failing}
         if answered:
             begin(texts)
@@ -648,7 +692,7 @@ def test_without_a_free_request_it_pauses_instead_of_falling_behind(made, monkey
 def test_a_sentence_refused_for_its_meaning_is_never_heard(made, monkeypatch):
     """Its voice is made while its meaning is checked."""
 
-    async def for_all(_sarvam, _source, targets, said, _may_ask, begin):
+    async def for_all(_sarvam, _source, targets, said, _may_ask, begin, _again):
         texts = {one: f"{one}: {said}" for one in targets}
         begin(texts)
         await asyncio.sleep(0.02)
@@ -847,6 +891,38 @@ def test_the_opposite_is_refused_for_that_language_alone():
 
 def test_the_wrong_letters_are_refused():
     assert HINDI not in into_all(sarvam(RIGHT | {"hindi": "The train is at 8:45."})).texts
+
+
+def test_a_slow_answer_doesnt_lose_the_sentence(monkeypatch):
+    monkeypatch.setattr(translator, "AGAIN_AFTER", 0.02)
+    asked = []
+
+    async def ask():
+        asked.append(1)
+        if len(asked) == 1:
+            await asyncio.sleep(5)
+        return {HINDI: "ठीक"}
+
+    async def refused():
+        asked.append(1)
+        raise httpx.ConnectError("down")
+
+    def soon(work, may):
+        asked.clear()
+
+        async def wait():
+            return await asyncio.wait_for(translator._first_answer(work, lambda: may), 1)
+
+        return asyncio.run(wait())
+
+    assert soon(ask, True) == {HINDI: "ठीक"} and len(asked) == 2
+    with pytest.raises(httpx.ConnectError):
+        soon(refused, True)
+    assert len(asked) == 2
+    monkeypatch.setattr(translator, "ALL_SECONDS", 0.05)
+    with pytest.raises(TimeoutError):
+        soon(ask, False)  # there is no request to spare
+    assert len(asked) == 1
 
 
 @pytest.mark.parametrize("answer", [httpx.ConnectError("down"), "nonsense", "{}", "null"])
