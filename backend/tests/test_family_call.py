@@ -149,7 +149,7 @@ def made(monkeypatch):
     track = SimpleNamespace(create_audio_track=lambda name, source: (name, source))
     monkeypatch.setattr(module.rtc, "LocalAudioTrack", track)
     monkeypatch.setattr(module, "TICK", 0.002)
-    for name in ("PAGE_SECONDS", "CLOSE_SECONDS"):
+    for name in ("PAGE_SECONDS", "CLOSE_SECONDS", "BETWEEN"):
         monkeypatch.setattr(module, name, 0.01)
 
     async def clip(_self, text, _language, *, urgent):

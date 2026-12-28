@@ -67,6 +67,7 @@ PAGE_SECONDS = 0.4  # from the first page that listens to the last one
 
 # Speaking. In each language they are heard one after another, in the order in which they spoke: two
 # made-up voices at once are harder to follow than two people.
+BETWEEN = 0.25  # seconds from one voice to the next, so that nobody takes two sentences for one
 TOO_LATE = 10.0  # seconds. Then it stays written, or they would fall further and further behind
 HURRIES_FROM = 2.5  # seconds of speech that wait already
 HURRIED = 1.2  # times the usual pace
@@ -1092,6 +1093,7 @@ class FamilyCall:
                     await to.source.wait_for_playout()
             finally:
                 await self._send(speaking | {"on": False}, listeners)
+            await asyncio.sleep(BETWEEN)
             return True
 
 
