@@ -56,6 +56,77 @@ export const t = {
   askOff: (name: string) => `Switch off “${name}” for everyone?`,
   elsewhere: "To be set up on the server first",
 
+  costs: "Costs",
+  notMeasured:
+    "Costs aren’t measured yet: the database doesn’t have the tables for them. Run “supabase db push” first.",
+  estimate: (read: string) =>
+    `Our own estimate in rupees, before GST, with Sarvam’s prices of ${read}. Sarvam’s bill is what counts.`,
+  measured: (since: string) => `Measured since ${since}.`,
+  nothingUsed: "Nothing was used yet.",
+  today: "Today",
+  month: "This month",
+  lately: "Last 28 days",
+  eachDay: "Each day",
+  chart: (most: string) => `Cost of each of the last 28 days. The highest is ${most}.`,
+  inNumbers: "All 28 days in numbers",
+  byService: "By service, last 28 days",
+  byFeature: "By feature, last 28 days",
+  mostCostly: "Accounts that cost most, last 28 days",
+  nobodys: "Nobody’s",
+  whatIsNobodys:
+    "Visitors, deleted accounts, and calls to the shared number that were for nobody on a list.",
+  lessThan: "under ₹0.01",
+  noPrice: "price not set",
+  onlyMinutes: "minutes only",
+  minutes: "minutes",
+  requests: (count: number) => (count === 1 ? "1 request" : `${count.toLocaleString("en-IN")} requests`),
+  units: {
+    characters: "characters",
+    tokens_in: "tokens in",
+    tokens_cached: "tokens cached",
+    tokens_out: "tokens out",
+    pages: "pages",
+    voices: "voices",
+    minutes: "minutes",
+    pulses: "times 30 seconds",
+  },
+  /** `Service` in the API. */
+  services: {
+    listening: "Speech to text",
+    dictate: "Dictate",
+    speech: "The AI’s voice",
+    latest_speech: "Sarvam’s latest TTS model",
+    own_voice: "Speaking in a copied voice",
+    voice_copy: "Copying a voice",
+    translation: "Translation",
+    chat: "Sarvam 105B",
+    prism: "Prism",
+    open_model: "Open model for “This month”",
+    pages: "Reading letters",
+    phone_agent: "Phone agent",
+    telephony: "Phone minutes",
+    plan_agent: "Week plan agent",
+    livekit: "LiveKit, while the AI is in a call",
+    unknown: "Another model",
+  },
+  /** `Feature` in `core/prices.py`: what it was for. */
+  uses: {
+    call: "Calls with the AI",
+    recap: "Recaps",
+    translation: "Recaps in another language",
+    voice: "One’s own voice, and hearing the opening",
+    elephant: "The elephant’s card",
+    dictation: "Reminders and notes said aloud",
+    letter: "Letters",
+    questions: "Questions from recaps",
+    month: "“This month”",
+    messages: "Messages",
+    week_plan: "Week plans",
+    phone_line: "The phone line",
+    ring_out: "Ringing ordinary phones",
+    other: "Something else",
+  },
+
   accounts: "Accounts",
   search: "Search by email",
   find: "Search",
@@ -193,3 +264,6 @@ export function when(at: string) {
 
 export const day = (at: string) =>
   `${dayAndMonth(new Date(at), en)} ${new Date(at).getFullYear()}`;
+
+/** Of a day in India, such as "2026-12-28", which is no moment. */
+export const dayOf = (date: string) => day(`${date}T12:00:00Z`);

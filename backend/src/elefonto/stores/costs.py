@@ -2,10 +2,24 @@
 thousands of users don't mean millions of rows, and no row about one use leaves it."""
 
 from .. import store
+from ..core.prices import prices
 
 
 async def add(rows: list[dict]) -> None:
     await store._send("POST", "rpc/add_costs", json={"used": rows})
+
+
+def priced() -> list[dict]:
+    """The prices of today, for the sums that the database makes."""
+    return [
+        {"service": service, "unit": unit, "price": float(price)}
+        for (service, unit), price in prices().items()
+    ]
+
+
+async def read(who: int | None = None) -> dict:
+    """The sums of everything, or of one account."""
+    return await store._send("POST", "rpc/read_costs", json={"prices": priced(), "who": who})
 
 
 async def forget_old() -> None:

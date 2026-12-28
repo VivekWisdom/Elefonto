@@ -35,6 +35,22 @@ const overview = {
 const account = { name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
 const tara = { id: 2, name: "Tara", email: TARA, reaches: true, join: true };
 
+const days = Array.from({ length: 28 }, (_, n) => ({ day: `2026-12-${String(n + 1).padStart(2, "0")}`, rupees: n }));
+const spent = {
+  since: "2026-12-05", today: 27, month: 1234.5, lately: 378, days,
+  services: [
+    { name: "chat", rupees: 300, requests: 12, used: [{ unit: "tokens_in", amount: 1_200_000 }] },
+    { name: "prism", rupees: 0.004, requests: 1, used: [{ unit: "tokens_in", amount: 1000 }] },
+    { name: "latest_speech", rupees: null, requests: 2, used: [{ unit: "characters", amount: 40 }] },
+    { name: "livekit", rupees: null, requests: 3, used: [{ unit: "minutes", amount: 9.5 }] },
+  ],
+  features: [{ name: "recap", rupees: 378, requests: 18, used: [] }],
+};
+const costs = {
+  ...spent, ready: true, prices_of: "2026-12-28", nobodys: 12,
+  most: [{ id: 2, name: "Tara", email: TARA, rupees: 300 }],
+};
+
 beforeEach(() => {
   sent = [];
   refused = {};
@@ -47,6 +63,7 @@ beforeEach(() => {
       { at: "2026-12-27T12:00:00Z", by: MEERA, what: "line:first", about: null, old: null, new: TARA },
     ],
     "GET /api/numbers": [],
+    "GET /api/admin/costs": costs,
     "GET /api/feedback": [],
   };
   Object.assign(globalThis, {
@@ -67,6 +84,12 @@ const page = async (words: unknown = en) => {
 };
 type Page = Awaited<ReturnType<typeof page>>;
 const changes = () => sent.filter(({ method }) => method === "PUT");
+/** As a press on the line of a fold. */
+async function open(shown: Page, title: string) {
+  const fold = shown.all("details").find((one) => one.text.startsWith(title))!;
+  (fold.props.onToggle as (event: object) => void)({ currentTarget: { open: true } });
+  await shown.settle();
+}
 /** The two buttons of the question that is open now. */
 const asked = (shown: Page) => shown.all("div").find((one) => one.props.role === "group");
 
@@ -201,7 +224,7 @@ test("the numbers come first, the rest is folded, and the log is last", async ()
   const { t } = await texts();
   const shown = await page();
   const folds = shown.all("summary").map((one) => one.text);
-  assert.deepEqual(folds, [t.featuresOff(1), t.accounts, t.going, t.wrote, t.changes]);
+  assert.deepEqual(folds, [t.costs, t.featuresOff(1), t.accounts, t.going, t.wrote, t.changes]);
   assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.accounts));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });
@@ -391,9 +414,82 @@ test("/privacy says what the maker sees of every account, and what the log keeps
   const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   assert.match(page, /sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line/);
   assert.doesNotMatch(page, /sees only theirs/);
+  assert.match(page, /The maker of this app sees these amounts for each account, with its name and email address, and what they cost/);
+  assert.match(page, /They’re deleted after 13 months.*stay in the sums without saying whose they were/);
   assert.match(page, /for the maker of this app, or for one other account that the maker has linked it to/);
   assert.match(page, /the internal numbers of the accounts it was about, never a name or an email address\. That line is deleted after a year/);
   const folder = new URL("../../supabase/migrations/", import.meta.url);
   const file = readdirSync(folder).find((one) => one.endsWith("_admin.sql"))!;
   assert.match(readFileSync(new URL(file, folder), "utf8"), /at < now\(\) - interval '1 year'/);
+});
+
+// --- costs
+
+test("costs are read once somebody opens them, and are called an estimate", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/costs"));
+  await open(shown, t.costs);
+  const text = shown.text();
+  assert.ok(text.includes(t.estimate("28 December 2026")) && text.includes(t.measured("5 December 2026")));
+  assert.match(t.estimate(""), /estimate in rupees, before GST.*Sarvam’s bill is what counts/);
+  for (const amount of ["₹27.00", "₹1,234.50", "₹378.00", t.lessThan]) assert.ok(text.includes(amount), amount);
+  assert.ok(text.indexOf(t.byService) < text.indexOf(t.byFeature));
+  assert.ok(text.indexOf(t.byFeature) < text.indexOf(t.mostCostly));
+  assert.ok(text.includes(t.nobodys) && text.includes("1.2M tokens in · 12 requests"));
+});
+
+test("what has no price says so, with its amount, and LiveKit has only minutes", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  await open(shown, t.costs);
+  const row = (name: string) => shown.all("li").find((one) => one.text.startsWith(name))!.text;
+  assert.equal(row(t.services.latest_speech), `${t.services.latest_speech}${t.noPrice}40 characters · 2 requests`);
+  assert.ok(row(t.services.livekit).includes(t.onlyMinutes) && row(t.services.livekit).includes("9.5 minutes"));
+  assert.equal(t.services.latest_speech, "Sarvam’s latest TTS model");
+});
+
+test("each day can be read without pointing, and the one pointed at is named", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  await open(shown, t.costs);
+  const rows = shown.all("details").find((one) => one.text.startsWith(t.inNumbers))!;
+  assert.equal(rows.text.split("₹").length - 1, 28);
+  const chart = shown.all("div").find((one) => one.props.role === "img")!;
+  assert.equal(chart.props["aria-label"], t.chart("₹27.00"));
+  const point = (clientX: number) =>
+    (chart.props.onPointerMove as (event: object) => void)({
+      clientX,
+      currentTarget: { getBoundingClientRect: () => ({ left: 10, width: 280 }) },
+    });
+  const named = () => shown.all("p").find((one) => /^\d+ December 2026: ₹/.test(one.text))!.text;
+  assert.equal(named(), "28 December 2026: ₹27.00");
+  for (const [x, says] of [[35, "3 December 2026: ₹2.00"], [0, "1 December 2026: ₹0.00"], [999, "28 December 2026: ₹27.00"]] as const) {
+    point(x);
+    await shown.settle();
+    assert.equal(named(), says);
+  }
+});
+
+test("before the migration costs say what is missing, and nothing used is no empty chart", async () => {
+  const { t } = await texts();
+  answers["GET /api/admin/costs"] = { ...costs, ready: false, since: null };
+  const before = await page();
+  await open(before, t.costs);
+  assert.ok(before.text().includes(t.notMeasured) && !before.text().includes("₹"));
+  answers["GET /api/admin/costs"] = { ...costs, since: null, services: [], features: [], most: [] };
+  const empty = await page();
+  await open(empty, t.costs);
+  assert.ok(empty.text().includes(t.nothingUsed));
+  assert.ok(!empty.all("div").some((one) => one.props.role === "img"));
+});
+
+test("everything that the API can name has a text", async () => {
+  const { t } = await texts();
+  const source = readFileSync(new URL("../../backend/src/elefonto/core/prices.py", import.meta.url), "utf8");
+  const named = (kind: string) =>
+    [...source.split(`class ${kind}(StrEnum):`)[1].split("\n\n\n")[0].matchAll(/^    [A-Z_]+ = "(\w+)"/gm)].map(([, name]) => name);
+  assert.deepEqual(Object.keys(t.services).sort(), named("Service").sort());
+  assert.deepEqual(Object.keys(t.uses).sort(), named("Feature").sort());
+  assert.deepEqual([...Object.keys(t.units), "seconds"].sort(), named("Unit").sort());
 });

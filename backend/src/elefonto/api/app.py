@@ -78,9 +78,10 @@ from ..sarvam import letter as reader
 from ..sarvam import month as chooser
 from ..stores import accounts as linked
 from ..stores import admin as changes_made
-from ..stores import costs, live, own_phones
+from ..stores import costs as costs_kept
 from ..stores import help as alerts
 from ..stores import line as lines
+from ..stores import live, own_phones
 from ..stores import messages as own_messages
 from ..stores import trust as stops
 from ..stores import words as kept_chats
@@ -92,6 +93,7 @@ from . import (
     answers,
     asks,
     circles,
+    costs,
     direct,
     messages,
     my_hours,
@@ -130,6 +132,7 @@ app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
+app.include_router(costs.router)  # before the next one, which takes the rest of /api/admin
 app.include_router(admin.router)
 
 
@@ -2182,7 +2185,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         circles.tidy_up,
         stops.forget_old_faults,
         changes_made.forget_old_changes,
-        costs.forget_old,
+        costs_kept.forget_old,
     ):
         await by_itself(step)
     if lost := await by_itself(stops.give_up_on_lost_recaps):

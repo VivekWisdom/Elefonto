@@ -12,6 +12,7 @@ from datetime import datetime
 
 from .. import store
 from ..core.rules import Person
+from .costs import priced
 
 logger = logging.getLogger("elefonto.admin")
 
@@ -46,6 +47,18 @@ class Account:
     created_at: str
     phone_access: bool
     is_owner: bool
+
+
+@dataclass(frozen=True)
+class Listed(Account):
+    last_used_on: str | None  # a day, and never a time
+    rupees: float  # what it cost in the last 28 days
+
+
+@dataclass(frozen=True)
+class Page:
+    total: int
+    accounts: list[Listed]
 
 
 @dataclass(frozen=True)
@@ -135,6 +148,14 @@ async def accounts() -> list[Account]:
         "limit": SHOWN,
     }
     return [store._pick(Account, row) for row in await store._send("GET", "users", params=params)]
+
+
+async def page_of_accounts(sorted_by: str, page: int, wanted: str | None = None) -> Page:
+    """`SHOWN` of them, sorted by "newest", "active" or "cost". `wanted` is a part of an email, which
+    stays out of the address."""
+    asked = {"prices": priced(), "sorted": sorted_by, "page": page, "wanted": wanted}
+    found = await store._send("POST", "rpc/list_accounts", json=asked)
+    return Page(found["total"], [store._pick(Listed, row) for row in found["accounts"]])
 
 
 async def with_email(part: str) -> list[Account]:

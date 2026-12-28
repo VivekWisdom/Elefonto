@@ -14,7 +14,7 @@ import pytest
 from fastapi.routing import APIRoute
 
 from elefonto import phone_line, sign_in, store, switches
-from elefonto.api import access, admin, trust
+from elefonto.api import access, admin, costs, trust
 from elefonto.api import app as module
 from elefonto.config import ROOT
 from elefonto.stores import admin as kept
@@ -35,6 +35,7 @@ LOOKS = [
     ("GET", "", None),
     ("GET", "/accounts", None),
     ("GET", "/log", None),
+    ("GET", "/costs", None),
     ("POST", "/accounts", {"email": TARA}),
     ("POST", "/line/look", {"email": TARA}),
 ]
@@ -153,7 +154,20 @@ def test_nobody_can_make_anyone_an_admin_here(home):
 
 
 ACCOUNT = {"name", "email", "since", "phone_access", "is_admin", "has_line"}
+COSTS = {
+    *("since", "today", "month", "lately", "days.day", "days.rupees"),
+    *(
+        f"{which}.{name}"
+        for which in ("services", "features")
+        for name in ("name", "rupees", "requests", "used.unit", "used.amount")
+    ),
+}
 FIELDS = {
+    ("GET", "/api/admin/costs"): {
+        *COSTS,
+        *("ready", "prices_of", "nobodys"),
+        *("most.id", "most.name", "most.email", "most.rupees"),
+    },
     ("GET", "/api/admin"): {
         "ready",
         "lines.line",
@@ -211,7 +225,13 @@ def test_every_answer_has_only_the_fields_on_this_list():
     never about what somebody said, whom they know, or how to reach them."""
     found = {
         (method, route.path): fields_of(route.response_model)
-        for router in (admin.router, access.router, trust.router, module.thoughts.router)
+        for router in (
+            admin.router,
+            costs.router,
+            access.router,
+            trust.router,
+            module.thoughts.router,
+        )
         for route in router.routes
         if isinstance(route, APIRoute) and route.endpoint.__name__ != "nothing_else"
         for method in route.methods
