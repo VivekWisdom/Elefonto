@@ -15,13 +15,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
 from .. import budget, faults, notify, phone_line, store, switches, usage
-from ..core import availability, incoming, limits
+from ..core import availability, details, incoming, limits
 from ..core.flow import Event, Outcome
 from ..core.language import Language, in_language
 from ..core.prices import Feature as For
 from ..core.ring_out import (
     HEARD_WITHIN,
     NoRing,
+    can_be_asked,
     day_of,
     is_offered,
     is_unclear,
@@ -29,7 +30,7 @@ from ..core.ring_out import (
     used_today,
     why_not_ring,
 )
-from ..core.rules import Person, Refusal
+from ..core.rules import Person, Refusal, why_not_call
 from ..sarvam import recap, ring_out, voice
 from ..stores import ring_out as rings
 from ..switches import Feature
@@ -141,6 +142,8 @@ async def today_with(person: Person, told: rings.Told, now: datetime) -> RingVie
         silent = last.state == "ringing" and now - last.created_at > HEARD_WITHIN
         state = "unknown" if silent else last.state
     cannot = why_not(person, told, last, now)
+    if cannot is Refusal.OUTSIDE_HOURS:
+        cannot = None  # the hours they chose are theirs. A press says that their phone is silent
     return RingView(on=True, asks=is_offered(person), cannot=cannot, state=state)
 
 
@@ -157,10 +160,19 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
     also ends the pause after a call that nobody could check."""
     from . import app
 
-    if not (may_use(user) and is_offered(person) and await rings.told(person.id)):
+    if not (may_use(user) and can_be_asked(person) and await rings.told(person.id)):
         raise HTTPException(404, NOT_HERE)
-    app.check_yes(person)
-    await rings.they_agreed(person.id)
+    if person.linked_user_id is None:
+        app.check_yes(person)
+        await rings.they_agreed(person.id)
+        return
+    # They said yes to the rest themselves, in their account. That yes stays as it is.
+    reason = why_not_call(person, datetime.now(UTC))
+    if reason and reason is not Refusal.OUTSIDE_HOURS:
+        raise HTTPException(409, reason)
+    if details.missing(person):
+        raise HTTPException(409, app.DETAILS_MISSING)
+    await rings.also_by_phone(person.id)
 
 
 @router.post("/api/people/{person_id}/phone-ring", status_code=204)
@@ -172,7 +184,8 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
         raise HTTPException(404, NOT_HERE)
     using, line = found
     now, last = datetime.now(UTC), await rings.latest(person.id)
-    if reason := why_not(person, told, last, now):
+    reason = why_not(person, told, last, now)
+    if reason and reason is not Refusal.OUTSIDE_HOURS:
         raise HTTPException(409, reason)
     if availability.suits_now(person, now) is False and not wanted.confirmed:
         raise HTTPException(409, OUTSIDE_THEIR_TIMES)
@@ -180,6 +193,12 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
     # First the day's one try, then the limits: whatever fails from here on, nobody is rung twice.
     if last and used_today(person, last.created_at, now):
         raise HTTPException(409, "rang_today")
+    if reason:
+        # The limit comes first, as it would at any other hour: once nothing can ring any more, the
+        # answer must not tell the hours they chose.
+        if full := await budget.used_up(limits.Kind.RING_OUT, user):
+            raise HTTPException(429, full)
+        raise HTTPException(409, "silent")  # as for a call in the app
     ring_id = await rings.claim(person.id, day_of(person, now))
     if ring_id is None:  # pressed twice at once
         raise HTTPException(409, "rang_today")

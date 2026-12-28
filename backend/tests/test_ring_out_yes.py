@@ -1,6 +1,7 @@
 """Before the AI rings an ordinary phone: they knew of it when they said yes, and nobody has to fear
 that a stop was missed on the last call. On a made-up database, with the real queries."""
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -11,21 +12,24 @@ from elefonto import phone_line, store
 from elefonto.api import app as module
 from elefonto.api import ring_out as api
 from elefonto.config import ROOT
-from elefonto.core import rules
+from elefonto.core import limits, rules
 from elefonto.core.flow import Event
 from elefonto.core.language import Language
 from elefonto.core.recap import Kind, Note, Recap
 from elefonto.core.ring_out import HEARD_WITHIN, NoRing, is_offered, is_unclear, why_not_ring
 from elefonto.sarvam import recap as writer
 from elefonto.sarvam import ring_out
+from elefonto.stores import accounts
 
 from .test_live import KEY
 from .test_phone_line import HASHING, HOOK, NUMBER, SIGNING
 from .test_ring_out import SAID_YES, SETTINGS
 from .test_rules import NOON, person
+from .world import NEVER, accept, invite
 
 MIGRATION = ROOT / "supabase/migrations/20261228180000_ring_out_yes.sql"
 DAY = timedelta(days=1)
+IN_HOURS = rules.in_calling_hours
 
 
 def ago(**time) -> str:
@@ -162,9 +166,7 @@ def test_this_yes_goes_by_the_rules_of_every_yes(home):
     assert refused.status_code == 422
 
 
-@pytest.mark.parametrize(
-    ("change", "value"), [("is_adult", False), ("language", "ta"), ("linked_user_id", 99)]
-)
+@pytest.mark.parametrize(("change", "value"), [("is_adult", False), ("language", "ta")])
 def test_nobody_is_asked_for_what_cannot_happen(home, change, value):
     home.kamla[change] = value
     assert look(home)["asks"] is False
@@ -432,3 +434,139 @@ def test_it_is_offered_only_in_a_language_that_the_ai_rings_in():
     assert [each for each in Language if is_offered(person(language=each))] == [
         each for each in Language if each in ring_out.LANGUAGES
     ]
+
+
+# --- someone who has an account
+
+
+@pytest.fixture
+def linked(home):
+    """Kamla has an account now, and accepted Meera's invite a moment ago."""
+    home.theirs = home.account("Kamla")
+    home.kamla |= {"consent_at": None, "relation": "aunt"}
+    answer = accept(home.theirs, invite(home.meera, home.kamla))
+    assert answer.status_code == 200, answer.text
+    home.told.clear()
+    return home
+
+
+def their_row(home) -> dict:
+    """What Kamla's own space holds about Meera."""
+    mine = home.user(home.meera)["id"]
+    return next(row for row in home.db.rows("people") if row.get("linked_user_id") == mine)
+
+
+def test_their_account_is_no_yes_to_their_ordinary_phone(linked):
+    seen = {"on": True, "asks": False, "cannot": NoRing.NOT_TOLD, "state": None}
+    assert look(linked) == seen
+    assert press(linked).json()["detail"] == NoRing.NOT_TOLD and not linked.placed
+
+
+def test_with_that_yes_it_rings_and_the_connection_stays_as_it_was(linked):
+    before = dict(linked.kamla)
+    other_side = [dict(row) for row in linked.db.rows("people") if row is not linked.kamla]
+    assert say_yes(linked) == 204
+    changed = {key for key, value in linked.kamla.items() if value != before.get(key)}
+    assert changed == {"phone_told_at"}
+    assert other_side == [row for row in linked.db.rows("people") if row is not linked.kamla]
+    assert look(linked)["cannot"] is None
+    assert press(linked).status_code == 204 and len(linked.placed) == 1
+
+
+def test_their_hours_count_and_show_only_after_a_press(linked, monkeypatch):
+    say_yes(linked)
+    monkeypatch.setattr(rules, "in_calling_hours", IN_HOURS)
+    linked.user(linked.theirs)["ring_hours"] = NEVER
+    seen = look(linked)
+    assert seen["cannot"] is None and "hours" not in json.dumps(seen)
+    refused = press(linked)
+    assert (refused.status_code, refused.json()["detail"]) == (409, "silent")
+    assert not linked.placed and not linked.db.rows("phone_rings")  # the day's try is still there
+
+
+@pytest.mark.parametrize("hours", [None, NEVER])
+def test_once_nothing_can_ring_the_answer_does_not_tell_their_hours(linked, monkeypatch, hours):
+    say_yes(linked)
+    monkeypatch.setattr(rules, "in_calling_hours", IN_HOURS)
+    linked.user(linked.theirs)["ring_hours"] = hours
+
+    async def full(_kind, _user, **_):
+        return limits.TooMany.YOURS
+
+    monkeypatch.setattr(store, "use", full)
+    monkeypatch.setattr(store, "used_up", full)
+    refused = press(linked)
+    assert (refused.status_code, refused.json()["detail"]) == (429, limits.TooMany.YOURS)
+    assert not linked.placed and not linked.db.rows("phone_rings")
+
+
+def test_who_they_are_is_filled_in_before_any_yes(linked):
+    """Picked from the contacts: the time zone is still only a guess."""
+    linked.kamla["relation"] = ""
+    assert say_yes(linked) == 409 and linked.kamla["phone_told_at"] is None
+
+
+def test_an_emergency_on_that_call_is_alerted(linked):
+    say_yes(linked)
+    press(linked)
+    linked.heard = {Event.EMERGENCY}
+    outcome(linked, [HELLO, THEIRS])
+    ((name, note, _),) = linked.told
+    assert (name, note["kind"], note["name"]) == ("Meera", "emergency", "Kamla")
+    assert linked.kamla["stopped_at"] is None
+
+
+def test_a_stop_that_is_read_late_still_ends_it_for_both(linked):
+    say_yes(linked)
+    press(linked)
+    linked.heard = phone_line.Unchecked("no answer")
+    outcome(linked, [HELLO, THEIRS])
+    assert linked.kamla["stopped_at"] is None
+    linked.heard = {Event.STOP}
+    outcome(linked, [HELLO, THEIRS])
+    assert linked.kamla["stopped_at"] and their_row(linked)["stopped_at"]
+
+
+def test_once_their_account_is_gone_that_yes_is_over(linked):
+    say_yes(linked)
+    asyncio.run(accounts.leave_all(linked.user(linked.theirs)["id"]))
+    assert linked.kamla["linked_user_id"] is None
+    assert press(linked).json()["detail"] == rules.Refusal.NO_CONSENT and not linked.placed
+
+
+def test_when_either_ends_the_connection_that_yes_is_over(linked):
+    say_yes(linked)
+    ended = linked.theirs.delete(f"/api/people/{their_row(linked)['id']}/connection")
+    assert ended.status_code == 204
+    assert press(linked).status_code == 409 and not linked.placed
+    assert say_yes(linked) == 409
+    # Connected again: a new yes to the app, and none to their ordinary phone.
+    again = accept(linked.theirs, invite(linked.meera, linked.kamla))
+    assert again.status_code == 200, again.text
+    assert look(linked)["cannot"] == NoRing.NOT_TOLD
+
+
+def test_a_stop_on_that_call_ends_it_for_both(linked):
+    say_yes(linked)
+    press(linked)
+    linked.heard = {Event.STOP}
+    outcome(linked, [HELLO, THEIRS])
+    assert linked.kamla["stopped_at"] and their_row(linked)["stopped_at"]
+    assert press(linked).status_code == 409 and say_yes(linked) == 409
+    assert len(linked.placed) == 1
+
+
+def test_after_a_call_nobody_could_check_a_new_yes_ends_the_pause(linked):
+    say_yes(linked)
+    press(linked)
+    outcome(linked, [])
+    a_day_later(linked)
+    assert look(linked)["cannot"] == NoRing.NOT_CHECKED
+    connected_at = linked.kamla["consent_at"]
+    assert say_yes(linked) == 204
+    assert look(linked)["cannot"] is None and linked.kamla["consent_at"] == connected_at
+
+
+def test_a_stop_we_heard_is_settled_before_anything_about_their_phone(linked):
+    linked.kamla["stop_heard_at"] = ago(minutes=1)
+    assert say_yes(linked) == 409 and linked.kamla["phone_told_at"] is None

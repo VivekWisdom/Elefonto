@@ -6,7 +6,7 @@
 
 1. `RING_OUT=1` and all seven settings below are on the server, and the four of the phone line. The user is the owner, or an account that the owner named (`users.phone_access`).
 2. The user presses the button on that person's page, for this one call. Nothing else in the code can place one.
-3. `why_not_call()` agrees: they said yes and never said stop. There are no fixed hours since 29 December 2026: outside the times that the user noted for them, the page asks first. That counts for the practice person too. They are an adult, and their calls are in Hindi or English. Their yes was to the message that says an AI may ring their ordinary phone, that the user gets a summary and that Sarvam records the call: see "Their yes" below. We know how the last such call went, or they were asked since: see "When we don't know". Someone with an account is never rung this way: they agreed to calls in the app, and the hours they chose there may be any.
+3. `why_not_call()` agrees: they said yes and never said stop. There are no fixed hours since 29 December 2026: outside the times that the user noted for them, the page asks first. That counts for the practice person too. They are an adult, and their calls are in Hindi or English. Their yes was to the message that says an AI may ring their ordinary phone, that the user gets a summary and that Sarvam records the call: see "Their yes" below. We know how the last such call went, or they were asked since: see "When we don't know". Someone with an account can be rung this way too, since 29 December 2026, but only after a yes of its own and within the hours they chose there: see "Someone with an account" below.
 4. The user types the number. We keep only a keyed hash and four digits, which can't be dialled. What is typed must match that hash, so a slip can't ring a stranger. It goes to Sarvam in that one request. We never store or log it.
 5. The day's one try for this person isn't used (the same day where they live, or less than 12 hours ago, so that a changed time zone gives no second one), and neither is the day's limit (2 for each account, 10 for all, the owner too).
 
@@ -18,6 +18,15 @@ There is never a second try, not even after an error. If Sarvam doesn't answer, 
 - That yes goes to `/phone-ring/yes`, which sets `people.phone_told_at` and `consent_at` in one write, with the same time. It counts only while it isn't older than `consent_at`, so any later yes to links alone ends it.
 - No earlier yes counts. The fold "The AI rings their phone" then asks for the new one instead of a number.
 - This needs the migration `20261228180000_ring_out_yes.sql`. Without it the server takes ringing out as off, whatever its settings say.
+
+## Someone with an account
+
+They agreed to calls in the app, where no AI is in the call. That is no yes to an AI on their ordinary phone.
+
+- The fold asks for that yes with a short message of its own (`messageAboutPhone` in `web/lib/to-them.ts`): an AI may ring their ordinary phone, the user gets a summary, Sarvam records it, and a stop said to the AI ends the connection between the two in the app, with their calls and what they write. The page tells the user the same. Whoever was picked from the contacts needs a relation, an age and a time zone first.
+- The yes sets only `people.phone_told_at`. `consent_at` says when the two were connected, and stays. If either ends the connection, or they connect again, that yes is over.
+- The hours they chose in their account count. The user is never shown them: the page looks ready, and only a press says that their phone is silent. The day's try isn't used then. Once the day's limit is reached, the answer is the limit at every hour, so it can't be used to find out the hours.
+- A stop on that call ends the connection for both, as a stop anywhere else does.
 
 ## When we don't know
 

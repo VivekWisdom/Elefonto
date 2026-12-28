@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -455,21 +456,25 @@ def test_an_answered_call_without_its_words_is_counted_as_a_fault(taken, client,
 # --- attempts to get round the rules
 
 
-@pytest.mark.parametrize("ring_hours", [None, {}])
-def test_the_ordinary_phone_of_someone_with_an_account_never_rings(
-    out,
-    client,  # noqa: F811
-    database,  # noqa: F811
-    ring_hours,
-):
-    """They agreed to calls in the app, and may have chosen any hour or none. Nothing here says which."""
-    side = rules.TheirSide(agreed=True, ring_hours=ring_hours, timezone="Asia/Kolkata")
-    who = person(phone_ending="1234", linked_user_id=2, their_side=side)
-    database["person"] = who
-    assert press(client).json()["detail"] == NoRing.HAS_ACCOUNT
-    assert not out["placed"]
-    at_night = datetime(2026, 12, 26, 21, 0, tzinfo=UTC)
-    assert why_not_ring(who, NOW) == why_not_ring(who, at_night) == NoRing.HAS_ACCOUNT
+def test_an_account_alone_is_no_yes_to_a_call_on_the_ordinary_phone():
+    """They agreed to calls in the app. The hours they chose there count too, and come last."""
+    yes = datetime(2026, 12, 1, tzinfo=UTC)
+    nights = {
+        day: {"from": "22:00", "to": "04:00"}
+        for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    }
+    side = rules.TheirSide(agreed=True, ring_hours=None, timezone="Asia/Kolkata")
+    who = person(phone_ending="1234", linked_user_id=2, their_side=side, consent_at=yes.isoformat())
+    noon, night = (datetime(2026, 12, 26, hour, 30, tzinfo=UTC) for hour in (6, 18))
+    assert why_not_ring(who, noon, told_at=None) == NoRing.NOT_TOLD
+    assert why_not_ring(who, noon, told_at=yes - timedelta(days=1)) == NoRing.NOT_TOLD
+    assert why_not_ring(who, noon, told_at=yes + timedelta(days=1)) is None
+    asleep = replace(who, their_side=replace(side, ring_hours=nights))
+    assert why_not_ring(asleep, night, told_at=yes) is None
+    assert why_not_ring(asleep, noon, told_at=yes) == rules.Refusal.OUTSIDE_HOURS
+    assert why_not_ring(asleep, noon, told_at=None) == NoRing.NOT_TOLD
+    ended = replace(who, their_side=replace(side, agreed=False))
+    assert why_not_ring(ended, noon, told_at=yes) == rules.Refusal.NO_CONSENT
 
 
 @pytest.mark.parametrize("zone", ["Pacific/Auckland", "America/New_York", "Asia/Kolkata"])

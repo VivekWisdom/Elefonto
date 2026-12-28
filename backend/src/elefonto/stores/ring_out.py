@@ -57,6 +57,13 @@ async def they_agreed(person_id: int) -> None:
     await store.record_consent(person_id, consent_at=now, phone_told_at=now)
 
 
+async def also_by_phone(person_id: int) -> None:
+    """For someone with an account. `consent_at` stays: it says when the two were connected."""
+    params = {"id": f"eq.{person_id}", "stopped_at": "is.null", "stop_heard_at": "is.null"}
+    now = store._now()
+    await store._send("PATCH", "people", params=params, json={"phone_told_at": now})
+
+
 async def claim(person_id: int, on_day: date) -> UUID | None:
     """The one try for this day, or None if it is gone. The database decides, so pressing twice at
     once can't ring twice."""
