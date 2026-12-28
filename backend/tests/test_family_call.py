@@ -450,6 +450,21 @@ def test_someone_can_change_their_language(made):
     made(scenario, *FAMILY)
 
 
+def test_who_comes_back_is_heard_in_their_own_voice_until_we_hear_them(made):
+    """Once a sentence said right after coming back was heard by nobody, in no voice."""
+
+    async def scenario(world):
+        await world.talking()
+        world.room.goes("ravi")
+        world.room.comes("ravi", "ta")
+        await world.until(lambda: world.status.direct == ("ravi",))
+        world.call._is_deaf(world.call.members["ravi"], False)  # Saaras is connected again
+        await world.talking()
+        assert world.heard("a:ravi") == []  # he has heard the hello
+
+    made(scenario, *FAMILY, ("gita", "ta"))
+
+
 def test_with_one_language_left_nobody_is_heard(made, monkeypatch):
     monkeypatch.setattr(module, "ONE_LANGUAGE_SECONDS", 0.1)
 

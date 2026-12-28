@@ -73,7 +73,7 @@ CAPTIONS_SECONDS = 20  # that the page says so, after the last sentence that was
 # Trouble
 MAX_FAILURES = 3  # sentences in a row in which no model answered
 SLOT_SECONDS = 6  # to wait for a free request. Meanwhile what they say is put together
-WORKS_AFTER = 3  # seconds without a refusal
+WORKS_AFTER = 1.5  # seconds without a refusal
 CHAT_TO_SPARE = 8  # requests that are left before one is spent on a second try
 TRIES_AGAIN_AFTER = 8  # seconds of a pause
 PAUSES_AT_MOST = 180
@@ -198,7 +198,10 @@ class FamilyCall:
     def languages(self) -> set[Language]:
         return {one.language for one in self.here}
 
-    def _run(self, work: Coroutine, tasks: set[asyncio.Task] | None = None) -> asyncio.Task:
+    def _run(
+        self, work: Coroutine, tasks: set[asyncio.Task] | None = None, *, may_fail: bool = False
+    ) -> asyncio.Task:
+        """`may_fail`: whoever waits for it sees the error."""
         kept = self.tasks if tasks is None else tasks
         task = asyncio.create_task(work)
         kept.add(task)
@@ -206,7 +209,7 @@ class FamilyCall:
         def done(ended: asyncio.Task) -> None:
             kept.discard(ended)
             # The kind only. Its text could hold what someone said.
-            if not ended.cancelled() and (error := ended.exception()):
+            if not ended.cancelled() and (error := ended.exception()) and not may_fail:
                 logger.error("a part of the family call broke (%s)", type(error).__name__)
 
         task.add_done_callback(done)
@@ -417,6 +420,7 @@ class FamilyCall:
             self.removed.add(who.identity)
         if member := self.members.get(who.identity):
             member.here = False
+            member.deaf = True  # if they come back, everyone hears them until we do
             self._arrange()
 
     def _changed(self, who: rtc.RemoteParticipant) -> None:
@@ -962,7 +966,8 @@ class FamilyCall:
             sounds[language] = self._run(
                 voice.family_says(
                     self.sarvam, texts[language], language, member.speaker, SAMPLE_RATE, pace
-                )
+                ),
+                may_fail=True,
             )
         return sounds
 
