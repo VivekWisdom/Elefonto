@@ -54,6 +54,17 @@ _MONTHS: dict[Language, str] = {
     Language.MALAYALAM: "ജനുവരി ഫെബ്രുവരി മാർച്ച് ഏപ്രിൽ മേയ്|മെയ് ജൂൺ ജൂലൈ|ജൂലായ് ഓഗസ്റ്റ്|ആഗസ്റ്റ് സെപ്റ്റംബർ|സെപ്തംബർ ഒക്ടോബർ നവംബർ ഡിസംബർ",
 }
 _MAY = 5
+# In May, from May: with an ending it is no whole word any more. மேல is "on top", so it isn't here.
+_IN_MAY: dict[Language, str] = {
+    Language.MARATHI: "मेमध्ये|मेमधे|मेच्या|मेपर्यंत|मेपासून",
+    Language.GUJARATI: "મેમાં|મેની|મેના|મેનો|મેનું|મેથી|મેએ",
+    Language.BENGALI: "মেতে|মে'র",
+    Language.ODIA: "ମଇରେ|ମଇର|ମେରେ|ମଇଠାରୁ",
+    Language.TAMIL: "மேயில்|மேயிலே|மேயிலிருந்து",
+    Language.TELUGU: "మేలో|మేలోనే|మేనెలలో|మేకి",
+    Language.KANNADA: "ಮೇನಲ್ಲಿ|ಮೇಯಲ್ಲಿ|ಮೇಲ್ಲಿ|ಮೇಗೆ|ಮೇನಿಂದ",
+    Language.MALAYALAM: "മേയിൽ|മേയ്യിൽ|മെയ്യിൽ|മെയ്യിലാണ്|മേയിലാണ്|മേയിലെ",
+}
 # "May I come?" is no month, and neither is "march" as a verb.
 _ENGLISH_MAY = re.compile(
     r"\b(?:in|of|on|since|till|until|by|next|last|this|from|\d(?:st|nd|rd|th)?) (?:may|march)\b"
@@ -83,6 +94,9 @@ def _another_day(ones: str, twos: str, source: Language, target: Language) -> bo
 
 def _months(words: str, language: Language) -> set[int]:
     found = set()
+    with_ending = unicodedata.normalize("NFC", _IN_MAY.get(language, ""))
+    if any(f" {name} " in words for name in with_ending.split("|") if name):
+        found.add(_MAY)
     for month, names in enumerate(_MONTHS[language].split(), 1):
         for name in names.split("|"):
             name = unicodedata.normalize("NFC", name)

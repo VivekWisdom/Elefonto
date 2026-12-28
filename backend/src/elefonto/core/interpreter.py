@@ -83,12 +83,15 @@ def prompt(source: Language, target: Language, relation: str, *, user_speaks: bo
     )
 
 
+def is_well_formed(original: str, text: str, target: Language) -> bool:
+    """In the right letters, and not much longer than what was said."""
+    return in_script(text, target) and len(text) <= LONGEST * max(len(original), 20)
+
+
 def is_usable(original: str, text: str, source: Language, target: Language) -> bool:
     """A wrong time or amount is worse than no translation, so it counts as a failure."""
-    return (
-        in_script(text, target)
-        and len(text) <= LONGEST * max(len(original), 20)
-        and numbers.survive(original, text, source, target)
+    return is_well_formed(original, text, target) and numbers.survive(
+        original, text, source, target
     )
 
 

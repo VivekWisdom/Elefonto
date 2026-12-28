@@ -558,7 +558,8 @@ def days_in(text: str, language: Language) -> set[int]:
     } | {day for day, beside in _DAYS_BESIDE.get(language, {}).items() if re.search(beside, text)}
 
 
-def _as_read(text: str, language: Language) -> said_numbers.Reading:
+def as_read(text: str, language: Language) -> tuple[str, said_numbers.Reading]:
+    """What is found in a text, and the text in which its places count."""
     text = in_digits(text, language)
     if language is Language.ENGLISH:
         text = re.sub(
@@ -571,7 +572,20 @@ def _as_read(text: str, language: Language) -> said_numbers.Reading:
             text,
             flags=re.IGNORECASE,
         )
-    return said_numbers.read(text, language)
+    return text, said_numbers.read(text, language)
+
+
+def days_at(text: str, language: Language) -> list[tuple[int, int, int]]:
+    """Each weekday, 0 for Monday, and where it begins and ends. Also those said in English."""
+    found = []
+    for one in {language, Language.ENGLISH}:
+        names = [
+            (name, day) for day, names in enumerate(_DAYS[one].split()) for name in names.split("|")
+        ] + [(name, day) for day, name in _DAYS_BESIDE.get(one, {}).items()]
+        for name, day in names:
+            for match in re.finditer(rf"(?<!\w){_same_letters(name)}", text, re.IGNORECASE):
+                found.append((match.start(), match.end(), day))
+    return sorted(found)
 
 
 def _names_a_day(text: str, language: Language) -> bool:
@@ -588,7 +602,7 @@ def without_added_part(original: str, text: str, source: Language, target: Langu
 
     Elsewhere it stays: in Hindi, dinner is "the night's food".
     """
-    said = _as_read(original, source)
+    _, said = as_read(original, source)
     # "15:26" says the half of the day too.
     if not said.facts or said.parts or any(fact.half for fact in said.facts):
         return text
@@ -624,7 +638,7 @@ def survive(
 
     When not `strict`, a number may also have become a word that only a reader can check.
     """
-    before, after = _as_read(original, source), _as_read(text, target)
+    (_, before), (_, after) = as_read(original, source), as_read(text, target)
     days, translated = days_in(original, source), days_in(text, target)
     if days and days != translated and (translated or (strict and not _names_a_day(text, target))):
         return False
