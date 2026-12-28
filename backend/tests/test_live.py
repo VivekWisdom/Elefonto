@@ -146,6 +146,8 @@ def test_the_app_shows_it_too_and_then_that_they_rang(house, lines_shown, silent
     assert (on.title, on.body, rang.title, rang.body) == ("Kamla", said[0], "Kamla", said[1])
     assert on.replaces == rang.replaces != ""  # the second takes the place of the first
     assert on.waits == notify.CALL_SECONDS and on.urgent and not rang.urgent
+    (row,) = rows(house)
+    assert (on.opens, rang.opens) == (f"/live#{row['id']}", f"/people/{house.kamla['id']}")
     assert house.pushed == []  # it never rings
 
 

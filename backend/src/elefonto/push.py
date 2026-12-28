@@ -78,6 +78,7 @@ class Notice:
     replaces: str = ""  # a later one with the same words here takes its place on the screen
     waits: int = NOTICE_WAITS_SECONDS
     urgent: bool = False  # wakes a sleeping phone
+    opens: str = ""  # our own page behind it. The app has a list of those it opens (`links.ts`)
 
 
 class Service(Protocol):
@@ -136,7 +137,7 @@ class Google:
         return await self._post(http, push_token, message)
 
     async def show(self, http: httpx.AsyncClient, push_token: str, notice: Notice) -> Sent:
-        """Without data, so that nothing in it could be taken for a ring."""
+        """Its only data is the page to open, so nothing in it could be taken for a ring."""
         android: dict = {"ttl": f"{notice.waits}s"}
         if notice.urgent:
             android["priority"] = "HIGH"
@@ -146,6 +147,8 @@ class Google:
             "notification": {"title": notice.title, "body": notice.body},
             "android": android,
         }
+        if notice.opens:
+            message["data"] = {"open": notice.opens}
         return await self._post(http, push_token, message)
 
     async def _post(self, http: httpx.AsyncClient, push_token: str, message: dict) -> Sent:

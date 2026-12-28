@@ -27,7 +27,9 @@ export type ToPage =
   /** Everyone, for the page to tick from. Not allowed: the phone keeps its contacts to itself. */
   | { type: "contact-list"; allowed: boolean; people: Person[] }
   /** Only when asked. A website that doesn't know it never asks. */
-  | { type: "version"; version: string };
+  | { type: "version"; version: string }
+  /** A line on the phone was pressed. An older website drops it and stays where it is. */
+  | { type: "open"; page: string };
 
 const MOST = 8000; // no honest message is longer
 const TOKEN = /^[\x21-\x7e]{1,512}$/;

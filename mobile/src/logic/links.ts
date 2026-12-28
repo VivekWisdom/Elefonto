@@ -36,3 +36,12 @@ export function connectCode(text: string | null | undefined, scheme: string, sit
 export function startAt(site: string, invite: string | null) {
   return invite ? `${site}/connect#${invite}` : `${site}/`;
 }
+
+/**
+ * The page behind a line on the phone that was pressed, from what came with it. Only these few of our
+ * own: the same list as in `web/lib/phone-app.ts`.
+ */
+export function pageBehind(data: unknown): string | null {
+  const page = (data as { open?: unknown } | null | undefined)?.open;
+  return typeof page === "string" && /^(\/live#[0-9a-f-]{36}|\/people\/\d{1,12})$/.test(page) ? page : null;
+}

@@ -178,7 +178,10 @@ def test_their_android_phone_shows_a_line_and_never_rings(world, monkeypatch):
     world.phone(other, "made-up:another-token")
     assert accept(other, invite(one, add(one))).status_code == 200
     body = rings.READY[Language.BENGALI]
-    assert shown == [(["made-up:android-token"], push.Notice("Didi", body))]
+    ((tokens, notice),) = shown
+    assert tokens == ["made-up:android-token"]
+    assert notice == push.Notice("Didi", body, opens=notice.opens)
+    assert re.fullmatch(r"/people/\d+", notice.opens)
     assert world.pushed == []  # no ring
 
 
