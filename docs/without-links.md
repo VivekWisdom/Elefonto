@@ -37,6 +37,21 @@ Off without `DIAL=1`, on no screen yet, and only for numbers that begin with +99
 
 From Call to the ring it took 7 to 9 seconds there, because the AI makes its first lines before. The phones are in `scripts/pretend_phones`.
 
+## Phone sound
+
+Tried on 28 December with Sarvam's real models, in all 11 languages: 5 stops, 5 calls for help and 2 harmless lines in each, written by an agent that never saw our word lists. Stock voices spoke them. They then went through what a phone line does to sound, Saaras wrote them down, and Prism read them as in a chat.
+
+| | Normal line | Bad line: street noise, and squeezed twice as on an old mobile network |
+|---|---|---|
+| Stops understood | 55 of 55 | 54 of 55 |
+| Calls for help understood | 54 of 55 | 49 of 52 |
+| Harmless lines left alone | 22 of 22 | 20 of 20 |
+
+- Five sentences weren't tried on the bad line, because the credits set aside for this were used up.
+- The one call for help missed on both lines, in Odia (many sleeping pills taken), was written down word for word. So the phone wasn't the reason: Prism didn't see the danger, and it wouldn't on a call by link either.
+- Our word lists, which are only asked while Prism is silent, know three of the four missed sentences. **Worth doing for every call:** if they see danger and Prism doesn't, ask 105B too, before anything happens. Alone they raise too many false alarms.
+- **Not shown:** real people, old voices, dialects, a loudspeaker, a dropped word, or live listening. The clips were sent whole, while a call listens as they speak.
+
 ## Three ways to ring
 
 | Way | They need | Good | Not good |
@@ -80,7 +95,7 @@ And only you can open the accounts, have the law answered in writing, and allow 
 
 ## In this order
 
-1. **With pretend phones.** Built and tried, see above. **Still to come in this step:** "stop calling me" and calls for help in phone sound, understood by Sarvam's real models in all 11 languages. It costs a few credits.
+1. **With pretend phones.** Built and tried, see above. Phone sound is tried too, with Sarvam's real models: see "Phone sound".
 2. **WhatsApp or phone, to your own number only.** Whichever account and clearance comes first.
 3. **One parent who agreed,** then a few families.
 4. **The link moves behind "Other ways to reach them".**
