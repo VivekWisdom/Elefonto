@@ -1,6 +1,7 @@
 "use client";
 
 import { useMayHaveWords } from "@/components/keep-words";
+import { LogoMark } from "@/components/logo/logo-mark";
 import { useMe, useWords } from "@/components/screens";
 import { chip, hint } from "@/lib/ui";
 
@@ -8,7 +9,7 @@ const button = "rounded-full px-5 py-2 text-center text-lg font-semibold";
 const main = `${button} bg-accent text-white`;
 const other = `${button} border-2 border-foreground/20`;
 
-export type Of = "add" | "call" | "busy" | "remind" | "secret" | "help" | "voice";
+export type Of = "add" | "call" | "tell" | "busy" | "remind" | "secret" | "help" | "voice";
 
 /**
  * A small screen of the app, drawn with the app's own words, so that it is in every language and
@@ -31,14 +32,8 @@ function Inside({ of, them }: { of: Of; them: string }) {
     case "add":
       return (
         <>
-          <p className="flex items-start gap-3 text-lg">
-            <svg viewBox="0 0 24 24" className="mt-0.5 size-6 shrink-0">
-              <rect width="24" height="24" rx="5" className="fill-accent" />
-              <path d="m6 12.5 4 4 8-9" className="fill-none stroke-white stroke-[2.5]" />
-            </svg>
-            {t.askFirst.saidYes(them)}
-          </p>
-          <p className={main}>{t.askFirst.save}</p>
+          <p className="text-2xl font-semibold">{t.contactFile.invite(them)}</p>
+          <p className={main}>{t.account.inviteShort}</p>
         </>
       );
     case "call":
@@ -47,6 +42,13 @@ function Inside({ of, them }: { of: Of; them: string }) {
           <p className="text-2xl font-semibold">{t.ring.free(them)}</p>
           <p className={main}>{t.ring.join}</p>
         </>
+      );
+    case "tell":
+      return (
+        <p className={`${other} flex items-center gap-3 self-start py-1! pl-1.5!`}>
+          <LogoMark state="calm" moves={false} className="size-10 shrink-0 rounded-full" />
+          {t.tell.open}
+        </p>
       );
     case "busy":
       return (

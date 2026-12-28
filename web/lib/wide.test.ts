@@ -10,7 +10,10 @@ const files = ["app", "components"].flatMap((folder) =>
     .map((file) => path.join(folder, file)),
 );
 
-test("only the pages with tabs get wider: never a call, the setup or the tour", () => {
+test("only the pages with tabs get wider, also in the tour: never a call or the setup", () => {
   const wide = files.filter((file) => /\sdata-wide[\s>=]/.test(readFileSync(path.join(web, file), "utf8")));
-  assert.deepEqual(wide, [path.join("app", "(app)", "layout.tsx")]);
+  assert.deepEqual(wide, [
+    path.join("app", "(app)", "layout.tsx"),
+    path.join("app", "tour", "tour-screen.tsx"),
+  ]);
 });
