@@ -9,6 +9,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
+import { LongCallsNow } from "@/components/long-calls-now";
 import { NotificationOffer } from "@/components/notifications";
 import { OnTheLineNow, OnTheLineSaid, useOnTheLine } from "@/components/on-the-line";
 import { OtherCalls } from "@/components/other-calls";
@@ -158,6 +159,7 @@ export function TodayScreen() {
                 {hello}
                 <OnTheLineNow people={onTheLine.help} />
                 {urgent}
+                <LongCallsNow />
                 <OnTheLineNow people={onTheLine.on} />
               </Column>
               <Column className={LAST}>{data.setup === "done" && <TourOffer />}</Column>
@@ -324,6 +326,7 @@ export function TodayScreen() {
               {!urgent && hello}
               <OnTheLineNow people={onTheLine.help} />
               {help}
+              <LongCallsNow />
               {!urgent && <OnTheLineNow people={onTheLine.on} />}
             </Column>
             <Column className={LAST}>

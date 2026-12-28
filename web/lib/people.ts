@@ -111,6 +111,8 @@ export type Me = {
   tell_talks: boolean;
   /** One chat for each person, on their page. */
   can_chat: boolean;
+  /** Their phone can tell their family that they are on a long call with someone they haven't saved. */
+  can_watch_calls?: boolean;
   /** The AI may ring ordinary phones for them, so whoever is asked for a yes has to know of it. */
   rings_phones: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */
