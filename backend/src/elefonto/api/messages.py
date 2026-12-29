@@ -32,7 +32,7 @@ from ..core.message import Message
 from ..core.openings import pick_voice
 from ..core.prices import Feature as For
 from ..core.rules import Person, why_not_call, why_not_reach
-from ..sarvam import dictate, prism, translate, voice
+from ..sarvam import dictate, prism, safety, translate, voice
 from ..stores import direct_texts
 from ..stores import messages as sent_ones
 from ..switches import Feature
@@ -460,15 +460,24 @@ async def pass_on(
     """Checked first, whichever way they answered."""
     is_text = found.message.is_text
     # Without what they were asked, if that was a text: no AI reads it.
-    emergency, stopped = await _safety(said, language, "" if is_text else found.message.says)
+    checked, by_prism = await _safety(said, language, "" if is_text else found.message.says)
+    emergency, stopped = checked.emergency, checked.stop
+
+    async def keep_the_stop() -> None:
+        if by_prism:
+            await store.stop_calls(found.person.id)
+        else:  # nobody is sure, so our calls pause until the user has asked them
+            await store.may_have_stopped(found.person.id, datetime.now(UTC))
+
     if emergency:
         # Before anything is saved, so that nothing can hold it up.
         about = notify.Note(notify.Kind.EMERGENCY, found.person, str(found.id), joinable=False)
         await _quietly(notify.tell(found.user, about))
-        stopped = await _after_emergency(found, said, language, stopped, later)
+        keep = keep_the_stop if stopped else None
+        stopped = await _after_emergency(found, said, language, keep, later)
         return Understood(text=said, emergency=True, stopped=stopped)
     if stopped:
-        await store.stop_calls(found.person.id)
+        await keep_the_stop()
     saved = await sent_ones.save_answer(found, said, urgent=False)
     if saved is None:
         raise HTTPException(404, "This link has expired")  # the user has just deleted it
@@ -478,7 +487,11 @@ async def pass_on(
 
 
 async def _after_emergency(
-    found: sent_ones.Sent, said: str, language: Language, stopped: bool, later: BackgroundTasks
+    found: sent_ones.Sent,
+    said: str,
+    language: Language,
+    keep_the_stop: Callable[[], Awaitable[None]] | None,
+    later: BackgroundTasks,
 ) -> bool:
     """Whatever fails here, their screen has to say 112. What fails is tried once more afterwards,
     and the translation comes afterwards too. Whether a stop was saved."""
@@ -491,15 +504,12 @@ async def _after_emergency(
         if saved := await sent_ones.save_answer(found, said, urgent=True):
             later.add_task(_translate, found, saved, language)
 
-    async def stop_them() -> None:
-        await store.stop_calls(found.person.id)
-
     done = {}
-    for work in (stop_them, save) if stopped else (save,):
+    for work in filter(None, (keep_the_stop, save)):
         done[work] = await _quietly(work())
         if not done[work]:
             later.add_task(once_more, work)
-    return done.get(stop_them, False)
+    return done.get(keep_the_stop, False)
 
 
 async def _translate(found: sent_ones.Sent, saved: sent_ones.Saved, language: Language) -> None:
@@ -518,9 +528,11 @@ async def _translate(found: sent_ones.Sent, saved: sent_ones.Saved, language: La
     await _quietly(shown())
 
 
-async def _safety(text: str, language: Language, asked: str) -> tuple[bool, bool]:
-    """Whether they may need help, and whether they asked us to stop. Both can be true. If the
-    check fails nothing is passed on, and they are asked to say it again."""
+async def _safety(text: str, language: Language, asked: str) -> tuple[safety.Found, bool]:
+    """Whether they may need help, and whether they asked us to stop. Both can be true. And whether
+    Prism read it, because only then is a stop final. Without Prism only what is alarming counts:
+    the others weren't asked about "never write to me", so an answer that looks harmless isn't passed
+    on, and they are asked to say it again."""
     usage.doing(For.MESSAGES)
     answers = await prism.ask_safely(
         CHECK_SECONDS,
@@ -529,7 +541,10 @@ async def _safety(text: str, language: Language, asked: str) -> tuple[bool, bool
         prism.turn(text, language, asked),
     )
     if answers is None:
-        raise HTTPException(502, "It couldn't be checked")
+        found = await safety.without_prism(voice.client(), text, asked, language)
+        if not (found.stop or found.emergency):
+            raise HTTPException(502, "It couldn't be checked")
+        return found, False
     event = decisions.read(State.OPENING, answers, language, text)
     stops = decisions.asks_to_stop(State.OPENING, answers, language, text)
-    return event is Event.EMERGENCY, stops
+    return safety.Found(stops, event is Event.EMERGENCY), True

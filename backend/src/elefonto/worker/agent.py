@@ -5,7 +5,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from functools import partial
+from functools import cached_property, partial
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -41,13 +41,14 @@ from ..rooms import (
     CallStatus,
     call_id,
 )
-from ..sarvam import prism, recap, voice
+from ..sarvam import prism, recap, safety, voice
 from ..store import StoreError
 from ..stores import direct
 from ..stores import words as saved_words
 from .clips import Clips, NoClip
 from .costs import count
 from .interpreter import Interpreter, Side
+from .unread import Turn, Unread
 from .words import Words, for_call
 from .words import forget as forget_words
 
@@ -63,6 +64,10 @@ OVERLAPPED_ANSWER_SECONDS = 1.0  # a "हाँ" this close to the end of our qu
 LAST_WORDS_SECONDS = 8  # how long our goodbye waits for them to finish a sentence
 LAST_QUIET_SECONDS = 0.5  # the transcript follows the end of speech
 LAST_SENTENCE_SECONDS = 1.5  # for the end of what they said as they hung up
+CHECKS_SECONDS = 6  # for turns still being read as the AI leaves. Longer than Prism and 105B take
+# After the call, for turns that Prism didn't read during it. LiveKit allows five minutes in all.
+UNREAD_SECONDS = 150  # which leaves room for the recap
+NOBODY_READ_SECONDS = 250  # while no model has read one: then there is no recap to write anyway
 SAVE_TRIES = 5
 PUBLISH_SECONDS = 1.5  # speech waits for this, so a slow answer is given up on
 PUBLISH_TRIES = 2
@@ -161,7 +166,8 @@ class Companion(Agent):
         """Prism reads every turn first. The chat model answers only in the companion state."""
         said = new_message.text_content or ""
         self._call.turns.append(said)
-        quiet = await self._call.check(said)
+        # LiveKit may give up on this turn, but what they said must still be read.
+        quiet = await asyncio.shield(self._call.check(said))
         if self._call.took_back:
             # LiveKit copied the instructions before the check, and may have begun a reply with
             # them. A changed copy makes it start again, without what the user kept.
@@ -185,6 +191,9 @@ class Companion(Agent):
 class Call:
     ended_well = notify.Kind.CHATTED  # what the user is told after a chat
     words: Words | None = None  # set when this chat may be written down for the user
+    alerted = False  # the user knows that they may need help
+    said_stop = False  # or may have
+    nobody_read = False  # so there is no recap, and the user has to ask them how it was
     joined: float | None = None  # when the AI came into the room
 
     def __init__(
@@ -233,6 +242,10 @@ class Call:
         self.listening_sound = ("", 0.0)  # the last one, and when
         self.checks: set[asyncio.Task] = set()  # turns Prism is reading
         self.disclosed = asyncio.Event()  # set once the opening has played in full
+
+    @cached_property
+    def unread(self) -> Unread:
+        return Unread(self.sarvam, self.language, self.looked, self.read_late)
 
     # --- setup
 
@@ -306,7 +319,10 @@ class Call:
         if await prism.knows_user(self.sarvam, said, self.last_said, self.user_name, self.language):
             return
         self.took_back = True
-        await self.companion.update_instructions(self.instructions())
+        try:
+            await self.companion.update_instructions(self.instructions())
+        except RuntimeError as error:  # the session is closing. The turn must still be read
+            logger.warning("instructions hit %s", type(error).__name__)
 
     def lines_to_speak(self) -> Clips:
         """Every fixed line of this call, in the order they are likely to be needed."""
@@ -378,17 +394,18 @@ class Call:
 
     # --- carrying out moves
 
-    def dispatch(self, event: Event) -> bool:
-        """Give the event to the state machine and carry out its move. False if ignored."""
+    def dispatch(self, event: Event, *, unsure_since: datetime | None = None) -> bool:
+        """Give the event to the state machine and carry out its move. False if ignored.
+        `unsure_since`: when they said what may have been a stop request."""
+        # First, whatever else is going on: also once the two are talking, or the AI has left.
         if event is Event.STOP:
-            # First, whatever else is going on.
-            self.save(lambda: store.stop_calls(self.person.id))
+            self.keep_stop(unsure_since)
+        elif event is Event.EMERGENCY:
+            self.alert()
         move = self.flow.handle(event)
         if move is None or self.left:
             return False
         logger.info("%s -> %s", event, move.state)
-        if event is Event.EMERGENCY:
-            self.tell(notify.Kind.EMERGENCY)  # now, not once the call is over
         if move.state in (State.CONNECTED, State.HELP, State.TRANSLATING) and not self.interpreter:
             self.session.input.set_audio_enabled(False)  # stop listening at this moment
         for timer in self.timers:
@@ -483,8 +500,7 @@ class Call:
         if move.state is State.ENDED:
             await asyncio.sleep(LAST_SENTENCE_SECONDS)
         if move.state is not State.TRANSLATING:
-            if self.checks:
-                await asyncio.wait(self.checks, timeout=2)
+            await self.finish_checks()
             await self.leave(hang_up=move.state is State.ENDED)
 
     async def start_translating(self) -> None:
@@ -520,9 +536,11 @@ class Call:
             reading = await prism.understand(
                 self.sarvam, State.TRANSLATING, said, "", self.language
             )
-            self.keep_stop(reading)
-            if reading.event in (Event.STOP, Event.EMERGENCY):
-                self.dispatch(reading.event)
+            if reading.failed:
+                self.unread.add(Turn(State.TRANSLATING, said, ""))
+            else:
+                self.unread.prism_answers()
+                self.act_on_safety(reading)
             return True
 
         task = asyncio.create_task(check())
@@ -558,8 +576,11 @@ class Call:
                 transcript_timeout=2, stt_flush_duration=1.0, skip_reply=True
             )
             self.check(said)
+        await self.finish_checks()
+
+    async def finish_checks(self) -> None:
         if self.checks:
-            await asyncio.wait(self.checks, timeout=2)
+            await asyncio.wait(self.checks, timeout=CHECKS_SECONDS)
 
     async def play(self, line: Line) -> None:
         clip = await self.clips.get(line)
@@ -610,9 +631,9 @@ class Call:
     def local_time(self) -> datetime:
         return datetime.now(ZoneInfo(self.person.timezone))
 
-    def tell(self, kind: notify.Kind) -> asyncio.Task[bool]:
+    def tell(self, kind: notify.Kind, *, joinable: bool = True) -> asyncio.Task[bool]:
         """A notification for the user, in the background. The worker waits for it at the end."""
-        note = notify.Note(kind, self.record.person, str(self.record.id))
+        note = notify.Note(kind, self.record.person, str(self.record.id), joinable=joinable)
         task = asyncio.create_task(notify.tell(self.record.user, note))
         self.saves.add(task)
         task.add_done_callback(self.saves.discard)
@@ -662,18 +683,15 @@ class Call:
 
     async def write_down(self) -> None:
         """Save how it went, then write the recap."""
-        if self.checks:  # the last thing they said may be what must not be told
-            await asyncio.wait(self.checks, timeout=2)
-        outcome = self.flow.outcome or Outcome.FAILED
-        chatted = outcome in GET_A_RECAP and any(turn.by_person for turn in self.talk)
+        await self.finish_checks()  # the last thing they said may be what must not be told
         # First, whatever this round was: they may have talked on the same link before.
         gone = await forget_words(self.record)
+        outcome, chatted = await self.save_outcome()
+        if self.unread.turns:
+            await self.read_the_rest()
+            outcome, chatted = await self.save_outcome()
         if outcome is not Outcome.COMPANION or not gone:
             self.words = None  # the user came in, or it broke off: there is only the recap
-        values: dict = {"recap": "writing" if chatted else "none"}
-        if self.note:
-            values["better_time"] = self.note
-        await self.save(lambda: store.finish_call(self.record.id, outcome, **values))
         if outcome is Outcome.FAILED:
             self.count(faults.Fault.CALL)
         if outcome is Outcome.CONNECTED:
@@ -694,10 +712,51 @@ class Call:
         if self.saves:
             await asyncio.wait(self.saves)
         # Last, so that what they open is already there.
-        if outcome is Outcome.COMPANION and chatted:
+        if outcome is Outcome.COMPANION and (chatted or self.nobody_read):
             await self.tell(self.ended_well)
         elif outcome is Outcome.BUSY and self.note:
             await self.tell(notify.Kind.ASKED)
+
+    async def save_outcome(self) -> tuple[Outcome, bool]:
+        """How it went, and whether there was a chat to write a recap of."""
+        outcome = self.flow.outcome or Outcome.FAILED
+        chatted = outcome in GET_A_RECAP and any(turn.by_person for turn in self.talk)
+        if self.said_stop or self.alerted:  # it may have been found only after the call
+            chatted = False
+            self.note = None  # what sounded like a good time may be what they said
+            if self.words:
+                self.words.never = True
+        values: dict = {"recap": "writing" if chatted else "failed" if self.nobody_read else "none"}
+        if self.note and not self.unread.turns:
+            values["better_time"] = self.note
+        await self.save(lambda: store.finish_call(self.record.id, outcome, **values))
+        return outcome, chatted
+
+    async def read_the_rest(self) -> None:
+        """What Prism didn't read during the call gets much more time now. Where no model answers at
+        all, we can't know if they asked us to stop, so our calls pause until the user asks them."""
+        # The practice person gets a recap all the same, so theirs needs the room.
+        longest = UNREAD_SECONDS if self.person.is_practice else NOBODY_READ_SECONDS
+        await self.unread.read_the_rest(UNREAD_SECONDS, longest)
+        left = self.unread.turns
+        if not left:
+            return
+        logger.error("%d turns were never read by Prism", len(left))
+        if any(turn.in_chat for turn in left):
+            self.mood_wanted = False  # they may have said no to it
+        if self.words:
+            self.words.unsure = True  # and to this
+        if any(
+            turn.state is State.WRAP_UP and (turn.written or not turn.is_known) for turn in left
+        ):
+            self.note = None
+        doubtful = [turn for turn in left if turn.leaves_doubt]
+        # The user plays the practice person, so there only alarming words pause anything.
+        if doubtful and not self.said_stop and not self.person.is_practice:
+            self.keep_stop(doubtful[0].at)
+            self.nobody_read = True
+        if doubtful:
+            self.count(faults.Fault.CALL)
 
     async def note_what_was_told(self) -> None:
         """So that a later call doesn't tell it again."""
@@ -815,32 +874,35 @@ class Call:
         if in_chat:
             self.talk.append(recap.Turn(True, said.strip()))
         asked_in = State.ENDED if chat_over else state
+        asked = self.last_said
+        written = self.words is not None
         reading, _ = await asyncio.gather(
-            prism.understand(
-                self.sarvam, asked_in, said, self.last_said, self.language, self.words is not None
-            ),
+            prism.understand(self.sarvam, asked_in, said, asked, self.language, written),
             self.take_back(said),
         )
-        event, unfinished, refuses_mood, *_ = reading
+        event, unfinished = reading.event, reading.unfinished
         logger.info("Prism %.2f s in %s: %s", time.perf_counter() - started, state, event)
-        self.keep_stop(reading)
-        if refuses_mood:  # it counts for later calls too, whether or not this one notes a mood
-            self.mood_wanted = False
-            self.save(lambda: store.refuse_mood(self.person.id))
-        if self.words:
-            was_off = self.words.off
-            if self.words.heard(reading, in_chat=in_chat):
-                self.save(lambda: saved_words.refuse(self.person.id))
-            chat_may_come = not in_chat and event not in (Event.STOP, Event.EMERGENCY)
-            if self.words.off and not was_off and chat_may_come:
-                await self.write_nothing()
+        missed = None
+        if reading.failed:
+            missed = self.unread.add(Turn(asked_in, said, asked, in_chat=in_chat, written=written))
+        else:
+            self.unread.prism_answers()
+        was_off = self.words is None or self.words.off
+        self.keep_wishes(reading, in_chat=in_chat)
+        chat_may_come = not in_chat and event not in (Event.STOP, Event.EMERGENCY)
+        if self.words and self.words.off and not was_off and chat_may_come:
+            await self.write_nothing()
+        if missed:
+            await self.unread.look_first(missed)
         if safety_only or self.flow.state is not state:
-            # Not an answer, or the call moved on while Prism was reading. Only safety matters.
-            if event in (Event.STOP, Event.EMERGENCY):
-                self.dispatch(event)
+            # Not an answer, or the call moved on while it was being read. Only safety matters.
+            self.act_on_safety(reading)
             return True
+        if event is Event.EMERGENCY and reading.stops:
+            self.keep_stop()
         if state is State.WRAP_UP and event is None:
-            if not reading.no_words:  # the user would read it, and is never told of a no
+            refused = reading.no_words or (self.words and self.words.refused)
+            if not refused:  # the user would read it, and is never told of a no
                 self.note = said.strip()[:200]
             event = Event.GAVE_TIME
         if event and self.dispatch(event):
@@ -854,11 +916,52 @@ class Call:
             return True
         return False
 
-    def keep_stop(self, reading: prism.Reading) -> None:
-        """ "Stop calling me" in the same breath as an emergency. Only the emergency decides what the
-        AI does next, but no later call may come from us."""
-        if reading.stops and reading.event is Event.EMERGENCY:
+    def keep_stop(self, unsure_since: datetime | None = None) -> None:
+        """No later call may come from us. If nobody is sure that they said it, our calls pause until
+        the user has asked them."""
+        self.said_stop = True
+        if unsure_since:
+            self.save(lambda: store.may_have_stopped(self.person.id, unsure_since))
+        else:
             self.save(lambda: store.stop_calls(self.person.id))
+
+    def alert(self) -> None:
+        """The user is told at once, and once."""
+        if not self.alerted:
+            self.alerted = True
+            # When it is found only after the call, nobody is on the line to join.
+            self.tell(notify.Kind.EMERGENCY, joinable=not self.left)
+
+    def keep_wishes(self, reading: prism.Reading, *, in_chat: bool) -> None:
+        """What must not be noted or written down, whenever it is read."""
+        if reading.refuses_mood:  # for later calls too, whether or not this one notes a mood
+            self.mood_wanted = False
+            self.save(lambda: store.refuse_mood(self.person.id))
+        if self.words and self.words.heard(reading, in_chat=in_chat):
+            self.save(lambda: saved_words.refuse(self.person.id))
+
+    def act_on_safety(self, reading: prism.Reading) -> None:
+        if reading.event is Event.EMERGENCY and reading.stops:
+            # Only the emergency decides what the AI does next, but the stop counts too.
+            self.keep_stop()
+        if reading.event in (Event.STOP, Event.EMERGENCY):
+            self.dispatch(reading.event)
+
+    def read_late(self, turn: Turn, reading: prism.Reading) -> None:
+        """Prism has read a turn that it didn't answer for at first."""
+        self.keep_wishes(reading, in_chat=turn.in_chat)
+        if reading.no_words and turn.state is State.WRAP_UP:
+            self.note = None
+        self.act_on_safety(reading)
+
+    def looked(self, turn: Turn, found: safety.Found) -> None:
+        """105B or the word lists have looked at a turn that Prism didn't read."""
+        if found.stop and found.emergency:
+            self.keep_stop(turn.at)
+        if found.emergency:
+            self.dispatch(Event.EMERGENCY)
+        elif found.stop:
+            self.dispatch(Event.STOP, unsure_since=turn.at)
 
     def owe_reply(self, quiet_for: float) -> None:
         """Answer once nobody has spoken for a moment, unless another turn arrives first."""
@@ -894,6 +997,8 @@ class Call:
         speech = self.session.current_speech
         talking = self.session.agent_state == "speaking" and speech and speech.allow_interruptions
         if not said or not talking or self.flow.state is not State.COMPANION:
+            return False
+        if self.unread.turns:  # Prism has more important things to answer
             return False
         if not await prism.is_only_listening(self.sarvam, said, self.language):
             return False

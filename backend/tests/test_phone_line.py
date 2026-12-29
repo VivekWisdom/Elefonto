@@ -19,6 +19,7 @@ from elefonto.core.recap import Kind, Note, Recap
 from elefonto.sarvam import recap as writer
 from elefonto.stores import trust
 
+from .sarvam_down import EMERGENCY, STOP, Sarvam, outage
 from .test_api import client, database, room_state  # noqa: F401
 from .test_rules import person
 
@@ -266,6 +267,45 @@ def test_without_the_safety_check_nothing_is_passed_on(after):
     after["events"] = phone_line.Unchecked()
     asyncio.run(phone_line.take(call(), USER, person()))
     assert set(after["saved"]) == {"recap_failed"}
+
+
+@pytest.mark.usefixtures("no_database")
+def test_what_was_found_beside_an_unread_turn_still_counts(after):
+    after["events"] = phone_line.Unchecked({Event.STOP, Event.EMERGENCY})
+    asyncio.run(phone_line.take(call(), USER, person()))
+    assert after["saved"]["finish_call"][0][1] == "emergency"
+    assert "may_have_stopped" in after["saved"]
+    assert "save_recap" not in after["saved"]
+
+
+@pytest.mark.parametrize("second", ["well", "down"])
+def test_a_turn_that_prism_never_read_is_read_by_others(monkeypatch, second):
+    """A stop isn't sure then, whoever heard it."""
+
+    async def silent(*_given):
+        return None
+
+    monkeypatch.setattr(phone_line.prism, "ask_safely", silent)
+    down = outage("429", float("inf")) if second == "down" else None
+    sarvam = Sarvam({STOP: {"stop"}, EMERGENCY: {"emergency"}}, second=down)
+    turns = [writer.Turn(True, said) for said in ("नमस्ते", EMERGENCY, STOP)]
+    talk = writer.Talk("रोहन", "मम्मी", turns, datetime.now(UTC), Language.HINDI)
+    events, unchecked = asyncio.run(phone_line._found(sarvam, talk))
+    assert events == {Event.STOP, Event.EMERGENCY}
+    assert unchecked and not unchecked.sure_stop  # so nothing is passed on, and calls only pause
+
+
+def test_nobody_reading_it_is_not_taken_as_no(monkeypatch):
+    async def silent(*_given):
+        return None
+
+    monkeypatch.setattr(phone_line.prism, "ask_safely", silent)
+    sarvam = Sarvam({}, second=outage("429", float("inf")))
+    turns = [writer.Turn(True, "वो जो चीज़ है ना, उसका क्या हुआ")]
+    talk = writer.Talk("रोहन", "मम्मी", turns, datetime.now(UTC), Language.HINDI)
+    events, unchecked = asyncio.run(phone_line._found(sarvam, talk))
+    assert events == {Event.STOP}  # which only pauses our calls
+    assert unchecked and not unchecked.sure_stop
 
 
 def test_every_turn_of_theirs_is_checked(monkeypatch):

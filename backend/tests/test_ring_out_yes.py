@@ -386,6 +386,19 @@ def test_the_call_counts_as_checked_only_once_all_their_words_were_read(home, re
     assert len(read) == 3
 
 
+@pytest.mark.parametrize("sure", [True, False])
+def test_what_a_look_that_failed_did_find_still_counts(home, read, sure):
+    rang(home)
+    outcome(home, [HELLO, THEIRS, GAP])
+    already = len(home.told)
+    home.heard = phone_line.Unchecked({Event.STOP, Event.EMERGENCY}, sure)
+    outcome(home, [HELLO, THEIRS, THEIRS])
+    assert [note["kind"] for _, note, _ in home.told[already:]] == ["emergency"]
+    assert bool(home.kamla["stopped_at"]) is sure
+    assert bool(home.kamla["stop_heard_at"]) is not sure  # nobody is sure, so it only pauses
+    assert home.db.rows("phone_rings")[0]["checked_at"] is None
+
+
 def test_a_later_delivery_without_their_words_does_not_make_it_checked(home, read):
     rang(home)
     home.heard = phone_line.Unchecked()

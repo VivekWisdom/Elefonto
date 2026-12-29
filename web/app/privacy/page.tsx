@@ -277,8 +277,8 @@ export default function PrivacyPage() {
           <li>
             On a call, you can ask the AI to keep something private, or say that your mood isn’t to
             be passed on. If you say “stop calling me”, the app doesn’t call you again. If you say it
-            to the AI on a phone number, our calls to you stop until that person has asked you if you
-            meant it.
+            to the AI on a phone number, or if our checks were down and we aren’t sure, our calls to
+            you stop until that person has asked you if you meant it.
           </li>
           <li>
             If the voice in the call was copied without permission, open the call’s link again within

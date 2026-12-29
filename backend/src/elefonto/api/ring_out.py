@@ -206,6 +206,14 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
     if reason := await budget.use(limits.Kind.RING_OUT, user):
         await rings.give_back(ring_id)
         raise HTTPException(429, reason)
+    # Read again: all of this took a while, and they may have asked us to stop meanwhile.
+    person = await store.find_person(user.id, person.id)
+    told = person and await rings.told(person.id)
+    if not told or (reason := why_not(person, told, last, datetime.now(UTC))):
+        await rings.give_back(ring_id)
+        if not told:
+            raise HTTPException(404, NOT_HERE)
+        raise HTTPException(409, "silent" if reason is Refusal.OUTSIDE_HOURS else reason)
     language = Language(person.language)
     name = incoming.first_name(in_language(user.name, language))
     says, ticket = opening(user.name, language), ticket_for(ring_id, line)
@@ -317,13 +325,18 @@ async def look_again(ring: rings.Rung, call: incoming.Finished) -> None:
     language = incoming.language_of(said, ring.person.language)
     talk = recap.Talk(ring.user.name, ring.person.name, turns, call.at, language)
     try:
-        events = await phone_line._said(voice.client(), talk)
+        events, unchecked = await phone_line._found(voice.client(), talk)
         if Event.EMERGENCY in events:  # before anything that could fail
             await phone_line._alert_after(call, ring.user, ring.person, None)
         if Event.STOP in events:
-            await store.stop_calls(ring.person.id)
+            if unchecked and not unchecked.sure_stop:
+                await store.may_have_stopped(ring.person.id, call.at)
+            else:
+                await store.stop_calls(ring.person.id)
         if Event.EMERGENCY in events:
             await store.finish_call(call.id, Outcome.EMERGENCY)
+        if unchecked:
+            raise unchecked
         await rings.checked(ring.id)
     except (phone_line.Unchecked, store.StoreError) as error:
         logger.error("a phone we rang still isn't checked (%s)", type(error).__name__)
