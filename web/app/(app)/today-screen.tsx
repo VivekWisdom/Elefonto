@@ -18,15 +18,12 @@ import { useMe, useWords } from "@/components/screens";
 import { TourOffer } from "@/components/tour-offer";
 import { WordsKept } from "@/components/words-kept";
 import { api, useLoad } from "@/lib/api";
-import { DID, keepLate } from "@/lib/at-once";
+import { DID } from "@/lib/at-once";
 import { whenText } from "@/lib/calendar";
 import { closeElephant } from "@/lib/elephant-open";
 import { langOf } from "@/lib/languages";
 import { because, type Today } from "@/lib/today";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
-import type { Exchange } from "./tell-chat";
-import { LateDone } from "./tell-done";
-import { TellScreen } from "./tell-screen";
 
 // On a wide screen the greeting and emergencies go over both columns, and who to call is on the left.
 // What is written before it, and what comes after it, are on the right. The last row takes what is
@@ -48,12 +45,8 @@ export function TodayScreen() {
   const [calling, setCalling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [telling, setTelling] = useState<"no" | "now" | "done">("no");
-  const [noted, setNoted] = useState<string>(); // what the elephant was told, and about whom
-  const [chat, setChat] = useState<Exchange[]>([]); // with him. Nowhere else, so it goes with the page
   const router = useRouter();
   const me = useMe();
-  const stays = me?.tell_stays; // then he has one button on every page, and none here
   const settingUp = data?.setup === "open" && data.suggestion?.reason !== "emergency";
 
   useEffect(() => {
@@ -71,7 +64,7 @@ export function TodayScreen() {
     };
   }, [reload]);
 
-  // Someone who may need help comes before anything the user is telling him.
+  // Someone who may need help comes before a talk with the elephant.
   const helpFirst = data?.suggestion?.reason === "emergency" || onTheLine.help.length > 0;
   useEffect(() => {
     if (helpFirst) closeElephant();
@@ -82,47 +75,9 @@ export function TodayScreen() {
   if (settingUp) return <Loading />;
 
   const { suggestion, next_up } = data;
-  // Someone who may need help comes first, also while the user is telling the elephant something.
-  if (telling === "now" && !helpFirst) {
-    return (
-      <TellScreen
-        suggestion={suggestion && { person: suggestion.person, why: because(suggestion, words) }}
-        onClose={(saved) => {
-          setNoted(saved);
-          setTelling("done");
-          setCalling(false);
-          reload();
-        }}
-        chat={chat}
-        onChat={setChat}
-      />
-    );
-  }
   const hello = (
     <>
-      <Hello
-        onTell={
-          stays
-            ? undefined
-            : () => {
-                keepLate(null);
-                setTelling("now");
-              }
-        }
-        again={telling !== "no"}
-      />
-      <LateDone
-        onChange={reload}
-        onUndone={() => {
-          setNoted(words.tell.undone);
-          reload();
-        }}
-      />
-      {noted && (
-        <p role="status" className="text-xl wrap-anywhere">
-          {noted}
-        </p>
-      )}
+      <Hello />
       {me && <WordsKept me={me} />}
     </>
   );
@@ -195,9 +150,6 @@ export function TodayScreen() {
   async function send(action: "talked" | "not-today") {
     setBusy(true);
     setError(false);
-    setTelling("no");
-    setNoted(undefined); // it was about something else
-    keepLate(null);
     try {
       await api(`/api/people/${person.id}/${action}`, { method: "POST" });
       setCalling(false);

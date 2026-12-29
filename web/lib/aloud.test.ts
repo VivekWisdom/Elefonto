@@ -8,7 +8,6 @@ import { type Card, lineFor, mayListen, type Someone } from "./tell.ts";
 
 const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
-const screen = read("app/(app)/tell-screen.tsx");
 
 const nani: Someone = { id: 3, name: "Nani" };
 const ravi: Someone = { id: 4, name: "Ravi" };
@@ -120,12 +119,6 @@ test("asked who is meant, he says a name only where it helps", () => {
   assert.deepEqual(who([{ ...nani, is_practice: true }], "not_today"), { line: "who" });
 });
 
-test("he never reads out a recap, and says where it is only once there is one", () => {
-  assert.equal(lineFor(card({ task: "last_time", person: nani }), null), null);
-  assert.match(screen, /\{last && \( <> \{speaks && <Say line="on_screen" \/>\}/);
-  assert.match(screen, /<LastTime person=\{person\} speaks=\{speaks && card\.checked\} listen=\{listen\}>/);
-});
-
 test("the rest of the cards", () => {
   const line = (values: Partial<Card>, today: Someone | null = null) => lineFor(card(values), today);
   assert.deepEqual(line({ task: "call", person: nani }), { line: "call", person_id: 3 });
@@ -218,29 +211,6 @@ test("the microphone never records him: every recording hushes him first", () =>
   }
 });
 
-test("he stops when the screen goes, and when a call rings", () => {
-  assert.match(screen, /return \(\) => \{ here = false; setAside\([^;]*\); [^;]*hush\(\); \};/);
-  assert.match(read("app/(app)/tell-done.tsx"), /void say\([^)]*\); return hush;/);
-  assert.match(read("components/incoming-call.tsx"), /whileRinging\(rings\)/);
-  // Someone who may need help takes the place of the whole screen.
-  const today = read("app/(app)/today-screen.tsx");
-  assert.match(today, /telling === "now" && !helpFirst/);
-  assert.match(
-    today,
-    /helpFirst = data\?\.suggestion\?\.reason === "emergency" \|\| onTheLine\.help\.length > 0/,
-  );
-});
-
-test("112 is on the screen before any sound is fetched", () => {
-  // `say` is only ever called by an effect, which runs once the card is there.
-  const effect = screen.slice(screen.indexOf("if (!speaks || !card) return;"), screen.indexOf("function show("));
-  assert.match(effect, /await say\(line\)/);
-  const rest = screen.replace(effect, "");
-  assert.doesNotMatch(rest, /\bsay\(/);
-});
-
-// --- a spoken yes
-
 test("only a call to someone certain waits for a yes", () => {
   const call = { task: "call", person: nani } as const;
   assert.equal(mayListen(card(call)), true);
@@ -252,22 +222,6 @@ test("only a call to someone certain waits for a yes", () => {
   for (const task of ["talked", "remind", "not_today", "suggest", "last_time", "open"] as const) {
     assert.equal(mayListen(card({ task, person: nani })), false, task);
   }
-});
-
-test("a yes opens the page that the press opens, and danger comes first", () => {
-  const after = screen.slice(screen.indexOf("await hearYes("), screen.indexOf("void answer(card)"));
-  const at = (text: string) => {
-    assert.ok(after.includes(text), text);
-    return after.indexOf(text);
-  };
-  const yes = at('if (found.checked && found.answer === "yes") {');
-  assert.match(after, /"yes"\) \{\s*pressed\(\);\s*return router\.push\(callPath\(asked\)\);\s*\}/);
-  assert.ok(at('answer === "danger") return setCard({ outcome: "danger", checked: true })') < yes);
-  assert.ok(at(".catch(() => null)") < yes);
-  assert.equal([...after.matchAll(/router\.push/g)].length, 1);
-  // He listens only if his question was heard to its end.
-  const guard = screen.indexOf('if (!heard) return setAside("unasked")');
-  assert.ok(guard > 0 && guard < screen.indexOf("await hearYes("));
 });
 
 test("silence never leaves the browser, and words are sent after a pause", () => {
@@ -349,29 +303,14 @@ test("not today is taken back where it was saved", async () => {
   assert.deepEqual([asked[2].method, asked[2].path], ["DELETE", "/api/people/4/not-today"]);
 });
 
-test("if saving fails nothing is said to be done", async () => {
-  answers = () => new Response("{}", { status: 503 });
-  await assert.rejects(doIt(whatToDo(complete, null)!));
-  assert.deepEqual(asked.map(({ path }) => path), ["/api/reminders"]);
-  assert.match(screen, /setFailed\(true\); show\(found\);/);
-  assert.match(screen, /failed \? \(\{ line: "didnt_save" \} as const\) : stays && isOpened/);
-});
-
-// --- off, and the claims
-
-test("while it is off nothing speaks, saves by itself or mentions it", () => {
-  assert.match(screen, /const speaks = useMe\(\)\?\.tell_speaks \?\? false;/);
-  assert.match(screen, /const doing = speaks && whatToDo\(/);
-  assert.match(screen, /onStart=\{speaks \? unlock : undefined\}/);
-  assert.match(read("app/(app)/settings/settings-screen.tsx"), /\{me\.tell_speaks && <SpokenAnswers \/>\}/);
-  assert.match(read("app/guide/guide-screen.tsx"), /me\?\.tell_speaks \? <>\{t\.remindSpoken\}<\/> : <>\{t\.remindText\}<\/>/);
-  assert.match(read("lib/made-up-people.ts"), /tell_speaks: false/); // the tour is silent
-});
-
 test("the privacy page asks the server nothing, and is true with the switch on or off", () => {
   const page = read("app/privacy/page.tsx");
-  assert.match(page, /"If the elephant answers you aloud", "Then Sarvam speaks his answers/);
-  assert.match(page, /your browser can’t tell, nothing is sent/);
+  assert.match(page, /From “I’m listening” until he is closed, your microphone is on, also while he speaks/);
+  assert.match(page, /its sound goes through LiveKit to Sarvam, so somebody else in the room can be heard too/);
+  assert.match(page, /when you last talked, whether they can be called, and your reminders with their notes/);
+  assert.match(page, /after five minutes at the latest, after about 25 seconds in which nobody speaks/);
+  const rules = read("../backend/src/elefonto/core/live_tell.py");
+  assert.match(rules, /\bMINUTES = 5 #.*\bAWAY_SECONDS = 25 #/);
   const parts = [...page.matchAll(/from "\.\/(\w+)"/g)].map((found) => found[1]);
   assert.deepEqual(parts, ["promises"]);
   for (const source of [page, read("app/privacy/promises.tsx")]) {
@@ -384,10 +323,3 @@ test("in Telugu he speaks of himself as elsewhere", () => {
   assert.match(about, /వినిపించం\.$/);
 });
 
-test("a long name breaks, and an old note goes with the next button", () => {
-  const today = read("app/(app)/today-screen.tsx");
-  assert.match(today, /<p role="status" className="text-xl wrap-anywhere"> \{noted\}/);
-  assert.match(today, /async function send\([^)]*\) \{[^}]*setNoted\(undefined\);/);
-  assert.match(screen, /wrap-anywhere">\{words\.setupReady\.see\(person\.name\)\}/);
-  assert.match(screen, /wrap-anywhere">\{yes\}/);
-});

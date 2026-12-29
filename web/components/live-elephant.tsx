@@ -16,8 +16,8 @@ import { useWords } from "./screens";
 
 type Props = {
   onClose: () => void;
-  /** It couldn't begin or broke off: then he takes one sentence at a time, as without it. */
-  onFailed: () => void;
+  /** It couldn't begin or broke off. With the error, if the server refused it. */
+  onFailed: (error?: unknown) => void;
 };
 
 /**
@@ -77,7 +77,7 @@ export function LiveElephant({ onClose, onFailed }: Props) {
       } catch (error) {
         if (gone) return;
         if (error instanceof DOMException && error.name === "NotAllowedError") setDenied(true);
-        else onFailed();
+        else onFailed(error);
       }
     }
     const hidden = () => document.visibilityState === "hidden" && onClose();

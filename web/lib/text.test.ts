@@ -276,7 +276,7 @@ test("no page says any more that texts go by themselves after 30 days", () => {
     // What is left is about the words of a chat with the AI, calls to the phone number, and a sentence
     // for the elephant that went to the maker.
     for (const [around] of source.matchAll(/.{80}30 days.{40}/g)) {
-      assert.match(around, /a year|last four digits|those four digits|we can’t find it again for you|the maker stays/, around);
+      assert.match(around, /a year|last four digits|those four digits|a sentence that he got wrong|before 30 December 2026 stays/, around);
     }
   }
 });
