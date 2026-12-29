@@ -53,7 +53,7 @@ function Handset({ className = "" }: { className?: string }) {
   );
 }
 
-/** The phone line, which only the maker of the app has. It must never invite anyone to ring. */
+/** The phone line, open to invited accounts only. It must never invite anyone to ring. */
 export function Answers() {
   const { line } = usePage().t;
   return (
