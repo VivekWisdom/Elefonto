@@ -6,6 +6,7 @@ import { forgetFamilyCalls } from "@/lib/family/kept";
 import { rememberClosed } from "@/lib/closed-space";
 import { forgetGreeting, signingIn } from "@/lib/greeting";
 import { stopHere } from "@/lib/notify";
+import { askAgain } from "@/lib/tour";
 import { inPhoneApp, tellApp } from "@/lib/phone-app";
 import type { Me } from "@/lib/people";
 import { heading, hint, secondary } from "@/lib/ui";
@@ -50,6 +51,7 @@ export function GoogleSignIn({
             tellApp({ type: "sign-in", language: remembered() });
           }
           signingIn();
+          askAgain();
           const back = to ? `&to=${to}` : "";
           event.currentTarget.href = `/api/sign-in?language=${remembered()}${back}`;
         }}
@@ -112,6 +114,14 @@ export function KeepSpace({ me }: { me: Me }) {
   if (!me.is_visitor) return null;
   return (
     <section className="flex flex-col gap-3">
+      {!me.name_is_made_up && (
+        <div className="flex items-center gap-4">
+          <Avatar id={me.name.length} name={me.name} />
+          <h2 className={`${heading} min-w-0 break-words`}>
+            {me.is_judge ? t.signedIn(me.name) : words.today.hello(me.name)}
+          </h2>
+        </div>
+      )}
       {!me.is_judge && (
         <>
           <h2 className={heading}>{t.title}</h2>

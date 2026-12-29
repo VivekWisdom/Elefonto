@@ -9,12 +9,12 @@ const PROMISES: Card[] = [
   {
     icon: ["M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z", "M6 11a6 6 0 0 0 12 0", "M12 17v4", "M4 4l16 16"],
     title: "Never the sound.",
-    text: "This app doesn’t record calls. Only the phone number that the AI answers is different, as described below.",
+    text: `This app doesn’t record calls. Only the phone number that ${app.name} AI answers is different, as described below.`,
   },
   {
     icon: ["M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18Z", "M12 7v5l3.5 2"],
     title: "You choose how long.",
-    text: "With an account, the words of a chat with the AI are kept for 30 days. Make it a year, until you delete them, or not at all.",
+    text: `With an account, the words of a chat with ${app.name} AI are kept for 30 days. Make it a year, until you delete them, or not at all.`,
   },
   {
     icon: ["M8 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8Z", "M12 12h9v4", "M17 12v3"],
@@ -30,12 +30,12 @@ const PROMISES: Card[] = [
 
 const WHAT_IF: [string, string][] = [
   [
-    "What if Mammi tells the AI a secret?",
+    `What if Mammi tells ${app.name} AI a secret?`,
     "If Mammi asks to keep it private, it’s left out of what you get, and nothing tells you that something is missing. AI models check for this. When they’re unsure they leave it out, but they can miss one.",
   ],
   [
-    "What if someone doesn’t want the AI any more?",
-    "They say “stop calling me”, and you can’t call them from here any more. Said on a phone number that the AI answers, or when we aren’t sure we heard it right, it pauses our calls until you’ve asked them.",
+    `What if someone doesn’t want ${app.name} AI any more?`,
+    `They say “stop calling me”, and you can’t call them from here any more. Said on a phone number that ${app.name} AI answers, or when we aren’t sure we heard it right, it pauses our calls until you’ve asked them.`,
   ],
   [
     `What if I leave ${app.name}?`,

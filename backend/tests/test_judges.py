@@ -83,7 +83,16 @@ def test_the_space_lasts_until_the_judging_ends(place):
     ends = datetime.fromisoformat(place.db.rows("users")[0]["expires_at"])
     assert timedelta(days=29) < ends - datetime.now(UTC) < timedelta(days=32)
     me = client.get("/api/me").json()
-    assert me["is_visitor"] and me["setup_step"] == "done"
+    assert me["is_visitor"]
+
+
+def test_a_judge_begins_with_the_setup_like_everyone(place):
+    everyone = place.browser()
+    everyone.post("/api/visit")
+    first = everyone.get("/api/me").json()["setup_step"]
+    client = judge(place)
+    assert client.get("/api/me").json()["setup_step"] == first != "done"
+    assert client.get("/api/today").json()["setup"] == everyone.get("/api/today").json()["setup"]
 
 
 def test_signing_in_twice_or_after_closing_gives_the_same_space(place):
@@ -175,3 +184,21 @@ def test_a_space_that_could_not_be_filled_is_not_left_behind(place, monkeypatch)
     client = place.browser()
     assert client.post("/api/judges", json=ENTRY).status_code >= 500
     assert "space" not in client.cookies and place.db.rows("users") == []
+
+
+def test_they_are_greeted_by_the_name_they_signed_in_with_until_they_type_another(place):
+    client = judge(place)
+    me = client.get("/api/me").json()
+    assert (me["name"], me["name_is_made_up"]) == ("Judge", False)
+    client.patch("/api/me", json={"name": "Asha"})
+    client.post("/api/judges", json=ENTRY)
+    client.post("/api/sign-out")
+    client.post("/api/judges", json=ENTRY)
+    assert client.get("/api/me").json()["name"] == "Asha"
+
+
+def test_a_space_from_before_gets_that_name_at_the_next_sign_in(place):
+    client = judge(place)
+    client.patch("/api/me", json={"name": "Rohan"})
+    client.post("/api/judges", json=ENTRY)
+    assert client.get("/api/me").json()["name"] == "Judge"

@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, ownApi, whyFull } from "@/lib/api";
 import { forgetClosed, hasClosed } from "@/lib/closed-space";
 import { type Full, insteadOfLive } from "@/lib/practice/instead";
+import { askAgain } from "@/lib/tour";
 import { primary, quiet, secondary } from "@/lib/ui";
 import { remembered, useWords } from "./screens";
 
@@ -58,6 +59,7 @@ export function TryIt({
     setFull(null);
     try {
       await ownApi("/api/visit", { method: "POST" });
+      askAgain();
       const language = remembered();
       if (language !== "en") await ownApi("/api/me", { method: "PATCH", json: { language } });
       // Setup begins with that call, so it goes on after it.
@@ -78,6 +80,7 @@ export function TryIt({
     try {
       await ownApi("/api/visit/again", { method: "POST" });
       forgetClosed();
+      askAgain();
       enter(to);
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 404) {

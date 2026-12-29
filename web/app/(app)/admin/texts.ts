@@ -273,6 +273,30 @@ export const t = {
   cancel: "Cancel",
   answerRead: "Your answer, read",
   answerUnread: "Your answer, not read yet",
+  testUsers: "Test users",
+  noTestTable:
+    "No test user can be made yet: the database doesn’t have the table for it. Run “supabase db push” first.",
+  whatTests:
+    "Each one signs in with a name and a password, and gets a space of their own with sample people. It ends after the last day.",
+  testName: "Username",
+  testPassword: "Password, 16 characters or more",
+  testUntil: "Last day",
+  addTest: "Add this test user",
+  sendThem: "Added. Send them this:",
+  theirName: (name: string) => `Username: ${name}`,
+  theirPassword: (password: string) => `Password: ${password}`,
+  shownOnce: "Copy it now. The password isn’t shown again.",
+  nameTaken: "That username is taken. Use another one.",
+  tooManyTests: "There are 50 already. Remove one first.",
+  notRight:
+    "Use letters, numbers, dots and dashes for the username, 16 characters or more for the password, and a last day in the next 90 days.",
+  until: (day: string) => `Until ${day}`,
+  wasOver: (day: string) => `Ended on ${day}`,
+  remove: "Remove",
+  removeName: (name: string) => `Remove ${name}`,
+  askRemove: (name: string) => `Remove ${name}?`,
+  whatRemoves: "Nobody can sign in with it any more. A space that is open already stays until its last day.",
+  removeIt: "Remove it",
   changes: "Changes",
   keptFor: "A line stays for one year. Nobody can change it.",
   didntGo: (what: string) => `Didn’t go through: ${what}`,
@@ -527,6 +551,7 @@ export function changed(change: Change): string {
   }
   if (kind === "sentence") return elephant.deleted;
   if (kind === "feedback") return `Feedback ${key}: ${now}`;
+  if (kind === "test_user") return now === "removed" ? "A test user was removed" : `A test user was added, ${now}`;
   if (what === "phone_access") return `Phone line for ${about ?? t.deleted}: ${old} → ${now}`;
   return `${what}: ${old} → ${now}`;
 }

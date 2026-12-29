@@ -65,7 +65,7 @@ WORDS = CallWords(
         style="Simple, warm, everyday spoken Tamil (பேச்சுத் தமிழ்) in Tamil script, never formal written Tamil. Keep English words they use, in Latin script.",
         address='Address them respectfully as "நீங்க", with verbs to match, never நீ. Call them {person}, never அம்மா, அப்பா or another relation.',
         herself="Never say you are a woman or a man.",
-        go_on="ஓ! அப்புறம்?",
+        thinks_back="ஆஹா, பாயசம்! ஞாயித்துக்கிழமை பேரன் வர்றதுக்கா?",
         not_an_assistant="நான் சும்மா பேசுறதுக்குத்தான்! மேகி உங்களுக்கு சின்ன வயசுல இருந்தே பிடிக்குமா?",
         keeps_a_secret="சரி, சொல்ல மாட்டேன். உங்க அக்கா எத்தனை நாள் இருப்பாங்க?",
     ),

@@ -65,7 +65,7 @@ WORDS = CallWords(
         style="Simple, warm, everyday spoken Marathi in Devanagari, never Hindi. Keep English words they use, in Latin script.",
         address='Address them respectfully as "तुम्ही", with verbs to match, never तू. Call them {person}, never आई, बाबा or another relation.',
         herself="Refer to yourself in the feminine.",
-        go_on="हो का! मग?",
+        thinks_back="वा, खीर! रविवारी नातू येणार म्हणून का?",
         not_an_assistant="मी तर फक्त गप्पा मारते! मॅगी तुम्हाला लहानपणापासून आवडते का?",
         keeps_a_secret="ठीक आहे, सांगणार नाही. तुमची बहीण किती दिवस राहणार आहे?",
     ),

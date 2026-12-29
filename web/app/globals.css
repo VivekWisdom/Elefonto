@@ -130,6 +130,72 @@ body:has(> [data-urgent]) :is(.hello, .tour-offer),
   display: none;
 }
 
+/* His own question after a sign-in: a bubble above his button, and he hops until they have looked. */
+.he-asks {
+  position: fixed;
+  z-index: 20;
+  right: 1rem;
+  bottom: calc(6.75rem + env(safe-area-inset-bottom));
+  left: 1rem;
+  max-width: 26rem;
+  margin-inline: auto;
+  padding: 1.25rem;
+  border-radius: 1.5rem;
+  background: #fff;
+  box-shadow: 0 8px 40px rgb(43 33 27 / 0.35);
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: -0.6rem;
+    left: calc(50% - 0.75rem);
+    width: 1.5rem;
+    height: 1.5rem;
+    background: inherit;
+    transform: rotate(45deg);
+    border-radius: 0.25rem;
+  }
+  @media (width >= 64rem) {
+    right: 3rem;
+    bottom: 10rem;
+    left: auto;
+    width: 26rem;
+    &::after {
+      right: 1.75rem;
+      left: auto;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .he-asks {
+    animation: he-asks 0.5s 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
+  }
+  body:has(.he-asks):not(:has([data-urgent])) [data-tour="elephant"] {
+    animation: he-hops 0.9s 0.4s 4;
+  }
+}
+@keyframes he-asks {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) scale(0.8);
+  }
+}
+@keyframes he-hops {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: scale(1.1, 0.88);
+  }
+  32% {
+    transform: translateY(-1.4rem) scale(0.96, 1.06) rotate(-6deg);
+  }
+  50% {
+    transform: scale(1.06, 0.94);
+  }
+}
+
 /* His button stands right below him, but never below anything that says someone may need help. */
 .group\/tabs:has(.elephant-panel :is([data-urgent], [href="tel:112"])) [data-tour="elephant"] svg {
   visibility: hidden;

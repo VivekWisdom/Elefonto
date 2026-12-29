@@ -7,7 +7,6 @@ from ..core import judges, week
 from ..core.age import STARTS_SLOW
 from ..core.judges import INDIA, SamplePerson
 from ..core.language import MADE_UP_NAMES, Language
-from ..core.setup import SetupStep
 from . import circles
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -17,13 +16,13 @@ AFTERNOONS = week.Free.model_validate(
 )
 
 
-async def fill(user: store.User, now: datetime) -> int:
-    """Returns the number of the family's circle."""
-    you, practice = MADE_UP_NAMES[Language.ENGLISH]
+async def fill(user: store.User, now: datetime, you: str, test_user_id: int | None = None) -> int:
+    """Returns the number of the family's circle. `you`: what they are called until they say another."""
+    _, practice = MADE_UP_NAMES[Language.ENGLISH]
     await store.change_user(
         user.id,
         is_judge=True,
-        setup_step=SetupStep.DONE,
+        **({"test_user_id": test_user_id} if test_user_id else {}),
         name=you,
         ring_hours={day: {"from": "08:00", "to": "22:00"} for day in DAYS},  # so the week has times
         timezone=str(INDIA),

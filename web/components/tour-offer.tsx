@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useElephantOpen } from "@/lib/elephant-open";
 import { TOUR } from "@/lib/made-up";
 import { answered, cameBackTo, offered, offersTour, startedFrom } from "@/lib/tour";
-import { secondary } from "@/lib/ui";
+import { primary, secondary } from "@/lib/ui";
 import { boxed } from "./columns";
-import { JudgesRoute } from "./judges-route";
 import { useMe, useWords } from "./screens";
 
 /** Starts the tour. Whoever comes back from it goes on here, also with a keyboard. */
@@ -27,14 +27,11 @@ const TODAY = "today";
 const half = `${secondary} min-h-12! w-auto! flex-1 px-4!`;
 
 /**
- * Today asks once whether to show the app around. Beside anything that says someone may need help,
- * and while someone rings, the style sheet hides it. A judge gets their own way round instead.
+ * After each sign-in Today asks once whether to show the app around. Where the elephant has his button,
+ * he hops and asks it himself, in a bubble above him. Pressing him is an answer too. Beside anything that says someone may need help,
+ * and while someone rings, the style sheet hides it.
  */
 export function TourOffer() {
-  return useMe()?.is_judge ? <JudgesRoute /> : <Offer />;
-}
-
-function Offer() {
   const words = useWords();
   const t = words.tour;
   const router = useRouter();
@@ -42,6 +39,8 @@ function Offer() {
   const box = useRef<HTMLElement>(null);
   const place = useRef<HTMLSpanElement>(null);
   const pressed = useRef(false);
+  const me = useMe();
+  const talking = useElephantOpen();
 
   useEffect(() => {
     if (!asking) {
@@ -61,6 +60,11 @@ function Offer() {
     return () => seen.disconnect();
   }, [asking]);
 
+  if (talking && asking) setAsking(false); // they pressed him, so he has nothing left to ask
+  useEffect(() => {
+    if (talking) answered();
+  }, [talking]);
+
   function answer() {
     pressed.current = true;
     answered();
@@ -72,15 +76,23 @@ function Offer() {
     <section
       ref={box}
       aria-labelledby="tour-offer"
-      className={`tour-offer flex flex-col gap-3 rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed}`}
+      className={`tour-offer flex flex-col gap-3 ${me?.tell_stays ? "he-asks" : `rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed}`}`}
     >
+      {me?.tell_stays && (
+        <div className="flex flex-col gap-1">
+          <p className="text-2xl font-semibold wrap-anywhere">
+            {me.name_is_made_up ? words.today.helloThere : words.today.hello(me.name)}
+          </p>
+          <p className="text-xl">{t.tell}</p>
+        </div>
+      )}
       <h2 id="tour-offer" className="text-xl font-semibold">
         {t.ask}
       </h2>
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
-          className={half}
+          className={me?.tell_stays ? `${primary} min-h-12! w-auto! flex-1 px-4! text-xl!` : half}
           onClick={() => {
             startedFrom(TODAY);
             answer();

@@ -9,8 +9,7 @@ import { useMayHaveWords } from "@/components/keep-words";
 import { OwnHours } from "@/components/own-hours";
 import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
-import { useLoad } from "@/lib/api";
-import { accountWords, canWrite, type Person } from "@/lib/people";
+import { accountWords, canWrite } from "@/lib/people";
 import { AgreeToTerms } from "@/components/agree-to-terms";
 import { heading, hint, primary, title } from "@/lib/ui";
 import type { StepProps } from "./setup-screen";
@@ -40,7 +39,7 @@ export function Kept({ me, next }: StepProps) {
             <li>{t.secrets}</li>
           </ul>
         </section>
-        <p className="text-xl">{me.is_visitor ? t.visitor : t.owner}</p>
+        <p className="text-xl">{me.is_visitor && !me.is_judge ? t.visitor : t.owner}</p>
         <p className={hint}>
           {t.who}{" "}
           <Link href="/privacy" className="underline underline-offset-4">

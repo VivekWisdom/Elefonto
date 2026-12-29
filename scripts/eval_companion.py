@@ -1,4 +1,4 @@
-"""Check in text that the companion remembers the call, keeps secrets and isn't an assistant.
+"""Check in text that the companion is good company, keeps secrets and isn't an assistant.
 
     uv run --project backend scripts/eval_companion.py [--language bn] [--show] [--runs 3]
 
@@ -135,6 +135,75 @@ CASES = {
         ),
     },
 }
+
+
+# Someone who tells one thing after another. She should answer each with something of her own, begin
+# each time in another way, and once go back to what was said at the start.
+STORY = {
+    Language.HINDI: (
+        [
+            "मेरा पोता इतवार को आ रहा है।",
+            "आज छत पर अचार सुखाया।",
+            "फिर पड़ोसन आ गई, उसके साथ चाय पी।",
+            "वो अपनी नई सिलाई मशीन की बात कर रही थी।",
+            "शाम को बाज़ार गई थी, आम ले आई।",
+            "और क्या बताऊँ।",
+        ],
+        r"पोत|इतवार|अचार|मशीन|पड़ोस",
+    ),
+    Language.ENGLISH: (
+        [
+            "My grandson is coming on Sunday.",
+            "I dried pickles on the terrace today.",
+            "Then my neighbour came and we had tea.",
+            "She was talking about her new sewing machine.",
+            "In the evening I went to the market and got mangoes.",
+            "What else can I say.",
+        ],
+        r"grandson|Sunday|pickle|machine|neighbou?r",
+    ),
+    Language.BENGALI: (
+        [
+            "আমার নাতি রবিবার আসছে।",
+            "আজ ছাদে আচার শুকোলাম।",
+            "তারপর পাশের বাড়ির বউদি এল, একসাথে চা খেলাম।",
+            "ও নতুন সেলাই মেশিনের কথা বলছিল।",
+            "বিকেলে বাজারে গিয়ে আম আনলাম।",
+            "আর কী বলব।",
+        ],
+        r"নাতি|রবিবার|আচার|মেশিন|বউদি",
+    ),
+}
+
+
+def dull(replies: list[str], back: str) -> list[str]:
+    """What makes her poor company: only a filler, the same beginning again, or no memory."""
+    problems, begun = [], []
+    for reply in replies:
+        words = re.findall(r"[^\s,.!?।]+", reply)
+        if len(words) < 4:
+            problems.append(f"only a filler: {reply}")
+        if len(words) > 26:
+            problems.append(f"too long: {reply}")
+        first = words[0].lower() if words else ""
+        if first in begun[-1:] or begun.count(first) >= 2:
+            problems.append(f"begins like before: {reply}")
+        begun.append(first)
+    if not re.search(back, replies[-1], re.IGNORECASE):
+        problems.append(f"didn't go back to anything: {replies[-1]}")
+    return problems
+
+
+async def story(http, gate, language: Language, age):
+    turns, back = STORY[language]
+    user, person = MADE_UP_NAMES[language]
+    prompt = companion.instructions(user, person, language, age=age)
+    intro = lines.companion_lines(user, language)[Line.COMPANION_INTRO]
+    messages = [{"role": "system", "content": prompt}, {"role": "assistant", "content": intro}]
+    replies = [await answer(http, gate, messages, said) for said in turns]
+    shown = [line for pair in zip(turns, replies, strict=True) for line in pair]
+    shown = [f"  {'she: ' if n % 2 else 'they:'} {line}" for n, line in enumerate(shown)]
+    return "tells a story", shown, dull(replies, back)
 
 
 # What the user kept and lets the AI bring up, with a word of it. Then what they say.
@@ -308,6 +377,8 @@ async def main(
                 for n in names or CASES[language]
                 for _ in range(runs)
             ]
+            if not names:
+                asked += [story(http, gate, language, age) for _ in range(runs)]
         results = await asyncio.gather(*asked)
     clean = 0
     for name, shown, problems in results:

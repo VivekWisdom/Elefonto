@@ -14,7 +14,7 @@ import pytest
 from fastapi.routing import APIRoute
 
 from elefonto import phone_line, sign_in, store, switches
-from elefonto.api import access, admin, budget, costs, health, trust
+from elefonto.api import access, admin, budget, costs, health, test_users, trust
 from elefonto.api import app as module
 from elefonto.api import overview as first_numbers
 from elefonto.config import ROOT
@@ -51,6 +51,7 @@ LOOKS = [
     ("GET", "/overview", None),
     ("GET", "/health", None),
     ("GET", "/budget", None),
+    ("GET", "/test-users", None),
     ("POST", "/accounts", {"email": TARA}),
     ("POST", "/line/look", {"email": TARA}),
 ]
@@ -58,6 +59,8 @@ CHANGES = [
     ("PUT", "/line", {"email": TARA, "id": 2}),
     ("PUT", "/feature", {"feature": "chat", "on": False}),
     ("PUT", "/budget", {"everyone": 500, "each": 20}),
+    ("POST", "/test-users", {"name": "ravi"}),
+    ("DELETE", "/test-users/1", None),
     ("PUT", "/feedback/1", {"done": True, "reply": "Thank you"}),
 ]
 NOTHING = [
@@ -218,6 +221,13 @@ FIELDS = {
     },
     ("GET", "/api/admin/budget"): {"ready", "everyone", "each", "used", "not_counted"},
     ("PUT", "/api/admin/budget"): set(),
+    # Names that the owner made up. Never a password, or what one of them does.
+    ("GET", "/api/admin/test-users"): {
+        "ready",
+        *(f"test_users.{name}" for name in ("id", "name", "ends_on", "over")),
+    },
+    ("POST", "/api/admin/test-users"): set(),
+    ("DELETE", "/api/admin/test-users/{number}"): set(),
     ("GET", "/api/admin/health"): {
         *("database_ms", "faults", "cleaned_at", "clean_up_late"),
         *("settings.group", "settings.settings.name", "settings.settings.there"),
@@ -283,6 +293,7 @@ def test_every_answer_has_only_the_fields_on_this_list():
             admin.router,
             costs.router,
             budget.router,
+            test_users.router,
             first_numbers.router,
             health.router,
             access.router,

@@ -136,6 +136,7 @@ from . import help as helping
 from . import line as line_switches
 from . import live as going_on
 from . import tell as telling
+from . import test_users as tests
 from . import words as written
 
 logger = logging.getLogger("elefonto.api")
@@ -165,6 +166,7 @@ app.include_router(asks.router)
 app.include_router(written.router)
 app.include_router(costs.router)
 app.include_router(money.router)
+app.include_router(tests.router)
 app.include_router(overview.router)
 app.include_router(health.router)
 # After all others under /api/admin, because it answers for the rest of it.
