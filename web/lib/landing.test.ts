@@ -84,7 +84,7 @@ test("the phone line is told as it is, and nobody is invited to ring", () => {
   const { title, what, limit } = en.line;
   assert.match(title, /^Can’t pick up\? \w+ answers your phone\.$/);
   assert.equal(what, "Decline a call, and it takes a message and sends you a summary. It says that it’s an AI and that the call is recorded.");
-  assert.equal(limit, "For now this works on the maker’s phone only. Sarvam keeps the recording for a day.");
+  assert.equal(limit, "For now this is open to invited accounts only. Sarvam keeps the recording for a day.");
   const text = file("answers.tsx");
   for (const shown of ["{line.title}", "{line.what}", "{line.limit}"]) assert.ok(text.includes(shown), shown);
   assert.doesNotMatch(text + Object.values(en.line).join(" "), /tel:|\bring (it|us|me)\b|\bcall (it|us|me)\b|<button|<a /i);
