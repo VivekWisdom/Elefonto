@@ -110,11 +110,15 @@ export function KeepSpace({ me }: { me: Me }) {
   if (!me.is_visitor) return null;
   return (
     <section className="flex flex-col gap-3">
-      <h2 className={heading}>{t.title}</h2>
-      <p className="text-xl">{t.text}</p>
-      <GoogleSignIn />
-      <p className={hint}>{t.what}</p>
-      <p className="pt-3 text-xl">{t.closeWhat}</p>
+      {!me.is_judge && (
+        <>
+          <h2 className={heading}>{t.title}</h2>
+          <p className="text-xl">{t.text}</p>
+          <GoogleSignIn />
+          <p className={`${hint} pb-3`}>{t.what}</p>
+        </>
+      )}
+      <p className="text-xl">{t.closeWhat}</p>
       {failed && (
         <p role="alert" className="text-xl text-danger">
           {words.welcome.failed}

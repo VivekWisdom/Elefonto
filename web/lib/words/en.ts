@@ -108,6 +108,7 @@ export const en = {
 
   /** Why someone can't be called. The keys come from the API. */
   whyNot: {
+    sample: "This is a made-up sample person, so nobody can call or write to them.",
     stopped: "They asked for no more calls from this app, so you can’t call them here.",
     may_have_stopped: "They may have asked us to stop calling, or we couldn’t check what they said. Ask them yourself first.",
     no_consent: "You can call them from here once they’ve said yes to it.",

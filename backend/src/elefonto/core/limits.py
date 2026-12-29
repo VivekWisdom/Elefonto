@@ -14,6 +14,7 @@ PEOPLE_OF_AN_ACCOUNT = 100  # they can add many at once, to invite them
 REMINDERS = 50  # in one space
 MOMENTS = 100  # about one person
 ANSWERS = 3  # to one link, in case the microphone was blocked or the line dropped
+JUDGES_GET = 3  # times as much a day as one visitor. What all share stays the same
 ACTIVE_CALLS = 4  # LiveKit's free plan runs five at once
 
 
@@ -139,10 +140,12 @@ def network_of(address: str, secret: str) -> str | None:
     return hmac.new(secret.encode(), f"network:{found}".encode(), hashlib.sha256).hexdigest()
 
 
-def too_many(kind: Kind, mine: int, everyones: int, networks: int = 0) -> TooMany | None:
+def too_many(
+    kind: Kind, mine: int, everyones: int, networks: int = 0, *, times: int = 1
+) -> TooMany | None:
     """What is already used today: by this visitor, by all, and from this internet connection."""
     each, everyone = a_day(kind)
-    if mine >= each:
+    if mine >= each * times:
         return TooMany.YOURS
     if networks >= for_a_network(kind):
         return TooMany.NETWORK

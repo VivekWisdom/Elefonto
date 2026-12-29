@@ -40,6 +40,7 @@ export function madeUpMe({ language }: Words): Me {
   return {
     setup_step: "done",
     is_visitor: false,
+    is_judge: false,
     signed_in: true,
     said_adult: true,
     name: CALL_LANGUAGE[language].you,
@@ -78,6 +79,7 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     speak_slower: false,
     wait_longer: false,
     is_practice: false,
+    is_sample: false,
     every_days: 3,
     availability: { usual: [{ days: EVERY_DAY, from: "18:00", to: "20:00" }], once: [], away: [] },
     suits_now: true,

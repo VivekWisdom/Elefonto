@@ -109,6 +109,7 @@ from . import (
     direct_texts,
     elephant,
     health,
+    judges,
     live_tell,
     messages,
     my_hours,
@@ -145,6 +146,7 @@ app.include_router(messages.router)
 app.include_router(chats.router)
 app.include_router(direct_texts.router)
 app.include_router(circles.router)
+app.include_router(judges.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
 app.include_router(ring_out.router)
@@ -314,6 +316,7 @@ class PersonView(BaseModel):
     speak_slower: bool
     wait_longer: bool
     is_practice: bool
+    is_sample: bool
     every_days: int
     availability: Availability  # without what is over
     suits_now: bool | None  # None: the user hasn't said, or it is the practice person
@@ -499,6 +502,7 @@ class StyleView(BaseModel):
 
 class Me(BaseModel):
     is_visitor: bool  # their space ends by itself
+    is_judge: bool  # and is filled with made-up people
     signed_in: bool
     said_adult: bool  # that they are 18 or over, so nobody asks them again
     name: str
@@ -1027,6 +1031,8 @@ async def read_person(person: MyPerson, user: MyUser, beside_chat: bool = False)
 
 @app.patch("/api/people/{person_id}", status_code=204)
 async def edit_person(user: MyUser, person: MyPerson, edit: PersonEdit) -> None:
+    if edit.phone:
+        not_made_up(person)
     values = changes(edit, person.timezone)
     if details.missing(person) and (about_them := details.TOGETHER & set(values)):
         if len(about_them) < 3:
@@ -1069,8 +1075,15 @@ async def forget_person(person: MyPerson, user: MyUser) -> None:
     await store.forget_person(person.id)
 
 
+def not_made_up(person: Person) -> None:
+    """A sample person can't say yes, have a phone or be invited."""
+    if person.is_sample:
+        raise HTTPException(409, Refusal.SAMPLE)
+
+
 def check_yes(person: Person) -> None:
     """What holds for every yes that the user notes."""
+    not_made_up(person)
     if person.stopped_at:
         raise HTTPException(409, Refusal.STOPPED)
     if person.linked_user_id and not person.stop_heard_at:
@@ -1141,8 +1154,10 @@ async def suggest(user: MyUser) -> TodayView:
     found = await store.people_of(user.id)
     ahead = reminders.coming(found, await store.reminders_of(user.id), datetime.now(UTC), UTC)
     mine = [entry_view(one) for one in reminders.due_today(ahead, datetime.now(UTC))]
-    # The practice person is only there to try things with, until a real one is added.
-    found = [entry for entry in found if not entry[0].is_practice] or found
+    # The practice person is only there to try things with, until a real one is added. In a judge's
+    # space nobody else can be called.
+    real = [one for one in found if not one[0].is_practice and not one[0].is_sample]
+    found = real or [one for one in found if one[0].is_practice]
     now = datetime.now(UTC)
     setup = "paused" if user.setup_paused else "open"
     if user.setup_step is SetupStep.DONE:
@@ -1833,6 +1848,7 @@ async def me(user: MyUser, key: Key) -> Me:
     ]
     return Me(
         is_visitor=user.expires_at is not None,
+        is_judge=user.is_judge and user.expires_at is not None,
         signed_in=user.auth_user_id is not None,
         said_adult=user.adult_said_at is not None,
         name=user.name,
@@ -2062,8 +2078,10 @@ def left_of(user: store.User) -> timedelta:
     return datetime.fromisoformat(user.expires_at) - datetime.now(UTC)
 
 
-async def new_space(network: str | None = None) -> tuple[str, timedelta, store.User]:
-    token, lasts = secrets.token_urlsafe(32), limits.SPACE_LASTS
+async def new_space(
+    network: str | None = None, lasts: timedelta = limits.SPACE_LASTS
+) -> tuple[str, timedelta, store.User]:
+    token = secrets.token_urlsafe(32)
     user = await store.new_user(key_of(token), lasts, network)
     await store.add_samples(user)
     return token, lasts, user

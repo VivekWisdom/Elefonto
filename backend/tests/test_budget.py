@@ -166,8 +166,9 @@ def test_only_one_place_decides():
         for path in SRC.rglob("*.py")
         if "store.use(" in (text := path.read_text(encoding="utf-8")) and path.name != "budget.py"
     }
-    assert set(counting) == {"api/app.py"}
-    assert all(each.startswith("limits.Kind.VISIT") for each in counting["api/app.py"])
+    assert set(counting) == {"api/app.py", "api/judges.py"}
+    uses = [each for found in counting.values() for each in found]
+    assert all(each.startswith("limits.Kind.VISIT") for each in uses)
     # What `goes_on` from something that has begun is never stopped.
     going_on = {
         (path.name, name)

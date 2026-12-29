@@ -318,6 +318,7 @@ def _said_day(day: date, now: date) -> str:
 
 
 _WHY_NOT = {
+    Refusal.SAMPLE: "a made-up sample person: can't be called",
     Refusal.STOPPED: "asked for no more calls: never offer to call or remind",
     Refusal.MAY_HAVE_STOPPED: "may have asked for no more calls: the user has to ask them first",
     Refusal.LANGUAGE_OFF: "can't be called: calls in their language aren't ready",

@@ -66,6 +66,7 @@ Result = Say | dict
 Show = Callable[[dict], None]
 
 _REFUSED = {
+    Refusal.SAMPLE: "they are a made-up sample person, so nobody can call them",
     Refusal.STOPPED: "they asked for no more calls from this app",
     Refusal.MAY_HAVE_STOPPED: "they may have asked us to stop. The user has to ask them first",
     Refusal.LANGUAGE_OFF: "calls in their language aren't ready",

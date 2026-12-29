@@ -51,6 +51,8 @@ class Person:
     stop_heard_at: str | None = None  # they may have asked us to stop; the user must ask them
     linked_user_id: int | None = None  # their own account, once they have accepted an invite
     mood_told_at: str | None = None  # with an account: when an invite that spoke of it was accepted
+    # Made up for a judge's space, so they never said yes and nobody can reach them.
+    is_sample: bool = False
     # Not a column. `stores/accounts.py` adds it for someone with an account.
     their_side: TheirSide | None = field(default=None, metadata={"not_a_column": True})
 
@@ -74,6 +76,7 @@ class Person:
 
 
 class Refusal(StrEnum):
+    SAMPLE = "sample"
     STOPPED = "stopped"
     MAY_HAVE_STOPPED = "may_have_stopped"
     LANGUAGE_OFF = "language_off"
@@ -96,6 +99,8 @@ def in_calling_hours(person: Person, when: datetime) -> bool:
 
 def why_not_call(person: Person, now: datetime) -> Refusal | None:
     """The reason this person must not be called now, or None. `now` needs a time zone."""
+    if person.is_sample:
+        return Refusal.SAMPLE
     if person.stopped_at:
         return Refusal.STOPPED
     if person.stop_heard_at:

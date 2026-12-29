@@ -153,6 +153,7 @@ export function CalendarScreen({ openOn, added }: Props) {
                 <PlannedCard
                   entry={entry}
                   isToday={day === today}
+                  mayCall={!people.find((one) => one.id === entry.person_id)?.is_sample}
                   onChange={setDraft}
                   onDone={refresh}
                 />
