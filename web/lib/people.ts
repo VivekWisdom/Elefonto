@@ -109,6 +109,8 @@ export type Me = {
   tell_stays: boolean;
   /** And a sentence may be about the one before, or ask for two things. */
   tell_talks: boolean;
+  /** And he holds a live talk: he can be interrupted, and corrected in the middle. */
+  tell_live: boolean;
   /** One chat for each person, on their page. */
   can_chat: boolean;
   /** The AI may ring ordinary phones for them, so whoever is asked for a yes has to know of it. */
