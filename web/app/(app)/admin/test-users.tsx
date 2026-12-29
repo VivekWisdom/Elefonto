@@ -12,6 +12,8 @@ type TestUser = { id: number; name: string; ends_on: string; over: boolean };
 type Found = {
   /** False before the database has the table. */
   ready: boolean;
+  /** The name that all judges share. */
+  judges: { name: string; ends_on: string } | null;
   test_users: TestUser[];
 };
 
@@ -69,8 +71,15 @@ export function TestUsers({ onChange }: { onChange: () => void }) {
     <>
       <Form onChange={changed} />
       <Said failed={error} />
-      {data.test_users.length > 0 && (
+      {(data.judges || data.test_users.length > 0) && (
         <ul className="flex flex-col divide-y divide-foreground/10">
+          {data.judges && (
+            <li className="py-3">
+              <p className="text-xl font-semibold wrap-anywhere">{data.judges.name}</p>
+              <p className={hint}>{t.until(dayOf(data.judges.ends_on))}</p>
+              <p className={hint}>{t.judgesName}</p>
+            </li>
+          )}
           {data.test_users.map((one) => (
             <li key={one.id} className="flex items-center justify-between gap-4 py-3">
               <div className="min-w-0">

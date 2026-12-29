@@ -29,5 +29,5 @@ test("the footer leads everywhere, and only the open page leads to the code", ()
     assert.doesNotMatch(read(page), /github|app\.code/i, page);
   }
   assert.ok(read("app/open/page.tsx").includes("href={app.code}"));
-  for (const address of [app.code, ...Object.values(app.social)]) assert.match(address, /^https:\/\//);
+  for (const address of [app.code, ...Object.values(app.social).filter(Boolean)]) assert.match(address, /^https:\/\//);
 });

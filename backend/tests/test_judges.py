@@ -1,6 +1,7 @@
 """The judges' way in: one password, a filled space for each browser, and nobody in it who could be
 called but the practice person."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -162,12 +163,40 @@ def test_every_chat_is_labelled_and_nothing_private_or_bad_is_in_them(place):
     assert chats and all(kind is not Kind.AVOID for chat in chats for kind, _ in chat.notes)
 
 
-def test_they_get_more_a_day_but_not_more_than_all_share():
+def test_they_get_more_a_day_but_not_more_than_all_judges_share():
     each, everyone = limits.a_day(limits.Kind.CALL)
     times = limits.JUDGES_GET
     assert limits.too_many(limits.Kind.CALL, each, 0, times=times) is None
     assert limits.too_many(limits.Kind.CALL, each * times, 0, times=times) == "visitor_limit"
     assert limits.too_many(limits.Kind.CALL, 0, everyone, times=times) == "everyone_limit"
+
+
+def test_visitors_and_judges_cannot_use_up_each_others_day(place, monkeypatch):
+    monkeypatch.setitem(limits._A_DAY, limits.Kind.LIVE, (2, 3))
+    ends = store._now()
+    visitors = [store.User(n, "V", expires_at=ends) for n in (1, 2, 3)]
+    judge_users = [store.User(n, "J", expires_at=ends, is_judge=True) for n in (4, 5)]
+
+    def use(user):
+        return asyncio.run(store.use(limits.Kind.LIVE, user))
+
+    def used_up(user):
+        return asyncio.run(store.used_up(limits.Kind.LIVE, user))
+
+    assert [use(one) for one in visitors] == [None] * 3
+    assert use(visitors[0]) == "everyone_limit"
+    assert used_up(judge_users[0]) is None
+    assert [use(judge_users[0]) for _ in range(3)] == [None] * 3  # no limit for a connection
+    assert use(judge_users[1]) == used_up(judge_users[1]) == "everyone_limit"
+    assert len([one for one in place.db.rows("usage") if one["network"] == limits.JUDGES]) == 3
+
+
+def test_what_judges_used_counts_for_nobody_else(place, monkeypatch):
+    monkeypatch.setitem(limits._A_DAY, limits.Kind.LIVE, (2, 3))
+    ends = store._now()
+    judge_user = store.User(4, "J", expires_at=ends, is_judge=True)
+    users = [judge_user] * 3 + [store.User(1, "V", expires_at=ends)]
+    assert [asyncio.run(store.use(limits.Kind.LIVE, one)) for one in users] == [None] * 4
 
 
 def test_a_space_kept_with_google_has_the_usual_limits():

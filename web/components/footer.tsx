@@ -5,7 +5,7 @@ import { AndroidLink } from "./android-link";
 import { Wordmark } from "./logo/wordmark";
 import { SarvamMark } from "./sarvam-mark";
 
-/** The marks of the places in `social` of `app.config.json`. */
+/** The marks of the places in `social` of `app.config.json`. An empty address isn't shown. */
 const MARKS: Record<keyof typeof app.social, string> = {
   X: "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z",
   LinkedIn:
@@ -20,6 +20,7 @@ const line = `flex min-h-12 items-center rounded-lg text-lg font-semibold hover:
 /** Below every page that needs no space. The words come from the page, because some are always in English. */
 export function Footer({ words }: { words: Words }) {
   const { guide, share, voice } = words;
+  const places = Object.entries(app.social).filter(([, href]) => href);
   return (
     <footer className="-mx-6 bg-[#f3e3c8] [main_&]:mt-8 [:not(main)>&]:mx-0">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10 md:px-12">
@@ -54,7 +55,7 @@ export function Footer({ words }: { words: Words }) {
             </ul>
           </nav>
           <ul className="flex gap-3">
-            {Object.entries(app.social).map(([name, href]) => (
+            {places.map(([name, href]) => (
               <li key={name}>
                 <a
                   href={href}
