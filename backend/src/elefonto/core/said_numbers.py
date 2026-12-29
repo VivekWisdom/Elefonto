@@ -121,7 +121,7 @@ def _split(words: str) -> list[str]:
 def _glued(beginning: str, digit: str, language: Language) -> Iterable[str]:
     """இருபத்த and ஆறு make இருபத்தாறு."""
     yield beginning + digit
-    sign = _SIGNS[language].get(digit[0])
+    sign = _SIGNS.get(language, {}).get(digit[0])
     if sign is not None:
         yield beginning + sign + digit[1:]
         yield beginning + _GLIDE[language] + sign + digit[1:]
@@ -142,8 +142,9 @@ def _each_number(spoken: Spoken, language: Language) -> dict[str, float]:
     for hundred, names in enumerate(spoken.hundreds.split(), 1):
         words |= dict.fromkeys(_split(names), hundred * 100)
     for unit in [word for word, size in spoken.units.items() if size == 100]:
-        for value, names in enumerate(small[1:20], 1):
-            words |= {name + unit: value * 100 for name in names}
+        for value, names in enumerate(small[1:100], 1):
+            for name in names:
+                words.setdefault(name + unit, value * 100)
         words |= {name + unit: value * 100 for name, value in spoken.whole.items() if value < 100}
     return words
 
@@ -158,10 +159,17 @@ class Lexicon:
     endings: dict[str, Items]
     half_stems: dict[str, Items]
     half_endings: dict[str, Items]
+    thousands: tuple[str, ...]  # what is glued to a number: ಎರಡುಸಾವಿರ, பன்னிரண்டாயிரம்
 
     def find(self, key: str) -> Items | None:
         if key in self.words:
             return self.words[key]
+        for ending in self.thousands:
+            begins = key.removesuffix(ending)
+            if begins != key and (items := self.words.get(begins) or self.stems.get(begins)):
+                value = dict(items).get("number")
+                if value in range(1, 100):
+                    return (("number", value * 1000),)
         for at in range(len(key) - 1, 0, -1):
             begins, ends = key[:at], key[at:]
             if begins in self.half_stems and ends in self.half_endings:
@@ -251,7 +259,20 @@ def _lexicon(language: Language) -> Lexicon:
             add(word, ("number", value if value < 20 else (value - 18) * 10), into=stems)
     if language is not Language.ENGLISH:
         found = _lexicon(Language.ENGLISH).words | found
-    return Lexicon(found, stems, ends(spoken.endings), half_stems, ends(spoken.half_endings))
+    return Lexicon(
+        *(found, stems, ends(spoken.endings), half_stems, ends(spoken.half_endings)),
+        thousands=_thousands(spoken, language),
+    )
+
+
+def _thousands(spoken: Spoken, language: Language) -> tuple[str, ...]:
+    found = set()
+    for unit in [word for word, size in spoken.units.items() if size == 1000]:
+        found.add(unit)
+        if sign := _SIGNS.get(language, {}).get(unit[0]):  # "ஆ" becomes a sign of the letter before
+            found |= {sign + unit[1:], _GLIDE[language] + sign + unit[1:]}
+            found.add("ിന" + sign + unit[1:])  # അമ്പതിനായിരം. No other language writes that
+    return tuple(sorted({_key(one, language) for one in found}, key=len, reverse=True))
 
 
 @cache
@@ -327,6 +348,12 @@ def _tokens(text: str, language: Language) -> list[Token]:
             items = (("break", None),)
         tokens.append(Token(start, end, items or (("other", None),)))
     return tokens
+
+
+def parts_at(text: str, language: Language) -> list[tuple[int, int, str]]:
+    """Each part of the day, and where it stands."""
+    tokens = _tokens(plain(text), language)
+    return [(one.start, one.end, part) for one in tokens if (part := dict(one.items).get("part"))]
 
 
 _PHONE = 10  # digits of a number in India
@@ -438,6 +465,9 @@ def _amount(tokens: list[Token], at: int) -> tuple[Piece, int] | None:
                 value, items, used = value + following, after, 2
         elif "number" in items:
             value = items["number"]
+            if value == 100 and not total and part in range(11, 100) and not digits:
+                part, size, at = part * 100, 100, at + 1  # "fifteen hundred", with a word for 100
+                continue
         elif "unit" in items:
             if "ending" in marks:  # "at 9:44, a thousand": நாப்பத்தி நாலுக்கு ஆயிரத்து
                 break

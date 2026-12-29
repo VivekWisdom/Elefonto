@@ -220,6 +220,33 @@ def test_an_urgent_line_cuts_the_introduction_short(monkeypatch):
     assert heard.count("intro") < 100
 
 
+def test_the_same_words_are_the_same_whatever_their_commas_but_a_question_is_another_sentence():
+    assert interpreter.same_words("हाँ, कल आऊँगा", "हाँ कल आऊँगा।")
+    assert interpreter.same_words("I'll come at 9:30.", "i'll come at 9:30")
+    assert not interpreter.same_words("கல் வரேன்", "கால் வரேன்")
+    assert not interpreter.same_words("You're coming", "You're coming?")
+    assert not interpreter.same_words("Take two", "Take two, not three")
+
+
+def test_a_sentence_ends_only_where_both_parts_make_sense():
+    first = interpreter.first_sentence
+    said = "मैं कल सुबह की ट्रेन से आ रही हूँ। स्टेशन पर रवि को भेज देना, सामान बहुत है।"
+    assert first(said, 30, 25) == (
+        "मैं कल सुबह की ट्रेन से आ रही हूँ।",
+        "स्टेशन पर रवि को भेज देना, सामान बहुत है।",
+    )
+    assert first("Take two of the tablets after dinner. Not three.", 30, 25) is None
+    assert first("Okay. I will come tomorrow with the children then.", 30, 25) is None
+    for title in ("Dr.", "Mrs.", "Prof."):
+        assert (
+            first(
+                f"I took Papa to the hospital to see {title} Mehta, and he said it is fine", 30, 25
+            )
+            is None
+        )
+    assert first("I sent the money yesterday, it was Rs. 500 and not a rupee more", 30, 25) is None
+
+
 def test_a_slow_connection_does_not_keep_the_ai_on_the_call(monkeypatch):
     """Sent away, it must stop hearing and leave, even if Sarvam never confirms the end."""
     monkeypatch.setattr(worker, "CLOSE_SECONDS", 0.05)

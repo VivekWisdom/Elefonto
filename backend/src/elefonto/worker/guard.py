@@ -67,6 +67,8 @@ def speaks_now(said: str, before: Language) -> Language:
 
 
 class StrangerCall:
+    never_began = False  # as `agent.after_call` asks
+
     def __init__(self, ctx: JobContext, call: GuardCall) -> None:
         self.ctx, self.call = ctx, call
         self.meter = usage.begin(Feature.GUARD)
@@ -509,6 +511,9 @@ class StrangerCall:
         task = asyncio.create_task(guarding.tell(self.call, report))
         self.saves.add(task)
         task.add_done_callback(self.saves.discard)
+
+    def stop_making_lines(self) -> None:
+        self.clips.stop()
 
     async def finish(self) -> None:
         """After the guard has left the room. What it cost comes last."""

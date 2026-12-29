@@ -91,6 +91,7 @@ ANSWERS = {
         "answers": {},
         "usage": {"input_tokens": 321, "output_tokens": 0},
     },
+    "/text-to-speech/stream": {},
     "/text-to-speech": {"request_id": "1", "audios": [SOUND]},
     "/voices/clone": {"request_id": "1", "audio": SOUND, "audio_b64": SOUND},
     "/voices/create": {"status": "ok", "data": {"voice_id": "v", "status": "ready"}},
@@ -113,6 +114,10 @@ def sarvam(meter, answers=ANSWERS, status=200) -> AsyncSarvamAI:
     return AsyncSarvamAI(api_subscription_key="made-up", httpx_client=http, timeout=5)
 
 
+async def whole(pieces) -> bytes:
+    return b"".join([piece async for piece in pieces])
+
+
 HELLO = [{"role": "user", "content": "नमस्ते"}]
 SPOKEN = {"text": "नमस्ते", "language_code": "hi-IN"}
 # Each method of the package that the app uses: how it is called, and what must be noted.
@@ -132,6 +137,14 @@ METHODS = {
     ),
     "text_to_speech.convert": (
         lambda s: s.text_to_speech.convert(**SPOKEN, model=voice.COMPANION_MODEL),
+        {(Service.SPEECH, Unit.CHARACTERS): 6},
+    ),
+    "text_to_speech.convert_stream": (
+        lambda s: whole(
+            s.text_to_speech.convert_stream(
+                **SPOKEN, model=voice.COMPANION_MODEL, output_audio_codec="linear16"
+            )
+        ),
         {(Service.SPEECH, Unit.CHARACTERS): 6},
     ),
     "voice_cloning.convert": (

@@ -1,5 +1,6 @@
-"""What one of a family says, in the languages of all the others. The checks are those of a translated
-call between two (`translate.live`): a wrong time or amount is worse than no translation."""
+"""What one of a family says, in the languages of all the others. It goes through more checks than a
+translated call between two (`translate.live`): plain code also compares names, relatives, "not", and
+what goes with what (`core/facts.py`). A wrong fact is worse than no translation."""
 
 import asyncio
 import json
@@ -12,7 +13,7 @@ from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 
 from ..config import app_name
-from ..core import decisions, family, interpreter, numbers, translation
+from ..core import decisions, facts, family, interpreter, numbers, translation
 from ..core.flow import Event, State
 from ..core.language import Language
 from . import prism, translate
@@ -31,6 +32,7 @@ SECOND_AT_MOST = 4  # languages. If more failed, it is better to ask for the sen
 CHECK_SECONDS = (
     1.5  # the voice is made meanwhile, which takes about as long. 0.8 was too short for ten
 )
+FACTS_SAME = 0.5  # of Prism, where our own code isn't sure. 0 to 0.7 scored the same
 FAILURES = (ApiError, httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError, IndexError)
 
 
@@ -137,32 +139,44 @@ async def _checked(
     may_ask: Callable[[], bool],
     begin: Callable[[dict[Language, str]], None],
 ) -> dict[Language, str]:
-    """Those that kept every number and day, and mean the same. As between two, a sentence goes through
-    if Prism is slow: its numbers were checked already."""
-    texts = {
-        target: numbers.without_added_part(said, text, source, target)
-        for target, text in texts.items()
-    }
-    usable = {
-        target: text
-        for target, text in texts.items()
-        if interpreter.is_usable(said, text, source, target)
-    }
-    if usable:
-        begin(usable)
-    if not usable or not may_ask():
-        return usable
+    """Those that kept every fact and mean the same. As between two, a sentence goes through if Prism is
+    slow, because plain code has compared its facts. But where that code isn't sure of one, it needs
+    Prism's yes to just that: a word that was heard can't be taken back."""
+    usable: dict[Language, str] = {}
+    unsure: dict[Language, frozenset[facts.About]] = {}
+    for target, text in texts.items():
+        text = numbers.without_added_part(said, text, source, target)
+        if not interpreter.is_well_formed(said, text, target):
+            continue
+        found = facts.check(said, text, source, target)
+        await asyncio.sleep(0)  # eleven of these would hold up everyone's sound
+        if found.verdict is facts.Verdict.WRONG:
+            logger.warning("a translation changed a fact (%s)", ", ".join(sorted(found.about)))
+            continue
+        usable[target] = text
+        if found.verdict is facts.Verdict.UNSURE:
+            unsure[target] = found.about
+    if not usable:
+        return {}
+    begin(usable)
+    sure = {target: text for target, text in usable.items() if target not in unsure}
+    if not may_ask():
+        return sure
     state: dict[str, str] = {}
-    for n, text in enumerate(usable.values(), 1):
-        state |= {f"original_{n}": said, f"translated_{n}": text}
     questions = translation.same_questions(len(usable))
+    for n, (target, text) in enumerate(usable.items(), 1):
+        state |= {f"original_{n}": said, f"translated_{n}": text}
+        if about := unsure.get(target):
+            closer = facts.closer_question(about, f"original_{n}", f"translated_{n}")
+            questions[f"facts_{n}"] = closer
     answers = await prism.ask_safely(CHECK_SECONDS, sarvam, questions, state)
     if answers is None:
-        return usable
+        return sure
     return {
         target: text
         for n, (target, text) in enumerate(usable.items(), 1)
         if answers[f"line_{n}"]["noul"] >= translation.SAME_LIVE
+        and (target not in unsure or answers[f"facts_{n}"]["noul"] >= FACTS_SAME)
     }
 
 

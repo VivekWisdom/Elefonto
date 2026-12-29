@@ -459,3 +459,24 @@ def test_the_voice_is_the_ais_own_and_never_a_copied_one(line, monkeypatch):
     run(line, work)
     assert len(spoken) == len(Line)
     assert {language for _, language in spoken} == {Language.TAMIL}
+
+
+def test_the_end_of_the_job_saves_what_happened(line, monkeypatch):
+    """The worker ends every kind of call in the same way (`agent.after_call`)."""
+    hears(monkeypatch, {"signs": FRAUD, "rest": {"why": 0.9}})
+
+    async def gone(): ...
+
+    async def whole():
+        call = await line.begin()
+        call.heard(SECRET)
+        await settle(call)
+        call.ctx.job.id = "job"
+        call.ctx.room.disconnect = gone
+        agent.running["job"] = call
+        await agent.after_call(call.ctx)
+        await settle(call)
+
+    asyncio.run(whole())
+    assert line.rows["outcome"] is Outcome.TURNED_AWAY
+    assert not agent.running

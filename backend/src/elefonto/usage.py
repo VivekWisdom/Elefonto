@@ -223,6 +223,7 @@ BILLED: dict[str, Callable[[httpx.Response], tuple[Service, Mapping]]] = {
         {Unit.TOKENS_IN: got.json()["usage"]["input_tokens"]},
     ),
     "text-to-speech": _speech,
+    "text-to-speech/stream": _speech,
     "voices/clone": lambda got: (
         Service.OWN_VOICE,
         {Unit.CHARACTERS: len(_field(got.request, "text"))},
