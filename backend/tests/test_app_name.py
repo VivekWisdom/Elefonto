@@ -172,3 +172,12 @@ def test_the_documents_have_the_main_address(file):
     text = (ROOT / file).read_text(encoding="utf-8")
     assert app_site() in text
     assert "vercel.app" not in text
+
+
+def test_a_second_copy_of_the_app_is_told_of_its_own_calls(monkeypatch):
+    monkeypatch.delenv("SITE_ADDRESS", raising=False)
+    main = app_site()
+    monkeypatch.setenv("SITE_ADDRESS", " https://staging.example.test/ ")
+    assert app_site() == "https://staging.example.test" != main
+    monkeypatch.setenv("SITE_ADDRESS", "")
+    assert app_site() == main
