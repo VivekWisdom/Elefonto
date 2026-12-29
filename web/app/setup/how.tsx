@@ -19,7 +19,7 @@ export function How({ next }: StepProps) {
   return (
     <>
       <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
-        {at === 0 && <Wordmark className="mb-2 h-12 self-center" />}
+        {at === 0 && <Wordmark className="mb-2 h-12 self-center wide:hidden" />}
         <h1 className={title}>{part.title}</h1>
         <p className="text-2xl">{part.text}</p>
       </div>
