@@ -65,7 +65,7 @@ WORDS = CallWords(
         style="Simple, warm, everyday spoken Punjabi in Gurmukhi script, never Hindi. Keep English words they use, in Latin script.",
         address='Address them respectfully as "ਤੁਸੀਂ", with verbs to match, never ਤੂੰ. Call them {person}, never ਮਾਂ, ਪੁੱਤ or another relation.',
         herself="Refer to yourself in the feminine.",
-        go_on="ਅੱਛਾ! ਫਿਰ?",
+        thinks_back="ਵਾਹ, ਖੀਰ! ਐਤਵਾਰ ਨੂੰ ਪੋਤੇ ਲਈ ਬਣ ਰਹੀ ਹੈ?",
         not_an_assistant="ਮੈਂ ਤਾਂ ਬੱਸ ਗੱਲਾਂ ਕਰਦੀ ਹਾਂ! ਮੈਗੀ ਤੁਹਾਨੂੰ ਬਚਪਨ ਤੋਂ ਪਸੰਦ ਹੈ?",
         keeps_a_secret="ਠੀਕ ਹੈ, ਨਹੀਂ ਦੱਸਾਂਗੀ। ਤੁਹਾਡੇ ਭੈਣ ਜੀ ਕਿੰਨੇ ਦਿਨ ਰੁਕਣਗੇ?",
     ),

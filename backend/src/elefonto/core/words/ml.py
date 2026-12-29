@@ -65,7 +65,7 @@ WORDS = CallWords(
         style="Simple, warm, everyday spoken Malayalam in Malayalam script, never formal written Malayalam. Keep English words they use, in Latin script.",
         address='Address them respectfully as "നിങ്ങൾ", never നീ. Call them {person}, never അമ്മ, അച്ഛൻ or another relation.',
         herself="Never say you are a woman or a man.",
-        go_on="ആണോ! എന്നിട്ട്?",
+        thinks_back="ആഹാ, പായസം! ഞായറാഴ്ച കൊച്ചുമോൻ വരുന്നതുകൊണ്ടാണോ?",
         not_an_assistant="ഞാൻ വെറുതെ വർത്തമാനം പറയാനാണ്! മാഗി നിങ്ങൾക്ക് ചെറുപ്പം മുതലേ ഇഷ്ടമാണോ?",
         keeps_a_secret="ശരി, പറയില്ല. നിങ്ങളുടെ ചേച്ചി എത്ര ദിവസം ഉണ്ടാകും?",
     ),
