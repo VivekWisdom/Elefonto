@@ -51,7 +51,7 @@ STOPS = {
         Kind.SPEAK,
         Kind.LIVE,
     ),
-    *(Kind.ASK, Kind.TRIAL_CALL, Kind.FAMILY),
+    *(Kind.ASK, Kind.TRIAL_CALL, Kind.FAMILY, Kind.GUARD, Kind.GUARD_TURN),
 }
 DAY = (429, "day_limit")
 

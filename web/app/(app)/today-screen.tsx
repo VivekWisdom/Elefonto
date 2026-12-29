@@ -10,12 +10,14 @@ import { LoadFailed } from "@/components/load-failed";
 import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
+import { LongCallsNow } from "@/components/long-calls-now";
 import { NotificationOffer } from "@/components/notifications";
 import { OnTheLineNow, OnTheLineSaid, useOnTheLine } from "@/components/on-the-line";
 import { OtherCalls } from "@/components/other-calls";
 import { ReadyToTalk } from "@/components/ready-to-talk";
 import { Answers } from "@/components/voice-message";
 import { useMe, useWords } from "@/components/screens";
+import { StrangersToday } from "@/components/stranger-calls";
 import { TourOffer } from "@/components/tour-offer";
 import { WordsKept } from "@/components/words-kept";
 import { api, useLoad } from "@/lib/api";
@@ -159,6 +161,8 @@ export function TodayScreen() {
                 {hello}
                 <OnTheLineNow people={onTheLine.help} />
                 {urgent}
+                <StrangersToday />
+                <LongCallsNow />
                 <OnTheLineNow people={onTheLine.on} />
               </Column>
               <Column className={LAST}>{data.setup === "done" && <TourOffer />}</Column>
@@ -326,6 +330,8 @@ export function TodayScreen() {
               {!urgent && hello}
               <OnTheLineNow people={onTheLine.help} />
               {help}
+              <StrangersToday />
+              <LongCallsNow />
               {!urgent && <OnTheLineNow people={onTheLine.on} />}
             </Column>
             <Column className={LAST}>

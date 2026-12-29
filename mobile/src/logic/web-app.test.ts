@@ -9,6 +9,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 function setUp(list = { allowed: true, people: [{ name: "Ravi", phone: "+910000000001" }] }) {
   const scripts: string[] = [];
   const did: string[] = [];
+  const allowed = { there: true, on: false, calls: false };
   const kept: { account: Account | null; verifier: string | null } = {
     account: null,
     verifier: null,
@@ -31,6 +32,18 @@ function setUp(list = { allowed: true, people: [{ name: "Ravi", phone: "+9100000
     pickContacts: async () => [{ name: "Asha", phone: "+910000000000" }],
     listContacts: async () => list,
     pushToken: async () => (did.push("asked to ring"), "push"),
+    longCalls: {
+      look: async () => allowed,
+      start: async (key, says) => {
+        did.push(`watch ${key} ${says.fine}`);
+        allowed.on = true;
+      },
+      stop: async () => {
+        did.push("stop watching");
+        allowed.on = false;
+      },
+      allow: async (what) => void did.push(`allow ${what}`),
+    },
   });
   const page = (message: object, url = `${SITE}/`) =>
     bridge.message(JSON.stringify(message), url);
@@ -40,7 +53,7 @@ function setUp(list = { allowed: true, people: [{ name: "Ravi", phone: "+9100000
       const detail = script.match(/detail: (\{.*\}) \}\)\); true;$/)?.[1];
       return detail ? [JSON.parse(detail)] : [];
     });
-  return { bridge, page, told, scripts, did, kept };
+  return { bridge, page, told, scripts, did, kept, allowed };
 }
 
 const ready = (signed_in: boolean) => ({ type: "ready", signed_in, language: "ta" });
@@ -139,4 +152,55 @@ test("another site can ask for nothing", async () => {
     await page(message, "https://elsewhere.example/");
   }
   assert.deepEqual([told(), scripts, did, kept.account], [[], [], [], null]);
+});
+
+const says = {
+  title: "Long call",
+  alert: "Told: {0}",
+  fine: "I’m fine",
+  saidFine: "Told them",
+  failed: "Again",
+  stopped: "Stopped",
+};
+const KEY = "k".repeat(43);
+
+test("the page switches the watch on, and hears what Android allows when they are back", async () => {
+  const { bridge, page, told, did, allowed } = setUp();
+  await page(ready(true));
+  await bridge.isBack(); // nobody asked yet
+  await page({ type: "watch-calls", key: KEY, says });
+  assert.ok(did.includes(`watch ${KEY} I’m fine`));
+  assert.deepEqual(told().at(-1), { type: "long-calls", there: true, on: true, calls: false });
+  await page({ type: "long-calls", ask: "calls" });
+  assert.equal(did.at(-1), "allow calls");
+  allowed.calls = true;
+  await bridge.isBack();
+  assert.deepEqual(told().at(-1), { type: "long-calls", there: true, on: true, calls: true });
+  await page({ type: "long-calls", ask: "stop" });
+  assert.equal(told().at(-1).on, false);
+});
+
+test("signing out ends the watch on this phone", async () => {
+  const { page, did } = setUp();
+  await page(ready(true));
+  await page({ type: "signed-out" });
+  assert.equal(did.at(-1), "stop watching");
+});
+
+test("only our page can switch it on, and only with every word of the notices", async () => {
+  const { page, did } = setUp();
+  await page({ type: "watch-calls", key: KEY, says }, "https://elsewhere.example/");
+  const { stopped: _, ...missing } = says;
+  for (const wrong of [
+    { key: KEY, says: missing },
+    { key: KEY, says: { ...says, more: "x" } },
+    { key: KEY, says: { ...says, alert: "x".repeat(301) } },
+    { key: "a b", says },
+    { key: KEY },
+    { says },
+  ]) {
+    await page({ type: "watch-calls", ...wrong });
+  }
+  await page({ type: "long-calls", ask: "numbers" });
+  assert.deepEqual(did, []);
 });

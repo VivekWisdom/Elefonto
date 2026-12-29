@@ -28,6 +28,7 @@ test("each of these pages uses the width: none stands there as narrow as on a ph
     "people/[id]/person-screen",
     "settings/settings-screen",
     "voice/voice-screen",
+    "long-calls/long-calls-screen",
     "admin/admin-screen",
   ]) {
     const code = readFileSync(path.join(web, `app/(app)/${page}.tsx`), "utf8");

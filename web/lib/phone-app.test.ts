@@ -40,7 +40,7 @@ test("only whole messages that we know are heard", () => {
 
 test("a pressed line opens only our own few pages, and never leaves a call", () => {
   const live = "/live#0b8f4c1e-0000-4000-8000-000000000000";
-  for (const page of [live, "/people/7"]) {
+  for (const page of [live, live.replace("live", "long-call"), "/people/7", "/long-calls"]) {
     assert.deepEqual(read({ type: "open", page }), { type: "open", page });
     for (const at of ["/", "/calendar", "/live", "/people/3"]) assert.ok(mayGo(page, at), at);
     for (const at of ["/ring", "/talk", "/call/x", "/help"]) assert.ok(!mayGo(page, at), at);

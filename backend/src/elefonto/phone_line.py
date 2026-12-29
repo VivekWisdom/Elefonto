@@ -16,11 +16,13 @@ from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
 from . import budget, faults, notify, rings, store, switches, usage
-from .core import decisions, incoming, limits
+from .core import decisions, guard, incoming, limits
 from .core.flow import Event, Outcome, State
 from .core.incoming import Finished, Via
+from .core.language import Language
 from .core.prices import Feature as For
 from .core.rules import Person
+from .sarvam import guard as stranger
 from .sarvam import prism, recap, safety, voice
 from .stores import admin, live
 from .stores import help as alerts
@@ -613,6 +615,21 @@ async def take(
         await notify.tell(user, notify.Note(kind, person, str(call.id), tag))
 
 
+async def _look_for_fraud(call: Finished, language: Language, sarvam) -> None:
+    """Of a number that isn't on the user's list. It only puts a warning beside the message, and never
+    hides or holds one back. Off with the guard. Never raises, and has a task of its own, so that what
+    it uses is counted for the guard."""
+    if not guard.is_on():
+        return
+    usage.doing(For.GUARD)
+    try:
+        if found := await stranger.look_back(sarvam, call.turns, language):
+            await store.warn_of_other(call.id, found)
+    except Exception as error:  # noqa: BLE001  the message matters more
+        logger.error("a message wasn't looked at for fraud (%s)", type(error).__name__)
+        await faults.note(faults.Fault.SAVE)
+
+
 async def _write(
     call: Finished, user: store.User, person: Person | None, alert: UUID | None
 ) -> bool:
@@ -646,12 +663,21 @@ async def _write(
             await store.finish_call(call.id, Outcome.EMERGENCY, recap="none")
         else:
             await store.finish_other(call.id, (), urgent=True)
+            await asyncio.create_task(_look_for_fraud(call, talk.language, sarvam))
         return True
     if unchecked:
         raise unchecked
     if person:
         talk = replace(talk, known=await _known(person))
-    found = incoming.may_see(await recap.write(sarvam, talk), person)
+        written = await recap.write(sarvam, talk)
+    else:
+        # Side by side, and saved before the message, so that nobody reads it without the warning.
+        looking = asyncio.create_task(_look_for_fraud(call, talk.language, sarvam))
+        try:
+            written = await recap.write(sarvam, talk)
+        finally:
+            await looking
+    found = incoming.may_see(written, person)
     if not person:
         await store.finish_other(call.id, found.notes)
         return False

@@ -44,6 +44,8 @@ class Kind(StrEnum):
     LIVE = "live"  # a live talk with him, of a few minutes at most
     SPEAK = "speak"  # one of his answers, spoken
     CARD = "card"  # what became of his card, for the counts. Never which
+    GUARD = "guard"  # a call that the guard answers. The page to try it makes them
+    GUARD_TURN = "guard_turn"  # one thing typed there, as a stranger would say it
     ASK = "ask"  # questions made from a recap, or put into another language
     FAMILY = "family"  # the AI coming into a family call, to translate for half an hour
 
@@ -102,6 +104,8 @@ _A_DAY = {
     Kind.LIVE: (10, 60),  # up to `live_tell.MINUTES` of hearing, thinking and speaking each
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
     Kind.CARD: (60, 600),  # two for each sentence. Costs nothing, but nobody may make up the counts
+    Kind.GUARD: (10, 100),
+    Kind.GUARD_TURN: (100, 1000),  # two requests to Prism
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each
     # Estimate for half an hour of lively talk: ₹90 with four people in three languages, and ₹350 with
     # twelve in eleven, because each sentence is then spoken ten times.

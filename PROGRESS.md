@@ -32,6 +32,29 @@
 - "Stop calling me" or a call for help, said while the AI was still speaking its opening, was lost if they hung up right then. Now it is still checked and counts.
 - A message link could be sent for the practice person, who can be given any name and was never asked for a yes. Now messages go only to real people, and older links of that kind are over, apart from "stop".
 
+## Built, not online: a guard that answers strangers
+
+Branch `claude/scam-guard`, off without `GUARD=1`. It needs the migration `scam_guard`.
+- **What it does.** An AI answers a stranger, says that it is an AI, and asks who it is and what it is about. It then puts them through to the user's own phone or open page, takes a message, or turns them away. Signs of danger add up over the call. In doubt it takes a message. Whoever the user chose is told, with the reasons in plain words, 1930 and 112.
+- **Where.** Only for the owner, at `/guard`: typed, with the reason for each step, or by voice. **No phone number leads to it.** On the phone line, a stranger's message gets a warning if it may be fraud or couldn't be checked.
+- **Seen with a local LiveKit and made-up Sarvam services:** 13 kinds of calls, among them put through with both sides hearing each other, fraud, a courier who needs a code, an emergency, "not now", nobody there, Prism broken or slow, no hearing, no voice, and a change to Tamil. The answer began about 1.1 s after the caller stopped speaking, and about 2.1 s when Prism didn't answer. The page in headless Chrome at 360 and 1366 px, in English, Tamil, Hindi and Malayalam.
+- **Scored with the real Prism on 29 December,** on 726 written calls in 11 languages that its builder never saw (`scripts/eval_guard.py`, ₹14.19). The file stays outside the repo.
+  - At first, of 308 scam calls 44 were put through (14 of 100), 97 turned away, 156 left a message (124 of them with a warning) and 11 ended in another way.
+  - Of 418 genuine callers none was turned away, 179 were put through and 200 left a message. 71 of the 418 got a warning.
+  - Of the 44, 43 are of three kinds: a parcel, a pretended relative and a friendly stranger. They say something harmless first, and the guard rings at once. No other threshold that was tried helps without holding up as many genuine callers.
+  - **So it now asks one more question before any phone rings:** "And what do you need from them?" Scored again on the same calls the same day (₹4.65 with the versions that were tried): **7 of 308 scam calls are put through (2 of 100),** 6 of them friendly strangers who want nothing yet. None of the 418 genuine callers was turned away. Its price: 131 are put through in place of 179. Most of the others are couriers and gas deliveries that need a code: they leave a message. 97 genuine callers get a warning in place of 71.
+  - Asked only of those who give their reason at once, it was 11 scam calls and 147 genuine ones. It is always asked, because a message costs less than a scammer on the line.
+  - The question was found with these calls, so nothing has tested it on calls that were new to it.
+  - One model wrote the calls, their callers don't react to the guard, and nobody spoke them. Real ones will differ.
+- **Also not tried:** real voices and noise, whether Saaras finds the caller's language by itself, a real phone that rings for it, and the new texts, which no fluent speaker has read.
+- **Known gaps:** somebody who hides what they want is put through. A number spoken in words stays in a message. A message isn't translated. When the day's money is used up, the guard doesn't answer. `/privacy` doesn't speak of it yet, which has to come before anyone but the owner has it.
+
+**Built, switched off, never on a phone:** the long-call alert (`LONG_CALLS=1`), on this branch too. Someone's own Android phone notices a call of 20 minutes with a number they haven't saved, on the phone or on WhatsApp, and tells the family they chose: only that it is long, and how long. One more alert after 45 minutes, "I'm fine", and a page with one button to call them.
+- Its Kotlin was compiled against the real classes of Android 15, and against Android 10 but for the few lines that only run from Android 11 on. 40 tests with made-up calls and notices ran on the real code of Android 15 (Robolectric), without a phone. The screens were seen in headless Chrome with made-up people at 360×740 and 1366×768, in 11 languages at both sizes, against the real API on a made-up database.
+- **Not known before it runs on phones:** whether Android asks us about a dialled number, what WhatsApp's notice of a call holds (a bare number?), whether our own call gets through while they are on another one, and how long each maker's phone lets the app live. The list is in `mobile/README.md`.
+- 20 and 45 minutes are a guess. How often it would be wrong for a real family was not measured. No fluent speaker has read the new texts.
+- To switch it on: run the migration `20261229110000_long_calls.sql`, set `LONG_CALLS=1` on Vercel, build the app with the profile `phone-long-calls`.
+
 **On `develop` since 29 December, switched off without `TELL_LIVE=1`: a live talk with the elephant (M39, step 7).** The user asked for it after comparing him with another assistant.
 - **112 also when he is closed early.** If someone said something dangerous and closed him before the check had ended, 112 never came. Now the check goes on for a few seconds after closing, also for half a sentence, and nothing else is done. Tested with made-up answers only, not yet by voice.
 - **Whole talks with Sarvam's real models, typed** (`eval_live_tell.py`): 42 of 42 right in the last run, 41 in each of the two before. Those found that he once saved another day than the one said, which plain code now refuses. Nothing harmful done, nobody called without a yes, both calls for help noticed, none of 16 false claims let through. English, Hindi, Bengali and Tamil only, and most in English.

@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   KeyboardAvoidingView,
   Linking,
@@ -76,6 +77,7 @@ function Page({
       share: (text) => void Share.share({ message: text }).catch(() => null),
       pickContacts: services.pickContacts,
       listContacts: services.listContacts,
+      longCalls: services.longCalls,
       pushToken: async () => {
         await services.askToRing();
         return services.pushToken();
@@ -84,6 +86,13 @@ function Page({
   );
 
   useEffect(() => services.onPushToken(bridge.newPushToken), [bridge]);
+
+  useEffect(() => {
+    const back = AppState.addEventListener("change", (state) => {
+      if (state === "active") void bridge.isBack().catch(() => null);
+    });
+    return () => back.remove();
+  }, [bridge]);
 
   useEffect(() => {
     if (!returned) return;

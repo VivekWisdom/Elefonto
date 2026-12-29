@@ -1,0 +1,50 @@
+// Runs the module's own tests on this computer, with made-up calls on Robolectric: the real code of
+// Android 15 without a phone, and without the Android SDK. Everything comes from Maven Central.
+//   gradle -p modules/long-calls/check test
+buildscript {
+  repositories { maven { url "https://repo1.maven.org/maven2" } }
+  dependencies { classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20" }
+}
+apply plugin: "org.jetbrains.kotlin.jvm"
+
+repositories { maven { url "https://repo1.maven.org/maven2" } }
+
+// To compile against another Android: -Pandroid=10-robolectric-5803371 compileKotlin
+def android = "org.robolectric:android-all:" + (findProperty("android") ?: "15-robolectric-13954326")
+
+sourceSets {
+  main.kotlin.srcDirs = ["../android/src/main/java", "src/main/kotlin"]
+}
+
+configurations { sdk { transitive = false } }
+
+dependencies {
+  sdk android
+  compileOnly android
+  testImplementation android
+  testImplementation "junit:junit:4.13.2"
+  testImplementation("org.robolectric:robolectric:4.16.1") {
+    // Only Google's Maven has these. What Robolectric needs of them stands in src/test/kotlin/standin.
+    exclude group: "androidx.test"
+    exclude group: "androidx.test.espresso"
+    exclude module: "nativeruntime-dist-compat" // for drawing
+  }
+}
+
+tasks.register("copySdk", Copy) {
+  from configurations.sdk
+  into layout.buildDirectory.dir("sdk")
+}
+
+test {
+  dependsOn "copySdk"
+  // The copy above is used as it is, so that nothing is fetched while the tests run.
+  systemProperty "robolectric.offline", "true"
+  systemProperty "robolectric.usePreinstrumentedJars", "false"
+  systemProperty "robolectric.dependency.dir", layout.buildDirectory.dir("sdk").get().asFile.path
+  maxHeapSize = "3g"
+  testLogging {
+    exceptionFormat "full"
+    events "passed", "failed"
+  }
+}

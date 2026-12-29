@@ -2,7 +2,14 @@ import type { Access } from "./call";
 import { api } from "./api";
 
 /** A call between two accounts. As in api/direct.py. */
-export type Rings = { id: string; name: string; person_id: number };
+export type Rings = {
+  id: string;
+  name: string;
+  /** Null: a stranger, whom the guard lets through. */
+  person_id: number | null;
+  /** What a stranger said it is about, in their own words. */
+  says?: string | null;
+};
 export type Incoming = { connected: boolean; call: Rings | null };
 export type DirectState = "ringing" | "talking" | "ended";
 

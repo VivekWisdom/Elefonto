@@ -27,7 +27,9 @@ export function IncomingCall() {
       if (document.visibilityState !== "visible") return;
       const found = await whoRings().catch(() => null); // the next one catches up
       if (!active || !found) return;
-      setCall(found.call);
+      // Whoever tries the guard on its page is the stranger, and would hang up on themselves.
+      const mine = found.call?.person_id === null && window.location.pathname === "/guard";
+      setCall(mine ? null : found.call);
       if (!found.connected) stop();
     }
     function stop() {
@@ -69,6 +71,7 @@ export function IncomingCall() {
         <p role="alert" className="text-2xl font-semibold">
           {t.rings(call.name)}
         </p>
+        {call.says && <p className="text-xl wrap-anywhere">{words.guard.theySay(call.says)}</p>}
         <Link href={`/talk#${call.id}`} className={primary}>
           {t.answer}
         </Link>

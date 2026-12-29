@@ -1,6 +1,6 @@
 """Reaches the user's own phones: a ring for a call from another account or when someone may need
-help, and plain lines: someone they invited is ready to talk, wrote to them, or is on the phone
-line now."""
+help, and plain lines: someone they invited is ready to talk, wrote to them, is on the phone
+line now, or is on a long call."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -15,6 +15,7 @@ from .stores import my_hours, own_phones
 logger = logging.getLogger("elefonto.rings")
 
 HELP_RINGS_FOR = timedelta(seconds=30)
+LONG_CALL_WAITS = 60 * 60  # seconds. After that it is no news any more
 HOME = "Asia/Kolkata"  # for someone who never said when their phone may ring
 
 # What the phone shows under the person's name. The same as `notify.ready` in `web/lib/words`.
@@ -89,6 +90,117 @@ WROTE = {
     Language.ODIA: "ଆପଣଙ୍କ ପାଇଁ ନୂଆ ବାର୍ତ୍ତା।",
 }
 
+# Who rings when the guard lets a stranger through. The same as `guard.stranger` there.
+STRANGER = {
+    Language.HINDI: "एक अनजान कॉलर",
+    Language.ENGLISH: "An unknown caller",
+    Language.BENGALI: "একজন অচেনা কলার",
+    Language.TAMIL: "தெரியாத ஒருத்தர்",
+    Language.TELUGU: "తెలియని కాలర్",
+    Language.KANNADA: "ಗೊತ್ತಿಲ್ಲದ ಕಾಲರ್",
+    Language.MALAYALAM: "പരിചയമില്ലാത്ത ഒരാൾ",
+    Language.MARATHI: "एक अनोळखी कॉलर",
+    Language.GUJARATI: "એક અજાણ્યો કૉલર",
+    Language.PUNJABI: "ਇੱਕ ਅਣਜਾਣ ਕਾਲਰ",
+    Language.ODIA: "ଜଣେ ଅଜଣା କଲର",
+}
+# What the guard did, by the kind in `notify.py`. The same as `guard.says` there.
+GUARD = {
+    "guard_away": {
+        Language.HINDI: "AI ने एक कॉल लौटा दी, जो धोखाधड़ी लग रही थी।",
+        Language.ENGLISH: "The AI turned away a call that looked like fraud.",
+        Language.BENGALI: "একটা কল প্রতারণা বলে মনে হওয়ায় AI ফিরিয়ে দিয়েছে।",
+        Language.TAMIL: "மோசடி மாதிரி இருந்த ஒரு அழைப்பை AI திருப்பி அனுப்பிடுச்சு.",
+        Language.TELUGU: "మోసంలా అనిపించిన ఒక కాల్‌ని AI తిప్పి పంపింది.",
+        Language.KANNADA: "ಮೋಸದಂತೆ ಕಂಡ ಒಂದು ಕರೆಯನ್ನು AI ವಾಪಸ್ ಕಳಿಸಿತು.",
+        Language.MALAYALAM: "തട്ടിപ്പാണെന്ന് തോന്നിയ ഒരു കോൾ AI മടക്കി അയച്ചു.",
+        Language.MARATHI: "फसवणूक वाटणारा एक कॉल AI ने परत पाठवला.",
+        Language.GUJARATI: "છેતરપિંડી જેવો લાગતો એક કૉલ AI એ પાછો મોકલ્યો.",
+        Language.PUNJABI: "ਧੋਖਾਧੜੀ ਲੱਗਦੀ ਇੱਕ ਕਾਲ AI ਨੇ ਮੋੜ ਦਿੱਤੀ।",
+        Language.ODIA: "ଠକେଇ ଭଳି ଲାଗୁଥିବା ଗୋଟିଏ କଲ୍ AI ଫେରାଇଦେଲା।",
+    },
+    "guard_worry": {
+        Language.HINDI: "एक अनजान कॉल, जो धोखाधड़ी हो सकती है। देख लीजिए।",
+        Language.ENGLISH: "A stranger’s call that may be fraud. Please look at it.",
+        Language.BENGALI: "অচেনা কারও কল, প্রতারণা হতে পারে। একবার দেখে নিন।",
+        Language.TAMIL: "தெரியாதவங்க அழைப்பு, மோசடியா இருக்கலாம். பாருங்க.",
+        Language.TELUGU: "తెలియని వాళ్ళ కాల్, మోసం కావచ్చు. ఒకసారి చూడండి.",
+        Language.KANNADA: "ಗೊತ್ತಿಲ್ಲದವರ ಕರೆ, ಮೋಸ ಇರಬಹುದು. ಒಮ್ಮೆ ನೋಡಿ.",
+        Language.MALAYALAM: "പരിചയമില്ലാത്ത ഒരാളുടെ കോൾ, തട്ടിപ്പാകാം. ഒന്ന് നോക്കൂ.",
+        Language.MARATHI: "अनोळखी कॉल, फसवणूक असू शकते. एकदा बघा.",
+        Language.GUJARATI: "અજાણ્યો કૉલ, છેતરપિંડી હોઈ શકે. એક વાર જોઈ લો.",
+        Language.PUNJABI: "ਇੱਕ ਅਣਜਾਣ ਕਾਲ, ਧੋਖਾਧੜੀ ਹੋ ਸਕਦੀ ਹੈ। ਇੱਕ ਵਾਰ ਵੇਖ ਲਓ।",
+        Language.ODIA: "ଅଜଣା ଲୋକଙ୍କ କଲ୍, ଠକେଇ ହୋଇପାରେ। ଥରେ ଦେଖନ୍ତୁ।",
+    },
+    "guard_message": {
+        Language.HINDI: "एक अनजान कॉलर ने AI को संदेश दिया है।",
+        Language.ENGLISH: "A stranger left a message with the AI.",
+        Language.BENGALI: "অচেনা কেউ AI-কে একটা বার্তা দিয়েছেন।",
+        Language.TAMIL: "தெரியாத ஒருத்தர் AI-கிட்ட ஒரு தகவல் சொல்லியிருக்காங்க.",
+        Language.TELUGU: "తెలియని వాళ్ళు AIకి ఒక సందేశం ఇచ్చారు.",
+        Language.KANNADA: "ಗೊತ್ತಿಲ್ಲದವರೊಬ್ಬರು AI ಗೆ ಸಂದೇಶ ಕೊಟ್ಟಿದ್ದಾರೆ.",
+        Language.MALAYALAM: "പരിചയമില്ലാത്ത ഒരാൾ AI-യോട് ഒരു സന്ദേശം പറഞ്ഞിട്ടുണ്ട്.",
+        Language.MARATHI: "एका अनोळखी कॉलरने AI कडे निरोप ठेवला आहे.",
+        Language.GUJARATI: "એક અજાણ્યા કૉલરે AI ને સંદેશો આપ્યો છે.",
+        Language.PUNJABI: "ਇੱਕ ਅਣਜਾਣ ਕਾਲਰ ਨੇ AI ਨੂੰ ਸੁਨੇਹਾ ਦਿੱਤਾ ਹੈ।",
+        Language.ODIA: "ଜଣେ ଅଜଣା ଲୋକ AI କୁ ଗୋଟିଏ ବାର୍ତ୍ତା ଦେଇଛନ୍ତି।",
+    },
+    "guard_danger": {
+        Language.HINDI: "एक अनजान कॉल पर कहा गया कि कोई ख़तरे में हो सकता है। अभी पता कीजिए।",
+        Language.ENGLISH: "A stranger says that someone may be in danger. Please check now.",
+        Language.BENGALI: "অচেনা কেউ বলছেন, কেউ বিপদে থাকতে পারেন। এখনই খোঁজ নিন।",
+        Language.TAMIL: "யாரோ ஆபத்துல இருக்கலாம்னு தெரியாத ஒருத்தர் சொல்றாங்க. உடனே விசாரிங்க.",
+        Language.TELUGU: "ఎవరో ప్రమాదంలో ఉండవచ్చని తెలియని వాళ్ళు చెప్తున్నారు. వెంటనే కనుక్కోండి.",
+        Language.KANNADA: "ಯಾರೋ ಅಪಾಯದಲ್ಲಿರಬಹುದು ಅಂತ ಗೊತ್ತಿಲ್ಲದವರು ಹೇಳ್ತಿದ್ದಾರೆ. ಈಗಲೇ ವಿಚಾರಿಸಿ.",
+        Language.MALAYALAM: "ആരോ അപകടത്തിലായിരിക്കാമെന്ന് പരിചയമില്ലാത്ത ഒരാൾ പറയുന്നു. ഉടനെ അന്വേഷിക്കൂ.",
+        Language.MARATHI: "एका अनोळखी कॉलवर सांगितलं गेलं, की कोणीतरी धोक्यात असू शकतं. आत्ताच चौकशी करा.",
+        Language.GUJARATI: "એક અજાણ્યા કૉલ પર કહેવાયું કે કોઈ જોખમમાં હોઈ શકે. હમણાં જ તપાસ કરો.",
+        Language.PUNJABI: "ਇੱਕ ਅਣਜਾਣ ਕਾਲ ਉੱਤੇ ਕਿਹਾ ਗਿਆ ਕਿ ਕੋਈ ਖ਼ਤਰੇ ਵਿੱਚ ਹੋ ਸਕਦਾ ਹੈ। ਹੁਣੇ ਪਤਾ ਕਰੋ।",
+        Language.ODIA: "କେହି ବିପଦରେ ଥାଇପାରନ୍ତି ବୋଲି ଜଣେ ଅଜଣା ଲୋକ କହୁଛନ୍ତି। ଏବେ ହିଁ ଖବର ନିଅନ୍ତୁ।",
+    },
+}
+# The same as `longCalls.says`, `saysFine` and `saysOver` there. Only what is known: how long, and that
+# it is someone who isn't saved.
+LONG_CALL = {
+    Language.HINDI: "काफ़ी देर से ऐसे किसी के साथ कॉल पर हैं, जो उनके फ़ोन में सेव नहीं है। एक बार फ़ोन कर लें।",
+    Language.ENGLISH: "On a long call with someone who isn’t saved on their phone. Give them a ring.",
+    Language.BENGALI: "অনেকক্ষণ ধরে এমন কারও সঙ্গে কলে আছেন, যাঁর নম্বর ওঁর ফোনে সেভ করা নেই। একবার ফোন করুন।",
+    Language.TAMIL: "அவங்க ஃபோன்ல சேமிக்காத ஒருத்தரோட ரொம்ப நேரமா கால்ல இருக்காங்க. ஒரு தடவை ஃபோன் பண்ணுங்க.",
+    Language.TELUGU: "వాళ్ళ ఫోన్‌లో సేవ్ చేయని ఎవరితోనో చాలా సేపటి నుంచి కాల్‌లో ఉన్నారు. ఒకసారి ఫోన్ చేయండి.",
+    Language.KANNADA: "ಅವರ ಫೋನ್‌ನಲ್ಲಿ ಸೇವ್ ಆಗಿಲ್ಲದ ಒಬ್ಬರ ಜೊತೆ ಬಹಳ ಹೊತ್ತಿನಿಂದ ಕರೆಯಲ್ಲಿದ್ದಾರೆ. ಒಮ್ಮೆ ಫೋನ್ ಮಾಡಿ.",
+    Language.MALAYALAM: "അവരുടെ ഫോണിൽ സേവ് ചെയ്തിട്ടില്ലാത്ത ഒരാളുമായി ഏറെ നേരമായി കോളിലാണ്. ഒന്ന് വിളിക്കൂ.",
+    Language.MARATHI: "त्यांच्या फोनमध्ये सेव्ह नसलेल्या कोणाशी तरी बराच वेळ कॉलवर आहेत. एकदा फोन करा.",
+    Language.GUJARATI: "એમના ફોનમાં સેવ ન હોય એવા કોઈ સાથે ઘણી વારથી કૉલ પર છે. એક વાર ફોન કરો.",
+    Language.PUNJABI: "ਕਾਫ਼ੀ ਦੇਰ ਤੋਂ ਕਿਸੇ ਅਜਿਹੇ ਨਾਲ ਕਾਲ ਉੱਤੇ ਹਨ, ਜੋ ਉਹਨਾਂ ਦੇ ਫ਼ੋਨ ਵਿੱਚ ਸੇਵ ਨਹੀਂ ਹੈ। ਇੱਕ ਵਾਰ ਫ਼ੋਨ ਕਰੋ।",
+    Language.ODIA: "ତାଙ୍କ ଫୋନରେ ସେଭ୍ ନଥିବା କାହା ସହ ବହୁତ ସମୟ ହେଲା କଲରେ ଅଛନ୍ତି। ଥରେ ଫୋନ୍ କରନ୍ତୁ।",
+}
+LONG_CALL_FINE = {
+    Language.HINDI: "उन्होंने बताया कि वे ठीक हैं।",
+    Language.ENGLISH: "They say they’re fine.",
+    Language.BENGALI: "উনি জানিয়েছেন, উনি ঠিক আছেন।",
+    Language.TAMIL: "நல்லா இருக்கேன்னு சொன்னாங்க.",
+    Language.TELUGU: "వాళ్ళు బాగానే ఉన్నారని చెప్పారు.",
+    Language.KANNADA: "ತಾವು ಚೆನ್ನಾಗಿರುವುದಾಗಿ ಅವರು ತಿಳಿಸಿದ್ದಾರೆ.",
+    Language.MALAYALAM: "കുഴപ്പമൊന്നുമില്ലെന്ന് അവർ പറഞ്ഞു.",
+    Language.MARATHI: "त्यांनी सांगितलं की ते ठीक आहेत.",
+    Language.GUJARATI: "એમણે કહ્યું કે બધું બરાબર છે.",
+    Language.PUNJABI: "ਉਹਨਾਂ ਨੇ ਦੱਸਿਆ ਕਿ ਉਹ ਠੀਕ ਹਨ।",
+    Language.ODIA: "ସେ ଠିକ୍ ଅଛନ୍ତି ବୋଲି ଜଣାଇଛନ୍ତି।",
+}
+LONG_CALL_OVER = {
+    Language.HINDI: "जो उनके फ़ोन में सेव नहीं है, उसके साथ लंबी कॉल अब ख़त्म हो गई।",
+    Language.ENGLISH: "Their long call with someone who isn’t saved on their phone is over.",
+    Language.BENGALI: "সেভ করা নেই এমন কারও সঙ্গে ওঁর লম্বা কলটা শেষ হয়েছে।",
+    Language.TAMIL: "சேமிக்காத ஒருத்தரோட இருந்த அவங்க நீண்ட கால் முடிஞ்சது.",
+    Language.TELUGU: "సేవ్ చేయని ఎవరితోనో సాగిన వాళ్ళ పొడవైన కాల్ ముగిసింది.",
+    Language.KANNADA: "ಸೇವ್ ಆಗಿಲ್ಲದ ಒಬ್ಬರ ಜೊತೆಗಿನ ಅವರ ದೀರ್ಘ ಕರೆ ಮುಗಿದಿದೆ.",
+    Language.MALAYALAM: "സേവ് ചെയ്തിട്ടില്ലാത്ത ഒരാളുമായുള്ള അവരുടെ നീണ്ട കോൾ കഴിഞ്ഞു.",
+    Language.MARATHI: "सेव्ह नसलेल्या व्यक्तीसोबतचा त्यांचा लांबलेला कॉल संपला.",
+    Language.GUJARATI: "સેવ ન હોય એવી વ્યક્તિ સાથેનો એમનો લાંબો કૉલ પૂરો થયો.",
+    Language.PUNJABI: "ਸੇਵ ਨਾ ਕੀਤੇ ਕਿਸੇ ਨਾਲ ਉਹਨਾਂ ਦੀ ਲੰਬੀ ਕਾਲ ਖ਼ਤਮ ਹੋ ਗਈ।",
+    Language.ODIA: "ସେଭ୍ ନଥିବା କାହା ସହ ତାଙ୍କର ଲମ୍ବା କଲ୍ ସରିଗଲା।",
+}
+
 
 async def ring(user_id: int, call: push.Ring) -> bool:
     """Whether at least one phone was sent it. Never raises: what it is about goes on without."""
@@ -136,6 +248,36 @@ async def say_rang(user: store.User, person: Person, about: str) -> bool:
     """That call is over: takes the place of `say_on_line` on the screen."""
     text, page = RANG[Language(user.language)], f"/people/{person.id}"
     return await _show(user, push.Notice(person.name, text, about, opens=page))
+
+
+async def say_guard(user: store.User, person: Person | None, kind: str, about: str) -> bool:
+    """What the guard did with a stranger's call. `person` is whose phone it was, and None for the
+    user's own. Never a ring: a stranger mustn't be able to wake anyone."""
+    language = Language(user.language)
+    title = person.name if person else STRANGER[language]
+    notice = push.Notice(title, GUARD[kind][language], f"guard:{about}", urgent=True)
+    return await _show(user, notice)
+
+
+async def say_long_call(user: store.User, person: Person, call_id: UUID, kind: str) -> bool:
+    """Someone who chose the user is on a long call with somebody they haven't saved, says that they
+    are fine, or has hung up. A plain line at any hour, never a ring. Each takes the place of the one
+    before."""
+    says = {
+        "long_call": LONG_CALL,
+        "long_call_fine": LONG_CALL_FINE,
+        "long_call_over": LONG_CALL_OVER,
+    }
+    text, page = says[kind][Language(user.language)], f"/long-call#{call_id}"
+    notice = push.Notice(
+        person.name,
+        text,
+        f"long:{call_id}",
+        LONG_CALL_WAITS,
+        urgent=kind == "long_call",
+        opens=page,
+    )
+    return await _show(user, notice)
 
 
 async def _show(user: store.User, notice: push.Notice) -> bool:
