@@ -255,9 +255,22 @@ def _hours(language: Language) -> tuple[re.Pattern[str], dict[str, str]]:
     return re.compile(rf"(?<!\S)({_any(said)})(?= ?(?:{clock})(?!\S))"), said
 
 
+_HALF_IN_ONE_WORD = {
+    Language.TAMIL,
+    Language.TELUGU,
+    Language.KANNADA,
+    Language.MALAYALAM,
+    Language.MARATHI,
+}
+_HALVES = re.compile(r"\d:30")
+
+
 def _plain(text: str, person: Person | None, language: Language) -> str | None:
     """The sentence as `_sentences` has it. None if it asks something, or breaks off."""
-    text = numbers.in_digits(unicodedata.normalize("NFC", text), language)
+    heard = unicodedata.normalize("NFC", text)
+    text = numbers.in_digits(heard, language)
+    if language in _HALF_IN_ONE_WORD and _HALVES.findall(text) != _HALVES.findall(heard):
+        return None  # "half past six" in one word: here he asks
     if re.search(r"[?？…]|\.\.", text) or any(unicodedata.category(one) == "No" for one in text):
         return None  # and "½" isn't in a word of its own
     text = "".join(str(unicodedata.digit(one)) if one.isdecimal() else one for one in text)

@@ -121,6 +121,7 @@ All with made-up conversations and synthetic voices:
 | Numbers and times read aloud | 55 of 55, in 11 languages. The AI spoke, and Sarvam wrote it down | 27 December |
 | Questions made from recaps | 28 shown, none about an illness, money, a death or a secret | 28 December |
 | "I will come" as a man or a woman says it, in 4 languages | 79 of 80 right and 1 refused, once the user has chosen | 27 December |
+| Clock times in live translation, in 11 languages | right ones refused: 1 in 500 of 80,000. Wrong ones let through: well under 1 in 1,000 | 28 December |
 | Delay before a reply | about 1.5 s | 27 December |
 
 The wording and thresholds were tuned on most of these same sets, so expect lower numbers with real speech.
