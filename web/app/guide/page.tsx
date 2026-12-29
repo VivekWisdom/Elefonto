@@ -13,12 +13,10 @@ export const metadata: Metadata = {
 /** For everyone: it needs no space, no microphone and no sign-in. */
 export default function GuidePage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 py-8">
-      <Screens>
-        <Fresh>
-          <GuideScreen />
-        </Fresh>
-      </Screens>
-    </main>
+    <Screens>
+      <Fresh>
+        <GuideScreen />
+      </Fresh>
+    </Screens>
   );
 }
