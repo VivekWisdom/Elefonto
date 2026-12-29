@@ -255,7 +255,7 @@ test("the privacy page says what happens to a text, whether or not they are swit
   for (const claim of [
     "No AI reads, writes or translates your text",
     "Your text and the answer stay in your space until you delete them", "No AI reads these texts, and nobody checks them", "that never takes away the other’s",
-    "never a recap or anything else the AI wrote",
+    "never a recap or anything else ${app.name} AI wrote",
   ]) {
     assert.ok(page.includes(claim), claim);
   }

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from . import push, store
+from .config import app_name
 from .core import hours
 from .core.language import Language
 from .core.rules import Person
@@ -49,30 +50,30 @@ READY_TO_WRITE = {
 
 # The same as `notify.onLine` and `notify.rang` there.
 ON_LINE = {
-    Language.HINDI: "वे अभी फ़ोन पर AI से बात कर रहे हैं।",
-    Language.ENGLISH: "They’re on the phone with the AI now.",
-    Language.BENGALI: "উনি এখন ফোনে AI-এর সঙ্গে কথা বলছেন।",
-    Language.TAMIL: "அவங்க இப்போ ஃபோன்ல AI-கிட்ட பேசிட்டிருக்காங்க.",
-    Language.TELUGU: "వాళ్ళు ఇప్పుడు ఫోన్‌లో AIతో మాట్లాడుతున్నారు.",
-    Language.KANNADA: "ಅವರು ಈಗ ಫೋನ್‌ನಲ್ಲಿ AI ಜೊತೆ ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ.",
-    Language.MALAYALAM: "അവർ ഇപ്പോൾ ഫോണിൽ AI-യോട് സംസാരിക്കുന്നു.",
-    Language.MARATHI: "ते आत्ता फोनवर AI शी बोलत आहेत.",
-    Language.GUJARATI: "તેઓ અત્યારે ફોન પર AI સાથે વાત કરે છે.",
-    Language.PUNJABI: "ਉਹ ਹੁਣ ਫ਼ੋਨ ਉੱਤੇ AI ਨਾਲ ਗੱਲ ਕਰ ਰਹੇ ਹਨ।",
-    Language.ODIA: "ସେ ଏବେ ଫୋନରେ AI ସହ କଥା ହେଉଛନ୍ତି।",
+    Language.HINDI: "वे अभी फ़ोन पर एलेफ़ोंटो AI से बात कर रहे हैं।",
+    Language.ENGLISH: f"They’re on the phone with {app_name()} AI now.",
+    Language.BENGALI: "উনি এখন ফোনে এলেফোন্টো AI-এর সঙ্গে কথা বলছেন।",
+    Language.TAMIL: "அவங்க இப்போ ஃபோன்ல எலெஃபோன்டோ AI-கிட்ட பேசிட்டிருக்காங்க.",
+    Language.TELUGU: "వాళ్ళు ఇప్పుడు ఫోన్‌లో ఎలెఫోంటో AIతో మాట్లాడుతున్నారు.",
+    Language.KANNADA: "ಅವರು ಈಗ ಫೋನ್‌ನಲ್ಲಿ ಎಲೆಫೋಂಟೋ AI ಜೊತೆ ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ.",
+    Language.MALAYALAM: "അവർ ഇപ്പോൾ ഫോണിൽ എലെഫോന്റോ AI-യോട് സംസാരിക്കുന്നു.",
+    Language.MARATHI: "ते आत्ता फोनवर एलिफोंटो AI शी बोलत आहेत.",
+    Language.GUJARATI: "તેઓ અત્યારે ફોન પર એલેફોન્ટો AI સાથે વાત કરે છે.",
+    Language.PUNJABI: "ਉਹ ਹੁਣ ਫ਼ੋਨ ਉੱਤੇ ਏਲੇਫ਼ੋਂਟੋ AI ਨਾਲ ਗੱਲ ਕਰ ਰਹੇ ਹਨ।",
+    Language.ODIA: "ସେ ଏବେ ଫୋନରେ ଏଲେଫୋଣ୍ଟୋ AI ସହ କଥା ହେଉଛନ୍ତି।",
 }
 RANG = {
-    Language.HINDI: "उन्होंने आपको फ़ोन किया था। AI ने बात की।",
-    Language.ENGLISH: "They rang you, and the AI answered.",
-    Language.BENGALI: "উনি আপনাকে ফোন করেছিলেন। AI কথা বলেছে।",
-    Language.TAMIL: "அவங்க உங்களுக்கு போன் பண்ணாங்க. AI பேசுச்சு.",
-    Language.TELUGU: "వాళ్ళు మీకు ఫోన్ చేశారు. AI మాట్లాడింది.",
-    Language.KANNADA: "ಅವರು ನಿಮಗೆ ಫೋನ್ ಮಾಡಿದ್ದರು. AI ಮಾತಾಡಿತು.",
-    Language.MALAYALAM: "അവർ നിങ്ങളെ വിളിച്ചിരുന്നു. AI സംസാരിച്ചു.",
-    Language.MARATHI: "त्यांनी तुम्हाला फोन केला होता. AI ने उत्तर दिलं.",
-    Language.GUJARATI: "એમણે તમને ફોન કર્યો હતો. AI એ વાત કરી.",
-    Language.PUNJABI: "ਉਹਨਾਂ ਨੇ ਤੁਹਾਨੂੰ ਫ਼ੋਨ ਕੀਤਾ ਸੀ। AI ਨੇ ਗੱਲ ਕੀਤੀ।",
-    Language.ODIA: "ସେ ଆପଣଙ୍କୁ ଫୋନ୍ କରିଥିଲେ। AI କଥା ହେଲା।",
+    Language.HINDI: "उन्होंने आपको फ़ोन किया था। एलेफ़ोंटो AI ने बात की।",
+    Language.ENGLISH: f"They rang you, and {app_name()} AI answered.",
+    Language.BENGALI: "উনি আপনাকে ফোন করেছিলেন। এলেফোন্টো AI কথা বলেছে।",
+    Language.TAMIL: "அவங்க உங்களுக்கு போன் பண்ணாங்க. எலெஃபோன்டோ AI பேசுச்சு.",
+    Language.TELUGU: "వాళ్ళు మీకు ఫోన్ చేశారు. ఎలెఫోంటో AI మాట్లాడింది.",
+    Language.KANNADA: "ಅವರು ನಿಮಗೆ ಫೋನ್ ಮಾಡಿದ್ದರು. ಎಲೆಫೋಂಟೋ AI ಮಾತಾಡಿತು.",
+    Language.MALAYALAM: "അവർ നിങ്ങളെ വിളിച്ചിരുന്നു. എലെഫോന്റോ AI സംസാരിച്ചു.",
+    Language.MARATHI: "त्यांनी तुम्हाला फोन केला होता. एलिफोंटो AI ने उत्तर दिलं.",
+    Language.GUJARATI: "એમણે તમને ફોન કર્યો હતો. એલેફોન્ટો AI એ વાત કરી.",
+    Language.PUNJABI: "ਉਹਨਾਂ ਨੇ ਤੁਹਾਨੂੰ ਫ਼ੋਨ ਕੀਤਾ ਸੀ। ਏਲੇਫ਼ੋਂਟੋ AI ਨੇ ਗੱਲ ਕੀਤੀ।",
+    Language.ODIA: "ସେ ଆପଣଙ୍କୁ ଫୋନ୍ କରିଥିଲେ। ଏଲେଫୋଣ୍ଟୋ AI କଥା ହେଲା।",
 }
 # The same as `notify.wrote` there.
 WROTE = {
