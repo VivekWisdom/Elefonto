@@ -16,7 +16,14 @@ from elefonto.core import limits, rules
 from elefonto.core.flow import Event
 from elefonto.core.language import Language
 from elefonto.core.recap import Kind, Note, Recap
-from elefonto.core.ring_out import HEARD_WITHIN, NoRing, is_offered, is_unclear, why_not_ring
+from elefonto.core.ring_out import (
+    HEARD_WITHIN,
+    OPENING,
+    NoRing,
+    is_offered,
+    is_unclear,
+    why_not_ring,
+)
 from elefonto.sarvam import recap as writer
 from elefonto.sarvam import ring_out
 from elefonto.stores import accounts
@@ -445,7 +452,7 @@ def test_what_the_user_can_put_right_is_said_at_any_hour():
 
 def test_it_is_offered_only_in_a_language_that_the_ai_rings_in():
     assert [each for each in Language if is_offered(person(language=each))] == [
-        each for each in Language if each in ring_out.LANGUAGES
+        each for each in Language if each in OPENING
     ]
 
 

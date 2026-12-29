@@ -383,6 +383,9 @@ def test_the_functions_that_give_nothing_back_are_those_of_the_database():
             r"create (?:or replace )?function public\.(\w+)\(.*?\breturns (\w+)", sql, re.DOTALL
         ):
             made[f"rpc/{name}"] = gives
+        # The database's own timer, which our server may not call.
+        for name in re.findall(r"on function public\.(\w+)\(\) from [^;]*service_role;", sql):
+            made.pop(f"rpc/{name}", None)
     assert {name for name, gives in made.items() if gives == "void"} == store.GIVE_NOTHING
 
 

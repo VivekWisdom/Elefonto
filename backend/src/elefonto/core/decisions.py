@@ -332,6 +332,11 @@ def score(answers: Mapping[str, Mapping] | None, question: str) -> float | None:
     return answers[question]["noul"] if answers and question in answers else None
 
 
+def mood_questions(language: Language) -> dict:
+    """For a call whose words reach us only afterwards."""
+    return _no_mood(CALL_WORDS[language].examples)
+
+
 def refuses_mood(answers: Mapping[str, Mapping] | None) -> bool:
     return bool(answers) and "no_mood" in answers and answers["no_mood"]["noul"] >= NO_MOOD
 

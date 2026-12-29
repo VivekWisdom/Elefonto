@@ -12,10 +12,10 @@ ADDRESS = "https://api.sarvam.ai/text-to-speech"
 
 
 async def speak(
-    speaker: str, text: str, language: Language, feeling: str = "", pace: float = 1.0
+    speaker: str, text: str, language: Language, feeling: str = "", pace: float = 1.0, take: int = 0
 ) -> bytes:
     """Each is made once and then kept, so another cut costs nothing."""
-    path = voice.bulbul_path(f"film {speaker} {feeling}", language, text, pace)
+    path = voice.bulbul_path(f"film {speaker} {feeling}{take or ''}", language, text, pace)
     if not path.exists():
         wanted = {
             "model": os.environ["SARVAM_EXPRESSIVE_TTS_MODEL"],

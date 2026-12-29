@@ -1,6 +1,6 @@
 import config from "../../app.config.json" with { type: "json" };
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import ts from "typescript";
 import { EXAMPLES } from "../components/landing/examples.ts";
@@ -84,7 +84,7 @@ test("the phone line is told as it is, and nobody is invited to ring", () => {
   const { title, what, limit } = en.line;
   assert.match(title, /^Can’t pick up\? \w+ answers your phone\.$/);
   assert.equal(what, "Decline a call, and it takes a message and sends you a summary. It says that it’s an AI and that the call is recorded.");
-  assert.equal(limit, "For now this works on the maker’s phone only. Sarvam keeps the recording for a day.");
+  assert.equal(limit, "For now this is open to invited accounts only. Sarvam keeps the recording for a day.");
   const text = file("answers.tsx");
   for (const shown of ["{line.title}", "{line.what}", "{line.limit}"]) assert.ok(text.includes(shown), shown);
   assert.doesNotMatch(text + Object.values(en.line).join(" "), /tel:|\bring (it|us|me)\b|\bcall (it|us|me)\b|<button|<a /i);
@@ -187,7 +187,7 @@ test("the lines that claim something are what was checked, and each is on the pa
 
 test("no text of the page is left in a component", () => {
   // Names, and what is said in English beside another language. Everything else is in page-words.
-  const STAYS = ["Powered by", "Sarvam AI", "Sarvam Year-End Hackathon", "See this page in", "Stay in English", "AI:", "English"];
+  const STAYS = ["Powered by", "Sarvam AI", "Sarvam Year-End Hackathon", "See this page in", "Stay in English", "AI:", "English", "YouTube"];
   const SAID = ["aria-label", "alt", "title", "label"];
   for (const name of ["landing", "menu", "offer", "answers", "how", "joys", "promises", "story", "translated", "try-a-call", "watch", "hello"]) {
     const code = readFileSync(new URL(`../components/landing/${name}.tsx`, import.meta.url), "utf8");
@@ -202,4 +202,15 @@ test("no text of the page is left in a component", () => {
     };
     look(ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
   }
+});
+
+test("the film is YouTube's own player, which loads once it is in sight, and /privacy says so", () => {
+  assert.match(config.film, /^[\w-]{11}$/);
+  const watch = file("watch.tsx");
+  assert.ok(watch.includes("https://www.youtube-nocookie.com") && watch.includes("/embed/${app.film}"));
+  assert.ok(watch.includes('useState("")') && watch.includes("intersectionRatio >= 0.5"));
+  assert.ok(watch.includes("autoplay=1&mute=1") && watch.includes("prefers-reduced-motion: reduce"));
+  const privacy = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8");
+  assert.ok(privacy.includes("Once you scroll to it, YouTube’s player loads and begins without sound."));
+  assert.ok(!existsSync(new URL("../public/how-it-works.mp4", import.meta.url)));
 });

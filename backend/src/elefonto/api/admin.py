@@ -19,7 +19,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
 from .. import budget, notify, phone_line, store, switches
-from ..core import family, kept_words, limits, mammi
+from ..core import family, kept_words, limits, mammi, timed_calls
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
 from ..stores import admin, costs
@@ -147,6 +147,9 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.JOIN: any(line.joins for line in every),
         Feature.SHARED_LINE: any(line.shared for line in every),
         Feature.RING_OUT: bool(every) and ring_out.settings() is not None,
+        Feature.TIMED_CALLS: bool(every)
+        and ring_out.settings() is not None
+        and timed_calls.is_on(),
         Feature.OWN_VOICE: messages.is_on(),
         Feature.CHAT: chat.is_on(),
         Feature.TELL: tell.is_on(),

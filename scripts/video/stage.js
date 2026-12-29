@@ -1,14 +1,16 @@
 /**
- * Draws the video at one moment: `draw(now)` puts a whole picture on the page. The page is the
- * landing page, for its fonts. The people are the ones of its story, drawn larger.
+ * Draws the film at one moment: `draw(now)` puts a whole picture on the page. The page is the
+ * landing page, for its fonts. The people are the ones of its story, drawn larger. `now.c` says
+ * when things happen in a scene, in seconds from its beginning.
  */
 (async () => {
   const { LETTERS, THREAD, EAR, EAR_COLOUR, EAR_GAP, EYE, HEAD, RECEIVER } = await import("/film/web/components/logo/shapes.ts");
   const { pose } = await import("/film/web/lib/logo-motion.ts");
 
   const [DARK, CREAM, AMBER, GREEN, RED] = ["#2b211b", "#fdf8f1", "#f2b134", "#1f6b4f", "#b8321f"];
-  const [W, H, FLOOR] = [1920, 1080, 806]; // the words stand below the floor
+  const [W, H] = [1920, 1080];
   const { sin, cos, PI, min, max, abs, exp, floor } = Math;
+  const mix = (a, b, k) => a + (b - a) * k;
   const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
   const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
   const out = (x) => 1 - (1 - clamp(x)) ** 3;
@@ -17,44 +19,102 @@
   /** A number from 0 to 1 that is always the same for the same place. */
   const chance = (i) => abs(sin(i * 127.1 + 311.7) * 43758.5453) % 1;
 
+
   document.head.insertAdjacentHTML(
     "beforeend",
     `<style>
       *, *::before, *::after { animation: none !important; transition: none !important; }
       html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
       #stage, .layer { position: absolute; inset: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
-      .layer svg { position: absolute; inset: 0; overflow: visible; }
-      .big { font-family: var(--font-baloo), var(--font-mukta); font-weight: 600; line-height: 1.06; }
-      .words { position: absolute; left: 90px; right: 90px; color: ${DARK}; text-align: center; }
-      .words span { display: inline-block; white-space: pre; }
-      .phone { position: absolute; border: 11px solid ${DARK}; border-radius: 46px; overflow: hidden; background: ${CREAM};
-        box-sizing: border-box; box-shadow: 0 22px 50px rgb(20 14 10 / .35); }
-      .phone img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top; }
-      .tap { position: absolute; width: 70px; height: 70px; margin: -35px; border-radius: 50%; background: ${AMBER}; border: 4px solid #fff; }
-      .bubble { position: relative; background: #fff; color: ${DARK}; border-radius: 34px; padding: 16px 30px 14px; text-align: center;
-        font-weight: 600; line-height: 1.25; text-wrap: balance; box-shadow: 0 8px 22px rgb(20 14 10 / .18); width: max-content; }
-      .bubble::after { content: ""; position: absolute; left: var(--tail); bottom: -22px; border: 13px solid transparent; border-top-color: #fff; margin-left: -13px; }
-      .card { position: absolute; background: ${CREAM}; color: ${DARK}; border-radius: 24px; box-shadow: 0 12px 30px rgb(20 14 10 / .25); text-align: center; }
+      #stage svg.full { position: absolute; inset: 0; overflow: visible; }
+      .big { font-family: var(--font-baloo), var(--font-mukta); font-weight: 700; line-height: 1.02; margin: 0; letter-spacing: -.012em; }
+      .type { position: absolute; }
+      .type .line { display: block; white-space: pre; }
+      .type .mask { display: inline-block; overflow: hidden; vertical-align: top; padding: .1em .04em .12em; margin: -.1em -.04em -.12em; }
+      .type .mask span { display: inline-block; white-space: pre; }
+      .space { position: absolute; inset: 0; perspective: 2600px; }
+      .device { position: absolute; transform-style: preserve-3d; }
+      .device .body { position: absolute; inset: 0; background: linear-gradient(135deg, #4a3d34, #17110d 38%, #17110d 64%, #5a4b40); box-sizing: border-box; }
+      .device .glass { position: absolute; overflow: hidden; background: ${CREAM}; }
+      .device .glass img { position: absolute; left: 0; top: 0; width: 100%; display: block; }
+      .device .shine { position: absolute; inset: 0; background: linear-gradient(118deg, rgb(255 255 255 / .16), rgb(255 255 255 / 0) 34%); }
+      .tap { position: absolute; border-radius: 50%; background: rgb(242 177 52 / .55); border: 4px solid #fff; box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
+      .window .bar { position: absolute; left: 0; right: 0; top: 0; background: #efe6da; display: flex; align-items: center; }
+      .window .bar i { width: 17px; height: 17px; border-radius: 50%; margin-left: 13px; }
+      .window .bar b { position: absolute; left: 30%; right: 30%; top: 12px; bottom: 12px; border-radius: 20px; background: #fff; color: #6b5c51; font: 600 24px/1 var(--font-mukta); display: grid; place-items: center; }
+      .chip { display: inline-block; font-family: var(--font-baloo), var(--font-mukta); font-weight: 700; border-radius: 99px; white-space: nowrap; }
+      .paper { position: absolute; background: ${CREAM}; color: ${DARK}; border-radius: 30px; box-shadow: 0 30px 70px rgb(20 10 5 / .34), 0 4px 12px rgb(20 10 5 / .2); }
+      .bubble { position: relative; background: #fff; color: ${DARK}; border-radius: 40px; padding: 20px 36px 16px; font-family: var(--font-baloo), var(--font-mukta); font-weight: 600; line-height: 1.16;
+        text-wrap: balance; text-align: center; box-shadow: 0 18px 44px rgb(20 10 5 / .28); width: max-content; }
+      .bubble::after { content: ""; position: absolute; left: var(--tail); bottom: -26px; border: 16px solid transparent; border-top-color: #fff; margin-left: -16px; }
     </style>`,
   );
   document.body.innerHTML = `<div id="stage"></div>`;
 
-  // --- the string
+  const svg = (inside) => `<svg class="full" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${inside}</svg>`;
+  const at = (x, y, inside, more = "") => `<div style="position:absolute;left:${n(x)}px;top:${n(y)}px;${more}">${inside}</div>`;
 
-  /** The red and yellow string along any line. On red and brown grounds it still shows. */
-  const string = (d, width = 15, amber = false) => {
-    const [core, twist] = amber ? [AMBER, RED] : [RED, AMBER];
-    return `<path d="${d}" fill="none" stroke="${core}" stroke-width="${width}" stroke-linecap="round"/>
-      <path d="${d}" fill="none" stroke="${twist}" stroke-width="${width}" stroke-dasharray="${width * 0.8} ${width * 2.1}"/>`;
+  // --- grounds. Light falls from one place, and the corners are darker.
+
+  const ground = (colour, light, x = 50, y = 38) =>
+    `<div class="layer" style="background:radial-gradient(circle at ${n(x)}% ${n(y)}%, ${light} 0, ${colour} 62%)"></div><div class="layer" style="background:radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(0 0 0 / .26) 115%)"></div>`;
+  const disc = (x, y, r, colour, t = 9) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(max(0, r * spring(t * 1.3)))}" fill="${colour}"/>`;
+  const rays = (x, y, colour, t) =>
+    `<g fill="${colour}" transform="rotate(${n(t * 4)} ${x} ${y})">${Array.from({ length: 12 }, (_, i) => `<path d="M${x} ${y}L${x + 2400} ${y - 300}V${y + 300}Z" transform="rotate(${i * 30} ${x} ${y})"/>`).join("")}</g>`;
+  const stars = (t, colour = CREAM, tall = 700) =>
+    Array.from({ length: 60 }, (_, i) => `<circle cx="${n(chance(i) * W)}" cy="${n(chance(i + 90) * tall)}" r="${n(1.6 + 2.8 * chance(i + 7))}" fill="${colour}" opacity="${n(0.25 + 0.45 * abs(sin(t * 1.3 + i)))}"/>`).join("");
+  const petals = (t, many = 26) =>
+    Array.from({ length: many }, (_, i) => {
+      const near = 0.7 + 1.3 * chance(i + 21);
+      const y = ((chance(i) * 1240 + t * 130 * near) % 1240) - 80;
+      const x = chance(i + 50) * W + 46 * sin(t * 1.5 + i);
+      return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(15 * near)}" ry="${n(7 * near)}" fill="${[AMBER, "#f08a24", RED][i % 3]}" transform="rotate(${n(t * 90 + i * 40)} ${n(x)} ${n(y)})"/>`;
+    }).join("");
+  const hearts = (x, y, t, many = 6) =>
+    Array.from({ length: many }, (_, i) => {
+      const age = ((t + i * 0.55) % 3.2) / 3.2;
+      if (t + i * 0.55 < 3.2 && t < 3.2 - i * 0.55) return "";
+      const size = 2.1 * smooth(age * 4) * (0.7 + 0.5 * chance(i));
+      return `<path d="M0 8C-22 -10 -10 -26 0 -13C10 -26 22 -10 0 8Z" fill="${i % 2 ? AMBER : "#e4573d"}" opacity="${n(1 - smooth((age - 0.6) / 0.4))}" transform="translate(${n(x + 150 * sin(i * 2.4 + t * 0.6))} ${n(y - 300 * age)}) scale(${n(size)})"/>`;
+    }).join("");
+  const waves = (x, y, t, colour = AMBER, k = 1) =>
+    [0, 1, 2].map((i) => {
+      const on = floor(t * 7) % 3 >= i ? 1 : 0.18;
+      return [-1, 1].map((side) => `<path d="M${n(x + side * (170 + i * 40) * k)} ${n(y - (70 + i * 24) * k)}Q${n(x + side * (212 + i * 46) * k)} ${y} ${n(x + side * (170 + i * 40) * k)} ${n(y + (70 + i * 24) * k)}" fill="none" stroke="${colour}" stroke-width="${13 * k}" stroke-linecap="round" opacity="${on}"/>`).join("");
+    }).join("");
+
+  /** A window onto a town at night, or in the morning. */
+  const town = (x, y, w, h, t, day = 0) => {
+    const id = `w${floor(x)}`;
+    const sky = day ? "#f8d08c" : "#0d2a3d";
+    return `<defs><clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22"/></clipPath></defs><rect x="${x - 16}" y="${y - 16}" width="${w + 32}" height="${h + 32}" rx="32" fill="${day ? "#fff3dc" : "#0a1f1a"}"/><g clip-path="url(#${id})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${sky}"/>
+      <circle cx="${x + w * 0.72}" cy="${y + h * (day ? 0.42 : 0.24)}" r="${day ? 74 : 40}" fill="${day ? "#fff0c4" : "#f6e3a6"}"/>
+      ${[[0, 0.52, 0.2], [0.17, 0.36, 0.22], [0.4, 0.58, 0.18], [0.57, 0.44, 0.24], [0.8, 0.6, 0.24]].map(([bx, by, bw], b) => `<rect x="${n(x + bx * w)}" y="${n(y + by * h)}" width="${n(bw * w)}" height="${h}" fill="${day ? "#d98b4a" : "#173f4c"}"/>${Array.from({ length: 10 }, (_, i) => `<rect x="${n(x + bx * w + 16 + (i % 2) * bw * w * 0.42)}" y="${n(y + by * h + 22 + floor(i / 2) * 44)}" width="20" height="26" rx="3" fill="${day ? "#fbe0b0" : AMBER}" opacity="${chance(b * 20 + i + floor(t / 1.7)) > 0.4 ? 0.95 : 0.16}"/>`).join("")}`).join("")}
+      </g><path d="M${x + w / 2} ${y}V${y + h}M${x} ${y + h / 2}H${x + w}" stroke="${day ? "#fff3dc" : "#0a1f1a"}" stroke-width="12"/>`;
   };
-  const edge = (t) =>
-    Array.from({ length: 13 }, (_, i) => [i * 160, FLOOR + 9 * sin(i * 0.9 + t * 0.7) + 4 * sin(i * 2.3 - t)]);
-  const through = (points) =>
-    points.slice(1).reduce((d, [x, y], i) => {
-      const [a, b] = points[i];
-      return `${d}C${n((a + x) / 2)} ${n(b)} ${n((a + x) / 2)} ${n(y)} ${n(x)} ${n(y)}`;
-    }, `M${n(points[0][0])} ${n(points[0][1])}`);
-  const band = (t) => `<path d="${through(edge(t))}V${H}H0Z" fill="${CREAM}"/>${string(through(edge(t)), 14)}`;
+  const lamp = (x, y, on = 1) =>
+    `<circle cx="${x}" cy="${y + 40}" r="330" fill="#ffd98a" opacity="${n(0.2 * on)}"/><circle cx="${x}" cy="${y + 40}" r="190" fill="#ffd98a" opacity="${n(0.22 * on)}"/><path d="M${x} ${y - 400}V${y - 30}" stroke="#3a2a20" stroke-width="7"/><path d="M${x - 78} ${y + 44}Q${x - 58} ${y - 40} ${x} ${y - 40}T${x + 78} ${y + 44}Z" fill="${RED}"/><ellipse cx="${x}" cy="${y + 44}" rx="78" ry="13" fill="#ffe7ad"/>`;
+  const laptop = (x, y, k = 1, shut = 0) =>
+    `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-128 0L${-104 + 4 * shut} ${n(-186 * (1 - shut) - 12)}H${116 - 4 * shut}L128 0Z" fill="#e9dfd2" stroke="${DARK}" stroke-width="7" stroke-linejoin="round"/>${shut < 0.5 ? `<circle cx="4" cy="-98" r="15" fill="${AMBER}"/>` : ""}<rect x="-160" y="-6" width="320" height="22" rx="10" fill="#cfc4b6"/></g>`;
+
+  // --- the string that runs through the whole film
+
+  /** Red and yellow, with a shadow below and light above, so that it looks like a real cord. */
+  const string = (d, width = 18, amber = true) => {
+    const [core, twist] = amber ? [AMBER, RED] : [RED, AMBER];
+    return `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="${width}" stroke-linecap="round" transform="translate(0 ${n(width * 0.65)})"/><path d="${d}" fill="none" stroke="${core}" stroke-width="${width}" stroke-linecap="round"/>
+      <path d="${d}" fill="none" stroke="${twist}" stroke-width="${width}" stroke-dasharray="${n(width * 0.8)} ${n(width * 1.9)}"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="${n(width * 0.22)}" stroke-linecap="round" transform="translate(0 ${n(-width * 0.24)})"/>`;
+  };
+  /** From one point to another: it sags, and it swings with what is said. */
+  const cord = ([ax, ay], [bx, by], sag, loud = 0, t = 0) => {
+    const points = Array.from({ length: 41 }, (_, i) => {
+      const k = i / 40;
+      const calm = sin(PI * k);
+      const hum = loud * 58 * calm * sin(k * 26 - t * 34) * (0.6 + 0.4 * sin(k * 9 + t * 11));
+      return `${n(mix(ax, bx, k))} ${n(mix(ay, by, k) + sag * 4 * k * (1 - k) + hum)}`;
+    });
+    return `M${points.join("L")}`;
+  };
 
   // --- the people
 
@@ -64,6 +124,9 @@
     mammi: { skin: "#b3733f", neck: "#96592f", top: RED, fold: "#d9573f", hair: "bun", colour: "#5a5049", grey: true, glasses: true, bindi: true, sari: true },
     papa: { skin: "#a9693c", neck: "#8d542d", top: "#3f72a8", fold: "#315d8c", hair: "short", colour: "#7d746c", moustache: true },
     nani: { skin: "#b97a48", neck: "#99612f", top: "#83436f", fold: "#a35c8d", hair: "bun", colour: "#d8d2ca", glasses: true, bindi: true, sari: true },
+    anjali: { skin: "#c98a5c", neck: "#a86c40", top: "#7a5ba6", fold: "#64488c", hair: "long", colour: "#2b1d18" },
+    bunty: { skin: "#a96d42", neck: "#8d542d", top: "#2d7c98", fold: "#226379", hair: "short", colour: "#1d1512" },
+    kabir: { skin: "#c58455", neck: "#a4683e", top: "#b8321f", fold: "#96281a", hair: "short", colour: "#3a2a20", glasses: true },
     didi: { skin: "#c58455", neck: "#a86c40", top: "#2f8a63", fold: "#256f4f", hair: "long", colour: "#33241c", bindi: true },
     asha: { skin: "#a76a3e", neck: "#8b552e", top: "#e0a52c", fold: "#c98c17", hair: "bun", colour: "#3a2a20", bindi: true, sari: true },
   };
@@ -93,6 +156,8 @@
       phone: `<path d="M-96 -24C-160 -52 -140 -132 -84 -168" fill="none" stroke="${fold}" stroke-width="42" stroke-linecap="round"/>
         <circle cx="-76" cy="-176" r="21" fill="${skin}"/>
         <rect x="-92" y="-262" width="38" height="86" rx="9" fill="${DARK}" transform="rotate(8 -73 -210)"/>`,
+      receiver: `<path d="M-96 -24C-160 -52 -140 -132 -84 -168" fill="none" stroke="${fold}" stroke-width="42" stroke-linecap="round"/>
+        <g transform="rotate(8 -66 -190)"><path d="M-92 -276Q-118 -276 -118 -200T-92 -108H-58Q-48 -108 -48 -118V-146Q-48 -156 -58 -156H-72Q-86 -192 -72 -230H-58Q-48 -230 -48 -240V-266Q-48 -276 -58 -276Z" fill="#8f2616"/><path d="M-98 -262Q-110 -196 -98 -124" fill="none" stroke="#c94b38" stroke-width="7" stroke-linecap="round"/></g><circle cx="-92" cy="-178" r="21" fill="${skin}"/>`,
       wave: `<g transform="rotate(${n(sway)} 100 -60)"><path d="M96 -30Q150 -70 142 -150" fill="none" stroke="${fold}" stroke-width="38" stroke-linecap="round"/><circle cx="142" cy="-176" r="22" fill="${skin}"/></g>`,
       up: `<path d="M92 -26Q150 -40 158 -108" fill="none" stroke="${fold}" stroke-width="40" stroke-linecap="round"/><circle cx="160" cy="-126" r="22" fill="${skin}"/>`,
     };
@@ -100,10 +165,11 @@
       <g transform="translate(0 ${n(breath)})">
         ${HAIR[hair].back ? `<g transform="translate(0 -152) rotate(${n(nod)})" fill="${colour}">${HAIR[hair].back}</g>` : ""}
         <path d="M-122 30C-126 -78 -84 -128 0 -128C84 -128 126 -78 122 30Z" fill="${top}"/>
-        ${sari ? `<path d="M-46 -122C-30 -50 40 0 118 22L122 30C126 -78 84 -128 0 -128Z" fill="${fold}"/><path d="M-46 -122C-30 -50 40 0 118 22" fill="none" stroke="${AMBER}" stroke-width="13"/>` : `<path d="M-30 -126Q0 -92 30 -126" fill="none" stroke="${fold}" stroke-width="10"/>`}
+        <path d="M-122 30C-126 -78 -84 -128 0 -128C-60 -110 -84 -60 -84 30Z" fill="#000" opacity=".1"/>${sari ? `<path d="M-46 -122C-30 -50 40 0 118 22L122 30C126 -78 84 -128 0 -128Z" fill="${fold}"/><path d="M-46 -122C-30 -50 40 0 118 22" fill="none" stroke="${AMBER}" stroke-width="13"/>` : `<path d="M-30 -126Q0 -92 30 -126" fill="none" stroke="${fold}" stroke-width="10"/>`}
         <path d="M-28 -170H28V-126Q0 -98 -28 -126Z" fill="${neck}"/>
         <g transform="translate(0 -152) rotate(${n(nod)})">
-          <circle cx="0" cy="-58" r="62" fill="${skin}"/>
+          <circle cx="0" cy="-58" r="62" fill="${skin}"/><path d="M-40 -11A62 62 0 0 0 58 -36A74 74 0 0 1 -40 -11Z" fill="${neck}" opacity=".45"/>
+          <ellipse cx="-32" cy="-50" rx="11" ry="15" fill="${neck}"/><g fill="#d9573f" opacity=".26"><ellipse cx="-6" cy="-36" rx="13" ry="9"/><ellipse cx="50" cy="-36" rx="9" ry="8"/></g>
           <path d="${HAIR[hair].front}" fill="${colour}"/>
           ${grey ? `<path d="M-30 -116Q6 -134 40 -108" stroke="#cfc4b8" stroke-width="8" fill="none" stroke-linecap="round"/>` : ""}
           ${bindi ? `<circle cx="27" cy="-83" r="6.5" fill="${RED}"/>` : ""}
@@ -132,289 +198,393 @@
     </g></g>`;
   };
 
-  // --- things around them
 
-  const ground = (colour) => `<rect width="${W}" height="${H}" fill="${colour}"/>`;
-  const halo = (x, y, r, colour, t = 0) => `<circle cx="${x}" cy="${y}" r="${n(r * (0.6 + 0.4 * spring(t * 1.6)))}" fill="${colour}"/>`;
-  const rays = (x, y, colour, t) =>
-    `<g fill="${colour}" transform="rotate(${n(t * 3)} ${x} ${y})">${Array.from({ length: 12 }, (_, i) => `<path d="M${x} ${y}L${x + 2200} ${y - 290}V${y + 290}Z" transform="rotate(${i * 30} ${x} ${y})"/>`).join("")}</g>`;
-  const stars = (t, colour = CREAM) =>
-    Array.from({ length: 46 }, (_, i) => `<circle cx="${n(chance(i) * W)}" cy="${n(chance(i + 90) * 620)}" r="${n(2 + 3 * chance(i + 7))}" fill="${colour}" opacity="${n(0.35 + 0.45 * abs(sin(t * 1.3 + i)))}"/>`).join("");
-  const moon = (x, y, r) => `<path d="M${x} ${y - r}A${r} ${r} 0 1 1 ${x - r} ${y + r * 0.35}A${r * 0.86} ${r * 0.86} 0 0 0 ${x} ${y - r}Z" fill="#f6e3a6"/>`;
-  const lights = (from, to, t) => {
-    const at = (k) => [from + (to - from) * k, -6 + 190 * k * (1 - k)];
-    const count = floor((to - from) / 92);
-    return `<path d="M${from} -6Q${(from + to) / 2} 89 ${to} -6" fill="none" stroke="#2f8a63" stroke-width="5"/>${Array.from({ length: count }, (_, i) => {
-      const [x, y] = at((i + 1) / (count + 1));
-      return `<circle cx="${n(x)}" cy="${n(y / 1 + 8)}" r="${i % 2 ? 13 : 17}" fill="${(i + floor(t * 2)) % 3 ? "#f08a24" : AMBER}"/>`;
-    }).join("")}`;
-  };
-  const city = (t, dark = "#174b3a", lit = "#d9a52f") =>
-    [[-20, 330, 130], [118, 200, 150], [276, 390, 140], [424, 270, 118]]
-      .map(([x, y, w], b) => `<rect x="${x}" y="${y}" width="${w}" height="${FLOOR - y + 30}" fill="${dark}"/>${Array.from({ length: 12 }, (_, i) => {
-        const [wx, wy] = [x + 24 + (i % 2) * (w / 2 - 6), y + 34 + floor(i / 2) * 76];
-        return wy < FLOOR - 40 ? `<rect x="${n(wx)}" y="${wy}" width="28" height="38" rx="4" fill="${lit}" opacity="${chance(b * 20 + i + floor(t / 2.5)) > 0.35 ? 1 : 0.25}"/>` : "";
-      }).join("")}`)
-      .join("");
-  const hills = (colour) => `<path d="M0 ${FLOOR - 40}Q420 ${FLOOR - 150} 900 ${FLOOR - 50}T1920 ${FLOOR - 90}V${H}H0Z" fill="${colour}"/>`;
-  const petals = (t, many = 26) =>
-    Array.from({ length: many }, (_, i) => {
-      const y = ((chance(i) * 1000 + t * (70 + 90 * chance(i + 3))) % 1000) - 60;
-      const x = chance(i + 50) * W + 40 * sin(t * 1.5 + i);
-      return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="15" ry="7" fill="${[AMBER, "#f08a24", RED][i % 3]}" transform="rotate(${n(t * 90 + i * 40)} ${n(x)} ${n(y)})"/>`;
-    }).join("");
-  const hearts = (x, y, t) =>
-    [0, 0.8, 1.6, 2.4].map((from, i) => {
-      const age = ((t + from) % 3.2) / 3.2;
-      const size = 1.5 * smooth(age * 4) * (0.8 + 0.3 * chance(i));
-      return `<path d="M0 8C-22 -10 -10 -26 0 -13C10 -26 22 -10 0 8Z" fill="${i % 2 ? AMBER : "#e4573d"}" opacity="${n(1 - smooth((age - 0.6) / 0.4))}" transform="translate(${n(x + 46 * sin(i * 2.4 + t))} ${n(y - 210 * age)}) scale(${n(size)})"/>`;
-    }).join("");
-  const waves = (x, y, t, colour = AMBER) =>
-    [0, 1, 2].map((i) => {
-      const on = (floor(t * 6) % 3) >= i ? 1 : 0.2;
-      return [-1, 1].map((side) => `<path d="M${x + side * (196 + i * 34)} ${y - 90 - i * 22}Q${x + side * (232 + i * 40)} ${y} ${x + side * (196 + i * 34)} ${y + 90 + i * 22}" fill="none" stroke="${colour}" stroke-width="12" stroke-linecap="round" opacity="${on}"/>`).join("");
-    }).join("");
-  const svg = (inside) => `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${inside}</svg>`;
+  // --- type. Every word rises out of its own line.
 
-  const phone = (shot, x, y, width, { turn = 0, scale = 1 } = {}) => {
-    const k = (width - 22) / 390;
-    const tap = shot.tap
-      ? `<span class="tap" style="left:${n(shot.tap[0] * k)}px;top:${n(shot.tap[1] * k)}px;opacity:${n(0.75 * (1 - shot.tap[2]))};transform:scale(${n(0.5 + shot.tap[2])})"></span>`
-      : "";
-    return `<div class="phone" style="left:${n(x)}px;top:${n(y)}px;width:${width}px;height:${n(760 * k + 22)}px;transform:rotate(${n(turn)}deg) scale(${n(scale)})"><img src="/film/${shot.src}">${tap}</div>`;
-  };
-  /** A bubble whose tail points at `x`, and whose foot is on `y`. It never leaves the picture. */
-  const bubble = (text, x, y, t, { size = 40, width = 470 } = {}) => {
-    const left = clamp(x, width / 2 + 24, W - width / 2 - 24);
-    const k = spring(t * 2.4);
-    return `<div style="position:absolute;left:${n(left - width / 2)}px;width:${width}px;bottom:${n(H - y)}px;display:flex;justify-content:center;transform-origin:${n(x - left + width / 2)}px 100%;transform:scale(${n(max(0, k))})">
-      <div class="bubble" style="max-width:${width}px;font-size:${size}px;--tail:${n(50 + ((x - left) / width) * 60)}%">${text}</div></div>`;
-  };
-  const card = (html, x, y, width, t, turn, style = "") =>
-    `<div class="card" style="left:${n(x - width / 2)}px;top:${n(y)}px;width:${width}px;transform-origin:50% -30px;transform:rotate(${n(turn + 3 * exp(-1.5 * max(0, t)) * sin(t * 6))}deg) scale(${n(max(0, spring(t * 2)))});${style}">${html}</div>`;
-  const peg = (x, y) => `<rect x="${n(x - 8)}" y="${n(y - 14)}" width="16" height="42" rx="5" fill="${AMBER}" stroke="#c98c17" stroke-width="3"/>`;
-
-  /** The sentence below the picture. Its words come one after the other. */
-  const words = (now) => {
-    const line = (now.band ?? []).findLast(([from]) => now.t >= from);
-    if (!line) return "";
-    const [from, text, who, over = 0.09] = line;
-    const size = who ? 74 : text.length > 34 ? 88 : 104;
-    const top = who ? 846 : 876;
-    const spans = text.split(" ").map((word, i) => {
-      const k = out((now.t - from - i * over) / 0.3);
-      return `<span style="opacity:${n(k)};transform:translateY(${n((1 - k) * 34)}px)">${word}</span>`;
+  /** `lines` is one text or a few. `x` is the left, the middle or the right edge, as `align` says. */
+  const type = (lines, x, y, size, t, { colour = CREAM, align = "left", over = 0.055, leaves = 99, style = "", lead = 1.02 } = {}) => {
+    if (t < 0) return "";
+    const away = smooth((t - leaves) / 0.25);
+    if (away >= 1) return "";
+    let count = 0;
+    const inside = [lines].flat().map((line) => {
+      const spans = line.split(" ").map((word) => {
+        const k = 1 - (1 - clamp((t - count++ * over) / 0.5)) ** 4;
+        const [bare, tint] = word.startsWith("*") ? [word.slice(1), `color:${AMBER};`] : [word, ""];
+        return `<span class="mask"><span style="${tint}transform:translateY(${n((1 - k) * 112)}%) rotate(${n((1 - k) * 5)}deg)">${bare.replaceAll("_", " ")}</span></span>`;
+      });
+      return `<span class="line">${spans.join(" ")}</span>`;
     });
-    const name = who ? `<p class="big" style="font-size:44px;color:${GREEN};margin:0">${who}</p>` : "";
-    return `<div class="words" style="top:${top}px">${name}<p class="big" style="font-size:${size}px;margin:0;text-wrap:balance">${spans.join(" ")}</p></div>`;
+    const move = { left: 0, center: -50, right: -100 }[align];
+    return `<p class="big type" style="left:${n(x)}px;top:${n(y)}px;font-size:${size}px;line-height:${lead};color:${colour};text-align:${align};opacity:${n(1 - away)};transform:translate(${move}%, ${n(-30 * away)}px);${style}">${inside.join("")}</p>`;
   };
+  /** What somebody says: the words as they were spoken, and below them what they mean. */
+  const says = (one, x, y, width, t, { align = "left", colour = CREAM, size = 66 } = {}) => {
+    if (!one || t < 0) return "";
+    const k = out(t / 0.28);
+    const [who, hindi, english] = one;
+    const tint = { AI: AMBER, Rohan: "#f7a35c", Mammi: "#ff9d86" }[who];
+    return `<div style="position:absolute;left:${n(x)}px;top:${n(y)}px;width:${width}px;text-align:${align};opacity:${n(k)};transform:translateY(${n((1 - k) * 26)}px)">
+      <span class="chip" style="font-size:30px;line-height:1;padding:12px 22px 7px;background:${tint};color:${DARK}">${who === "AI" ? "Elefonto" : who}</span>
+      <p class="big" style="font-size:${size}px;line-height:1.14;margin:16px 0 0;color:${colour};text-wrap:balance">${hindi}</p>${english ? `<p style="font:500 38px/1.25 var(--font-mukta);margin:12px 0 0;color:${colour};opacity:.86;text-wrap:balance">${english}</p>` : ""}</div>`;
+  };
+  const bubble = (text, x, y, t, { size = 50, width = 620, tail = 50 } = {}) =>
+    t <= 0 ? "" : `<div style="position:absolute;left:${n(x - width / 2)}px;width:${width}px;bottom:${n(H - y)}px;display:flex;justify-content:center;transform-origin:${tail}% 100%;transform:scale(${n(max(0, spring(t * 2.2)))})"><div class="bubble" style="max-width:${width}px;font-size:${size}px;--tail:${tail}%">${text}</div></div>`;
 
-  // --- the scenes. Each returns what stands above the words.
+  // --- the phone and the computer
+
+  const tapped = (tap, k) => tap ? `<span class="tap" style="width:${n(78 * k)}px;height:${n(78 * k)}px;margin:${n(-39 * k)}px;left:${n(tap[0] * k)}px;top:${n(tap[1] * k)}px;opacity:${n(1 - tap[2] ** 2)};transform:scale(${n(0.45 + tap[2] * 0.8)})"></span>` : "";
+  /** A phone around its middle, `width` wide. `up` is how far its page is scrolled, in its own pixels. */
+  const phone = (shot, x, y, width, { rx = 0, ry = 0, rz = 0, up = 0, tall = 790, over = "" } = {}) => {
+    const rim = width * 0.032;
+    const inner = width - 2 * rim;
+    const k = inner / 390;
+    const height = 790 * k + 2 * rim;
+    const round = width * 0.135;
+    const depth = `${n(-ry * 0.9)}px ${n(26 + rx)}px 60px rgb(15 8 4 / .42), ${n(-ry * 2.4)}px ${n(70 + rx * 2)}px 130px rgb(15 8 4 / .3)`;
+    return `<div class="space" style="perspective-origin:50% 50%"><div class="device" style="left:${n(x - width / 2)}px;top:${n(y - height / 2)}px;width:${n(width)}px;height:${n(height)}px;transform:rotateX(${n(rx)}deg) rotateY(${n(ry)}deg) rotateZ(${n(rz)}deg)">
+      <div class="body" style="border-radius:${n(round)}px;box-shadow:${depth}"></div>
+      <div class="glass" style="inset:${n(rim)}px;border-radius:${n(round - rim)}px"><img src="/film/${shot.src}" style="height:${n(tall * k)}px;transform:translateY(${n(-up * k)}px)">${over}${tapped(shot.tap, k)}<div class="shine"></div></div></div></div>`;
+  };
+  const screen = (src, x, y, width, { rx = 0, ry = 0, rz = 0, url = "www.elefonto.com", pointer, press = -1, next, fade = 0 } = {}) => {
+    const bar = 56;
+    const k = width / 1440;
+    const height = 900 * k + bar;
+    const arrow = pointer ? `<svg viewBox="0 0 40 50" style="position:absolute;left:${n(pointer[0] * k)}px;top:${n(pointer[1] * k)}px;width:54px;height:68px;filter:drop-shadow(0 5px 8px rgb(0 0 0 / .4));transform:scale(${press >= 0 && press < 0.16 ? 0.84 : 1})"><path d="M4 3L35 27L21 29L29 45L21 48L14 32L4 41Z" fill="${DARK}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>` : "";
+    const ring = pointer && press >= 0 && press < 0.55 ? tapped([pointer[0], pointer[1], press / 0.55], k) : "";
+    return `<div class="space"><div class="device window" style="left:${n(x - width / 2)}px;top:${n(y - height / 2)}px;width:${n(width)}px;height:${n(height)}px;transform:rotateX(${n(rx)}deg) rotateY(${n(ry)}deg) rotateZ(${n(rz)}deg)">
+      <div style="position:absolute;inset:0;border-radius:22px;overflow:hidden;background:${CREAM};box-shadow:${n(-ry)}px 40px 110px rgb(15 8 4 / .45), 0 6px 20px rgb(15 8 4 / .25)"><div class="bar" style="height:${bar}px"><i style="background:#e4695b;margin-left:22px"></i><i style="background:${AMBER}"></i><i style="background:#4fa57c"></i><b>${url}</b></div>
+      <div style="position:absolute;left:0;top:${bar}px;width:100%;height:${n(900 * k)}px;overflow:hidden"><img src="/film/${src}" style="width:100%;display:block">${next ? `<img src="/film/${next}" style="position:absolute;inset:0;width:100%;opacity:${n(fade)}">` : ""}${ring}${arrow}</div></div></div></div>`;
+  };
+  const paper = (html, x, y, width, t, turn = 0, style = "") =>
+    t <= 0 ? "" : `<div class="paper" style="left:${n(x - width / 2)}px;top:${n(y)}px;width:${width}px;text-align:center;transform:rotate(${n(turn + 5 * exp(-3 * t) * sin(t * 9))}deg) scale(${n(max(0, spring(t * 1.8)))});${style}">${html}</div>`;
+  /** A face in a round frame. */
+  const face = (who, x, y, r, t, seed = 0) => {
+    const k = spring(t * 2);
+    if (k <= 0) return "";
+    const colour = { mammi: "#f6c3b2", papa: "#a9c9e6", nani: "#e4bfd8", didi: "#a9dcc2", rohan: "#fbd29a", anjali: "#d5c6ec", bunty: "#b4dbe8", kabir: "#f3bdb3" }[who];
+    return `<g transform="translate(${n(x)} ${n(y)}) scale(${n(k * (r / 100))})"><clipPath id="f${who}"><circle r="100"/></clipPath><circle r="112" fill="#fff"/><circle r="100" fill="${colour}"/><g clip-path="url(#f${who})">${person(who, -6, 150, 0.86, { t, seed })}</g></g>`;
+  };
+  /** An old telephone with keys, its receiver on or off. */
+  const telephone = (x, y, k, t, { off = 0, rings = 0 } = {}) => {
+    const shake = rings ? 3.5 * sin(t * 50) : 0;
+    const lift = rings ? -9 * abs(sin(t * 25)) : -150 * off;
+    return `<g transform="translate(${n(x + shake)} ${y}) scale(${k})"><ellipse cx="0" cy="146" rx="216" ry="24" fill="#000" opacity=".22"/><path d="M-150 -40Q-160 -76 -124 -76H124Q160 -76 150 -40L196 108Q204 142 168 142H-168Q-204 142 -196 108Z" fill="${RED}"/><path d="M-150 -40Q-160 -76 -124 -76H124Q160 -76 150 -40L154 -28Q0 -56 -154 -28Z" fill="#d9573f"/>
+      <rect x="-76" y="-34" width="152" height="156" rx="20" fill="#8f2616"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${-62 + (i % 3) * 44}" y="${-22 + floor(i / 3) * 35}" width="36" height="27" rx="8" fill="${CREAM}"/>`).join("")}
+      <g opacity="${off > 0.35 ? 0 : 1}" transform="translate(${n(-30 * off)} ${n(lift)}) rotate(${n(-9 * off)})"><path d="M-196 -92Q-196 -150 -120 -150H120Q196 -150 196 -92V-66Q196 -52 178 -52H128Q110 -52 110 -70V-80Q0 -104 -110 -80V-70Q-110 -52 -128 -52H-178Q-196 -52 -196 -66Z" fill="#8f2616"/><path d="M-186 -100Q-180 -140 -120 -140H120Q180 -140 186 -100" fill="none" stroke="#c94b38" stroke-width="9" stroke-linecap="round"/></g></g>`;
+  };
+  const sweater = (x, y, k, t) =>
+    `<g transform="translate(${n(x)} ${n(y)}) scale(${k}) rotate(${n(3 * sin(t * 2))})"><path d="M-60 -110Q0 -78 60 -110L150 -70L190 90L128 106L104 10V150H-104V10L-128 106L-190 90L-150 -70Z" fill="${RED}" stroke="#8f2616" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M-104 30L-78 4L-52 30L-26 4L0 30L26 4L52 30L78 4L104 30" fill="none" stroke="${AMBER}" stroke-width="13"/><path d="M-100 84H100M-104 128H104" stroke="${CREAM}" stroke-width="8" stroke-dasharray="10 12"/></g>`;
+  const halwa = (x, y, k, t) =>
+    `<g transform="translate(${n(x)} ${n(y)}) scale(${n(k)})">${[-44, 0, 44].map((dx, i) => `<path d="M${dx} -92q${n(22 * sin(t * 3 + i))} -34 0 -64t0 -58" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity="${n(0.35 + 0.25 * sin(t * 4 + i))}"/>`).join("")}<path d="M-112 -10Q-90 -84 0 -84T112 -10Z" fill="#e8702a"/>${[[-50, -40], [-14, -62], [26, -44], [60, -26], [-74, -20], [4, -30]].map(([dx, dy], i) => `<ellipse cx="${dx}" cy="${dy}" rx="13" ry="7" fill="${i % 2 ? "#f7e6c4" : "#9ac36a"}" transform="rotate(${i * 40} ${dx} ${dy})"/>`).join("")}<path d="M-140 -14H140Q124 74 0 74T-140 -14Z" fill="${CREAM}"/><path d="M-134 8H134" stroke="${GREEN}" stroke-width="9"/></g>`;
+  const word = (k, t, from, colour = CREAM) => {
+    const thread = `M${THREAD.from} ${THREAD.y}C${THREAD.from + THREAD.lean} ${THREAD.y + THREAD.sag} ${THREAD.to - THREAD.lean} ${THREAD.y + THREAD.sag} ${THREAD.to} ${THREAD.y}`;
+    const hangs = out((t - from - 0.55) / 0.5);
+    return `${LETTERS.map(({ d, mid }, i) => { const s = spring((t - from - i * 0.055) * 2); return `<path d="${d}" fill="${colour}" transform="translate(${mid} 0) scale(${n(max(0, s))}) translate(${-mid} ${n((1 - s) * -30)})"/>`; }).join("")}<g stroke-linecap="round" fill="none" stroke-width="${THREAD.width}"><path d="${thread}" stroke="${AMBER}" stroke-dasharray="${n(176.1 * hangs)} 400" opacity="${hangs ? 1 : 0}"/>${hangs === 1 ? `<path d="${thread}" stroke="${RED}" stroke-linecap="butt" stroke-dasharray="6 23" stroke-dashoffset="-14"/>` : ""}</g>`;
+  };
+  /** The whole thing seen from nearer: `x`, `y` stays where it is. */
+  const camera = (inside, x, y, k) => `<div class="layer" style="transform-origin:${n(x)}px ${n(y)}px;transform:scale(${k.toFixed(4)})">${inside}</div>`;
+
+  // --- the scenes
 
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const EVENINGS = { 0: ["#d9782f", "#e8934c"], 1: ["#174b3a", "#1f6b4f"], 3: ["#4c625c", "#5f7771"], 5: ["#83436f", "#9a5a86"] };
-  /** Where the two stand when there are phones between them. */
-  const [YOU, HER] = [212, 1708];
-
-  const call = (now, { sky, glow, evening, title }) => {
-    const { t, talk, said } = now;
-    const alone = now.alone ?? -1;
-    const drop = now.ai ? 1 - smooth(alone / 0.7) : 0;
-    const tight = now.ai ? spring(max(0, alone - 0.25)) : now.linked >= 0 ? spring(now.linked) : 0;
-    const rise = now.ai ? smooth(now.rise / 0.6) * drop : 0;
-    const top = FLOOR + 8 - 300 * rise;
-    const grip = [902, top + 112 - (rise ? 6 * talk.ai : 0)];
-    const hum = tight > 0.5 ? 12 * max(talk.you, talk.her) * sin(t * 40) : 0;
-    const sag = 470 - 400 * clamp(tight, 0, 1.2) + hum;
-    const line = rise > 0.05 && tight < 0.05
-      ? `M770 330C790 ${n(grip[1] + 120)} 850 ${n(grip[1] + 90)} ${grip[0]} ${n(grip[1])}C960 ${n(grip[1] + 90)} 1120 ${n(grip[1] + 120)} 1150 330`
-      : `M770 330Q960 ${n(330 + sag)} 1150 330`;
-    const chip = now.sent ? smooth(now.sent) : 0;
-    const link = chip > 0 && chip < 1 ? `<g transform="translate(${n(770 + 380 * chip)} ${n(330 - 190 * sin(PI * chip))}) rotate(${n(-14 + 28 * chip)})"><rect x="-74" y="-38" width="148" height="76" rx="38" fill="#fff"/><path d="M-10 10L10 -10M-14 -6l-9 9a15 15 0 0 0 21 21l9 -9M14 6l9 -9a15 15 0 0 0 -21 -21l-9 9" fill="none" stroke="#3f72a8" stroke-width="8" stroke-linecap="round" transform="translate(0 0) scale(1.05)"/></g>` : "";
-    const ringing = now.ringing ? waves(1300, 410, t) : "";
-    const shake = now.ringing ? 2.4 * sin(t * 45) : 0;
-    const busy = now.busy;
-    const holds = now.atEar;
-    return `${svg(`${ground(sky)}${evening ? stars(t) + moon(960, 118, 52) : `<circle cx="960" cy="112" r="62" fill="#fdf3d3"/>`}${city(t, evening ? "#0f3a2c" : "#a9571c", evening ? "#d9a52f" : "#fbe3a4")}
-        ${halo(HER, 560, 330, glow, t + 1)}${lights(1130, 1930, t)}${hills(evening ? "#134534" : "#c4682a")}`)}
-      ${svg(`${string(line, 16, true)}${ringing}${link}
-        ${person("rohan", YOU, FLOOR + 6, 1.16, { t, talk: talk.you, smile: busy ? 0.1 : 1, tilt: busy ? 13 : 0, look: busy ? 4 : 0, arm: holds ? "phone" : undefined })}
-        ${busy ? `<path d="M196 ${FLOOR + 6}L226 ${FLOOR - 128}H412L392 ${FLOOR + 6}Z" fill="#fff" stroke="${DARK}" stroke-width="7" stroke-linejoin="round"/><circle cx="312" cy="${FLOOR - 62}" r="12" fill="${AMBER}"/>` : ""}
-        ${person("mammi", HER, FLOOR + 6, 1.16, { faces: -1, t, seed: 2, talk: talk.her, smile: now.waiting ? 0.2 : 1, arm: holds || now.herEar ? "phone" : undefined })}
-        ${rise > 0.01 ? elephant(850, top + 95 * 2.75 + 14, 2.75, { t, state: talk.ai > 0.1 ? "hello" : "company", ground: sky }) : ""}
-        ${tight > 0.6 && now.love ? hearts(960, 330, t) : ""}`)}
-      ${phone(now.me, 440, 96, 330)}${phone(now.them, 1150, 96, 330, { turn: shake })}
-      ${said ? bubble(said[1], { you: 236, her: 1684, ai: 948 }[said[0]], said[0] === "ai" ? 468 : 398, now.t - said[2], { width: said[0] === "ai" ? 350 : 408, size: said[0] === "ai" ? 38 : 40 }) : ""}
-      ${title ?? ""}`;
+  /** The two of them in their two rooms. `day` turns the evening into a morning. */
+  const rooms = ({ t, him, her, day = 0, apart = 1, shut = 0, table = true }) => {
+    const [left, right] = day ? ["#e2873c", "#f0a83e"] : ["#17403a", "#7a3b2b"];
+    const [nearL, nearR] = day ? ["#f0a257", "#f8c568"] : ["#24584f", "#a5543a"];
+    const seam = apart > 0.03 ? `<path d="M1021 -10L899 1090" stroke="${CREAM}" stroke-width="${n(16 * apart)}"/>` : "";
+    return `<div class="layer" style="background:radial-gradient(circle at 40% 40%, ${nearL}, ${left} 60%)"></div><div class="layer" style="clip-path:polygon(1020px 0, 100% 0, 100% 100%, 900px 100%);background:radial-gradient(circle at 76% 36%, ${nearR}, ${right} 60%)"></div>
+      ${svg(`${town(96, 190, 310, 370, t, day)}${lamp(1660, 210, day ? 0.3 : 1)}${seam}
+        ${person("rohan", 560, 1010, 2.05, { t, ...him })}${person("mammi", 1400, 1010, 2.05, { faces: -1, t, seed: 2, ...her })}
+        ${table ? `<path d="M-10 960H920L904 1090H-10Z" fill="${day ? "#a85a24" : "#0e2c26"}"/><path d="M914 960H1930V1090H899Z" fill="${day ? "#b8712a" : "#4f2318"}"/>${laptop(700, 966, 1.25, shut)}` : ""}`)}`;
   };
 
   const SCENES = {
-    week: (now) => {
-      const { t } = now;
-      const [today, since] = now.days.findLast(([, at]) => t >= at);
-      const [sky, glow] = EVENINGS[today];
-      const string7 = (at) => 330 + at * 210;
-      const y7 = (at) => 74 + 46 * (1 - ((at - 3) / 3) ** 2);
-      return `${svg(`${ground(sky)}${today === 0 ? `<circle cx="1000" cy="560" r="130" fill="#f7cf86"/>` : today === 3 ? "" : stars(t) + moon(1010, 330, 62)}${hills("rgb(0 0 0 / .14)")}
-        <g transform="translate(0 0)">${city(t, "rgb(0 0 0 / .28)", "#f0c04a")}</g>${halo(1470, 560, 300, glow, t + 1)}
-        ${today === 3 ? Array.from({ length: 60 }, (_, i) => { const y = (chance(i) * 900 + t * 1100) % 900; return `<path d="M${n(chance(i + 40) * W)} ${n(y - 60)}l-12 46" stroke="#cfe0db" stroke-width="5" stroke-linecap="round" opacity=".5"/>`; }).join("") : ""}
-        ${string(`M-20 ${y7(-1.4)}Q960 176 1940 ${y7(-1.4)}`, 13, today !== 0)}
-        ${DAYS.map((day, at) => {
-          const on = at === today;
-          const k = on ? 1 + 0.5 * spring((t - since) * 2) : 1;
-          return `<g transform="translate(${string7(at)} ${n(y7(at) + 8)}) scale(${n(k)})"><circle r="33" fill="${on ? AMBER : at < today ? DARK : CREAM}" stroke="${DARK}" stroke-width="5"/><text y="10" text-anchor="middle" font-size="27" font-weight="700" font-family="var(--font-baloo)" fill="${at < today ? CREAM : DARK}">${day}</text></g>`;
-        }).join("")}
-        ${person("rohan", 620, FLOOR + 6, 1.55, { t, smile: [0.6, -0.5, 0, -0.4, 0, -0.9][today], tilt: [0, 10, 0, 12, 0, 18][today], })}
-        ${today === 0 ? "" : `<path d="M610 ${FLOOR + 6}L650 ${FLOOR - 190}H916L886 ${FLOOR + 6}Z" fill="#fff" stroke="${DARK}" stroke-width="9" stroke-linejoin="round"/><circle cx="764" cy="${FLOOR - 92}" r="17" fill="${AMBER}"/>`}
-        ${person("mammi", 1470, FLOOR + 6, 1.3, { faces: -1, t, seed: 3, smile: [0.6, 0.2, 0, -0.1, 0, -0.5][today], tilt: today > 1 ? 12 : 0 })}
-        <rect x="1216" y="${FLOOR - 128}" width="66" height="118" rx="13" fill="${DARK}"/><rect x="1225" y="${FLOOR - 116}" width="48" height="88" rx="6" fill="#5f6b60"/>`)}
-        ${bubble(now.thoughts[today], 640, 330, t - since, { size: 50, width: 720 })}`;
+    tomorrow: ({ t, c }) => {
+      const step = c.flips.filter((one) => t >= one).length;
+      const last = c.flips[step - 1] ?? 0;
+      const today = DAYS[step % 7];
+      const k = out((t - last) / 0.16);
+      const near = 1 + 0.05 * smooth(t / c.end);
+      const sinks = smooth((t - c.word) / 0.5);
+      const stamp = (i) => clamp((t - c.word - i * 0.11) / 0.2);
+      const look = { smile: mix(0.7, -0.7, smooth(t / (c.word + 0.4))), tilt: mix(0, 14, smooth(t / c.word)) };
+      return `${camera(rooms({ t, him: { ...look, look: 3 }, her: { smile: mix(0.6, -0.4, smooth(t / c.word)), tilt: mix(-4, 10, smooth(t / c.word)) } }) + svg(`<g transform="translate(1160 948)"><rect x="-66" y="-14" width="132" height="20" rx="9" fill="${DARK}"/></g>`), 960, 700, near)}
+        <div class="layer" style="background:#0b1f1a;opacity:${n(0.72 * sinks)}"></div>
+        ${type("You mean to call her.", 960, 84, 116, t - c.mean, { align: "center", leaves: c.every - c.mean - 0.15 })}
+        ${type("Every single day.", 960, 84, 116, t - c.every, { align: "center", leaves: c.word - c.every - 0.1 })}
+        ${t < c.word ? `<div class="paper" style="left:850px;top:560px;width:220px;height:232px;overflow:hidden;text-align:center;opacity:${n(smooth((t - 0.2) / 0.3))}"><div style="height:58px;background:${RED}"></div><p class="big" style="font-size:92px;padding-top:36px;transform:translateY(${n((1 - k) * -70)}px);opacity:${n(k)}">${today}</p></div>` : ""}
+        ${t < c.word ? bubble("I’ll call her tomorrow.", 560, 478, t - c.thinks, { size: 48, width: 520, tail: 58 }) : ""}
+        ${[0, 1, 2, 3, 4].map((i) => stamp(i) ? `<p class="big" style="position:absolute;left:0;right:0;top:${n(20 + i * 196)}px;text-align:center;font-size:236px;color:${i === 2 ? AMBER : CREAM};opacity:${n(stamp(i) * [0.1, 0.24, 1, 0.24, 0.1][i])};transform:scale(${n(1.25 - 0.25 * out(stamp(i)))}) translateX(${n((i - 2) * 30 * sin(t * 0.8))}px)">tomorrow</p>` : "").join("")}`;
     },
-    hello: (now) => {
-      const { t } = now;
-      const k = 3.05;
-      const long = 176.1;
-      const thread = `M${THREAD.from} ${THREAD.y}C${THREAD.from + THREAD.lean} ${THREAD.y + THREAD.sag} ${THREAD.to - THREAD.lean} ${THREAD.y + THREAD.sag} ${THREAD.to} ${THREAD.y}`;
-      const hangs = out((t - 0.75) / 0.5);
-      return svg(`${ground(GREEN)}${halo(960, 400, 440, "#2a7d5d", t)}${petals(t)}
-        <g transform="translate(${960 - 197 * k} 420) scale(${k})">
-          ${LETTERS.map(({ d, mid }, i) => { const s = spring((t - 0.12 - i * 0.07) * 2); return `<path d="${d}" fill="${CREAM}" transform="translate(${mid} 0) scale(${n(max(0, s))}) translate(${-mid} ${n((1 - s) * -30)})"/>`; }).join("")}
-          <g stroke-linecap="round" fill="none" stroke-width="${THREAD.width}"><path d="${thread}" stroke="${AMBER}" stroke-dasharray="${n(long * hangs)} 400"/>${hangs === 1 ? `<path d="${thread}" stroke="${RED}" stroke-linecap="butt" stroke-dasharray="6 23" stroke-dashoffset="-14"/>` : ""}</g>
-        </g>
-        ${elephant(1500, FLOOR + 330 - 340 * spring(t * 1.4 - 0.6), 3.3, { t, state: "welcome", ground: GREEN })}`);
+
+    hello: ({ t, c }) => {
+      const k = 3.15;
+      return `${ground("#174f3c", "#2c8262", 50, 40)}${svg(`${disc(960, 470, 470, "#2f8a66", t)}${petals(t, 34)}<g transform="translate(${960 - 197 * k} 500) scale(${k})">${word(k, t, 0.1)}</g>${elephant(1480, 1080 + 380 * (1 - spring(t * 1.3 - 0.4)), 4.7, { t, state: "welcome", ground: "#1c5a45" })}`)}
+        ${type("Call the ones you *miss.", 790, 800, 112, t - c.line, { align: "center" })}`;
     },
-    direct: (now) => call(now, { sky: "#1f6b4f", glow: "#2f8a63", evening: true }),
-    join: (now) => call(now, { sky: "#e08a3e", glow: "#efaa5c", evening: false }),
-    busy: (now) => call(now, { sky: "#5b3560", glow: "#7c4d80", evening: true }),
-    recap: (now) => {
-      const { t } = now;
-      return `${svg(`${ground("#f2b134")}${rays(960, 620, "#f6c765", t)}${halo(330, 560, 330, "#fbe3a4", t + 0.4)}
-        ${string("M-20 20Q900 190 1940 -10", 14)}
-        ${person("rohan", 320, FLOOR + 6, 1.5, { t, smile: 1, arm: "up" })}
-        <rect x="528" y="${FLOOR - 270}" width="64" height="112" rx="13" fill="${DARK}" transform="rotate(12 560 ${FLOOR - 215})"/>`)}
-        ${phone(now.shot, 1320, 34, 382, { turn: 2 * sin(t) })}
-        ${now.cards.map(([at, small, text], i) => t < at ? "" : card(`<p style="margin:0;font-size:32px;color:#6b5c51;font-weight:600">${small}</p><p class="big" style="margin:0;font-size:54px">${text}</p>`, 930 + (i % 2 ? 50 : -30), 150 + i * 205, 610, t - at, [-3, 2, -2][i], "padding:22px 20px 18px")).join("")}`;
-    },
-    secret: (now) => {
-      const { t } = now;
-      const hide = spring((t - now.hideAt) * 1.5);
-      const sweater = `<g transform="translate(960 ${n(410 + 720 * smooth((t - now.hideAt) / 0.5))}) scale(1.5) rotate(${n(4 * sin(t * 2))})">
-        <path d="M-60 -110Q0 -78 60 -110L150 -70L190 90L128 106L104 10V150H-104V10L-128 106L-190 90L-150 -70Z" fill="${RED}" stroke="#8f2616" stroke-width="8" stroke-linejoin="round"/>
-        <path d="M-104 30L-78 4L-52 30L-26 4L0 30L26 4L52 30L78 4L104 30" fill="none" stroke="${AMBER}" stroke-width="13"/><path d="M-100 84H100M-104 128H104" stroke="${CREAM}" stroke-width="8" stroke-dasharray="10 12"/></g>`;
-      return svg(`${ground("#83436f")}${rays(960, 480, "#8f4f7b", t)}${petals(t, 14)}${sweater}
-        ${person("rohan", 330, FLOOR + 6, 1.4, { t, smile: 0.1, tilt: -6, look: 5 })}
-        ${person("mammi", 1590, FLOOR + 6, 1.4, { faces: -1, t, seed: 2, smile: 1 })}
-        <text x="470" y="250" font-size="190" font-weight="700" font-family="var(--font-baloo)" fill="${AMBER}" opacity="${n(smooth(t * 3))}" transform="rotate(${n(6 * sin(t * 3))} 500 200)">?</text>
-        ${elephant(685, FLOOR + 640 - 640 * hide, 5.6, { t, state: "calm", ground: "#83436f" })}`);
-    },
-    tell: (now) => {
-      const { t } = now;
-      const done = t - now.doneAt;
-      return `${svg(`${ground("#24705f")}${halo(1560, 520, 330, "#2f8674", t + 0.4)}${lights(0, 1000, t)}${hills("#1c5a4c")}
-        ${person("rohan", 330, FLOOR + 6, 1.45, { t, talk: now.talk.you, smile: 1, arm: done > 0 ? "up" : undefined })}
-        ${elephant(1370, FLOOR + 12, 4.1, { t, state: done > 0 ? "goodbye" : "company", ground: "#2f8674" })}`)}
-        ${phone(now.shot, 800, 48, 372, { turn: 1.5 * sin(t) })}
-        ${now.said ? bubble(now.said[1], 330, 325, t - now.said[2], { width: 640, size: 44 }) : ""}
-        ${done > 0 ? card(`<p class="big" style="margin:0;font-size:66px;line-height:1;color:${CREAM};background:${RED};border-radius:24px 24px 0 0;padding:16px 0 8px">Sunday</p><p class="big" style="margin:0;font-size:92px;line-height:1.1;padding-top:12px">6 PM</p><p style="margin:0;font-size:44px;font-weight:600;padding-bottom:16px">Call Mammi</p>`, 1560, 70, 370, done, 4) : ""}`;
-    },
-    family: (now) => {
-      const { t } = now;
-      const seats = [["rohan", 190, 740, 1], ["didi", 445, 500, 1], ["nani", 735, 420, 1], ["papa", 1010, 505, -1], ["mammi", 1240, 740, -1]];
-      return `${svg(`${ground(AMBER)}${rays(720, 520, "#f6c765", t)}${halo(720, 520, 400, "#fbe3a4", t + 0.3)}
-        ${seats.map(([who, x, y, faces], i) => { const k = spring((t - 0.15 - i * 0.16) * 2); return k > 0 ? person(who, x, y + 40, 0.86 * k, { faces, t, seed: i * 1.3, arm: "wave" }) : ""; }).join("")}
-        <ellipse cx="720" cy="640" rx="330" ry="120" fill="#174b3a"/><ellipse cx="720" cy="618" rx="330" ry="120" fill="#2f8a63"/>
-        ${elephant(610, 670, 2.2, { t, state: "company", ground: "#2f8a63" })}`)}
-        ${phone(now.shot, 1430, 34, 382, { turn: 1.5 * sin(t + 1) })}`;
-    },
-    languages: (now) => {
-      const { t } = now;
-      const people = [["rohan", 200, 1], ["nani", 580, 1], ["didi", 960, 1], ["papa", 1340, -1], ["mammi", 1720, -1]];
-      const spots = [[250, 200], [610, 130], [960, 210], [1310, 130], [1660, 205], [170, 350], [500, 320], [800, 375], [1130, 345], [1450, 330], [1760, 360]];
-      return `${svg(`${ground("#5aa7c4")}${rays(960, 700, "#6bb4cf", t)}
-        <g fill="#fff" opacity=".75">${[[120, 90], [900, 60], [1700, 70]].map(([x, y], i) => `<path d="M${x + 20 * sin(t + i)} ${y}h170a34 34 0 0 0 -12 -66a52 52 0 0 0 -98 -12a40 40 0 0 0 -60 78z"/>`).join("")}</g>${hills("#2f8a63")}
-        ${people.map(([who, x, faces], i) => person(who, x, FLOOR + 6, 1.02, { faces, t, seed: i, talk: max(0, sin(t * 9 + i * 2)) * 0.8 })).join("")}`)}
-        ${spots.map(([x, y], i) => t < 0.15 + i * 0.13 ? "" : bubble(now.greetings[i], x, y + 60, t - 0.15 - i * 0.13, { size: 44, width: 330 })).join("")}`;
-    },
-    translate: (now) => {
-      const { t } = now;
-      const over = smooth((t - 0.9) / 0.9);
-      return `${svg(`${ground("#5aa7c4")}${halo(960, 560, 300, "#83c3da", t + 0.5)}${hills("#2f8a63")}
-        ${string(`M470 520C520 720 700 690 893 ${FLOOR - 182}C1060 690 1380 740 1450 520`, 16)}
-        ${person("didi", 330, FLOOR + 6, 1.45, { t, talk: t < 1 ? max(0, sin(t * 14)) : 0, arm: "phone" })}
-        ${person("nani", 1590, FLOOR + 6, 1.45, { faces: -1, t, seed: 1, talk: 0, smile: t > 1.8 ? 1 : 0.2, arm: "phone" })}
-        ${elephant(830, FLOOR + 12, 3.4, { t, state: "hello", ground: "#83c3da" })}`)}
-        ${bubble("কেমন আছো?", 420, 330, t - 0.1, { size: 62, width: 520 })}
-        ${over > 0 ? bubble("எப்படி இருக்கீங்க?", 1500, 330, t - 1.5, { size: 58, width: 620 }) : ""}`;
-    },
-    trust: (now) => {
-      const { t } = now;
-      const art = [
-        `<svg viewBox="0 0 220 200" style="position:static;display:block;margin:0 auto;width:280px;height:254px">${elephant(10, 196, 2, { t, state: "hello", ground: CREAM, receiver: DARK })}</svg>`,
-        `<svg viewBox="0 0 220 200" style="position:static;display:block;margin:0 auto;width:280px;height:254px"><path d="M76 20H144L190 66V134L144 180H76L30 134V66Z" fill="${RED}"/><path d="M74 100V74a10 10 0 0 1 20 0v-16a10 10 0 0 1 20 0v14a10 10 0 0 1 20 0v14a9 9 0 0 1 18 0v30c0 26 -16 42 -40 42c-24 0 -32 -12 -48 -40a10 10 0 0 1 10 -18z" fill="${CREAM}"/></svg>`,
-        `<svg viewBox="0 0 220 200" style="position:static;display:block;margin:0 auto;width:280px;height:254px"><path d="M58 66H162L152 184H68Z" fill="${GREEN}"/><path d="M88 88L92 162M110 88V162M132 88L128 162" stroke="${CREAM}" stroke-width="9" stroke-linecap="round"/><g transform="rotate(${n(-14 * spring((t - (now.at[2] ?? 0) - 0.4) * 2))} 60 54)"><rect x="46" y="38" width="128" height="20" rx="9" fill="${DARK}"/><path d="M90 38V24H130V38" fill="none" stroke="${DARK}" stroke-width="10"/></g></svg>`,
-      ];
-      const spots = [[370, 176], [960, 216], [1550, 176]];
-      return `${svg(`${ground("#123c2e")}${stars(t)}${string("M-20 70Q960 330 1940 70", 15, true)}`)}
-        ${spots.map(([x, y], i) => t < now.at[i] ? "" : card(`${art[i]}<p class="big" style="margin:12px 0 0;font-size:58px">${now.cards[i]}</p>`, x, y, 520, t - now.at[i], [-3, 1, 3][i], "padding:26px 14px 22px")).join("")}
-        ${svg(spots.map(([x, y], i) => t < now.at[i] ? "" : peg(x, y - 4)).join(""))}`;
-    },
+
     setup: (now) => {
-      const { t } = now;
-      return `${svg(`${ground("#efaa5c")}${rays(1500, 560, "#f3b973", t)}
-        ${string("M640 -20V820", 15)}
-        ${now.steps.map(([at], i) => { const k = t >= at ? spring((t - at) * 2) : 0; return `<circle cx="640" cy="${190 + i * 215}" r="${n(40 + 14 * min(1, k))}" fill="${k ? GREEN : CREAM}" stroke="${DARK}" stroke-width="7"/>${k ? `<path d="M616 ${190 + i * 215}l17 18l32 -36" fill="none" stroke="${CREAM}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform-origin="640 ${190 + i * 215}" transform="scale(1)"/>` : ""}`; }).join("")}
-        ${person("rohan", 1660, FLOOR + 6, 1.35, { faces: -1, t, smile: 1, arm: t > now.steps[2][0] ? "wave" : undefined })}`)}
-        ${phone(now.shot, 130, 34, 382, { turn: 1.5 * sin(t) })}
-        ${now.steps.map(([at, text], i) => `<p class="big" style="position:absolute;left:730px;top:${150 + i * 215}px;margin:0;font-size:78px;color:${DARK};opacity:${n(0.25 + 0.75 * out((t - at) / 0.3))};transform:translateX(${n((1 - out((t - at) / 0.3)) * -26)}px)">${text}</p>`).join("")}`;
+      const { t, c, home, shot, press } = now;
+      const comes = spring(t * 0.95);
+      const goes = smooth((t - c.phone + 0.1) / 0.5);
+      const move = smooth((t - 0.45) / 0.75);
+      const pointer = [mix(1330, press[0], move), mix(820, press[1], move) - 120 * sin(PI * move) * 0.5];
+      const near = 1 + 0.3 * smooth((t - 0.7) / 1.0);
+      const enters = spring((t - c.phone) * 1.1);
+      return `${ground("#e39a25", "#f8c860", 40, 40)}${svg(rays(960, 600, "rgb(255 255 255 / .07)", t))}
+        ${goes < 1 ? `<div class="layer" style="opacity:${n(1 - goes)};transform:translate(${n(-1300 * goes)}px, 0)">${camera(screen(home, 960, mix(1500, 590, comes), 1380, { rx: mix(28, 7, smooth(t / 1.4)), ry: mix(-16, -5, smooth(t / 1.6)), pointer, press: t - c.press }), 960 + (press[0] - 720) * 0.95, 780, near)}</div>` : ""}
+        ${t < c.phone ? "" : `${phone(shot, mix(2300, 1430, enters), 560, 470, { ry: mix(-50, -13, enters), rx: 4, rz: 1.5 })}
+          ${type(["Bring in", "your", "contacts."], 110, 120, 160, t - c.phone - 0.1, { colour: DARK })}
+          ${svg(`${string(cord([-30, 760], [1160, 720], 120 + 12 * sin(t * 2)), 16, false)}${[["didi", 170, 845], ["mammi", 420, 895], ["nani", 670, 905], ["papa", 920, 865]].map(([who, x, y], i) => face(who, x, y, 104, t - c.added[i], i)).join("")}`)}`}`;
     },
-    end: (now, small) => {
-      const { t } = now;
-      const y = (x) => 40 + 90 * (1 - ((x - 960) / 1100) ** 2);
-      return `${svg(`${ground("#123c2e")}${stars(t)}${string("M-40 40Q960 220 1960 40", 14, true)}`)}
-        ${small ? "" : now.pictures.map((one, i) => {
-          const x = 200 + i * 380;
-          const k = spring((t - i * 0.1) * 2);
-          return `<div class="card" style="left:${x - 172}px;top:${n(y(x) + 12)}px;width:344px;height:194px;overflow:hidden;border:9px solid ${CREAM};border-radius:16px;box-sizing:border-box;transform-origin:50% 0;transform:rotate(${n([-3, 2, -1.5, 3, -2][i] + 1.5 * sin(t * 1.6 + i))}deg) scale(${n(max(0, k))})"><div style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:0 0;transform:scale(${326 / W})">${whole(one)}</div></div>`;
-        }).join("")}
-        ${svg(`${now.pictures.map((_, i) => peg(200 + i * 380, y(200 + i * 380) + 16)).join("")}
-          ${[["nani", 180, 1], ["rohan", 440, 1], ["mammi", 1480, -1], ["papa", 1740, -1]].map(([who, x, faces], i) => { const k = spring((t - 0.4 - i * 0.12) * 1.8); return person(who, x, FLOOR + 6 + 330 * (1 - k), 1.05, { faces, t, seed: i, arm: "wave" }); }).join("")}
-          <g transform="translate(${960 - 197 * 1.95} 560) scale(1.95)">${LETTERS.map(({ d, mid }, i) => { const s = spring((t - 0.3 - i * 0.05) * 2); return `<path d="${d}" fill="${CREAM}" transform="translate(${mid} 0) scale(${n(max(0, s))}) translate(${-mid} 0)"/>`; }).join("")}
-          <path d="M${THREAD.from} ${THREAD.y}C${THREAD.from + THREAD.lean} ${THREAD.y + THREAD.sag} ${THREAD.to - THREAD.lean} ${THREAD.y + THREAD.sag} ${THREAD.to} ${THREAD.y}" fill="none" stroke="${AMBER}" stroke-width="${THREAD.width}" stroke-linecap="round" opacity="${n(out((t - 0.8) / 0.4))}"/></g>`)}
-        <p style="position:absolute;inset:1010px 0 auto;margin:0;text-align:center;font-size:31px;color:#6b5c51;z-index:3">${now.small}</p>`;
+
+    elephant: (now) => {
+      const { t, c, shot, talk, said } = now;
+      const opens = smooth((t - c.tap - 0.15) / 0.7);
+      const pops = spring((t - c.tap - 0.25) * 1.25);
+      const done = t - c.done;
+      const nine = t - c.nine;
+      const width = mix(480, 640, opens);
+      const y = mix(590, 330, opens);
+      return `${ground("#155140", "#2a8263", 62, 45)}${svg(`${disc(1520, 620, 430 * opens, "#27795d", t - c.tap)}${stars(t, AMBER, 900)}`)}
+        ${phone(shot, 960, y, width, { ry: mix(-14, 0, opens), rx: mix(6, 2, opens) })}
+        ${svg(`${person("rohan", mix(-260, 300, spring(t * 1.1)), 1100, 2.0, { t, talk: talk.Rohan, smile: 1, look: 5, arm: nine > 0 && t > c.yes ? "up" : undefined })}
+          ${elephant(1310, 1085 + 620 * (1 - pops), 5.4, { t, state: talk.AI > 0.08 ? "hello" : "company", ground: "#27795d" })}`)}
+        ${t < c.tap + 0.5 ? type(["Your *Elefonto", "assistant."], 1240, 150, 104, t - 0.25, { leaves: c.tap - 0.05 }) + type(["On web and mobile."], 1244, 390, 62, t - 1.3, { leaves: c.tap - 1.1 }) : ""}
+        ${said?.[0] === "Rohan" ? bubble(said[1], 380, 500, t - said[3], { size: 50, width: 560, tail: 42 }) : ""}
+        ${done > 0 && t < c.who ? paper(`<p class="big" style="font-size:54px;color:${CREAM};background:${RED};border-radius:30px 30px 0 0;padding:20px 0 8px">Sunday</p><p class="big" style="font-size:112px;padding-top:26px">7 PM</p><p class="big" style="font-size:54px;font-weight:600;padding:6px 0 26px">Call Papa</p>`, 1600, 90, 400, done, 4) : ""}
+        ${nine > 0 && t < c.yes + 0.2 ? `<div style="position:absolute;left:1560px;top:70px;transform:translateX(-50%) scale(${n(max(0, spring(nine * 1.8)))}) rotate(-3deg);text-align:center;color:${CREAM}"><p class="big" style="font-size:290px;line-height:.86;color:${AMBER}">9</p><p class="big" style="font-size:74px">days ago</p></div>` : ""}`;
+    },
+
+    link: (now) => {
+      const { t, c, shot, talk, said } = now;
+      const comes = spring(t * 1.1);
+      const pops = spring((t - c.answers - 0.1) * 1.3);
+      const near = 1 + 0.05 * smooth((t - c.answers) / 6);
+      return camera(`${ground("#b9522c", "#e98d4f", 66, 40)}${svg(`${disc(1500, 560, 430, "#ec9a5f", t)}${lamp(1790, 150, 0.7)}${person("mammi", mix(2300, 1530, comes), 1110, 2.35, { faces: -1, t, seed: 2, talk: talk.Mammi, smile: t > c.answers ? 1 : 0.5, look: 4, tilt: t > c.answers ? 0 : 8 })}`)}
+        ${phone(shot, 960, mix(1500, 545, spring(t * 1.2 - 0.1)), 460, { ry: 11, rx: 3, rz: -1.5 })}
+        ${svg(t > c.answers ? elephant(590, 1085 + 400 * (1 - pops), 3.0, { t, state: talk.AI > 0.08 ? "hello" : "company", ground: "#b9522c" }) : "")}
+        ${type(["No app.", "Just a", "link."], 120, 170, 168, t - 0.25, { leaves: c.answers - 0.5 })}
+        ${said ? says(said, 100, 130, 620, t - said[3], { size: 62 }) : ""}`, 960, 560, near);
+    },
+
+    join: (now) => {
+      const { t, c, shot, said, talk } = now;
+      const comes = spring(t * 1.5);
+      return `${ground("#164a3a", "#2c8867", 34, 40)}${svg(`${town(120, 110, 380, 420, 4 + t)}${person("rohan", mix(100, 430, comes), 1110, 2.35, { t, seed: 1, smile: 1, look: 5, tilt: t > c.press ? -3 : 5, arm: t > c.press ? "up" : undefined })}`)}
+        ${phone(shot, 1010, mix(1300, 550, comes), 480, { ry: -11, rx: 3, rz: 1.5 })}
+        ${type(["She’s", "free!"], 1330, 180, 190, t - 0.15)}${said ? says(said, 1335, 640, 540, t - said[3], { size: 50 }) : ""}`;
+    },
+
+    together: (now) => {
+      const { t, c, talk, said } = now;
+      const gone = smooth((t - c.leaves) / 0.8);
+      const tight = spring((t - c.leaves - 0.35) * 1.1);
+      const apart = 1 - smooth((t - c.leaves - 0.2) / 0.9);
+      const loud = max(talk.Rohan, talk.Mammi);
+      const on = said?.[0] === "Mammi" ? 1150 : said ? 770 : 960;
+      const sag = mix(420, 46, clamp(tight, 0, 1.15));
+      const line = cord([712, 640], [1248, 640], sag, tight > 0.5 ? loud : 0, t);
+      const grip = [960, 640 + sag];
+      return `${camera(`${rooms({ t, apart, table: false, him: { talk: talk.Rohan, smile: 1, arm: "phone" }, her: { talk: talk.Mammi, smile: 1, arm: "phone" } })}
+        ${svg(`${string(line, 19)}${gone < 1 ? elephant(grip[0] - 170, grip[1] + 215 + 700 * gone, 3.4, { t, state: gone > 0 ? "goodbye" : "hello", ground: "#4a4034" }) : ""}`)}`, mix(960, on, 0.75), 620, 1 + 0.045 * smooth((t - c.leaves) / 4))}
+        <div class="layer" style="background:linear-gradient(transparent 62%, rgb(12 6 3 / .74) 92%)"></div>
+        ${type("The AI leaves.", 960, 80, 132, t - c.leaves, { align: "center", leaves: c.two - c.leaves - 0.1 })}${type("Just the *two of you.", 960, 80, 132, t - c.two, { align: "center", leaves: c.hello - c.two + 0.3 })}
+        ${said ? says(said, 210, 800, 1500, t - said[3], { align: "center", size: 78 }) : ""}`;
+    },
+
+    cannot: (now) => {
+      const { t, c, shot } = now;
+      const comes = spring(t * 1.4);
+      return `${ground("#4a2a52", "#7e4e86", 34, 40)}${svg(`${town(120, 100, 400, 420, 9 + t)}${person("rohan", 470, 1010, 2.1, { t, smile: 0, tilt: 8, look: 5 })}<path d="M-10 960H1930V1090H-10Z" fill="#33183a"/>${laptop(300, 966, 1.35)}`)}
+        ${phone(shot, 1050, mix(1400, 545, comes), 480, { ry: -10, rx: 3, rz: 1.5 })}
+        ${type(["Can’t talk", "right", "now?"], 1370, 200, 128, t - 0.1)}`;
+    },
+
+    company: (now) => {
+      const { t, c, talk, said } = now;
+      const she = person("mammi", mix(1900, 1490, spring(t * 1.3)), 1110, 2.5, { faces: -1, t, seed: 2, talk: talk.Mammi, smile: 1, arm: "phone", tilt: t > c.secret && t < c.promise ? 9 : 0 });
+      const sweet = spring((t - c.halwa - 0.7) * 1.6) * (1 - smooth((t - c.secret + 0.25) / 0.25));
+      const knit = spring((t - c.secret - 1.9) * 1.6);
+      return camera(`${ground("#5b3560", "#8d5a94", 62, 42)}${svg(`${disc(1470, 560, 450, "#8d5a94", t)}${lamp(1790, 150, 0.6)}${she}${string(cord([770, 830], [1250, 700], 150, max(talk.AI, talk.Mammi) * 0.6, t), 15)}
+        ${elephant(520, 1090 + 300 * (1 - spring(t * 1.5)), 4.3, { t, state: talk.AI > 0.08 ? "hello" : "company", ground: "#5b3560" })}${sweet > 0.01 ? halwa(1010, 520, 1.25 * sweet, t) : ""}${knit > 0.01 ? sweater(1010, 440, 0.95 * knit, t) : ""}`)}
+        ${t < c.first ? type("Elefonto keeps Mammi company.", 100, 110, 96, t - 0.1, { leaves: c.first - 0.35 }) : ""}
+        ${said ? says(said, 100, 110, said[0] === "AI" ? 820 : 800, t - said[3], { size: 66 }) : ""}`, 960, 600, 1 + 0.05 * smooth(t / c.end));
+    },
+
+    recap: (now) => {
+      const { t, c, recap } = now;
+      const near = smooth((t - 0.5) / 0.9);
+      const up = 210 * smooth((t - c.mood + 0.3) / 0.7);
+      const mark = (from) => out((t - from) / 0.35);
+      const band = (from, y, height, till) => { const k = mark(from) * (1 - smooth((t - till) / 0.3)); return k > 0 ? `<div style="position:absolute;left:2%;top:${n((y - up) * now.k)}px;width:${n(96 * k)}%;height:${n(height * now.k)}px;border-radius:16px;background:${AMBER};mix-blend-mode:multiply;opacity:.62"></div>` : ""; };
+      now.k = (620 - 2 * 620 * 0.032) / 390;
+      return `${ground("#e09a24", "#fbd070", 64, 44)}${svg(`${rays(1320, 560, "rgb(255 255 255 / .09)", t)}`)}
+        ${phone({ src: recap }, mix(1200, 1330, near), mix(700, 600, near), 620, { ry: mix(-24, -8, near), rx: 4, rz: 1.5, up, tall: 1030, over: band(c.mood, 284, 100, c.ask) + band(c.ask, 399, 98, 99) })}
+        ${type(["You get", "a recap."], 120, 130, 156, t - 0.1, { colour: DARK })}
+        ${t > c.mood ? type("How she is.", 124, 520, 92, t - c.mood, { colour: "#8f2616" }) : ""}${t > c.ask ? type(["What to ask", "next time."], 124, 640, 92, t - c.ask, { colour: GREEN }) : ""}`;
+    },
+
+    secret: ({ t }) => `${ground("#6d2f45", "#a8536f", 50, 46)}${svg(`${rays(960, 560, "rgb(255 255 255 / .05)", t)}${sweater(960, 560, 2.0 * spring(t * 1.8), t)}
+        ${person("rohan", 290, 1110, 1.95, { t, smile: 0.1, tilt: -6, look: 6 })}${person("mammi", 1630, 1110, 1.95, { faces: -1, t, seed: 2, smile: 1 })}`)}
+        ${type("The sweater?", 960, 70, 128, t - 0.05, { align: "center" })}`,
+
+    ears: ({ t, c }) => {
+      // The sweater stays where it was, and he steps in front of it.
+      const steps = spring(t * 1.5);
+      const hears = t < c.memory ? 1 : 0;
+      const knows = t >= c.memory && t < c.keeps;
+      const kept = t - c.keeps;
+      const thought = (i, art) => { const k = spring((t - c.memory - 0.35 - i * 0.28) * 1.8) * (1 - smooth((t - c.keeps + 0.05) / 0.25)); const [x, y] = [[1270, 390], [1560, 580], [1290, 800]][i]; return k <= 0.01 ? "" : `<g transform="translate(${x} ${n(y + 8 * sin(t * 2 + i))}) scale(${n(k)})"><circle r="128" fill="#f8d79c"/>${art}</g>`; };
+      const size = 7.6 + 0.35 * smooth(t / c.end);
+      return `${ground("#6d2f45", "#a8536f", 50, 46)}${svg(`${rays(960, 560, "rgb(255 255 255 / .05)", t)}
+        ${kept > 0 ? sweater(560, mix(330, 760, smooth((kept - 0.35) / 0.4)), 1.5 * spring(kept * 2.4) * (1 - smooth((kept - 0.68) / 0.12)), t) : ""}
+        ${elephant(180, 1130 + 900 * (1 - steps), size, { t, state: hears ? "hello" : "calm", ground: "#a8536f" })}
+        ${hears ? [0, 1, 2].map((i) => { const k = ((t * 0.9 + i / 3) % 1); return `<path d="M${n(1500 - 420 * k)} ${n(620 - 150 * (1.2 - k * 0.6))}Q${n(1560 - 420 * k)} 620 ${n(1500 - 420 * k)} ${n(620 + 150 * (1.2 - k * 0.6))}" fill="none" stroke="${AMBER}" stroke-width="20" stroke-linecap="round" opacity="${n(sin(PI * k))}"/>`; }).join("") : ""}
+        ${thought(0, halwa(0, 10, 0.62, t))}${thought(1, `<g transform="scale(5.2) translate(-12 -12)"><path d="M12 21C5 15 2 11.5 2 7.8A5 5 0 0 1 12 6A5 5 0 0 1 22 7.8C22 11.5 19 15 12 21Z" fill="${RED}"/></g>`)}${thought(2, `<rect x="-66" y="-70" width="132" height="132" rx="18" fill="#fff" stroke="${DARK}" stroke-width="5"/><path d="M-66 -34V-52a18 18 0 0 1 18 -18H48a18 18 0 0 1 18 18V-34Z" fill="${RED}"/><text y="36" text-anchor="middle" style="font:700 58px var(--font-baloo);fill:${DARK}">Sun</text>`)}`)}
+        ${type(["Big ears,", "to *listen."], 1240, 90, 128, t - 0.12, { leaves: c.memory - 0.1 })}
+        ${type(["A big *memory."], 960, 60, 136, t - c.memory, { align: "center", leaves: c.keeps - c.memory - 0.2 })}
+        ${type(["An elephant", "can keep", "a *secret."], 1080, 300, 150, kept)}`;
+    },
+
+    line: (now) => {
+      const { t, c, digits, off, on, shot, ring } = now;
+      const calls = smooth((t - c.switch + 0.1) / 0.5); // the telephone and the number make room
+      const called = t - c.calls;
+      const turn = smooth((t - c.press + 0.35) / 0.45);
+      const shown = digits.slice(0, max(0, floor((t - c.number) * 26)));
+      const rings = t > c.rings && t < c.answers;
+      const enters = spring((t - c.switch - 0.05) * 1.3);
+      const holds = called > 0.45 && (turn < 0.5 || t > c.answers);
+      const lit = (from, y, tall, till = 99) => { const k = out((t - from) / 0.35) * (1 - smooth((t - till) / 0.2)); return k > 0 ? `<div style="position:absolute;left:2%;top:${y}%;width:${n(96 * k)}%;height:${tall}%;border-radius:18px;background:${AMBER};mix-blend-mode:multiply;opacity:.6"></div>` : ""; };
+      const seen = turn > 0.5 ? ring : called > 0.35 ? shot : t > c.on ? on : { ...off, tap: t > c.on - 0.1 ? [56, 299, clamp((t - c.on + 0.1) / 0.3)] : undefined };
+      const curl = ([ax, ay], [bx, by], at) => `M${Array.from({ length: 121 }, (_, i) => { const k = i / 120; return `${n(mix(ax, bx, k) + 15 * cos(k * 110))} ${n(mix(ay, by, k) + 330 * k * (1 - k) + 19 * sin(k * 110) + 4 * sin(at * 3 + k * 6))}`; }).join("L")}`;
+      return `${ground("#154458", "#2d7c98", 40, 42)}${svg(`${disc(620, 620, 480, "#27708b", t)}
+          ${called > 0 ? person("mammi", mix(-300, 330, spring(called * 1.3)), 1110, 1.95, { t, seed: 2, smile: 1, arm: holds ? "receiver" : undefined, look: 4 }) : ""}${holds ? `<path d="${curl([225, 905], [745, 900], t)}" fill="none" stroke="#8f2616" stroke-width="11" stroke-linecap="round"/>` : ""}
+          ${string(cord([mix(960, 860, calls) + 150, 930], [2000, 760], 130, 0.12 + (rings ? 0.35 : 0), t), 17)}
+          ${telephone(mix(560, 850, calls), mix(850, 900, calls), mix(1.75, 1.15, calls), t, { off: holds ? 1 : 0, rings })}${rings ? waves(850, 830, t, AMBER, 1.5) : ""}`)}
+        ${type(["No internet?"], 110, 110, 150, t - 0.1, { leaves: c.switch - 0.2 })}${type(["Switch it on", "in *Settings."], 120, 380, 118, t - c.switch, { leaves: c.calls - c.switch - 0.15 })}
+        <div style="position:absolute;left:${n(mix(1010, 120, calls))}px;top:${n(mix(430, 90, calls))}px;transform-origin:0 0;transform:scale(${n(mix(1, 0.9, calls))});opacity:${n(smooth((t - c.number) / 0.15) * (1 - turn))}"><p style="font:600 42px/1 var(--font-mukta);color:${CREAM};margin:0 0 12px;opacity:.85">Ring Elefonto</p><p class="big" style="font-size:96px;color:${AMBER};white-space:pre;letter-spacing:.01em">${shown}</p></div>
+        ${calls > 0 ? phone(seen, mix(2400, 1500, enters), mix(560, 500, turn), mix(500, 600, turn), { over: turn > 0.5 ? lit(c.rings, 56.6, 13.4) : called > 0.35 ? "" : t > c.on ? lit(c.on + 0.15, 66.2, 7.6) : lit(c.switch + 0.35, 35, 9), ry: -12 + 180 * (turn > 0.5 ? turn - 1 : turn), rx: 3, rz: 1.5 }) : ""}
+        ${t > c.press - 0.1 ? type(["Or it rings", "*her.*".replace(/\*$/, "")], 110, 90, 140, t - c.press + 0.05) : ""}
+        <p style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%);margin:0;padding:12px 26px 9px;border-radius:30px;background:rgb(10 32 42 / .82);font:500 28px/1 var(--font-mukta);color:${CREAM}">Works once you switch it on in Settings. Open to invited accounts for now.</p>`;
+    },
+
+    circles: (now) => {
+      const { t, c, shot } = now;
+      const comes = spring(t * 1.2);
+      const group = (i, name, x, colour, people) => { const since = t - c.kinds[i]; const k = spring(since * 1.7); return since <= 0 ? "" : `<g transform="translate(${x} 770) scale(${n(k)})"><circle r="186" fill="${colour}"/><circle r="186" fill="none" stroke="${CREAM}" stroke-width="7" stroke-dasharray="3 17" stroke-linecap="round" transform="rotate(${n(t * 14)})"/></g>${people.map((who, one) => { const a = -PI / 2 + (one * 2 * PI) / people.length; return face(who, x + 88 * cos(a), 764 + 84 * sin(a), 68, since - 0.12 - one * 0.09, one); }).join("")}<text x="${x}" y="1030" text-anchor="middle" opacity="${n(clamp(since * 5))}" style="font:700 60px var(--font-baloo);fill:${CREAM}">${name}</text>`; };
+      return `${ground("#1c6650", "#37a07c", 60, 40)}${svg(`${group(0, "Family", 240, "#d9573f", ["mammi", "papa", "nani", "didi"])}${group(1, "Friends", 660, "#2d7c98", ["anjali", "bunty", "kabir"])}${group(2, "Club", 1080, "#d08a1d", ["bunty", "rohan", "anjali"])}`)}
+        ${phone(shot, mix(2400, 1580, comes), 555, 500, { ry: mix(-50, -12, comes), rx: 3, rz: 1.5 })}
+        ${type(["A circle for", "everyone you *love."], 100, 110, 142, t - 0.1)}`;
+    },
+
+    plan: (now) => {
+      const { t, c, plan, calendar } = now;
+      const comes = spring(t * 1.1);
+      const fade = smooth((t - c.calendar) / 0.35);
+      return `${ground("#1c6650", "#37a07c", 60, 40)}${screen(plan, mix(2700, 1285, comes), 570, 1160, { ry: mix(-40, -15, comes), rx: 6, rz: 1, next: calendar, fade })}
+        ${type(["One plan.", "The whole", "*family."], 90, 150, 122, t - 0.1)}
+        ${svg([["rohan", 150], ["mammi", 330], ["papa", 510], ["didi", 240], ["nani", 420]].map(([who, x], i) => face(who, x + 2, i < 3 ? 735 : 918, 86, t - 0.35 - i * 0.12, i)).join(""))}`;
+    },
+
+    eleven: ({ t, c }) => {
+      const GREETINGS = ["নমস্কার", "வணக்கம்", "Hello", "నమస్కారం", "नमस्ते", "ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "ನಮಸ್ಕಾರ", "નમસ્તે", "ନମସ୍କାର", "നമസ്കാരം", "नमस्कार"];
+      const INKS = [RED, GREEN, "#83436f", "#2d6f8c", "#b4690e"];
+      const flies = 2.7;
+      // They go to and fro between the two, over the elephant, each on its own way.
+      const words = GREETINGS.map((word, i) => {
+        const k = (t - 0.25 - i * 0.27) / flies;
+        const round = k % 1.2; // four on each way, one after the other
+        if (round < 0 || round > 1) return "";
+        const way = i % 3;
+        const back = way === 1;
+        const x = mix(400, 1520, back ? 1 - round : round);
+        const y = [540, 585, 630][way] - [330, 200, 60][way] * sin(PI * round) + 8 * sin(t * 3 + i);
+        const size = smooth(min(round, 1 - round) * 7);
+        return `<div style="position:absolute;left:${n(x)}px;top:${n(y)}px;transform:translate(-50%, -50%) rotate(${n((back ? -1 : 1) * mix(-9, 9, round))}deg) scale(${n(size)});white-space:nowrap;border-radius:60px;padding:16px 32px 10px;background:${CREAM};box-shadow:0 14px 30px rgb(10 40 60 / .28);font:700 54px/1.2 var(--font-baloo), var(--font-mukta), sans-serif;color:${INKS[i % 5]}">${word}</div>`;
+      }).join("");
+      const big = t - c.eleven;
+      return `${ground("#2b7f9e", "#7cc4dc", 50, 40)}${svg(`${disc(960, 700, 400, "#8fd0e4", t)}${string(cord([520, 700], [1400, 700], 240, 0.3, t), 18)}
+        ${person("didi", 290, 1110, 2.05, { t, talk: max(0, sin(t * 13)) * 0.7, arm: "phone" })}${person("papa", 1630, 1110, 2.05, { faces: -1, t, seed: 1, smile: 1, talk: max(0, sin(t * 11 + 2)) * 0.6, arm: "phone" })}
+        ${elephant(750, 1125, 4.2, { t, state: "hello", ground: "#8fd0e4" })}`)}${words}
+        ${type("Live translation", 960, 50, 112, t - 0.1, { align: "center", colour: DARK, leaves: c.eleven - 0.1 })}
+        ${big > 0 ? `<div style="position:absolute;left:0;right:0;top:34px;text-align:center;transform:scale(${n(max(0, spring(big * 1.9)))})"><p class="big" style="font-size:150px;color:${DARK}">11 languages</p></div>` : ""}`;
+    },
+
+    control: ({ t, c }) => {
+      const CARDS = [
+        [c.kept, "You choose", "what’s kept", GREEN, '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'],
+        [c.hours, "Your phone,", "your hours", "#2d6f8c", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'],
+        [c.stop, "“Stop”", "means stop", RED, '<path d="M8 3h8l5 5v8l-5 5H8l-5 -5V8Z"/><path d="M8 12h8"/>'],
+        [c.delete, "Delete", "everything", "#6b3a63", '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1 -13M10 11v5M14 11v5"/>'],
+      ];
+      return `${ground("#123c2e", "#246b52", 26, 40)}${svg(`${stars(t, AMBER, 1000)}${elephant(130, 1130 + 700 * (1 - spring(t * 1.3)), 4.4, { t, state: "calm", ground: "#1f5e48" })}`)}
+        ${type(["Your", "conversations."], 100, 90, 112, t - 0.12, { lead: 0.96 })}${type(["Your memories."], 100, 318, 112, t - c.memories)}${type(["*Your *control.", "*Always."], 100, 446, 112, t - c.always, { lead: 0.96 })}
+        ${CARDS.map(([when, one, two, colour, icon], i) => { const k = t - when; return k <= 0 ? "" : `<div class="paper" style="left:${[960, 1410][i % 2]}px;top:${[110, 575][floor(i / 2)]}px;width:410px;height:415px;border-radius:44px;text-align:center;transform:scale(${n(max(0, spring(k * 1.9)))}) rotate(${n([-1.5, 1.2, 1.2, -1.2][i])}deg)"><svg viewBox="0 0 24 24" style="width:136px;height:136px;margin:44px auto 18px;display:block;fill:none;stroke:${colour};stroke-width:2;stroke-linecap:round;stroke-linejoin:round">${icon}</svg><p class="big" style="font-size:66px;line-height:1.06;color:${DARK}">${one}<br>${two}</p></div>`; }).join("")}`;
+    },
+
+    android: ({ t, c, shot }) => {
+      const comes = spring(t * 1.2);
+      const opens = smooth((t - c.opens - 0.08) / 0.35);
+      const ROBOT = "M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4483-.9993.9993-.9993c.5511 0 .9993.4483.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4483.9993.9993 0 .5511-.4483.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396";
+      const icon = `<div style="position:absolute;inset:0;background:linear-gradient(160deg, #1f6b4f, #0f3528);opacity:${n(1 - smooth((opens - 0.5) * 2))}"><div style="position:absolute;left:50%;top:40%;width:190px;margin-left:-95px;text-align:center;transform:scale(${n(spring((t - 0.35) * 1.7) * (1 + 4 * opens))})"><img src="/film/shots/icon.png" style="width:190px;border-radius:44px;display:block;box-shadow:0 16px 34px rgb(0 0 0 / .4)"><p style="font:600 38px/1 var(--font-mukta);color:${CREAM};margin:20px 0 0">Elefonto</p></div></div>`;
+      return `${ground("#e39a25", "#f8c860", 66, 44)}${svg(rays(1400, 560, "rgb(255 255 255 / .08)", t))}
+        ${phone(shot, 1400, mix(1600, 560, comes), 520, { ry: mix(-40, -11, comes), rx: 4, rz: 1.5, over: icon })}
+        ${type(["Now on", "Android."], 130, 200, 200, t - 0.12, { colour: DARK })}
+        <div style="position:absolute;left:130px;top:690px;transform-origin:0 50%;transform:scale(${n(max(0, spring((t - 0.6) * 1.7)))})"><span class="chip" style="display:inline-flex;align-items:center;gap:26px;font-size:62px;line-height:1;padding:24px 50px 24px 40px;background:${DARK};color:${CREAM}"><svg viewBox="0 0 24 24" style="width:84px;height:84px;fill:#5fd08a;flex:none"><path d="${ROBOT}"/></svg><span style="padding-top:12px">elefonto.com/get</span></span></div>`;
+    },
+
+    today: (now) => {
+      const { t, c } = now;
+      const day = smooth((t - c.turn) / 0.1) > 0.5 ? 1 : 0;
+      const flash = t < c.turn ? 0 : 1 - smooth((t - c.turn) / 0.5);
+      const tight = spring((t - c.turn - 0.7) * 1.1);
+      const calls = t > c.turn + 0.45;
+      return `${camera(`${rooms({ t, day, apart: day ? 1 - smooth((t - c.turn - 0.6) / 0.7) : 1, shut: day ? smooth((t - c.turn - 0.1) / 0.3) : 0, him: { smile: day ? 1 : -0.2, tilt: day ? 0 : 10, arm: calls ? "phone" : undefined }, her: { smile: day ? 1 : -0.2, tilt: day ? 0 : 8, arm: t > c.turn + 0.85 ? "phone" : undefined } })}
+        ${svg(`${day ? string(cord([712, 640], [1248, 640], mix(400, 40, clamp(tight, 0, 1.15)), tight > 0.4 ? 0.35 : 0, t), 19, false) : ""}`)}`, 960, 640, 1 + 0.06 * smooth(t / c.end))}
+        <div class="layer" style="background:#fff3dc;opacity:${n(flash)}"></div>
+        ${type(["Don’t wait for tomorrow."], 960, 84, 116, t - c.line, { align: "center", leaves: c.turn - c.line - 0.1 })}
+        ${day ? `<div class="paper" style="left:838px;top:90px;width:244px;height:240px;overflow:hidden;text-align:center;transform:scale(${n(max(0, spring((t - c.turn) * 1.8)))}) rotate(-3deg)"><div style="height:62px;background:${GREEN}"></div><p class="big" style="font-size:88px;padding-top:42px">Today</p></div>` : ""}`;
+    },
+
+    end: (now) => {
+      const { t, c, small } = now;
+      const k = 2.75;
+      return `${ground("#12402f", "#2a7d5e", 50, 36)}${svg(`${stars(t)}${disc(960, 380, 380, "#23715400", t)}${string(cord([-40, 70], [1960, 70], 130, 0.04, t), 17)}
+        ${[["papa", 420, 1], ["nani", 160, 1], ["didi", 1500, -1], ["mammi", 1760, -1]].map(([who, x, faces], i) => { const up = spring((t - 0.25 - i * 0.1) * 1.4); return person(who, x, 1100 + 460 * (1 - up), 1.28, { faces, t, seed: i, arm: "wave" }); }).join("")}
+        <g transform="translate(${960 - 197 * k} 440) scale(${k})">${word(k, t, 0.05)}</g>`)}
+        ${type("Call the ones you *miss.", 960, 590, 92, t - c.line, { align: "center" })}
+        ${t > c.site ? `<div style="position:absolute;left:0;right:0;top:752px;text-align:center;transform:scale(${n(max(0, spring((t - c.site) * 1.8)))})"><span class="chip" style="font-size:58px;line-height:1;padding:26px 52px 16px;background:${AMBER};color:${DARK}">www.elefonto.com</span><p style="font:600 36px/1 var(--font-mukta);color:${CREAM};margin:26px 0 0">On the web and on Android</p></div>` : ""}
+        <p style="position:absolute;left:590px;width:740px;bottom:26px;margin:0;text-align:center;text-wrap:balance;font:500 24px/1.3 var(--font-mukta);color:${CREAM};opacity:.8">${small}</p>`;
     },
   };
 
-  /** A whole picture: the scene, and the words on their paper below it. */
-  function whole(now) {
-    const note = now.scene === "end";
-    const over = SCENES[now.scene](now);
-    // The camera leans towards whoever speaks. It stays on the ground, so the paper doesn't move.
-    const [at, near] = now.camera ?? [0.5, 1];
-    return `<div style="position:absolute;inset:0;transform-origin:${n(at * 100)}% ${FLOOR}px;transform:scale(${near.toFixed(4)})">${over.replace(/<p style="position:absolute;inset:1010px[^]*$/, "")}</div>${svg(band(now.t + now.scene.length))}
-      ${note ? `<p style="position:absolute;inset:1012px 0 auto;margin:0;text-align:center;font-size:31px;color:#6b5c51">${now.small}</p>` : ""}${words(now)}`;
-  }
-
-  /** The string sweeps from right to left, and the next scene follows behind it. */
-  const sweep = (k) => {
-    const points = Array.from({ length: 7 }, (_, i) => [
-      W + 170 - (W + 340) * smooth(k) + 90 * sin(i * 1.1 + k * 5),
-      -60 + i * 200,
-    ]);
-    const d = points.slice(1).reduce((all, [x, y], i) => {
+  /** The string sweeps across, and the next scene follows behind it. `way` is -1 from the left. */
+  const sweep = (k, way) => {
+    const points = Array.from({ length: 7 }, (_, i) => {
+      const x = W + 170 - (W + 340) * smooth(k) + 110 * sin(i * 1.1 + k * 5);
+      return [way < 0 ? W - x : x, -60 + i * 200];
+    });
+    return points.slice(1).reduce((all, [x, y], i) => {
       const [a, b] = points[i];
       return `${all}C${n(a)} ${n((b + y) / 2)} ${n(x)} ${n((b + y) / 2)} ${n(x)} ${n(y)}`;
     }, `M${n(points[0][0])} ${n(points[0][1])}`);
-    return d;
   };
 
   window.draw = async (now) => {
     const stage = document.querySelector("#stage");
-    if (now.before) {
-      const d = sweep(now.sweep);
-      stage.innerHTML = `<div class="layer">${whole(now.before)}</div>
-        <div class="layer" style="clip-path:path('${d}H${W + 400}V-60Z')">${whole(now)}</div>
-        <div class="layer">${svg(string(d, 30))}</div>`;
-    } else stage.innerHTML = `<div class="layer">${whole(now)}</div>`;
+    const whole = (one) => `<div class="layer">${SCENES[one.scene](one)}</div>`;
+    if (!now.before) stage.innerHTML = whole(now);
+    else if (now.way === "iris") {
+      const r = 1250 * smooth(now.sweep) ** 1.3;
+      stage.innerHTML = `${whole(now.before)}<div class="layer" style="clip-path:circle(${n(r)}px at 960px 540px)">${whole(now)}</div>${svg(`<circle cx="960" cy="540" r="${n(r)}" fill="none" stroke="${AMBER}" stroke-width="26"/><circle cx="960" cy="540" r="${n(r)}" fill="none" stroke="${RED}" stroke-width="26" stroke-dasharray="22 52"/>`)}`;
+    } else {
+      const d = sweep(now.sweep, now.way);
+      stage.innerHTML = `${whole(now.before)}<div class="layer" style="clip-path:path('${d}H${now.way < 0 ? -400 : W + 400}V-60Z')">${whole(now)}</div>${svg(string(d, 34))}`;
+    }
     await Promise.all([...stage.querySelectorAll("img")].map((image) => image.decode()));
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   };

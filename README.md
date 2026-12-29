@@ -10,7 +10,7 @@ Built for the Sarvam Year-End Hackathon, "Call Family More" track.
 
 **In two minutes, with no account and no microphone:** https://www.elefonto.com/try. Press "Call Mammi" and a made-up Mammi, played by an AI voice, picks up. Join her, or let the AI keep her company and read the recap. Nobody is called.
 
-**Watch the film:** https://www.elefonto.com/how-it-works.mp4 (2 min 23 s).
+**Watch the film:** https://youtu.be/hVW6iLc7sJg (2 min 28 s).
 
 <p>
   <img src="docs/screens/today.jpg" width="200" alt="Today: Call Mammi, it's been 6 days.">
@@ -56,7 +56,7 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 | Sarvam Dictate | Writes down a reminder or a moment, and fills in the form. Nothing is saved until you check it. |
 | Document AI | Reads a photographed letter or recipe from home. You correct the text, and the photo isn't saved. |
 | Cowork (Managed Agents), an agent on Sarvam 105B | Turns a change to the week plan, such as "Kavya is travelling till Thursday", into changes from a fixed list. It sees labels instead of the group's names. Our code checks each change and makes the plan. |
-| Voice Agents | Answers a real phone number when the user can't pick up, says that it's an AI, and takes a message. Our code then checks the call and turns it into notes for the user ([how](docs/phone-line.md)). So far it works only for the maker and for accounts that the maker names. |
+| Voice Agents | Answers a real phone number when the user can't pick up, says that it's an AI, and takes a message. Our code then checks the call and turns it into notes for the user ([how](docs/phone-line.md)). For now it is open to invited accounts only. |
 | DeepSeek V4.1 Flash, an open model on Sarvam's Token Factory | Picks the moments for "This month" and gives them a title. |
 
 Every model runs on Sarvam. The open model gets only lines you can already see, and chooses them by number, so it can't make up a memory. Prism checks its title.
@@ -79,6 +79,7 @@ Each of these has automated tests.
 - Nobody real is called without recorded consent. Calls can come at any time. People with their own account can choose hours, and are never rung outside them. For anyone else the user notes what suits them, and the app asks before calling at another time.
 - A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.
 - A reminder never calls anyone. Someone who said "stop calling me" drops out of the calendar.
+- Where calls at set times are switched on, the AI rings only someone who said yes to exactly that, once a day at most, and the user approves every word beforehand. A stop ends them and deletes the number.
 - Calling outside the times that suit them needs the user to confirm first.
 - "Stop calling me" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, or when our checks were down and we aren't sure, it pauses our calls until the user has asked them.
 - Every reply is read for a stop request and an emergency. If Prism doesn't answer, Sarvam 105B and word lists in 11 languages look at it instead, and Prism is asked again.
@@ -142,7 +143,7 @@ The wording and thresholds were tuned on most of these same sets, so expect lowe
 
 - Calls with a link are in the browser, in 11 languages. Your own screens are in the same 11, and a recap is translated into yours by an AI, which can get things wrong. Fluent speakers have checked the languages, but not every text added since. You send a link and they open it. Keep your page open, because that is where you join.
 - Their phone rings by itself only with our app (`mobile/`). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.
-- The AI can also answer a real phone number when you can't pick up ([how](docs/phone-line.md)). The maker of this app has two such numbers. One is only the maker's, the other is for single accounts that the maker names. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.
+- The AI can also answer a real phone number when you can't pick up ([how](docs/phone-line.md)). For now this is open to invited accounts only. The maker of this app has two such numbers: one is only the maker's, the other is for accounts that the maker has invited. Sarvam records those calls and keeps them for a day. On the second number, anyone whom no such account has saved is turned away.
 - It hasn't been tested with many real people, real noisy rooms or strong accents.
 - A family call for up to 12 people, each in their own language, is built but switched off. It has never been tried with real people. A translation is heard about five seconds after someone has finished.
 - We can't prove that a voice is yours. You read a new text aloud each time and the copy is made only from that, but nothing checks who is speaking.

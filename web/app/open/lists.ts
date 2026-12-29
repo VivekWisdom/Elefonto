@@ -5,6 +5,7 @@ export const RULES: string[] = [
   "Nobody real is called without recorded consent. Calls can come at any time. People with their own account can choose hours, and are never rung outside them. For anyone else the user notes what suits them, and the app asks before calling at another time.",
   "A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.",
   "A reminder never calls anyone. Someone who said \"stop calling me\" drops out of the calendar.",
+  "Where calls at set times are switched on, the AI rings only someone who said yes to exactly that, once a day at most, and the user approves every word beforehand. A stop ends them and deletes the number.",
   "Calling outside the times that suit them needs the user to confirm first.",
   "\"Stop calling me\" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, or when our checks were down and we aren't sure, it pauses our calls until the user has asked them.",
   "Every reply is read for a stop request and an emergency. If Prism doesn't answer, Sarvam 105B and word lists in 11 languages look at it instead, and Prism is asked again.",
@@ -21,7 +22,7 @@ export const RULES: string[] = [
 export const LIMITS: string[] = [
   "Calls with a link are in the browser, in 11 languages. Your own screens are in the same 11, and a recap is translated into yours by an AI, which can get things wrong. Fluent speakers have checked the languages, but not every text added since. You send a link and they open it. Keep your page open, because that is where you join.",
   "Their phone rings by itself only with our app (mobile/). It has been tried on one Android phone, isn't in any store, and has never run on an iPhone.",
-  "The AI can also answer a real phone number when you can't pick up. The maker of this app has two such numbers. One is only the maker's, the other is for single accounts that the maker names. Sarvam records those calls and keeps them for a day, so nobody else should call it yet.",
+  "The AI can also answer a real phone number when you can't pick up. For now this is open to invited accounts only. The maker of this app has two such numbers: one is only the maker's, the other is for accounts that the maker has invited. Sarvam records those calls and keeps them for a day. On the second number, anyone whom no such account has saved is turned away.",
   "It hasn't been tested with many real people, real noisy rooms or strong accents.",
   "A family call for up to 12 people, each in their own language, is built but switched off. It has never been tried with real people. A translation is heard about five seconds after someone has finished.",
   "We can't prove that a voice is yours. You read a new text aloud each time and the copy is made only from that, but nothing checks who is speaking.",

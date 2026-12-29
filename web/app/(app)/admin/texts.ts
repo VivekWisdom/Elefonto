@@ -214,6 +214,7 @@ export const t = {
     message: "messages in their own voice",
     heard: "messages heard or answered",
     text: "texts",
+    timed_message: "words for calls at set times",
     direct_text: "texts to other accounts",
     plan: "week plans",
     change: "changes to a week plan",
@@ -447,6 +448,7 @@ export type FeatureName =
   | "join"
   | "shared_line"
   | "ring_out"
+  | "timed_calls"
   | "own_voice"
   | "chat"
   | "tell"
@@ -477,6 +479,11 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Ringing ordinary phones",
     stops: "The AI rings no ordinary phone.",
     needs: "RING_OUT and the settings that begin with it",
+  },
+  timed_calls: {
+    name: "Calls at set times",
+    stops: "No new ones can be set, and none that were set go out. What was said can still be read and deleted.",
+    needs: "TIMED_CALLS, TIMED_CALLS_AGENT_VERSION, TIMER_SECRET, WORDS_KEY and all that ringing ordinary phones needs",
   },
   own_voice: {
     name: "Messages in one’s own voice",

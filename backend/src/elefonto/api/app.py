@@ -102,6 +102,7 @@ from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
 from ..stores import long_call as calls_that_were_long
+from ..stores import timed_calls as timed_kept
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from ..switches import Feature
@@ -129,6 +130,7 @@ from . import (
     places,
     practice,
     ring_out,
+    timed_calls,
     trust,
     who,
 )
@@ -166,6 +168,7 @@ app.include_router(judges.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
 app.include_router(ring_out.router)
+app.include_router(timed_calls.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
@@ -553,6 +556,7 @@ class Me(BaseModel):
     can_watch_calls: bool  # their phone can tell their family that they are on a long call
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     can_family_call: bool  # one call for up to twelve, each in their own language
+    times_calls: bool  # and at a time they set, by itself
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
@@ -1946,6 +1950,7 @@ async def me(user: MyUser, key: Key) -> Me:
         can_watch_calls=long_calls.is_on() and user.auth_user_id is not None,
         rings_phones=ring_out.may_use(user) is not None,
         can_family_call=families.is_open() and user.is_kept,
+        times_calls=timed_calls.may_use(user) is not None,
         paused=paused_for(user),
         notify_key=notify.public_key(),
     )
@@ -2370,6 +2375,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         circles.tidy_up,
         forget_old_family_calls,
         stops.forget_old_faults,
+        timed_kept.forget_old,
         changes_made.forget_old_changes,
         costs_kept.forget_old,
         told_him.forget_old,

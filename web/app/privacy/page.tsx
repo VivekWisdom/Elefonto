@@ -109,6 +109,10 @@ const KEPT: [string, string][] = [
     "This works only for the maker and the accounts that the maker has named, and only once that person has agreed to such calls. Someone with an account is asked for this apart from calls in the app, and isn’t rung outside the hours they chose. The app keeps when they agreed, when it rang and whether anyone picked up, when what was said was checked for a wish for no more calls, and the same short notes. You type the number for each call. It goes to Sarvam, which places the call, and the app doesn’t keep it. Sarvam records the call and keeps it for a day.",
   ],
   [
+    `If ${app.name} AI rings someone at a time you set, where the app lets you`,
+    `Only for the accounts that may have a phone rung, and only once that person has said yes to a message that speaks of all of this. The day, the time, how it went, the number and the words you approved. The number and the words are locked with a key of your own that the app holds, and they go once the last of these calls is over, when that person says stop, or when you save another number for them. After the call you get the notes and, unless one of you doesn’t want it, how they seemed. What was said on these calls is kept as text, in English, without what they asked to keep private and never after a call for help or a stop. Different from your other chats, ${app.name} AI does read this text again: after two calls or more it writes up to three lines about what stands out, never about an illness. They hear at the start that the call is written down, and can say no. You can delete all of it on their page, and someone with an account can have it deleted too.`,
+  ],
+  [
     "If you turn on notifications",
     "The address that your browser’s maker gives it for notifications, the two keys that lock them, and when you turned them on, for each browser. They go when you turn notifications off there, sign out or delete everything.",
   ],
@@ -126,7 +130,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "One cookie",
-    "A random key that opens your space. The database holds only a scrambled form of it. If you close your space without an account, the key stays in this browser, so that you can open it again there until the space ends. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. There are no ads and no trackers.",
+    "A random key that opens your space. The database holds only a scrambled form of it. If you close your space without an account, the key stays in this browser, so that you can open it again there until the space ends. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. The app has no ads and no trackers. The film on the front page comes from YouTube: see Google below.",
   ],
   [
     "Your Google account, if you sign in",
@@ -164,7 +168,7 @@ const KEPT: [string, string][] = [
 
 const NEVER: string[] = [
   `Recordings of calls. The app switches recording off. The one exception is a call on an ordinary phone line: one to a phone number that ${app.name} AI answers, or one that the AI places. Sarvam records it and keeps it for a day, and the AI says at the start that it is recorded. The app never fetches that recording.`,
-  `The words of a call, except those of your chats with ${app.name} AI while that is on. Otherwise they stay in memory during the call, and are dropped once the recap is written. After such a call on a phone line, Sarvam sends the app the words, and they are always dropped in the same way.`,
+  `The words of a call, except those of your chats with ${app.name} AI while that is on. Otherwise they stay in memory during the call, and are dropped once the recap is written. After such a call on a phone line, Sarvam sends the app the words, and they are dropped in the same way. The one exception is a call at a time you set, as described above.`,
   `What you say to each other on a call. What you write to each other is kept, as described above. ${app.name} AI leaves when you join. It stays to translate if you two speak different languages, unless you switched that off for someone. Then it says so, hears you both and can be sent away by either of you, but it writes no notes and no recap from that. On a family call with several languages it hears everyone, and nothing of that is kept either. If a made-up Mammi answers your practice call, an AI plays her, so it hears you too, and nothing of your talk with her is kept. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.`,
   `Anything they ask ${app.name} AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.`,
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
@@ -192,7 +196,7 @@ const HANDLERS: [string, string, string][] = [
   ],
   [
     "Google",
-    `If you sign in with it, it knows that you use this app. If you or someone you call has the phone app on Android, it passes on each ring: the name to show, the kind of ring, the call’s number, its language and when it ends. If you use the app yourself, it also passes on short lines for your screen: a name and what happened, such as “They’re on the phone with ${app.name} AI now”. If you turn on notifications, the maker of your browser delivers them (Google, Apple, Mozilla or Microsoft). They are locked, so it can’t read them. They hold only a name and what happened, such as “They rang you”.`,
+    `If you sign in with it, it knows that you use this app. If you or someone you call has the phone app on Android, it passes on each ring: the name to show, the kind of ring, the call’s number, its language and when it ends. If you use the app yourself, it also passes on short lines for your screen: a name and what happened, such as “They’re on the phone with ${app.name} AI now”. If you turn on notifications, the maker of your browser delivers them (Google, Apple, Mozilla or Microsoft). They are locked, so it can’t read them. They hold only a name and what happened, such as “They rang you”. The film on the front page is at YouTube, which belongs to Google. Once you scroll to it, YouTube’s player loads and begins without sound. YouTube then sees your internet address, and it may keep something in your browser.`,
     "https://policies.google.com/privacy",
   ],
   [

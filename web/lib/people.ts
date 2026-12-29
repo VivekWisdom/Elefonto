@@ -129,6 +129,8 @@ export type Me = {
   can_guard?: boolean;
   /** And they are told of its calls, also of those on the phones of others. */
   sees_guard?: boolean;
+  /** And it can do so by itself, at a time they set. */
+  times_calls: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */
   paused?: ("own_voice" | "chat" | "words" | "shared_line")[];
   /** For this browser's notifications. Null: there are none. */

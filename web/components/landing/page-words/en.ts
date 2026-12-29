@@ -53,11 +53,11 @@ export const en = {
     news: "The marigolds bloomed!",
   },
 
-  /** The phone line, which only the maker of the app has. It must never invite anyone to ring. */
+  /** The phone line, open to invited accounts only. It must never invite anyone to ring. */
   line: {
     title: `Can’t pick up? ${app.name} answers your phone.`,
     what: "Decline a call, and it takes a message and sends you a summary. It says that it’s an AI and that the call is recorded.",
-    limit: "For now this works on the maker’s phone only. Sarvam keeps the recording for a day.",
+    limit: "For now this is open to invited accounts only. Sarvam keeps the recording for a day.",
     /** A notification on the drawn phone. */
     left: "Mammi left a message",
   },
@@ -94,7 +94,7 @@ export const en = {
     title: "See it for real",
     /** The film is in English, so the other languages say that here. */
     what: "Calls on the app, cut short. Made-up names, AI voices.",
-    label: "How it works, a film of 143 seconds",
+    label: "How it works, a film of 148 seconds",
   },
 
   more: {

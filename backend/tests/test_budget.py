@@ -47,6 +47,7 @@ STOPS = {
         Kind.CHANGE,
         Kind.LINE,
         Kind.RING_OUT,
+        Kind.TIMED_MESSAGE,
         Kind.TELL,
         Kind.SPEAK,
         Kind.LIVE,

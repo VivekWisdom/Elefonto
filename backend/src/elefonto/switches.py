@@ -40,6 +40,7 @@ class Feature(StrEnum):
     JOIN = "join"
     SHARED_LINE = "shared_line"
     RING_OUT = "ring_out"
+    TIMED_CALLS = "timed_calls"
     OWN_VOICE = "own_voice"
     CHAT = "chat"
     TELL = "tell"

@@ -793,7 +793,11 @@ def test_a_phone_that_the_ai_rang_is_counted_once(monkeypatch):
 
     async def behind(*_given):
         return SimpleNamespace(
-            id=1, attempt_id=None, user=store.User(7, "Meera", auth_user_id="a"), person=None
+            id=1,
+            attempt_id=None,
+            user=store.User(7, "Meera", auth_user_id="a"),
+            person=None,
+            timed_call=None,
         )
 
     monkeypatch.setattr(ring_out.rings, "end", end)

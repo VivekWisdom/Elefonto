@@ -70,6 +70,8 @@ class Kind(StrEnum):
     GUARD_WORRY = "guard_worry"  # a stranger left a message, or rang, and it may be fraud
     GUARD_MESSAGE = "guard_message"  # a stranger left a message
     GUARD_DANGER = "guard_danger"  # a stranger says that someone may be in danger
+    TIMED = "timed"  # the AI rings them soon, as the user set it
+    NOT_REACHED = "not_reached"  # it was to ring them, and they didn't talk
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
     # Only for the owner too: 80 and 100 percent of the day's money (budget.py).
@@ -92,6 +94,7 @@ class Note:
     joinable: bool = True  # False when it wasn't said on a call, so there is no line to join
     name: str = ""  # of someone on a family call. They may not be on the user's list
     page: str = ""  # to open, if it isn't the usual one
+    lasts: int | None = None  # seconds, where it depends on more than the kind
     texts: bool = False  # of READY: the two can write to each other too
 
     def payload(self, language: str) -> bytes:
@@ -136,6 +139,8 @@ class Note:
     @property
     def waits(self) -> int:
         """Seconds. Being rung is no news once it is over, and neither is a call that goes on."""
+        if self.lasts is not None:
+            return self.lasts
         short = {
             Kind.DIRECT: RINGS_SECONDS,
             Kind.GUARD_RINGS: RINGS_SECONDS,

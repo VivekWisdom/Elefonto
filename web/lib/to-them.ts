@@ -472,8 +472,31 @@ const RINGS_PHONE: Record<CallLanguage, string> = {
 };
 
 /**
+ * Beside that, from a user who can have the AI ring at set times (`times_calls`): the calls come by
+ * themselves, what is said is written down, an AI reads it, and how they are is noted. Their yes then has
+ * to be saved as one that knows of all of it (`/timed-calls/yes`).
+ */
+const RINGS_AT_TIMES: Record<CallLanguage, string> = {
+  hi: "वह मेरे तय किए समय पर भी अपने-आप कॉल कर सकती है, आपका हाल पूछने और थोड़ी बातें करने के लिए। तब आप जो कहेंगे, वह मेरे लिए लिखा जाएगा, एक AI उसे पढ़कर मुझे ख़ास बातें बताएगी, और यह भी लिखेगी कि आप कैसे लगे। इनमें से कुछ भी न चाहिए, तो कॉल पर ही कह दीजिए।",
+  en: "It may also ring by itself at times I set, to ask how you are and chat a little. What you say then is written down for me, an AI reads it to tell me what stands out, and it notes how you seem. If you don’t want any part of that, just say so on the call.",
+  bn: "আমার ঠিক করা সময়ে সে নিজে থেকেও কল করতে পারে, আপনি কেমন আছেন জানতে আর একটু গল্প করতে। তখন আপনি যা বলবেন, আমার জন্য লেখা থাকবে, একটা AI তা পড়ে চোখে পড়ার মতো কথাগুলো আমাকে জানাবে, আর আপনাকে কেমন মনে হল তাও লিখে রাখবে। এর কোনওটা না চাইলে কলেই বলে দেবেন।",
+  ta: "நான் சொன்ன நேரத்துல அதுவாவும் கூப்பிடலாம், நீங்க எப்படி இருக்கீங்கன்னு கேட்டு கொஞ்சம் பேச. அப்போ நீங்க சொல்றது எனக்காக எழுதி வைக்கப்படும், ஒரு AI அதைப் படிச்சு முக்கியமானதை எனக்குச் சொல்லும், நீங்க எப்படி இருந்தீங்கன்னும் குறிச்சு வைக்கும். இதுல எதுவும் வேண்டாம்னா அழைப்புலயே சொல்லிடுங்க.",
+  te: "నేను చెప్పిన సమయానికి అది దానంతట అదే కూడా కాల్ చేయవచ్చు, మీరు ఎలా ఉన్నారో అడిగి కాసేపు మాట్లాడడానికి. అప్పుడు మీరు చెప్పేది నా కోసం రాసి ఉంచుతారు, ఒక AI అది చదివి ముఖ్యమైనవి నాకు చెబుతుంది, మీరు ఎలా ఉన్నట్టు అనిపించిందో కూడా రాస్తుంది. ఇందులో ఏది వద్దన్నా కాల్‌లోనే చెప్పేయండి.",
+  kn: "ನಾನು ಹೇಳಿದ ಸಮಯಕ್ಕೆ ಅದು ತಾನಾಗಿಯೂ ಕರೆ ಮಾಡಬಹುದು, ನೀವು ಹೇಗಿದ್ದೀರಿ ಎಂದು ಕೇಳಿ ಸ್ವಲ್ಪ ಮಾತಾಡಲು. ಆಗ ನೀವು ಹೇಳುವುದನ್ನು ನನಗಾಗಿ ಬರೆದಿಡಲಾಗುತ್ತದೆ, ಒಂದು AI ಅದನ್ನು ಓದಿ ಮುಖ್ಯವಾದದ್ದನ್ನು ನನಗೆ ಹೇಳುತ್ತದೆ, ನೀವು ಹೇಗಿದ್ದಂತೆ ಅನಿಸಿತು ಎಂದೂ ಬರೆದಿಡುತ್ತದೆ. ಇದರಲ್ಲಿ ಯಾವುದು ಬೇಡ ಎಂದರೂ ಕರೆಯಲ್ಲೇ ಹೇಳಿ.",
+  ml: "ഞാൻ വെക്കുന്ന സമയത്ത് അത് തനിയെയും വിളിച്ചേക്കാം, നിങ്ങൾക്ക് സുഖമാണോ എന്ന് ചോദിക്കാനും കുറച്ച് സംസാരിക്കാനും. അപ്പോൾ നിങ്ങൾ പറയുന്നത് എനിക്കായി എഴുതിവെക്കും, ഒരു AI അത് വായിച്ച് ശ്രദ്ധേയമായത് എന്നോട് പറയും, നിങ്ങൾ എങ്ങനെയിരിക്കുന്നതായി തോന്നി എന്നും കുറിച്ചുവെക്കും. ഇതിൽ ഏതെങ്കിലും വേണ്ടെങ്കിൽ കോളിൽത്തന്നെ പറഞ്ഞാൽ മതി.",
+  mr: "मी ठरवलेल्या वेळी ती आपोआपही कॉल करू शकते, तुम्ही कसे आहात ते विचारायला आणि थोड्या गप्पा मारायला. तेव्हा तुम्ही जे सांगाल ते माझ्यासाठी लिहून ठेवलं जाईल, एक AI ते वाचून खास गोष्टी मला सांगेल, आणि तुम्ही कसे वाटलात तेही नोंदवेल. यातलं काहीही नको असेल, तर कॉलवरच सांगा.",
+  gu: "મેં નક્કી કરેલા સમયે એ જાતે પણ કૉલ કરી શકે છે, તમારા ખબર પૂછવા અને થોડી વાતો કરવા. ત્યારે તમે જે કહેશો એ મારા માટે લખી રખાશે, એક AI એ વાંચીને ખાસ વાતો મને જણાવશે, અને તમે કેવા લાગ્યા એ પણ નોંધશે. આમાંથી કંઈ પણ ન જોઈતું હોય, તો કૉલ પર જ કહી દેજો.",
+  pa: "ਉਹ ਮੇਰੇ ਤੈਅ ਕੀਤੇ ਸਮੇਂ ਉੱਤੇ ਆਪਣੇ-ਆਪ ਵੀ ਕਾਲ ਕਰ ਸਕਦੀ ਹੈ, ਤੁਹਾਡਾ ਹਾਲ ਪੁੱਛਣ ਅਤੇ ਥੋੜ੍ਹੀਆਂ ਗੱਲਾਂ ਕਰਨ ਲਈ। ਉਦੋਂ ਤੁਸੀਂ ਜੋ ਕਹੋਗੇ, ਉਹ ਮੇਰੇ ਲਈ ਲਿਖਿਆ ਜਾਵੇਗਾ, ਇੱਕ AI ਉਸਨੂੰ ਪੜ੍ਹ ਕੇ ਖ਼ਾਸ ਗੱਲਾਂ ਮੈਨੂੰ ਦੱਸੇਗੀ, ਅਤੇ ਇਹ ਵੀ ਲਿਖੇਗੀ ਕਿ ਤੁਸੀਂ ਕਿਵੇਂ ਲੱਗੇ। ਇਸ ਵਿੱਚੋਂ ਕੁਝ ਵੀ ਨਾ ਚਾਹੀਦਾ ਹੋਵੇ, ਤਾਂ ਕਾਲ ਉੱਤੇ ਹੀ ਕਹਿ ਦਿਓ।",
+  od: "ମୁଁ ଠିକ୍ କରିଥିବା ସମୟରେ ଏହା ନିଜେ ମଧ୍ୟ କଲ୍ କରିପାରେ, ଆପଣ କେମିତି ଅଛନ୍ତି ପଚାରିବାକୁ ଆଉ ଟିକେ କଥା ହେବାକୁ। ସେତେବେଳେ ଆପଣ ଯାହା କହିବେ, ମୋ ପାଇଁ ଲେଖି ରଖାଯିବ, ଗୋଟିଏ AI ତାହା ପଢ଼ି ବିଶେଷ କଥା ମୋତେ ଜଣାଇବ, ଆଉ ଆପଣ କେମିତି ଲାଗିଲେ ତାହା ମଧ୍ୟ ଲେଖି ରଖିବ। ଏଥିରୁ କିଛି ବି ନ ଚାହିଁଲେ, କଲ୍‌ରେ ହିଁ କହିଦିଅନ୍ତୁ।",
+};
+
+const aboutPhone = (language: CallLanguage, timed: boolean) =>
+  RINGS_PHONE[language] + (timed ? ` ${RINGS_AT_TIMES[language]}` : "");
+
+/**
  * `written`: the user keeps the words of chats, so the message says that too. `phone`: the AI may also
  * ring their ordinary phone. Their yes then has to be saved as one that knows of it (`/phone-ring/yes`).
+ * `timed`: also by itself at set times (`/timed-calls/yes`).
  */
 export function messageAsking(
   language: CallLanguage,
@@ -482,10 +505,11 @@ export function messageAsking(
   ai: string,
   written = false,
   phone = false,
+  timed = false,
 ) {
   const more =
     (written ? ` ${WRITTEN_DOWN[language].asking}` : "") +
-    (phone ? ` ${RINGS_PHONE[language]}` : "");
+    (phone ? ` ${aboutPhone(language, timed)}` : "");
   return ASKING[language](name, CALL_PAGE[language].talk, adult, more, ai);
 }
 
@@ -518,8 +542,8 @@ const ABOUT_PHONE: Record<CallLanguage, (name: string, more: string, ai: string)
     `ନମସ୍କାର ${name}! ${more} ଏପରି କଲ୍ ଦରକାର ନାହିଁ ବୋଲି AI କୁ କହିଲେ, ଏଲେଫୋଣ୍ଟୋ ଆପ୍‌ରେ ଆମ ସଂଯୋଗ ମଧ୍ୟ ଶେଷ ହୋଇଯିବ। ଏଥିରେ କ'ଣ ଆପଣ ରାଜି?`,
 };
 
-export function messageAboutPhone(language: CallLanguage, name: string, ai: string) {
-  return ABOUT_PHONE[language](name, RINGS_PHONE[language], ai);
+export function messageAboutPhone(language: CallLanguage, name: string, ai: string, timed = false) {
+  return ABOUT_PHONE[language](name, aboutPhone(language, timed), ai);
 }
 
 type AppPage = {

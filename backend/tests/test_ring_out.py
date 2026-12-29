@@ -64,7 +64,7 @@ def out(monkeypatch, line, database):  # noqa: F811
             raise line["answer"]
         return line.get("answer", "attempt-1")
 
-    async def claim(person_id, day):
+    async def claim(person_id, day, _timed_call=None):
         if (person_id, day) in line["days"]:
             return None
         line["days"].add((person_id, day))
@@ -135,12 +135,22 @@ def test_without_every_setting_no_phone_rings(out, client, monkeypatch, name):  
     assert not out["placed"]
 
 
-def test_only_a_press_can_place_a_call():
+def test_only_a_press_or_a_time_the_user_set_can_place_a_call():
     """One place in the code asks for a call, and it is the user's own request."""
     source = ROOT / "backend" / "src" / "elefonto"
     users = [path for path in source.rglob("*.py") if "ring_out.place(" in path.read_text()]
     assert [path.relative_to(source).as_posix() for path in users] == ["api/ring_out.py"]
     assert users[0].read_text().count("ring_out.place(") == 1
+    # And that place is reached in two ways: a press, and a time that the user set.
+    ways = {
+        path.relative_to(source).as_posix(): path.read_text().count("await ring_once(")
+        + path.read_text().count("ringing.ring_once(")
+        for path in source.rglob("*.py")
+    }
+    assert {name: count for name, count in ways.items() if count} == {
+        "api/ring_out.py": 1,
+        "api/timed_calls.py": 1,
+    }
 
 
 @pytest.mark.parametrize(
@@ -387,7 +397,8 @@ def test_the_opening_discloses_the_ai_and_the_recording_before_anything_else(lan
     assert "Rao" not in opening("Asha Rao", language)
     assert len(says) <= 170  # as little as possible, and the way out is still in it
     assert ("just say so" if language is Language.ENGLISH else "बता दीजिए") in says
-    assert ring_out.LANGUAGES.keys() == OPENING.keys()
+    # A press rings in these two only. A call at a set time has more (test_timed_calls.py).
+    assert set(OPENING) == {Language.HINDI, Language.ENGLISH} < set(ring_out.LANGUAGES)
 
 
 def test_the_agents_page_starts_with_the_ai_and_the_recording():
