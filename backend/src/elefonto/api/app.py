@@ -35,7 +35,18 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 from starlette.background import BackgroundTask
 
-from .. import budget, faults, notify, phone_line, push, sign_in, store, switches, usage
+from .. import (
+    budget,
+    faults,
+    notify,
+    phone_line,
+    push,
+    reminding,
+    sign_in,
+    store,
+    switches,
+    usage,
+)
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
@@ -98,6 +109,7 @@ from . import (
     direct_texts,
     elephant,
     health,
+    live_tell,
     messages,
     my_hours,
     overview,
@@ -157,6 +169,7 @@ def only_if_told(_user: who.MyUser) -> None:
 
 app.include_router(telling.router, dependencies=[Depends(only_if_told)])
 app.include_router(elephant.router, dependencies=[Depends(only_if_told)])
+app.include_router(live_tell.router, dependencies=[Depends(only_if_told)])
 app.include_router(elephant.owners)
 # Not this one: it only goes on with what began on the card, and one of its answers may be a danger.
 app.include_router(answers.router)
@@ -506,6 +519,7 @@ class Me(BaseModel):
     tell_speaks: bool  # and he answers aloud
     tell_stays: bool  # and stays open over every page, listening for the next thing
     tell_talks: bool  # and understands "no, make it seven", or two things at once
+    tell_live: bool  # and holds a live talk
     can_chat: bool  # one chat for each person, on their page
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
@@ -1197,22 +1211,23 @@ async def read_calendar(user: MyUser, timezone: TimeZone) -> CalendarView:
 
 async def reminder_values(user: store.User, edit: ReminderEdit) -> dict:
     """Database values. Only for the user's own people, and nobody who asked for calls to stop."""
-    person = await store.find_person(user.id, edit.person_id)
-    if person is None:
-        raise HTTPException(404, "No such person")
-    if person.stopped_at:
-        raise HTTPException(409, Refusal.STOPPED)
-    today_there = datetime.now(ZoneInfo(edit.timezone)).date()
-    if not today_there <= edit.date <= today_there + timedelta(days=reminders.LAST_DAY):
-        raise HTTPException(422, "That day has passed, or is more than a year away")
-    return {
-        "person_id": person.id,
-        "on_date": edit.date.isoformat(),
-        "at_time": edit.time and f"{edit.time:%H:%M}",
-        "timezone": edit.timezone,
-        "note": reminders.clean_note(edit.note),
-        "repeat": edit.repeat,
-    }
+    try:
+        return await reminding.values_for(
+            user.id,
+            edit.person_id,
+            edit.date,
+            edit.time,
+            edit.timezone,
+            note=edit.note,
+            repeat=edit.repeat,
+        )
+    except reminding.NotKept as error:
+        refused = {
+            reminding.Why.NOBODY: (404, "No such person"),
+            reminding.Why.STOPPED: (409, Refusal.STOPPED),
+            reminding.Why.DAY: (422, "That day has passed, or is more than a year away"),
+        }
+        raise HTTPException(*refused[error.why]) from error
 
 
 async def my_reminder(reminder_id: int, user: MyUser) -> reminders.Reminder:
@@ -1244,16 +1259,10 @@ async def fits(person: MyPerson, timezone: TimeZone, date: date, time: clock) ->
 @app.post("/api/reminders", status_code=201)
 async def add_reminder(user: MyUser, new: ReminderEdit) -> SavedReminder:
     values = await reminder_values(user, new)
-    people = {person.id: person for person, _ in await store.people_of(user.id)}
-    now, left = datetime.now(UTC), 0
-    for one in await store.reminders_of(user.id):
-        if reminders.next_day(one, people[one.person_id], now) is None:
-            await store.forget_reminder(one.id)  # they have talked, so it never shows again
-        else:
-            left += 1
-    if left >= limits.REMINDERS:
-        raise HTTPException(429, limits.TooMany.YOURS)
-    return SavedReminder(id=(await store.add_reminder(**values)).id)
+    try:
+        return SavedReminder(id=(await reminding.add(user.id, values)).id)
+    except reminding.NotKept as error:
+        raise HTTPException(429, limits.TooMany.YOURS) from error
 
 
 @app.put("/api/reminders/{reminder_id}", status_code=204)
@@ -1844,6 +1853,7 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
         tell_stays=telling.stays() and switches.allows(Feature.TELL),
         tell_talks=telling.talks() and switches.allows(Feature.TELL),
+        tell_live=telling.is_live() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
         rings_phones=ring_out.may_use(user) is not None,
         paused=paused_for(user),

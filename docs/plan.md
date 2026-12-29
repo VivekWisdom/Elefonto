@@ -1052,6 +1052,10 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 **Still to do:** steps 5 and 6 on a real phone with real people, and in Safari. The user switched them on before that. **Decided on 28 December:** the limit stays at 30 sentences a day for each person.
 
+**7. A live talk. Built on 29 December, switched off (`TELL_LIVE`), only on the branch `elephant-ai-debug`.** Before, he needed a sentence to fit a pattern, took one at a time, and forgot most of the talk. Now a room is open while he listens, Sarvam 105B understands and uses his tools, and plain code and Prism decide what may happen. He can be interrupted, corrected in the middle, asked for two things at once and spoken to in another language. He says "Done" only once the database has it, and refuses to pester or trick someone.
+
+**Before it is switched on for others:** the user tries it with their own voice, `/privacy`, the guide and the landing page say so in 11 languages, someone checks it on a real phone with the loudspeaker on, and the worker goes online before the website.
+
 ## M40: one chat for each person (steps 1 to 3 online)
 
 **State on 28 December:** the chat view, typed texts through the link and texts between two connected accounts are online, and tested only with made-up people on a made-up database. Texts are locked with the user's key and stay until their owner deletes them. Prism was scored on typed answers, also in Latin letters: 317 of 318. Still to do: one text between two real phones, and fluent speakers reading the new words. Open: reporting a text, and the elephant's own chat (step 4).
