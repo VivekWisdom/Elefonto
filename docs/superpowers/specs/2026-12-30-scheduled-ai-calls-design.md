@@ -1,6 +1,6 @@
 # Scheduled calls by the AI: design
 
-30 December 2026. **Not built, and not approved yet.** "Decided" marks what the owner decided. The rest is proposed.
+30 December 2026. **Approved by the owner on the same day, with the four changes marked "changed" below. Built only on the local branch `scheduled-calls`, and switched off.**
 
 ## What it is for
 
@@ -15,6 +15,10 @@ The owner wants to set a day and a time, and then the AI rings someone, asks how
 - By default the AI asks how they are. The user can change what it says when they make the reminder.
 - The user types a message, the AI writes it better, and the user approves it before the reminder is set.
 - Every message is checked for safety.
+- **Changed:** the agent for calls that go out, "Elefonto rings", does these too. No third one.
+- **Changed:** all 11 languages.
+- **Changed:** a mood is noted, as after a call by link.
+- **Changed:** what was said is kept, and the AI reads it to tell the user what it noticed over several calls.
 - The owner says that the legal question is settled. What settled it isn't noted here.
 
 ## What the user sees
@@ -44,7 +48,7 @@ In the form for a reminder:
 ## Rules in code, each with a test
 
 - **Their yes:** the message that asks for it now says that the AI may ring at set times. No earlier yes counts.
-- **Before each ring** everything is checked again: consent, stop, 18 or over, Hindi or English, the hours they chose, the switch on `/admin`, and that the account is still invited.
+- **Before each ring** everything is checked again: consent, stop, 18 or over, the hours they chose, the switch on `/admin`, and that the account is still invited.
 - **One try a day** for each person, never a second one. The limits stay at 2 calls a day for each account and 10 for all.
 - **A stop** ends the schedule and deletes the number. A call that nobody could check pauses it.
 - **If the two talked that day,** the call is left out, as a reminder is today.
@@ -64,15 +68,24 @@ In the form for a reminder:
 
 **The timer:** Supabase's own (`pg_cron` with `pg_net`), every minute. It asks our server only when something is due. Vercel's free plan allows one every 15 minutes, too coarse for a notice 5 minutes before.
 
-**The agent:** a third one at Sarvam, so that the two in use don't change.
+**The agent:** the same one, as a new version with its own setting (`TIMED_CALLS_AGENT_VERSION`). A call that a user presses for keeps version 1, so nothing in use changes.
 
 ## What changes in the project's rules
 
-`CLAUDE.md` says that a reminder never calls anyone, that a ring needs a press for that one call, and that the number is typed each time and never stored. Those three get this one exception. `/privacy`, `/open`, the guide and the message that asks for a yes change with it, in all 11 languages.
+`CLAUDE.md` says that a reminder never calls anyone, that a ring needs a press for that one call, and that the number is typed each time and never stored. Those three get this one exception.
+
+Two more rules change with the owner's decisions:
+
+- **"Never a mood on the phone line."** It stays for calls to the number and for a ring by a press. Here a mood is noted, because the message that asks for their yes says so before. Words only, adults only, never after "don't tell how I am".
+- **"No AI reads saved words."** It stays for the words of chats that a user keeps (`saved_words`). The words of these calls have a table of their own (`timed_words`), and the AI reads only that one. The message says both before their yes, and the call says that it writes. Lines that somebody asked to keep private never get there.
+
+Sarvam gives us what was said only in English, translated. So that is what is checked, kept and read, in every language.
+
+The rest: `/privacy`, `/open`, the guide and the message that asks for a yes change with it, in all 11 languages.
 
 ## Not in the first version
 
-Setting such a call by talking to the elephant. A second try. Languages other than Hindi and English. Several people in one schedule.
+Setting such a call by talking to the elephant. A second try. Several people in one schedule.
 
 ## Order
 
