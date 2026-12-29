@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -526,8 +527,19 @@ def test_a_label_in_the_sentence_is_nobody():
 
 def test_the_practice_person_never_stands_in_the_way_of_a_real_one():
     practice = person(id=1, name="Mummy", is_practice=True)
-    assert tell.who_may_be_meant([practice, *PEOPLE]) == PEOPLE
-    assert tell.who_may_be_meant([practice, NANI]) == [practice, NANI]
+    mammi, nani = (replace(one, consent_at=None) for one in (MAMMI, NANI))
+    assert tell.who_may_be_meant([practice, mammi]) == [mammi]
+    assert tell.who_may_be_meant([practice, nani]) == [practice, nani]
+
+
+def test_the_practice_person_goes_once_somebody_real_said_yes_and_comes_back():
+    practice = person(id=1, name="Asha", is_practice=True)
+    nani = replace(NANI, consent_at="2026-12-01T10:00:00Z", stopped_at=None, stop_heard_at=None)
+    assert tell.who_may_be_meant([practice]) == [practice]
+    assert tell.who_may_be_meant([practice, nani]) == [nani]
+    for gone in ("stopped_at", "stop_heard_at"):
+        after = replace(nani, **{gone: "2026-12-20T10:00:00Z"})
+        assert tell.who_may_be_meant([practice, after]) == [practice, after]
 
 
 # --- someone who asked us to stop

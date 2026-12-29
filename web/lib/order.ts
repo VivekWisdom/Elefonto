@@ -11,3 +11,15 @@ export function inOrder(people: Person[]) {
   const days = (one: Person) => one.days_since ?? Number.MAX_SAFE_INTEGER;
   return [...people].sort((a, b) => group(a) - group(b) || days(b) - days(a));
 }
+
+/**
+ * The practice person is there to try a call with until there is someone real to call: one who has
+ * said yes, and hasn't asked us to stop. Without one they are back by themselves, with their earlier
+ * calls. `who_may_be_meant` in `core/tell.py` does the same for the elephant.
+ */
+export function onScreen(people: Person[]) {
+  const hasReal = people.some(
+    (one) => !one.is_practice && one.consent_at && !one.stopped && !one.may_have_stopped,
+  );
+  return hasReal ? people.filter((one) => !one.is_practice) : people;
+}
