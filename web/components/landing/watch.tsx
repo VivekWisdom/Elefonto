@@ -1,54 +1,63 @@
 "use client";
 
-import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import app from "../../../app.config.json";
 import { usePage } from "./in-language";
 
-const frame =
-  "block w-full border-4 border-foreground focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground";
+const PLAYER = "https://www.youtube-nocookie.com";
+const player = `${PLAYER}/embed/${app.film}?enablejsapi=1&playsinline=1&rel=0&cc_load_policy=1`;
+// Browsers let a film begin by itself only without its sound. A tap on the player turns it on.
+const BY_ITSELF = "&autoplay=1&mute=1";
 
 /**
  * The film: drawn people, with real screens and real calls of the app. `scripts/video` makes it, and
- * YouTube holds it. Nothing is asked of YouTube before someone presses, as `/privacy` says. Without
- * a script the picture is a plain link to it.
+ * YouTube holds it. Its player loads and begins once half of it is on the screen, as `/privacy` says.
+ * For people who asked for less motion it loads and waits.
  */
 export function Watch() {
   const { film } = usePage().t;
-  const [plays, setPlays] = useState(false);
+  const place = useRef<HTMLDivElement>(null);
+  const [address, setAddress] = useState("");
 
-  // Next keeps this page alive after leaving it, so stop the sound then.
-  useEffect(() => () => setPlays(false), []);
-
-  if (plays) {
-    return (
-      <iframe
-        src={`https://www.youtube-nocookie.com/embed/${app.film}?autoplay=1&playsinline=1&rel=0`}
-        title={film.label}
-        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-        referrerPolicy="strict-origin-when-cross-origin"
-        className={`${frame} aspect-video bg-[#1a4a38]`}
-      />
+  useEffect(() => {
+    const box = place.current;
+    if (!box) return;
+    const watch = new IntersectionObserver(
+      (news) => {
+        const seen = news.at(-1)!;
+        if (seen.intersectionRatio >= 0.5) {
+          const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          setAddress((now) => now || player + (still ? "" : BY_ITSELF));
+        } else if (!seen.isIntersecting) {
+          const pause = JSON.stringify({ event: "command", func: "pauseVideo", args: [] });
+          box.querySelector("iframe")?.contentWindow?.postMessage(pause, PLAYER);
+        }
+      },
+      { threshold: [0, 0.5] },
     );
-  }
+    watch.observe(box);
+    return () => {
+      watch.disconnect();
+      setAddress(""); // Next keeps this page alive after leaving it, so stop the sound then
+    };
+  }, []);
+
   return (
-    <a
-      href={`https://youtu.be/${app.film}`}
-      aria-label={`${film.label}, YouTube`}
-      onClick={(event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey) return; // they want it in a new tab
-        event.preventDefault();
-        setPlays(true);
-      }}
-      className={`${frame} bg-[#1a4a38] text-white`}
-    >
-      <Image src="/how-it-works.jpg" alt="" width={1920} height={1080} unoptimized className="h-auto w-full" />
-      <span className="flex min-h-14 items-center justify-center gap-3 border-t-4 border-foreground text-xl font-semibold">
-        <svg viewBox="0 0 24 24" className="size-6 fill-[#f2b134]" aria-hidden>
-          <path d="M6 3.5v17l14-8.5z" />
-        </svg>
-        YouTube
-      </span>
-    </a>
+    <div ref={place} className="aspect-video w-full border-4 border-foreground bg-[#1a4a38]">
+      {address && (
+        <iframe
+          src={address}
+          title={film.label}
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
+          className="size-full focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground"
+        />
+      )}
+      <noscript>
+        <a href={`https://youtu.be/${app.film}`} className="text-white underline">
+          YouTube
+        </a>
+      </noscript>
+    </div>
   );
 }
