@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Words } from "@/lib/words";
 import app from "../../app.config.json";
+import { AndroidLink } from "./android-link";
 import { Wordmark } from "./logo/wordmark";
 import { SarvamMark } from "./sarvam-mark";
 
@@ -18,7 +19,7 @@ const line = `flex min-h-12 items-center rounded-lg text-lg font-semibold hover:
 
 /** Below every page that needs no space. The words come from the page, because some are always in English. */
 export function Footer({ words }: { words: Words }) {
-  const { guide, voice } = words;
+  const { guide, share, voice } = words;
   return (
     <footer className="-mx-6 bg-[#f3e3c8] [main_&]:mt-8 [:not(main)>&]:mx-0">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10 md:px-12">
@@ -42,6 +43,9 @@ export function Footer({ words }: { words: Words }) {
                   </Link>
                 </li>
               ))}
+              <li>
+                <AndroidLink name={share.get} className={`${line} gap-2`} />
+              </li>
               <li>
                 <a href={`mailto:${app.contact}`} className={line}>
                   {app.contact}

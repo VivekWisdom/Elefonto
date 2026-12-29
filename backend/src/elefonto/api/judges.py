@@ -1,10 +1,11 @@
 """The way in for the judges of a contest: one name and password for all, and a space of their own,
 filled with made-up people, for each browser. So nobody can change or delete what another one sees.
 
-Off without JUDGE_NAME and JUDGE_PASSWORD, and after the last day.
+Off without JUDGE_NAME and JUDGE_PASSWORD, and after the last day. The owner can make more names on the
+admin page (`api/test_users.py`), which work here in the same way.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, HTTPException, Request, Response
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field
 from .. import store
 from ..core import judges, limits
 from ..stores import judges as filled
+from ..stores import test_users
 from . import circles, phone
 
 router = APIRouter(prefix="/api/judges")
@@ -37,18 +39,21 @@ async def open_space(
 ) -> Opened:
     from . import app
 
-    door = judges.door(datetime.now(UTC))
-    if door is None:
-        raise HTTPException(404, "Closed")
     phone.refuse_guesses(request)
-    if not door.opens_with(entry.name, entry.password):
+    door = await which_door(entry, datetime.now(UTC))
+    if door is None:
         phone.count_a_guess(request)
         raise HTTPException(403, "Wrong name or password")
+
+    def is_theirs(one: store.User | None) -> bool:
+        """Not one that somebody else opened in this browser, with another name."""
+        return one is not None and one.is_judge and one.test_user_id == door.test_user_id
+
     here = await store.find_user(app.key_of(space)) if space else None
-    if here and here.is_judge:
+    if is_theirs(here):
         return Opened()  # pressed twice: keep the space they have
     before = await store.find_user(app.key_of(closed)) if closed else None
-    if closed and before and before.is_judge:
+    if closed and is_theirs(before):
         token, user = closed, before  # the one they closed here
         response.delete_cookie(app.CLOSED_COOKIE)
     else:
@@ -64,13 +69,32 @@ async def open_space(
     return opened
 
 
+async def which_door(entry: Entry, now: datetime) -> judges.Door | None:
+    """404 while nobody at all could get in."""
+    door = judges.door(now)
+    if door and door.opens_with(entry.name, entry.password):
+        return door
+    try:
+        found = await test_users.all_of_them()
+    except store.Missing:
+        found = []
+    ends = {one.id: judges.end_of(date.fromisoformat(one.ends_on)) for one in found}
+    found = [one for one in found if now < ends[one.id]]
+    if door is None and not found:
+        raise HTTPException(404, "Closed")
+    for one in found:
+        if one.name == entry.name.strip().lower() and await test_users.fits(one, entry.password):
+            return judges.Door(one.name, "", ends[one.id], one.id)
+    return None
+
+
 async def new_space(door: judges.Door) -> tuple[str, store.User]:
     from . import app
 
     now = datetime.now(UTC)
     token, _, user = await app.new_space(lasts=door.ends - now)
     try:
-        family = await filled.fill(user, now)
+        family = await filled.fill(user, now, door.test_user_id)
         await _plan(user, family)
     except Exception:
         await store.forget_user(user.id)  # half a space would only confuse them

@@ -67,6 +67,7 @@ DEFAULTS = {
         "language": "en",
         "is_owner": False,
         "is_judge": False,
+        "test_user_id": None,
         "auth_user_id": None,
         "network": None,
         "email": None,
@@ -187,6 +188,7 @@ DEFAULTS = {
         "reply_read_at": None,
     },
     "last_runs": dict,
+    "test_users": lambda: {"created_at": now()},
     "elephant_sentences": sentence,
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
     "daily_limits": lambda: {

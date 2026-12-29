@@ -60,6 +60,7 @@ class User:
     email: str | None = field(default=None, repr=False)
     adult_said_at: str | None = None  # when they said that they are 18 or over
     is_judge: bool = False  # opened with the judges' password, and filled with made-up people
+    test_user_id: int | None = None  # with which name of the admin page. None: the judges' own
 
     @property
     def is_visitor(self) -> bool:
@@ -118,6 +119,7 @@ def _user(row: dict) -> User:
         row["email"],
         row["adult_said_at"],
         row["is_judge"],
+        row["test_user_id"],
     )
 
 
@@ -185,7 +187,7 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
 USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
     "voice_reports,voice_reported_at,network,speaks_as,phone_access,adult_said_at,email,"
-    "is_judge,voices(*)"
+    "is_judge,test_user_id,voices(*)"
 )
 COUNTED_CALL = "counted_call"  # in `usage`, but it limits nothing
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts

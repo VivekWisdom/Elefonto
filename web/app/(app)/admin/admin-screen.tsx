@@ -18,6 +18,7 @@ import { type Feature, Features } from "./features";
 import { HowItIs } from "./health";
 import { Numbers } from "./numbers";
 import { type Line, PhoneNumbers } from "./phone-numbers";
+import { TestUsers } from "./test-users";
 import { t } from "./texts";
 import { Wrote } from "./wrote";
 
@@ -65,6 +66,9 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
           </Opens>
           <Opens title={t.dailyLimit}>
             <DailyLimit onChange={reload} />
+          </Opens>
+          <Opens title={t.testUsers}>
+            <TestUsers onChange={reload} />
           </Opens>
           <Fold title={t.going} open={counts}>
             <Counts />
