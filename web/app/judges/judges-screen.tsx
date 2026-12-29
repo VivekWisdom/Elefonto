@@ -9,6 +9,8 @@ import { useAsked, useMe } from "@/components/screens";
 import { enter } from "@/components/try-it";
 import { ApiError, api } from "@/lib/api";
 import { rememberClosed } from "@/lib/closed-space";
+import { forgetGreeting } from "@/lib/greeting";
+import { askAgain } from "@/lib/tour";
 import { card, field, hint, label, primary, title } from "@/lib/ui";
 import { t } from "./texts";
 
@@ -43,6 +45,8 @@ function SignIn({ other, inside }: { other: boolean; inside: boolean }) {
         json: { name: String(typed.get("name")), password: String(typed.get("password")) },
       });
       if (again_until) rememberClosed(again_until);
+      askAgain();
+      forgetGreeting();
       enter("/");
     } catch (reason) {
       setError(why(reason));

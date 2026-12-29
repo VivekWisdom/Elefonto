@@ -418,7 +418,7 @@ test("a browser that keeps nothing is never asked", () => {
 test("it is offered only after setup, and never beside a call, a ring or someone who may need help", () => {
   const today = read("app/(app)/today-screen.tsx");
   const offers = [...today.matchAll(/(\{[^{}]*)<TourOffer \/>/g)].map(([, before]) => before);
-  assert.deepEqual(offers, ['{data.setup === "done" && ', '{!urgent && !calling && data.setup === "done" && ']);
+  assert.deepEqual(offers, ['{data.setup !== "open" && ', '{!urgent && !calling && data.setup !== "open" && ']);
   const css = read("app/globals.css");
   assert.match(
     css,

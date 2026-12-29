@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { screen } from "./testing/screen.ts";
@@ -120,4 +121,24 @@ test("a second press on Skip, or Esc twice, goes back one page only", async () =
   await tour.again(); // forward in the browser: the page was kept, and can be left again
   await tour.press("Skip");
   assert.equal(tour.went.length, 2);
+});
+
+test("whoever signs in or opens a space is asked again, whatever this browser remembers", async () => {
+  const { answered, askAgain, offersTour, rememberStop, stoppedAt } = await import("./tour.ts");
+  answered();
+  rememberStop("call");
+  assert.equal(offersTour(), false);
+  askAgain();
+  assert.equal(offersTour(), true);
+  assert.equal(stoppedAt(), null);
+  for (const [path, times] of [["../app/judges/judges-screen.tsx", 1], ["../components/try-it.tsx", 2], ["../components/keep-space.tsx", 1]] as const) {
+    assert.equal(readFileSync(new URL(path, import.meta.url), "utf8").split("askAgain();").length - 1, times, path);
+  }
+});
+
+test("he hops only for those who want motion, and never beside someone who may need help", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const moving = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference) {\n  .he-asks"));
+  assert.match(moving, /body:has\(\.he-asks\):not\(:has\(\[data-urgent\]\)\) \[data-tour="elephant"\] \{\s+animation: he-hops/);
+  assert.equal(css.split("animation: he-hops").length, 2);
 });

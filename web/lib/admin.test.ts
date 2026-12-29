@@ -103,6 +103,7 @@ beforeEach(() => {
     "GET /api/admin/overview": { numbers },
     "GET /api/admin/health": health,
     "GET /api/admin/budget": budget,
+    "GET /api/admin/test-users": { ready: true, test_users: [{ id: 3, name: "asha", ends_on: "2027-01-05", over: false }] },
     "GET /api/feedback": { ready: true, written: thoughts },
     "GET /api/feedback/replies": replies,
     "GET /api/elephant": elephant,
@@ -266,7 +267,7 @@ test("the numbers come first, the rest is folded, and the log is last", async ()
   const shown = await page();
   // Without the accounts, which are folds in a fold.
   const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
-  assert.deepEqual(folds, [t.accounts, t.costs, t.dailyLimit, t.going, t.wrote, t.featuresOff(1), t.health, t.changes]);
+  assert.deepEqual(folds, [t.accounts, t.costs, t.dailyLimit, t.testUsers, t.going, t.wrote, t.featuresOff(1), t.health, t.changes]);
   assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.search));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });
@@ -846,4 +847,27 @@ test("everything that the bench and the counts can name has a text", async () =>
   assert.deepEqual(Object.keys(t.what).sort(), named(read("core/elephant.py"), "What").sort());
   assert.deepEqual(Object.keys(t.outcomes).sort(), [...OUTCOMES].sort());
   assert.deepEqual(Object.keys(t.tasks).sort(), [...TASKS, "none"].sort());
+});
+
+test("a test user is removed only after a question, and a new one's password is shown once", async () => {
+  const { t } = await texts();
+  const shown = await page();
+  await open(shown, t.testUsers);
+  await shown.press(t.remove);
+  assert.ok(asked(shown)!.text.startsWith(t.askRemove("asha")));
+  assert.equal(sent.filter(({ method }) => method === "DELETE").length, 0);
+  await shown.press(t.removeIt);
+  assert.deepEqual(sent.filter(({ method }) => method === "DELETE").map(({ path }) => path), ["/api/admin/test-users/3"]);
+
+  const typed = shown.all("input").find((one) => one.props.type === "text" && one.props.maxLength === 100)!;
+  (typed.props.onChange as (event: object) => void)({ target: { value: " Bela " } });
+  await shown.sized(0);
+  const form = shown.all("form").find((one) => one.text.includes(t.addTest))!;
+  (form.props.onSubmit as (event: object) => void)({ preventDefault: () => null });
+  await shown.settle();
+  const made = sent.find(({ method, path }) => method === "POST" && path === "/api/admin/test-users")!;
+  const { name, password } = made.json as { name: string; password: string };
+  assert.equal(name, "bela");
+  assert.ok(password.length >= 16);
+  assert.ok(shown.text().includes(t.theirPassword(password)) && shown.text().includes(t.shownOnce));
 });

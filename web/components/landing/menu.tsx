@@ -1,7 +1,8 @@
 "use client";
 
 import { htmlLang, LANGUAGES } from "@/lib/languages";
-import { useChosenLanguage } from "../screens";
+import { AndroidLink } from "../android-link";
+import { useChosenLanguage, useWords } from "../screens";
 import { switchTo, usePage } from "./in-language";
 import { Languages } from "./languages";
 
@@ -14,10 +15,16 @@ const item =
  */
 export function Menu({ inside }: { inside?: boolean }) {
   const { t } = usePage();
+  const { share } = useWords();
   const chosen = useChosenLanguage();
 
   return (
-    <nav aria-label={t.menu.label} className="flex shrink-0 items-center gap-1.5 md:gap-3">
+    <nav aria-label={t.menu.label} className="flex shrink-0 items-center gap-1.5 max-[26rem]:gap-1 md:gap-3">
+      <AndroidLink
+        name={share.get}
+        short="max-lg:sr-only"
+        className={`${item} justify-center max-lg:min-w-12 focus-visible:outline-4 focus-visible:outline-foreground`}
+      />
       <a
         href="/guide"
         className={`${item} justify-center max-md:min-w-12 focus-visible:outline-4 focus-visible:outline-foreground`}
@@ -28,7 +35,7 @@ export function Menu({ inside }: { inside?: boolean }) {
         <span className="max-md:sr-only">{t.menu.guide}</span>
       </a>
       {!inside && (
-        <Languages label={t.menu.language} value={chosen} onChoose={switchTo} className={item}>
+        <Languages label={t.menu.language} value={chosen} onChoose={switchTo} className={`${item} max-[26rem]:[&>svg]:hidden`}>
           <span aria-hidden lang={htmlLang(chosen)}>
             {LANGUAGES[chosen].own}
           </span>

@@ -231,6 +231,13 @@ export function answered() {
   keep(ASKING, null, thisVisit);
 }
 
+/** After opening a space or signing in: whoever comes in now is asked, whoever was here before. */
+export function askAgain() {
+  keep(ASKED, null, always);
+  keep(ASKING, null, thisVisit);
+  keep(AT, null, always);
+}
+
 /* The way back, so that the keyboard goes on where it was. */
 
 let from: string | null = null;

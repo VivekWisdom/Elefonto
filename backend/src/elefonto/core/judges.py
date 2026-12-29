@@ -22,16 +22,28 @@ UNTIL = date(2027, 1, 31)  # the last day, unless JUDGES_UNTIL says another
 
 @dataclass(frozen=True)
 class Door:
-    """The name and password that all judges share, and when their spaces end."""
+    """The name and password that all judges share, and when their spaces end. For a test user made on
+    the admin page, `test_user_id` says which, and the password was checked with its hash."""
 
     name: str
     password: str
     ends: datetime
+    test_user_id: int | None = None
+
+    @property
+    def called(self) -> str:
+        """They are greeted by the name they signed in with, and can change it in the setup."""
+        name = self.name.strip()
+        return (name[:1].upper() + name[1:])[:40]
 
     def opens_with(self, name: str, password: str) -> bool:
         same_name = hmac.compare_digest(name.strip().lower().encode(), self.name.lower().encode())
         same_password = hmac.compare_digest(password.strip().encode(), self.password.encode())
         return same_name and same_password
+
+
+def end_of(last_day: date) -> datetime:
+    return datetime.combine(last_day + timedelta(days=1), time(), INDIA)
 
 
 def door(now: datetime) -> Door | None:
@@ -41,7 +53,7 @@ def door(now: datetime) -> Door | None:
     if not name or len(password) < SHORTEST_PASSWORD:
         return None
     last = date.fromisoformat(os.environ.get("JUDGES_UNTIL") or UNTIL.isoformat())
-    ends = datetime.combine(last + timedelta(days=1), time(), INDIA)
+    ends = end_of(last)
     return Door(name, password, ends) if now < ends else None
 
 
