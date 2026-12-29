@@ -1,4 +1,4 @@
-"""Speaks the narration in one of Sarvam's stock voices.
+"""Speaks every line of the film: the narrator, and the made-up people.
 
 uv run --project backend scripts/video/narrate.py <folder>
 """
@@ -7,19 +7,18 @@ import asyncio
 import sys
 from pathlib import Path
 
-from script import FEELINGS, NARRATION
+from script import ENGLISH, FEELINGS, NARRATION, NARRATOR, NARRATOR_PACE, SAID
 from speak import speak
-
-from elefonto.core.language import Language
-
-NARRATOR, PACE = "ritu_en_reels", 1.05
 
 
 async def main(folder: Path) -> None:
-    for name, text in NARRATION.items():  # one at a time: Sarvam limits requests
-        feeling = FEELINGS.get(name, "happy")
-        clip = await speak(NARRATOR, text, Language.ENGLISH, feeling, PACE)
-        (folder / f"say-{name}.wav").write_bytes(clip)
+    (folder / "voices").mkdir(parents=True, exist_ok=True)
+    lines = {
+        name: (NARRATOR, text, ENGLISH, FEELINGS.get(name, "happy"), NARRATOR_PACE)
+        for name, text in NARRATION.items()
+    }
+    for name, line in (lines | SAID).items():  # one at a time: Sarvam limits requests
+        (folder / "voices" / f"{name}.wav").write_bytes(await speak(*line))
 
 
 if __name__ == "__main__":
