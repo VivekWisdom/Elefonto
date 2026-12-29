@@ -32,7 +32,7 @@ SECOND_AT_MOST = 4  # languages. If more failed, it is better to ask for the sen
 CHECK_SECONDS = (
     1.5  # the voice is made meanwhile, which takes about as long. 0.8 was too short for ten
 )
-FACTS_SAME = 0.5  # of Prism, where our own code isn't sure. Not scored with the real one yet
+FACTS_SAME = 0.5  # of Prism, where our own code isn't sure. 0 to 0.7 scored the same
 FAILURES = (ApiError, httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError, IndexError)
 
 

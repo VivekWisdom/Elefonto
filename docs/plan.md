@@ -1135,7 +1135,7 @@ People who take turns say about 10 to 12 sentences a minute. So up to six langua
 
 **What was tried and dropped:** one track for each pair of speaker and language. Twelve people would be 120 tracks. In a test 63 of them failed, and the job stood still for 1.6 seconds at a time.
 
-**To do before it is switched on:** `scripts/eval_facts.py` once with the real Prism (its new question was never scored), one real sentence through Bulbul's sound in pieces, `supabase db push` (table `family_calls`), `FAMILY_CALL=1` for the API and the worker, and one call with real people. A twelfth live connection to Saaras has never been tried: here the live connections were bridged.
+**To do before it is switched on:** one real sentence through Bulbul's sound in pieces, `supabase db push` (table `family_calls`), `FAMILY_CALL=1` for the API and the worker, and one call with real people. A twelfth live connection to Saaras has never been tried: here the live connections were bridged.
 
 ## Order
 

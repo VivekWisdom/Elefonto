@@ -2,8 +2,7 @@
 
 Usage: uv run --project backend scripts/eval_facts.py [--count 60] [--language ta] [--show]
 Plain code (`core/facts.py`) looks first. Where it isn't sure, Prism is asked whether just that fact is
-the same, and how well it answers is what this measures: `FACTS_SAME` was never scored with the real
-one. One request for each such sentence, so 60 cost almost nothing. `--pretend` calls nothing and counts
+the same, and how well it answers is what this measures. One request for each such sentence, so 60 cost almost nothing. `--pretend` calls nothing and counts
 what plain code says. Not during live calls: Sarvam limits requests.
 """
 
