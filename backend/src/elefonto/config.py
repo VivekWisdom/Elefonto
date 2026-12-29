@@ -51,8 +51,9 @@ def phone_id() -> str:
 
 
 def app_site() -> str:
-    """The main address. Only for what has no visitor: their links keep the address they are on."""
-    return _app()["site"]
+    """The main address. Only for what has no visitor: their links keep the address they are on. A second
+    copy of the app, such as staging, sets its own: Sarvam reports each call there, never to the main one."""
+    return (os.environ.get("SITE_ADDRESS") or "").strip().rstrip("/") or _app()["site"]
 
 
 def agent_name() -> str:
