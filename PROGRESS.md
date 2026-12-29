@@ -23,8 +23,8 @@
 
 | | 4 people, 3 languages | 12 people, 11 languages |
 |---|---|---|
-| a sentence of 4 seconds | 2.9 s, now 2.3 s | 3.2 s, now 2.8 s |
-| a sentence of 8 seconds | 3.3 s, now 2.4 s | 3.6 s, now 2.9 s |
+| a sentence of 4 seconds | 2.9 s, now 2.5 s | 3.2 s, now 3.0 s |
+| a sentence of 8 seconds | 3.3 s, now 2.5 s | 3.6 s, now 3.0 s |
 | two sentences without a pause | 3.5 s, now 1.4 s | 3.7 s, now 1.5 s |
 
 - **Two faults found by trying it,** both older than this branch: when several people stopped at the same moment, all of them could be taken for each other's echo and nobody heard them. And a refused translation could still be heard when no speech was left for the second one.

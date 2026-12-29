@@ -842,17 +842,6 @@ def test_a_sentence_is_heard_before_all_of_its_sound_is_there(made, monkeypatch)
 # --- what is begun while they pause
 
 
-def pauses(world, identity: str, so_far: str) -> None:
-    """Saaras has written so much, and they have been quiet for a moment."""
-    member = world.call.members[identity]
-    world.call._hears_so_far(member, so_far)
-    member.so_far_at -= 1
-    world.call._may_go_ahead(member, 3000)
-    world.call._may_go_ahead(member, 10)
-    member.quiet_since -= 1
-    world.call._may_go_ahead(member, 10)
-
-
 @pytest.fixture
 def asked(made, monkeypatch) -> list[str]:
     """What 105B was asked to translate."""
@@ -866,56 +855,6 @@ def asked(made, monkeypatch) -> list[str]:
     return found
 
 
-def test_it_begins_to_translate_in_the_pause_but_says_nothing_yet(made, asked):
-    async def scenario(world):
-        await world.talking()
-        before, speech = len(world.heard("t:en")), world.call.speech.left()
-        pauses(world, "ravi", "நான் நாளை வரேன்")
-        await world.until(lambda: asked)
-        await asyncio.sleep(0.05)
-        assert len(world.heard("t:en")) == before and not world.kinds("line")
-        assert world.call.speech.left() == speech  # no voice was asked for it either
-        world.says("ravi", "நான் நாளை வரேன்.")  # only the full stop is new
-        await world.until(lambda: world.heard("t:en")[before:])
-        assert len(asked) == 1 and world.heard("t:en")[-1][1] == "en: நான் நாளை வரேன்"
-
-    made(scenario, *FAMILY)
-
-
-@pytest.mark.parametrize("final", ["நான் நாளை வரமாட்டேன்", "நான் நாளை வரேன்?"])
-def test_what_was_begun_too_early_is_never_heard(made, asked, final):
-    """They went on, or Saaras corrected itself."""
-
-    async def scenario(world):
-        await world.talking()
-        before = len(world.heard("t:en"))
-        pauses(world, "ravi", "நான் நாளை வரேன்")
-        await world.until(lambda: asked)
-        world.says("ravi", final)
-        await world.until(lambda: world.heard("t:en")[before:])
-        await asyncio.sleep(0.05)
-        assert [text for _, text in world.heard("t:en")[before:]] == [f"en: {final}"]
-        assert [line["original"] for line, _ in world.kinds("line")][:1] == [final]
-
-    made(scenario, *FAMILY)
-
-
-def test_it_goes_ahead_only_twice_in_one_utterance_and_never_with_few_requests_left(made, asked):
-    async def scenario(world):
-        await world.talking()
-        for n in range(4):
-            pauses(world, "ravi", "நான் நாளை " * (n + 1))
-            await asyncio.sleep(0.02)
-        assert len(asked) == module.AHEAD_AT_MOST
-        while world.call.chat.left() > module.AHEAD_KEEPS:
-            world.call.chat.count()
-        pauses(world, "meena", "I will come")
-        await asyncio.sleep(0.02)
-        assert len(asked) == module.AHEAD_AT_MOST
-
-    made(scenario, *FAMILY)
-
-
 TWO = "நான் நாளை காலை ரயிலில் வருகிறேன். ஸ்டேஷனுக்கு ரவியை அனுப்பு, சாமான் நிறைய இருக்கு."
 
 
@@ -925,17 +864,19 @@ def test_a_sentence_that_has_ended_is_translated_while_they_go_on(made, asked):
 
     async def scenario(world):
         await world.talking()
-        before = len(world.heard("t:en"))
+        before, speech = len(world.heard("t:en")), world.call.speech.left()
         ravi = world.call.members["ravi"]
         world.call._hears_so_far(ravi, f"{first}. ஸ்டேஷனுக்கு ரவியை")
         assert not asked
         world.call._hears_so_far(ravi, f"{first}. ஸ்டேஷனுக்கு ரவியை அனுப்பு, சாமான்")
         await world.until(lambda: asked == [f"{first}."])
         world.call._hears_so_far(ravi, TWO[:-1])
-        pauses(world, "ravi", TWO)
         await asyncio.sleep(0.05)
         assert asked == [f"{first}."]
-        assert len(world.heard("t:en")) == before  # not before Saaras is sure
+        assert len(world.heard("t:en")) == before and not world.kinds(
+            "line"
+        )  # Saaras isn't sure yet
+        assert world.call.speech.left() == speech  # no voice was asked for it either
         world.says("ravi", TWO)
         await world.until(lambda: len(world.heard("t:en")) == before + 2)
         assert [text for _, text in world.heard("t:en")[before:]] == [
@@ -947,13 +888,14 @@ def test_a_sentence_that_has_ended_is_translated_while_they_go_on(made, asked):
     made(scenario, *FAMILY)
 
 
-def test_if_saaras_changes_that_sentence_all_of_it_is_translated_again(made, asked):
+@pytest.mark.parametrize(("was", "now"), [("நாளை", "நாளன்னைக்கு"), ("வருகிறேன்.", "வருகிறேன்?")])
+def test_if_saaras_changes_that_sentence_all_of_it_is_translated_again(made, asked, was, now):
     async def scenario(world):
         await world.talking()
         before = len(world.heard("t:en"))
         world.call._hears_so_far(world.call.members["ravi"], TWO)
         await world.until(lambda: asked)
-        changed = TWO.replace("நாளை", "நாளன்னைக்கு")
+        changed = TWO.replace(was, now)
         world.says("ravi", changed)
         await world.until(lambda: len(world.heard("t:en")) > before)
         assert [text for _, text in world.heard("t:en")[before:]] == [f"en: {changed}"]
@@ -961,13 +903,30 @@ def test_if_saaras_changes_that_sentence_all_of_it_is_translated_again(made, ask
     made(scenario, *FAMILY)
 
 
+def test_it_goes_ahead_only_twice_in_one_utterance_and_never_with_few_requests_left(made, asked):
+    async def scenario(world):
+        await world.talking()
+        for day in ("நாளை", "இன்று", "திங்கள்", "செவ்வாய்"):
+            world.call._hears_so_far(world.call.members["ravi"], TWO.replace("நாளை", day))
+            await asyncio.sleep(0.02)
+        assert len(asked) == module.AHEAD_AT_MOST
+        while world.call.chat.left() > module.AHEAD_KEEPS:
+            world.call.chat.count()
+        world.call._hears_so_far(world.call.members["meena"], TWO)
+        await asyncio.sleep(0.02)
+        assert len(asked) == module.AHEAD_AT_MOST
+
+    made(scenario, *FAMILY)
+
+
 def test_an_echo_of_the_ai_is_not_translated_ahead(made, asked):
     async def scenario(world):
         await world.talking()
-        world.says("ravi", "வணக்கம்")
-        await world.until(lambda: any(one[1:] == ("en: வணக்கம்",) for one in world.heard("t:en")[1:]))
+        first = TWO.split(". ")[0]
+        world.says("ravi", first)
+        await world.until(lambda: any(one[1] == f"en: {first}" for one in world.heard("t:en")))
         count = len(asked)
-        pauses(world, "meena", "en: வணக்கம்")
+        world.call._hears_so_far(world.call.members["meena"], f"en: {TWO}")
         await asyncio.sleep(0.02)
         assert len(asked) == count
 

@@ -79,14 +79,8 @@ BUFFERED = (
     0.15  # seconds of a sentence that have to be there before it begins, so that it doesn't stutter
 )
 
-# We begin to translate before Saaras says that they have finished: a sentence that has ended while they
-# go on, and what it has written so far when they pause, because it waits for half a second then.
-# Nothing of it is spoken or shown before Saaras has said for good that these were the words: a spoken
-# word can't be taken back.
-# If Saaras writes slowly, its final words come before both have passed, and no request is wasted.
-QUIET_FOR = 0.3  # seconds
-QUIET = 0.1  # of the loudest a moment ago
-SETTLED_FOR = 0.25  # seconds in which Saaras has written nothing else
+# A sentence that has ended while they go on is translated already. Nothing of it is spoken or shown
+# before Saaras has said for good that these were the words: a spoken word can't be taken back.
 SENTENCE_AT_LEAST = 30  # letters. A shorter one is translated together with what follows
 REST_AT_LEAST = 25  # letters behind it. "Not three" alone would be nonsense
 AHEAD_AT_MOST = 2  # times in one utterance, because each is a request to 105B
@@ -185,7 +179,6 @@ class Attempt:
     said: str
     targets: list[Language]
     is_sure: bool  # Saaras has said for good that these are the words
-    is_first: bool = False  # they went on after it
     work: asyncio.Task[translator.Told] = field(init=False)
     checked: dict[Language, str] = field(default_factory=dict)  # they wait for that
     sounds: dict[Language, Sound] = field(default_factory=dict)
@@ -223,12 +216,7 @@ class Member:
     spoke: asyncio.Event = field(default_factory=asyncio.Event)
     listening: asyncio.Task | None = None
     translating: asyncio.Task | None = None
-    # What Saaras has written of the sentence that goes on, and when it last wrote something else.
-    so_far: str = ""
-    so_far_at: float = 0
-    loudest: float = 0
-    quiet_since: float | None = None
-    ahead: Attempt | None = None
+    ahead: Attempt | None = None  # their first sentence, while they go on
     aheads: int = 0  # in this utterance
     asked_again: int = 0  # times in a row
     helped: float = 0
@@ -843,7 +831,6 @@ class FamilyCall:
                     async for event in audio:
                         loud = loudness(event.frame)
                         member.levels.heard(loud)
-                        self._may_go_ahead(member, loud)
                         for frame in gate.through(event.frame, loud):
                             heard.push_frame(frame)
                     # They hung up. Saaras needs silence to end their last sentence.
@@ -857,14 +844,13 @@ class FamilyCall:
                         if event.type is stt.SpeechEventType.START_OF_SPEECH:
                             began = time.monotonic()
                             member.begun.append(began)
-                            member.so_far, member.aheads = "", 0
+                            member.aheads = 0
                         elif event.type is stt.SpeechEventType.INTERIM_TRANSCRIPT:
                             self._hears_so_far(member, event.alternatives[0].text.strip())
                         elif event.type is stt.SpeechEventType.FINAL_TRANSCRIPT:
                             # They may have gone on before the first part was written.
                             member.begun = member.begun[1:]
                             said = event.alternatives[0].text.strip()
-                            member.so_far = ""
                             ended = time.monotonic() - interpreter.END_OF_TURN_MS / 1000
                             self._heard(member, said, began, ended)
                             began = time.monotonic()
@@ -873,7 +859,6 @@ class FamilyCall:
         finally:
             works.cancel()
             member.begun.clear()
-            member.so_far = ""
             await audio.aclose()
 
     def _heard(self, member: Member, said: str, start: float, end: float) -> None:
@@ -954,34 +939,14 @@ class FamilyCall:
     # --- translating
 
     def _hears_so_far(self, member: Member, said: str) -> None:
-        if said == member.so_far:
-            return
-        member.so_far, member.so_far_at = said, time.monotonic()
         found = interpreter.first_sentence(said, SENTENCE_AT_LEAST, REST_AT_LEAST)
-        if found and not member.said and not (member.ahead and member.ahead.is_first):
-            self._go_ahead(member, found[0], is_first=True)
+        if found and not member.said:
+            self._go_ahead(member, found[0])
 
-    def _may_go_ahead(self, member: Member, loud: float) -> None:
-        """For each bit of their sound. Whether they have stopped for a moment, and Saaras has written
-        down all of it."""
-        now = time.monotonic()
-        member.loudest = max(loud, member.loudest * 0.998)
-        if loud > QUIET * member.loudest:
-            member.quiet_since = None
-            return
-        member.quiet_since = member.quiet_since or now
-        if (
-            member.so_far
-            and now - member.quiet_since >= QUIET_FOR
-            and now - member.so_far_at >= SETTLED_FOR
-        ):
-            self._go_ahead(member, " ".join([*member.said, member.so_far]))
-
-    def _go_ahead(self, member: Member, said: str, *, is_first: bool = False) -> None:
+    def _go_ahead(self, member: Member, said: str) -> None:
         now, targets = time.monotonic(), self._targets(member)
         if member.ahead:
-            same = member.ahead.said == said or (member.ahead.is_first and not is_first)
-            if same and member.ahead.targets == targets:
+            if self._fits(member, said, targets):
                 return
             self._drop_ahead(member)
         may = member.greeted and not self.leaving and not self.paused_since and targets
@@ -989,11 +954,10 @@ class FamilyCall:
             return
         since = member.begun[0] if member.begun else now
         echoes = [(one.text, now) for one in member.played if one.is_in(since, now)]
-        if interpreter.is_echo(member.so_far, echoes, now) or not self.chat.take(keep=AHEAD_KEEPS):
+        if interpreter.is_echo(said, echoes, now) or not self.chat.take(keep=AHEAD_KEEPS):
             return
         member.aheads += 1
         member.ahead = self._begin(member, said, targets, is_sure=False)
-        member.ahead.is_first = is_first
 
     @staticmethod
     def _drop_ahead(member: Member) -> None:
@@ -1039,7 +1003,7 @@ class FamilyCall:
 
     def _first_of(self, member: Member, said: str) -> tuple[str, str] | None:
         """The sentence that was begun while they still spoke, and what they said after it."""
-        if not (member.ahead and member.ahead.is_first):
+        if not member.ahead:
             return None
         found = interpreter.first_sentence(said, SENTENCE_AT_LEAST, REST_AT_LEAST)
         return found if found and interpreter.same_words(found[0], member.ahead.said) else None
