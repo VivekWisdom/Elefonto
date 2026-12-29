@@ -107,7 +107,7 @@ export const en = {
   /** Why someone can't be called. The keys come from the API. */
   whyNot: {
     stopped: "They asked for no more calls from this app, so you can’t call them here.",
-    may_have_stopped: "They may have asked us to stop calling. Ask them yourself first.",
+    may_have_stopped: "They may have asked us to stop calling, or we couldn’t check what they said. Ask them yourself first.",
     no_consent: "You can call them from here once they’ve said yes to it.",
     language_off:
       "Calls in their language are switched off for now. You can choose another one in their details.",
@@ -121,7 +121,7 @@ export const en = {
     talkedToday: "Talked today",
     talkedUnknown: "No last talk noted",
     stopped: "Asked the app to stop calling",
-    mayHaveStopped: "May have asked us to stop calling",
+    mayHaveStopped: "Ask them first if calls are okay",
     youPlayThem: "You play this person yourself",
     notAsked: "Hasn’t said yes to calls yet",
   },
@@ -261,7 +261,7 @@ export const en = {
     details: "Their details",
     edit: "Edit their details",
     didTheyStop: "Did they ask us to stop?",
-    didTheyStopText: "When they rang, the AI heard something like “stop calling me”. Calls from the app are paused until you’ve asked them.",
+    didTheyStopText: "On the last call, the AI heard something like “stop calling me”, or we couldn’t check everything they said. Calls from the app are paused until you’ve asked them.",
     noMoreCalls: "They want no more calls",
     noMoreCallsWarning: (name: string) =>
       `The app will never call ${name} again, and you can’t undo this here.`,

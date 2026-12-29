@@ -8,7 +8,7 @@ import asyncio
 import hashlib
 import logging
 import os
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
@@ -23,7 +23,7 @@ from .core.language import Language
 from .core.prices import Feature as For
 from .core.rules import Person
 from .sarvam import guard as stranger
-from .sarvam import prism, recap, voice
+from .sarvam import prism, recap, safety, voice
 from .stores import admin, live
 from .stores import help as alerts
 from .stores import line as lines
@@ -34,6 +34,7 @@ from .switches import Feature
 logger = logging.getLogger("elefonto.phone")
 
 CHECK_SECONDS = 25  # nobody is waiting on the line, and a missed stop would matter
+SECOND_SECONDS = 20  # for the second reader, if Prism is silent for all of that
 AT_ONCE = 4
 A_CALLER = "The caller"
 HOME = "Asia/Kolkata"  # for a caller we know nothing about
@@ -417,29 +418,54 @@ async def count_length(call_id: UUID, seconds: object) -> None:
 
 
 class Unchecked(Exception):
-    """Prism didn't answer, so nobody knows whether they asked us to stop."""
+    """Prism didn't answer, and no other reader could settle whether they asked us to stop. `events`
+    is what was found or can't be ruled out. It still counts, but a stop that isn't sure only pauses our calls."""
+
+    def __init__(self, events: Collection[Event] = (), sure_stop: bool = False) -> None:
+        super().__init__()
+        self.events, self.sure_stop = set(events), sure_stop
 
 
 async def _said(sarvam, talk: recap.Talk) -> set[Event]:
     """Whether they asked us to stop, or described an emergency, anywhere in the call."""
     gate = asyncio.Semaphore(AT_ONCE)
     questions = decisions.questions(State.OPENING, talk.language)  # the two safety questions
+    unsettled = sure_stop = False
 
     async def check(at: int, turn: recap.Turn) -> set[Event]:
+        nonlocal unsettled, sure_stop
         before = talk.turns[at - 1] if at else None
         asked = before.text if before and not before.by_person else ""
         async with gate:
             state = prism.turn(turn.text, talk.language, asked)
             found = await prism.ask_safely(CHECK_SECONDS, sarvam, questions, state)
-        if found is None:
-            raise Unchecked
+            if found is None:
+                other = await safety.without_prism(
+                    sarvam, turn.text, asked, talk.language, SECOND_SECONDS
+                )
+                stops = other.stop or safety.leaves_doubt(other, turn.text)
+                unsettled |= not other.read or stops
+                events = {Event.STOP: stops, Event.EMERGENCY: other.emergency}
+                return {event for event, is_there in events.items() if is_there}
         event = decisions.read(State.OPENING, found, talk.language, turn.text)
         # In one breath with an emergency, `read` gives only the emergency.
         stops = decisions.asks_to_stop(State.OPENING, found, talk.language, turn.text)
+        sure_stop |= stops
         return {each for each in (event, Event.STOP if stops else None) if each}
 
     checks = [check(at, turn) for at, turn in enumerate(talk.turns) if turn.by_person]
-    return set().union(*await asyncio.gather(*checks))
+    events = set().union(*await asyncio.gather(*checks))
+    if unsettled:
+        raise Unchecked(events, sure_stop)
+    return events
+
+
+async def _found(sarvam, talk: recap.Talk) -> tuple[set[Event], Unchecked | None]:
+    """The events, and the error to raise once they have been acted on."""
+    try:
+        return await _said(sarvam, talk), None
+    except Unchecked as unchecked:
+        return unchecked.events, unchecked
 
 
 async def _known(person: Person) -> Sequence[str]:
@@ -535,14 +561,16 @@ async def only_safety(
     turns = [recap.Turn(*turn) for turn in call.turns]
     talk = recap.Talk("", A_CALLER, turns, call.at, incoming.language_of(said))
     try:
-        events = await _said(voice.client(), talk)
+        events, unchecked = await _found(voice.client(), talk)
         for each in found:
-            if Event.EMERGENCY in events:
+            if Event.EMERGENCY in events:  # first, so that nothing can hold it up
                 alert = alert_id(call.id, each.user, line, before=before)
                 await _alert_after(call, each.user, each.person, alert)
         for each in found:
             if Event.STOP in events and each.person:
                 await store.may_have_stopped(each.person.id, call.at)
+        if unchecked:
+            raise unchecked
     except (Unchecked, store.StoreError) as error:
         logger.error("a phone call wasn't checked (%s)", type(error).__name__)
 
@@ -617,10 +645,13 @@ async def _write(
         rang=not call.by_us,
     )
     sarvam = voice.client()
-    events = await _said(sarvam, talk)
+    events, unchecked = await _found(sarvam, talk)
+    if Event.EMERGENCY in events:
+        # Before anything is saved, so that nothing can hold it up.
+        await _alert_after(call, user, person, alert)
     # Both count when they said both.
     if Event.STOP in events and person:
-        if call.by_us:
+        if call.by_us and (not unchecked or unchecked.sure_stop):
             # We rang their own number, so nobody can have faked it: no more calls.
             await store.stop_calls(person.id)
         else:
@@ -628,14 +659,14 @@ async def _write(
             # said is still written down: they rang to say it.
             await store.may_have_stopped(person.id, call.at)
     if Event.EMERGENCY in events:
-        # Before it is saved, so that nothing can hold it up.
-        await _alert_after(call, user, person, alert)
         if person:
             await store.finish_call(call.id, Outcome.EMERGENCY, recap="none")
         else:
             await store.finish_other(call.id, (), urgent=True)
             await asyncio.create_task(_look_for_fraud(call, talk.language, sarvam))
         return True
+    if unchecked:
+        raise unchecked
     if person:
         talk = replace(talk, known=await _known(person))
         written = await recap.write(sarvam, talk)
