@@ -75,6 +75,8 @@ async def invite(user: MyAccount, person: MyPerson, sent: Sender) -> Invite:
     """A link for this one person. Making it connects nobody, and we send nothing."""
     from .app import allow
 
+    if person.is_sample:
+        raise HTTPException(409, Refusal.SAMPLE)
     if person.is_practice or not person.is_adult:
         raise HTTPException(409, "adults_only")
     if connected(person):
@@ -134,7 +136,9 @@ async def _chosen(user: store.User, sent: Accepted) -> Person | None:
             raise HTTPException(429, limits.TooMany.YOURS)
         return None
     person = await store.find_person(user.id, sent.person_id)
-    if person is None or person.is_practice or person.linked_user_id or not person.is_adult:
+    if person is None or person.is_sample or person.is_practice:
+        raise HTTPException(404, "No such person")
+    if person.linked_user_id or not person.is_adult:
         raise HTTPException(404, "No such person")
     if person.stopped_at or person.stop_heard_at:
         raise HTTPException(409, Refusal.STOPPED)

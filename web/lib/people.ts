@@ -4,7 +4,7 @@ import type { Slot, Times } from "./times";
 import type { Words } from "./words";
 
 export type Style = "warm" | "neutral" | "happy" | "expressive" | "sad";
-export type Refusal = "stopped" | "may_have_stopped" | "language_off" | "no_consent";
+export type Refusal = "sample" | "stopped" | "may_have_stopped" | "language_off" | "no_consent";
 
 /** The same as in core/age.py. A test compares the two. */
 export const AGE_GROUPS = ["under_13", "13_17", "18_39", "40_59", "60_74", "75_plus"] as const;
@@ -27,6 +27,8 @@ export type Person = {
   speak_slower: boolean;
   wait_longer: boolean;
   is_practice: boolean;
+  /** Made up for a judge's space. Nobody can call, write to or invite them. */
+  is_sample: boolean;
   every_days: number;
   availability: Times;
   /** null when the user hasn't said, or for the practice person. */
@@ -73,6 +75,8 @@ export type Me = {
   setup_step: Step | "practice" | "done";
   /** Their space ends by itself, unless they sign in. */
   is_visitor: boolean;
+  /** Opened with the judges' password, and filled with made-up people. */
+  is_judge: boolean;
   signed_in: boolean;
   /** They have said that they are 18 or over, so they aren't asked again. */
   said_adult: boolean;

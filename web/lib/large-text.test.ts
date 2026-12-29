@@ -10,7 +10,7 @@ test("with text twice as large nothing makes the page scroll sideways", () => {
   assert.match(read("components/landing/landing.tsx"), /<header className="[^"]*\bflex-wrap\b/);
   assert.match(read("app/try/try-screen.tsx"), /<header className="[^"]*\bflex-wrap\b/);
   const rows = read("app/setup/setup-screen.tsx").match(/className="flex[^"]*justify-between[^"]*"/g)!;
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3); // one of them only on a computer
   for (const row of rows) assert.match(row, /\bflex-wrap\b/);
   assert.match(read("app/globals.css"), /body \{[^}]*overflow-wrap: break-word;/);
   const ui = read("lib/ui.ts");

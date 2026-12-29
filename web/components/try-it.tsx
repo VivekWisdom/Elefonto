@@ -1,13 +1,15 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ownApi, whyFull } from "@/lib/api";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { ApiError, ownApi, whyFull } from "@/lib/api";
+import { forgetClosed, hasClosed } from "@/lib/closed-space";
 import { type Full, insteadOfLive } from "@/lib/practice/instead";
-import { primary, secondary } from "@/lib/ui";
+import { primary, quiet, secondary } from "@/lib/ui";
 import { remembered, useWords } from "./screens";
 
 const OWNER = "#code=";
+const never = () => () => {};
 
 /** Loads afresh, so that nothing Next kept from before they had a space is shown. */
 export function enter(to?: string) {
@@ -15,7 +17,10 @@ export function enter(to?: string) {
   else window.location.reload();
 }
 
-/** Opens a private space, in the language last used here. Nothing is stored about anyone until they press this. */
+/**
+ * Opens a private space, in the language last used here. Nothing is stored about anyone until they press
+ * this. One that was closed in this browser can be opened again.
+ */
 export function TryIt({
   to,
   className = "",
@@ -27,6 +32,9 @@ export function TryIt({
   main?: boolean;
 }) {
   const t = useWords();
+  const closed = useSyncExternalStore(never, () => hasClosed(), () => false);
+  const [gone, setGone] = useState(false);
+  const again = closed && !gone;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [full, setFull] = useState<Full | null>(null);
@@ -64,6 +72,23 @@ export function TryIt({
     }
   }
 
+  async function openAgain() {
+    setBusy(true);
+    setError(null);
+    try {
+      await ownApi("/api/visit/again", { method: "POST" });
+      forgetClosed();
+      enter(to);
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 404) {
+        forgetClosed();
+        setGone(true);
+      }
+      setError(t.welcome.failed);
+      setBusy(false);
+    }
+  }
+
   return (
     <div className={`flex flex-col gap-3 ${className}`}>
       {error && (
@@ -78,13 +103,18 @@ export function TryIt({
       )}
       <button
         type="button"
-        onClick={open}
+        onClick={again ? openAgain : open}
         disabled={busy}
         aria-busy={busy}
         className={main ? primary : secondary}
       >
-        {busy ? t.welcome.opening : t.welcome.open}
+        {busy ? t.welcome.opening : again ? t.welcome.again : t.welcome.open}
       </button>
+      {again && (
+        <button type="button" onClick={open} disabled={busy} className={quiet}>
+          {t.welcome.fresh}
+        </button>
+      )}
     </div>
   );
 }

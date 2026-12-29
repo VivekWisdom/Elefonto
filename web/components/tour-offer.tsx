@@ -7,7 +7,8 @@ import { TOUR } from "@/lib/made-up";
 import { answered, cameBackTo, offered, offersTour, startedFrom } from "@/lib/tour";
 import { secondary } from "@/lib/ui";
 import { boxed } from "./columns";
-import { useWords } from "./screens";
+import { JudgesRoute } from "./judges-route";
+import { useMe, useWords } from "./screens";
 
 /** Starts the tour. Whoever comes back from it goes on here, also with a keyboard. */
 export function TourLink({ from, children }: { from: string; children: string }) {
@@ -27,9 +28,13 @@ const half = `${secondary} min-h-12! w-auto! flex-1 px-4!`;
 
 /**
  * Today asks once whether to show the app around. Beside anything that says someone may need help,
- * and while someone rings, the style sheet hides it.
+ * and while someone rings, the style sheet hides it. A judge gets their own way round instead.
  */
 export function TourOffer() {
+  return useMe()?.is_judge ? <JudgesRoute /> : <Offer />;
+}
+
+function Offer() {
   const words = useWords();
   const t = words.tour;
   const router = useRouter();

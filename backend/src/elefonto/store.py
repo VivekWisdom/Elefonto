@@ -60,6 +60,7 @@ class User:
     # Of the Google account. Only for the user's own screens, and never in a log.
     email: str | None = field(default=None, repr=False)
     adult_said_at: str | None = None  # when they said that they are 18 or over
+    is_judge: bool = False  # opened with the judges' password, and filled with made-up people
 
     @property
     def is_visitor(self) -> bool:
@@ -70,6 +71,17 @@ class User:
     def is_kept(self) -> bool:
         """Theirs for good: an account, or the owner's. Everyone else only tries the app."""
         return self.is_owner or self.auth_user_id is not None
+
+    @property
+    def times(self) -> int:
+        """How many times a visitor's daily limits they get. Only until their space ends: one that
+        was kept with Google is an account like any other."""
+        return limits.JUDGES_GET if self.is_judge and self.expires_at else 1
+
+    @property
+    def comes_first(self) -> bool:
+        """Whether they share the day with the accounts, and not with whoever only tries the app."""
+        return self.is_kept or self.is_judge
 
     @property
     def expired(self) -> bool:
@@ -117,6 +129,7 @@ def _user(row: dict) -> User:
         row["phone_access"],
         row["email"],
         row["adult_said_at"],
+        row["is_judge"],
     )
 
 
@@ -191,7 +204,8 @@ async def _count(table: str, params: dict) -> int:
 
 USER_COLUMNS = (
     "id,name,voice_consent_at,expires_at,setup_step,setup_paused,language,is_owner,auth_user_id,"
-    "voice_reports,voice_reported_at,network,speaks_as,phone_access,adult_said_at,email,voices(*)"
+    "voice_reports,voice_reported_at,network,speaks_as,phone_access,adult_said_at,email,"
+    "is_judge,voices(*)"
 )
 COUNTED_CALL = "counted_call"  # in `usage`, but it limits nothing
 SIGNED_IN = "session:"  # how the key of a signed-in browser starts
@@ -330,13 +344,19 @@ async def add_samples(user: User) -> None:
         translate_calls=False,  # the user plays them
         last_talked_at=(now - timedelta(days=samples.LAST_TALKED_DAYS_AGO)).isoformat(),
     )
+    await add_sample_chats(person.id, samples.CHATS, now)
+
+
+async def add_sample_chats(
+    person_id: int, chats: Sequence[samples.SampleChat], now: datetime
+) -> None:
     calls, memories = [], []
-    for chat in samples.CHATS:
+    for chat in chats:
         call_id, when = str(uuid4()), (now - timedelta(days=chat.days_ago)).isoformat()
         calls.append(
             {
                 "id": call_id,
-                "person_id": person.id,
+                "person_id": person_id,
                 "created_at": when,
                 "ended_at": when,
                 "outcome": "companion",
@@ -350,7 +370,7 @@ async def add_samples(user: User) -> None:
         )
         memories += [
             {
-                "person_id": person.id,
+                "person_id": person_id,
                 "call_id": call_id,
                 "created_at": when,
                 "kind": kind,
@@ -370,7 +390,8 @@ MOST_ROWS = 1000  # that the database gives in one answer
 
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
-    return await _refused(*limits.counted_as(kind, user.is_kept), user.id, user.network)
+    counted = limits.counted_as(kind, user.comes_first)
+    return await _refused(*counted, user.id, user.network, times=user.times)
 
 
 async def use(
@@ -387,7 +408,7 @@ async def use(
     we count, and can refuse too.
     """
     network = user.network if user else network
-    kind, trial = limits.counted_as(kind, user is not None and user.is_kept)
+    kind, trial = limits.counted_as(kind, user is not None and user.comes_first)
     row = {"kind": limits.written_as(kind, trial), "user_id": user and user.id, "network": network}
     if beside:
         added, refused = await asyncio.gather(_send("POST", "usage", json=row), beside())
@@ -395,7 +416,10 @@ async def use(
         added, refused = await _send("POST", "usage", json=row), None
     mine = added[0]["id"]
     if not refused:
-        refused = await _refused(kind, trial, user and user.id, network, id=f"lt.{mine}")
+        times = user.times if user else 1
+        refused = await _refused(
+            kind, trial, user and user.id, network, times=times, id=f"lt.{mine}"
+        )
     if refused:
         await _send("DELETE", "usage", params={"id": f"eq.{mine}"})
     return refused
@@ -410,7 +434,13 @@ async def limits_reached(user_id: int) -> list[limits.Kind]:
 
 
 async def _refused(
-    kind: limits.Kind, trial: bool, user_id: int | None, network: str | None, **more: str
+    kind: limits.Kind,
+    trial: bool,
+    user_id: int | None,
+    network: str | None,
+    *,
+    times: int = 1,
+    **more: str,
 ) -> limits.TooMany | None:
     since = (datetime.now(UTC) - A_DAY).isoformat()
     today = {"created_at": f"gte.{since}"} | more
@@ -428,7 +458,7 @@ async def _refused(
         used(trial, user_id=user_id) if user_id else none(),
         used(trial, network=network) if network else none(),
     )
-    return limits.too_many(kind, mine, everyones, networks, trials=trials, trial=trial)
+    return limits.too_many(kind, mine, everyones, networks, trials=trials, trial=trial, times=times)
 
 
 async def forget_old_networks() -> None:

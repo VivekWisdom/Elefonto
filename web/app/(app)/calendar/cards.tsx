@@ -142,12 +142,14 @@ export function TheirCard({ call, onGone }: { call: Planned; onGone: () => void 
 type PlannedProps = {
   entry: Entry;
   isToday: boolean;
+  /** Not for a made-up person in a judge's space. */
+  mayCall: boolean;
   onChange: (draft: Draft) => void;
   onDone: () => void;
 };
 
 /** Someone to call on the day that is open. */
-export function PlannedCard({ entry, isToday, onChange, onDone }: PlannedProps) {
+export function PlannedCard({ entry, isToday, mayCall, onChange, onDone }: PlannedProps) {
   const words = useWords();
   const t = words.calendar;
   const [busy, setBusy] = useState(false);
@@ -189,7 +191,7 @@ export function PlannedCard({ entry, isToday, onChange, onDone }: PlannedProps) 
         <Who id={person_id} name={name}>
           {whenText(entry, words) ?? (reminder ? null : why)}
         </Who>
-        {isToday && <CallLink id={person_id} name={name} />}
+        {isToday && mayCall && <CallLink id={person_id} name={name} />}
       </div>
       {!reminder && time && <p className={hint}>{why}</p>}
       {reminder?.note && <p className="text-xl">{reminder.note}</p>}
@@ -248,7 +250,7 @@ export function Suggested({ entries, people, onChange }: SuggestedProps) {
                 <Clock />
                 {words.calendar.remind}
               </button>
-              <CallLink id={person_id} name={name} />
+              {!person?.is_sample && <CallLink id={person_id} name={name} />}
             </div>
           </li>
         );

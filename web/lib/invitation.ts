@@ -22,7 +22,7 @@ export function appLink(code: string) {
 
 /** Never anyone under 18. The practice person is played by the user. */
 export function mayBeInvited(people: Added[]) {
-  return people.filter(({ person }) => person.is_adult && !person.is_practice);
+  return people.filter(({ person }) => person.is_adult && !person.is_practice && !person.is_sample);
 }
 
 /** The owner's own space has no Google account, and signing in there would open another one. */

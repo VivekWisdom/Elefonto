@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* A computer's window, and only on the app's own pages with tabs, also as the tour shows them. Never
-   on a phone, in a call or in the setup: they have no `data-wide`. */
+/* A computer's window, and only on the app's own pages with tabs, also as the tour shows them, and in
+   the setup. Never on a phone or in a call: they have no `data-wide`. */
 @custom-variant wide {
   @media (width >= 64rem) {
     &:is([data-wide], [data-wide] *) {

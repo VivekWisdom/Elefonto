@@ -61,7 +61,7 @@ function Start({ inside, line, note }: { inside?: boolean; line?: string; note: 
           <TryMammi className="tug max-md:px-4 max-md:py-1.5 max-md:text-xl" />
           {/* Above the other two, which open a space, so that it is seen before they can be pressed. */}
           <p className="text-base leading-snug text-muted text-balance">{note}</p>
-          <div className="grid items-end gap-2 max-md:[&_button]:text-lg md:gap-3 [&_button]:min-h-12 [&_button]:py-1 lg:grid-cols-2">
+          <div className="grid items-start gap-2 max-md:[&_button]:text-lg md:gap-3 [&_button]:min-h-12 [&_button]:py-1 lg:grid-cols-2">
             <TryIt to="/" />
             <GoogleSignIn className={`${secondary} min-h-12! py-1! px-3! text-lg max-md:text-base! max-md:[&:is(:lang(ta),:lang(ml),:lang(kn))]:text-[0.9rem]!`} />
           </div>
