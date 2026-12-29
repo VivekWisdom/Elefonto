@@ -27,6 +27,7 @@ import {
   ROUND,
   type Screen,
   scrollBy,
+  sizeFor,
   type Stop,
   type StopId,
   STOPS,
@@ -55,6 +56,11 @@ const PAGE: Record<Screen, string> = {
 const narrow = "max-[400px]:[&:lang(ta)]:text-base! max-[400px]:[&:lang(ml)]:text-base!";
 const small = `min-h-12! w-auto! px-3.5! text-lg! focus-visible:outline-offset-2! ${narrow}`;
 const never = () => () => {};
+
+function onResize(changed: () => void) {
+  window.addEventListener("resize", changed);
+  return () => window.removeEventListener("resize", changed);
+}
 
 /** The chat on a person's page scrolls by itself, and a recap may be longer than what it shows. */
 const chatOf = (one: Element) => one.closest('[role="log"]');
@@ -92,6 +98,8 @@ function Tour() {
   const t = words.tour;
   const me = useMe();
   const wide = useWide(); // the menu is at the side, as in the app
+  const grown = useSyncExternalStore(onResize, () => sizeFor(window.innerWidth, window.innerHeight), () => 1);
+  const size = wide ? grown : 1;
   const router = useRouter();
   const [before] = useState(stoppedAt);
   const [at, setAt] = useState<At>(before ? "ask" : STOPS[0].id);
@@ -191,13 +199,14 @@ function Tour() {
         top: (line.current?.offsetHeight ?? 0) + ROUND,
         bottom: height - below,
         width: wide ? width : undefined,
+        size,
       };
       const tall = group.current.offsetHeight;
       find().forEach(toItsTop);
       const boxes = () => find().map(seen);
       const first = thatFit(boxes(), view, tall);
       if (!first.length) {
-        const left = wide ? (width - GROUP) / 2 : 0;
+        const left = wide ? (width - GROUP * size) / 2 : 0;
         const top = Math.max(view.top, (height - tall) / 2);
         return setWhere({ top, left, side: null, lit: [], width, height });
       }
@@ -214,7 +223,7 @@ function Tour() {
       watch.disconnect();
       window.removeEventListener("resize", settle);
     };
-  }, [stop, screen, by, gone, go, wide]);
+  }, [stop, screen, by, gone, go, wide, size]);
 
   useEffect(() => {
     const start = setTimeout(() => setSpeaks(true));
@@ -289,11 +298,12 @@ function Tour() {
           ref={group}
           className={`fixed top-0 left-0 z-30 ${wide ? "" : "w-full"} ${where ? "tour-moves" : "opacity-0"}`}
           style={{
-            width: wide ? GROUP : undefined,
+            width: wide ? GROUP * size : undefined,
             transform: `translate(${where?.left ?? 0}px, ${where?.top ?? 0}px)`,
           }}
         >
-          <div className="mx-auto flex max-w-md flex-col gap-3 px-4">
+          {/* All of it grows alike, so its lines break as on a phone. */}
+          <div className="mx-auto flex max-w-md flex-col gap-3 px-4" style={{ zoom: size }}>
             <div className="relative flex min-h-18 items-center">
               <div
                 className="tour-elephant absolute bottom-0 size-18"

@@ -47,12 +47,13 @@ from ..rooms import (
     FamilyStatus,
     call_id,
     family_call_id,
+    is_elephants,
 )
 from ..sarvam import prism, recap, safety, voice
 from ..store import StoreError
 from ..stores import direct
 from ..stores import words as saved_words
-from . import warm
+from . import elephant, warm
 from .clips import Clips, NoClip
 from .costs import count
 from .interpreter import Interpreter, Side
@@ -1236,6 +1237,8 @@ async def close_room(ctx: JobContext) -> None:
 
 async def after_call(ctx: JobContext) -> None:
     """LiveKit allows five minutes here, long after the people have gone."""
+    if await elephant.after_talk(ctx):
+        return
     call = running.pop(ctx.job.id, None)
     await ctx.room.disconnect()  # the AI is out of the room before any of this work
     if call:
@@ -1289,6 +1292,9 @@ async def join_family(ctx: JobContext) -> None:
 @server.rtc_session(agent_name=agent_name(), on_session_end=after_call)
 async def call(ctx: JobContext) -> None:
     protect_logs()
+    if is_elephants(ctx.job.room.name):
+        await elephant.talk(ctx)
+        return
     if family_call_id(ctx.job.room.name):
         await join_family(ctx)
         return

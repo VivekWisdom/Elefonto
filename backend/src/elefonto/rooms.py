@@ -23,6 +23,18 @@ ACTOR = "actor"  # another AI plays the person who is called, which is always a 
 TRIAL = "trial"  # a call to try the app
 CAPTION_TOPIC = "caption"  # from the interpreter, to one person: what the other one said
 
+# A live talk with the elephant has a room of its own, for the user and the AI.
+SPEAKER = "speaker"
+ELEPHANT_TOPIC = "elephant"  # from him to the page: what he asks, did and opens
+
+
+def elephants_room(talk_id: str) -> str:
+    return f"elephant-{talk_id}"
+
+
+def is_elephants(room: str) -> bool:
+    return room.startswith("elephant-")
+
 
 def room_name(call_id: str) -> str:
     return f"call-{call_id}"

@@ -234,8 +234,11 @@ def test_a_very_long_number_breaks_nothing():
 @pytest.mark.parametrize(
     ("said", "text"),
     [
-        ("Call 98 22 04 17 36 at ten to four.", "3:50 बजे 98220-41736 पर फ़ोन करना।"),
-        ("Ring nine eight double two zero four one seven three six at one.", "1 बजे 9822041736 पर।"),
+        ("Call 55 50 01 23 45 at ten to four.", "3:50 बजे 55500-12345 पर फ़ोन करना।"),
+        (
+            "Ring five double five double zero one two three four five at one.",
+            "1 बजे 5550012345 पर।",
+        ),
         ("Send 1 lakh 50 thousand rupees at three thirteen.", "3:13 बजे डेढ़ लाख रुपये भेजना।"),
         ("Send a lakh and a half rupees by 805 pm.", "रात 8:05 बजे तक ₹1.5 लाख भेजना।"),
         ("Send three hundred and fifty rupees around 9.12.", "9:12 बजे साढ़े तीन सौ रुपये भेजना।"),
@@ -261,7 +264,7 @@ def test_other_ways_to_say_it_in_english(said, text):
         ("Good morning! Come at 8 in the evening.", "नमस्ते! सुबह 8 बजे आना।"),
         ("Come at five ten.", "पाँच बजे आना।"),
         ("Come at noon.", "1 बजे आना।"),
-        ("Call 98 22 04 17 36.", "98220 41763 पर फ़ोन करना।"),
+        ("Call 55 50 01 23 45.", "55500 12354 पर फ़ोन करना।"),
         ("Send 1 lakh 50 thousand rupees.", "ढाई लाख रुपये भेजना।"),
     ],
 )

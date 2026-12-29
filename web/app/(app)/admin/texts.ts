@@ -221,6 +221,7 @@ export const t = {
     feedback: "feedback",
     tell: "telling the elephant",
     speak: "the elephant’s spoken answers",
+    live: "live talks with the elephant",
     card: "pressing or closing the elephant’s card",
     ask: "questions from recaps",
     trial_call: "practice calls",

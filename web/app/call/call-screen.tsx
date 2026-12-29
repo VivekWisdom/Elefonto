@@ -145,6 +145,10 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
                 : words.aiHasLeft}
           </p>
         )}
+        {emergency && inCall && !aiHere && !otherHere && (
+          // Or they go on talking to the AI and wait for an answer.
+          <p className="text-2xl text-muted">{words.aiHasLeft}</p>
+        )}
         {emergency && inCall && !aiHere && (
           <p className="text-2xl">{otherHere ? words.bothOnLine : words.lineStaysOpen}</p>
         )}

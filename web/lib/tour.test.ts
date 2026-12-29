@@ -22,6 +22,7 @@ import {
   rememberStop,
   ROUND,
   scrollBy,
+  sizeFor,
   someoneNeedsThem,
   startedFrom,
   STOPS,
@@ -299,7 +300,8 @@ test("in the wide layout it stands beside a thing, on the side that has room", (
 
 test("in the wide layout nothing is covered either, and all of the group is in the window", () => {
   for (const width of [1024, 1100, 1280, 1366, 1920]) {
-    const view = { ...WIDE, width };
+    const view = { ...WIDE, width, size: sizeFor(width, 1080) };
+    const across = GROUP * view.size;
     for (const [left, right] of [[12, 244], [292, width - 32], [292, width * 0.62], [width * 0.7, width - 32]]) {
       for (let top = 48; top < 740; top += 20) {
         for (const height of [48, 200, 500, 900]) {
@@ -308,17 +310,28 @@ test("in the wide layout nothing is covered either, and all of the group is in t
             const by = scrollBy([thing], view, group);
             const here = place([{ ...thing, top: top - by, bottom: top + height - by }], view, group);
             const said = `${width} ${left} ${top} ${height} ${group}`;
-            assert.ok(here.left >= 0 && here.left + GROUP <= width, said);
+            assert.ok(here.left >= 0 && here.left + across <= width, said);
             assert.ok(here.top >= view.top && here.top + group <= view.bottom, said);
             assert.equal(here.lit.length, 1, said);
             const [lit] = here.lit;
-            const beside = lit.right <= here.left || lit.left >= here.left + GROUP;
+            const beside = lit.right <= here.left || lit.left >= here.left + across;
             assert.ok(beside || lit.bottom <= here.top || lit.top >= here.top + group, said);
           }
         }
       }
     }
   }
+});
+
+test("on a large screen the elephant's group grows with the window, and never on a small one", () => {
+  assert.equal(sizeFor(1024, 768), 1);
+  assert.ok(sizeFor(1366, 768) > 1.05 && sizeFor(1440, 900) > sizeFor(1366, 768));
+  assert.ok(sizeFor(1920, 1080) > 1.5);
+  assert.equal(sizeFor(3840, 2160), 1.6); // no larger than it can be read in one look
+  assert.equal(sizeFor(1920, 600), 1); // a low window has no room for it
+  const { side, left } = place([area(1400, 1700, 500, 740)], { ...WIDE, width: 1920, size: 1.5 }, 200);
+  assert.deepEqual([side, left], ["left", 1400 - ROUND - GROUP * 1.5]);
+  assert.match(screen, /const size = wide \? grown : 1;/); // on a phone it fills the window already
 });
 
 test("on a phone it can stand above something in the tabs", () => {
@@ -329,7 +342,7 @@ test("on a phone it can stand above something in the tabs", () => {
 
 test("everything the tour's screens read at once has an answer, so nothing on them has failed", () => {
   const space = madeUpSpace(en);
-  const asks = ["/api/people", "/api/words", "/api/words/about-me", "/api/me/line", "/api/today", "/api/calendar"];
+  const asks = ["/api/people", "/api/words", "/api/words/about-me", "/api/me/line", "/api/today", "/api/calendar", "/api/month"];
   for (const id of [AGREED, NOT_YET]) {
     for (const path of ["", "/chat", "/chat/help", "/thread", "/moments"]) asks.push(`/api/people/${id}${path}`);
   }

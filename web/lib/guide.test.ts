@@ -46,3 +46,12 @@ test("the picture of adding someone shows the invitation, as their page does, an
   assert.match(screen, /\{me\?\.tell_stays && \( <Fold title=\{words\.tell\.open\}>/);
   assert.match(screen, /\{me\?\.can_send_messages && <p[^>]*>\{words\.family\.voiceAbout\}/);
 });
+
+test("on a computer it has two columns, and the footer is as wide as the window", () => {
+  const main = screen.match(/<main className="([^"]+)"/)?.[1] ?? "";
+  // `wide:` is only for the pages with tabs, so here it is the window's own width that counts.
+  assert.match(main, /lg:grid .*lg:max-w-7xl/);
+  assert.doesNotMatch(screen, /[\s"`]wide:/);
+  assert.ok(screen.indexOf("<Footer") > screen.indexOf("</main>") && screen.includes("</main>"));
+  assert.doesNotMatch(read("app/guide/page.tsx"), /<main|max-w-/);
+});

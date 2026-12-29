@@ -36,7 +36,11 @@ def room(monkeypatch):
 
     async def list_rooms(_request):
         made.asked += 1
-        rooms = [SimpleNamespace(metadata=made.status, num_participants=1)] if made.status else []
+        rooms = (
+            [SimpleNamespace(name="call-1", metadata=made.status, num_participants=1)]
+            if made.status
+            else []
+        )
         return SimpleNamespace(rooms=rooms)
 
     async def list_participants(_request):

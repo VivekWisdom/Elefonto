@@ -333,12 +333,12 @@ _PHONE = 10  # digits of a number in India
 
 
 def _with_phones(tokens: list[Token], text: str) -> list[Token]:
-    """ "98 22 04 17 36" and "98220-41736" as one number, whatever groups it is written in."""
+    """ "55 50 01 23 45" and "55500-12345" as one number, whatever groups it is written in."""
     joined: list[Token] = []
     run: list[Token] = []
 
     def close() -> None:
-        # A time beside it may be written without a colon: "3 26 98220 41736".
+        # A time beside it may be written without a colon: "3 26 55500 12345".
         for at, end in combinations(range(len(run) + 1), 2):
             digits = "".join(str(dict(one.items)["digits"]) for one in run[at:end])
             if len(digits) == _PHONE and end > at + 1:

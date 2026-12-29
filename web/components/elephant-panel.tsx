@@ -8,6 +8,7 @@ import { useLoad } from "@/lib/api";
 import { closeElephant, useElephantOpen } from "@/lib/elephant-open";
 import { because, type Today } from "@/lib/today";
 import { back } from "@/lib/ui";
+import { LiveElephant } from "./live-elephant";
 import { Loading } from "./loading";
 import { useMe, useWords } from "./screens";
 
@@ -33,6 +34,8 @@ function Panel() {
   const [chat, setChat] = useState<Exchange[]>([]); // goes when he is closed
   const [noted, setNoted] = useState<{ text?: string; turn: number }>({ turn: 0 });
   const suggestion = data?.suggestion;
+  const live = useMe()?.tell_live;
+  const [apart, setApart] = useState(false); // no live talk now, so one sentence at a time
 
   return (
     <section
@@ -66,7 +69,9 @@ function Panel() {
           {noted.text}
         </p>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain py-2 pl-4">
-          {data || failed ? (
+          {live && !apart ? (
+            <LiveElephant onClose={closeElephant} onFailed={() => setApart(true)} />
+          ) : data || failed ? (
             <TellScreen
               key={noted.turn}
               stays

@@ -80,6 +80,11 @@ def weekdays_in(text: str) -> set[int]:
     return more.union(*(numbers.days_in(text, language) for language in Language))
 
 
+def names_another_day(text: str) -> bool:
+    """Beside a weekday something else speaks of a day: "tomorrow, and Papa on Sunday"."""
+    return any(as_written(word) in _ANOTHER for word in tokens(text))
+
+
 def _is_the_next_one(text: str, besides: str, people: Sequence[Person]) -> bool:
     """Nothing else in the text speaks of a day, and there is no word we don't know."""
     if re.search(r"\d ?[/-] ?\d", text):

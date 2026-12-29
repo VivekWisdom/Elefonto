@@ -58,15 +58,22 @@ export function notThere(screen: Screen, seen: (thing: string) => boolean): Stop
 export type Box = { left: number; top: number; right: number; bottom: number };
 /**
  * The part of the window between the line at the top and the tabs. With a `width` it is the wide
- * layout: the menu is at the side, and the elephant's group may stand beside what is lit.
+ * layout: the menu is at the side, and the elephant's group may stand beside what is lit. `size` is
+ * how much larger than on a phone the group is (`sizeFor`).
  */
-export type View = { top: number; bottom: number; width?: number };
+export type View = { top: number; bottom: number; width?: number; size?: number };
 
 /** Between what is lit and the elephant's group, and around what is lit. */
 export const GAP = 20;
 export const ROUND = 8;
 /** How wide the group is in the wide layout, with the room at its sides. On a phone it fills the window. */
 export const GROUP = 384;
+
+/** On a large screen the elephant, his bubble and the buttons grow with the window, or they look lost. */
+export const sizeFor = (width: number, height: number) =>
+  Math.max(1, Math.min(width / 1250, height / 700, 1.6));
+
+const across = ({ size = 1 }: View) => GROUP * size;
 
 const around = (boxes: Box[]) => ({
   left: Math.min(...boxes.map((box) => box.left)) - ROUND,
@@ -76,11 +83,11 @@ const around = (boxes: Box[]) => ({
 });
 
 /** On which side of what is lit the group has room. Null: only under or above it. */
-function sideOf(boxes: Box[], { width }: View): "left" | "right" | null {
-  if (!width) return null;
+function sideOf(boxes: Box[], view: View): "left" | "right" | null {
+  if (!view.width) return null;
   const { left, right } = around(boxes);
-  if (right + GROUP <= width) return "right";
-  return left - GROUP >= 0 ? "left" : null;
+  if (right + across(view) <= view.width) return "right";
+  return left - across(view) >= 0 ? "left" : null;
 }
 
 /** As many as fit together with the group of this height, and always the first. */
@@ -115,13 +122,14 @@ export function place(boxes: Box[], view: View, group: number): Place {
   if (side) {
     return {
       top: Math.max(view.top, Math.min(top, view.bottom - group)),
-      left: side === "right" ? to : from - GROUP,
+      left: side === "right" ? to : from - across(view),
       side,
       lit: cut(view.top, view.bottom),
     };
   }
   // In the middle of it, but never over the edge of the window.
-  const left = view.width ? Math.max(0, Math.min((from + to - GROUP) / 2, view.width - GROUP)) : 0;
+  const room = (view.width ?? 0) - across(view);
+  const left = view.width ? Math.max(0, Math.min((from + to - across(view)) / 2, room)) : 0;
   if (top >= view.top && bottom + GAP + group <= view.bottom) {
     return { top: bottom + GAP, left, side, lit: cut(view.top, view.bottom) };
   }

@@ -32,6 +32,7 @@ from ..rooms import (
     CallStatus,
     FamilyState,
     FamilyStatus,
+    is_elephants,
     room_name,
 )
 
@@ -48,6 +49,8 @@ GLANCE_TAKES = 3
 def has_ai(room: api.Room) -> bool:
     """Whether the AI is in it, or on its way. A made-up Mammi who stays with the user is one too:
     the worker is busy with her until she hangs up, and then the room is empty."""
+    if is_elephants(room.name):  # a live talk has no status, and he is there while anyone is
+        return room.num_participants > 0
     status = CallStatus.load(room.metadata)
     if status is None:
         return False
@@ -104,7 +107,7 @@ def taken(rooms: Iterable[api.Room]) -> tuple[int, int]:
     with_ai = [room for room in rooms if has_ai(room)]
     for room in sorted(with_ai, key=lambda room: (_is_waiting(room), _made_at(room), room.name)):
         status = CallStatus.load(room.metadata)
-        tries = status.trial or status.acted
+        tries = status is not None and (status.trial or status.acted)
         if not _is_waiting(room) or _is_free(every, trials, trial=tries):
             every, trials = every + 1, trials + tries
     return every, trials

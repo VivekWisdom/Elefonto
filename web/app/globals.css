@@ -196,6 +196,11 @@ body:has(> [data-urgent]) :is(.hello, .tour-offer),
   .group\/tabs:has(.elephant-panel .listens) [data-tour="elephant"]::before {
     animation: elephant-glows 1.4s ease-in-out 21;
   }
+  /* A live talk lasts longer. It ends by itself, also when the page is hidden. */
+  .listens.live::before,
+  .group\/tabs:has(.elephant-panel .live) [data-tour="elephant"]::before {
+    animation-iteration-count: infinite;
+  }
 }
 @keyframes elephant-glows {
   50% {
