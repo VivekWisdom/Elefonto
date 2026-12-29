@@ -410,7 +410,7 @@
       const knit = spring((t - c.secret - 1.6) * 1.6);
       return camera(`${ground("#5b3560", "#8d5a94", 62, 42)}${svg(`${disc(1470, 560, 450, "#8d5a94", t)}${lamp(1790, 150, 0.6)}${she}${string(cord([770, 830], [1250, 700], 150, max(talk.AI, talk.Mammi) * 0.6, t), 15)}
         ${elephant(520, 1090 + 300 * (1 - spring(t * 1.5)), 4.3, { t, state: talk.AI > 0.08 ? "hello" : "company", ground: "#5b3560" })}${sweet > 0.01 ? halwa(1010, 520, 1.25 * sweet, t) : ""}${knit > 0.01 ? sweater(1010, 440, 0.95 * knit, t) : ""}`)}
-        ${t < c.first ? type("Elefonto keeps her company.", 100, 110, 96, t - 0.1, { leaves: c.first - 0.35 }) : ""}
+        ${t < c.first ? type("Elefonto keeps Mammi company.", 100, 110, 96, t - 0.1, { leaves: c.first - 0.35 }) : ""}
         ${said ? says(said, 100, 110, said[0] === "AI" ? 820 : 800, t - said[3], { size: 66 }) : ""}`, 960, 600, 1 + 0.05 * smooth(t / c.end));
     },
 
