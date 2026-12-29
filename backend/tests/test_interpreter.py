@@ -1,7 +1,6 @@
 """The AI stays on a call between two people only to translate, and keeps nothing."""
 
 import asyncio
-import runpy
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -317,12 +316,6 @@ def test_the_users_microphone_is_heard_only_to_translate(call, translating):  # 
 def test_the_page_listens_for_captions_where_they_are_sent():
     page = (REPO / "web/lib/call.ts").read_text()
     assert f'CAPTION_TOPIC = "{CAPTION_TOPIC}"' in page
-
-
-def test_the_films_captions_are_what_its_narrator_says():
-    spoken = runpy.run_path(str(REPO / "scripts/video/script.py"))["NARRATION"].values()
-    cues = (REPO / "web/public/how-it-works.vtt").read_text().replace("’", "'").split("\n\n")[1:]
-    assert " ".join(cue.split("\n")[1] for cue in cues) == " ".join(spoken)
 
 
 def test_it_is_on_for_whoever_is_added_and_never_for_the_practice_person(world):

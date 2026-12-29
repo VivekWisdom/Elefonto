@@ -39,6 +39,8 @@ const nextConfig: NextConfig = {
     return [
       // The link people share. Never a permanent one: browsers would keep it past the next build.
       { source: GET, destination: whereGetLeads(app.android), permanent: false },
+      // Where the film was until 30 December 2026. Links to it are out there.
+      { source: "/how-it-works.mp4", destination: `https://youtu.be/${app.film}`, permanent: false },
       // If Supabase doesn't have our exact return address on its list, it sends people to the front
       // page with the code instead.
       {

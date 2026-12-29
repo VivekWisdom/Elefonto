@@ -1,6 +1,6 @@
 import config from "../../app.config.json" with { type: "json" };
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import ts from "typescript";
 import { EXAMPLES } from "../components/landing/examples.ts";
@@ -187,7 +187,7 @@ test("the lines that claim something are what was checked, and each is on the pa
 
 test("no text of the page is left in a component", () => {
   // Names, and what is said in English beside another language. Everything else is in page-words.
-  const STAYS = ["Powered by", "Sarvam AI", "Sarvam Year-End Hackathon", "See this page in", "Stay in English", "AI:", "English"];
+  const STAYS = ["Powered by", "Sarvam AI", "Sarvam Year-End Hackathon", "See this page in", "Stay in English", "AI:", "English", "YouTube"];
   const SAID = ["aria-label", "alt", "title", "label"];
   for (const name of ["landing", "menu", "offer", "answers", "how", "joys", "promises", "story", "translated", "try-a-call", "watch", "hello"]) {
     const code = readFileSync(new URL(`../components/landing/${name}.tsx`, import.meta.url), "utf8");
@@ -202,4 +202,17 @@ test("no text of the page is left in a component", () => {
     };
     look(ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
   }
+});
+
+test("the film is on YouTube, and nothing is asked of YouTube before a press", () => {
+  assert.match(config.film, /^[\w-]{11}$/);
+  const watch = file("watch.tsx");
+  const [player, before] = watch.split("if (plays) {")[1]!.split("return ( <a");
+  assert.ok(player!.includes("https://www.youtube-nocookie.com/embed/${app.film}"));
+  assert.ok(before!.includes('src="/how-it-works.jpg"'));
+  assert.ok(!/youtube-nocookie|ytimg|<iframe|<script/.test(before!));
+  assert.ok(watch.includes("useState(false)"));
+  const privacy = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8");
+  assert.ok(privacy.includes("Nothing is loaded from there before you press play."));
+  assert.ok(!existsSync(new URL("../public/how-it-works.mp4", import.meta.url)));
 });
