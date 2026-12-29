@@ -143,6 +143,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
             : person.relation
               ? t.yours(relationInside(person.relation, words), talked)
               : talked}
+          {person.is_sample && ` · ${t.sample}`}
         </p>
       </header>
       {error && (
@@ -178,6 +179,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
           </section>
         )}
         {!person.is_practice &&
+          !person.is_sample &&
           !person.stopped &&
           !person.may_have_stopped &&
           !person.consent_at &&
@@ -274,12 +276,16 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
           </div>
         )}
 
-        <Connection person={person} onDone={reload} />
-        {/* Read again after a new number, a new yes or the end of a connection. */}
-        <RingTheirPhone
-          key={`${who} ${person.phone_ending} ${person.consent_at} ${person.connection}`}
-          person={person}
-        />
+        {!person.is_sample && (
+          <>
+            <Connection person={person} onDone={reload} />
+            {/* Read again after a new number, a new yes or the end of a connection. */}
+            <RingTheirPhone
+              key={`${who} ${person.phone_ending} ${person.consent_at} ${person.connection}`}
+              person={person}
+            />
+          </>
+        )}
 
         <Fold title={words.moment.title}>
           <Moments person={person} onChange={() => setChanges((now) => now + 1)} />
@@ -334,10 +340,12 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         )}
 
         <Fold title={words.declutter.theirSettings(person.name)}>
-          <TheirNumber person={person} onDone={reload} />
+          {!person.is_sample && <TheirNumber person={person} onDone={reload} />}
 
           {/* A practice call never rings a phone: only the user can answer it. */}
-          {!person.is_practice && !person.stopped && person.connection === "none" && <AppInvite person={person} />}
+          {!person.is_practice && !person.is_sample && !person.stopped && person.connection === "none" && (
+            <AppInvite person={person} />
+          )}
 
           {me && !editing && (
             <section className="flex flex-col gap-3">

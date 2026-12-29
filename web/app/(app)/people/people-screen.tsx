@@ -21,6 +21,7 @@ function standing(person: Person, words: Words, texts: boolean) {
   if (person.stopped) return t.stopped;
   if (person.may_have_stopped) return t.mayHaveStopped;
   if (person.is_practice) return t.youPlayThem;
+  if (person.is_sample) return words.person.sample;
   if (person.consent_at) return null;
   return person.invited ? words.account.invited : t.notAsked;
 }

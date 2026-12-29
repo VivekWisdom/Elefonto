@@ -182,6 +182,7 @@ function Accept({
   const listed = people.filter(
     (one) =>
       !one.is_practice &&
+      !one.is_sample &&
       one.is_adult &&
       one.connection === "none" &&
       !one.stopped &&

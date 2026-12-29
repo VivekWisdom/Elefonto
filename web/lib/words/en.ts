@@ -48,6 +48,8 @@ export const en = {
     whatIs: (app: string) => `What is ${app}?`,
     kept: "Your space uses a cookie. Deleted after three days unless you sign in.",
     open: "Start calling family",
+    again: "Open your space again",
+    fresh: "Start a new space",
     opening: "Opening…",
     badLink: "That link doesn’t work any more.",
     failed: "That didn’t work. Try again in a moment.",
@@ -106,6 +108,7 @@ export const en = {
 
   /** Why someone can't be called. The keys come from the API. */
   whyNot: {
+    sample: "This is a made-up sample person, so nobody can call or write to them.",
     stopped: "They asked for no more calls from this app, so you can’t call them here.",
     may_have_stopped: "They may have asked us to stop calling, or we couldn’t check what they said. Ask them yourself first.",
     no_consent: "You can call them from here once they’ve said yes to it.",
@@ -693,6 +696,9 @@ export const en = {
     kept: "Your space is kept with your Google account. It isn’t deleted by itself.",
     signedIn: (name: string) => `You’re signed in as ${name}`,
     signOut: "Sign out",
+    closeWhat:
+      "Closing doesn’t delete anything. You can open it again in this browser until it ends, and so can anyone else who uses this browser.",
+    close: "Close this space",
     failed: "Signing in didn’t work. Try again in a moment.",
   },
 
@@ -757,6 +763,7 @@ export const en = {
     lookingAroundNamed: (name: string) =>
       `Just looking around? Skip this. You already have a practice person, ${name}, to try calls with.`,
     addElse: "Add someone else",
+    samples: "We’ve added a few sample people, so you can try the app. They’re made up: nobody can call or write to them.",
   },
   setupPractice: {
     title: "Try a call",

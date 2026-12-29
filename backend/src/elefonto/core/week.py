@@ -18,7 +18,7 @@ from . import availability
 from .availability import Slot, Weekday
 from .hours import DAYS as WEEKDAYS
 from .hours import RingHours
-from .rules import Person, why_not_reach
+from .rules import Person, Refusal, why_not_reach
 from .today import days_since
 
 DAYS = 7
@@ -211,8 +211,10 @@ class Week:
 
 
 def may_plan(person: Person, now: datetime) -> bool:
-    """Adults who said yes to calls. The practice person is played by the user."""
-    return person.is_adult and not person.is_practice and why_not_reach(person, now) is None
+    """Adults who said yes to calls, and the made-up ones of a judge's space, whom nobody can call.
+    The practice person is played by the user."""
+    may = why_not_reach(person, now) in (None, Refusal.SAMPLE)
+    return person.is_adult and not person.is_practice and may
 
 
 def _callable(day: date, person: Person) -> Slot:

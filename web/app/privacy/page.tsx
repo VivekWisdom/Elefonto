@@ -114,7 +114,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "One cookie",
-    "A random key that opens your space. The database holds only a scrambled form of it. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. There are no ads and no trackers.",
+    "A random key that opens your space. The database holds only a scrambled form of it. If you close your space without an account, the key stays in this browser, so that you can open it again there until the space ends. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. There are no ads and no trackers.",
   ],
   [
     "Your Google account, if you sign in",

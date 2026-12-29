@@ -93,6 +93,8 @@ def names(paired: store.Paired) -> dict:
 
 async def invite(person: Person) -> InviteCode:
     """For the user to send. It works once, and replaces the one before."""
+    if person.is_sample:
+        raise HTTPException(409, Refusal.SAMPLE)
     if person.stopped_at:
         raise HTTPException(409, Refusal.STOPPED)
     if details.missing(person):  # agreeing there is a yes to calls, by a clock we don't know yet
@@ -114,18 +116,26 @@ def address_of(request: Request) -> str:
     return sent or (request.client.host if request.client else "")
 
 
-async def waiting(request: Request, code: str) -> store.Paired:
-    """Whose code it is. Used, expired, unknown and never made all look the same."""
-    now, address = time.monotonic(), address_of(request)
+def refuse_guesses(request: Request) -> None:
+    now = time.monotonic()
     for known in list(_wrong):
         _wrong[known] = [when for when in _wrong[known] if now - when < WRONG_CODES_IN]
         if not _wrong[known]:
             del _wrong[known]
-    if len(_wrong.get(address, [])) >= WRONG_CODES:
+    if len(_wrong.get(address_of(request), [])) >= WRONG_CODES:
         raise HTTPException(429, "Too many wrong codes")
+
+
+def count_a_guess(request: Request) -> None:
+    _wrong[address_of(request)].append(time.monotonic())
+
+
+async def waiting(request: Request, code: str) -> store.Paired:
+    """Whose code it is. Used, expired, unknown and never made all look the same."""
+    refuse_guesses(request)
     found = await store.find_invite(fingerprint(code))
     if found is None or found.user.expired:
-        _wrong[address].append(now)
+        count_a_guess(request)
         raise HTTPException(404, "This code doesn't work any more")
     if found.person.stopped_at:
         raise HTTPException(409, Refusal.STOPPED)

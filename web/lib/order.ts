@@ -7,7 +7,7 @@ import type { Person } from "./people.ts";
  */
 export function inOrder(people: Person[]) {
   const group = (one: Person) =>
-    one.is_practice ? 3 : one.stopped ? 2 : one.may_have_stopped || !one.consent_at ? 0 : 1;
+    one.is_practice ? 3 : one.stopped ? 2 : one.may_have_stopped || (!one.consent_at && !one.is_sample) ? 0 : 1;
   const days = (one: Person) => one.days_since ?? Number.MAX_SAFE_INTEGER;
   return [...people].sort((a, b) => group(a) - group(b) || days(b) - days(a));
 }

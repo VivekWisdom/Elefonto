@@ -10,10 +10,11 @@ const files = ["app", "components"].flatMap((folder) =>
     .map((file) => path.join(folder, file)),
 );
 
-test("only the pages with tabs get wider, also in the tour: never a call or the setup", () => {
+test("only the pages with tabs and the setup get wider, also in the tour: never a call", () => {
   const wide = files.filter((file) => /\sdata-wide[\s>=]/.test(readFileSync(path.join(web, file), "utf8")));
   assert.deepEqual(wide, [
     path.join("app", "(app)", "layout.tsx"),
+    path.join("app", "setup", "page.tsx"),
     path.join("app", "tour", "tour-screen.tsx"),
   ]);
 });
@@ -43,4 +44,10 @@ test("in the calendar the days stand first, then their people and the suggestion
   const code = readFileSync(path.join(web, "app/(app)/calendar/calendar-screen.tsx"), "utf8");
   const [days, people, suggested] = ["<Days", "{dayHeading(day", "<Suggested"].map((part) => code.indexOf(part));
   assert.ok(days > 0 && days < people && people < suggested);
+});
+
+test("on a computer the setup has its step beside how far they are, and a phone sees neither twice", () => {
+  const code = readFileSync(path.join(web, "app/setup/setup-screen.tsx"), "utf8");
+  assert.match(code, /className="hidden [^"]*wide:sticky[^"]*wide:h-dvh/);
+  assert.match(code, /ref=\{top\} tabIndex=\{-1\} className="[^"]*wide:sr-only"/);
 });
