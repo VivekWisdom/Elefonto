@@ -117,7 +117,7 @@ The greeting doesn't speak of the summary, to stay short. The person knows of it
 
 ## Calls at a set time
 
-**Not made at Sarvam yet, and never tried.** The code is in `core/timed_calls.py` and `api/timed_calls.py`, switched off. It uses this same agent, "Elefonto rings", in a new version whose number goes into `TIMED_CALLS_AGENT_VERSION`. A ring by a press keeps `RING_OUT_AGENT_VERSION`. The variables, the tool and the length stay as above. Our greeting replaces the agent's for each call: `begins()`, then the user's approved words or the usual question, in one of 11 languages.
+**Tried in one typed chat in Hindi, never yet on a phone, and off on the live site.** The code is in `core/timed_calls.py` and `api/timed_calls.py`. For the test site a copy of the agent, "Elefonto rings staging", was made at Sarvam on 30 December: version 1 for a ring by a press, version 2 for calls at a set time, in all 11 languages, with its alert going to the test site and a secret of its own. "Elefonto rings" itself wasn't changed. The live site would use this same agent, "Elefonto rings", in a new version whose number goes into `TIMED_CALLS_AGENT_VERSION`. A ring by a press keeps `RING_OUT_AGENT_VERSION`. The variables, the tool and the length stay as above. Our greeting replaces the agent's for each call: `begins()`, then the user's approved words or the usual question, in one of 11 languages.
 
 In the new version only these parts of the instructions differ:
 
@@ -148,7 +148,7 @@ Before it is switched on, each step with the owner's yes:
 
 1. `scripts/eval_timed.py` in all languages (costs Sarvam credits), and somebody who speaks each language reads the new texts.
 2. The migration `20261229215627_timed_calls.sql`. Then two secrets in Supabase's vault: `timer_url` (the site's address with `/api/timed-calls/run`) and `timer_secret`. The same secret is `TIMER_SECRET` on Vercel.
-3. The new version at Sarvam, with a text chat in Hindi, English and two other languages: a stop, "don't write this down", a made-up emergency (it sends a real alert).
+3. The new version at Sarvam, with all 11 languages under "Languages allowed" (our server names the language of each call), and a text chat in Hindi, English and two other languages: a stop, "don't write this down", a made-up emergency (it sends a real alert).
 4. The settings on Vercel, `TIMED_CALLS=1` last, and a deploy.
 5. The first call to the owner's own phone, set for a few minutes later, then one that is skipped and one that nobody picks up. Each on its own day.
 
