@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
+import { Chevron } from "@/components/chevron";
 import { Column, Columns, sheet } from "@/components/columns";
 import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useMe, useWords } from "@/components/screens";
 import { useLoad } from "@/lib/api";
-import { inOrder } from "@/lib/order";
+import { inOrder, onScreen } from "@/lib/order";
 import { accountWords, canWrite, inShort, type Person } from "@/lib/people";
 import { hint, primary, title } from "@/lib/ui";
 import type { Words } from "@/lib/words";
@@ -29,6 +30,9 @@ export function PeopleScreen() {
   const t = useWords();
   const texts = canWrite(useMe());
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
+  const shown = onScreen(data);
+  // Hidden in the list, but never out of reach: their page has the earlier calls and "Start over".
+  const hidden = data.find((person) => !shown.includes(person));
   return (
     <Columns className="wide:grid-rows-[auto_1fr]">
       <h1 className={`${title} wide:pb-6`}>{t.people.title}</h1>
@@ -36,7 +40,7 @@ export function PeopleScreen() {
         aria-label={t.circles.yours}
         className={`-my-4 flex flex-col divide-y divide-foreground/10 wide:col-start-1 wide:row-start-2 wide:my-0 ${sheet} wide:py-1`}
       >
-        {inOrder(data).map((person) => (
+        {inOrder(shown).map((person) => (
           <li key={person.id}>
             <Link
               href={`/people/${person.id}`}
@@ -63,6 +67,17 @@ export function PeopleScreen() {
           </Link>
         </Foot>
         <Groups />
+        {hidden && (
+          <Link
+            href={`/people/${hidden.id}`}
+            className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 text-xl font-semibold focus-visible:outline-4 focus-visible:outline-foreground"
+          >
+            <span className="min-w-0 flex-1">{t.practiceCall}</span>
+            <span className="text-muted">
+              <Chevron />
+            </span>
+          </Link>
+        )}
       </Column>
     </Columns>
   );
