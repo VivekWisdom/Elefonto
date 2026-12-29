@@ -4,6 +4,8 @@ The AI stays on the call only for this, and only until the user switches it off 
 Nothing said is kept: it isn't in the recap, the memories, the mood or the logs.
 """
 
+import re
+import unicodedata
 from collections.abc import Iterable
 from difflib import SequenceMatcher
 
@@ -83,13 +85,44 @@ def prompt(source: Language, target: Language, relation: str, *, user_speaks: bo
     )
 
 
+def is_well_formed(original: str, text: str, target: Language) -> bool:
+    """In the right letters, and not much longer than what was said."""
+    return in_script(text, target) and len(text) <= LONGEST * max(len(original), 20)
+
+
 def is_usable(original: str, text: str, source: Language, target: Language) -> bool:
     """A wrong time or amount is worse than no translation, so it counts as a failure."""
-    return (
-        in_script(text, target)
-        and len(text) <= LONGEST * max(len(original), 20)
-        and numbers.survive(original, text, source, target)
+    return is_well_formed(original, text, target) and numbers.survive(
+        original, text, source, target
     )
+
+
+# Behind a full stop there has to be a word of some length, or "Dr. Mehta" would be torn apart.
+_SENTENCE_ENDS = re.compile(r"(?:(?<=[!?।॥])|(?<=[^\s.\d]{4}\.))\s+")
+_NO_END = ("prof.", "श्री.", "smt.")
+
+
+def first_sentence(said: str, at_least: int, then: int) -> tuple[str, str] | None:
+    """What was said up to the end of a sentence, and the rest: so many letters each. None if there is
+    no such place. "Take two after dinner. Not three." stays one, because the rest is too short to
+    make sense alone."""
+    for end in _SENTENCE_ENDS.finditer(said):
+        short = said[: end.start()].casefold().endswith(_NO_END)
+        if end.start() >= at_least and len(said) - end.end() >= then and not short:
+            return said[: end.start()], said[end.end() :]
+    return None
+
+
+def same_words(one: str, other: str) -> bool:
+    """Whether two texts are the same but for commas and capitals. A question is another sentence."""
+
+    def plain(text: str) -> list[str]:
+        kept = (
+            c if c.isalnum() or unicodedata.category(c)[0] == "M" or c == "?" else " " for c in text
+        )
+        return "".join(kept).casefold().replace("?", " ? ").split()
+
+    return plain(one) == plain(other)
 
 
 def is_echo(said: str, played: Iterable[tuple[str, float]], now: float) -> bool:

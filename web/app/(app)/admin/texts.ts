@@ -137,6 +137,7 @@ export const t = {
     phone_line: "The phone line",
     ring_out: "Ringing ordinary phones",
     family_call: "Family calls",
+    guard: "The guard that answers strangers",
     other: "Something else",
   },
 
@@ -226,6 +227,8 @@ export const t = {
     ask: "questions from recaps",
     trial_call: "practice calls",
     family: "family calls",
+    guard: "calls that the guard answers",
+    guard_turn: "sentences typed to the guard",
   },
   first50: "Not more than 50 are shown. Search for the others by email.",
   two: "Two accounts have this email, so nobody can tell which one is meant. Taking it back works, and counts for both.",

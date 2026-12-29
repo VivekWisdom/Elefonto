@@ -168,3 +168,30 @@ def test_a_note_may_have_its_number_in_words():
 def test_a_time_of_day_that_nobody_said_is_taken_out(said, source, text, target, wanted):
     assert numbers.without_added_part(said, text, source, target) == wanted
     assert numbers.survive(said, wanted, source, target)
+
+
+@pytest.mark.parametrize(
+    ("said", "text", "source", "target"),
+    [
+        ("சனி மற்றும் ஞாயிறு", "शनिवार और रविवार", TA, HI),
+        ("शनि और रविवार को आना", "Come on Saturday and Sunday", HI, EN),
+        ("Come Sat or Sunday", "শনিবার বা রবিবার এসো", EN, BN),
+    ],
+)
+def test_a_short_name_of_a_weekday_is_that_day(said, text, source, target):
+    assert survive(said, text, source, target)
+    assert survive(text, said, target, source)
+
+
+@pytest.mark.parametrize(
+    ("said", "text", "source", "target"),
+    [
+        ("சனி மற்றும் ஞாயிறு", "शुक्रवार और रविवार", TA, HI),
+        ("शनि और रविवार को आना", "Come on Monday and Sunday", HI, EN),
+        ("शनिवार को आना", "Come on Sunday", HI, EN),
+        ("शनिवार और रविवार को आना", "Come on Sunday", HI, EN),
+    ],
+)
+def test_another_weekday_is_never_taken_for_a_short_one(said, text, source, target):
+    assert not survive(said, text, source, target)
+    assert not survive(text, said, target, source)

@@ -15,10 +15,13 @@ from pydantic import BaseModel
 
 from .. import notify, push, rings, store
 from ..core import availability, limits
+from ..core import guard as guards
 from ..core.rules import Person, Refusal, may_leave_message, why_not_call
-from ..rooms import HOST, RELATIVE
+from ..rooms import DECLINE, HOST, RELATIVE
 from ..stores import accounts, direct
+from ..stores import guard as guarded
 from ..stores.direct import Direct, Side
+from ..stores.guard import GuardCall
 from . import help_ring, places
 from .accounts import connected
 from .who import Anyone, MyAccount, my_person
@@ -46,7 +49,10 @@ class State(BaseModel):
 class Rings(BaseModel):
     id: UUID
     name: str  # what the one who is rung calls them
-    person_id: int  # their own row, to ring back
+    person_id: (
+        int | None
+    )  # their own row, to ring back. None: a stranger, whom the guard lets through
+    says: str | None = None  # only of a stranger: what they said it is about
 
 
 class Incoming(BaseModel):
@@ -59,24 +65,31 @@ class Access(BaseModel):
     token: str
 
 
-async def _my_call(call_id: UUID, user: Anyone) -> tuple[Direct, Side] | store.Call:
-    """The call, and which of the two is asking. Phones ring for help too, and answer on the same
-    routes: then it is a call with the AI in the user's own space."""
+Mine = tuple[Direct, Side] | store.Call | GuardCall
+
+
+async def _my_call(call_id: UUID, user: Anyone) -> Mine:
+    """The call, and which of the two is asking. Phones ring for help and for the guard too, and answer
+    on the same routes: then it is a call with the AI in the user's own space."""
     call = await direct.find(call_id)
     for side in (call.caller, call.rung) if call else ():
         if side.user.id == user.id:
             return call, side
     if call is None and (needs_help := await help_ring.find(call_id, user)):
         return needs_help
+    if call is None and guards.is_on():
+        stranger = await guarded.find(call_id)
+        if stranger and stranger.user.id == user.id:
+            return stranger
     raise HTTPException(404, "No such call")
 
 
-MyCall = Annotated[tuple[Direct, Side] | store.Call, Depends(_my_call)]
+MyCall = Annotated[Mine, Depends(_my_call)]
 
 
-def _only(mine: tuple[Direct, Side] | store.Call, *, caller: bool | None = None) -> Direct:
+def _only(mine: Mine, *, caller: bool | None = None) -> Direct:
     """For a call between two accounts, and only the caller or only the one who is rung."""
-    if isinstance(mine, store.Call):
+    if not isinstance(mine, tuple):
         raise HTTPException(404, "No such call")
     call, side = mine
     if caller not in (None, side is call.caller):
@@ -134,11 +147,16 @@ async def call(user: MyAccount, wanted: Wanted) -> NewDirect:
     return NewDirect(id=call_id, name=person.name, silent=silent)
 
 
-@router.get("")
+@router.get("", response_model_exclude_unset=True)
 async def who_rings(user: Anyone) -> Incoming:
     """For an open page."""
+    if guards.is_on() and (stranger := await guarded.ringing_for(user.id)):
+        name = rings.STRANGER[user.language]
+        ring = Rings(id=stranger.id, name=name, person_id=None, says=stranger.message)
+        return Incoming(connected=True, call=ring)
     if not await accounts.has_any(user.id):
-        return Incoming(connected=False, call=None)
+        # The guard rings only the owner for now, whose open page has to go on asking.
+        return Incoming(connected=guards.is_on() and user.is_owner, call=None)
     found = await direct.ringing_for(user.id)
     ring = found and Rings(id=found.id, name=found.rung.person.name, person_id=found.rung.person.id)
     return Incoming(connected=True, call=ring)
@@ -149,6 +167,10 @@ async def state(mine: MyCall) -> State:
     """Never why it ended: whether they declined is theirs to say."""
     if isinstance(mine, store.Call):
         return State(state=await help_ring.state(mine))
+    if isinstance(mine, GuardCall):
+        rings_now = mine.rings(datetime.now(UTC))
+        talks = mine.answered and not mine.ended
+        return State(state="ringing" if rings_now else "talking" if talks else "ended")
     return State(state=_only(mine).state(datetime.now(UTC)))
 
 
@@ -156,6 +178,10 @@ async def state(mine: MyCall) -> State:
 async def answer(mine: MyCall) -> Access:
     if isinstance(mine, store.Call):
         await help_ring.wait_until_open(mine)
+        return _access(mine.id, HOST)
+    if isinstance(mine, GuardCall):
+        if not await guarded.answer(mine.id):
+            raise HTTPException(409, "over")
         return _access(mine.id, HOST)
     call = _only(mine, caller=False)
     [person] = await accounts.with_their_side(call.rung.user.id, [call.rung.person])
@@ -170,6 +196,11 @@ async def answer(mine: MyCall) -> Access:
 async def decline(mine: MyCall) -> None:
     if isinstance(mine, store.Call):
         return  # nobody waits for the user, and the ring stops on that phone
+    if isinstance(mine, GuardCall):
+        from .app import tell_the_ai
+
+        await tell_the_ai(mine.id, DECLINE)
+        return
     call = _only(mine, caller=False)
     if not call.answered:
         await direct.end(call)
@@ -187,6 +218,8 @@ async def join(mine: MyCall) -> Access:
 @router.post("/{call_id}/end", status_code=204)
 async def end(mine: MyCall) -> None:
     """Either of the two hung up, or the caller gave up."""
+    if isinstance(mine, GuardCall):
+        return  # they have left the room, and that is all
     await direct.end(_only(mine))
 
 

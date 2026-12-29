@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import httpx
 
 from .config import VISITOR_NAMES, demo_names
-from .core import kept_words, limits, mammi, samples
+from .core import guard, kept_words, limits, mammi, samples
 from .core.companion import Memory
 from .core.month import LASTS, Choice
 from .core.openings import Style, Voice
@@ -749,15 +749,21 @@ async def finish_other(call_id: UUID, notes: Sequence[Note], *, urgent: bool = F
     await _set_other(call_id, recap="ready" if texts else "none", notes=texts, urgent=urgent)
 
 
+async def warn_of_other(call_id: UUID, warning: str) -> None:
+    """The message may be fraud, or a part of the call wasn't read. See core/guard.py."""
+    await _set_other(call_id, warning=warning)
+
+
 async def other_failed(call_id: UUID) -> None:
     await _set_other(call_id, recap="failed")
 
 
 async def other_calls_of(user_id: int) -> list[dict]:
-    """Newest first."""
+    """Newest first. The column for warnings is asked for only while something writes it."""
+    columns = "id,created_at,phone_ending,urgent,recap,notes"
     params = {
         "user_id": f"eq.{user_id}",
-        "select": "id,created_at,phone_ending,urgent,recap,notes",
+        "select": f"{columns},warning" if guard.is_on() else columns,
         "order": "created_at.desc",
         "limit": RECENT_CALLS,
     }

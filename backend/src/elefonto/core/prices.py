@@ -62,6 +62,7 @@ class Feature(StrEnum):
     PHONE_LINE = "phone_line"
     RING_OUT = "ring_out"
     FAMILY_CALL = "family_call"
+    GUARD = "guard"  # an AI that answers strangers, and trying it
     OTHER = "other"
 
 

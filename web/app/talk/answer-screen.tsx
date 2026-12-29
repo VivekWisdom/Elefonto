@@ -92,10 +92,17 @@ export function AnswerScreen() {
       </>
     );
   }
+  const stranger = call.person_id === null;
   if (phase === "ringing") {
     return (
       <>
-        <Now logo="together" what={t.rings(call.name)} more={t.noAi} />
+        <Now
+          logo="together"
+          what={t.rings(call.name)}
+          more={stranger ? words.guard.nobodyChecked : t.noAi}
+        >
+          {call.says && <p className="text-2xl wrap-anywhere">{words.guard.theySay(call.says)}</p>}
+        </Now>
         <div className="flex flex-col gap-4">
           {error && (
             <p role="alert" className="text-xl text-danger">
@@ -125,7 +132,11 @@ export function AnswerScreen() {
   if (phase === "talking") {
     return (
       <>
-        <Now logo="together" what={ring.talking(call.name)} more={t.noAi} />
+        <Now
+          logo="together"
+          what={stranger ? call.name : ring.talking(call.name)}
+          more={stranger ? words.guard.nobodyChecked : t.noAi}
+        />
         <button type="button" className={danger} onClick={hangUp}>
           {ring.leave}
         </button>
@@ -136,9 +147,16 @@ export function AnswerScreen() {
     <>
       <Now
         logo="together"
-        what={phase === "talked" ? ring.youTalked(call.name) : t.missed(call.name)}
+        what={
+          stranger
+            ? ring.ended
+            : phase === "talked"
+              ? ring.youTalked(call.name)
+              : t.missed(call.name)
+        }
       />
-      {phase === "talked" ? (
+      {/* What came of a stranger's call is on the guard's page. */}
+      {call.person_id === null ? null : phase === "talked" ? (
         <div className="text-left">
           <OurTime person={{ id: call.person_id }} />
         </div>

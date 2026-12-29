@@ -1,13 +1,17 @@
 import type { Words } from "./words/index.ts";
 
 /** What a notification says, by its kind in `notify.py`. */
-export function saysOf({ notify, numbers, account, family, texts }: Words) {
+export function saysOf({ notify, numbers, account, family, texts, guard, longCalls }: Words) {
   const { emergency, rang, onLine, chatted, asked, ready, wrote, works } = notify;
   return {
     ...{ emergency, rang, on_line: onLine, chatted, asked, ready, wrote, test: works },
     ...{ direct: account.callsYou, broken: numbers.broken, answered: family.answered },
     ...{ nearly_spent: numbers.nearlySpent, spent: numbers.allSpent },
+    ...{ long_call: longCalls.says, long_call_fine: longCalls.saysFine },
+    long_call_over: longCalls.saysOver,
     ready_texts: texts.ready,
+    ...{ guard_rings: guard.says.rings, guard_away: guard.says.away, guard_worry: guard.says.worry },
+    ...{ guard_message: guard.says.message, guard_danger: guard.says.danger },
   };
 }
 
@@ -22,7 +26,7 @@ export const worker = `function () {
     // Browsers keep the script they got when notifications were turned on. This fetches today's texts.
     event.waitUntil(self.registration.update().catch(() => {}));
     // An open page then shows it at once, instead of the next time it asks.
-    if (kind === "direct") {
+    if (kind === "direct" || kind === "guard_rings") {
       event.waitUntil(
         self.clients.matchAll({ type: "window" }).then((pages) => {
           for (const page of pages) page.postMessage("ringing");
@@ -45,7 +49,7 @@ export const worker = `function () {
         badge: "/badge-96.png",
         tag,
         renotify: Boolean(tag),
-        requireInteraction: kind === "emergency",
+        requireInteraction: kind === "emergency" || kind === "guard_danger",
         data: { open, kind },
       }),
     );

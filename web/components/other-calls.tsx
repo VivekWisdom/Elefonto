@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, useLoad } from "@/lib/api";
+import type { Caution } from "@/lib/guard";
 import { langOf } from "@/lib/languages";
 import type { Me } from "@/lib/people";
 import { clockIn, dateIn, dayAndMonth, ownZone } from "@/lib/times";
 import { hint, quiet, secondary } from "@/lib/ui";
 import { boxed, folds } from "./columns";
 import { Fold } from "./fold";
+import { FraudWarning } from "./fraud-warning";
 import { useWords } from "./screens";
 
 type OtherCall = {
@@ -24,6 +26,8 @@ type OtherCall = {
   may_have_stopped: boolean;
   /** They have an account too, and can be rung back. */
   connected: boolean;
+  /** What a stranger said may be fraud. Only while the guard is on. */
+  warning?: Caution;
 };
 
 const REFRESH_MS = 30_000; // an emergency shows up here too
@@ -127,8 +131,14 @@ export function OtherCalls({ children }: Around) {
           {call.may_have_stopped && (
             <span className="block text-danger">{words.whyNot.may_have_stopped}</span>
           )}
+          {call.warning === "fraud" && (
+            <span className="block text-danger [[open]>summary>&]:hidden">
+              {words.guard.mayBeFraud}
+            </span>
+          )}
         </summary>
         <div className="flex flex-col items-start gap-2 pb-2">
+          <FraudWarning caution={call.warning} />
           {call.urgent ? (
             <>
               <p className="text-xl">{t.emergency}</p>

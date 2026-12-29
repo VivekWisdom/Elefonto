@@ -14,7 +14,16 @@ type ToApp =
   /** All of them, for the page to tick from. Only apps from 0.4.1 know it. */
   | { type: "list-contacts" }
   | { type: "version" }
-  | { type: "share"; text: string };
+  | { type: "share"; text: string }
+  /** The alert about long calls: what Android allows, its page for one of them, or an end. From 0.5.0. */
+  | { type: "long-calls"; ask: "look" | "stop" | "calls" | "whatsapp" | "notices" | "settings" }
+  /** `says`: what the phone's own notices say, because they come while the app is closed. */
+  | { type: "watch-calls"; key: string; says: Record<string, string> };
+
+/** What Android allows on this phone now. `there`: it can do it at all. */
+export type Allowed = { there: boolean } & Partial<
+  Record<"on" | "calls" | "whatsapp" | "notices" | "runs", boolean>
+>;
 
 type FromApp =
   | { type: "push-token"; platform: "android" | "ios"; token: string }
@@ -22,6 +31,7 @@ type FromApp =
   | { type: "contacts"; people: Picked[] }
   | { type: "contact-list"; allowed: boolean; people: Picked[] }
   | { type: "version"; version: string }
+  | ({ type: "long-calls" } & Allowed)
   /** A line on the phone was pressed. From 0.4.2. */
   | { type: "open"; page: string };
 
@@ -42,7 +52,7 @@ export function tellApp(message: ToApp) {
 }
 
 /** What a line on the phone may open. The same list as in `mobile/src/logic/links.ts`. */
-const PAGE = /^(\/live#[0-9a-f-]{36}|\/people\/\d{1,12})$/;
+const PAGE = /^(\/(live|long-call)#[0-9a-f-]{36}|\/people\/\d{1,12}|\/long-calls)$/;
 /** A call may be going on there, or someone may need help, so a press elsewhere leaves them alone. */
 const STAYS = /^\/(ring|talk|call|help|family)(\/|$)/;
 
@@ -68,6 +78,16 @@ export function read(detail: unknown): FromApp | null {
   if (type === "open" && text(page) && PAGE.test(page)) return { type, page };
   if (type === "version" && text(version) && /^[\d.]{1,20}$/.test(version)) {
     return { type, version };
+  }
+  if (type === "long-calls" && typeof found.there === "boolean") {
+    const { there, on, calls, whatsapp, notices, runs } = found as Allowed;
+    const yes = (value: unknown) => value === true;
+    return {
+      type,
+      there,
+      ...{ on: yes(on), calls: yes(calls), whatsapp: yes(whatsapp) },
+      ...{ notices: yes(notices), runs: yes(runs) },
+    };
   }
   if (type === "contacts" && Array.isArray(people)) return { type, people: named(people) };
   if (type === "contact-list" && Array.isArray(people) && typeof allowed === "boolean") {
@@ -104,4 +124,26 @@ export function askVersion(heard: (version: string) => void) {
   const stop = hearApp((message) => message.type === "version" && heard(message.version));
   tellApp({ type: "version" });
   return stop;
+}
+
+/**
+ * What this phone can do about long calls, each time that it changes. A browser and an older app can't,
+ * and say nothing, so after a moment that is the answer. Returns what stops waiting.
+ */
+export function watchAllowed(heard: (allowed: Allowed) => void, silentFor = 2000) {
+  if (!inPhoneApp()) {
+    const now = setTimeout(() => heard({ there: false }), 0);
+    return () => clearTimeout(now);
+  }
+  const silence = setTimeout(() => heard({ there: false }), silentFor);
+  const stop = hearApp((message) => {
+    if (message.type !== "long-calls") return;
+    clearTimeout(silence);
+    heard(message);
+  });
+  tellApp({ type: "long-calls", ask: "look" });
+  return () => {
+    clearTimeout(silence);
+    stop();
+  };
 }

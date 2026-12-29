@@ -1,4 +1,5 @@
 import { isLanguage, type Language } from "../../../web/lib/languages.ts";
+import { type Allowed, type Ask, ASKS, readStart, type Says } from "./long-calls.ts";
 
 /**
  * What the app and the website say to each other, and which addresses the app shows itself. The
@@ -15,6 +16,9 @@ export type FromPage =
   | { type: "list-contacts" }
   | { type: "version" }
   | { type: "share"; text: string }
+  /** The alert about long calls: what does Android allow, open its page for one of them, or stop. */
+  | { type: "long-calls"; ask: Ask }
+  | { type: "watch-calls"; key: string; says: Says }
   /** Not from the website: the answer to `pkceScript`. */
   | { type: "pkce"; verifier: string; challenge: string };
 
@@ -28,6 +32,7 @@ export type ToPage =
   | { type: "contact-list"; allowed: boolean; people: Person[] }
   /** Only when asked. A website that doesn't know it never asks. */
   | { type: "version"; version: string }
+  | ({ type: "long-calls" } & Allowed)
   /** A line on the phone was pressed. An older website drops it and stays where it is. */
   | { type: "open"; page: string };
 
@@ -55,7 +60,7 @@ export function fromPage(data: string, url: string, site: string): FromPage | nu
     return null;
   }
   if (typeof said !== "object" || said === null) return null;
-  const { type, signed_in, language, token, text, verifier, challenge } = said;
+  const { type, signed_in, language, token, text, verifier, challenge, ask, key, says } = said;
   switch (type) {
     case "ready":
       return typeof signed_in === "boolean" && isLanguage(language)
@@ -72,6 +77,12 @@ export function fromPage(data: string, url: string, site: string): FromPage | nu
       return { type };
     case "share":
       return typeof text === "string" && text.trim() ? { type, text } : null;
+    case "long-calls":
+      return ASKS.includes(ask as Ask) ? { type, ask: ask as Ask } : null;
+    case "watch-calls": {
+      const start = readStart(key, says);
+      return start && { type, ...start };
+    }
     case "pkce":
       return typeof verifier === "string" &&
         typeof challenge === "string" &&

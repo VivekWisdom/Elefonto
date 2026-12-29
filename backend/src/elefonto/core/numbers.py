@@ -244,6 +244,22 @@ _DAYS_TOO: dict[Language, str] = {
     Language.MALAYALAM: "തിങ്ക|ചൊവ്വ|ബുധ|വ്യാഴ|വെള്ളി|ശനി|ഞായ|മൺഡേ|ഫ്രൈഡേ|സാറ്റർഡേ|സൺഡേ|സണ്ടേ",
 }
 
+# The same by day, Monday to Sunday. "Saturday and Sunday" is "शनि और रविवार" for many, and in Tamil
+# Saturday alone could be Saturn. So a day that seems to be missing isn't, if its short name is there.
+_SHORT_DAYS: dict[Language, str] = {
+    Language.ENGLISH: r"mon tues? wed thur?s? fri sat sun",
+    Language.HINDI: "सोम मंगल बुध गुरु|वीरवार शुक्र|जुमे शनि रवि|संडे",
+    Language.MARATHI: "सोम मंगळ बुध गुरु|गुरू शुक्र शनि रवि",
+    Language.BENGALI: "সোম মঙ্গল বুধ বৃহস্পতি শুক্র শনি রবি|রোববার",
+    Language.GUJARATI: "સોમ મંગળ બુધ ગુરુ|ગુરૂ શુક્ર શનિ રવિ",
+    Language.PUNJABI: "ਸੋਮ ਮੰਗਲ ਬੁੱਧ|ਬੁਧ ਵੀਰ ਸ਼ੁੱਕਰ|ਜੁੰਮ ਸ਼ਨੀ|ਸ਼ਨਿੱਚਰ ਐਤ",
+    Language.ODIA: "ସୋମ ମଙ୍ଗଳ ବୁଧ ଗୁରୁ ଶୁକ୍ର ଶନି ରବି",
+    Language.TAMIL: "திங்க செவ்வா புதன வியாழ வெள்ளி சனி ஞாயி",
+    Language.TELUGU: "సోమ మంగళ బుధ గురు|బేస్త శుక్ర శని ఆది",
+    Language.KANNADA: "ಸೋಮ ಮಂಗಳ ಬುಧ ಗುರು ಶುಕ್ರ ಶನಿ ಭಾನು|ರವಿವಾರ|ಆದಿತ್ಯ",
+    Language.MALAYALAM: "തിങ്ക ചൊവ്വ ബുധ വ്യാഴ വെള്ളി ശനി ഞായ",
+}
+
 
 def _same_letters(text: str) -> str:
     """Letters such as ढ़ can be typed in two ways that look the same."""
@@ -558,7 +574,8 @@ def days_in(text: str, language: Language) -> set[int]:
     } | {day for day, beside in _DAYS_BESIDE.get(language, {}).items() if re.search(beside, text)}
 
 
-def _as_read(text: str, language: Language) -> said_numbers.Reading:
+def as_read(text: str, language: Language) -> tuple[str, said_numbers.Reading]:
+    """What is found in a text, and the text in which its places count."""
     text = in_digits(text, language)
     if language is Language.ENGLISH:
         text = re.sub(
@@ -571,7 +588,27 @@ def _as_read(text: str, language: Language) -> said_numbers.Reading:
             text,
             flags=re.IGNORECASE,
         )
-    return said_numbers.read(text, language)
+    return text, said_numbers.read(text, language)
+
+
+def days_at(text: str, language: Language) -> list[tuple[int, int, int]]:
+    """Each weekday, 0 for Monday, and where it begins and ends. Also those said in English."""
+    found = []
+    for one in {language, Language.ENGLISH}:
+        names = [
+            (name, day) for day, names in enumerate(_DAYS[one].split()) for name in names.split("|")
+        ] + [(name, day) for day, name in _DAYS_BESIDE.get(one, {}).items()]
+        for name, day in names:
+            for match in re.finditer(rf"(?<!\w){_same_letters(name)}", text, re.IGNORECASE):
+                found.append((match.start(), match.end(), day))
+    return sorted(found)
+
+
+def _are_named(days: set[int], text: str, language: Language) -> bool:
+    """Whether each of these is there, even if only by its short name."""
+    names, text = _SHORT_DAYS[language].split(), _same_letters(text).casefold()
+    end = r"\b" if language is Language.ENGLISH else ""
+    return all(re.search(rf"(?<!\w)(?:{_same_letters(names[day])}){end}", text) for day in days)
 
 
 def _names_a_day(text: str, language: Language) -> bool:
@@ -588,7 +625,7 @@ def without_added_part(original: str, text: str, source: Language, target: Langu
 
     Elsewhere it stays: in Hindi, dinner is "the night's food".
     """
-    said = _as_read(original, source)
+    _, said = as_read(original, source)
     # "15:26" says the half of the day too.
     if not said.facts or said.parts or any(fact.half for fact in said.facts):
         return text
@@ -624,9 +661,15 @@ def survive(
 
     When not `strict`, a number may also have become a word that only a reader can check.
     """
-    before, after = _as_read(original, source), _as_read(text, target)
+    (_, before), (_, after) = as_read(original, source), as_read(text, target)
     days, translated = days_in(original, source), days_in(text, target)
-    if days and days != translated and (translated or (strict and not _names_a_day(text, target))):
+    if not days or not translated:
+        if days and strict and not _names_a_day(text, target):
+            return False
+    elif not (
+        _are_named(days - translated, text, target)
+        and _are_named(translated - days, original, source)
+    ):
         return False
     if day_words.differ(original, text, source, target):
         return False

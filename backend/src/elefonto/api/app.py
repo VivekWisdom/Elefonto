@@ -68,6 +68,7 @@ from ..core import (
     today,
     translation,
 )
+from ..core import long_call as long_calls
 from ..core.age import STARTS_SLOW, AgeGroup, is_adult
 from ..core.availability import Availability
 from ..core.flow import Outcome, State
@@ -96,9 +97,11 @@ from ..stores import admin as changes_made
 from ..stores import costs as costs_kept
 from ..stores import elephant as told_him
 from ..stores import family as family_calls
+from ..stores import guard as guarded_calls
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
+from ..stores import long_call as calls_that_were_long
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from ..switches import Feature
@@ -117,6 +120,7 @@ from . import (
     health,
     judges,
     live_tell,
+    long_call,
     messages,
     my_hours,
     overview,
@@ -132,6 +136,7 @@ from . import budget as money
 from . import chat as chats
 from . import family as families
 from . import feedback as thoughts
+from . import guard as guards
 from . import help as helping
 from . import line as line_switches
 from . import live as going_on
@@ -154,6 +159,7 @@ app.include_router(direct.router)
 app.include_router(messages.router)
 app.include_router(chats.router)
 app.include_router(direct_texts.router)
+app.include_router(long_call.router)
 app.include_router(circles.router)
 app.include_router(dial.router)
 app.include_router(judges.router)
@@ -164,6 +170,7 @@ app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
 app.include_router(written.router)
+app.include_router(guards.router)
 app.include_router(costs.router)
 app.include_router(money.router)
 app.include_router(tests.router)
@@ -541,6 +548,9 @@ class Me(BaseModel):
     tell_talks: bool  # and understands "no, make it seven", or two things at once
     tell_live: bool  # and holds a live talk
     can_chat: bool  # one chat for each person, on their page
+    can_guard: bool  # have strangers answered by the guard, and try it
+    sees_guard: bool  # and be told of its calls, also those of others
+    can_watch_calls: bool  # their phone can tell their family that they are on a long call
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     can_family_call: bool  # one call for up to twelve, each in their own language
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
@@ -1658,6 +1668,7 @@ class OtherCall(BaseModel):
     name: str | None = None
     may_have_stopped: bool = False
     connected: bool = False  # they have an account, and can be rung back
+    warning: guards.guard.Caution | None = None  # what a stranger said may be fraud, or wasn't read
 
 
 class NobodysLine(Exception):
@@ -1930,6 +1941,9 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_talks=telling.talks() and switches.allows(Feature.TELL),
         tell_live=telling.is_live() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
+        can_guard=guards.may_try(user),
+        sees_guard=guards.guard.is_on() and (user.is_owner or user.auth_user_id is not None),
+        can_watch_calls=long_calls.is_on() and user.auth_user_id is not None,
         rings_phones=ring_out.may_use(user) is not None,
         can_family_call=families.is_open() and user.is_kept,
         paused=paused_for(user),
@@ -2359,8 +2373,11 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         changes_made.forget_old_changes,
         costs_kept.forget_old,
         told_him.forget_old,
+        guarded_calls.forget_old,
     ):
         await by_itself(step)
+    if long_calls.is_on():  # before that, its tables may not be there
+        await by_itself(calls_that_were_long.forget_old)
     if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
     await by_itself(lambda: costs_kept.ran(costs_kept.CLEAN_UP))

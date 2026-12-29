@@ -1,6 +1,7 @@
 import type { Language } from "../../../web/lib/languages.ts";
 import type { Platform } from "./api.ts";
 import type { ContactList } from "./contacts.ts";
+import type { LongCalls } from "./long-calls.ts";
 import { type FromPage, fromPage, type Person, pkceScript, type ToPage, toPage } from "./bridge.ts";
 
 /** Someone using the app with the website's screens. `deviceToken` is set once they sign in. */
@@ -25,6 +26,7 @@ type Needs = {
   listContacts: () => Promise<ContactList>;
   /** Asks for what ringing needs, then gives the address for pushes. */
   pushToken: () => Promise<string | null>;
+  longCalls: LongCalls;
 };
 
 /** The app's side of the bridge, for as long as the web view is there. */
@@ -38,6 +40,8 @@ export function webApp(needs: Needs) {
   let waiting: string | null = null;
   /** The page behind a line that was pressed, until the website is there to open it. */
   let toOpen: string | null = null;
+  /** The page about long calls is open, so it hears what they allowed once they are back. */
+  let asksAboutCalls = false;
 
   const say = (message: ToPage) => needs.run(toPage(message, site));
 
@@ -55,6 +59,10 @@ export function webApp(needs: Needs) {
     const page = toOpen;
     toOpen = null;
     if (signedIn) say({ type: "open", page });
+  }
+
+  async function sayAboutCalls() {
+    say({ type: "long-calls", ...(await needs.longCalls.look().catch(() => ({ there: false }))) });
   }
 
   async function handOver() {
@@ -99,6 +107,7 @@ export function webApp(needs: Needs) {
       case "signed-out":
         signedIn = false;
         await keep({ deviceToken: null });
+        await needs.longCalls.stop().catch(() => null);
         break;
       case "pick-contacts":
         say({ type: "contacts", people: await needs.pickContacts().catch(() => []) });
@@ -110,6 +119,18 @@ export function webApp(needs: Needs) {
       }
       case "version":
         say({ type: "version", version: needs.version });
+        break;
+      case "long-calls":
+        asksAboutCalls = true;
+        if (message.ask === "stop") await needs.longCalls.stop().catch(() => null);
+        else if (message.ask !== "look") await needs.longCalls.allow(message.ask).catch(() => null);
+        await sayAboutCalls();
+        break;
+      case "watch-calls":
+        asksAboutCalls = true;
+        // If this fails, the page hears that it isn't on.
+        await needs.longCalls.start(message.key, message.says).catch(() => null);
+        await sayAboutCalls();
         break;
       case "share":
         needs.share(message.text);
@@ -135,5 +156,9 @@ export function webApp(needs: Needs) {
       openPage();
     },
     newPushToken: sayPushToken,
+    /** They are back in the app, perhaps from Android's settings. */
+    isBack: async () => {
+      if (ready && asksAboutCalls) await sayAboutCalls();
+    },
   };
 }

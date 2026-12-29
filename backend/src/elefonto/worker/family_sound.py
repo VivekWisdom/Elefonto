@@ -25,6 +25,7 @@ SHORTEST = 1.0  # seconds
 FLOOR = (
     60.0  # anything softer counts as this. Else the pauses would decide, where some send nothing
 )
+QUIET = 0.05  # of the loudest of a sentence. Below it nobody speaks
 LATEST = 1.0  # by how much one may hear it later: through a loudspeaker, over the internet
 
 
@@ -81,10 +82,22 @@ def _shape(loud: np.ndarray, *, smooth: bool) -> np.ndarray:
     return np.log(np.maximum(loud, FLOOR))
 
 
+def _heard_from(mine: Levels, start: float, end: float) -> tuple[float, float]:
+    """From the first sound at my microphone to the last. What was said is written down a moment after
+    it ended, and the silence until then is alike at every microphone: three people who had stopped
+    at once were all taken for each other, and nobody heard any of them."""
+    loud = mine.between(start, end)
+    sounds = np.flatnonzero(loud > max(FLOOR, loud.max(initial=0.0) * QUIET))
+    if not len(sounds):
+        return start, start
+    return start + sounds[0] * STEP, start + (sounds[-1] + 1) * STEP
+
+
 def is_from(mine: Levels, theirs: Levels, start: float, end: float) -> bool:
     """Whether my microphone only picked up somebody else: a relative beside me with a phone of their
     own, or their voice from my loudspeaker. It goes up and down as theirs does, and theirs is
     louder. That needs no words, so it works between any two languages."""
+    start, end = _heard_from(mine, start, end)
     if end - start < SHORTEST:
         return False
     long = end - start >= 2

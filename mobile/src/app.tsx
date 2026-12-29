@@ -3,7 +3,7 @@ import { Keyboard, Linking, StatusBar, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { isLanguage, type Language } from "../../web/lib/languages";
 import { makeCalls } from "./logic/calls";
-import { codeIn, connectCode, signInCode } from "./logic/links";
+import { codeIn, connectCode, pageInLink, signInCode } from "./logic/links";
 import { mayRing, refresh } from "./logic/pairing";
 import type { Account } from "./logic/web-app";
 import { CallScreen } from "./screens/call-screen";
@@ -65,6 +65,11 @@ export function App() {
       }
       const invited = connectCode(url, services.scheme, services.site);
       if (invited) openInvite(invited);
+      const page = pageInLink(url, services.scheme);
+      if (page) {
+        setOpens(page);
+        setInApp(true);
+      }
       const found = codeIn(url);
       if (found) setCode(found);
     };
