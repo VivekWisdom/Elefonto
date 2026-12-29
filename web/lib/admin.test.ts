@@ -3,7 +3,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import { madeUpMe } from "./made-up-people.ts";
 import { OUTCOMES, TASKS } from "./tell.ts";
-import { ownZone } from "./times.ts";
 import { screen } from "./testing/screen.ts";
 import { en } from "./words/en.ts";
 import { bn } from "./words/bn.ts";
@@ -84,15 +83,6 @@ const elephant = {
   },
   sentences: [{ id: "a1", day: "2026-12-27", said: "Call … now", language: "en", outcome: "missed", task: null }],
 };
-const steps = {
-  typed: false, said: "Call Nani", heard: "call nani", rough: false, language: "en", form: '{"task": "call"}',
-  form_people: ["Nani", "Ravi"],
-  matches: [{ name: "Nani", is_practice: false, chosen: true, said: "sure", heard: "maybe", clear: false }],
-  danger: 0.02, danger_from: 0.35, found: "no_danger", at_once: false, speaks: false, why_not: "task", fits: [],
-  took: { write: 1200, check: 300, decide: 2 },
-  card: { outcome: "card", checked: true, task: "call", person: { id: 3, name: "Nani" }, could_be: null, word: null },
-};
-
 beforeEach(() => {
   sent = [];
   refused = {};
@@ -272,11 +262,11 @@ test("before the database is ready nothing can be pressed, and the page says why
 });
 
 test("the numbers come first, the rest is folded, and the log is last", async () => {
-  const { elephant, t } = await texts();
+  const { t } = await texts();
   const shown = await page();
   // Without the accounts, which are folds in a fold.
   const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
-  assert.deepEqual(folds, [t.accounts, t.costs, t.dailyLimit, t.going, t.wrote, elephant.title, t.featuresOff(1), t.health, t.changes]);
+  assert.deepEqual(folds, [t.accounts, t.costs, t.dailyLimit, t.going, t.wrote, t.featuresOff(1), t.health, t.changes]);
   assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.search));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });
@@ -844,61 +834,6 @@ test("without an answer Settings is as it was, and says who reads it before anyt
 });
 
 // --- the elephant
-
-test("the elephant's counts are read once somebody opens them, and say who is in “Others”", async () => {
-  const { elephant: t } = await texts();
-  const shown = await page();
-  assert.ok(!sent.some(({ path }) => path.startsWith("/api/elephant")));
-  await open(shown, t.title);
-  const text = shown.text();
-  for (const each of [t.sentences(10), t.what.understood, t.ofThem(7, 10), "Tamil", t.few, t.fewHint, t.tasks.none]) {
-    assert.ok(text.includes(each), each);
-  }
-  assert.ok(text.indexOf("Tamil") < text.indexOf(t.few, text.indexOf(t.fewHint) + t.fewHint.length));
-  assert.ok(text.includes("Call … now"));
-});
-
-test("a sentence is deleted only after a second press, and the log has no word of it", async () => {
-  const { changed, elephant: t } = await texts();
-  const shown = await page();
-  await open(shown, t.title);
-  await shown.press(t.delete);
-  assert.ok(!sent.some(({ method }) => method === "DELETE"));
-  const [first] = shown.all("button").slice(shown.all("button").findIndex(({ props }) => props.autoFocus));
-  assert.equal(first.text, (await texts()).t.keep);
-  await shown.press(t.delete);
-  assert.deepEqual(sent.filter(({ method }) => method === "DELETE").map(({ path }) => path), ["/api/elephant/sentences/a1"]);
-  assert.equal(changed({ at: "", by: null, what: "sentence", about: null, old: null, new: "deleted" }), t.deleted);
-});
-
-test("the bench shows a typed sentence without a form, and says why", async () => {
-  const { elephant: t } = await texts();
-  const query = `timezone=${encodeURIComponent(ownZone())}&language=en`;
-  const typed = { ...steps, typed: true, form: null, card: null, took: { ...steps.took, write: null } };
-  answers[`POST /api/elephant/read?${query}`] = typed;
-  const shown = await page();
-  await open(shown, t.title);
-  const input = shown.all("input").find(({ props }) => props.maxLength === 500)!;
-  (input.props.onChange as (event: object) => void)({ target: { value: "Call Nani" } });
-  await shown.sized(0);
-  const form = shown.all("form").find((one) => one.text.includes(t.read))!; // the first is a search
-  (form.props.onSubmit as (event: object) => void)({ preventDefault: () => null });
-  await shown.settle();
-  assert.deepEqual(sent.at(-1)?.json, { said: "Call Nani" });
-  const text = shown.text();
-  for (const each of [t.leftOut, t.noCard, t.onlyShape, t.whyNot.task, t.silentNow, "Nani"]) {
-    assert.ok(text.includes(each), each);
-  }
-  assert.ok(!text.includes(t.form));
-});
-
-test("before the migration the bench is there, and the counts say what is missing", async () => {
-  const { elephant: t } = await texts();
-  answers["GET /api/elephant"] = { counts: null, sentences: [] };
-  const shown = await page();
-  await open(shown, t.title);
-  assert.ok(shown.text().includes(t.notReady) && shown.text().includes(t.benchAbout));
-});
 
 test("everything that the bench and the counts can name has a text", async () => {
   const { elephant: t } = await texts();

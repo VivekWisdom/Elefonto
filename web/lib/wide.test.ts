@@ -37,9 +37,6 @@ test("each of these pages uses the width: none stands there as narrow as on a ph
   }
   const form = readFileSync(path.join(web, "app/(app)/calendar/reminder-form.tsx"), "utf8");
   assert.match(form, /page \? wideForm : ""/);
-  // In the elephant's narrow box the same form would be cut off.
-  const box = readFileSync(path.join(web, "app/(app)/tell-screen.tsx"), "utf8");
-  assert.doesNotMatch(box, /<ReminderForm\s+page/);
 });
 
 test("in the calendar the days stand first, then their people and the suggestions", () => {
