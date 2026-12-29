@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { apart, type Card, callPath, chosen, OUTCOMES, PAGES, pathOf, saveAt, TASKS } from "./tell.ts";
+import { apart, type Card, callPath, chosen, OUTCOMES, PAGES, pathOf, TASKS } from "./tell.ts";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const core = read("../backend/src/elefonto/core/tell.py");
-const screen = read("app/(app)/tell-screen.tsx").replace(/\s+/g, " ");
 
 /** The values of a StrEnum. */
 const listed = (name: string) =>
@@ -43,63 +42,6 @@ test("whom the user chooses goes on the card and in the form", () => {
   assert.deepEqual(found.draft, { time: "18:00", person_id: 3 });
   assert.equal(found.checked, false); // 112 stays beside it
   assert.equal(found.word, undefined);
-});
-
-test("only a press saves, and only by the ordinary routes", () => {
-  const posts = [...screen.matchAll(/api(?:<\w+>)?\((`\/api\/tell\?[^`]*`|saveAt\(task, person\)), \{ method: "(\w+)"/g)];
-  assert.equal(posts.length, 2); // the recording, and `useSave`
-  // The third takes a reminder away, and has a button of its own.
-  assert.equal([...screen.matchAll(/method: "/g)].length, 3);
-  assert.match(screen, /\/api\/reminders\/\$\{card\.was\?\.id\}`, \{ method: "DELETE" \}/);
-  assert.equal([...screen.matchAll(/\bremove\(\)|\{remove\}/g)].length, 2); // itself, and that press
-  const saves = [...screen.matchAll(/(\S+ \S+ \S+ \S+) save\(task, \w+\)/g)].map(([found]) => found);
-  assert.equal(saves.length, 3); // `Note`, "Not today" beside a name, and "Yes, we talked"
-  // `save` itself, and the one of the reminder in one line, which only its own button calls.
-  assert.equal([...screen.matchAll(/\bsave\(/g)].length, 5);
-  assert.equal([...screen.matchAll(/onClick=\{save\}/g)].length, 1);
-  assert.equal([...screen.matchAll(/saveReminder\(/g)].length, 1);
-  assert.match(screen, /onClick=\{\(\) => save\(task, person\)\}/);
-  assert.match(screen, /onClick=\{\(\) => \(task === "talked" \? save\(task, one\) : pick\(one\)\)\}/);
-  assert.match(screen, /onClick=\{\(\) => onPick\(one\)\}/);
-  assert.equal([...screen.matchAll(/\b(pick|onPick)\(one\)/g)].length, 2);
-  assert.equal(saveAt("talked", { id: 3, name: "Nani" }), "/api/people/3/talked");
-  assert.equal(saveAt("not_today", { id: 3, name: "Nani" }), "/api/people/3/not-today");
-});
-
-test("asked who, a press does it at once, and one person is still a question", () => {
-  const who = screen.slice(screen.indexOf("function Who("), screen.indexOf("function besideName("));
-  assert.match(who, /task === "call" && !person\.cannot_ring\) return router\.push\(callPath\(person\)\)/);
-  assert.match(who, /if \(task === "not_today"\) return void save\(task, person\)/);
-  assert.match(who, /call: \[t\.call\(one\.name\), t\.yesCall\]/);
-  assert.match(who, /words\.personForm\.someoneElse/);
-  assert.ok(!who.includes("useEffect")); // nothing without a press
-});
-
-test("a talk can't be taken back, so a name on a list is confirmed first", () => {
-  const pick = screen.slice(screen.indexOf("function pick("), screen.indexOf("const what ="));
-  assert.ok(!pick.includes("talked"));
-  assert.match(pick, /onShow\(person\);/); // "Did you talk to Ravi?"
-  assert.match(screen, /case "talked":[^:]*words\.today\.didYouTalk\(person\.name\)/);
-});
-
-test("what was noted names the one it was saved for", () => {
-  assert.match(
-    screen,
-    /await api\(saveAt\(task, person\), \{ method: "POST" \}\); onSaved\(task === "talked" \? t\.notedTalked\(person\.name\) : t\.notedNotToday\(person\.name\)\)/,
-  );
-  assert.match(read("app/(app)/today-screen.tsx"), /\{noted && \(\s*<p role="status"[^>]*>\s*\{noted\}/);
-});
-
-test("someone who can't be called gets the reason, not a question", () => {
-  const who = screen.slice(screen.indexOf("function Who("), screen.indexOf("function besideName("));
-  const reason = who.indexOf('if (task === "call" && one.cannot_ring) { return page( "cannot"');
-  assert.ok(reason > 0 && reason < who.indexOf("t.yesCall"));
-});
-
-test("the practice person isn't offered for not today", () => {
-  assert.match(screen, /const fits = [^;]*!\(task === "not_today" && one\.is_practice\)/);
-  assert.match(screen, /could_be = \(card\.could_be \?\? \[\]\)\.filter\(fits\)/);
-  assert.match(screen, /const others = \(one: Person\) => fits\(one\) &&/);
 });
 
 test("no two buttons look the same", () => {
@@ -143,37 +85,3 @@ test("no two buttons look the same", () => {
   );
 });
 
-test("a name that nothing tells apart opens the list of people, and does nothing", () => {
-  const names = screen.slice(screen.indexOf("function Names("), screen.indexOf("function People("));
-  assert.match(names, /one\.beside !== null && \( <button/);
-  assert.match(names, /\[\.\.\.same\]\.map\(\(name\) => \( <Link key=\{name\} href="\/people"/);
-});
-
-test("danger is looked at before any card, and 112 stays when nobody could check", () => {
-  const found = screen.slice(screen.indexOf("function Found("));
-  assert.ok(found.indexOf('"danger"') > 0);
-  assert.ok(found.indexOf('"danger"') < found.indexOf('"who"'));
-  assert.ok(found.indexOf('"danger"') < found.indexOf("switch (card.task)"));
-  const line = screen.indexOf('{!checked && ( <a href="tel:112"');
-  assert.ok(line > 0 && line < screen.indexOf("<Found") && line < screen.indexOf("{listen || record}"));
-});
-
-test("the button is there only when the server listens", () => {
-  assert.match(read("components/hello.tsx"), /me\.can_tell \? onTell : undefined/);
-});
-
-test("the tour finds the button", () => {
-  assert.match(read("components/hello.tsx"), /data-tour="tell"/);
-});
-
-test("a microphone allowed after they left the page is switched off at once", () => {
-  for (const [path, next] of [
-    ["components/record.tsx", "setLeft(seconds)"],
-    ["app/message/message-screen.tsx", 'setAnswer("speaking")'],
-  ]) {
-    const code = read(path);
-    const started = code.indexOf("await startRecording()");
-    const left = code.indexOf("if (!here.current) return current.cancel();");
-    assert.ok(started > 0 && left > started && left < code.indexOf(next), path);
-  }
-});

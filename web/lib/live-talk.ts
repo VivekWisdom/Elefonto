@@ -24,19 +24,6 @@ export type Happened =
   | { type: "undone"; n: number }
   | { type: "go"; to: PageName | "call"; person: Someone | null };
 
-/** After these, everything said until then was looked through for danger. */
-const CHECKED = new Set<Happened["type"]>(["ask", "asked", "did", "undone", "go", "failed", "bye", "danger", "unchecked"]);
-export const wasChecked = ({ type }: Happened) => CHECKED.has(type);
-
-/**
- * He was closed, and the server was asked about their last words. Without an answer they count as not
- * checked, if there were any.
- */
-export const afterClosing = (answer: string | null, waits: boolean) => ({
-  danger: answer === "danger",
-  checked: answer === "ok" || (answer !== "unchecked" && !waits),
-});
-
 export type Shown = {
   listens: boolean;
   /** Newest first, or it would be cut off, and never more than the few that fit over the page. */

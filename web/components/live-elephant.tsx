@@ -63,10 +63,7 @@ export function LiveElephant({ onClose, onFailed }: Props) {
         const { talkToHim } = await import("@/lib/live-elephant");
         live.current = await talkToHim(
           {
-            onHappened: (what) => {
-              // 112 shows also after he was closed.
-              if (!gone || what.type === "danger" || what.type === "unchecked") hears.current(what);
-            },
+            onHappened: (what) => !gone && hears.current(what),
             onWords: (who, text) => {
               if (!gone) (who === "me" ? setMe : setHim)(text);
             },
