@@ -169,11 +169,15 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
     also ends the pause after a call that nobody could check."""
     from . import app
 
-    if not (may_use(user) and can_be_asked(person) and await rings.told(person.id)):
+    told = await rings.told(person.id) if may_use(user) and can_be_asked(person) else None
+    if told is None:
         raise HTTPException(404, NOT_HERE)
+    # Calls at set times go on too, if they had said yes to those. This never makes a first yes to them.
+    since = datetime.fromisoformat(person.consent_at) if person.consent_at else None
+    timed = bool(told.timed_at and since and told.timed_at >= since)
     if person.linked_user_id is None:
         app.check_yes(person)
-        await rings.they_agreed(person.id)
+        await rings.they_agreed(person.id, timed=timed)
         return
     # They said yes to the rest themselves, in their account. That yes stays as it is.
     reason = why_not_call(person, datetime.now(UTC))
@@ -181,7 +185,7 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
         raise HTTPException(409, reason)
     if details.missing(person):
         raise HTTPException(409, app.DETAILS_MISSING)
-    await rings.also_by_phone(person.id)
+    await rings.also_by_phone(person.id, timed=timed)
 
 
 @router.post("/api/people/{person_id}/phone-ring", status_code=204)

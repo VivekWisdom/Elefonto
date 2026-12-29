@@ -1,0 +1,91 @@
+import type { Repeat } from "./calendar.ts";
+import { clockText, dateIn, dayAndMonth, ownZone } from "./times.ts";
+import type { Words } from "./words";
+
+export type Before = 5 | 15 | 30 | 60;
+export const BEFORE: Before[] = [5, 15, 30, 60];
+export const LONGEST = 200; // as in core/timed_calls.py
+
+export type Result =
+  | "ringing"
+  | "connected"
+  | "no_answer"
+  | "busy"
+  | "failed"
+  | "talked"
+  | "skipped"
+  | "late"
+  | "not_rung";
+
+/** A call that the AI makes by itself. The day and time are on the user's own clock. */
+export type Timed = {
+  id: string;
+  person_id: number;
+  date: string;
+  time: string;
+  repeat: Repeat | null;
+  tell_before: Before | null;
+  /** Null: over. */
+  next_at: string | null;
+  phone_ending: string | null;
+  /** What the user typed, and what is said. Nothing typed: the usual question. */
+  wrote: string | null;
+  says: string | null;
+  result: Result | null;
+  result_at: string | null;
+};
+
+export type PersonTimes = {
+  on: boolean;
+  /** Why none can be set now. */
+  cannot: string | null;
+  /** What is always said first, and what is asked when the user types nothing. */
+  begins: string;
+  usual: string;
+  calls: Timed[];
+  noticed: { lines: string[]; made_at: string } | null;
+  words: { call_id: string; made_at: string }[];
+};
+
+/** What `/write` gives back: checked, and not set yet. */
+export type Written = { says: string; back: string | null; approval: string };
+
+/** "Sunday, 3 January, 7 PM", where the user is. */
+export function momentText(iso: string, words: Words, zone = ownZone()) {
+  const at = new Date(iso);
+  const clock = at.toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" });
+  const day = dateIn(zone, at) === dateIn(zone) ? words.times.today : dayAndMonth(at, words, zone, true);
+  const text = `${day}, ${clockText(clock, words)}`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Whether it rings on that day: the next time, and what repeats after it. */
+export function ringsOn({ next_at, repeat }: Timed, day: string, zone = ownZone()) {
+  if (!next_at) return false;
+  const next = dateIn(zone, new Date(next_at));
+  if (day <= next || !repeat) return day === next;
+  return repeat === "daily" || (Date.parse(day) - Date.parse(next)) % (7 * 86_400_000) === 0;
+}
+
+/** What went wrong, in the user's words. The hours that someone chose are never the reason we give. */
+export function whyNotSet(detail: unknown, words: Words): string | null {
+  const [t, line] = [words.timed, words.aiLine];
+  const known: Record<string, string> = {
+    ...{ harm: t.harm, money: t.money, advice: t.advice, as_the_user: t.as_the_user },
+    ...{ changed: t.changed, not_written: t.not_written, not_checked: t.not_checked },
+    ...{ too_soon: t.too_soon, too_far: t.too_far, too_late: t.too_late, approve_again: t.approve },
+    ...{ other_number: line.other_number, other_country: line.other_country },
+  };
+  return typeof detail === "string" && Object.hasOwn(known, detail) ? known[detail] : null;
+}
+
+/** Why nothing can be set for them now. "not_checked" means another thing here than above. */
+export function whyNone(cannot: string | null, words: Words): string | null {
+  if (cannot === null) return null;
+  const { aiLine, whyNot } = words;
+  const reasons: Record<string, string> = {
+    ...{ not_told: aiLine.not_told, no_number: aiLine.no_number },
+    ...{ adults_only: aiLine.adults_only, not_checked: aiLine.not_checked, ...whyNot },
+  };
+  return Object.hasOwn(reasons, cannot) ? reasons[cannot] : null;
+}

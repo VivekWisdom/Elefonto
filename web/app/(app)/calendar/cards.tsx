@@ -15,6 +15,7 @@ import {
   whenText,
 } from "@/lib/calendar";
 import { lastTalked, type Person } from "@/lib/people";
+import type { Timed } from "@/lib/timed-calls";
 import { clockText } from "@/lib/times";
 import { hint, quiet } from "@/lib/ui";
 import { questions } from "@/lib/week";
@@ -86,6 +87,19 @@ export function TalkedCard({ talk }: { talk: Talked }) {
       <span className="flex size-12 items-center justify-center rounded-full bg-accent/15 text-accent">
         <Tick />
       </span>
+    </div>
+  );
+}
+
+/** The AI rings them by itself. Their page is where it is changed or skipped. */
+export function AiCard({ call, name }: { call: Timed; name: string }) {
+  const words = useWords();
+  const often = call.repeat && (call.repeat === "daily" ? words.times.everyDay : words.calendar.weekly);
+  return (
+    <div className={`${card} flex items-center gap-3`}>
+      <Who id={call.person_id} name={name}>
+        {[words.timed.rings, clockText(call.time, words), often].filter(Boolean).join(" · ")}
+      </Who>
     </div>
   );
 }

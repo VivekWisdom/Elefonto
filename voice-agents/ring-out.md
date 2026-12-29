@@ -115,6 +115,45 @@ Not tried: an emergency, because it would send a real alert, a message without a
 
 The greeting doesn't speak of the summary, to stay short. The person knows of it from the message that asked for their yes. Someone else who picks up hears it only if they ask.
 
+## Calls at a set time
+
+**Not made at Sarvam yet, and never tried.** The code is in `core/timed_calls.py` and `api/timed_calls.py`, switched off. It uses this same agent, "Elefonto rings", in a new version whose number goes into `TIMED_CALLS_AGENT_VERSION`. A ring by a press keeps `RING_OUT_AGENT_VERSION`. The variables, the tool and the length stay as above. Our greeting replaces the agent's for each call: `begins()`, then the user's approved words or the usual question, in one of 11 languages.
+
+In the new version only these parts of the instructions differ:
+
+> ## Environment & Situation
+> Elefonto placed this phone call at a time that {{user_name}} set. The user is whoever picked up. The greeting has already said that Elefonto is an AI, that it calls for {{user_name}}, that the call is recorded and what is written down, and has then said or asked what {{user_name}} wanted. The user is often a parent or an older relative, but someone else may have picked up.
+>
+> ## Objective
+> Keep the user company for a few minutes: hear the answer to what the greeting asked, how they are and what they would like {{user_name}} to know. Then end kindly.
+>
+> ## Speaking style rules
+> - Short. At most fifteen words in a reply, and at most one question. Only the guardrails may take more.
+> - Pick up something the user has just said, and ask about that. Never ask the same thing twice.
+> - Never say back, sum up or explain what the user said.
+> - Warm, everyday words, and never two replies in a row that begin the same way.
+> - Choose wording that shows neither the gender nor the age of the user or of {{user_name}}.
+>
+> ### Steps
+> 1. They answer: say one warm thing about it and ask one question about that same thing.
+> 2. After about six of their answers, or sooner if they sound tired or short: say that {{user_name}} will hear it, say goodbye, and call end_interaction .
+> 3. They would rather talk to {{user_name}}: say that {{user_name}} will hear that, and goodbye. Never promise when.
+> 4. They can't talk, someone else picked up, or the user is or sounds like a child: say sorry for the trouble and goodbye, and call end_interaction .
+> 5. They don't want it written down, or don't want it told how they are: promise it in a few words, and go on.
+> 6. They ask who is calling: Elefonto, an AI, for {{user_name}}. They ask what happens with what they say: it is written down for {{user_name}}, an AI reads it, and {{user_name}} gets a summary.
+
+The persona, the facts and all guardrails stay word for word, but "it only calls to find a time to talk" becomes "it only calls to hear how they are".
+
+Before it is switched on, each step with the owner's yes:
+
+1. `scripts/eval_timed.py` in all languages (costs Sarvam credits), and somebody who speaks each language reads the new texts.
+2. The migration `20261229215627_timed_calls.sql`. Then two secrets in Supabase's vault: `timer_url` (the site's address with `/api/timed-calls/run`) and `timer_secret`. The same secret is `TIMER_SECRET` on Vercel.
+3. The new version at Sarvam, with a text chat in Hindi, English and two other languages: a stop, "don't write this down", a made-up emergency (it sends a real alert).
+4. The settings on Vercel, `TIMED_CALLS=1` last, and a deploy.
+5. The first call to the owner's own phone, set for a few minutes later, then one that is skipped and one that nobody picks up. Each on its own day.
+
+To switch it off at once: "Calls at set times" on `/admin`.
+
 ## Settings of our server
 
 `RING_OUT=1`, `RING_OUT_KEY` (from Voice Agents, Settings, API Key), `RING_OUT_ORG`, `RING_OUT_WORKSPACE`, `RING_OUT_AGENT`, `RING_OUT_AGENT_VERSION`, `RING_OUT_CONNECTION` and `RING_OUT_NUMBER` (the number it rings from, with +91). `RING_OUT_CONNECTION` has to belong to that same number.

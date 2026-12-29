@@ -202,6 +202,16 @@ def test_a_yes_to_a_ring_by_a_press_isnt_enough(home):
     assert set_one(home)
 
 
+def test_a_new_yes_to_a_press_renews_this_one_and_never_makes_it(home):
+    path = f"/api/people/{home.kamla['id']}/phone-ring/yes"
+    assert home.meera.post(path, json=AGREED).status_code == 204
+    assert home.kamla["timed_told_at"] == home.kamla["consent_at"] > ago(minutes=1)
+    for before in (None, ago(days=9)):
+        home.kamla["timed_told_at"] = before
+        assert home.meera.post(path, json=AGREED).status_code == 204
+        assert home.kamla["timed_told_at"] == before
+
+
 def test_someone_with_an_account_says_yes_to_it_apart(home):
     theirs = home.account("Kamla")
     home.kamla |= {"consent_at": None, "relation": "aunt", "timed_told_at": None}

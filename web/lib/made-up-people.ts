@@ -55,6 +55,7 @@ export function madeUpMe({ language }: Words): Me {
     has_line: false,
     can_ring_phones: false,
     rings_phones: false,
+    times_calls: false,
     sees_numbers: false,
     notify_key: null,
     ...ON,

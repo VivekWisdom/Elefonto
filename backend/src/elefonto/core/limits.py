@@ -41,9 +41,7 @@ class Kind(StrEnum):
     CHANGE = "change"  # a change to that week in the user's own words. The agent costs credits
     LINE = "line"  # a call to the shared phone number
     RING_OUT = "ring_out"  # The AI ringing an ordinary phone
-    TIMED_MESSAGE = (
-        "timed_message"  # what the AI is to say on a call at a set time, written and checked
-    )
+    TIMED_MESSAGE = "timed_message"  # what the AI is to say on a call at a set time
     FEEDBACK = "feedback"  # what the user thinks of the app, written to its maker
     TELL = "tell"  # something said to the elephant on Today
     LIVE = "live"  # a live talk with him, of a few minutes at most

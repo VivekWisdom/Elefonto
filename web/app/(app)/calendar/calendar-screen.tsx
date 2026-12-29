@@ -10,15 +10,16 @@ import { LetterFromHome } from "@/components/letter-from-home";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { Record } from "@/components/record";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { api, useLoad } from "@/lib/api";
 import { DID } from "@/lib/at-once";
 import { type Calendar, comingUp, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
 import { onScreen } from "@/lib/order";
 import type { Person } from "@/lib/people";
+import { ringsOn, type Timed } from "@/lib/timed-calls";
 import { dateIn, laterDate, ownZone } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
-import { PlannedCard, Suggested, TalkedCard, TheirCard } from "./cards";
+import { AiCard, PlannedCard, Suggested, TalkedCard, TheirCard } from "./cards";
 import { Days } from "./days";
 import { ReminderForm } from "./reminder-form";
 import { ThisMonth } from "./this-month";
@@ -40,6 +41,8 @@ export function CalendarScreen({ openOn, added }: Props) {
   const zone = encodeURIComponent(ownZone());
   const { data, failed, reload } = useLoad<Calendar>(`/api/calendar?timezone=${zone}`);
   const { data: people, failed: noPeople, reload: again } = useLoad<Person[]>("/api/people");
+  // If they can't be read, the rest of the calendar still shows. The page of a person says so.
+  const timed = useLoad<Timed[]>(useMe()?.times_calls ? "/api/timed-calls" : null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [chosen, setDay] = useState(openOn);
   const [whole, setWhole] = useState(false);
@@ -67,6 +70,7 @@ export function CalendarScreen({ openOn, added }: Props) {
   function refresh() {
     reload();
     again(); // when they last talked
+    timed.reload();
   }
 
   function close(savedOn?: string) {
@@ -99,17 +103,24 @@ export function CalendarScreen({ openOn, added }: Props) {
   const talks = (date: string) => talked.filter((talk) => talk.date === date);
   const theirs = (date: string) => data?.planned.filter((call) => call.date === date) ?? [];
 
+  const byAi = (date: string) =>
+    (timed.data ?? []).flatMap((call) => {
+      const person = ringsOn(call, date) && people.find((one) => one.id === call.person_id);
+      return person ? [{ call, name: person.name }] : [];
+    });
+
   function marks(date: string) {
+    const rings = byAi(date);
     const here = planned(date);
     const before = talks(date);
     const calls = theirs(date);
     return {
-      reminder: here.some((entry) => entry.reminder),
+      reminder: here.some((entry) => entry.reminder) || rings.length > 0,
       suggested: here.some((entry) => !entry.reminder),
       talked: before.length > 0,
       others: calls.length > 0,
       names: [
-        ...new Set([...here, ...before].map((one) => one.name)),
+        ...new Set([...here, ...rings, ...before].map((one) => one.name)),
         ...calls.map((one) => words.family.theyCall(one.caller_name, one.name)),
       ],
     };
@@ -117,8 +128,8 @@ export function CalendarScreen({ openOn, added }: Props) {
 
   const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, day));
 
-  const [entries, before, calls] = [planned(day), talks(day), theirs(day)];
-  const empty = !entries.length && !before.length && !calls.length;
+  const [entries, before, calls, rings] = [planned(day), talks(day), theirs(day), byAi(day)];
+  const empty = !entries.length && !before.length && !calls.length && !rings.length;
   const next = empty ? comingUp(ahead, day < today ? today : laterDate(day, 1), COMING) : [];
 
   return (
@@ -160,6 +171,11 @@ export function CalendarScreen({ openOn, added }: Props) {
                   onChange={setDraft}
                   onDone={refresh}
                 />
+              </li>
+            ))}
+            {rings.map(({ call, name }) => (
+              <li key={call.id}>
+                <AiCard call={call} name={name} />
               </li>
             ))}
             {calls.map((call) => (
