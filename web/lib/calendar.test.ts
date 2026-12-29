@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  comingUp,
   daysOf,
   type Entry,
   isOn,
@@ -58,6 +59,17 @@ test("a reminder shows on each day it repeats, and never before it starts", () =
   assert.deepEqual(days(null), ["2027-01-10"]);
   assert.deepEqual(days("weekly"), ["2027-01-10", "2027-01-17", "2027-01-24", "2027-01-31"]);
   assert.equal(days("daily").length, 22);
+});
+
+test("below an empty day stands what is planned next, once each, and never a suggestion", () => {
+  const once = { ...entry("2027-01-14", null), person_id: 2 };
+  const weekly = { ...entry("2027-01-04", "weekly"), person_id: 3 };
+  const daily = { ...entry("2027-01-05", "daily"), person_id: 4 };
+  const good: Entry = { ...entry("2027-01-07", null), kind: "suggested", reminder: null };
+  const next = comingUp([once, good, weekly, daily], "2027-01-06", 3);
+  assert.deepEqual(next.map(({ entry: one, on }) => [one.person_id, on]), [[4, "2027-01-06"], [3, "2027-01-11"], [2, "2027-01-14"]]);
+  assert.equal(comingUp([once, weekly, daily], "2027-01-06", 2).length, 2);
+  assert.deepEqual(comingUp([good, entry("2027-01-01", null)], "2027-01-06", 3), []);
 });
 
 test("a good day to talk is not offered when someone else has that turn", () => {

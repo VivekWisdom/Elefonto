@@ -141,6 +141,8 @@ export function TheirCard({ call, onGone }: { call: Planned; onGone: () => void 
 
 type PlannedProps = {
   entry: Entry;
+  /** Named on the card, where the day isn't the heading above it. */
+  on?: string;
   isToday: boolean;
   /** Not for a made-up person in a judge's space. */
   mayCall: boolean;
@@ -149,7 +151,7 @@ type PlannedProps = {
 };
 
 /** Someone to call on the day that is open. */
-export function PlannedCard({ entry, isToday, mayCall, onChange, onDone }: PlannedProps) {
+export function PlannedCard({ entry, on, isToday, mayCall, onChange, onDone }: PlannedProps) {
   const words = useWords();
   const t = words.calendar;
   const [busy, setBusy] = useState(false);
@@ -189,7 +191,9 @@ export function PlannedCard({ entry, isToday, mayCall, onChange, onDone }: Plann
     <div className={`${card} flex flex-col gap-1`}>
       <div className="flex flex-wrap items-center gap-3">
         <Who id={person_id} name={name}>
-          {whenText(entry, words) ?? (reminder ? null : why)}
+          {[on && dayHeading(on, words), whenText(entry, words) ?? (reminder ? null : why)]
+            .filter(Boolean)
+            .join(" · ")}
         </Who>
         {isToday && mayCall && <CallLink id={person_id} name={name} />}
       </div>

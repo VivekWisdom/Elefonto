@@ -275,6 +275,7 @@ export const t = {
     "No test user can be made yet: the database doesn’t have the table for it. Run “supabase db push” first.",
   whatTests:
     "Each one signs in with a name and a password, and gets a space of their own with sample people. It ends after the last day.",
+  judgesName: "The judges’ sign-in, shared by all of them. It is set on the server, so it can’t be changed here.",
   testName: "Username",
   testPassword: "Password, 16 characters or more",
   testUntil: "Last day",

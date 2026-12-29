@@ -71,7 +71,11 @@ class User:
     def times(self) -> int:
         """How many times a visitor's daily limits they get. Only until their space ends: one that
         was kept with Google is an account like any other."""
-        return limits.JUDGES_GET if self.is_judge and self.expires_at else 1
+        return limits.JUDGES_GET if self.has_judges_share else 1
+
+    @property
+    def has_judges_share(self) -> bool:
+        return self.is_judge and self.expires_at is not None
 
     @property
     def expired(self) -> bool:
@@ -372,7 +376,7 @@ MOST_ROWS = 1000  # that the database gives in one answer
 
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
-    used = await _used_today(kind, user.id, user.network)
+    used = await _used_today(kind, user.id, _counted_with(user))
     return limits.too_many(kind, *used, times=user.times)
 
 
@@ -389,7 +393,7 @@ async def use(
     because it is the called person who answers, on a connection of their own. `beside` is asked while
     we count, and can refuse too.
     """
-    network = user.network if user else network
+    network = _counted_with(user) if user else network
     row = {"kind": kind, "user_id": user and user.id, "network": network}
     if beside:
         added, refused = await asyncio.gather(_send("POST", "usage", json=row), beside())
@@ -412,18 +416,27 @@ async def limits_reached(user_id: int) -> list[limits.Kind]:
     return [kind for kind in limits.Kind if used[kind] >= limits.a_day(kind)[0]]
 
 
+def _counted_with(user: User) -> str | None:
+    return limits.JUDGES if user.has_judges_share else user.network
+
+
 async def _used_today(
     kind: limits.Kind, user_id: int | None, network: str | None, **more: str
 ) -> tuple[int, int, int]:
-    """By this user, by all, and from this connection, as `limits.too_many` takes them."""
+    """By this user, by all, and from this connection, as `limits.too_many` takes them.
+
+    For a judge "all" are the judges, and for everyone else it is everyone but them.
+    """
     since = (datetime.now(UTC) - A_DAY).isoformat()
     params = {"kind": f"eq.{kind}", "created_at": f"gte.{since}", "select": "user_id,network"}
     params |= more
     everyone = limits.a_day(kind)[1]
     if everyone <= MOST_ROWS:
-        rows = await _send("GET", "usage", params=params)
+        judge = network == limits.JUDGES
+        found = await _send("GET", "usage", params=params)
+        rows = [one for one in found if (one["network"] == limits.JUDGES) == judge]
         mine = sum(one["user_id"] == user_id for one in rows) if user_id else 0
-        networks = sum(one["network"] == network for one in rows) if network else 0
+        networks = sum(one["network"] == network for one in rows) if network and not judge else 0
         return mine, len(rows), networks
     # One answer can't hold them all. So count the user's own, and look whether the last one that
     # is allowed was there already. Only accounts have such a limit, and no connection counts there.

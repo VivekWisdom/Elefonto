@@ -880,7 +880,8 @@ def test_looking_at_the_limit_counts_nothing(monkeypatch, mine, refused):
 
     async def send(method, _table, params):
         asked.append(method)
-        return [{"user_id": 1}] * mine + [{"user_id": 2}, {"user_id": None}]
+        others = [{"user_id": 2, "network": None}, {"user_id": None, "network": None}]
+        return [{"user_id": 1, "network": None}] * mine + others
 
     monkeypatch.setattr(store, "_send", send)
     assert asyncio.run(store.used_up(limits.Kind.CALL, store.User(1, "रोहन"))) == refused

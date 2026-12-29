@@ -80,6 +80,21 @@ export function isOn({ date, reminder }: Entry, day: string) {
   return reminder.repeat === "daily" || (Date.parse(day) - Date.parse(date)) % (7 * DAY_MS) === 0;
 }
 
+/** What the user planned or was asked for from that day on, once each, with its next day. Never one
+ * that the app only suggests: those have a place of their own. */
+export function comingUp(ahead: Entry[], from: string, most: number) {
+  const left = ahead.filter(({ kind }) => kind !== "suggested");
+  const found: { entry: Entry; on: string }[] = [];
+  for (let n = 0; left.length && found.length < most && n < WEEKS_AHEAD * 7; n++) {
+    const on = laterDate(from, n);
+    for (const entry of left.filter((one) => isOn(one, on))) {
+      left.splice(left.indexOf(entry), 1);
+      found.push({ entry, on });
+    }
+  }
+  return found.slice(0, most);
+}
+
 /** What the form holds. `id` is there when a saved one is being changed. */
 export type Draft = {
   id?: number;

@@ -57,6 +57,16 @@ def test_the_password_stands_nowhere(owner):
     assert "asha" not in json.dumps(log(owner))  # the log can't forget a name
 
 
+def test_the_judges_name_is_shown_without_its_password(owner, monkeypatch):
+    assert send(owner.owner, "GET", "/test-users").json()["judges"] is None
+    monkeypatch.setenv("JUDGE_NAME", "Made Up Judges")
+    monkeypatch.setenv("JUDGE_PASSWORD", PASSWORD)
+    monkeypatch.setenv("JUDGES_UNTIL", day(5))
+    shown = send(owner.owner, "GET", "/test-users")
+    assert shown.json()["judges"] == {"name": "Made Up Judges", "ends_on": day(5)}
+    assert PASSWORD not in shown.text
+
+
 def test_a_wrong_password_or_name_opens_nothing(owner):
     make(owner)
     assert sign_in(owner.browser(), password=PASSWORD + "x").status_code == 403
@@ -135,7 +145,8 @@ def test_it_is_written_down_first_or_not_done(owner, monkeypatch):
 
 def test_before_the_migration_the_judges_still_get_in(owner, monkeypatch):
     owner.db.missing.add("test_users")
-    assert send(owner.owner, "GET", "/test-users").json() == {"ready": False, "test_users": []}
+    shown = send(owner.owner, "GET", "/test-users").json()
+    assert shown == {"ready": False, "judges": None, "test_users": []}
     assert make(owner).json()["detail"] == "not_ready"
     assert sign_in(owner.browser()).status_code == 404
 
