@@ -16,8 +16,20 @@
 
 ## 28 December
 
-**A family call (M41): built on a branch of its own, off without `FAMILY_CALL=1`.** One link, up to 12 people, each hearing and reading the others in their own language. It needs the migration `20261229100000_family_calls.sql`. Never tried with real people, real phones, an iPhone or LiveKit's cloud.
-- **From the earlier branch, once with Sarvam's real models and made-up voices,** 12 people in 11 languages: all 30 translations right in the last run, heard about 6 s after a sentence ended, of which about one is the test's own. In earlier runs 1 of 16 was wrong. Half an hour costs an estimated ₹90 (4 people) to ₹350 (12).
+**A family call (M41): built on a branch of its own, off without `FAMILY_CALL=1`.** One link, up to 12 people, each hearing and reading the others in their own language. It needs the migration `20261229100000_family_calls.sql`. Never tried with real people, real phones, an iPhone or LiveKit's cloud, and since the changes below not with Sarvam's real models either.
+- **From the earlier branch, with Sarvam's real models and made-up voices,** 12 people in 11 languages: all 30 translations right in the last run, heard about 6 s after a sentence ended, of which about one is the test's own. In earlier runs 1 of 16 was wrong. Half an hour costs an estimated ₹90 (4 people) to ₹350 (12).
+- **A wrong fact is held back.** Plain code now also compares "not", names, relatives, days, units and which dose is when. Of the 13 wrong translations found on 28 December the live version lets 13 through, the earlier branch 2, this one none. In 2,750 made-up wrong sentences in all 110 directions, 1,870 were refused, 880 left to Prism and none passed, and none of 1,870 right ones was refused. But the word lists were made with sentences like these. Of 58 wrong pairs written afterwards, 53 were caught at the first try, and none of 69 right ones was refused; the gaps were then closed. Of about 10,800 pairs of our own texts, which people wrote, none was refused, and about 5 of 100 would need Prism's look. That look has never been scored with the real Prism (`scripts/eval_facts.py`).
+- **Heard sooner, in a simulation:** real LiveKit on one computer, with made-up services that take as long as we guess that Sarvam does. The time from the end of what is said to the first word of the translation, before and after:
+
+| | 4 people, 3 languages | 12 people, 11 languages |
+|---|---|---|
+| a sentence of 4 seconds | 2.9 s, now 2.3 s | 3.2 s, now 2.8 s |
+| a sentence of 8 seconds | 3.3 s, now 2.4 s | 3.6 s, now 2.9 s |
+| two sentences without a pause | 3.5 s, now 1.4 s | 3.7 s, now 1.5 s |
+
+- **Two faults found by trying it,** both older than this branch: when several people stopped at the same moment, all of them could be taken for each other's echo and nobody heard them. And a refused translation could still be heard when no speech was left for the second one.
+- **Tried in that simulation:** 12 people in 11 languages who talk over each other, someone who leaves, the host who leaves and comes back, an emergency while two others talk (112 on every screen after about 2 s, heard by all), a stop said aloud, a silent Prism, a broken voice, a broken 105B. Three at a time in 11 languages is more than Sarvam's limit for speech, so a third of that was only written.
+- **The timeout that one earlier test in real rooms once had** didn't come back, so its cause is still unknown. 79 real rooms on this computer, up to three at a time 34 of them beside eight busy programs, and over 180 runs of the call's own tests all passed. Connecting took 1.1 s at most, and that test gave up after 15.
 - **What changes for others with it switched off,** because they share the code that reads numbers: live translation between two and translated recaps refuse far fewer right clock times and let far fewer wrong ones through, and the elephant saves a reminder for "half past six" by himself in Tamil, Kannada, Malayalam and Marathi too, where he used to ask.
 
 **Wide screens and less text: online since the late evening of 28 December.**

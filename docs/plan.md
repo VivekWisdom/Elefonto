@@ -1109,7 +1109,7 @@ Asked for on 28 December. One link brings up to 12 people into a call, and each 
 
 ### M41, the AI and the server
 
-**How it works.** One job in the worker for the whole call, because LiveKit's plan runs five. Saaras hears each person in their own language. Each sentence goes into all the other languages with one request to Sarvam 105B, plain code compares numbers and days, and Prism checks the meaning. Bulbul speaks it in each language, with a stock voice of its own for each speaker. People with the same language hear each other directly, and that costs nothing.
+**How it works.** One job in the worker for the whole call, because LiveKit's plan runs five. Saaras hears each person in their own language. Each sentence goes into all the other languages with one request to Sarvam 105B, plain code compares the facts (below), and Prism checks the meaning. Bulbul speaks it in each language, with a stock voice of its own for each speaker. People with the same language hear each other directly, and that costs nothing.
 
 **What Sarvam's limits allow** (for the whole account, a minute: 105B 40 requests, Prism 120, speech 150)
 
@@ -1125,9 +1125,15 @@ People who take turns say about 10 to 12 sentences a minute. So up to six langua
 
 **Cost, an estimate at list prices:** half an hour of lively talk is about ₹90 with four people in three languages and ₹350 with twelve in eleven. So an account has two such calls a day and everyone together five (`FAMILY_CALLS_A_DAY`).
 
+**The facts of a sentence** (`core/facts.py`). Times, dates and amounts were compared before. Now also "not", names, relatives, days, units, halves, and what goes with what: which dose in the morning and which at night, who comes on which day. There are three answers. A clear contradiction is never heard. Where something is there on one side only, Prism is asked about just that fact, and its silence is a no. Everything else goes on as before. A word that isn't known never counts against a translation. If it can't be heard, 105B's place is taken once by the other translator, then whoever spoke is asked again. What it can't see: a name that isn't on its list of about 350, between two Indian languages; which thing goes to whom ("the milk to Ravi"); and a verb that means something else.
+
+**How soon it is heard.** Saaras waits half a second before it ends a sentence, 105B takes about a second, Prism half a second, and the voice a second or more for a whole sentence. So the voice is asked for in pieces and heard from the first one on. A sentence that has ended while they go on is translated at once, and what they said is translated ahead when they pause. All of it waits for Saaras' final words and for every check.
+
+**Not done on purpose:** speaking before Saaras' words are final. In a long story without a pause that would save several seconds, but nobody has measured how often Saaras changes words that it has already written.
+
 **What was tried and dropped:** one track for each pair of speaker and language. Twelve people would be 120 tracks. In a test 63 of them failed, and the job stood still for 1.6 seconds at a time.
 
-**To do before it is switched on:** `supabase db push` (table `family_calls`), `FAMILY_CALL=1` for the API and the worker, and one call with real people. A twelfth live connection to Saaras has never been tried: here the live connections were bridged.
+**To do before it is switched on:** `scripts/eval_facts.py` once with the real Prism (its new question was never scored), one real sentence through Bulbul's sound in pieces, `supabase db push` (table `family_calls`), `FAMILY_CALL=1` for the API and the worker, and one call with real people. A twelfth live connection to Saaras has never been tried: here the live connections were bridged.
 
 ## Order
 

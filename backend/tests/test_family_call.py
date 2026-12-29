@@ -869,11 +869,12 @@ def asked(made, monkeypatch) -> list[str]:
 def test_it_begins_to_translate_in_the_pause_but_says_nothing_yet(made, asked):
     async def scenario(world):
         await world.talking()
-        before = len(world.heard("t:en"))
+        before, speech = len(world.heard("t:en")), world.call.speech.left()
         pauses(world, "ravi", "நான் நாளை வரேன்")
         await world.until(lambda: asked)
         await asyncio.sleep(0.05)
         assert len(world.heard("t:en")) == before and not world.kinds("line")
+        assert world.call.speech.left() == speech  # no voice was asked for it either
         world.says("ravi", "நான் நாளை வரேன்.")  # only the full stop is new
         await world.until(lambda: world.heard("t:en")[before:])
         assert len(asked) == 1 and world.heard("t:en")[-1][1] == "en: நான் நாளை வரேன்"
@@ -1146,6 +1147,54 @@ def test_a_wrong_time_in_one_language_doesnt_hold_up_the_others():
 def test_the_opposite_is_refused_for_that_language_alone():
     told = into_all(sarvam(RIGHT), same=lambda text: 0.1 if text == RIGHT["hindi"] else 0.9)
     assert list(told.texts) == [BENGALI]
+
+
+def asked_of_prism(client, said, answers, *, may_ask=True) -> tuple[translator.Told, dict]:
+    """`answers`: what Prism says to each question, by the beginning of its name. None: nothing."""
+    asked = {}
+
+    async def ask_safely(_seconds, _sarvam, questions, _state):
+        asked.update(questions)
+        return answers and {key: {"noul": answers[key.partition("_")[0]]} for key in questions}
+
+    original, prism.ask_safely = prism.ask_safely, ask_safely
+    try:
+        told = asyncio.run(translator.for_all(client, ENGLISH, [HINDI], said, lambda: may_ask))
+        return told, asked
+    finally:
+        prism.ask_safely = original
+
+
+def test_a_changed_fact_is_refused_before_anyone_is_asked():
+    client = sarvam({"hindi": "कल सुरेश आएगा।"})
+    told, asked = asked_of_prism(
+        client, "Ramesh is coming tomorrow.", {"line": 0.99, "facts": 0.99}
+    )
+    assert told.texts == {} and not asked
+
+
+@pytest.mark.parametrize(
+    ("answers", "may_ask", "heard"),
+    [
+        ({"line": 0.9, "facts": 0.9}, True, True),
+        ({"line": 0.9, "facts": 0.1}, True, False),
+        ({"line": 0.1, "facts": 0.9}, True, False),
+        (None, True, False),  # Prism's silence is no yes
+        (None, False, False),  # nor is a day with no questions left
+    ],
+)
+def test_where_plain_code_isnt_sure_of_a_fact_prism_has_to_say_yes_to_it(answers, may_ask, heard):
+    client = sarvam({"hindi": "पापा को चीनी देना।"})
+    told, asked = asked_of_prism(client, "Don't give Papa sugar.", answers, may_ask=may_ask)
+    assert bool(told.texts) is heard
+    if may_ask:
+        assert "not so" in asked["facts_1"]["instructions"]
+
+
+def test_a_sentence_whose_facts_are_all_there_goes_on_while_prism_is_silent():
+    client = sarvam({"hindi": "पापा को चीनी मत देना।"})
+    told, asked = asked_of_prism(client, "Don't give Papa sugar.", None)
+    assert told.texts and list(asked) == ["line_1"]
 
 
 def test_the_wrong_letters_are_refused():
