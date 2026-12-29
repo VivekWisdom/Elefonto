@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inOrder } from "./order.ts";
+import { inOrder, onScreen } from "./order.ts";
 import type { Person } from "./people.ts";
 
 const one = (name: string, more: Partial<Person>) =>
@@ -28,4 +28,15 @@ test("those who need the user come first, then the longest without a talk", () =
     inOrder(list).map((person) => person.name),
     ["not asked", "may have stopped", "never", "long ago", "lately", "stopped", "practice"],
   );
+});
+
+test("the practice person goes once somebody real said yes, and comes back when nobody is left", () => {
+  const practice = one("practice", { is_practice: true, consent_at: null });
+  const names = (...real: Person[]) => onScreen([practice, ...real]).map((person) => person.name);
+  assert.deepEqual(names(), ["practice"]);
+  assert.deepEqual(names(one("not asked", { consent_at: null })), ["practice", "not asked"]);
+  assert.deepEqual(names(one("Nani", {})), ["Nani"]);
+  assert.deepEqual(names(one("Nani", { stopped: true })), ["practice", "Nani"]);
+  assert.deepEqual(names(one("Nani", { may_have_stopped: true })), ["practice", "Nani"]);
+  assert.deepEqual(names(one("Nani", {}), one("not asked", { consent_at: null })), ["Nani", "not asked"]);
 });

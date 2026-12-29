@@ -14,6 +14,7 @@ import { useWords } from "@/components/screens";
 import { api, useLoad } from "@/lib/api";
 import { DID } from "@/lib/at-once";
 import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
+import { onScreen } from "@/lib/order";
 import type { Person } from "@/lib/people";
 import { dateIn, ownZone } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
@@ -74,11 +75,14 @@ export function CalendarScreen({ openOn, added }: Props) {
   }
 
   if (draft) {
+    // A reminder that is about the practice person already can still be changed.
+    const practice = people.find((person) => person.is_practice);
+    const offered = draft.person_id === practice?.id ? people : onScreen(people);
     return (
       <ReminderForm
         page
         draft={draft}
-        people={people.filter((person) => !person.stopped)}
+        people={offered.filter((person) => !person.stopped)}
         onDone={close}
         onCancel={() => setDraft(null)}
       />
@@ -212,7 +216,7 @@ export function CalendarScreen({ openOn, added }: Props) {
 
         <div className={folds}>
           <Fold open title={words.letter.title}>
-            <LetterFromHome bare people={people} onKept={() => setLetters(letters + 1)} />
+            <LetterFromHome bare people={onScreen(people)} onKept={() => setLetters(letters + 1)} />
           </Fold>
           <Link
             href="/calendar/week"

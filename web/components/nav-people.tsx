@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useLoad } from "@/lib/api";
-import { inOrder } from "@/lib/order";
+import { inOrder, onScreen } from "@/lib/order";
 import type { Person } from "@/lib/people";
 import { Avatar } from "./avatar";
 import { useWords } from "./screens";
@@ -32,7 +32,7 @@ export function NavPeople({ at: here }: { at: string }) {
     <section className="flex min-h-0 flex-col gap-1 border-t border-foreground/10 pt-4">
       <h2 className="px-3 text-xl font-semibold text-muted">{words.circles.yours}</h2>
       <ul className="-mx-1 flex min-h-0 flex-col overflow-y-auto px-1 pb-1">
-        {inOrder(data).map((person) => {
+        {inOrder(onScreen(data)).map((person) => {
           const open = here === `/people/${person.id}`;
           return (
             <li key={person.id}>

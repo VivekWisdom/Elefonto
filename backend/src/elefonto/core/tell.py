@@ -107,8 +107,11 @@ def in_danger(answers: Mapping[str, Mapping] | None, form: str | None) -> bool |
 
 
 def who_may_be_meant(people: Sequence[Person]) -> list[Person]:
-    """Without the practice person where a real one could be meant by the same word."""
+    """Without the practice person once a real one has said yes to calls, or could be meant by the same
+    word. `onScreen` in `web/lib/order.ts` hides them by the same yes."""
     real = [person for person in people if not person.is_practice]
+    if any(one.consent_at and not one.stopped_at and not one.stop_heard_at for one in real):
+        return real
 
     def is_like_a_real_one(person: Person) -> bool:
         same = any(person.relation and person.relation == one.relation for one in real)
