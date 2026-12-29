@@ -4,9 +4,9 @@ from elefonto.config import app_name
 from elefonto.core.language import Language
 
 NAME = app_name()
-MOTHER, SON, NARRATOR = "priya_hi_recovery", "kabir_hi_conversational", "aditi_en_stories"
+MOTHER, SON, NARRATOR = "priya_hi_recovery", "kabir_hi_conversational", "simran_en_ads"
 HINDI, ENGLISH = Language.HINDI, Language.ENGLISH
-QUICK = 1.3  # people who are glad to hear each other don't speak slowly
+QUICK = 1.22  # people who are glad to hear each other don't speak slowly
 OLDER = 0.88  # Mammi's stock voice is lowered to this, because it sounds like a young woman
 
 # What the made-up people say: the voice, the words, the language, how they feel, and how fast.
@@ -47,10 +47,10 @@ NARRATION = {
     "meet": f"Meet {NAME}. It helps you call the ones you miss.",
     "google": "Sign in with Google.",
     "add": "Bring in your people, right from your contacts.",
-    "tell": f"Meet {NAME} AI, your assistant. Just tell it what you need.",
-    "link": f"Mammi needs no app. She taps a link, and {NAME} AI says hello for you.",
+    "tell": f"Your {NAME} assistant, on web and mobile, helps you with it all. Just tell it what you need.",
+    "link": f"Mammi needs no app. She taps a link, and {NAME} says hello for you.",
     "alone": "Then the AI leaves. And it's just the two of you.",
-    "busy": f"Can't talk right now? {NAME} AI keeps her company.",
+    "busy": f"Can't talk right now? {NAME} keeps her company.",
     "recap": "And you get a recap. How she is, and what to ask next time.",
     "sweater": "The sweater? Not a word.",
     "ears": "Big ears, to listen.",
@@ -65,13 +65,13 @@ NARRATION = {
     "translate": "Different languages? It translates your call, live.",
     "eleven": "In eleven languages.",
     "control": "Your conversations are yours. Your memories, too.",
-    "choose": "Choose what's kept. Set your hours. Stop means stop. Delete everything, any time.",
+    "choose": "Choose what's kept. Set your hours. Stop means stop. Delete everything.",
     "always": "Your control. Always.",
     "today": "So don't wait for tomorrow.",
     "android": "Get the app for Android, or open it on the web.",
     "end": "Call the ones you miss.",
 }
-# How she says it, if not "happy". The voice reads a feeling it doesn't know aloud, so listen after a
+# How she says it, if not "excited". The voice reads a feeling it doesn't know aloud, so listen after a
 # change here.
 FEELINGS = {"mean": "", "tomorrow": "sad", "alone": "", "today": ""}
 NARRATOR_PACE = 1.12

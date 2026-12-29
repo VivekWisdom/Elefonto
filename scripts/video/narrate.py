@@ -24,7 +24,7 @@ def older(clip: bytes) -> bytes:
 async def main(folder: Path) -> None:
     (folder / "voices").mkdir(parents=True, exist_ok=True)
     lines = {
-        name: (NARRATOR, text, ENGLISH, FEELINGS.get(name, "happy"), NARRATOR_PACE)
+        name: (NARRATOR, text, ENGLISH, FEELINGS.get(name, "excited"), NARRATOR_PACE)
         for name, text in NARRATION.items()
     }
     for name, line in (lines | SAID).items():  # one at a time: Sarvam limits requests

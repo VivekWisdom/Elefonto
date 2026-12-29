@@ -26,7 +26,7 @@ SWEEP = 0.5  # how long one scene takes to follow another
 TAP = 0.6
 LOUD = 0.12
 EMPTY = 12_000  # bytes in a picture with nothing on it
-NARRATOR_QUICKER, AI_QUICKER = 1.14, 1.13
+NARRATOR_QUICKER, AI_QUICKER = 1.1, 1.06
 
 
 def sound(path: Path, quicker: float = 1) -> np.ndarray:
@@ -88,7 +88,7 @@ class Edit:
         self.voices = {
             one.stem: tight(sound(one, NARRATOR_QUICKER), 0.2)
             if one.stem in NARRATION
-            else tight(sound(one), 0.13)
+            else tight(sound(one), 0.18)
             for one in sorted((folder / "voices").glob("*.wav"))
         }
         self.calls = {
@@ -115,7 +115,7 @@ class Edit:
     def effect(self, after: float, wave: np.ndarray, loud: float, pan: float = 0) -> None:
         self.effects.append((self.now + after, wave, loud, pan))
 
-    def lines(self, script: dict, call: str, after: float, gap: float = 0.1, gaps=None) -> dict:
+    def lines(self, script: dict, call: str, after: float, gap: float = 0.13, gaps=None) -> dict:
         """People and the AI, one after the other: when each begins and ends, and how open the mouth
         is."""
         found = {}
@@ -192,7 +192,7 @@ class Edit:
         self.effect(word, thud(), 0.55)
         self.scene(
             "tomorrow",
-            stops + 0.75,
+            stops + 0.55,
             lambda t: {},
             0,
             {"mean": 0.35, "every": every, "thinks": 1.0, "flips": flips, "word": word},
@@ -205,7 +205,7 @@ class Edit:
                 0.1 + at * 0.055, pop(62 + [0, 4, 7, 9, 12, 16, 19, 24][at]), 0.16, -0.6 + at * 0.17
             )
         self.effect(0.75, chime(74, 78, 81), 0.08)
-        self.scene("hello", ends + 0.55, lambda t: {}, "iris", {"line": 0.5 + 0.42 * (ends - 0.5)})
+        self.scene("hello", ends + 0.4, lambda t: {}, "iris", {"line": 0.5 + 0.42 * (ends - 0.5)})
 
         self.setup()
         self.elephant()
@@ -236,13 +236,13 @@ class Edit:
             return {"home": "shots/home/top.png", "press": [956, 776], "shot": shot}
 
         cues = {"press": press, "phone": phone, "added": added}
-        self.scene("setup", max(adds + 0.35, added[3] + 1.5), draw, 1, cues)
+        self.scene("setup", max(adds + 0.35, added[3] + 1.25), draw, 1, cues)
 
     def elephant(self) -> None:
         film = self.films["elephant"]
         self.band("soft")
         ends = self.tell("tell", 0.3)
-        tap = 2.2
+        tap = 2.8
         self.effect(tap, click(), 0.6)
         self.effect(tap + 0.25, chime(74, 81), 0.1, 0.4)
         found = self.lines(ELEPHANT, "elephant", ends, 0.14)
@@ -315,10 +315,10 @@ class Edit:
         two = leaves + 0.42 * (alone - leaves)
         self.effect(leaves + 0.3, chime(81, 74), 0.08)
         script = {k: JOIN[k] for k in ("hello", "happy", "miss", "home")}
-        talks = self.lines(script, "join-them", alone, 0.09)
+        talks = self.lines(script, "join-them", alone, 0.13)
         cues = {"leaves": leaves, "two": two, "hello": talks["hello"][0]}
         self.scene(
-            "together", talks["home"][1] + 0.55, lambda t: self.speaking(found | talks, t), 1, cues
+            "together", talks["home"][1] + 0.4, lambda t: self.speaking(found | talks, t), 1, cues
         )
 
     def busy(self) -> None:
@@ -334,7 +334,7 @@ class Edit:
             "cannot", press + 0.35, lambda t: {"shot": me.at(float(np.interp(t, times, there)))}, 1
         )
         said = 0.3 + len(whole) / RATE - self.scenes[-1][1] + self.scenes[-1][0]
-        found = self.lines(BUSY, "busy-them", said, 0.1)
+        found = self.lines(BUSY, "busy-them", said, 0.14)
         self.effect(found["halwa"][0] + 0.55, pop(74), 0.25, 0.1)
         self.effect(found["secret"][0] + 1.6, pop(78), 0.25, 0.1)
         cues = {k: v[0] for k, v in found.items()} | {"first": found["day"][0]}
@@ -350,7 +350,7 @@ class Edit:
         self.effect(ask, pop(78), 0.25, 0.3)
         self.scene(
             "recap",
-            ends + 0.5,
+            ends + 0.35,
             lambda t: {"recap": "shots/recap.png"},
             1,
             {"mood": mood, "ask": ask},
@@ -367,7 +367,7 @@ class Edit:
         for at in range(3):
             self.effect(memory + 0.35 + at * 0.28, pop(76 + 3 * at), 0.16, 0.4)
         self.effect(keeps + 0.75, thud(), 0.4)
-        self.scene("ears", ends + 0.45, lambda t: {}, 0, {"memory": memory, "keeps": keeps})
+        self.scene("ears", ends + 0.35, lambda t: {}, 0, {"memory": memory, "keeps": keeps})
 
     def line(self) -> None:
         ends = self.tell("phone", 0.25)
@@ -414,7 +414,7 @@ class Edit:
         )
         ends = self.tell("plan", 0.2)
         shots = {"plan": "shots/week/plan.png", "calendar": "shots/week/calendar.png"}
-        self.scene("plan", ends + 0.6, lambda t: shots, -1, {"calendar": ends - 0.55})
+        self.scene("plan", ends + 0.45, lambda t: shots, -1, {"calendar": ends - 0.55})
 
         ends = self.tell("translate", 0.2)
         eleven = ends + 0.05
@@ -424,19 +424,19 @@ class Edit:
                 0.25 + at * 0.27, pop(69 + [0, 5, 2, 7, 4, 9][at % 6]), 0.09, (-1) ** at * 0.5
             )
         self.effect(eleven, thud(), 0.4)
-        self.scene("eleven", ends + 0.7, lambda t: {}, "iris", {"eleven": eleven})
+        self.scene("eleven", ends + 0.5, lambda t: {}, "iris", {"eleven": eleven})
 
         ends = self.tell("control", 0.2)
         cues = {"memories": 0.2 + 0.56 * (ends - 0.2)}
         starts = ends + 0.08
         ends = self.tell("choose", starts)
-        parts = {"kept": 0, "hours": 0.25, "stop": 0.46, "delete": 0.68}
+        parts = {"kept": 0, "hours": 0.27, "stop": 0.52, "delete": 0.77}
         cues |= {name: starts + part * (ends - starts) for name, part in parts.items()}
         for name in parts:
             self.effect(cues[name], thud(), 0.3)
         cues["always"] = ends + 0.08
         ends = self.tell("always", cues["always"])
-        self.scene("control", ends + 0.5, lambda t: {}, 1, cues)
+        self.scene("control", ends + 0.35, lambda t: {}, 1, cues)
 
         self.band("still")
         ends = self.tell("today", 0.3)
@@ -444,18 +444,18 @@ class Edit:
         self.effect(turn, chime(74, 78, 81, 86), 0.16)
         self.effect(turn, thud(), 0.45)
         self.band("full", turn)
-        self.scene("today", turn + 1.9, lambda t: {}, 1, {"line": 0.3, "turn": turn})
+        self.scene("today", turn + 1.6, lambda t: {}, 1, {"line": 0.3, "turn": turn})
         ends = self.tell("android", 0.3)
         opens = 1.15
         self.effect(opens, click(), 0.6)
         self.effect(opens + 0.1, chime(74, 81), 0.1)
         shot = {"shot": {"src": "shots/line/today.png"}}
-        self.scene("android", ends + 0.5, lambda t: shot, 1, {"opens": opens})
+        self.scene("android", ends + 0.35, lambda t: shot, 1, {"opens": opens})
         ends = self.tell("end", 0.6)
         site = ends + 0.1
         self.effect(site, chime(81, 86), 0.1)
         self.scene(
-            "end", site + 2.6, lambda t: {"small": SMALL}, "iris", {"line": 0.6, "site": site}
+            "end", site + 2.4, lambda t: {"small": SMALL}, "iris", {"line": 0.6, "site": site}
         )
 
     # --- sound
