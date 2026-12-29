@@ -99,7 +99,7 @@ _A_DAY = {
     Kind.RING_OUT: (2, 10),  # for the owner too: India's rules count these as automated calls
     Kind.FEEDBACK: (5, 100),
     Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
-    Kind.LIVE: (10, 60),  # up to `live_tell.MINUTES` of hearing, thinking and speaking each
+    Kind.LIVE: (10, 100),  # up to `live_tell.MINUTES` of hearing, thinking and speaking each
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
     Kind.CARD: (60, 600),  # two for each sentence. Costs nothing, but nobody may make up the counts
     Kind.ASK: (5, 100),  # for accounts and the owner too. About six requests each

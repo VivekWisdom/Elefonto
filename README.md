@@ -53,7 +53,7 @@ The Today screen then suggests one person to call, and says why. The calendar sh
 | Sarvam 105B | The AI's side of the chat, the notes for the recap, and translation. It also writes the question before a call, from recaps. |
 | Sarvam Translate | What the person said themselves in a recap, and live translation when 105B fails. |
 | Bulbul v4 Flash | The AI's voice. |
-| Sarvam Dictate | Writes down a reminder, a moment or what you tell the elephant to do, and fills in the form. Nothing is saved until you check it, except a plain reminder told to the elephant, which has an Undo button. |
+| Sarvam Dictate | Writes down a reminder or a moment, and fills in the form. Nothing is saved until you check it. |
 | Document AI | Reads a photographed letter or recipe from home. You correct the text, and the photo isn't saved. |
 | Cowork (Managed Agents), an agent on Sarvam 105B | Turns a change to the week plan, such as "Kavya is travelling till Thursday", into changes from a fixed list. It sees labels instead of the group's names. Our code checks each change and makes the plan. |
 | Voice Agents | Answers a real phone number when the user can't pick up, says that it's an AI, and takes a message. Our code then checks the call and turns it into notes for the user ([how](docs/phone-line.md)). So far it works only for the maker and for accounts that the maker names. |
