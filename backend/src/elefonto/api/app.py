@@ -103,6 +103,7 @@ from . import (
     overview,
     own_phone,
     phone,
+    practice,
     ring_out,
     trust,
     who,
@@ -121,6 +122,7 @@ logger = logging.getLogger("elefonto.api")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(usage.Metered)
 app.include_router(phone.router)
+app.include_router(practice.router)
 app.include_router(helping.router)
 app.include_router(trust.router)
 app.include_router(own_phone.router)
@@ -720,7 +722,9 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
 
 
 @app.post("/api/calls/{call_id}/answer")
-async def answer(call_id: UUID) -> Access:
+async def answer(
+    call_id: UUID, asks: practice.Asks, side: Annotated[str | None, Cookie()] = None
+) -> Access:
     """The relative picks up. This is what brings the AI into the room."""
     call = await store.find_call(call_id)
     if (
@@ -731,6 +735,7 @@ async def answer(call_id: UUID) -> Access:
         or call.answers >= limits.ANSWERS
     ):
         raise HTTPException(404, "This link has expired")
+    practice.refuse_anyone_else(call, asks, side)
     refuse_if_not_allowed(call.person)
     async with api.LiveKitAPI() as livekit:
         if await active_calls(livekit) >= limits.ACTIVE_CALLS:

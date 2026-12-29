@@ -233,6 +233,12 @@ async def close_session(session_key: str) -> None:
     await _send("DELETE", "sessions", params={"key": f"eq.{session_key}"})
 
 
+async def take_session(session_key: str) -> bool:
+    """Closes it for something that works once. False if it is over, or another was first."""
+    params = {"key": f"eq.{session_key}", "expires_at": f"gt.{_now()}"}
+    return bool(await _send("DELETE", "sessions", params=params))
+
+
 async def forget_old_sessions() -> None:
     await _send("DELETE", "sessions", params={"expires_at": f"lte.{_now()}"})
 

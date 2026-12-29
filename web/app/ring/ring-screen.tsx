@@ -16,6 +16,7 @@ import { Marked } from "@/components/marked";
 import { KeepMoment } from "@/components/keep-moment";
 import { AskThem, TheirAnswer, useOwnQuestion } from "@/components/one-question";
 import { OurTime } from "@/components/our-time";
+import { useInPhoneApp } from "@/components/phone-app";
 import { useWords } from "@/components/screens";
 import { mayTranslate, TranslateTick } from "@/components/translate-tick";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
@@ -25,6 +26,7 @@ import { htmlLang, langOf } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { type Me, openingFor, type Person, type Refusal, type Style } from "@/lib/people";
 import { type Asked, moved, questionNow } from "@/lib/questions";
+import { openFromApp } from "@/lib/their-side";
 import { messageWithLink } from "@/lib/to-them";
 import { clockIn, dateIn, dayIn, ownZone, sameClock, slotIn } from "@/lib/times";
 import { chip, danger, hint, primary, secondary } from "@/lib/ui";
@@ -146,6 +148,7 @@ export function RingScreen({
 }) {
   const router = useRouter();
   const words = useWords();
+  const inApp = useInPhoneApp();
   const t = words.ring;
   const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
   const { data: me, reload: reloadMe } = useLoad<Me>("/api/me");
@@ -162,7 +165,6 @@ export function RingScreen({
   const [busy, setBusy] = useState(false);
   const [staysOff, setStaysOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(false);
   const [rangOut, setRangOut] = useState(false);
   const [aiHere, setAiHere] = useState(true);
@@ -283,7 +285,6 @@ export function RingScreen({
       setSettled(false);
       setCaption(null);
       setStaysOff(false);
-      setCopied(false);
       setSent(false);
       setRangOut(false);
       setAsked((now) => now && moved(now, ready)); // it stays for the whole call
@@ -326,6 +327,15 @@ export function RingScreen({
     } catch {
       setError(t.didntGoThrough);
     }
+    setBusy(false);
+  }
+
+  /** The phone app opens it in a browser that doesn't know the user. No link to copy, on purpose: only
+   * the user may answer a practice call. */
+  async function openTheirSide() {
+    if (!call) return;
+    setBusy(true);
+    setError((await openFromApp(call, link)) ? null : t.didntGoThrough);
     setBusy(false);
   }
 
@@ -430,7 +440,10 @@ export function RingScreen({
         : aiHere
           ? t.aiLeaving
           : t.aiLeft;
-  const link = call ? new URL(`/call?in=${call.language}#${call.id}`, window.location.href).href : "";
+  const side = person?.is_practice ? "&practice=1" : "";
+  const link = call
+    ? new URL(`/call?in=${call.language}${side}#${call.id}`, window.location.href).href
+    : "";
 
   const ringThem = (
     <button
@@ -615,19 +628,15 @@ export function RingScreen({
             <p className="text-lg text-muted">
               <AnswerHint person={name} language={call.language} /> {t.headphones}
             </p>
-            <a href={link} target="_blank" rel="noreferrer" className={secondary}>
-              {t.openTheirSide}
-            </a>
-            <button
-              type="button"
-              className={secondary}
-              onClick={async () => {
-                await navigator.clipboard.writeText(link);
-                setCopied(true);
-              }}
-            >
-              {copied ? words.copied : words.copyLink}
-            </button>
+            {inApp ? (
+              <button type="button" onClick={openTheirSide} disabled={busy} className={secondary}>
+                {t.openTheirSide}
+              </button>
+            ) : (
+              <a href={link} target="_blank" rel="noreferrer" className={secondary}>
+                {t.openTheirSide}
+              </a>
+            )}
           </>
         )}
         {(asking || status.state === "companion") && (

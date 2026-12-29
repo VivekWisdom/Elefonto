@@ -356,7 +356,7 @@ def test_a_phone_rings_at_any_hour(client, database, paired, noon, hour, practic
     database["person"] = person(is_practice=practice)
     noon["now"] = NOON.replace(hour=hour)
     call(client)
-    assert paired["pushed"]
+    assert bool(paired["pushed"]) is (not practice)  # only the user can answer a practice call
 
 
 def test_no_ring_before_the_user_confirms_an_odd_time(client, database, paired):
