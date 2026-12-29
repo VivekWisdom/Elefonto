@@ -107,8 +107,8 @@ class Why(StrEnum):
     NOBODY_CAME = "nobody_came"  # the parent didn't pick up
 
 
-# Every threshold of the guard. They are first guesses: no real Prism has been asked yet (see
-# `scripts/eval_guard.py`), so set them again from a scored run.
+# Every threshold of the guard. Scored with the real Prism on 726 written calls (PROGRESS.md): none of
+# the others that were tried was better. After a change run `scripts/eval_guard.py` again.
 WEIGHTS = {
     Sign.CODE: 2,
     Sign.MONEY: 2,
