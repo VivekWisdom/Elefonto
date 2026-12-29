@@ -31,6 +31,7 @@ import { Connection, InviteFirst, invitesFirst } from "./connection";
 import { RingTheirPhone } from "./ring-their-phone";
 import { TheirNumber } from "./their-number";
 import { type BetterTime, TheirTimes } from "./their-times";
+import { TimedCalls } from "./timed-calls";
 
 // On a wide screen their name is on the left, with what has to be settled and the chat under it. The
 // button to call and everything else are on the right. The last row takes what is left over.
@@ -282,6 +283,10 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
             {/* Read again after a new number, a new yes or the end of a connection. */}
             <RingTheirPhone
               key={`${who} ${person.phone_ending} ${person.consent_at} ${person.connection}`}
+              person={person}
+            />
+            <TimedCalls
+              key={`timed ${who} ${person.phone_ending} ${person.consent_at} ${person.connection} ${person.stopped}`}
               person={person}
             />
           </>

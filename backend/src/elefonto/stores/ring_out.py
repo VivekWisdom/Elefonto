@@ -16,11 +16,14 @@ class Ring:
     attempt_id: str | None
     # When what they said had been looked at, or there was nothing to look at.
     checked_at: datetime | None = field(default=None, kw_only=True)
+    timed_call: UUID | None = field(default=None, kw_only=True)  # None: a press
 
 
 @dataclass(frozen=True)
 class Told:
     at: datetime | None  # they said yes to a message that spoke of these calls
+    # And to the one that speaks of calls at a set time (`core/timed_calls.py`).
+    timed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,7 @@ def _ring(row: dict) -> dict:
         "state": row["state"],
         "attempt_id": row["attempt_id"],
         "checked_at": _time(row.get("checked_at")),
+        "timed_call": UUID(row["timed_call"]) if row.get("timed_call") else None,
     }
 
 
@@ -48,27 +52,33 @@ async def told(person_id: int) -> Told | None:
     rows = await store._send("GET", "people", params={"id": f"eq.{person_id}"})
     if not rows or "phone_told_at" not in rows[0]:
         return None
-    return Told(_time(rows[0]["phone_told_at"]))
+    return Told(_time(rows[0]["phone_told_at"]), _time(rows[0].get("timed_told_at")))
 
 
-async def they_agreed(person_id: int) -> None:
-    """Both in one write and with one time: an older `phone_told_at` doesn't count."""
+def _yes(now: str, timed: bool) -> dict[str, str]:
+    """`timed`: the message spoke of calls at set times. That one speaks of a press too."""
+    return {"phone_told_at": now} | ({"timed_told_at": now} if timed else {})
+
+
+async def they_agreed(person_id: int, *, timed: bool = False) -> None:
+    """All in one write and with one time: an older `phone_told_at` doesn't count."""
     now = store._now()
-    await store.record_consent(person_id, consent_at=now, phone_told_at=now)
+    await store.record_consent(person_id, consent_at=now, **_yes(now, timed))
 
 
-async def also_by_phone(person_id: int) -> None:
+async def also_by_phone(person_id: int, *, timed: bool = False) -> None:
     """For someone with an account. `consent_at` stays: it says when the two were connected."""
     params = {"id": f"eq.{person_id}", "stopped_at": "is.null", "stop_heard_at": "is.null"}
-    now = store._now()
-    await store._send("PATCH", "people", params=params, json={"phone_told_at": now})
+    await store._send("PATCH", "people", params=params, json=_yes(store._now(), timed))
 
 
-async def claim(person_id: int, on_day: date) -> UUID | None:
+async def claim(person_id: int, on_day: date, timed_call: UUID | None = None) -> UUID | None:
     """The one try for this day, or None if it is gone. The database decides, so pressing twice at
-    once can't ring twice."""
+    once can't ring twice, nor a press and the timer."""
     ring_id = uuid4()
     row = {"id": str(ring_id), "person_id": person_id, "on_day": on_day.isoformat()}
+    if timed_call:
+        row["timed_call"] = str(timed_call)
     new = await store._add_once("phone_rings", key="person_id,on_day", **row)
     return ring_id if new else None
 

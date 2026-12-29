@@ -3,6 +3,7 @@
 India's rules on automated calls, and why the owner decided to go ahead: docs/phone-line.md.
 """
 
+from collections.abc import Collection
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from enum import StrEnum
@@ -74,13 +75,14 @@ def why_not_ring(
     *,
     told_at: datetime | None,
     unclear_at: datetime | None = None,
+    languages: Collection[Language] = OPENING,
 ) -> Refusal | NoRing | None:
     """`why_not_call` comes first and always counts, also for the practice person: a real phone would
     ring. So without their recorded yes, or after a stop, there is no call.
 
     `told_at`: when they said yes to a message that spoke of these calls. It counts only if no other
     yes came later. `unclear_at`: when their phone rang last, if we don't know how that went. A yes
-    from after it ends the pause.
+    from after it ends the pause. `languages`: a call at a set time (`core/timed_calls.py`) has more.
 
     Someone with an account agreed to calls in the app, so they too are asked about these first. The
     hours they chose there count, and are never shown to the user: OUTSIDE_HOURS comes last, only for
@@ -90,7 +92,7 @@ def why_not_ring(
         return reason
     if not person.may_chat:
         return NoRing.ADULTS_ONLY
-    if person.language not in OPENING:
+    if person.language not in languages:
         return NoRing.OTHER_LANGUAGE
     said_yes = datetime.fromisoformat(person.consent_at)
     if unclear_at and max(said_yes, told_at or said_yes) <= unclear_at:

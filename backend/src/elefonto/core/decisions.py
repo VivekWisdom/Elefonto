@@ -310,6 +310,11 @@ def is_unfinished(answers: Mapping[str, Mapping] | None) -> bool:
     return bool(answers) and "unfinished" in answers and answers["unfinished"]["noul"] >= UNFINISHED
 
 
+def mood_questions(language: Language) -> dict:
+    """For a call whose words reach us only afterwards."""
+    return _no_mood(CALL_WORDS[language].examples)
+
+
 def refuses_mood(answers: Mapping[str, Mapping] | None) -> bool:
     return bool(answers) and "no_mood" in answers and answers["no_mood"]["noul"] >= NO_MOOD
 

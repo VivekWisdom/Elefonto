@@ -90,6 +90,34 @@ WROTE = {
     Language.ODIA: "ଆପଣଙ୍କ ପାଇଁ ନୂଆ ବାର୍ତ୍ତା।",
 }
 
+# The same as `notify.timed` and `notify.notReached` there. The second never says why.
+TIMED = {
+    Language.HINDI: "थोड़ी देर में इन्हें एलेफ़ोंटो AI का फ़ोन जाएगा। रोकना हो, तो खोलिए।",
+    Language.ENGLISH: f"{app_name()} AI rings them soon. Open this to skip it.",
+    Language.BENGALI: "একটু পরে এলেফোন্টো AI ওঁকে ফোন করবে। থামাতে চাইলে খুলুন।",
+    Language.TAMIL: "கொஞ்ச நேரத்துல எலெஃபோன்டோ AI அவங்களுக்கு போன் பண்ணும். வேண்டாம்னா திறங்க.",
+    Language.TELUGU: "కాసేపట్లో ఎలెఫోంటో AI వాళ్ళకు ఫోన్ చేస్తుంది. వద్దనుకుంటే తెరవండి.",
+    Language.KANNADA: "ಸ್ವಲ್ಪ ಹೊತ್ತಲ್ಲಿ ಎಲೆಫೋಂಟೋ AI ಅವರಿಗೆ ಫೋನ್ ಮಾಡುತ್ತೆ. ಬೇಡವಾದರೆ ತೆರೆಯಿರಿ.",
+    Language.MALAYALAM: "കുറച്ചു കഴിഞ്ഞ് എലെഫോന്റോ AI അവരെ വിളിക്കും. വേണ്ടെങ്കിൽ തുറക്കൂ.",
+    Language.MARATHI: "थोड्या वेळात एलिफोंटो AI त्यांना फोन करेल. नको असेल, तर उघडा.",
+    Language.GUJARATI: "થોડી વારમાં એલેફોન્ટો AI એમને ફોન કરશે. ન જોઈએ, તો ખોલો.",
+    Language.PUNJABI: "ਥੋੜ੍ਹੀ ਦੇਰ ਵਿੱਚ ਉਹਨਾਂ ਨੂੰ ਏਲੇਫ਼ੋਂਟੋ AI ਦਾ ਫ਼ੋਨ ਜਾਵੇਗਾ। ਰੋਕਣਾ ਹੋਵੇ, ਤਾਂ ਖੋਲ੍ਹੋ।",
+    Language.ODIA: "ଅଳ୍ପ ସମୟ ପରେ ଏଲେଫୋଣ୍ଟୋ AI ତାଙ୍କୁ ଫୋନ୍ କରିବ। ନ ଚାହିଁଲେ ଖୋଲନ୍ତୁ।",
+}
+NOT_REACHED = {
+    Language.HINDI: "एलेफ़ोंटो AI की इनसे बात नहीं हुई। आप ख़ुद फ़ोन कर सकते हैं।",
+    Language.ENGLISH: f"{app_name()} AI didn’t get to talk to them. You can call them yourself.",
+    Language.BENGALI: "এলেফোন্টো AI-এর সঙ্গে ওঁর কথা হয়নি। আপনি নিজে ফোন করতে পারেন।",
+    Language.TAMIL: "எலெஃபோன்டோ AI-ஆல அவங்ககிட்ட பேச முடியல. நீங்களே போன் பண்ணலாம்.",
+    Language.TELUGU: "ఎలెఫోంటో AI వాళ్ళతో మాట్లాడలేకపోయింది. మీరే ఫోన్ చేయవచ్చు.",
+    Language.KANNADA: "ಎಲೆಫೋಂಟೋ AI ಗೆ ಅವರ ಜೊತೆ ಮಾತಾಡಲು ಆಗಲಿಲ್ಲ. ನೀವೇ ಫೋನ್ ಮಾಡಬಹುದು.",
+    Language.MALAYALAM: "എലെഫോന്റോ AI-ക്ക് അവരോട് സംസാരിക്കാൻ പറ്റിയില്ല. നിങ്ങൾക്ക് നേരിട്ട് വിളിക്കാം.",
+    Language.MARATHI: "एलिफोंटो AI चं त्यांच्याशी बोलणं झालं नाही. तुम्ही स्वतः फोन करू शकता.",
+    Language.GUJARATI: "એલેફોન્ટો AI ની એમની સાથે વાત ન થઈ. તમે પોતે ફોન કરી શકો છો.",
+    Language.PUNJABI: "ਏਲੇਫ਼ੋਂਟੋ AI ਦੀ ਉਹਨਾਂ ਨਾਲ ਗੱਲ ਨਹੀਂ ਹੋਈ। ਤੁਸੀਂ ਆਪ ਫ਼ੋਨ ਕਰ ਸਕਦੇ ਹੋ।",
+    Language.ODIA: "ଏଲେଫୋଣ୍ଟୋ AI ତାଙ୍କ ସହ କଥା ହୋଇପାରିଲା ନାହିଁ। ଆପଣ ନିଜେ ଫୋନ୍ କରିପାରିବେ।",
+}
+
 
 async def ring(user_id: int, call: push.Ring) -> bool:
     """Whether at least one phone was sent it. Never raises: what it is about goes on without."""
@@ -136,6 +164,17 @@ async def say_on_line(
 async def say_rang(user: store.User, person: Person, about: str) -> bool:
     """That call is over: takes the place of `say_on_line` on the screen."""
     text, page = RANG[Language(user.language)], f"/people/{person.id}"
+    return await _show(user, push.Notice(person.name, text, about, opens=page))
+
+
+async def say_timed(user: store.User, person: Person, about: str, waits: int) -> bool:
+    """The AI rings them soon, as the user set it. After `waits` seconds it is no news any more."""
+    text, page = TIMED[Language(user.language)], f"/people/{person.id}"
+    return await _show(user, push.Notice(person.name, text, about, waits, urgent=True, opens=page))
+
+
+async def say_not_reached(user: store.User, person: Person, about: str) -> bool:
+    text, page = NOT_REACHED[Language(user.language)], f"/people/{person.id}"
     return await _show(user, push.Notice(person.name, text, about, opens=page))
 
 

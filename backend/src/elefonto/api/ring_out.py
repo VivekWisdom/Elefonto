@@ -14,8 +14,8 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import budget, faults, notify, phone_line, store, switches, usage
-from ..core import availability, details, incoming, limits
+from .. import budget, faults, notify, phone_line, store, switches, timed_words, usage
+from ..core import availability, details, incoming, limits, timed_calls
 from ..core.flow import Event, Outcome
 from ..core.language import Language, in_language
 from ..core.prices import Feature as For
@@ -33,6 +33,7 @@ from ..core.ring_out import (
 from ..core.rules import Person, Refusal, why_not_call
 from ..sarvam import recap, ring_out, voice
 from ..stores import ring_out as rings
+from ..stores import timed_calls as timed
 from ..switches import Feature
 from .help import MyUser
 
@@ -135,6 +136,14 @@ def why_not(
     return why_not_ring(person, now, told_at=told.at, unclear_at=unclear_at)
 
 
+def why_not_timed(
+    person: Person, told: rings.Told, last: rings.Ring | None, now: datetime
+) -> str | None:
+    unclear = last and is_unclear(last.state, last.checked_at, last.created_at, now)
+    unclear_at = last.created_at if last and unclear else None
+    return timed_calls.why_not(person, now, told_at=told.timed_at, unclear_at=unclear_at)
+
+
 async def today_with(person: Person, told: rings.Told, now: datetime) -> RingView:
     last = await rings.latest(person.id)
     state = None
@@ -160,11 +169,15 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
     also ends the pause after a call that nobody could check."""
     from . import app
 
-    if not (may_use(user) and can_be_asked(person) and await rings.told(person.id)):
+    told = await rings.told(person.id) if may_use(user) and can_be_asked(person) else None
+    if told is None:
         raise HTTPException(404, NOT_HERE)
+    # Calls at set times go on too, if they had said yes to those. This never makes a first yes to them.
+    since = datetime.fromisoformat(person.consent_at) if person.consent_at else None
+    timed = bool(told.timed_at and since and told.timed_at >= since)
     if person.linked_user_id is None:
         app.check_yes(person)
-        await rings.they_agreed(person.id)
+        await rings.they_agreed(person.id, timed=timed)
         return
     # They said yes to the rest themselves, in their account. That yes stays as it is.
     reason = why_not_call(person, datetime.now(UTC))
@@ -172,7 +185,7 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
         raise HTTPException(409, reason)
     if details.missing(person):
         raise HTTPException(409, app.DETAILS_MISSING)
-    await rings.also_by_phone(person.id)
+    await rings.also_by_phone(person.id, timed=timed)
 
 
 @router.post("/api/people/{person_id}/phone-ring", status_code=204)
@@ -190,6 +203,35 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
     if availability.suits_now(person, now) is False and not wanted.confirmed:
         raise HTTPException(409, OUTSIDE_THEIR_TIMES)
     phone = await their_number(user, person, wanted.phone, line)
+    says = opening(user.name, Language(person.language))
+    await ring_once(user, person, phone, says, using, line)
+
+
+async def ring_once(
+    user: store.User,
+    person: Person,
+    phone: str,
+    says: str,
+    using: ring_out.Settings,
+    line: phone_line.Settings,
+    *,
+    timed_call: UUID | None = None,
+) -> None:
+    """The only way to somebody's ordinary phone: for a press, and for a call at a time that the user
+    set (`api/timed_calls.py`), whose own yes counts then. Raises when nothing rang."""
+
+    def refusal(them: Person, told: rings.Told, now: datetime) -> str | None:
+        if timed_call:
+            return why_not_timed(them, told, last, now)
+        return why_not(them, told, last, now)
+
+    now, last = datetime.now(UTC), await rings.latest(person.id)
+    told = await rings.told(person.id)
+    if not told:
+        raise HTTPException(404, NOT_HERE)
+    reason = refusal(person, told, now)
+    if reason and reason is not Refusal.OUTSIDE_HOURS:
+        raise HTTPException(409, reason)
     # First the day's one try, then the limits: whatever fails from here on, nobody is rung twice.
     if last and used_today(person, last.created_at, now):
         raise HTTPException(409, "rang_today")
@@ -199,7 +241,7 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
         if full := await budget.used_up(limits.Kind.RING_OUT, user):
             raise HTTPException(429, full)
         raise HTTPException(409, "silent")  # as for a call in the app
-    ring_id = await rings.claim(person.id, day_of(person, now))
+    ring_id = await rings.claim(person.id, day_of(person, now), timed_call)
     if ring_id is None:  # pressed twice at once
         raise HTTPException(409, "rang_today")
     # `allow` lets the owner through. These calls have a limit for everyone.
@@ -209,14 +251,14 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
     # Read again: all of this took a while, and they may have asked us to stop meanwhile.
     person = await store.find_person(user.id, person.id)
     told = person and await rings.told(person.id)
-    if not told or (reason := why_not(person, told, last, datetime.now(UTC))):
+    if not told or (reason := refusal(person, told, datetime.now(UTC))):
         await rings.give_back(ring_id)
         if not told:
             raise HTTPException(404, NOT_HERE)
         raise HTTPException(409, "silent" if reason is Refusal.OUTSIDE_HOURS else reason)
     language = Language(person.language)
     name = incoming.first_name(in_language(user.name, language))
-    says, ticket = opening(user.name, language), ticket_for(ring_id, line)
+    ticket = ticket_for(ring_id, line)
     try:
         attempt = await ring_out.place(using, phone, language, says, name, ticket, WEBHOOK)
     except ring_out.NotPlaced as error:
@@ -273,6 +315,8 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
         interaction = sent.interaction_id or sent.attempt_id
         await they_spoke(ring, interaction, turns, tasks, whole=whole)
     new = await rings.end(ring.id, sent.status)
+    if new and ring.timed_call:
+        tasks.add_task(timed_call_ended, ring, sent.status)
     if new and sent.status == "connected":
         usage.count_for(ring.user)
         usage.doing(For.RING_OUT)
@@ -306,13 +350,37 @@ async def they_spoke(
         at=ring.created_at,
         turns=turns,
         by_us=True,
+        timed=ring.timed_call is not None,
     )
     if await rings.they_answered(call.id, ring.person.id, call.at):
-        tasks.add_task(phone_line.take, call, ring.user, ring.person)
+        found = []
+        more = {"found": found} if call.timed else {}
+        tasks.add_task(phone_line.take, call, ring.user, ring.person, **more)
         if whole:
             tasks.add_task(note_checked, ring.id, call.id)
+        if call.timed:  # last, because it takes longest and nothing waits for it
+            tasks.add_task(keep_words, call, ring, found)
     elif whole and ring.checked_at is None:
         tasks.add_task(look_again, ring, call)
+
+
+async def keep_words(call: incoming.Finished, ring: rings.Rung, found: list) -> None:
+    """What was said on a call at a set time, once its recap is saved."""
+    if found:
+        talk, private = found[0]
+        await timed_words.keep(call.id, talk, private, ring.user, call.at, ring.person)
+
+
+async def timed_call_ended(ring: rings.Rung, status: str) -> None:
+    """The user isn't looking when nobody pressed, so they are told if the two didn't talk."""
+    from . import timed_calls as timing
+
+    try:
+        await timed.ended(ring.timed_call, timed_calls.Result(status))
+    except store.StoreError as error:
+        logger.warning("how a call at a set time went wasn't noted (%s)", type(error).__name__)
+    if status != "connected":
+        await timing.tell_not_reached(ring.user, ring.person, ring.timed_call)
 
 
 async def look_again(ring: rings.Rung, call: incoming.Finished) -> None:

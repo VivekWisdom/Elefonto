@@ -220,14 +220,14 @@ async def forget_due() -> None:
 # --- about someone who has an account, in the spaces of others
 
 
-async def _rows_about(user_id: int) -> list[int]:
+async def rows_about(user_id: int) -> list[int]:
     """The rows that others have about them, also after either side ended the connection."""
     params = {"linked_user_id": f"eq.{user_id}", "select": "id"}
     return [row["id"] for row in await store._send("GET", "people", params=params)]
 
 
 async def any_about(user_id: int) -> bool:
-    if not (rows := await _rows_about(user_id)):
+    if not (rows := await rows_about(user_id)):
         return False
     params = {"person_id": f"in.({','.join(map(str, rows))})", "select": "call_id", "limit": "1"}
     return bool(await store._send("GET", "saved_words", params=params))
@@ -235,7 +235,7 @@ async def any_about(user_id: int) -> bool:
 
 async def forget_about(user_id: int) -> None:
     """Everything they said to the AI, whoever it was for. The others aren't told."""
-    for person_id in await _rows_about(user_id):
+    for person_id in await rows_about(user_id):
         await forget_theirs(person_id)
 
 

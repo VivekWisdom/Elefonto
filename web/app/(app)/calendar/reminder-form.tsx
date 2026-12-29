@@ -2,16 +2,15 @@
 
 import { useRef, useState } from "react";
 import { above, wideForm } from "@/components/columns";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
+import { NewTimedCall } from "@/components/timed-call-new";
+import { type When, WhenFields } from "@/components/when-fields";
 import { api, limitReached } from "@/lib/api";
-import type { Draft, Repeat } from "@/lib/calendar";
+import type { Draft } from "@/lib/calendar";
 import { goOnHere } from "@/lib/focus";
 import type { Person } from "@/lib/people";
-import { dateIn, laterDate, ownZone } from "@/lib/times";
+import { ownZone } from "@/lib/times";
 import { chip, field, hint, label, primary, quiet, title } from "@/lib/ui";
-
-const LAST_DAY = 366; // as in core/reminders.py
-const OFTEN: (Repeat | null)[] = [null, "daily", "weekly"];
 
 /** A new one, or the one it was made from. */
 export const saveReminder = ({ id, person_id, date, time, repeat, note }: Draft) =>
@@ -39,11 +38,16 @@ type Props = {
 /** Everything is checked here by the user. Speech only fills it in. */
 export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   const words = useWords();
+  const me = useMe();
   const t = words.calendar;
   const [who, setWho] = useState(draft.person_id);
-  const [day, setDay] = useState(draft.date ?? "");
-  const [time, setTime] = useState(draft.time ?? "");
-  const [repeat, setRepeat] = useState(draft.repeat);
+  const [when, setWhen] = useState<When>({
+    day: draft.date ?? "",
+    time: draft.time ?? "",
+    repeat: draft.repeat,
+  });
+  const { day, time, repeat } = when;
+  const [byAi, setByAi] = useState(false);
   const [note, setNote] = useState(draft.note ?? "");
   const [tried, setTried] = useState(false);
   // In his box Save lies over the end of the form, so what gets the keyboard has to stop above it.
@@ -51,7 +55,6 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   const [whoField, dayField] = [useRef<HTMLSelectElement>(null), useRef<HTMLInputElement>(null)];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const today = dateIn(ownZone());
   const saved = draft.id === undefined ? null : `/api/reminders/${draft.id}`;
 
   async function send(change: () => Promise<void>, savedOn?: string) {
@@ -76,6 +79,37 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
   }
 
   const missing = draft.said !== undefined || tried;
+  // Only for a new one on its own page. Nothing said to the elephant or dictated sets a call by the AI.
+  const person = people.find((one) => one.id === who);
+  const mayAi = page && draft.id === undefined && me?.times_calls && person && !person.is_practice && !person.is_sample;
+  const choice = mayAi && (
+    <fieldset className={above}>
+      <legend className={`${label} mb-3`}>{words.timed.whoCalls}</legend>
+      <div className="flex flex-wrap gap-2">
+        {[false, true].map((ai) => (
+          <label key={String(ai)} className={chip}>
+            <input
+              type="radio"
+              name="caller"
+              className="sr-only"
+              checked={ai === byAi}
+              onChange={() => setByAi(ai)}
+            />
+            {ai ? words.timed.ai : words.timed.i}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+  if (mayAi && byAi) {
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className={title}>{words.ring.call(person.name)}</h1>
+        {choice}
+        <NewTimedCall page person={person} when={when} onDone={onDone} onCancel={onCancel} />
+      </div>
+    );
+  }
   return (
     <form onSubmit={save} noValidate className={`flex flex-col gap-6 ${page ? wideForm : ""}`}>
       {/* The page may have been scrolled down when it opened. */}
@@ -109,46 +143,14 @@ export function ReminderForm({ draft, people, page, onDone, onCancel }: Props) {
         </select>
         {missing && who === null && <span className="text-lg text-danger">{t.chooseWho}</span>}
       </label>
-      <label className="flex flex-col gap-2">
-        <span className={label}>{t.day}</span>
-        <input
-          ref={dayField}
-          type="date"
-          className={reached}
-          value={day}
-          min={today}
-          max={laterDate(today, LAST_DAY)}
-          onChange={(event) => setDay(event.target.value)}
-        />
-        {missing && !day && <span className="text-lg text-danger">{t.chooseDay}</span>}
-      </label>
-      <label className="flex flex-col gap-2">
-        <span className={label}>{t.time}</span>
-        <input
-          type="time"
-          className={field}
-          value={time}
-          onChange={(event) => setTime(event.target.value)}
-        />
-        <span className={hint}>{t.anyTime}</span>
-      </label>
-      <fieldset>
-        <legend className={`${label} mb-3`}>{t.repeat}</legend>
-        <div className="flex flex-wrap gap-2">
-          {OFTEN.map((often) => (
-            <label key={often ?? "once"} className={chip}>
-              <input
-                type="radio"
-                name="repeat"
-                className="sr-only"
-                checked={often === repeat}
-                onChange={() => setRepeat(often)}
-              />
-              {often === null ? t.once : often === "daily" ? words.times.everyDay : t.weekly}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {choice}
+      <WhenFields
+        when={when}
+        onChange={setWhen}
+        missing={missing}
+        dayField={dayField}
+        dayClass={reached}
+      />
       <label className={`flex flex-col gap-2 ${above}`}>
         <span className={label}>{t.note}</span>
         <textarea
