@@ -48,6 +48,8 @@ export const en = {
     whatIs: (app: string) => `What is ${app}?`,
     kept: "Your space uses a cookie. Deleted after three days unless you sign in.",
     open: "Start calling family",
+    again: "Open your space again",
+    fresh: "Start a new space",
     opening: "Opening…",
     badLink: "That link doesn’t work any more.",
     failed: "That didn’t work. Try again in a moment.",
@@ -693,6 +695,9 @@ export const en = {
     kept: "Your space is kept with your Google account. It isn’t deleted by itself.",
     signedIn: (name: string) => `You’re signed in as ${name}`,
     signOut: "Sign out",
+    closeWhat:
+      "Closing doesn’t delete anything. You can open it again in this browser until it ends, and so can anyone else who uses this browser.",
+    close: "Close this space",
     failed: "Signing in didn’t work. Try again in a moment.",
   },
 

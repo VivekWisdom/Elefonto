@@ -181,6 +181,7 @@ LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way i
 REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
 OWNER = "demo"
 COOKIE = "space"
+CLOSED_COOKIE = "closed"  # the key of a space without an account, while it is closed
 SIGN_IN_COOKIE = "sign_in"  # the proof key, only while the user is at Google
 SIGNED_IN = "s."  # how a signed-in browser's cookie starts. The other tokens have no dot
 SIGNED_IN_FOR = timedelta(days=90)
@@ -2041,6 +2042,26 @@ async def visit(
     give_cookie(request, response, COOKIE, token, lasts)
 
 
+@app.post("/api/visit/again", status_code=204)
+async def visit_again(
+    request: Request,
+    response: Response,
+    closed: Annotated[str | None, Cookie()] = None,
+) -> None:
+    """Opens the space that was closed in this browser, as long as it hasn't ended."""
+    user = await store.find_user(key_of(closed)) if closed else None
+    if closed is None or user is None:
+        raise HTTPException(404, "That space has ended")
+    give_cookie(request, response, COOKIE, closed, left_of(user))
+    response.delete_cookie(CLOSED_COOKIE)
+
+
+def left_of(user: store.User) -> timedelta:
+    if user.expires_at is None:
+        return limits.SPACE_LASTS
+    return datetime.fromisoformat(user.expires_at) - datetime.now(UTC)
+
+
 async def new_space(network: str | None = None) -> tuple[str, timedelta, store.User]:
     token, lasts = secrets.token_urlsafe(32), limits.SPACE_LASTS
     user = await store.new_user(key_of(token), lasts, network)
@@ -2166,12 +2187,26 @@ def app_link(**query: str) -> str:
     return f"{phone_id()}://signed-in?{urlencode(query)}"
 
 
-@app.post("/api/sign-out", status_code=204)
-async def sign_out(response: Response, space: Annotated[str | None, Cookie()] = None) -> None:
-    """Closes the space in this browser only. Everything in it stays."""
+class Closed(BaseModel):
+    again_until: datetime | None = None  # until when this browser can open it again
+
+
+@app.post("/api/sign-out")
+async def sign_out(
+    request: Request, response: Response, space: Annotated[str | None, Cookie()] = None
+) -> Closed:
+    """Closes the space in this browser only. Everything in it stays. Without an account nothing but
+    its key could ever open it again, so this browser keeps that under another name."""
     if space and space.startswith(SIGNED_IN):
         await store.close_session(key_of(space))
         response.delete_cookie(COOKIE)
+        return Closed()
+    user = await store.find_user(key_of(space)) if space else None
+    if space is None or user is None or user.is_owner or user.expires_at is None:
+        return Closed()
+    give_cookie(request, response, CLOSED_COOKIE, space, left_of(user))
+    response.delete_cookie(COOKIE)
+    return Closed(again_until=datetime.fromisoformat(user.expires_at))
 
 
 async def forget_expired(at_most: int) -> int:

@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { apiHere } from "@/lib/api";
+import { rememberClosed } from "@/lib/closed-space";
 import { forgetGreeting, signingIn } from "@/lib/greeting";
 import { stopHere } from "@/lib/notify";
 import { inPhoneApp, tellApp } from "@/lib/phone-app";
@@ -73,7 +74,8 @@ export function KeepSpace({ me }: { me: Me }) {
     setFailed(false);
     try {
       await stopHere(); // whoever uses this browser next must not see who rang
-      await send("/api/sign-out", { method: "POST" });
+      const closed = await send<{ again_until: string | null }>("/api/sign-out", { method: "POST" });
+      if (closed.again_until) rememberClosed(closed.again_until);
       leavePhoneApp();
       forgetGreeting();
       enter("/");
@@ -112,6 +114,15 @@ export function KeepSpace({ me }: { me: Me }) {
       <p className="text-xl">{t.text}</p>
       <GoogleSignIn />
       <p className={hint}>{t.what}</p>
+      <p className="pt-3 text-xl">{t.closeWhat}</p>
+      {failed && (
+        <p role="alert" className="text-xl text-danger">
+          {words.welcome.failed}
+        </p>
+      )}
+      <button type="button" onClick={signOut} disabled={busy} className={secondary}>
+        {t.close}
+      </button>
     </section>
   );
 }

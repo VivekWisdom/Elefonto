@@ -275,7 +275,8 @@ def test_signing_out_closes_the_space_in_this_browser_only(world):
     signs_in(world, laptop, ASHA)
     signs_in(world, phone, ASHA)
     cookie = laptop.cookies["space"]
-    assert laptop.post("/api/sign-out").status_code == 204
+    assert laptop.post("/api/sign-out").json() == {"again_until": None}
+    assert "closed" not in laptop.cookies  # only signing in opens it again
     laptop.cookies.set("space", cookie)  # even if the browser kept it
     assert laptop.get("/api/me").status_code == 401
     assert phone.get("/api/me").status_code == 200
@@ -284,8 +285,32 @@ def test_signing_out_closes_the_space_in_this_browser_only(world):
 def test_signing_out_never_throws_away_a_trial_space(world):
     visitor = browser()
     visitor.post("/api/visit")
-    visitor.post("/api/sign-out")
+    key = visitor.cookies["space"]
+    closed = visitor.post("/api/sign-out")
+    assert datetime.fromisoformat(closed.json()["again_until"]) > datetime.now(UTC)
+    assert "space" not in visitor.cookies
+    assert visitor.get("/api/me").status_code == 401
+    assert visitor.post("/api/visit/again").status_code == 204
+    assert visitor.cookies["space"] == key and "closed" not in visitor.cookies
     assert visitor.get("/api/me").status_code == 200
+
+
+def test_a_closed_space_opens_only_in_the_browser_that_had_it(world):
+    visitor = browser()
+    visitor.post("/api/visit")
+    visitor.post("/api/sign-out")
+    assert browser().post("/api/visit/again").status_code == 404
+    world["spaces"].clear()  # it ended meanwhile
+    assert visitor.post("/api/visit/again").status_code == 404
+
+
+def test_someone_else_at_that_browser_starts_their_own(world):
+    visitor = browser()
+    visitor.post("/api/visit")
+    first = visitor.cookies["space"]
+    visitor.post("/api/sign-out")
+    assert visitor.post("/api/visit").status_code == 204
+    assert visitor.cookies["space"] != first
 
 
 @pytest.fixture
