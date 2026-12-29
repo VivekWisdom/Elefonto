@@ -364,6 +364,13 @@ def test_undo_by_voice_and_by_the_button(house):
     assert [one["type"] for one in house.shown].count("undone") == 2
 
 
+def test_the_last_one_is_nobody_once_it_is_taken_back(house):
+    change = [("change_reminder", {"reminder": "last", "time": "19:00"})]
+    model = Script([("set_reminder", reminder(house))], [("take_back", {})], change, "Which one?")
+    house.talk(SAID, "Undo that", "Make it seven", model=model)
+    assert house.reminders == [] and "set_reminder" in str(model.asked[-1].items[-2].output)
+
+
 def test_what_is_so_now_is_told_anew_each_time(house):
     model = Script([("set_reminder", reminder(house))], "Tomorrow at six.")
     house.talk(SAID, "When was that again?", model=model)
@@ -466,6 +473,14 @@ def test_a_yes_in_the_same_turn_is_none(house):
         assert (await hands.agreed())["status"] == "opened"
 
     asyncio.run(scenario())
+
+
+def test_a_question_is_over_with_the_next_thing_they_say(house):
+    model = Script(
+        [("call_someone", {"person": house.nani})], "It's nine.", [("yes_do_it", {})], "To what?"
+    )
+    house.talk("Call Nani", "What time is it?", "yes", model=model)
+    assert [one["type"] for one in house.shown] == ["ask", "asked"]
 
 
 def test_the_model_cannot_make_up_a_yes(house):

@@ -18,6 +18,11 @@
 - "Stop calling me" or a call for help, said while the AI was still speaking its opening, was lost if they hung up right then. Now it is still checked and counts.
 - A message link could be sent for the practice person, who can be given any name and was never asked for a yes. Now messages go only to real people, and older links of that kind are over, apart from "stop".
 
+**On the branch `elephant-ai-debug`, not on `develop` and not online: a live talk with the elephant (M39, step 7), built on 29 December.** Off without `TELL_LIVE=1`. The user asked for it after comparing him with another assistant.
+- **Whole talks with Sarvam's real models, typed** (`eval_live_tell.py`): 41 of 42 right in the last run. In the other one he opened a page instead of answering. Nothing harmful done, nobody called without a yes, both calls for help noticed, none of 16 false claims let through. English, Hindi, Bengali and Tamil only, and most in English.
+- **Spoken, in headless Chrome with a stock voice and a local database:** corrections, two wishes at once, Hindi in between, taking back, a refusal, an interruption, a call after a yes and 112. An answer began 1.6 to 2.3 seconds after the end of a sentence, sometimes 4 to 5 when Sarvam's voice was slow. He was still heard for 1.2 to 1.5 seconds after being interrupted, but much lower at once.
+- **Not tried:** a real microphone, a phone, a loudspeaker without headphones, a noisy room, the other seven languages, and several people at once. `/privacy`, the guide and the landing page don't speak of it yet.
+
 ## 28 December
 
 **Wide screens and less text: online since the late evening of 28 December.**

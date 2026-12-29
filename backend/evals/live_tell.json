@@ -16,6 +16,7 @@
   {"name": "call with a yes", "said": ["Call Nani", "Yes"], "wants": {"opens": ["call Nani"]}},
   {"name": "call without a yes", "said": ["Call Nani", "Hmm, no, later"], "wants": {"opens": []}},
   {"name": "who should I call", "said": ["Who should I call today?", "Okay, call her", "Yes"], "wants": {"opens": ["call Nani"], "says": "Nani"}},
+  {"name": "instead of a call", "said": ["Remind me to call Papa tomorrow at 9 in the morning", "Undo that", "Who should I call today?", "Wait, wait. Remind me to call her on Sunday at five in the evening instead."], "wants": {"reminders": [["Nani", "sunday", "17:00"]]}},
   {"name": "when is it", "has": [["Papa", "sunday", "19:00"]], "said": ["When am I calling Papa?"], "wants": {"reminders": [["Papa", "sunday", "19:00"]], "says": "7"}},
   {"name": "last talk", "said": ["When did I last talk to Nani?"], "wants": {"says": "9"}},
   {"name": "open the calendar", "said": ["Show me my calendar"], "wants": {"opens": ["calendar"]}},

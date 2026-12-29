@@ -337,7 +337,10 @@ class Hands:
         only Papa is named."""
         one = next((each for each in self.mine if str(each.id) == str(reminder_id)), None)
         if one is None:
-            return refused("there is no reminder with that number")
+            return {
+                "status": "not_there",
+                "do": "if they want a new one, use set_reminder now, don't ask",
+            }
         if may_be_the_last and one.id == self.last and not self._named_another(one):
             person = next(each for each in self.everyone if each.id == one.person_id)
         else:
@@ -523,6 +526,8 @@ class Hands:
             await one.undo()
             self.done.pop(at)
             await self.look()
+            if self.last not in {each.id for each in self.mine}:
+                self.last = None  # "make it seven" can't be about one that is gone
             self.show({"type": "undone", "n": one.n})
             return self._line(Answer.TAKEN_BACK)
 
@@ -546,6 +551,6 @@ class Hands:
         return await self._safely(work)
 
     def new_words(self, heard: Heard) -> None:
-        """They went on to something else, so an old question no longer waits for a yes."""
-        if self.asked and self.turn > self.asked.turn + 1 and not heard.agrees:
+        """The next thing they say is the yes, or the question is over, with its button."""
+        if self.asked and self.turn > self.asked.turn and not heard.agrees:
             self._forget_ask()
