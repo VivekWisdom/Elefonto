@@ -329,7 +329,7 @@ test("on a phone it can stand above something in the tabs", () => {
 
 test("everything the tour's screens read at once has an answer, so nothing on them has failed", () => {
   const space = madeUpSpace(en);
-  const asks = ["/api/people", "/api/words", "/api/words/about-me", "/api/me/line", "/api/today", "/api/calendar"];
+  const asks = ["/api/people", "/api/words", "/api/words/about-me", "/api/me/line", "/api/today", "/api/calendar", "/api/month"];
   for (const id of [AGREED, NOT_YET]) {
     for (const path of ["", "/chat", "/chat/help", "/thread", "/moments"]) asks.push(`/api/people/${id}${path}`);
   }

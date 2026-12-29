@@ -19,12 +19,18 @@
 **Online since the afternoon of 29 December: a check that fails no longer hides a stop request or an emergency.** Tested with made-up people and a made-up Sarvam only, not yet in a real call on the live site.
 - If Prism didn't answer in time, "stop calling me" or a call for help was missed for good. Now Sarvam 105B and word lists in all 11 languages look at such a turn at once, and Prism is asked again for up to four minutes after the call. Only Prism makes a stop final. Anything less sure pauses our calls until the user has asked the person.
 - After a call to an ordinary phone, a check that broke off halfway threw away what it had already found. Now a stop or an emergency found in it counts, and the phone stays paused until everything was read.
-- Right before the AI rings an ordinary phone, it looks again whether they have asked us to stop.
+- Right before the AI rings an ordinary phone, it looks again whether they have asked us to stop. On the evening of 29 December the user had their own phone rung once more: it worked, and the whole call was checked 29 seconds after it was placed.
 - The second reader was scored with the real 105B in seven languages before: it found 117 of 137 stop requests and 92 of 94 emergencies of a sample, with no false one in 363. The stops it missed were nearly all Hindi in the letters of another language, and the word lists know them all.
 
 **Online since the afternoon of 29 December: two bugs put right.** Tested with made-up data. The user then tried both on the live site and reports that they look good.
 - "Stop calling me" or a call for help, said while the AI was still speaking its opening, was lost if they hung up right then. Now it is still checked and counts.
 - A message link could be sent for the practice person, who can be given any name and was never asked for a yes. Now messages go only to real people, and older links of that kind are over, apart from "stop".
+
+## 29 December
+
+**The guide on a computer. Not online yet.** `/guide` was as narrow there as on a phone, and its footer ran out of its box. From 1024 px on the questions are now on the left, and the tour, the language, what doesn't work yet and the main button beside them. On a phone only the empty space around the footer changed. The guide stays beside the tour, because only the guide speaks of emergencies, private things, your own voice and what doesn't work yet.
+- **The tour already had the desktop layout.** One fault there is corrected: "This month" in the calendar said that it couldn't load. Now it shows the sample recap's lines.
+- Seen in headless Chrome on made-up answers from the server: the guide in 11 languages at 360, 1024, 1440 and 1920 px, with and without a space, nothing wider than its box; the tour to its end at 360, 1024 and 1440 px in English and Tamil.
 
 ## 28 December
 
