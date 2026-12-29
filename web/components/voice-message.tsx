@@ -52,8 +52,9 @@ export function whyItFailed(error: unknown, words: Words, text = false) {
   return (typeof detail === "string" && known[detail]) || explain(error, t.sayFailed, words);
 }
 
-/** In a voice or as text: only to an adult who may be called now. The server decides it again. */
-export const maySend = (person: Person) => !person.cannot_ring && person.is_adult;
+/** In a voice or as text: only to a real adult who may be called now. The practice person can have any
+ * name, so a link to them could reach someone who never said yes. The server decides it again. */
+export const maySend = (person: Person) => !person.cannot_ring && person.is_adult && !person.is_practice;
 
 /** Messages in the user's own voice, on someone's page. Only where they are switched on. */
 export function VoiceMessage({ person, inChat, onSent }: Props) {

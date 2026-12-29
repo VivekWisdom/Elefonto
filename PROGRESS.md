@@ -14,6 +14,24 @@
 
 **On, and tried on one real call:** the AI ringing ordinary phones (M32), since the night of 29 December, only for the owner and accounts that the owner named. That night the owner had their own phone rung and reports that the call worked and took a message. Not tried: nobody picks up, declining, voicemail, "don't call me again", an emergency, and any other person. In the code, only someone who agreed to a message that speaks of these calls can be rung, no earlier yes counts, and after a call that nobody could check their phone is paused until the user has asked them. Its migration (`20261228180000_ring_out_yes.sql`) ran that night. The same night this was opened to people with an account too: they need a yes of its own, the hours they chose count, and a stop ends the connection. That part was tested only with made-up people. The agent for it exists at Sarvam, without a number. On 28 December it was tried in a text chat in Hindi, without an emergency, and never on a call. The shared number is online since 28 December, for the owner and accounts the owner names. The user rang it that day and reports that all of the listed checks worked: a saved phone with the alert and the message, an unsaved phone, and a made-up emergency. The alert during a phone call has been on since 28 December. The user tried it that day with real calls and version 0.4.2 of the Android app, and reports that it all worked: the alert during the call, the page behind it, the second line after hanging up, and the same in a browser. One phone, one person, no emergency. The user tried the app on 26 and 27 December and was satisfied; which steps of the list in `mobile/README.md` were covered isn't written down.
 
+**Online since the evening of 29 December:** after an emergency, the called person's page says that the AI is no longer on the call. On the live site the user took the silence for a fault. Seen in headless Chrome at 360×640 in English, Malayalam and Tamil.
+
+**Online since the afternoon of 29 December: a check that fails no longer hides a stop request or an emergency.** Tested with made-up people and a made-up Sarvam only, not yet in a real call on the live site.
+- If Prism didn't answer in time, "stop calling me" or a call for help was missed for good. Now Sarvam 105B and word lists in all 11 languages look at such a turn at once, and Prism is asked again for up to four minutes after the call. Only Prism makes a stop final. Anything less sure pauses our calls until the user has asked the person.
+- After a call to an ordinary phone, a check that broke off halfway threw away what it had already found. Now a stop or an emergency found in it counts, and the phone stays paused until everything was read.
+- Right before the AI rings an ordinary phone, it looks again whether they have asked us to stop. On the evening of 29 December the user had their own phone rung once more: it worked, and the whole call was checked 29 seconds after it was placed.
+- The second reader was scored with the real 105B in seven languages before: it found 117 of 137 stop requests and 92 of 94 emergencies of a sample, with no false one in 363. The stops it missed were nearly all Hindi in the letters of another language, and the word lists know them all.
+
+**Online since the afternoon of 29 December: two bugs put right.** Tested with made-up data. The user then tried both on the live site and reports that they look good.
+- "Stop calling me" or a call for help, said while the AI was still speaking its opening, was lost if they hung up right then. Now it is still checked and counts.
+- A message link could be sent for the practice person, who can be given any name and was never asked for a yes. Now messages go only to real people, and older links of that kind are over, apart from "stop".
+
+## 29 December
+
+**The guide on a computer: online since the evening of 29 December.** `/guide` was as narrow there as on a phone, and its footer ran out of its box. From 1024 px on the questions are now on the left, and the tour, the language, what doesn't work yet and the main button beside them. On a phone only the empty space around the footer changed. The guide stays beside the tour, because only the guide speaks of emergencies, private things, your own voice and what doesn't work yet.
+- **The tour already had the desktop layout.** One fault there is corrected: "This month" in the calendar said that it couldn't load. Now it shows the sample recap's lines.
+- Seen in headless Chrome on made-up answers from the server: the guide in 11 languages at 360, 1024, 1440 and 1920 px, with and without a space, nothing wider than its box; the tour to its end at 360, 1024 and 1440 px in English and Tamil.
+
 ## 28 December
 
 **Wide screens and less text: online since the late evening of 28 December.**

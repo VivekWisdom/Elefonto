@@ -204,6 +204,7 @@ Asked for: English, two more Indian languages and Spanish, on top of Hindi.
 - **Bengali is the regional language,** chosen by the user, who understands some of it. The AI keeps the same voice speaker in Hindi, English and Bengali. Kannada was dropped because nobody could check it.
 - **Every fixed line needs a check by a fluent speaker.** Done, says the user on 27 December, except for texts added since. It covers the AI disclosure, consent, stop, the 112 line and the goodbye. A model never translates these during a call.
 - **Prism is tested in each language** before that language is switched on. A missed "stop calling me" or emergency blocks it.
+- **When Prism doesn't answer,** 105B and word lists in all 11 languages look at the turn for only those two things, one of them is enough, and Prism is asked again during and after the call. Only Prism makes a stop final: found by anything else, or if nobody could read a turn, it pauses our calls until the user has asked the person. An emergency counts at once.
 - English comes first. Judges who don't speak Hindi can then try a call.
 
 ### The other eight (built 26 December)
