@@ -26,7 +26,7 @@ SWEEP = 0.5  # how long one scene takes to follow another
 TAP = 0.6
 LOUD = 0.12
 EMPTY = 12_000  # bytes in a picture with nothing on it
-LANGUAGES = ["hi", "ta", "bn", "te", "mr", "gu", "kn", "ml", "pa", "od", "en"]
+NARRATOR_QUICKER, AI_QUICKER = 1.14, 1.13
 
 
 def sound(path: Path, quicker: float = 1) -> np.ndarray:
@@ -83,14 +83,16 @@ class Edit:
     def __init__(self, folder: Path, number: str) -> None:
         self.folder, self.number = folder, number
         shots = folder / "shots"
-        names = ("setup", "elephant", "join-me", "join-them", "busy-me")
+        names = ("contacts", "circles", "elephant", "join-me", "join-them", "busy-me")
         self.films = {name: Film(shots, name) for name in names}
         self.voices = {
-            one.stem: tight(sound(one, 1.07 if one.stem in NARRATION else 1))
+            one.stem: tight(sound(one, NARRATOR_QUICKER), 0.2)
+            if one.stem in NARRATION
+            else tight(sound(one), 0.13)
             for one in sorted((folder / "voices").glob("*.wav"))
         }
         self.calls = {
-            name: sound(shots / name / "sound.webm")
+            name: sound(shots / name / "sound.webm", AI_QUICKER)
             for name in ("elephant", "join-them", "busy-them")
         }
         self.now = 0.0
@@ -113,15 +115,13 @@ class Edit:
     def effect(self, after: float, wave: np.ndarray, loud: float, pan: float = 0) -> None:
         self.effects.append((self.now + after, wave, loud, pan))
 
-    def lines(self, script: dict, call: str, after: float, gap: float = 0.16, gaps=None) -> dict:
+    def lines(self, script: dict, call: str, after: float, gap: float = 0.1, gaps=None) -> dict:
         """People and the AI, one after the other: when each begins and ends, and how open the mouth
         is."""
         found = {}
         for name, (who, words, means, clips, clock) in script.items():
             pieces = [
-                self.voices[one]
-                if isinstance(one, str)
-                else tight(self.calls[call][int(one[0] * RATE) : int(one[1] * RATE)])
+                self.voices[one] if isinstance(one, str) else tight(self.piece(call, *one), 0.2)
                 for one in clips
             ]
             silence = np.zeros(int(0.12 * RATE), np.float32)
@@ -137,6 +137,11 @@ class Edit:
             found[name] = (after, ends, who, words, means, clock, mouth)
             after = ends
         return found
+
+    def piece(self, call: str, starts: float, ends: float) -> np.ndarray:
+        """What the phone played then, on its own clock."""
+        first, last = (int(when / AI_QUICKER * RATE) for when in (starts, ends))
+        return self.calls[call][first:last]
 
     @staticmethod
     def speaking(found: dict, t: float, hold: float = 0.12) -> dict:
@@ -210,49 +215,37 @@ class Edit:
         self.more()
 
     def setup(self) -> None:
-        film = self.films["setup"]
-        google = self.tell("google", 0.55)
-        press = google + 0.05
-        phone = press + 0.45
-        adds = self.tell("add", phone + 0.25)
+        film = self.films["contacts"]
+        google = self.tell("google", 0.45)
+        press = google
+        phone = press + 0.4
+        adds = self.tell("add", phone + 0.15)
         self.effect(press, click(), 0.6)
         m = film.marks
-        seconds = max(adds + 0.7, phone + 4.4)
-        added = [phone + one for one in (1.75, 2.75, 3.6)]
-        clock = [
-            (phone, m["form Mammi"] - 0.1),
-            (added[0] - 0.55, m["form Mammi"] + 1.45),
-            (added[0], m["added Mammi"] + 0.05),
-        ]
-        clock += [
-            (added[0] + 0.25, m["form Papa"]),
-            (added[1] - 0.3, m["form Papa"] + 1.35),
-            (added[1], m["added Papa"] + 0.05),
-        ]
-        clock += [
-            (added[1] + 0.2, m["form Nani"]),
-            (added[2] - 0.25, m["form Nani"] + 1.35),
-            (added[2], film.frames[-1]),
-        ]
+        whom = ("Didi", "Mammi", "Nani Ghar", "Papa")
+        added = [phone + 1.25 + 0.34 * at for at in range(4)]
+        clock = [(phone, 0.3), (phone + 0.35, 0.7), (added[0] - 0.1, m["ticked Didi"] - 0.05)]
+        clock += [(when, m[f"ticked {who}"] + 0.02) for when, who in zip(added, whom, strict=True)]
+        clock += [(added[3] + 0.5, 2.9), (added[3] + 0.75, film.frames[-1])]
         times, there = zip(*clock, strict=True)
-        for at, note in zip(added, (74, 78, 81), strict=True):
+        for at, note in zip(added, (69, 74, 78, 81), strict=True):
             self.effect(at, pop(note), 0.22, -0.4)
 
         def draw(t: float) -> dict:
-            when = float(np.interp(t, times, there))
-            shot = {"src": "shots/setup/people.png"} if t > added[2] else film.at(when)
+            shot = film.at(float(np.interp(t, times, there)))
             return {"home": "shots/home/top.png", "press": [956, 776], "shot": shot}
 
-        self.scene("setup", seconds, draw, 1, {"press": press, "phone": phone, "added": added})
+        cues = {"press": press, "phone": phone, "added": added}
+        self.scene("setup", max(adds + 0.35, added[3] + 1.5), draw, 1, cues)
 
     def elephant(self) -> None:
         film = self.films["elephant"]
         self.band("soft")
-        ends = self.tell("tell", 0.35)
-        tap = 2.35
+        ends = self.tell("tell", 0.3)
+        tap = 2.2
         self.effect(tap, click(), 0.6)
         self.effect(tap + 0.25, chime(74, 81), 0.1, 0.4)
-        found = self.lines(ELEPHANT, "elephant", ends + 0.05, 0.22)
+        found = self.lines(ELEPHANT, "elephant", ends, 0.14)
         leaves = found["yes-call"][1]
         clock = self.clock(
             found,
@@ -286,7 +279,7 @@ class Edit:
         press = answers - 0.55
         self.effect(press, click(), 0.6)
         self.effect(answers, chime(69, 74), 0.1, -0.4)
-        found = self.lines(first, "join-them", answers, 0.3)
+        found = self.lines(first, "join-them", answers, 0.18)
         stops = found["yes"][1]
         clock = self.clock(
             found, [(0, 0.3), (press, 1.6), (answers + 0.1, 5.5)], [(stops + 0.5, 15.2)]
@@ -316,13 +309,13 @@ class Edit:
         )
 
         self.band("close")
-        found = self.lines({"here": JOIN["here"]}, "join-them", 0.0, 0.3)
-        alone = self.tell("alone", found["here"][1] + 0.3)
-        leaves = found["here"][1] + 0.35
+        found = self.lines({"here": JOIN["here"]}, "join-them", 0.0, 0.2)
+        alone = self.tell("alone", found["here"][1] + 0.2)
+        leaves = found["here"][1] + 0.25
         two = leaves + 0.42 * (alone - leaves)
         self.effect(leaves + 0.3, chime(81, 74), 0.08)
         script = {k: JOIN[k] for k in ("hello", "happy", "miss", "home")}
-        talks = self.lines(script, "join-them", alone + 0.05, 0.16)
+        talks = self.lines(script, "join-them", alone, 0.09)
         cues = {"leaves": leaves, "two": two, "hello": talks["hello"][0]}
         self.scene(
             "together", talks["home"][1] + 0.55, lambda t: self.speaking(found | talks, t), 1, cues
@@ -341,9 +334,9 @@ class Edit:
             "cannot", press + 0.35, lambda t: {"shot": me.at(float(np.interp(t, times, there)))}, 1
         )
         said = 0.3 + len(whole) / RATE - self.scenes[-1][1] + self.scenes[-1][0]
-        found = self.lines(BUSY, "busy-them", said + 0.05, 0.16)
-        self.effect(found["halwa"][0] + 0.7, pop(74), 0.25, 0.1)
-        self.effect(found["secret"][0] + 1.9, pop(78), 0.25, 0.1)
+        found = self.lines(BUSY, "busy-them", said, 0.1)
+        self.effect(found["halwa"][0] + 0.55, pop(74), 0.25, 0.1)
+        self.effect(found["secret"][0] + 1.6, pop(78), 0.25, 0.1)
         cues = {k: v[0] for k, v in found.items()} | {"first": found["day"][0]}
         self.scene(
             "company", found["promise"][1] + 0.35, lambda t: self.speaking(found, t), 0, cues
@@ -362,68 +355,107 @@ class Edit:
             1,
             {"mood": mood, "ask": ask},
         )
-        ends = self.tell("sweater", 0.25)
-        hide = 0.25 + 0.5 * (ends - 0.25)
-        self.effect(hide, thud(), 0.4)
-        self.scene("secret", ends + 0.55, lambda t: {}, -1, {"hide": hide})
+        ends = self.tell("sweater", 0.2)
+        self.scene("secret", ends + 0.12, lambda t: {}, -1)
+        ends = self.tell("ears", 0.12)
+        memory = ends + 0.06
+        ends = self.tell("memory", memory)
+        keeps = ends + 0.1
+        ends = self.tell("keeps", keeps)
+        for at, note in ((0.12, 69), (memory, 74), (keeps, 62)):
+            self.effect(at, pop(note), 0.25)
+        for at in range(3):
+            self.effect(memory + 0.35 + at * 0.28, pop(76 + 3 * at), 0.16, 0.4)
+        self.effect(keeps + 0.75, thud(), 0.4)
+        self.scene("ears", ends + 0.45, lambda t: {}, 0, {"memory": memory, "keeps": keeps})
 
     def line(self) -> None:
-        long = len(self.voices["phone"]) / RATE
-        ends = self.tell("phone", 0.35)
-        number, calls = 0.35 + 0.2 * long, 0.35 + 0.52 * long
+        ends = self.tell("phone", 0.25)
+        number = 0.9
         for at in range(sum(one.isdigit() for one in self.number)):
             self.effect(number + at * 0.045, bell(76 + [0, 3, 5, 7][at % 4], 0.12), 0.05, 0.2)
-        press = ends + 0.4
+        switch = ends + 0.1
+        on = switch + 0.95
+        self.effect(on, click(), 0.6)
+        self.effect(on + 0.05, chime(74, 81), 0.1, 0.4)
+        calls = self.tell("switch", switch) + 0.25
+        ends = self.tell("calls", calls)
+        press = ends + 0.2
         stops = self.tell("rings", press + 0.05)
-        rings = press + 0.7
+        rings = press + 0.6
         self.effect(press + 0.15, click(), 0.5)
-        self.effect(rings, ringing(2.4), 0.09, -0.15)
+        self.effect(rings, ringing(1.9), 0.09, -0.15)
         shots = {
             "digits": self.number,
+            "off": {"src": "shots/switch/off.png"},
+            "on": {"src": "shots/switch/on.png"},
             "shot": {"src": "shots/line/today.png"},
             "ring": {"src": "shots/line/rings.png"},
         }
-        cues = {"number": number, "calls": calls, "press": press, "rings": rings}
-        self.scene("line", max(stops + 0.5, rings + 2.7), lambda t: shots, 1, cues)
+        cues = {"number": number, "switch": switch, "on": on}
+        cues |= {"calls": calls, "press": press, "rings": rings, "answers": rings + 1.9}
+        self.scene("line", max(stops + 0.4, rings + 2.4), lambda t: shots, 1, cues)
 
     def more(self) -> None:
         self.band("full")
-        ends = self.tell("plan", 0.3)
-        for at in range(5):
-            self.effect(0.4 + at * 0.12, pop(69 + 3 * at), 0.15, -0.6)
+        film = self.films["circles"]
+        ends = self.tell("circles", 0.25)
+        long = ends - 0.25
+        kinds = [0.25 + long * part for part in (0.22, 0.5, 0.78)]
+        for at, note in zip(kinds, (69, 74, 78), strict=True):
+            self.effect(at, pop(note), 0.2, -0.5)
+        times, there = [0, 0.5, ends], [0, 0.4, film.frames[-1]]
+        self.scene(
+            "circles",
+            ends + 0.3,
+            lambda t: {"shot": film.at(float(np.interp(t, times, there)))},
+            1,
+            {"kinds": kinds},
+        )
+        ends = self.tell("plan", 0.2)
         shots = {"plan": "shots/week/plan.png", "calendar": "shots/week/calendar.png"}
-        self.scene("plan", ends + 0.6, lambda t: shots, 1, {"calendar": ends - 0.6})
-        ends = self.tell("translate", 0.2)
-        over = 1.5
-        self.effect(0.15, pop(74), 0.2, -0.5)
-        self.effect(over, pop(81), 0.2, 0.5)
-        self.scene("translate", ends + 0.35, lambda t: {}, -1, {"over": over})
-        ends = self.tell("eleven", 0.15)
-        self.effect(0.1, thud(), 0.4)
-        walls = [f"shots/languages/{LANGUAGES[(i * 5) % 11]}.png" for i in range(18)]
-        self.scene("eleven", ends + 0.4, lambda t: {"walls": walls}, "iris")
+        self.scene("plan", ends + 0.6, lambda t: shots, -1, {"calendar": ends - 0.55})
 
-        ends = self.tell("trust", 0.2)
-        stop = ends + 0.08
-        ends = self.tell("stop", stop)
-        delete = ends + 0.08
-        ends = self.tell("delete", delete)
-        for at in (0.05, stop, delete):
-            self.effect(at, thud(), 0.4)
-        self.scene("trust", ends + 0.4, lambda t: {}, 1, {"stop": stop, "delete": delete})
+        ends = self.tell("translate", 0.2)
+        eleven = ends + 0.05
+        ends = self.tell("eleven", eleven)
+        for at in range(11):
+            self.effect(
+                0.25 + at * 0.27, pop(69 + [0, 5, 2, 7, 4, 9][at % 6]), 0.09, (-1) ** at * 0.5
+            )
+        self.effect(eleven, thud(), 0.4)
+        self.scene("eleven", ends + 0.7, lambda t: {}, "iris", {"eleven": eleven})
+
+        ends = self.tell("control", 0.2)
+        cues = {"memories": 0.2 + 0.56 * (ends - 0.2)}
+        starts = ends + 0.08
+        ends = self.tell("choose", starts)
+        parts = {"kept": 0, "hours": 0.25, "stop": 0.46, "delete": 0.68}
+        cues |= {name: starts + part * (ends - starts) for name, part in parts.items()}
+        for name in parts:
+            self.effect(cues[name], thud(), 0.3)
+        cues["always"] = ends + 0.08
+        ends = self.tell("always", cues["always"])
+        self.scene("control", ends + 0.5, lambda t: {}, 1, cues)
 
         self.band("still")
-        ends = self.tell("today", 0.4)
-        turn = ends + 0.35
+        ends = self.tell("today", 0.3)
+        turn = ends + 0.2
         self.effect(turn, chime(74, 78, 81, 86), 0.16)
         self.effect(turn, thud(), 0.45)
         self.band("full", turn)
-        self.scene("today", turn + 2.5, lambda t: {}, 1, {"line": 0.4, "turn": turn})
-        ends = self.tell("end", 0.75)
-        site = ends + 0.25
+        self.scene("today", turn + 1.9, lambda t: {}, 1, {"line": 0.3, "turn": turn})
+        ends = self.tell("android", 0.3)
+        opens = 1.15
+        self.effect(opens, click(), 0.6)
+        self.effect(opens + 0.1, chime(74, 81), 0.1)
+        shot = {"shot": {"src": "shots/line/today.png"}}
+        self.scene("android", ends + 0.5, lambda t: shot, 1, {"opens": opens})
+        ends = self.tell("end", 0.6)
+        site = ends + 0.1
         self.effect(site, chime(81, 86), 0.1)
         self.scene(
-            "end", site + 3.1, lambda t: {"small": SMALL}, "iris", {"line": 0.75, "site": site}
+            "end", site + 2.6, lambda t: {"small": SMALL}, "iris", {"line": 0.6, "site": site}
         )
 
     # --- sound

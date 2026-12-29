@@ -25,7 +25,19 @@ from elefonto import store
 from elefonto.core import judges
 
 SITE = os.environ.get("FILM_SITE", "http://localhost:3000")
-PARTS = ["home", "setup", "elephant", "join", "busy", "line", "week", "languages"]
+PARTS = [
+    "home",
+    "setup",
+    "contacts",
+    "circles",
+    "switch",
+    "elephant",
+    "join",
+    "busy",
+    "line",
+    "week",
+    "languages",
+]
 PHONE, DESK = {"width": 390, "height": 790}, {"width": 1440, "height": 900}
 LANGUAGES = ["en", "hi", "bn", "ta", "te", "kn", "ml", "mr", "gu", "pa", "od"]
 
@@ -319,6 +331,111 @@ async def setup(place: Set, clips) -> None:
     await one.keep()
 
 
+# Somebody's contacts, all made up. India gives nobody a number like these.
+CONTACTS = [
+    "Anjali Office",
+    "Bunty Cricket",
+    "Chachu",
+    "Didi",
+    "Mammi",
+    "Nani Ghar",
+    "Papa",
+    "Raju Plumber",
+]
+
+
+async def contacts(place: Set, clips) -> None:
+    """Picking people from the contacts, and what each of them is called."""
+    one = await place.window("contacts")
+    page = one.page
+    await account(one, step="people")
+    await page.goto(f"{SITE}/setup")
+    await one.title("Who do you want to talk to more?")
+    file = place.folder / "contacts.vcf"
+    cards = [
+        f"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{name}\r\nTEL:+91 99999 0000{at}\r\nEND:VCARD\r\n"
+        for at, name in enumerate(CONTACTS)
+    ]
+    file.write_text("".join(cards))
+    await one.film()
+    await asyncio.sleep(0.6)
+    await page.locator("input[type=file]").first.set_input_files(file)
+    await one.title("Who do you want to add?")
+    await asyncio.sleep(0.5)
+    for who in ("Didi", "Mammi", "Nani Ghar", "Papa"):
+        await one.touch(page.locator("label:visible").filter(has_text=who).first, 0.22)
+        one.mark(f"ticked {who}")
+    await asyncio.sleep(0.4)
+    await one.still("ticked")
+    await one.touch(page.locator("form:visible button[type=submit]").first, 0.2)
+    await one.title("What are their names?")
+    await asyncio.sleep(0.8)
+    await one.still("names")
+    await one.keep()
+
+
+async def circles(place: Set, clips) -> None:
+    """Making a group of friends, and then all of one's groups."""
+    one = await place.window("circles")
+    page = one.page
+    user = await account(one)
+    people = await family(user)
+    for name in ("Anjali", "Bunty", "Kabir"):
+        person = await store.add_person(
+            user,
+            name=name,
+            relation="friend",
+            age_group="18_39",
+            language="hi",
+            is_adult=True,
+            timezone="Asia/Kolkata",
+            consent_at=store._now(),
+            mood_told_at=store._now(),
+        )
+        people[name] = person.id
+    await page.goto(f"{SITE}/calendar/week?group=new")
+    chip = page.locator("label:visible").filter(has_text="Friends").first
+    await chip.wait_for()
+    await one.film()
+    await one.touch(chip, 0.6)
+    name = page.locator("form:visible input:not([type=radio]):not([type=checkbox])").first
+    await name.press_sequentially("College friends", delay=45)
+    one.mark("named")
+    for who in ("Anjali", "Bunty", "Kabir"):
+        await one.touch(page.locator("form:visible label").filter(has_text=who).first, 0.2)
+        one.mark(f"ticked {who}")
+    await asyncio.sleep(0.6)
+    await one.still("made")
+    await one.keep()
+
+
+async def switch(place: Set, clips) -> None:
+    """The user lets the number answer, in Settings."""
+    one = await place.window("switch")
+    page = one.page
+    user = await account(one)
+    await store._send("PATCH", "users", params={"id": f"eq.{user}"}, json={"phone_access": True})
+    await page.goto(f"{SITE}/settings")
+    box = page.locator("label:visible").filter(has_text="My people can ring").first
+    try:
+        await box.wait_for(timeout=6000)
+    except TimeoutError:  # it stands in a fold
+        for fold in await page.locator("summary:visible").all():
+            await fold.click()
+        await box.wait_for(timeout=6000)
+    await box.evaluate("(one) => one.scrollIntoView({block: 'center'})")
+    await one.film()
+    await asyncio.sleep(0.8)
+    await one.still("off")
+    await one.touch(box.locator("input"), 0.2)
+    await page.get_by_text("calls a day").or_(page.get_by_text("a day")).first.wait_for()
+    await asyncio.sleep(1)
+    await box.evaluate("(one) => one.scrollIntoView({block: 'center'})")
+    await one.still("on")
+    one.mark("on")
+    await one.keep()
+
+
 async def elephant(place: Set, clips) -> None:
     """A live talk: he makes a reminder, says who is waiting, and opens the call."""
     one = await place.window("elephant")
@@ -521,7 +638,7 @@ async def main(folder: Path, parts: list[str]) -> None:
         raise SystemExit("Only on a local database: this makes accounts")
     clips = await speech()
     work = {"home": home, "setup": setup, "elephant": elephant, "line": line, "week": week}
-    work |= {"languages": languages}
+    work |= {"languages": languages, "contacts": contacts, "circles": circles, "switch": switch}
     work |= {
         "join": lambda *all: call(*all, joins=True),
         "busy": lambda *all: call(*all, joins=False),

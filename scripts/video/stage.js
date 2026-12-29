@@ -124,6 +124,9 @@
     mammi: { skin: "#b3733f", neck: "#96592f", top: RED, fold: "#d9573f", hair: "bun", colour: "#5a5049", grey: true, glasses: true, bindi: true, sari: true },
     papa: { skin: "#a9693c", neck: "#8d542d", top: "#3f72a8", fold: "#315d8c", hair: "short", colour: "#7d746c", moustache: true },
     nani: { skin: "#b97a48", neck: "#99612f", top: "#83436f", fold: "#a35c8d", hair: "bun", colour: "#d8d2ca", glasses: true, bindi: true, sari: true },
+    anjali: { skin: "#c98a5c", neck: "#a86c40", top: "#7a5ba6", fold: "#64488c", hair: "long", colour: "#2b1d18" },
+    bunty: { skin: "#a96d42", neck: "#8d542d", top: "#2d7c98", fold: "#226379", hair: "short", colour: "#1d1512" },
+    kabir: { skin: "#c58455", neck: "#a4683e", top: "#b8321f", fold: "#96281a", hair: "short", colour: "#3a2a20", glasses: true },
     didi: { skin: "#c58455", neck: "#a86c40", top: "#2f8a63", fold: "#256f4f", hair: "long", colour: "#33241c", bindi: true },
     asha: { skin: "#a76a3e", neck: "#8b552e", top: "#e0a52c", fold: "#c98c17", hair: "bun", colour: "#3a2a20", bindi: true, sari: true },
   };
@@ -259,7 +262,7 @@
   const face = (who, x, y, r, t, seed = 0) => {
     const k = spring(t * 2);
     if (k <= 0) return "";
-    const colour = { mammi: "#f6c3b2", papa: "#a9c9e6", nani: "#e4bfd8", didi: "#a9dcc2", rohan: "#fbd29a" }[who];
+    const colour = { mammi: "#f6c3b2", papa: "#a9c9e6", nani: "#e4bfd8", didi: "#a9dcc2", rohan: "#fbd29a", anjali: "#d5c6ec", bunty: "#b4dbe8", kabir: "#f3bdb3" }[who];
     return `<g transform="translate(${n(x)} ${n(y)}) scale(${n(k * (r / 100))})"><clipPath id="f${who}"><circle r="100"/></clipPath><circle r="112" fill="#fff"/><circle r="100" fill="${colour}"/><g clip-path="url(#f${who})">${person(who, -6, 150, 0.86, { t, seed })}</g></g>`;
   };
   /** An old telephone with keys, its receiver on or off. */
@@ -333,8 +336,8 @@
       return `${ground("#e39a25", "#f8c860", 40, 40)}${svg(rays(960, 600, "rgb(255 255 255 / .07)", t))}
         ${goes < 1 ? `<div class="layer" style="opacity:${n(1 - goes)};transform:translate(${n(-1300 * goes)}px, 0)">${camera(screen(home, 960, mix(1500, 590, comes), 1380, { rx: mix(28, 7, smooth(t / 1.4)), ry: mix(-16, -5, smooth(t / 1.6)), pointer, press: t - c.press }), 960 + (press[0] - 720) * 0.95, 780, near)}</div>` : ""}
         ${t < c.phone ? "" : `${phone(shot, mix(2300, 1430, enters), 560, 470, { ry: mix(-50, -13, enters), rx: 4, rz: 1.5 })}
-          ${type(["Add the", "people", "you love."], 130, 150, 150, t - c.phone - 0.1, { colour: DARK })}
-          ${svg(`${string(cord([-30, 760], [1160, 720], 120 + 12 * sin(t * 2)), 16, false)}${[["mammi", 250, 860], ["papa", 575, 905], ["nani", 900, 875]].map(([who, x, y], i) => face(who, x, y, 118, t - c.added[i], i)).join("")}`)}`}`;
+          ${type(["Bring in", "your", "contacts."], 110, 120, 160, t - c.phone - 0.1, { colour: DARK })}
+          ${svg(`${string(cord([-30, 760], [1160, 720], 120 + 12 * sin(t * 2)), 16, false)}${[["didi", 170, 845], ["mammi", 420, 895], ["nani", 670, 905], ["papa", 920, 865]].map(([who, x, y], i) => face(who, x, y, 104, t - c.added[i], i)).join("")}`)}`}`;
     },
 
     elephant: (now) => {
@@ -403,8 +406,8 @@
     company: (now) => {
       const { t, c, talk, said } = now;
       const she = person("mammi", mix(1900, 1490, spring(t * 1.3)), 1110, 2.5, { faces: -1, t, seed: 2, talk: talk.Mammi, smile: 1, arm: "phone", tilt: t > c.secret && t < c.promise ? 9 : 0 });
-      const sweet = spring((t - c.halwa - 0.7) * 1.6) * (1 - smooth((t - c.secret + 0.25) / 0.25));
-      const knit = spring((t - c.secret - 1.9) * 1.6);
+      const sweet = spring((t - c.halwa - 0.55) * 1.6) * (1 - smooth((t - c.secret + 0.25) / 0.25));
+      const knit = spring((t - c.secret - 1.6) * 1.6);
       return camera(`${ground("#5b3560", "#8d5a94", 62, 42)}${svg(`${disc(1470, 560, 450, "#8d5a94", t)}${lamp(1790, 150, 0.6)}${she}${string(cord([770, 830], [1250, 700], 150, max(talk.AI, talk.Mammi) * 0.6, t), 15)}
         ${elephant(520, 1090 + 300 * (1 - spring(t * 1.5)), 4.3, { t, state: talk.AI > 0.08 ? "hello" : "company", ground: "#5b3560" })}${sweet > 0.01 ? halwa(1010, 520, 1.25 * sweet, t) : ""}${knit > 0.01 ? sweater(1010, 440, 0.95 * knit, t) : ""}`)}
         ${t < c.first ? type("Elefonto_AI keeps her company.", 100, 110, 96, t - 0.1, { leaves: c.first - 0.35 }) : ""}
@@ -424,32 +427,58 @@
         ${t > c.mood ? type("How she is.", 124, 520, 92, t - c.mood, { colour: "#8f2616" }) : ""}${t > c.ask ? type(["What to ask", "next time."], 124, 640, 92, t - c.ask, { colour: GREEN }) : ""}`;
     },
 
-    secret: ({ t, c }) => {
-      const hide = spring((t - c.hide) * 1.6);
-      return `${ground("#6d2f45", "#a8536f", 50, 46)}${svg(`${rays(960, 560, "rgb(255 255 255 / .05)", t)}${t < c.hide + 0.4 ? sweater(960, 560 + 260 * smooth((t - c.hide) / 0.35), 2.0 * spring(t * 1.8), t) : ""}
-        ${person("rohan", 290, 1110, 1.95, { t, smile: 0.1, tilt: -6, look: 6 })}${person("mammi", 1630, 1110, 1.95, { faces: -1, t, seed: 2, smile: 1 })}
-        ${elephant(560, 1150 + 1000 * (1 - hide), 7.6, { t, state: "calm", ground: "#a8536f" })}`)}
-        ${type("The sweater?", 960, 70, 128, t - 0.1, { align: "center", leaves: c.hide - 0.2 })}${type("*Secret.", 960, 60, 170, t - c.hide - 0.1, { align: "center" })}`;
+    secret: ({ t }) => `${ground("#6d2f45", "#a8536f", 50, 46)}${svg(`${rays(960, 560, "rgb(255 255 255 / .05)", t)}${sweater(960, 560, 2.0 * spring(t * 1.8), t)}
+        ${person("rohan", 290, 1110, 1.95, { t, smile: 0.1, tilt: -6, look: 6 })}${person("mammi", 1630, 1110, 1.95, { faces: -1, t, seed: 2, smile: 1 })}`)}
+        ${type("The sweater?", 960, 70, 128, t - 0.05, { align: "center" })}`,
+
+    ears: ({ t, c }) => {
+      // The sweater stays where it was, and he steps in front of it.
+      const steps = spring(t * 1.5);
+      const hears = t < c.memory ? 1 : 0;
+      const knows = t >= c.memory && t < c.keeps;
+      const kept = t - c.keeps;
+      const thought = (i, art) => { const k = spring((t - c.memory - 0.35 - i * 0.28) * 1.8) * (1 - smooth((t - c.keeps + 0.05) / 0.25)); const [x, y] = [[1270, 390], [1560, 580], [1290, 800]][i]; return k <= 0.01 ? "" : `<g transform="translate(${x} ${n(y + 8 * sin(t * 2 + i))}) scale(${n(k)})"><circle r="128" fill="#f8d79c"/>${art}</g>`; };
+      const size = 7.6 + 0.35 * smooth(t / c.end);
+      return `${ground("#6d2f45", "#a8536f", 50, 46)}${svg(`${rays(960, 560, "rgb(255 255 255 / .05)", t)}
+        ${kept > 0 ? sweater(560, mix(330, 760, smooth((kept - 0.35) / 0.4)), 1.5 * spring(kept * 2.4) * (1 - smooth((kept - 0.68) / 0.12)), t) : ""}
+        ${elephant(180, 1130 + 900 * (1 - steps), size, { t, state: hears ? "hello" : "calm", ground: "#a8536f" })}
+        ${hears ? [0, 1, 2].map((i) => { const k = ((t * 0.9 + i / 3) % 1); return `<path d="M${n(1500 - 420 * k)} ${n(620 - 150 * (1.2 - k * 0.6))}Q${n(1560 - 420 * k)} 620 ${n(1500 - 420 * k)} ${n(620 + 150 * (1.2 - k * 0.6))}" fill="none" stroke="${AMBER}" stroke-width="20" stroke-linecap="round" opacity="${n(sin(PI * k))}"/>`; }).join("") : ""}
+        ${thought(0, halwa(0, 10, 0.62, t))}${thought(1, `<g transform="scale(5.2) translate(-12 -12)"><path d="M12 21C5 15 2 11.5 2 7.8A5 5 0 0 1 12 6A5 5 0 0 1 22 7.8C22 11.5 19 15 12 21Z" fill="${RED}"/></g>`)}${thought(2, `<rect x="-66" y="-70" width="132" height="132" rx="18" fill="#fff" stroke="${DARK}" stroke-width="5"/><path d="M-66 -34V-52a18 18 0 0 1 18 -18H48a18 18 0 0 1 18 18V-34Z" fill="${RED}"/><text y="36" text-anchor="middle" style="font:700 58px var(--font-baloo);fill:${DARK}">Sun</text>`)}`)}
+        ${type(["Big ears,", "to *listen."], 1240, 90, 128, t - 0.12, { leaves: c.memory - 0.1 })}
+        ${type(["A big *memory."], 960, 60, 136, t - c.memory, { align: "center", leaves: c.keeps - c.memory - 0.2 })}
+        ${type(["An elephant", "can keep", "a *secret."], 1080, 300, 150, kept)}`;
     },
 
     line: (now) => {
-      const { t, c, digits, shot, ring } = now;
-      const calls = smooth((t - c.calls + 0.1) / 0.5);
+      const { t, c, digits, off, on, shot, ring } = now;
+      const calls = smooth((t - c.switch + 0.1) / 0.5); // the telephone and the number make room
+      const called = t - c.calls;
       const turn = smooth((t - c.press + 0.35) / 0.45);
       const shown = digits.slice(0, max(0, floor((t - c.number) * 26)));
-      const rings = t > c.rings && t < c.rings + 2.4;
-      const enters = spring((t - c.calls - 0.25) * 1.2);
-      const holds = calls > 0.6 && (turn < 0.5 || t > c.rings + 2.4);
+      const rings = t > c.rings && t < c.answers;
+      const enters = spring((t - c.switch - 0.05) * 1.3);
+      const holds = called > 0.45 && (turn < 0.5 || t > c.answers);
+      const lit = (from, y, tall, till = 99) => { const k = out((t - from) / 0.35) * (1 - smooth((t - till) / 0.2)); return k > 0 ? `<div style="position:absolute;left:2%;top:${y}%;width:${n(96 * k)}%;height:${tall}%;border-radius:18px;background:${AMBER};mix-blend-mode:multiply;opacity:.6"></div>` : ""; };
+      const seen = turn > 0.5 ? ring : called > 0.35 ? shot : t > c.on ? on : { ...off, tap: t > c.on - 0.1 ? [56, 299, clamp((t - c.on + 0.1) / 0.3)] : undefined };
       const curl = ([ax, ay], [bx, by], at) => `M${Array.from({ length: 121 }, (_, i) => { const k = i / 120; return `${n(mix(ax, bx, k) + 15 * cos(k * 110))} ${n(mix(ay, by, k) + 330 * k * (1 - k) + 19 * sin(k * 110) + 4 * sin(at * 3 + k * 6))}`; }).join("L")}`;
       return `${ground("#154458", "#2d7c98", 40, 42)}${svg(`${disc(620, 620, 480, "#27708b", t)}
-          ${calls > 0 ? person("mammi", mix(-300, 330, spring((t - c.calls) * 1.1)), 1110, 1.95, { t, seed: 2, smile: 1, arm: holds ? "receiver" : undefined, look: 4 }) : ""}${holds ? `<path d="${curl([225, 905], [745, 900], t)}" fill="none" stroke="#8f2616" stroke-width="11" stroke-linecap="round"/>` : ""}
+          ${called > 0 ? person("mammi", mix(-300, 330, spring(called * 1.3)), 1110, 1.95, { t, seed: 2, smile: 1, arm: holds ? "receiver" : undefined, look: 4 }) : ""}${holds ? `<path d="${curl([225, 905], [745, 900], t)}" fill="none" stroke="#8f2616" stroke-width="11" stroke-linecap="round"/>` : ""}
           ${string(cord([mix(960, 860, calls) + 150, 930], [2000, 760], 130, 0.12 + (rings ? 0.35 : 0), t), 17)}
           ${telephone(mix(560, 850, calls), mix(850, 900, calls), mix(1.75, 1.15, calls), t, { off: holds ? 1 : 0, rings })}${rings ? waves(850, 830, t, AMBER, 1.5) : ""}`)}
-        ${t < c.calls ? type(["No internet?"], 110, 110, 150, t - 0.1) : ""}
+        ${type(["No internet?"], 110, 110, 150, t - 0.1, { leaves: c.switch - 0.2 })}${type(["Switch it on", "in *Settings."], 120, 380, 118, t - c.switch, { leaves: c.calls - c.switch - 0.15 })}
         <div style="position:absolute;left:${n(mix(1010, 120, calls))}px;top:${n(mix(430, 90, calls))}px;transform-origin:0 0;transform:scale(${n(mix(1, 0.9, calls))});opacity:${n(smooth((t - c.number) / 0.15) * (1 - turn))}"><p style="font:600 42px/1 var(--font-mukta);color:${CREAM};margin:0 0 12px;opacity:.85">Ring Elefonto AI</p><p class="big" style="font-size:96px;color:${AMBER};white-space:pre;letter-spacing:.01em">${shown}</p></div>
-        ${calls > 0 ? phone(turn > 0.5 ? ring : shot, mix(2400, 1520, enters), mix(560, 500, turn), mix(480, 600, turn), { over: turn > 0.5 ? `<div style="position:absolute;left:2%;top:56.6%;width:${n(96 * out((t - c.rings) / 0.35))}%;height:13.4%;border-radius:18px;background:${AMBER};mix-blend-mode:multiply;opacity:.6"></div>` : "", ry: -12 + 180 * (turn > 0.5 ? turn - 1 : turn), rx: 3, rz: 1.5 }) : ""}
+        ${calls > 0 ? phone(seen, mix(2400, 1500, enters), mix(560, 500, turn), mix(500, 600, turn), { over: turn > 0.5 ? lit(c.rings, 56.6, 13.4) : called > 0.35 ? "" : t > c.on ? lit(c.on + 0.15, 66.2, 7.6) : lit(c.switch + 0.35, 35, 9), ry: -12 + 180 * (turn > 0.5 ? turn - 1 : turn), rx: 3, rz: 1.5 }) : ""}
         ${t > c.press - 0.1 ? type(["Or it rings", "*her.*".replace(/\*$/, "")], 110, 90, 140, t - c.press + 0.05) : ""}
-        <p style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%);margin:0;padding:12px 26px 9px;border-radius:30px;background:rgb(10 32 42 / .82);font:500 28px/1 var(--font-mukta);color:${CREAM}">The phone line is open to invited accounts for now.</p>`;
+        <p style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%);margin:0;padding:12px 26px 9px;border-radius:30px;background:rgb(10 32 42 / .82);font:500 28px/1 var(--font-mukta);color:${CREAM}">Works once you switch it on in Settings. Open to invited accounts for now.</p>`;
+    },
+
+    circles: (now) => {
+      const { t, c, shot } = now;
+      const comes = spring(t * 1.2);
+      const group = (i, name, x, colour, people) => { const since = t - c.kinds[i]; const k = spring(since * 1.7); return since <= 0 ? "" : `<g transform="translate(${x} 770) scale(${n(k)})"><circle r="186" fill="${colour}"/><circle r="186" fill="none" stroke="${CREAM}" stroke-width="7" stroke-dasharray="3 17" stroke-linecap="round" transform="rotate(${n(t * 14)})"/></g>${people.map((who, one) => { const a = -PI / 2 + (one * 2 * PI) / people.length; return face(who, x + 88 * cos(a), 764 + 84 * sin(a), 68, since - 0.12 - one * 0.09, one); }).join("")}<text x="${x}" y="1030" text-anchor="middle" opacity="${n(clamp(since * 5))}" style="font:700 60px var(--font-baloo);fill:${CREAM}">${name}</text>`; };
+      return `${ground("#1c6650", "#37a07c", 60, 40)}${svg(`${group(0, "Family", 240, "#d9573f", ["mammi", "papa", "nani", "didi"])}${group(1, "Friends", 660, "#2d7c98", ["anjali", "bunty", "kabir"])}${group(2, "Club", 1080, "#d08a1d", ["bunty", "rohan", "anjali"])}`)}
+        ${phone(shot, mix(2400, 1580, comes), 555, 500, { ry: mix(-50, -12, comes), rx: 3, rz: 1.5 })}
+        ${type(["A circle for", "everyone you *love."], 100, 110, 142, t - 0.1)}`;
     },
 
     plan: (now) => {
@@ -461,36 +490,51 @@
         ${svg([["rohan", 150], ["mammi", 330], ["papa", 510], ["didi", 240], ["nani", 420]].map(([who, x], i) => face(who, x + 2, i < 3 ? 735 : 918, 86, t - 0.35 - i * 0.12, i)).join(""))}`;
     },
 
-    translate: (now) => {
-      const { t, c } = now;
-      return `${ground("#2b7f9e", "#7cc4dc", 50, 40)}${svg(`${disc(960, 640, 390, "#8fd0e4", t)}${string(cord([560, 640], [1360, 640], 300, 0.16, t), 18)}
-        ${person("didi", 330, 1110, 2.05, { t, talk: t < 1.5 ? max(0, sin(t * 14)) * 0.8 : 0, arm: "phone" })}${person("nani", 1590, 1110, 2.05, { faces: -1, t, seed: 1, smile: t > c.over + 0.4 ? 1 : 0.2, arm: "phone" })}
-        ${elephant(720, 1120, 4.9, { t, state: "hello", ground: "#8fd0e4" })}`)}
-        ${bubble("কেমন আছো?", 480, 400, t - 0.15, { size: 84, width: 600, tail: 44 })}${bubble("எப்படி இருக்கீங்க?", 1440, 400, t - c.over, { size: 72, width: 700, tail: 56 })}
-        ${type("Live translation", 960, 62, 104, t - 0.2, { align: "center", colour: DARK })}`;
+    eleven: ({ t, c }) => {
+      const GREETINGS = ["নমস্কার", "வணக்கம்", "Hello", "నమస్కారం", "नमस्ते", "ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "ನಮಸ್ಕಾರ", "નમસ્તે", "ନମସ୍କାର", "നമസ്കാരം", "नमस्कार"];
+      const INKS = [RED, GREEN, "#83436f", "#2d6f8c", "#b4690e"];
+      const flies = 2.7;
+      // They go to and fro between the two, over the elephant, each on its own way.
+      const words = GREETINGS.map((word, i) => {
+        const k = (t - 0.25 - i * 0.27) / flies;
+        const round = k % 1.2; // four on each way, one after the other
+        if (round < 0 || round > 1) return "";
+        const way = i % 3;
+        const back = way === 1;
+        const x = mix(400, 1520, back ? 1 - round : round);
+        const y = [540, 585, 630][way] - [330, 200, 60][way] * sin(PI * round) + 8 * sin(t * 3 + i);
+        const size = smooth(min(round, 1 - round) * 7);
+        return `<div style="position:absolute;left:${n(x)}px;top:${n(y)}px;transform:translate(-50%, -50%) rotate(${n((back ? -1 : 1) * mix(-9, 9, round))}deg) scale(${n(size)});white-space:nowrap;border-radius:60px;padding:16px 32px 10px;background:${CREAM};box-shadow:0 14px 30px rgb(10 40 60 / .28);font:700 54px/1.2 var(--font-baloo), var(--font-mukta), sans-serif;color:${INKS[i % 5]}">${word}</div>`;
+      }).join("");
+      const big = t - c.eleven;
+      return `${ground("#2b7f9e", "#7cc4dc", 50, 40)}${svg(`${disc(960, 700, 400, "#8fd0e4", t)}${string(cord([520, 700], [1400, 700], 240, 0.3, t), 18)}
+        ${person("didi", 290, 1110, 2.05, { t, talk: max(0, sin(t * 13)) * 0.7, arm: "phone" })}${person("papa", 1630, 1110, 2.05, { faces: -1, t, seed: 1, smile: 1, talk: max(0, sin(t * 11 + 2)) * 0.6, arm: "phone" })}
+        ${elephant(750, 1125, 4.2, { t, state: "hello", ground: "#8fd0e4" })}`)}${words}
+        ${type("Live translation", 960, 50, 112, t - 0.1, { align: "center", colour: DARK, leaves: c.eleven - 0.1 })}
+        ${big > 0 ? `<div style="position:absolute;left:0;right:0;top:34px;text-align:center;transform:scale(${n(max(0, spring(big * 1.9)))})"><p class="big" style="font-size:150px;color:${DARK}">11 languages</p></div>` : ""}`;
     },
 
-    eleven: (now) => {
-      const { t, walls } = now;
-      const slide = t * 150;
-      return `${ground("#123c2e", "#246b52", 50, 45)}<div class="space" style="perspective:1900px"><div style="position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(24deg) rotateZ(-13deg) scale(1.12) translate(${n(-120)}px, ${n(-60)}px)">
-        ${walls.map((src, i) => { const [col, row] = [i % 6, floor(i / 6)]; const w = 330; const y = -300 + row * 740 + (col % 2 ? -slide : slide - 260); return `<div style="position:absolute;left:${-60 + col * 372}px;top:${n(y)}px;width:${w}px;height:${n(w * 2.02)}px;border-radius:44px;overflow:hidden;border:11px solid #17110d;box-sizing:border-box;box-shadow:0 40px 60px rgb(0 0 0 / .4)"><img src="/film/${src}" style="width:100%;display:block"></div>`; }).join("")}</div></div>
-        <div class="layer" style="background:radial-gradient(ellipse at 50% 50%, rgb(10 34 26 / .97) 0, rgb(10 34 26 / .86) 26%, rgb(10 34 26 / .3) 62%, transparent 85%)"></div>
-        <div style="position:absolute;left:0;right:0;top:250px;text-align:center;transform:scale(${n(max(0, spring(t * 1.8)))})"><p class="big" style="font-size:400px;line-height:.9;color:${AMBER}">11</p><p class="big" style="font-size:128px;color:${CREAM}">languages</p></div>`;
+    control: ({ t, c }) => {
+      const CARDS = [
+        [c.kept, "You choose", "what’s kept", GREEN, '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'],
+        [c.hours, "Your phone,", "your hours", "#2d6f8c", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'],
+        [c.stop, "“Stop”", "means stop", RED, '<path d="M8 3h8l5 5v8l-5 5H8l-5 -5V8Z"/><path d="M8 12h8"/>'],
+        [c.delete, "Delete", "everything", "#6b3a63", '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1 -13M10 11v5M14 11v5"/>'],
+      ];
+      return `${ground("#123c2e", "#246b52", 26, 40)}${svg(`${stars(t, AMBER, 1000)}${elephant(130, 1130 + 700 * (1 - spring(t * 1.3)), 4.4, { t, state: "calm", ground: "#1f5e48" })}`)}
+        ${type(["Your", "conversations."], 100, 90, 112, t - 0.12, { lead: 0.96 })}${type(["Your memories."], 100, 318, 112, t - c.memories)}${type(["*Your *control.", "*Always."], 100, 446, 112, t - c.always, { lead: 0.96 })}
+        ${CARDS.map(([when, one, two, colour, icon], i) => { const k = t - when; return k <= 0 ? "" : `<div class="paper" style="left:${[960, 1410][i % 2]}px;top:${[110, 575][floor(i / 2)]}px;width:410px;height:415px;border-radius:44px;text-align:center;transform:scale(${n(max(0, spring(k * 1.9)))}) rotate(${n([-1.5, 1.2, 1.2, -1.2][i])}deg)"><svg viewBox="0 0 24 24" style="width:136px;height:136px;margin:44px auto 18px;display:block;fill:none;stroke:${colour};stroke-width:2;stroke-linecap:round;stroke-linejoin:round">${icon}</svg><p class="big" style="font-size:66px;line-height:1.06;color:${DARK}">${one}<br>${two}</p></div>`; }).join("")}`;
     },
 
-    trust: ({ t, c }) => {
-      const step = t >= c.delete ? 2 : t >= c.stop ? 1 : 0;
-      const since = t - [0, c.stop, c.delete][step];
-      const k = max(0, spring(since * 1.9));
-      const looks = [["#174f3c", "#2c8262"], ["#8a2415", "#c9402a"], ["#1d1612", "#4a3a30"]][step];
-      const art = [
-        elephant(200, 900, 6.4, { t, state: "hello", ground: "#1f6b4f" }),
-        `<g transform="translate(520 560) scale(${n(3.1 * k)}) translate(-110 -100)"><path d="M76 20H144L190 66V134L144 180H76L30 134V66Z" fill="${CREAM}"/><path d="M74 100V74a10 10 0 0 1 20 0v-16a10 10 0 0 1 20 0v14a10 10 0 0 1 20 0v14a9 9 0 0 1 18 0v30c0 26 -16 42 -40 42c-24 0 -32 -12 -48 -40a10 10 0 0 1 10 -18z" fill="${RED}"/></g>`,
-        `<g transform="translate(520 560) scale(${n(3.1 * k)}) translate(-110 -110)"><path d="M58 66H162L152 184H68Z" fill="${AMBER}"/><path d="M88 88L92 162M110 88V162M132 88L128 162" stroke="${DARK}" stroke-width="9" stroke-linecap="round"/><g transform="rotate(${n(-18 * spring((since - 0.3) * 2))} 60 54)"><rect x="46" y="38" width="128" height="20" rx="9" fill="${CREAM}"/><path d="M90 38V24H130V38" fill="none" stroke="${CREAM}" stroke-width="10"/></g></g>`,
-      ][step];
-      const lines = [["It always says", "“I’m an *AI.”"], ["“Stop”", "means *stop."], ["Delete", "*everything."]][step];
-      return `${ground(looks[0], looks[1], 28, 50)}${svg(art)}${type(lines, 930, step ? 360 : 380, step ? 164 : 138, since)}`;
+    android: ({ t, c, shot }) => {
+      const comes = spring(t * 1.2);
+      const opens = smooth((t - c.opens - 0.08) / 0.35);
+      const ROBOT = "M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4483-.9993.9993-.9993c.5511 0 .9993.4483.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4483.9993.9993 0 .5511-.4483.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396";
+      const icon = `<div style="position:absolute;inset:0;background:linear-gradient(160deg, #1f6b4f, #0f3528);opacity:${n(1 - smooth((opens - 0.5) * 2))}"><div style="position:absolute;left:50%;top:40%;width:190px;margin-left:-95px;text-align:center;transform:scale(${n(spring((t - 0.35) * 1.7) * (1 + 4 * opens))})"><img src="/film/shots/icon.png" style="width:190px;border-radius:44px;display:block;box-shadow:0 16px 34px rgb(0 0 0 / .4)"><p style="font:600 38px/1 var(--font-mukta);color:${CREAM};margin:20px 0 0">Elefonto</p></div></div>`;
+      return `${ground("#e39a25", "#f8c860", 66, 44)}${svg(rays(1400, 560, "rgb(255 255 255 / .08)", t))}
+        ${phone(shot, 1400, mix(1600, 560, comes), 520, { ry: mix(-40, -11, comes), rx: 4, rz: 1.5, over: icon })}
+        ${type(["Now on", "Android."], 130, 200, 200, t - 0.12, { colour: DARK })}
+        <div style="position:absolute;left:130px;top:690px;transform-origin:0 50%;transform:scale(${n(max(0, spring((t - 0.6) * 1.7)))})"><span class="chip" style="display:inline-flex;align-items:center;gap:26px;font-size:62px;line-height:1;padding:24px 50px 24px 40px;background:${DARK};color:${CREAM}"><svg viewBox="0 0 24 24" style="width:84px;height:84px;fill:#5fd08a;flex:none"><path d="${ROBOT}"/></svg><span style="padding-top:12px">elefonto.com/get</span></span></div>`;
     },
 
     today: (now) => {
@@ -513,7 +557,7 @@
         ${[["papa", 420, 1], ["nani", 160, 1], ["didi", 1500, -1], ["mammi", 1760, -1]].map(([who, x, faces], i) => { const up = spring((t - 0.25 - i * 0.1) * 1.4); return person(who, x, 1100 + 460 * (1 - up), 1.28, { faces, t, seed: i, arm: "wave" }); }).join("")}
         <g transform="translate(${960 - 197 * k} 440) scale(${k})">${word(k, t, 0.05)}</g>`)}
         ${type("Call the ones you *miss.", 960, 590, 92, t - c.line, { align: "center" })}
-        ${t > c.site ? `<div style="position:absolute;left:0;right:0;top:752px;text-align:center;transform:scale(${n(max(0, spring((t - c.site) * 1.8)))})"><span class="chip" style="font-size:58px;line-height:1;padding:26px 52px 16px;background:${AMBER};color:${DARK}">www.elefonto.com</span><p style="font:600 34px/1 var(--font-mukta);color:${CREAM};margin:26px 0 0">On the web and on Android</p></div>` : ""}
+        ${t > c.site ? `<div style="position:absolute;left:0;right:0;top:752px;text-align:center;transform:scale(${n(max(0, spring((t - c.site) * 1.8)))})"><span class="chip" style="font-size:58px;line-height:1;padding:26px 52px 16px;background:${AMBER};color:${DARK}">www.elefonto.com</span><p style="font:600 36px/1 var(--font-mukta);color:${CREAM};margin:26px 0 0">On the web, and as an app for Android</p></div>` : ""}
         <p style="position:absolute;left:590px;width:740px;bottom:26px;margin:0;text-align:center;text-wrap:balance;font:500 24px/1.3 var(--font-mukta);color:${CREAM};opacity:.8">${small}</p>`;
     },
   };

@@ -4,9 +4,10 @@ from elefonto.config import app_name
 from elefonto.core.language import Language
 
 NAME = app_name()
-MOTHER, SON, NARRATOR = "sarika_hi_conversation", "kabir_hi_conversational", "aditi_en_stories"
+MOTHER, SON, NARRATOR = "priya_hi_recovery", "kabir_hi_conversational", "aditi_en_stories"
 HINDI, ENGLISH = Language.HINDI, Language.ENGLISH
-QUICK = 1.15  # people who are glad to hear each other don't speak slowly
+QUICK = 1.3  # people who are glad to hear each other don't speak slowly
+OLDER = 0.88  # Mammi's stock voice is lowered to this, because it sounds like a young woman
 
 # What the made-up people say: the voice, the words, the language, how they feel, and how fast.
 SAID = {
@@ -21,13 +22,13 @@ SAID = {
     "who": (SON, "And who should I call today?", ENGLISH, "happy", QUICK),
     "yes-call": (SON, "Yes, call her!", ENGLISH, "happy", QUICK),
     # On the call that Rohan joins.
-    "yes": (MOTHER, "हाँ हाँ, बोलो ना!", HINDI, "happy", QUICK),
+    "yes": (MOTHER, "हाँ हाँ, बोलो ना!", HINDI, "excited", QUICK),
     "hello": (SON, "हैलो मम्मी! कैसी हो आप?", HINDI, "happy", QUICK),
     "happy": (MOTHER, "अरे बेटा! कितने दिन बाद!", HINDI, "excited", QUICK),
     "miss": (SON, "बस, आपकी याद आ रही थी।", HINDI, "happy", QUICK),
-    "home": (MOTHER, "मुझे भी! अच्छा बता, खाना खाया?", HINDI, "happy", QUICK),
+    "home": (MOTHER, "मुझे भी! अच्छा बता, खाना खाया?", HINDI, "excited", QUICK),
     # With the AI. Nothing here is in the notes of an earlier call.
-    "halwa": (MOTHER, "आज मैंने गाजर का हलवा बनाया!", HINDI, "happy", QUICK),
+    "halwa": (MOTHER, "आज मैंने गाजर का हलवा बनाया!", HINDI, "excited", QUICK),
     "likes": (MOTHER, "हाँ, रोहन को बहुत पसंद है।", HINDI, "happy", QUICK),
     "secret": (
         MOTHER,
@@ -45,22 +46,29 @@ NARRATION = {
     "tomorrow": "And every day, it becomes tomorrow.",
     "meet": f"Meet {NAME}. It helps you call the ones you miss.",
     "google": "Sign in with Google.",
-    "add": "Add the people you love. That's it!",
+    "add": "Bring in your people, right from your contacts.",
     "tell": f"Meet {NAME} AI, your assistant. Just tell it what you need.",
     "link": f"Mammi needs no app. She taps a link, and {NAME} AI says hello for you.",
     "alone": "Then the AI leaves. And it's just the two of you.",
     "busy": f"Can't talk right now? {NAME} AI keeps her company.",
     "recap": "And you get a recap. How she is, and what to ask next time.",
-    "sweater": "The sweater? That stays a secret.",
-    "phone": f"No internet? {NAME} is on the phone, too. She rings a number, and it takes the call for you.",
+    "sweater": "The sweater? Not a word.",
+    "ears": "Big ears, to listen.",
+    "memory": "A big memory, for what matters.",
+    "keeps": "And an elephant can keep a secret.",
+    "phone": f"No internet? {NAME} is on the phone, too.",
+    "switch": "Switch it on in Settings.",
+    "calls": "Then she rings a number, and it takes the call for you.",
     "rings": "Or, at your press, it rings her. On your behalf.",
-    "plan": "Plan who calls whom, with the whole family.",
+    "circles": "Make a circle for family, one for friends, even your club.",
+    "plan": "And plan who calls whom, all week.",
     "translate": "Different languages? It translates your call, live.",
-    "eleven": "And it speaks eleven of them.",
-    "trust": "It always says it's an AI.",
-    "stop": "Stop means stop.",
-    "delete": "And you can delete everything.",
+    "eleven": "In eleven languages.",
+    "control": "Your conversations are yours. Your memories, too.",
+    "choose": "Choose what's kept. Set your hours. Stop means stop. Delete everything, any time.",
+    "always": "Your control. Always.",
     "today": "So don't wait for tomorrow.",
+    "android": "Get the app for Android, or open it on the web.",
     "end": "Call the ones you miss.",
 }
 # How she says it, if not "happy". The voice reads a feeling it doesn't know aloud, so listen after a
@@ -144,4 +152,4 @@ BUSY = {
 }
 # The real one is never written here: this file is public. Give it with `--number`.
 NUMBER = "+91 80••• •••42"
-SMALL = "Rohan and Mammi are made up. Their voices are AI voices. The screens are the real app, and waits are shortened."
+SMALL = "Rohan and Mammi are made up. Their voices are AI voices. The screens are the real app."
