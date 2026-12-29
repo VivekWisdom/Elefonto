@@ -27,6 +27,7 @@ KEPT_FOR_AI = 20  # the newest ones the user lets the AI bring up
 RECENT_CALLS = 10
 RANG_LATELY = timedelta(days=2)  # how long Today shows a call from someone on the user's list
 A_DAY = timedelta(days=1)  # that the daily limits look back
+SPACES_AT_ONCE = 300  # deleted in one request. More IDs make its address too long
 OTHERS_KEPT = timedelta(days=30)  # calls from people who aren't on the user's list
 
 
@@ -275,6 +276,32 @@ async def expired_users(at_most: int) -> list[User]:
         "limit": at_most,
     }
     return [_user(row) for row in await _send("GET", "users", params=params)]
+
+
+async def forget_plain_spaces(after: int = 0) -> tuple[int, int | None]:
+    """Deletes expired spaces that left nothing outside this database, many at once. The others, with
+    a cloned voice or a plan at Sarvam, stay for `forget_expired`. Returns how many went, and the
+    last ID it looked at, or None when there are no more."""
+    over = {"expires_at": f"lte.{_now()}", "auth_user_id": "is.null", "is_owner": "is.false"}
+    params = over | {
+        "id": f"gt.{after}",
+        "select": "id,voices(voice_id),circles(week_plans(session_id))",
+        "order": "id",
+        "limit": SPACES_AT_ONCE,
+    }
+    rows = await _send("GET", "users", params=params)
+    plain = [
+        str(row["id"])
+        for row in rows
+        if not row["voices"]
+        and not any(plan["session_id"] for c in row["circles"] for plan in c["week_plans"])
+    ]
+    last = rows[-1]["id"] if rows else None
+    if not plain:
+        return 0, last
+    # Asked again, because someone may have signed in to keep theirs just now.
+    params = over | {"id": f"in.({','.join(plain)})", "select": "id"}
+    return len(await _send("DELETE", "users", params=params)), last
 
 
 async def add_samples(user: User) -> None:

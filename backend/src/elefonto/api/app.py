@@ -178,6 +178,7 @@ OUTSIDE_THEIR_TIMES = "outside_their_times"  # not a refusal: the user can confi
 SPACES_TAKE = (
     60  # seconds, at most, for deleting expired spaces. The clean-up has 120 for everything
 )
+PLAIN_SPACES_TAKE = 40  # of these, for the ones that go hundreds at a time
 ONE_SPACE_TAKES = 20
 LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 
@@ -2164,10 +2165,21 @@ async def sign_out(response: Response, space: Annotated[str | None, Cookie()] = 
 
 
 async def forget_expired(at_most: int) -> int:
-    """Deletes spaces whose time is up, with their cloned voices. One failure waits its turn, and what
-    there is no time for waits for the next night."""
-    gone, stops_at = 0, time.monotonic() + SPACES_TAKE
+    """Deletes spaces whose time is up. `at_most` so many times it takes hundreds at once, and then so
+    many others one by one, with their cloned voices. One failure waits its turn, and what there is
+    no time for waits for the next night."""
+    started = time.monotonic()
+    gone, stops_at = 0, started + SPACES_TAKE
     failures = (ApiError, httpx.HTTPError, store.StoreError, sign_in.SignInFailed, TimeoutError)
+    last: int | None = 0
+    try:
+        for _ in range(at_most):
+            if last is None or time.monotonic() >= started + PLAIN_SPACES_TAKE:
+                break
+            went, last = await store.forget_plain_spaces(last)
+            gone += went
+    except store.StoreError as error:
+        logger.warning("expired spaces are still here (%s)", type(error).__name__)
     for user in await store.expired_users(at_most):
         if time.monotonic() >= stops_at:
             break
@@ -2197,7 +2209,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
     if not secret or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(403, "Not allowed")
     # First what we promised to delete.
-    deleted = await by_itself(lambda: forget_expired(50))
+    deleted = await by_itself(lambda: forget_expired(100))
     for step in (
         kept_chats.forget_due,
         store.forget_old_sessions,

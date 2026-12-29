@@ -777,6 +777,9 @@ def visitors(client, monkeypatch, writes, sarvam):
     async def expired_users(_at_most):
         return kept["expired"]
 
+    async def forget_plain_spaces(_after=0):
+        return 0, None
+
     async def forget_old_sessions():
         kept["swept"] = True
 
@@ -785,7 +788,7 @@ def visitors(client, monkeypatch, writes, sarvam):
 
     for fake in (find_user, new_user, add_samples, use, expired_users):
         monkeypatch.setattr(store, fake.__name__, fake)
-    for fake in (forget_old_sessions, forget_old_invites):
+    for fake in (forget_old_sessions, forget_old_invites, forget_plain_spaces):
         monkeypatch.setattr(store, fake.__name__, fake)
     return kept
 
