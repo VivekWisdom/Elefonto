@@ -8,7 +8,7 @@ Built for the Sarvam Year-End Hackathon, "Call Family More" track.
 
 **Try it:** https://www.elefonto.com. You don't need to sign in: your space is private to your browser and is deleted after three days. Sign in with Google to keep it and open it on your other devices. A practice person is included, so you can play both sides.
 
-**Watch the film:** https://www.elefonto.com/how-it-works.mp4 (2 min 23 s).
+**Watch the film:** https://www.elefonto.com/how-it-works.mp4 (2 min 28 s).
 
 <p>
   <img src="docs/screens/today.jpg" width="200" alt="Today: Call Mammi, it's been 6 days.">
