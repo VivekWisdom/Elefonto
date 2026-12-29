@@ -1,22 +1,20 @@
 """What they said while Prism didn't answer. None of it may be forgotten.
 
 Sarvam 105B or the word lists look at each turn at once (`sarvam/safety.py`), and Prism is asked again
-in the background until it answers. Whatever turns up goes to the call. With Prism well, nothing here
-runs and nothing more is asked. Only a family call uses this: the others still go on without it.
+in the background until it answers. Whatever turns up goes to the call (`Call.read_late`). With Prism
+well, nothing here runs and nothing more is asked.
 """
 
 import asyncio
-import logging
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from ..core import last_net
 from ..core.flow import State
 from ..core.language import Language
 from ..sarvam import prism, safety
-
-logger = logging.getLogger("elefonto.unread")
 
 ASK_SECONDS = 6  # nobody waits for the answer, so Prism may be slow
 WAITS = (1, 2, 4, 8)  # seconds between tries: asking faster would keep a refusal going
@@ -29,6 +27,8 @@ class Turn:
     state: State  # where the call was, which decides what else Prism is asked
     said: str
     asked: str
+    in_chat: bool = False
+    written: bool = False  # the chat may be written down, so they may say no to that
     language: Language | None = None  # if not everyone on the call speaks the same
     who: object = None  # and who said it
     at: datetime = field(default_factory=lambda: datetime.now(UTC))
@@ -73,6 +73,11 @@ class Unread:
             self._asking = asyncio.create_task(self._ask_again())
         return turn
 
+    async def look_first(self, turn: Turn) -> None:
+        """If its words are alarming, the chat waits for a second reader instead of going on."""
+        if last_net.may_be_a_stop(turn.said) or last_net.may_be_an_emergency(turn.said):
+            await asyncio.wait({turn.looking})
+
     def prism_answers(self) -> None:
         self._answers.set()
 
@@ -102,18 +107,15 @@ class Unread:
 
     async def _ask(self, turn: Turn) -> bool:
         turn.tries += 1
-        try:
-            reading = await prism.understand(
-                self._sarvam,
-                turn.state,
-                turn.said,
-                turn.asked,
-                turn.language or self._language,
-                seconds=ASK_SECONDS,
-            )
-        except Exception as error:  # noqa: BLE001  whatever it was, the turn must be read again
-            logger.warning("Prism's answer was no use (%s)", type(error).__name__)
-            return False
+        reading = await prism.understand(
+            self._sarvam,
+            turn.state,
+            turn.said,
+            turn.asked,
+            turn.language or self._language,
+            turn.written,
+            seconds=ASK_SECONDS,
+        )
         if reading.failed:
             return False
         self.turns.remove(turn)

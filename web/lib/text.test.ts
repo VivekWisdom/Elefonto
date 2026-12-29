@@ -103,6 +103,7 @@ test("only someone of 18 or over who may be called can be written to", async () 
   };
   assert.equal(await look({}), true); // also without a copied voice, and with those switched off
   assert.equal(await look({ is_adult: false }), false);
+  assert.equal(await look({ is_practice: true }), false); // whatever their name, nobody asked them
   assert.equal(await look({ cannot_ring: "stopped", stopped: true }), false);
   assert.equal(await look({ cannot_ring: "no_consent", consent_at: null }), false);
 });

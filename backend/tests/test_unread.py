@@ -5,9 +5,9 @@ import asyncio
 
 import pytest
 
+from elefonto.core import decisions
 from elefonto.core.flow import Event, State
 from elefonto.core.language import Language
-from elefonto.sarvam import prism
 from elefonto.worker.unread import Turn, Unread
 
 from .sarvam_down import EMERGENCY, STOP, Sarvam, outage, run
@@ -82,15 +82,17 @@ def test_a_refusal_is_not_kept_up():
 
 def test_an_answer_that_breaks_something_doesnt_end_the_asking(monkeypatch):
     """The next try has to come, or the turn would be forgotten."""
-    tries = []
+    tries, reads = [], decisions.read
 
-    async def understand(*_args, **_more):
+    def no_sense_twice(state, found, *more):
+        if found is None:
+            return reads(state, found, *more)
         tries.append(1)
         if len(tries) < 3:
             raise KeyError("answers")
-        return prism.Reading(Event.EMERGENCY)
+        return Event.EMERGENCY
 
-    monkeypatch.setattr(prism, "understand", understand)
+    monkeypatch.setattr(decisions, "read", no_sense_twice)
     found, _ = read(Sarvam({}, None, outage("429", ALWAYS)), ODD)
     assert found == ["Prism: emergency"]
 

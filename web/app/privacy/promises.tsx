@@ -35,7 +35,7 @@ const WHAT_IF: [string, string][] = [
   ],
   [
     "What if someone doesn’t want the AI any more?",
-    "They say “stop calling me”, and you can’t call them from here any more. Said on a phone number that the AI answers, it pauses our calls until you’ve asked them.",
+    "They say “stop calling me”, and you can’t call them from here any more. Said on a phone number that the AI answers, or when we aren’t sure we heard it right, it pauses our calls until you’ve asked them.",
   ],
   [
     `What if I leave ${app.name}?`,

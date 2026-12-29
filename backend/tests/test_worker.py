@@ -764,3 +764,34 @@ def test_the_user_is_told_how_a_call_ended_only_when_it_helps(
     call.note = note
     finish(call, outcome)
     assert [kind for _, kind, _ in told] == kinds
+
+
+@pytest.mark.parametrize("event", [Event.STOP, Event.EMERGENCY])
+def test_what_they_said_over_the_opening_counts_when_they_hang_up_then(
+    call, saved, monkeypatch, event
+):
+    prism_says(monkeypatch, event)
+    told = []
+    call.tell = lambda kind, **_: told.append(kind)
+
+    async def endless(*_args, **_named):
+        await asyncio.Event().wait()
+
+    async def publish(*_args):
+        pass
+
+    call.play, call.publish = endless, publish
+
+    async def scenario():
+        call.action = asyncio.create_task(call.open())
+        await asyncio.sleep(0.01)
+        check = asyncio.create_task(call.heard("फिर कभी फ़ोन मत करना", over_line=True))
+        await asyncio.sleep(0.01)
+        call.dispatch(Event.HUNG_UP)
+        await asyncio.wait_for(check, 1)
+        if call.saves:
+            await asyncio.wait(call.saves)
+
+    asyncio.run(scenario())
+    assert names(saved).count("stop_calls") == (event is Event.STOP)
+    assert len(told) == (event is Event.EMERGENCY)
