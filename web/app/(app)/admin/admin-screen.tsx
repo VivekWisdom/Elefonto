@@ -14,11 +14,12 @@ import { Changes } from "./changes";
 import { DailyLimit } from "./budget";
 import { AllCosts } from "./costs";
 import { Counts } from "./counts";
+import { Elephant } from "./elephant";
 import { type Feature, Features } from "./features";
 import { HowItIs } from "./health";
 import { Numbers } from "./numbers";
 import { type Line, PhoneNumbers } from "./phone-numbers";
-import { t } from "./texts";
+import { elephant, t } from "./texts";
 import { Wrote } from "./wrote";
 
 type Overview = {
@@ -72,6 +73,9 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
           <Fold title={t.wrote}>
             <Wrote onChange={reload} />
           </Fold>
+          <Opens title={elephant.title}>
+            <Elephant />
+          </Opens>
         </div>
         <div className={`${folds} -mt-8 wide:col-start-2 wide:mt-0`}>
           <Features all={data.features} canSwitch={data.ready} onChange={reload} />

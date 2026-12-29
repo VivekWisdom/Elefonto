@@ -9,7 +9,7 @@ import { en } from "./words/en.ts";
 /** The live talk on the screen, with a test in the place of the room. */
 
 withSound();
-const { after, NOTHING } = await import("./live-talk.ts");
+const { after, afterClosing, NOTHING, wasChecked } = await import("./live-talk.ts");
 const { whileRinging } = await import("./elephant-voice.ts");
 const { keepHelp } = await import("./late.ts");
 
@@ -132,6 +132,36 @@ test("danger, and words that nobody could check, bring 112 above every page", as
   await help.settle();
   assert.ok(help.text().includes(en.help.call112)); // also after he has gone
   help.leave();
+});
+
+test("danger that is found only after he was closed still brings 112", async () => {
+  const { LateHelp } = await import("../components/late-help.tsx");
+  const page = await talking();
+  const help = await screen(LateHelp, {}, en);
+  page.leave();
+  open = null;
+  assert.equal(left, 1);
+  room!.onHappened({ type: "danger" });
+  await help.settle();
+  assert.ok(help.text().includes(en.help.call112));
+  help.leave();
+});
+
+test("without an answer after closing, words that nobody read count as not checked", () => {
+  assert.ok(afterClosing("danger", false).danger);
+  assert.deepEqual(afterClosing("ok", true), { danger: false, checked: true });
+  assert.deepEqual(afterClosing("unchecked", false), { danger: false, checked: false });
+  assert.deepEqual(afterClosing(null, true), { danger: false, checked: false });
+  assert.deepEqual(afterClosing(null, false), { danger: false, checked: true }); // nothing was said
+  assert.ok(wasChecked(saved()) && !wasChecked({ type: "ready" }));
+});
+
+test("closing him frees the microphone at once, and the room stays only for the check", () => {
+  const source = readFileSync(new URL("./live-elephant.ts", import.meta.url), "utf8");
+  const leave = source.slice(source.indexOf("const leave ="), source.indexOf("try {\n    await room.connect"));
+  const order = ["element.remove()", "track?.stop()", 'ask("close")', "lateHelp(", "room.disconnect()"];
+  const places = order.map((one) => leave.indexOf(one));
+  assert.ok(places.every((at, n) => at > (places[n - 1] ?? -1)), String(places));
 });
 
 test("he ends when a call rings, and with the page", async () => {

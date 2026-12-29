@@ -1,21 +1,27 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { Exchange } from "@/app/(app)/tell-chat";
+import { TellScreen } from "@/app/(app)/tell-screen";
+import { useLoad } from "@/lib/api";
 import { closeElephant, useElephantOpen } from "@/lib/elephant-open";
-import { back, quiet } from "@/lib/ui";
+import { because, type Today } from "@/lib/today";
+import { back } from "@/lib/ui";
 import { LiveElephant } from "./live-elephant";
+import { Loading } from "./loading";
 import { useMe, useWords } from "./screens";
 
 /**
  * The elephant over any page with tabs. He stays open while the user goes from page to page, or while
- * he does. There is only the live talk: if none can begin, he says so and never turns into another.
+ * he does, and listens for the next thing after each answer. What he may do is decided as on Today.
  *
  * He is one line above his button while he listens, and only as tall as his answer after that, so that
- * the page stays in sight. His button's glow is in globals.css.
+ * the page stays in sight. How his answers shrink there, and his button's glow, are in globals.css.
  */
 export function ElephantPanel() {
   const open = useElephantOpen();
-  const may = useMe()?.tell_live;
+  const may = useMe()?.tell_stays;
   // On a page without tabs, as in a call, he is gone and stays gone.
   useEffect(() => closeElephant, []);
   return open && may ? <Panel /> : null;
@@ -23,8 +29,13 @@ export function ElephantPanel() {
 
 function Panel() {
   const words = useWords();
-  const [talk, setTalk] = useState(1); // another one for each "Try again"
-  const [failed, setFailed] = useState(0);
+  const router = useRouter();
+  const { data, failed } = useLoad<Today>("/api/today");
+  const [chat, setChat] = useState<Exchange[]>([]); // goes when he is closed
+  const [noted, setNoted] = useState<{ text?: string; turn: number }>({ turn: 0 });
+  const suggestion = data?.suggestion;
+  const live = useMe()?.tell_live;
+  const [apart, setApart] = useState(false); // no live talk now, so one sentence at a time
 
   return (
     <section
@@ -50,16 +61,32 @@ function Panel() {
         </button>
       </header>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-center">
+        {/* Outside what scrolls, so that "Done" is always seen. */}
+        <p
+          role="status"
+          className="pt-3 pl-4 text-lg font-semibold wrap-anywhere empty:hidden"
+        >
+          {noted.text}
+        </p>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain py-2 pl-4">
-          {failed === talk ? (
-            <div role="alert" className="flex flex-col items-start gap-1 text-lg">
-              <p>{words.ring.didntGoThrough}</p>
-              <button type="button" onClick={() => setTalk(talk + 1)} className={quiet}>
-                {words.tryAgain}
-              </button>
-            </div>
+          {live && !apart ? (
+            <LiveElephant onClose={closeElephant} onFailed={() => setApart(true)} />
+          ) : data || failed ? (
+            <TellScreen
+              key={noted.turn}
+              stays
+              suggestion={
+                suggestion ? { person: suggestion.person, why: because(suggestion, words) } : null
+              }
+              chat={chat}
+              onChat={setChat}
+              onClose={(text) => {
+                if (!text) router.push("/");
+                setNoted(({ turn }) => ({ text, turn: turn + 1 }));
+              }}
+            />
           ) : (
-            <LiveElephant key={talk} onClose={closeElephant} onFailed={() => setFailed(talk)} />
+            <Loading />
           )}
         </div>
       </div>
