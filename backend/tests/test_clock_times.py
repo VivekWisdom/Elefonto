@@ -235,7 +235,7 @@ def test_a_very_long_number_breaks_nothing():
     ("said", "text"),
     [
         ("Call 98 22 04 17 36 at ten to four.", "3:50 बजे 98220-41736 पर फ़ोन करना।"),
-        ("Ring nine eight double two zero four one seven three six at one.", "1 बजे 9822041736 पर।"),
+        ("Ring zero one double two zero four one seven three six at one.", "1 बजे 0122041736 पर।"),
         ("Send 1 lakh 50 thousand rupees at three thirteen.", "3:13 बजे डेढ़ लाख रुपये भेजना।"),
         ("Send a lakh and a half rupees by 805 pm.", "रात 8:05 बजे तक ₹1.5 लाख भेजना।"),
         ("Send three hundred and fifty rupees around 9.12.", "9:12 बजे साढ़े तीन सौ रुपये भेजना।"),
