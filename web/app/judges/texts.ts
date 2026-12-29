@@ -35,7 +35,7 @@ export const t = {
     {
       title: "Answer a call",
       text: `Start a practice call and press “Open their side”. Answer as ${name}, say that you’re busy, and chat for a minute. Headphones help.`,
-      to: "/ring",
+      to: "/ring?way=both",
       go: "Start a practice call",
     },
     {
