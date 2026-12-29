@@ -204,15 +204,13 @@ test("no text of the page is left in a component", () => {
   }
 });
 
-test("the film is on YouTube, and nothing is asked of YouTube before a press", () => {
+test("the film is YouTube's own player, which loads once it is in sight, and /privacy says so", () => {
   assert.match(config.film, /^[\w-]{11}$/);
   const watch = file("watch.tsx");
-  const [player, before] = watch.split("if (plays) {")[1]!.split("return ( <a");
-  assert.ok(player!.includes("https://www.youtube-nocookie.com/embed/${app.film}"));
-  assert.ok(before!.includes('src="/how-it-works.jpg"'));
-  assert.ok(!/youtube-nocookie|ytimg|<iframe|<script/.test(before!));
-  assert.ok(watch.includes("useState(false)"));
+  assert.ok(watch.includes("https://www.youtube-nocookie.com") && watch.includes("/embed/${app.film}"));
+  assert.ok(watch.includes('useState("")') && watch.includes("intersectionRatio >= 0.5"));
+  assert.ok(watch.includes("autoplay=1&mute=1") && watch.includes("prefers-reduced-motion: reduce"));
   const privacy = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8");
-  assert.ok(privacy.includes("Nothing is loaded from there before you press play."));
+  assert.ok(privacy.includes("Once you scroll to it, YouTube’s player loads and begins without sound."));
   assert.ok(!existsSync(new URL("../public/how-it-works.mp4", import.meta.url)));
 });
