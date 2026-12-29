@@ -36,6 +36,10 @@ class Door:
         name = self.name.strip()
         return (name[:1].upper() + name[1:])[:40]
 
+    @property
+    def last_day(self) -> date:
+        return (self.ends - timedelta(days=1)).date()
+
     def opens_with(self, name: str, password: str) -> bool:
         same_name = hmac.compare_digest(name.strip().lower().encode(), self.name.lower().encode())
         same_password = hmac.compare_digest(password.strip().encode(), self.password.encode())

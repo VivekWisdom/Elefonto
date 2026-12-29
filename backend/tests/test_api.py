@@ -881,6 +881,8 @@ def test_looking_at_the_limit_counts_nothing(monkeypatch, mine, refused):
 
     async def send(method, _table, params, prefer):
         asked.append((method, prefer))
+        if "network" in params:
+            return [{"count": 0}]  # by the judges
         return [{"count": mine if "user_id" in params else mine + 2}]
 
     monkeypatch.setattr(store, "_send", send)

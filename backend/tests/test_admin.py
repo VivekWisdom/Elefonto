@@ -225,6 +225,7 @@ FIELDS = {
     ("GET", "/api/admin/test-users"): {
         "ready",
         *(f"test_users.{name}" for name in ("id", "name", "ends_on", "over")),
+        *("judges.name", "judges.ends_on"),
     },
     ("POST", "/api/admin/test-users"): set(),
     ("DELETE", "/api/admin/test-users/{number}"): set(),

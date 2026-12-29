@@ -13,10 +13,10 @@ import { Record } from "@/components/record";
 import { useWords } from "@/components/screens";
 import { api, useLoad } from "@/lib/api";
 import { DID } from "@/lib/at-once";
-import { type Calendar, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
+import { type Calendar, comingUp, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
 import { onScreen } from "@/lib/order";
 import type { Person } from "@/lib/people";
-import { dateIn, ownZone } from "@/lib/times";
+import { dateIn, laterDate, ownZone } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PlannedCard, Suggested, TalkedCard, TheirCard } from "./cards";
 import { Days } from "./days";
@@ -26,6 +26,7 @@ import { ThisMonth } from "./this-month";
 type Heard = Omit<Draft, "id"> & { said: string };
 
 const SUGGESTED = 3; // good days to come
+const COMING = 3; // below a day with nothing on it
 
 type Props = {
   openOn: string | null;
@@ -117,6 +118,8 @@ export function CalendarScreen({ openOn, added }: Props) {
   const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, day));
 
   const [entries, before, calls] = [planned(day), talks(day), theirs(day)];
+  const empty = !entries.length && !before.length && !calls.length;
+  const next = empty ? comingUp(ahead, day < today ? today : laterDate(day, 1), COMING) : [];
 
   return (
     <Columns className="wide:gap-y-6">
@@ -146,7 +149,7 @@ export function CalendarScreen({ openOn, added }: Props) {
               </button>
             )}
           </header>
-          {!entries.length && !before.length && !calls.length && <p className="text-xl">{t.empty}</p>}
+          {empty && <p className="text-xl">{t.empty}</p>}
           <ul className="flex flex-col gap-3">
             {entries.map((entry) => (
               <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
@@ -171,6 +174,25 @@ export function CalendarScreen({ openOn, added }: Props) {
             ))}
           </ul>
         </section>
+        {next.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className={heading}>{t.comingUp}</h2>
+            <ul className="flex flex-col gap-3">
+              {next.map(({ entry, on }) => (
+                <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
+                  <PlannedCard
+                    entry={entry}
+                    on={on}
+                    isToday={false}
+                    mayCall={false}
+                    onChange={setDraft}
+                    onDone={refresh}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {later.length > 0 && (
           <section className="flex flex-col gap-3">
             <h2 className={heading}>{t.suggestions}</h2>

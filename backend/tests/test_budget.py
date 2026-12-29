@@ -632,8 +632,8 @@ def test_it_is_read_while_the_use_is_counted(place, rounds):  # noqa: F811
     assert rounds["asked"] == [
         "usage",
         "rpc/read_daily_limits",
-        *["usage"] * 3,
-    ]  # by all, triers, them
+        *["usage"] * 4,
+    ]  # by all, judges, triers, them
     assert rounds["deepest"] == 2  # as many as without it
 
 

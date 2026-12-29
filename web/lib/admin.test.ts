@@ -103,7 +103,7 @@ beforeEach(() => {
     "GET /api/admin/overview": { numbers },
     "GET /api/admin/health": health,
     "GET /api/admin/budget": budget,
-    "GET /api/admin/test-users": { ready: true, test_users: [{ id: 3, name: "asha", ends_on: "2027-01-05", over: false }] },
+    "GET /api/admin/test-users": { ready: true, judges: { name: "made-up judges", ends_on: "2027-01-05" }, test_users: [{ id: 3, name: "asha", ends_on: "2027-01-05", over: false }] },
     "GET /api/feedback": { ready: true, written: thoughts },
     "GET /api/feedback/replies": replies,
     "GET /api/elephant": elephant,
@@ -853,6 +853,7 @@ test("a test user is removed only after a question, and a new one's password is 
   const { t } = await texts();
   const shown = await page();
   await open(shown, t.testUsers);
+  assert.ok(shown.text().includes("made-up judges") && shown.text().includes(t.judgesName));
   await shown.press(t.remove);
   assert.ok(asked(shown)!.text.startsWith(t.askRemove("asha")));
   assert.equal(sent.filter(({ method }) => method === "DELETE").length, 0);

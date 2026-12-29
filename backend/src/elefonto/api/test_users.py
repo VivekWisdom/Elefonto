@@ -42,19 +42,29 @@ class TestUserView(BaseModel):
     over: bool
 
 
+class JudgesView(BaseModel):
+    """The name that all judges share. It is set on the server, so nothing here can change it."""
+
+    name: str
+    ends_on: date
+
+
 class TestUsers(BaseModel):
     __test__ = False
 
     ready: bool  # False before the migration
+    judges: JudgesView | None = None  # None: not set up, or over
     test_users: list[TestUserView] = []
 
 
 @router.get("")
 async def read_test_users(_owner: TheOwner) -> TestUsers:
+    door = judges.door(datetime.now(UTC))
+    shared = JudgesView(name=door.name, ends_on=door.last_day) if door else None
     try:
         found = await test_users.all_of_them()
     except store.Missing:
-        return TestUsers(ready=False)
+        return TestUsers(ready=False, judges=shared)
     today = datetime.now(judges.INDIA).date()
     views = [
         TestUserView(
@@ -65,7 +75,7 @@ async def read_test_users(_owner: TheOwner) -> TestUsers:
         )
         for one in found
     ]
-    return TestUsers(ready=True, test_users=views)
+    return TestUsers(ready=True, judges=shared, test_users=views)
 
 
 @router.post("", status_code=204)

@@ -837,6 +837,7 @@ export const en = {
     call: "Call",
     suggestions: "Suggestions for you",
     empty: "Nothing on this day.",
+    comingUp: "Coming up",
     talked: "You talked",
     say: "Say who to call, and when",
     example: "For example: “Call Mammi on Sunday at 6 in the evening, and ask about her knee.”",

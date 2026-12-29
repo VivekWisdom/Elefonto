@@ -77,7 +77,11 @@ class User:
     def times(self) -> int:
         """How many times a visitor's daily limits they get. Only until their space ends: one that
         was kept with Google is an account like any other."""
-        return limits.JUDGES_GET if self.is_judge and self.expires_at else 1
+        return limits.JUDGES_GET if self.has_judges_share else 1
+
+    @property
+    def has_judges_share(self) -> bool:
+        return self.is_judge and self.expires_at is not None
 
     @property
     def comes_first(self) -> bool:
@@ -393,7 +397,7 @@ MOST_ROWS = 1000  # that the database gives in one answer
 async def used_up(kind: limits.Kind, user: User) -> limits.TooMany | None:
     """Whether a visitor would be refused now. It counts nothing."""
     counted = limits.counted_as(kind, user.comes_first)
-    return await _refused(*counted, user.id, user.network, times=user.times)
+    return await _refused(*counted, user.id, _counted_with(user), times=user.times)
 
 
 async def use(
@@ -409,7 +413,7 @@ async def use(
     because it is the called person who answers, on a connection of their own. `beside` is asked while
     we count, and can refuse too.
     """
-    network = user.network if user else network
+    network = _counted_with(user) if user else network
     kind, trial = limits.counted_as(kind, user is not None and user.comes_first)
     row = {"kind": limits.written_as(kind, trial), "user_id": user and user.id, "network": network}
     if beside:
@@ -435,6 +439,10 @@ async def limits_reached(user_id: int) -> list[limits.Kind]:
     return [kind for kind in limits.Kind if used[kind] >= limits.a_day(kind)[0]]
 
 
+def _counted_with(user: User) -> str | None:
+    return limits.JUDGES if user.has_judges_share else user.network
+
+
 async def _refused(
     kind: limits.Kind,
     trial: bool,
@@ -444,6 +452,8 @@ async def _refused(
     times: int = 1,
     **more: str,
 ) -> limits.TooMany | None:
+    """For a judge "all" are the judges, and for everyone else it is everyone but them."""
+    judge = network == limits.JUDGES
     since = (datetime.now(UTC) - A_DAY).isoformat()
     today = {"created_at": f"gte.{since}"} | more
 
@@ -454,12 +464,14 @@ async def _refused(
     async def none() -> int:
         return 0
 
-    everyones, trials, mine, networks = await asyncio.gather(
-        used(False),
-        used(True) if limits.is_apart(kind) else none(),
+    everyones, judges, trials, mine, networks = await asyncio.gather(
+        none() if judge else used(False),
+        used(False, network=limits.JUDGES),
+        used(True) if limits.is_apart(kind) and not judge else none(),
         used(trial, user_id=user_id) if user_id else none(),
-        used(trial, network=network) if network else none(),
+        used(trial, network=network) if network and not judge else none(),
     )
+    everyones = judges if judge else everyones - judges
     return limits.too_many(kind, mine, everyones, networks, trials=trials, trial=trial, times=times)
 
 

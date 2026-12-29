@@ -14,7 +14,10 @@ PEOPLE_OF_AN_ACCOUNT = 100  # they can add many at once, to invite them
 REMINDERS = 50  # in one space
 MOMENTS = 100  # about one person
 ANSWERS = 3  # to one link, in case the microphone was blocked or the line dropped
-JUDGES_GET = 3  # times as much a day as one visitor. What all share stays the same
+JUDGES_GET = 3  # times as much a day as one visitor
+# Stands in place of a connection beside what judges and test users use. All of them together have a
+# day's worth of their own, as large as the visitors', so that neither side can use up the other's.
+JUDGES = "judges"
 ACTIVE_CALLS = 4  # with the AI in them. LiveKit's free plan runs five at once, so one is to spare
 OFFICE = 250  # people behind one address, such as an office or a college, who should all get in
 
