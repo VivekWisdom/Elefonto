@@ -114,7 +114,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "One cookie",
-    "A random key that opens your space. The database holds only a scrambled form of it. If you close your space without an account, the key stays in this browser, so that you can open it again there until the space ends. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. There are no ads and no trackers.",
+    "A random key that opens your space. The database holds only a scrambled form of it. If you close your space without an account, the key stays in this browser, so that you can open it again there until the space ends. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. The app has no ads and no trackers. The film on the front page comes from YouTube: see Google below.",
   ],
   [
     "Your Google account, if you sign in",
@@ -180,7 +180,7 @@ const HANDLERS: [string, string, string][] = [
   ],
   [
     "Google",
-    `If you sign in with it, it knows that you use this app. If you or someone you call has the phone app on Android, it passes on each ring: the name to show, the kind of ring, the call’s number, its language and when it ends. If you use the app yourself, it also passes on short lines for your screen: a name and what happened, such as “They’re on the phone with ${app.name} AI now”. If you turn on notifications, the maker of your browser delivers them (Google, Apple, Mozilla or Microsoft). They are locked, so it can’t read them. They hold only a name and what happened, such as “They rang you”.`,
+    `If you sign in with it, it knows that you use this app. If you or someone you call has the phone app on Android, it passes on each ring: the name to show, the kind of ring, the call’s number, its language and when it ends. If you use the app yourself, it also passes on short lines for your screen: a name and what happened, such as “They’re on the phone with ${app.name} AI now”. If you turn on notifications, the maker of your browser delivers them (Google, Apple, Mozilla or Microsoft). They are locked, so it can’t read them. They hold only a name and what happened, such as “They rang you”. The film on the front page is at YouTube, which belongs to Google. Nothing is loaded from there before you press play. Then YouTube sees your internet address, and it may keep something in your browser.`,
     "https://policies.google.com/privacy",
   ],
   [
