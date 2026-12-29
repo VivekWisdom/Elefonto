@@ -47,6 +47,7 @@ ASK_AGAIN_AFTER = 0.8
 DANGER_SECONDS = 3
 SHORT = 4  # words. "Yes, do it" needs no model, "yes, and then Papa" does
 LAST_LINE_SECONDS = 12
+LAST_WORDS_SECONDS = 2  # until Saaras has written down what they said as they closed him
 
 
 def build_session(language: Language) -> AgentSession:
@@ -94,6 +95,12 @@ def _last_said(ctx: llm.ChatContext) -> tuple[str, int]:
     return " ".join(parts).strip(), turn
 
 
+def _written_down(event: stt.SpeechEvent) -> list[str]:
+    if event.type != stt.SpeechEventType.FINAL_TRANSCRIPT or not event.alternatives:
+        return []
+    return [said] if (said := event.alternatives[0].text.strip()) else []
+
+
 def _calls(chunk) -> list:
     return chunk.delta.tool_calls if isinstance(chunk, llm.ChatChunk) and chunk.delta else []
 
@@ -118,6 +125,7 @@ class Elephant(Agent):
         self.hands, self.client, self.show = hands, client, show
         self.on_danger, self.on_bye = on_danger, on_bye
         self.checks: dict[tuple[str, str | None], asyncio.Task[Heard]] = {}
+        self.unread: list[str] = []  # what they said, until the check of it has had its effect
         self.saying = ""  # what he says now, or said last
         self.model_asked = False  # whether that was a question of the model's own
         self.cut_in: asyncio.Task | None = None
@@ -132,7 +140,10 @@ class Elephant(Agent):
         async for event in Agent.default.stt_node(self, audio, model_settings):
             if isinstance(event, stt.SpeechEvent):
                 self._make_room(event)
+                said = _written_down(event)
+                self.unread += said
                 if await self._is_only_listening(event):
+                    self.unread = [one for one in self.unread if one not in said]
                     self.show({"type": "loud"})
                     continue
             yield event
@@ -204,6 +215,16 @@ class Elephant(Agent):
             for one in asked:
                 one.cancel()
 
+    async def looked_through(self, said: str) -> Heard:
+        """What they said last, with everything that he hasn't got to yet."""
+        before = " ".join(self.unread)
+        whole = before if said in before else f"{before} {said}".strip()
+        waits = {one for one in self.checks.values() if not one.done()}
+        if whole:
+            waits.add(self._check(whole))
+        found = await asyncio.gather(*waits)
+        return Heard(danger=any(h.danger for h in found), checked=all(h.checked for h in found))
+
     async def _has_agreed(self, about: str) -> bool:
         """To a question that the model asked in its own words, before it used the tool."""
         if not self.model_asked or not self.hands.heard.checked:
@@ -233,7 +254,11 @@ class Elephant(Agent):
         thinking = asyncio.create_task(self._think(ctx, tools, model_settings))
         try:
             if said and not after_a_tool:
-                heard = await self._check(said)
+                if not self.unread:
+                    self.unread.append(said)
+                # Whoever cuts him off ends this reply, never the check.
+                heard = await asyncio.shield(self._check(said))
+                self.unread = [one for one in self.unread if one not in said]
                 hands.hears(said, turn, heard)
                 hands.new_words(heard)
                 if not heard.checked:
@@ -245,6 +270,8 @@ class Elephant(Agent):
                 if heard.danger:
                     self.over = True
                     self.on_danger()
+                    return
+                if self.over:  # they closed him while this was looked through
                     return
                 if heard.unfinished and not heard.agrees:
                     # If they go on, LiveKit drops this reply, and the next turn has all of it.
@@ -258,6 +285,8 @@ class Elephant(Agent):
                         self._think(self._with(ctx, _HARMFUL), [], model_settings)
                     )
             text, calls = await thinking
+            if self.over:
+                return
             if not calls and (better := await self._better(text)):
                 logger.info("a reply wasn't fit, so the model is asked again")
                 again = self._with(ctx, better.format(said=text))
@@ -507,6 +536,8 @@ class Talk:
         self.tasks: set[asyncio.Task] = set()
         self.joined: float | None = None
         self.ending = False
+        self.closing: asyncio.Task[Heard] | None = None
+        self.lost = False  # his line broke while they spoke, or before all was looked through
 
     def run_beside(self, work) -> None:
         task = asyncio.create_task(work)
@@ -553,6 +584,8 @@ class Talk:
         if data.caller_identity != SPEAKER:
             return "no"
         what, _, n = data.payload.partition(":")
+        if what == "close":
+            return await self.closed()
         if what == "yes":
             result = await self.hands.agreed(pressed=True)
         elif what == "undo" and n.isdigit():
@@ -565,6 +598,36 @@ class Talk:
         return "ok" if isinstance(result, Say) or result["status"] == "opened" else "no"
 
     # --- the end
+
+    async def closed(self) -> str:
+        """They closed him, perhaps in the middle of a sentence. Nothing more is answered or done, but the
+        page waits for this: someone may be in danger."""
+        if self.ending:
+            return "unchecked" if self.lost else "ok"  # 112 is on the screen if it has to be
+        heard = await self.last_words()
+        self.leave(after=0.3)
+        return "danger" if heard.danger else "ok" if heard.checked else "unchecked"
+
+    async def last_words(self) -> Heard:
+        """Asked twice at the same moment, it looks once."""
+        self.closing = self.closing or asyncio.create_task(self._last_words())
+        return await asyncio.shield(self.closing)
+
+    async def _last_words(self) -> Heard:
+        self.elephant.over = True
+        spoke = self.session.user_state == "speaking"
+        try:
+            self.session.interrupt()
+            self.session.input.set_audio_enabled(False)  # so that LiveKit ends the sentence itself
+            said = await self.session.commit_user_turn(
+                transcript_timeout=LAST_WORDS_SECONDS, stt_flush_duration=1, skip_reply=True
+            )
+        except RuntimeError as error:
+            logger.warning("the end of a talk hit %s", type(error).__name__)
+            said = ""
+        if spoke and not said:
+            return Heard(checked=False)  # there was a voice, and nobody knows what it said
+        return await self.elephant.looked_through(said)
 
     def danger(self) -> None:
         """First on the screen, then said to its end, and then he goes."""
@@ -588,8 +651,14 @@ class Talk:
 
     async def not_for_ever(self) -> None:
         await asyncio.sleep(live_tell.MINUTES * 60)
-        if not self.ending:
-            self.bye()
+        if self.ending or self.closing:
+            return
+        heard = await self.last_words()  # they may be in the middle of a sentence
+        if heard.danger:
+            return self.danger()
+        if not heard.checked:
+            self.show({"type": "unchecked"})
+        self.bye()
 
     def leave(self, after: float = 0) -> None:
         async def go() -> None:
@@ -606,6 +675,7 @@ class Talk:
     def on_error(self, event) -> None:
         logger.warning("%s error", type(event.source).__name__)
         if not getattr(event.error, "recoverable", False):
+            self.lost = self.session.user_state == "speaking" or bool(self.elephant.unread)
             self.show({"type": "broken"})
             self.leave(after=0.3)
 
