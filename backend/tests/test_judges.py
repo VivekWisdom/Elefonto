@@ -83,7 +83,16 @@ def test_the_space_lasts_until_the_judging_ends(place):
     ends = datetime.fromisoformat(place.db.rows("users")[0]["expires_at"])
     assert timedelta(days=29) < ends - datetime.now(UTC) < timedelta(days=32)
     me = client.get("/api/me").json()
-    assert me["is_visitor"] and me["setup_step"] == "done"
+    assert me["is_visitor"]
+
+
+def test_a_judge_begins_with_the_setup_like_everyone(place):
+    everyone = place.browser()
+    everyone.post("/api/visit")
+    first = everyone.get("/api/me").json()["setup_step"]
+    client = judge(place)
+    assert client.get("/api/me").json()["setup_step"] == first != "done"
+    assert client.get("/api/today").json()["setup"] == everyone.get("/api/today").json()["setup"]
 
 
 def test_signing_in_twice_or_after_closing_gives_the_same_space(place):

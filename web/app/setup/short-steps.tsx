@@ -44,7 +44,7 @@ export function Kept({ me, next }: StepProps) {
             <li>{t.secrets}</li>
           </ul>
         </section>
-        <p className="text-xl">{me.is_visitor ? t.visitor : t.owner}</p>
+        <p className="text-xl">{me.is_visitor && !me.is_judge ? t.visitor : t.owner}</p>
         <p className={hint}>
           {t.who}{" "}
           <Link href="/privacy" className="underline underline-offset-4">

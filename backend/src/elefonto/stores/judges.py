@@ -7,7 +7,6 @@ from ..core import judges, week
 from ..core.age import STARTS_SLOW
 from ..core.judges import INDIA, SamplePerson
 from ..core.language import MADE_UP_NAMES, Language
-from ..core.setup import SetupStep
 from . import circles
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -23,7 +22,6 @@ async def fill(user: store.User, now: datetime) -> int:
     await store.change_user(
         user.id,
         is_judge=True,
-        setup_step=SetupStep.DONE,
         name=you,
         ring_hours={day: {"from": "08:00", "to": "22:00"} for day in DAYS},  # so the week has times
         timezone=str(INDIA),

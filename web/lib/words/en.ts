@@ -763,6 +763,7 @@ export const en = {
     lookingAroundNamed: (name: string) =>
       `Just looking around? Skip this. You already have a practice person, ${name}, to try calls with.`,
     addElse: "Add someone else",
+    samples: "We’ve added a few sample people, so you can try the app. They’re made up: nobody can call or write to them.",
   },
   setupPractice: {
     title: "Try a call",

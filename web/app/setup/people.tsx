@@ -22,7 +22,8 @@ export function People({ me, reload: reloadMe, next }: StepProps) {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const real = people?.filter((one) => !one.is_practice) ?? [];
+  const real = people?.filter((one) => !one.is_practice && !one.is_sample) ?? [];
+  const samples = people?.filter((one) => one.is_sample) ?? []; // only in a judge's space
   const ask = real.find((one) => one.id === asking);
   /** Adults say yes themselves, by accepting. The rest have to be asked by the user. */
   const invites = (one: Person) => one.is_adult && canInvite(me);
@@ -127,10 +128,22 @@ export function People({ me, reload: reloadMe, next }: StepProps) {
             ) : (
               <p className="text-xl">{t.start}</p>
             )}
+            {samples.length > 0 && (
+              <section className="flex flex-col gap-3 rounded-2xl border-2 border-foreground/20 px-5 py-4">
+                <p className="text-xl">{t.samples}</p>
+                <ul className="flex flex-wrap gap-2">
+                  {samples.map((one) => (
+                    <li key={one.id} className="rounded-full bg-foreground/5 px-4 py-1 text-lg">
+                      {one.name}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className={real.length ? secondary : primary}
+              className={real.length || samples.length ? secondary : primary}
             >
               {real.length ? t.addElse : words.addSomeone}
             </button>
@@ -138,7 +151,7 @@ export function People({ me, reload: reloadMe, next }: StepProps) {
         )}
         <FromContacts onAdded={reload} onOpen={setPicking} />
       </div>
-      {real.length > 0 && !picking && (
+      {real.length + samples.length > 0 && !picking && (
         <Foot>
           <button type="button" onClick={next} className={primary}>
             {words.next}

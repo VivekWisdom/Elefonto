@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { t } from "../app/judges/texts.ts";
 import { inOrder, onScreen } from "./order.ts";
 import type { Person } from "./people.ts";
-import { en } from "./words/en.ts";
 
 const one = (more: Partial<Person>) => ({ is_practice: false, is_sample: false, consent_at: null, days_since: 3, ...more }) as Person;
 
@@ -21,8 +19,13 @@ test("no secret stands in the page, and the browser may remember the password", 
   assert.doesNotMatch(page, /process\.env/);
 });
 
-test("the route uses the buttons' own words", () => {
-  const text = t.steps("Mammi").map((step) => step.text).join(" ");
-  assert.ok(text.includes(`“${en.ring.openTheirSide}”`));
-  assert.ok(t.close.includes(`“${en.keep.close}”`));
+test("after signing in they go the way that everyone goes, with a word about the samples", () => {
+  assert.match(readFileSync("app/judges/judges-screen.tsx", "utf8"), /enter\("\/"\)/);
+  const people = readFileSync("app/setup/people.tsx", "utf8");
+  assert.match(people, /real = people\?\.filter\(\(one\) => !one\.is_practice && !one\.is_sample\)/); // nobody is asked to invite them
+  assert.match(people, /\{t\.samples\}/);
+});
+
+test("a judge isn't told that their space ends after three days", () => {
+  assert.match(readFileSync("app/setup/short-steps.tsx", "utf8"), /me\.is_visitor && !me\.is_judge \? t\.visitor : t\.owner/);
 });
