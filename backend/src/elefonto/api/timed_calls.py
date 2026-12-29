@@ -258,9 +258,12 @@ async def write(user: MyUser, person: MyPerson, wanted: ToWrite) -> Written:
             call=call,
             screens=screens,
             better=wanted.better,
+            speaks_as=user.speaks_as,
         )
     except timed_message.NotAllowed as error:
         raise HTTPException(422, error.why) from None
+    except timed_message.WhoSpeaks:
+        raise HTTPException(422, "who_speaks") from None
     except timed_message.NotWritten:
         raise HTTPException(422, "not_written") from None
     except NotChecked:

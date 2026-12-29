@@ -97,6 +97,21 @@ test("a refused text says why", async () => {
   assert.ok(shown.text().includes(en.timed.money));
 });
 
+test("where a verb would show it, the user is asked once whether a man or a woman speaks", async () => {
+  const shown = await form();
+  await type(shown, "I land on Sunday");
+  answers[`${PATH}/write`] = [422, { detail: "who_speaks" }];
+  await shown.press(en.timed.better);
+  await shown.settle();
+  assert.ok(shown.text().includes(en.speaks.title) && !shown.text().includes(en.timed.not_written));
+  answers[`${PATH}/write`] = [200, { says: "Rohan lands on Sunday.", back: null, approval: "seal" }];
+  await shown.press(en.speaks.man);
+  await shown.settle();
+  assert.deepEqual(sent.slice(-2).map(({ path }) => path), ["/api/me", `${PATH}/write`]);
+  assert.deepEqual(sent.at(-2)?.json, { speaks_as: "man" });
+  assert.ok(shown.text().includes("Rohan lands on Sunday."));
+});
+
 test("without their yes to this there is only the message that asks for it", async () => {
   times = { ...none, cannot: "not_told" };
   const { NewTimedCall } = await import("../components/timed-call-new.tsx");

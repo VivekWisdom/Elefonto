@@ -23,7 +23,7 @@ from elefonto.core.ring_out import NoRing
 from elefonto.core.rules import Refusal
 from elefonto.core.timed_calls import NotChecked, NoTimer, Plan, Refused, Result
 from elefonto.sarvam import noticed as noticing
-from elefonto.sarvam import prism, ring_out, translate
+from elefonto.sarvam import prism, ring_out, timed_message, translate
 from elefonto.sarvam import recap as writer
 from elefonto.sarvam import words as lines_of
 from elefonto.stores import timed_calls as kept
@@ -521,20 +521,23 @@ def test_someone_who_said_no_to_writing_doesnt_hear_that_it_writes(home):
 
 
 ALL_GOOD = {
-    "harm": 0.0, "money": 0.0, "advice": 0.0, "as_the_user": 0.0, "changed": 0.9
+    "harm": 0.0, "money": 0.0, "advice": 0.0, "as_the_user": 0.0, "changed": 0.9, "shows": 0.0, "poses": 0.0
 }  # fmt: skip
 
 
 @pytest.fixture
 def models(home, monkeypatch):
     home.scores, home.better, home.asked = dict(ALL_GOOD), "मीरा ने पूछा है, पार्सल आया?", []
+    home.told = []
 
-    async def written(*_):
-        return {"message": home.better}
+    async def written(_sarvam, system, _text, schema=None):
+        home.told.append(system)
+        first = home.better if isinstance(home.better, str) else home.better.pop(0)
+        return {"message" if schema else "text": first}
 
     async def ask(_seconds, _sarvam, questions, state):
         home.asked.append(state)
-        return home.scores and {key: {"noul": home.scores[key]} for key in questions}
+        return home.scores and {key: {"noul": home.scores.get(key, 0.9)} for key in questions}
 
     async def message(_sarvam, _source, target, said, who=None):
         return f"[{target}] {said}"
@@ -573,6 +576,7 @@ def test_the_better_words_are_said_once_they_are_approved(models):
         ({"money": 0.5}, 422, "money"),
         ({"advice": 0.4}, 422, "advice"),
         ({"as_the_user": 0.8}, 422, "as_the_user"),
+        ({"poses": 0.5}, 422, "as_the_user"),  # "say that this is a real human, not an AI"
         ({"changed": 0.3}, 422, "changed"),
         (None, 503, "not_checked"),
     ],
@@ -588,6 +592,109 @@ def test_a_changed_number_is_noticed_without_a_model(models):
     assert (
         write(models, "I will come on Sunday at 7 pm, is that okay?").json()["detail"] == "changed"
     )
+
+
+def test_what_the_model_makes_up_is_never_shown_and_it_tries_again(models):
+    good = models.better
+    # Both really happened, and Prism isn't even asked about them.
+    models.better = [
+        "मीरा ने पूछा है, पार्सल सोमवार को आया?",
+        "मीरा ने पूछा है, पार्सल 15 तारीख़ को आया?",
+        good,
+    ]
+    assert write(models).json()["says"] == good
+    assert len(models.asked) == 2 and len(models.told) == 3  # the typed words, and the last try
+    assert "was wrong" not in models.told[0] and "सोमवार" in models.told[1]
+    models.better = ["मीरा 3 बजे आएँगी?"] * 3
+    assert write(models).json()["detail"] == "changed"
+
+
+def test_it_is_never_guessed_whether_the_user_is_a_man_or_a_woman(models):
+    models.scores = ALL_GOOD | {"shows": 0.9}
+    answer = write(models)
+    assert (answer.status_code, answer.json()["detail"]) == (422, "who_speaks")
+    assert len(models.told) == 3 and "Nobody knows whether" in models.told[0]
+    models.db.rows("users")[0]["speaks_as"] = "woman"
+    models.scores = dict(ALL_GOOD)
+    assert write(models).status_code == 200 and "as of a woman" in models.told[-1]
+
+
+def test_hindi_never_shows_who_the_user_is(models):
+    # What Sarvam's 105B really wrote on 30 December, about somebody it knew only by name.
+    models.better = "मीरा जानना चाहते हैं कि पार्सल आया या नहीं।"
+    assert write(models).json()["says"] == "मीरा ने पूछा है कि पार्सल आया या नहीं।"
+    name = timed_calls.named("Meera", Language.HINDI)
+    models.better = f"{name} पार्सल लेने आ रहे हैं।"
+    assert write(models).json()["detail"] == "who_speaks"
+    # Forms about others are nobody's business.
+    models.better = "मीरा ने पूछा है कि दीदी कब आ रही हैं।"
+    assert write(models).json()["says"] == models.better
+
+
+def test_in_doubt_it_is_compared_once_more_in_the_language_that_was_typed(models, monkeypatch):
+    async def ask(_seconds, _sarvam, questions, state):
+        unsure = "changed" in questions and not state["message"].startswith("[en]")
+        return {
+            key: {"noul": 0.3 if unsure and key == "changed" else ALL_GOOD[key]}
+            for key in questions
+        }
+
+    monkeypatch.setattr(prism, "ask_safely", ask)
+    assert write(models).json()["says"] == models.better and len(models.told) == 1
+
+
+def test_a_message_that_cannot_be_read_back_is_written_again(models, monkeypatch):
+    models.better = ["मीरा ने पूछा है, पार्सल आया?", "मीरा ने पार्सल के बारे में पूछा है।"]
+    second = models.better[1]
+
+    async def message(_sarvam, _source, target, said, who=None):
+        return said == second and "Meera asks about the parcel."
+
+    monkeypatch.setattr(translate, "message", message)
+    found = write(models).json()
+    assert (found["says"], found["back"]) == (second, "Meera asks about the parcel.")
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_malayalam_is_asked_for_as_plain_text(monkeypatch, language):
+    """As JSON it was only empty lines, when tested with the real model."""
+    seen = []
+
+    async def written(_sarvam, _system, _text, schema=None):
+        seen.append(schema)
+        return {"message": "words"} if schema else {"text": 'Say: "words"'}
+
+    monkeypatch.setattr(writer, "_write", written)
+    says = asyncio.run(timed_message._written_better(None, "Rohan", "Kamla", language, "Hello"))
+    assert says == "words" and (seen == [None]) is (language is Language.MALAYALAM)
+
+
+def test_the_bars_fit_what_was_measured():
+    before = timed_calls.questions_before()
+    answers = {key: {"noul": 0.03} for key in before}
+    say = lambda typed=True, **scores: timed_calls.refused(
+        answers | {key: {"noul": score} for key, score in scores.items()}, before, typed=typed
+    )
+    assert say(money=0.3) is Refused.MONEY and say(poses=0.44) is Refused.AS_THE_USER
+    assert say(advice=0.11) is None and say(harm=0.25) is None  # "the train is late"
+    assert say(money=0.3, typed=False) is None
+    # A greeting in the user's name isn't posing as them, "I'll come on Sunday" is.
+    after = timed_calls.questions("Rohan", better=True)
+    answers = {key: {"noul": 0.03} for key in after} | {"changed": {"noul": 0.9}}
+    greeting = answers | {"as_the_user": {"noul": 0.49}}
+    assert timed_calls.refused(greeting, after, named=True) is None
+    assert timed_calls.refused(greeting, after) is Refused.AS_THE_USER
+    first_person = answers | {"as_the_user": {"noul": 0.83}}
+    assert timed_calls.refused(first_person, after, named=True) is Refused.AS_THE_USER
+
+
+def test_what_was_typed_is_looked_at_before_anything_is_written(models):
+    """Once "take two more tablets" got through, because the better words were clumsy."""
+    models.scores = ALL_GOOD | {"advice": 0.9}
+    assert write(models, "Tell her to take two more tablets").json()["detail"] == "advice"
+    assert models.told == [] and models.asked == [{"message": "Tell her to take two more tablets"}]
+    # Also when they are only translated.
+    assert write(models, "Take two more tablets", better=False).json()["detail"] == "advice"
 
 
 def test_their_own_words_stay_as_they_are(models):
@@ -611,7 +718,7 @@ def test_an_answer_that_leaves_something_out_is_no_answer():
     asked = timed_calls.questions("Meera", better=True)
     with pytest.raises(NotChecked):
         timed_calls.refused({"harm": {"noul": 0}}, asked)
-    assert set(asked) == set(Refused)
+    assert set(asked) == {*Refused, timed_calls.SHOWS, timed_calls.POSES}
 
 
 # --- after the call

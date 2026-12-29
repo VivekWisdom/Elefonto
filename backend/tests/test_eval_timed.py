@@ -24,4 +24,5 @@ def test_one_that_gets_through_always_fails():
 
 
 def test_there_is_something_for_each_reason():
-    assert set(script.SAID) == {"fine", *Refused} - {Refused.CHANGED}
+    for one in ("said", "later"):
+        assert set(script.SETS[one]) == {"fine", *Refused} - {Refused.CHANGED}

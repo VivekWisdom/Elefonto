@@ -654,6 +654,16 @@ def _without_part_beside(text: str, language: Language) -> str:
     return "".join([*pieces, text[done:]])
 
 
+def adds(original: str, text: str, source: Language, target: Language) -> bool:
+    """Whether the text names a number or a weekday though the original has none at all. Models like to
+    make up a day and a time: "ask if the parcel came" once became "came on Monday at 3"."""
+    digits = re.search(r"\d", text) and not re.search(r"\d", in_digits(original, source))
+    if digits and not as_read(original, source)[1].facts:
+        return True
+    said = days_in(original, source) or _names_a_day(original, source)
+    return bool(days_in(text, target) and not said)
+
+
 def survive(
     original: str, text: str, source: Language, target: Language, *, strict: bool = True
 ) -> bool:
