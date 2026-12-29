@@ -130,7 +130,7 @@ def test_each_language_keeps_to_its_own_script(language):
     said = [lines.opening(user, person, language, style) for style in Style]
     said += lines.companion_lines(user, language).values()
     words = CALL_WORDS[language]
-    said += [words.companion, words.chat.go_on]
+    said += [words.companion, words.chat.thinks_back]
     said += [words.chat.not_an_assistant, words.chat.keeps_a_secret]
     for text in said:
         for languages, letters in SCRIPTS.items():
@@ -256,6 +256,14 @@ def test_instructions_carry_the_safety_rules(language):
     text = companion.instructions("रोहन", "मम्मी", language)
     for phrase in ("you are an AI", "medical, legal or financial", "112", "not an assistant"):
         assert phrase in text
+
+
+@every_language
+def test_she_chats_and_never_only_says_go_on(language):
+    text = companion.instructions("रोहन", "मम्मी", language)
+    assert CALL_WORDS[language].chat.thinks_back in text
+    assert "Never answer with only a filler" in text
+    assert "at most twenty words" in text and "ten words" not in text
 
 
 @every_language

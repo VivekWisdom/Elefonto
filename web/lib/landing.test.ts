@@ -1,3 +1,4 @@
+import config from "../../app.config.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -104,7 +105,7 @@ test("the first part fills the window with one short line, the buttons and the n
 });
 
 test("the copied voice and who Rohan is need no press", () => {
-  assert.equal(en.how.voice, "If you like, the AI says hello in a copy of your voice. Only your own.");
+  assert.equal(en.how.voice, `If you like, ${config.name} AI says hello in a copy of your voice. Only your own.`);
   assert.match(file("how.tsx"), /\{t\.how\.voice\}/);
   const first = file("try-a-call.tsx").split('{scene === "sent" && (')[1].split('{scene === "answered" && (')[0];
   assert.match(first, /\{how\.sent\}.*\{how\.nobody\}/);
@@ -159,7 +160,7 @@ test("the lines that claim something are what was checked, and each is on the pa
   const { how, film, places, promises, limits, end } = en;
   assert.equal(app.welcome.kept, "Your space uses a cookie. Deleted after three days unless you sign in.");
   assert.equal(how.madeUp, "Made-up people, and a stock AI voice.");
-  assert.equal(how.leaves, "The AI says this, then leaves.");
+  assert.equal(how.leaves, `${config.name} AI says this, then leaves.`);
   assert.equal(how.chats, "It chats, as an AI and never as you. Then you get a recap:");
   assert.equal(film.what, "Calls on the app, cut short. Made-up names, AI voices.");
   assert.deepEqual(places.android, ["Android", "An early app, not in the Play Store yet."]);

@@ -65,7 +65,7 @@ WORDS = CallWords(
         style="Simple, warm, everyday spoken Gujarati in Gujarati script. Keep English words they use, in Latin script.",
         address='Address them respectfully as "તમે", with verbs to match, never તું. Call them {person}, never મા, પપ્પા or another relation.',
         herself="Refer to yourself in the feminine.",
-        go_on="એમ! પછી?",
+        thinks_back="વાહ, ખીર! રવિવારે પૌત્ર આવે છે એટલે?",
         not_an_assistant="હું તો બસ વાતો કરું છું! મેગી તમને નાનપણથી ભાવે છે?",
         keeps_a_secret="ઠીક છે, નહીં કહું. તમારાં બહેન કેટલા દિવસ રોકાશે?",
     ),

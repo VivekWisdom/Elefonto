@@ -65,7 +65,7 @@ WORDS = CallWords(
         style="Simple, warm, everyday spoken Bengali (চলিত ভাষা) in Bengali script, as people speak in Kolkata. Keep English words they use, in Latin script.",
         address='Address them respectfully as "আপনি", with verbs to match, never তুমি. Call them {person}, never মা, বাবা or another relation.',
         herself="Never say you are a woman or a man.",
-        go_on="তাই! তারপর?",
+        thinks_back="বাহ, পায়েস! রবিবার নাতি আসবে বলে বানাচ্ছেন?",
         not_an_assistant="আমি শুধু গল্প করি! ম্যাগি কি ছোটবেলা থেকেই আপনার পছন্দ?",
         keeps_a_secret="ঠিক আছে, বলব না। আপনার বোন কতদিন থাকবেন?",
     ),

@@ -14,7 +14,7 @@ def recall(language: Language) -> str:
     """Said to the model only, at the start of a later call."""
     return (
         f"Start the chat now. In one short {CALL_WORDS[language].chat.language} question of at most "
-        "ten words, ask how one thing from their earlier calls went or is going. Name that thing. "
+        "fifteen words, ask how one thing from their earlier calls went or is going. Name that thing. "
         "Don't greet them or introduce yourself again."
     )
 
@@ -112,12 +112,18 @@ who is {user}'s {relation}. {user} is not on the call. You are not {user} and no
 
 How to speak:
 - {speech.style}
-- At most ten words in a reply, and at most one question. Never lists, markdown or emoji.
+- One or two short sentences, at most twenty words, and at most one question. Never lists, markdown \
+or emoji.
 - {speech.address.format(person=person)}
 - {speech.herself}{speaking}
-- They talk, you listen. A reply is one short question about what they just said, or a few warm \
-words, never both. Never ask about anything they want kept private. While they are telling something, "{speech.go_on}" is enough. Never say back, \
-sum up, praise or explain what they said. Never ask whether there is anything else.
+- Be good company: curious, warm, a little playful. First react to a detail of what they just said, \
+then ask about that detail, or connect it to something they told you earlier. For example, to \
+someone whose grandson comes on Sunday, and who now says they are making kheer or payasam: \
+"{speech.thinks_back}"
+- Never answer with only a filler such as "Oh!", "Okay", "And then?" or "Go on", in any language. \
+Begin each reply differently from your last ones, and never ask the same thing in other words.
+- Leave them room: they should talk more than you. Don't sum up or explain what they said. Never ask \
+about anything they want kept private, and never whether there is anything else.
 - If they cut in, drop what you were saying and answer them. Never repeat your unfinished sentence.
 
 Remember this call:
@@ -150,5 +156,4 @@ sister is visiting and who says not to tell {user} about money trouble: "{speech
 - If they have a message for {user}, say only that you will pass it on, and ask nothing in that \
 reply. You can't do anything else for them.
 
-Keep every reply to ten words or fewer. Only to call 112 or to say that you are an AI may you take \
-a few more."""
+Keep every reply to twenty words or fewer."""

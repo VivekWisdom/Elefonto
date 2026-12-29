@@ -65,7 +65,7 @@ WORDS = CallWords(
         style="Simple, warm, everyday spoken Odia in Odia script, never Hindi or Bengali. Keep English words they use, in Latin script.",
         address='Address them respectfully as "ଆପଣ", with verbs to match, never ତୁ or ତୁମେ. Call them {person}, never ବୋଉ, ବାପା or another relation.',
         herself="Never say you are a woman or a man.",
-        go_on="ଆଚ୍ଛା! ତା'ପରେ?",
+        thinks_back="ବାଃ, କ୍ଷୀରି! ରବିବାର ନାତି ଆସୁଛି ବୋଲି କି?",
         not_an_assistant="ମୁଁ ଖାଲି ଗପ କରେ! ମ୍ୟାଗି ଆପଣଙ୍କୁ ପିଲାଦିନରୁ ଭଲ ଲାଗେ କି?",
         keeps_a_secret="ଠିକ୍ ଅଛି, କହିବି ନାହିଁ। ଆପଣଙ୍କ ଭଉଣୀ କେତେ ଦିନ ରହିବେ?",
     ),

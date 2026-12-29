@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from elefonto import push, rings, store
+from elefonto.config import app_name
 from elefonto.core import details, limits, today
 from elefonto.core.language import Language
 from elefonto.core.rules import Person, Refusal, why_not_call
@@ -207,7 +208,9 @@ def test_the_phone_says_what_the_browser_says():
         assert set(said) == set(Language)
         for language, text in said.items():
             if language in (Language.ENGLISH, Language.BENGALI):
-                assert f'    {key}: "{text}",\n' in (words / f"{language}.ts").read_text(), language
+                page = (words / f"{language}.ts").read_text().replace("${app.name}", app_name())
+                line = f"    {key}: {{}}{text}{{}},\n"
+                assert any(line.format(mark, mark) in page for mark in '"`'), language
             else:
                 flat = json.loads((words / f"more/{language}.json").read_text())
                 assert flat[path] == text, language

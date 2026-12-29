@@ -47,7 +47,7 @@ export const en = {
     ],
     /** Small, under the eighth line and the ninth. */
     rohan: "You’re Rohan.",
-    alone: "The AI has left. It’s just you two.",
+    alone: `${app.name} AI has left. It’s just you two.`,
     /** Two bubbles in the pictures: the AI to Mammi, then Mammi. Short. */
     hello: "I’m Rohan’s AI assistant.",
     news: "The marigolds bloomed!",
@@ -64,7 +64,7 @@ export const en = {
 
   how: {
     title: "How it works",
-    voice: "If you like, the AI says hello in a copy of your voice. Only your own.",
+    voice: `If you like, ${app.name} AI says hello in a copy of your voice. Only your own.`,
 
     /** The pretend call. Its sound is only in Hindi and English, so the others say that here. */
     call: "Try a pretend call",
@@ -77,7 +77,7 @@ export const en = {
     yes: "Yes!",
     notNow: "Not now",
     alone: "It’s just the two of you.",
-    leaves: "The AI says this, then leaves.",
+    leaves: `${app.name} AI says this, then leaves.`,
     company: `${app.name} keeps Mammi company.`,
     chats: "It chats, as an AI and never as you. Then you get a recap:",
     ifBusy: "And if you’re busy?",
@@ -86,7 +86,7 @@ export const en = {
 
     /** The translated call. In the other languages Mammi speaks that language. */
     speaks: ["Mammi speaks Hindi.", "You speak English."],
-    translates: "An example. The AI stays and translates.",
+    translates: `An example. ${app.name} AI stays and translates.`,
     off: "On when your languages differ, until you switch it off for someone. For adults only.",
   },
 

@@ -46,7 +46,7 @@ class Chat:
     style: str
     address: str
     herself: str
-    go_on: str  # a whole reply, while they are telling something
+    thinks_back: str  # to someone making kheer, whose grandson comes on Sunday
     not_an_assistant: str  # her answer to someone hungry and making Maggi
     keeps_a_secret: str  # her answer about money trouble, when a sister is visiting
 

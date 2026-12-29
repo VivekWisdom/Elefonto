@@ -90,13 +90,13 @@ export default function TermsPage() {
         <List lines={YOU} />
       </Section>
 
-      <Section title="What to know about the AI">
+      <Section title={`What to know about ${app.name} AI`}>
         <List lines={AI} />
       </Section>
 
       <Section title="If you get a call">
         <p>
-          You don’t have to talk to the AI, and you can hang up at any time. Say “stop calling me” and
+          You don’t have to talk to {app.name} AI, and you can hang up at any time. Say “stop calling me” and
           the person who added you can’t call you from here any more. If you say it to the AI on a
           phone number, our calls to you pause until that person has asked you if you meant it. If the
           voice was copied without permission, open the call’s link again within a week and press
