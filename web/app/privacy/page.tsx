@@ -180,7 +180,7 @@ const HANDLERS: [string, string, string][] = [
   ],
   [
     "Google",
-    `If you sign in with it, it knows that you use this app. If you or someone you call has the phone app on Android, it passes on each ring: the name to show, the kind of ring, the call’s number, its language and when it ends. If you use the app yourself, it also passes on short lines for your screen: a name and what happened, such as “They’re on the phone with ${app.name} AI now”. If you turn on notifications, the maker of your browser delivers them (Google, Apple, Mozilla or Microsoft). They are locked, so it can’t read them. They hold only a name and what happened, such as “They rang you”. The film on the front page is at YouTube, which belongs to Google. Nothing is loaded from there before you press play. Then YouTube sees your internet address, and it may keep something in your browser.`,
+    `If you sign in with it, it knows that you use this app. If you or someone you call has the phone app on Android, it passes on each ring: the name to show, the kind of ring, the call’s number, its language and when it ends. If you use the app yourself, it also passes on short lines for your screen: a name and what happened, such as “They’re on the phone with ${app.name} AI now”. If you turn on notifications, the maker of your browser delivers them (Google, Apple, Mozilla or Microsoft). They are locked, so it can’t read them. They hold only a name and what happened, such as “They rang you”. The film on the front page is at YouTube, which belongs to Google. Once you scroll to it, YouTube’s player loads and begins without sound. YouTube then sees your internet address, and it may keep something in your browser.`,
     "https://policies.google.com/privacy",
   ],
   [
