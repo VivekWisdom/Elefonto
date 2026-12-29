@@ -114,6 +114,8 @@ class Hands:
     turn: int = 0
     asked: Asked | None = None
     known: set[int] = field(default_factory=set)  # people this talk is about
+    last: int | None = None  # the reminder he made or changed last
+    labels: live_tell.Labels = field(default_factory=live_tell.Labels)
     asked_who: tuple[int, frozenset[int]] = (0, frozenset())
     done: list[Done] = field(default_factory=list)
     count: int = 0
@@ -138,7 +140,15 @@ class Hands:
         return live_tell.local(datetime.now(UTC), self.zone)
 
     def facts(self) -> str:
-        return live_tell.facts(self.people, self.mine, self.now(), self.language)
+        return live_tell.facts(self.people, self.mine, self.now(), self.labels)
+
+    def person_of(self, label: object) -> int | None:
+        return self.labels.number("p", label)
+
+    def reminder_of(self, label: object) -> int | None:
+        if live_tell.given(label) == "last":
+            return self.last
+        return self.labels.number("r", label)
 
     # --- the talk
 
@@ -175,6 +185,8 @@ class Hands:
     # --- before anything is done
 
     def _may_not(self) -> dict | None:
+        if not self.heard.checked:
+            return refused("what they said couldn't be checked. Ask them to say it again")
         if self.heard.danger:
             return refused("someone may be in danger: only say to call 112")
         if self.heard.harmful:
@@ -203,7 +215,7 @@ class Hands:
         on, clock = live_tell.day_of(day or "", today_here), _time(at)
         if on is None:
             return missing("the day")
-        if live_tell.wrong_day(on, self.said):
+        if live_tell.wrong_day(on, self.said, today_here):
             return {
                 "status": "wrong_date",
                 "why": f"that is a {on:%A}, and they said another day. Use the tool again with "
@@ -225,6 +237,8 @@ class Hands:
         self.count += 1
         self.changes += 1
         self.known.add(person.id)
+        if one:
+            self.last = one.id
         if undo:
             self.done.append(Done(self.count, undo))
         self.show(
@@ -234,6 +248,7 @@ class Hands:
                 "what": what,
                 "person": {"id": person.id, "name": person.name},
                 "undo": undo is not None,
+                "id": one and one.id,
                 "reminder": one
                 and {
                     "date": one.on_date.isoformat(),
@@ -315,12 +330,24 @@ class Hands:
         await store.forget_reminder(one.id)
         await reminder_is_gone(self.user.id, one)
 
-    def _my_reminder(self, reminder_id: int) -> tuple[Reminder, Person] | dict:
+    def _my_reminder(
+        self, reminder_id: int, *, may_be_the_last: bool = False
+    ) -> tuple[Reminder, Person] | dict:
+        """`may_be_the_last`: "make it seven, and remind me of Papa" is about the one he just made, though
+        only Papa is named."""
         one = next((each for each in self.mine if str(each.id) == str(reminder_id)), None)
         if one is None:
             return refused("there is no reminder with that number")
-        person = self._who(one.person_id)
+        if may_be_the_last and one.id == self.last and not self._named_another(one):
+            person = next(each for each in self.everyone if each.id == one.person_id)
+        else:
+            person = self._who(one.person_id)
         return person if isinstance(person, dict) else (one, person)
+
+    def _named_another(self, one: Reminder) -> bool:
+        """They named someone else who has a reminder too, so it may be about that one."""
+        others = {each.person_id for each in self.mine} - {one.person_id}
+        return bool(others & set(live_tell.people_said(self.said, self.everyone).everyone))
 
     async def move(self, reminder_id, day=None, at=None, note=None, repeat=None) -> Result:
         return await self._safely(lambda: self._move(reminder_id, day, at, note, repeat))
@@ -329,7 +356,8 @@ class Hands:
         """What isn't named stays as it is."""
         if no := self._may_not():
             return no
-        if isinstance(found := self._my_reminder(reminder_id), dict):
+        found = self._my_reminder(reminder_id, may_be_the_last=True)
+        if isinstance(found, dict):
             return found
         one, person = found
         note = live_tell.worth_noting(note, person)

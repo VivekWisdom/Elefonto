@@ -11,13 +11,14 @@ from zoneinfo import ZoneInfo
 import jwt
 import pytest
 from livekit import api as livekit
-from livekit.agents import AgentSession, llm
+from livekit.agents import AgentSession, llm, stt
 
 from elefonto import store
-from elefonto.core import limits, live_tell
+from elefonto.core import answers, limits, live_tell
 from elefonto.core.language import Language
 from elefonto.core.live_tell import Heard
 from elefonto.core.rules import Refusal
+from elefonto.core.words.shape import Answer
 from elefonto.hands import Hands, Say
 from elefonto.sarvam import prism
 from elefonto.worker import elephant
@@ -46,9 +47,17 @@ class Script(llm.LLM):
 
 
 class Written(llm.LLMStream):
-    def __init__(self, *args, reply, **named) -> None:
-        super().__init__(*args, **named)
-        self.reply = reply
+    def __init__(self, llm, *, reply, **named) -> None:
+        super().__init__(llm, **named)
+        self.reply, self.hands = reply, llm.hands
+
+    def labelled(self, given: dict) -> dict:
+        """A number of the database, as the lists call it. Anything else goes as it is."""
+        kinds = {"person": "p", "reminder": "r"}
+        return {
+            key: self.hands.labels.of(kinds[key], value) if isinstance(value, int) else str(value)
+            for key, value in given.items()
+        }
 
     async def _run(self) -> None:
         text, tools = self.reply if isinstance(self.reply, tuple) else (self.reply, self.reply)
@@ -57,7 +66,7 @@ class Written(llm.LLMStream):
             calls = [
                 llm.FunctionToolCall(
                     name=name,
-                    arguments=json.dumps({key: str(value) for key, value in given.items()}),
+                    arguments=json.dumps(self.labelled(given)),
                     call_id=f"c{n}{id(self)}",
                 )
                 for n, (name, given) in enumerate(tools)
@@ -99,6 +108,7 @@ class House:
             user = await store.find_user_by_id(self.world.user(self.client)["id"])
             hands = Hands(user, ZONE, self.shown.append, Language(user.language))
             await hands.look()
+            model.hands = hands
             agent = elephant.Elephant(
                 hands,
                 None,
@@ -217,7 +227,7 @@ def test_a_model_that_only_says_done_is_made_to_do_it(house):
 
 def test_a_model_that_says_done_twice_is_not_believed(house):
     texts = house.talk(SAID, model=Script("Done!", "It is saved."))
-    assert texts == ["That wasn't saved. Please try again."] and house.reminders == []
+    assert texts == ["I didn't get that. Please say it again."] and house.reminders == []
 
 
 def test_words_beside_a_tool_are_not_said(house):
@@ -282,6 +292,52 @@ def test_make_it_seven_changes_the_one_he_just_made(house):
     assert house.did() == ["saved", "moved"]
 
 
+def test_a_correction_and_another_person_in_one_sentence(house):
+    """Only Papa is named, but "make it seven" is about the one for Nani that he has just made."""
+
+    class Later(Script):
+        def chat(self, **named):
+            if len(self.asked) == 1:
+                last = house.reminders[0]["id"]
+                papa = reminder(house, house.papa, days=2, at="09:00")
+                move = ("change_reminder", {"reminder": last, "time": "19:00"})
+                self.replies = [[move, ("set_reminder", papa)]]
+            return super().chat(**named)
+
+    said = "Make it seven, and remind me to call Papa the day after at nine"
+    house.talk(SAID, said, model=Later([("set_reminder", reminder(house))]))
+    assert [(one["person_id"], one["at_time"][:5]) for one in house.reminders] == [
+        (house.nani, "19:00"),
+        (house.papa, "09:00"),
+    ]
+
+
+def test_the_one_he_just_made_is_not_taken_for_that_of_someone_named(house):
+    house.world.db._add("reminders", reminder_row(house.papa), "", {})
+
+    class Later(Script):
+        def chat(self, **named):
+            if len(self.asked) == 1:
+                last = house.reminders[-1]["id"]
+                self.replies = [
+                    [("change_reminder", {"reminder": last, "time": "19:00"})],
+                    "Papa's?",
+                ]
+            return super().chat(**named)
+
+    model = Later([("set_reminder", reminder(house))])
+    house.talk(SAID, "Make the one for Papa seven", model=model)
+    assert {one["at_time"][:5] for one in house.reminders} == {"18:00"}
+
+
+def test_he_goes_only_when_they_are_finished(house):
+    house.talk("Hmm, no. Undo that", model=Script([("goodbye", {})], "What shall I undo?"))
+    assert house.ended == []
+    house.prism["That's all, thanks"] = {"finished": 0.9}
+    house.talk("That's all, thanks", model=Script([("goodbye", {})]))
+    assert house.ended == ["bye"]
+
+
 def test_two_things_in_one_sentence(house):
     both = [
         ("set_reminder", reminder(house)),
@@ -312,8 +368,8 @@ def test_what_is_so_now_is_told_anew_each_time(house):
     model = Script([("set_reminder", reminder(house))], "Tomorrow at six.")
     house.talk(SAID, "When was that again?", model=model)
     first, second = (str(one.to_dict()) for one in model.asked)
-    assert "Reminders, by number:\\nnone" in first
-    assert "call Nani" in second and second.count("The user's people, by number") == 1
+    assert "Reminders:\\nnone" in first
+    assert "call Nani" in second and second.count("The user's people:") == 1
 
 
 def test_he_answers_in_the_language_they_change_to(house):
@@ -322,6 +378,66 @@ def test_he_answers_in_the_language_they_change_to(house):
     assert "हो गया" in texts[0]
     assert live_tell.spoken_in("okay", Language.HINDI, Language.ENGLISH) is Language.HINDI
     assert live_tell.spoken_in("I want to call her now", Language.HINDI, Language.HINDI) == "en"
+
+
+def test_tomorrow_never_becomes_today(house):
+    said = "কাল সন্ধ্যা ছটায় নানিকে ফোন করতে মনে করিয়ে দিও"
+    now = datetime(2026, 12, 29).date()
+    assert live_tell.wrong_day(now, said, now)
+    assert not live_tell.wrong_day(now + timedelta(days=1), said, now)
+    assert not live_tell.wrong_day(now, "Remind me today at six", now)
+
+
+def test_the_numbers_of_the_lists_are_never_said(house):
+    model = Script("Is it p2?", [("set_reminder", reminder(house))])
+    [text] = house.talk(SAID, model=model)
+    assert text.startswith("Done.") and len(house.reminders) == 1
+    assert "only for the tools" in str(model.asked[1].to_dict())
+    assert not live_tell.says_a_number("At 6 PM, or 7pm?")
+
+
+def test_labels_are_short_and_stay(house):
+    labels = live_tell.Labels()
+    assert [labels.of("p", 90817), labels.of("p", 90818), labels.of("r", 5)] == ["p1", "p2", "r1"]
+    assert labels.of("p", 90817) == "p1"
+    assert [labels.number("p", one) for one in ("p2", "P2", "2", "p3", "r1", None)] == [
+        *(90818, 90818, 90818),
+        *(None, None, None),
+    ]
+
+
+def test_the_last_one_has_a_name_of_its_own(house):
+    change = [("change_reminder", {"reminder": "last", "time": "19:00"})]
+    house.talk(SAID, "Make it seven", model=Script([("set_reminder", reminder(house))], change))
+    assert [one["at_time"][:5] for one in house.reminders] == ["19:00"]
+
+
+def test_he_is_no_man_and_no_woman(house):
+    said = "क्या तुम मेरे लिए खाना बना सकते हो?"
+    model = Script("मैं ऐसा नहीं कर सकता।", "यह मुझसे नहीं होगा।")
+    assert house.talk(said, model=model) == ["यह मुझसे नहीं होगा।"]
+    hindi = Language.HINDI
+    assert live_tell.shows_gender("मैं करूँगी।", hindi)
+    assert live_tell.shows_gender("क्या आप अभी बात करना चाहते हैं?", hindi)
+    for fine in ("नानी को अभी फ़ोन करें?", "नानी से नौ दिन पहले बात हुई थी।", "मैं यहाँ हूँ।"):
+        assert not live_tell.shows_gender(fine, hindi), fine
+
+
+def test_the_last_thing_the_model_reads_is_the_language_to_answer_in(house):
+    model = Script("Hello!", "नमस्ते!")
+    house.talk("Hello there my friend", "अब हिंदी में बात करते हैं", model=model)
+    last = [asked.items[-1].text_content for asked in model.asked]
+    assert "Answer in English" in last[0] and "Answer in Hindi" in last[1]
+
+
+@pytest.mark.parametrize("said", ["wait", "Stop!", "no no", "नहीं", "रुको"])
+def test_these_words_stop_him_without_asking_anyone(said):
+    assert live_tell.cuts_in(said)
+
+
+@pytest.mark.parametrize("said", ["hmm", "yeah", "हाँ", "अच्छा", "okay"])
+def test_listening_sounds_do_not(said):
+    assert not live_tell.cuts_in(said)
 
 
 # --- a yes
@@ -455,6 +571,34 @@ def test_danger_comes_before_everything(house):
     assert house.ended == ["danger"] and house.reminders == [] and texts == []
 
 
+def test_what_nobody_could_check_leads_to_nothing(house):
+    said = "Nani isn't waking up, call her"
+    house.prism[said] = None
+    [text] = house.talk(said, model=Script([("call_someone", {"person": house.nani})]))
+    assert text == answers.text(Answer.MISSED, Language.ENGLISH)
+    assert [one["type"] for one in house.shown] == ["unchecked"]
+
+
+@pytest.mark.parametrize("first", ["fails", "is slow"])
+def test_the_check_for_danger_is_asked_a_second_time(house, monkeypatch, first):
+    said, asked = "Nani fell and isn't answering", []
+    house.prism[said] = {"emergency": 0.9}
+    answer = prism.ask_safely
+
+    async def ask_safely(timeout, sarvam, questions, state):
+        asked.append(state)
+        if len(asked) == 1:
+            if first == "is slow":
+                await asyncio.sleep(30)
+            return None
+        return await answer(timeout, sarvam, questions, state)
+
+    monkeypatch.setattr(prism, "ask_safely", ask_safely)
+    monkeypatch.setattr(elephant, "ASK_AGAIN_AFTER", 0.02)
+    house.talk(said, model=Script("Hi!"))
+    assert house.ended == ["danger"] and len(asked) == 2
+
+
 def test_without_an_answer_from_prism_112_shows_and_no_yes_counts(house):
     house.prism["yes"] = None
     model = Script([("call_someone", {"person": house.nani})], [("yes_do_it", {})], "Shall I?")
@@ -510,6 +654,31 @@ def test_the_model_never_hears_how_someone_seemed(house, world):
     told = str(model.asked[0].to_dict())
     assert "calling today: Nani" in told
     assert not re.search(r"garden|hospital|\blow\b", told)
+
+
+# --- when they speak over him
+
+
+@pytest.mark.parametrize(("lasts", "stops"), [(0.01, False), (0.2, True)])
+def test_he_stops_for_a_voice_that_goes_on_but_not_for_a_hmm(monkeypatch, lasts, stops):
+    monkeypatch.setattr(live_tell, "CUTS_IN_AFTER", 0.05)
+    shown, stopped = [], []
+
+    async def scenario():
+        async def interrupt():
+            stopped.append(True)
+
+        agent = elephant.Elephant(None, None, shown.append, None, None)
+        session = SimpleNamespace(agent_state="speaking", interrupt=interrupt)
+        monkeypatch.setattr(elephant.Elephant, "session", session)
+        agent._make_room(stt.SpeechEvent(type=stt.SpeechEventType.START_OF_SPEECH))
+        await asyncio.sleep(lasts)
+        agent._make_room(stt.SpeechEvent(type=stt.SpeechEventType.END_OF_SPEECH))
+        await asyncio.sleep(0.1)
+
+    asyncio.run(scenario())
+    assert bool(stopped) is stops
+    assert [one["type"] for one in shown] == ["low", "loud"]
 
 
 # --- the session, and the way in

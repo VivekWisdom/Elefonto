@@ -9,12 +9,16 @@ export type Did = {
   person: { id: number; name: string };
   undo: boolean;
   reminder: Saved | null;
+  /** The reminder's own number, so that a change takes the place of what it changed. */
+  id?: number | null;
 };
 export type Asks = { what: string; person: { id: number; name: string } };
 
 /** What the worker sends (`hands.py`, `worker/elephant.py`). */
 export type Happened =
   | { type: "ready" | "asked" | "failed" | "danger" | "unchecked" | "bye" | "broken" }
+  /** While they speak over him he is lower, before there are words to stop for. */
+  | { type: "low" | "loud" }
   | ({ type: "ask" } & Asks)
   | ({ type: "did" } & Did)
   | { type: "undone"; n: number }
@@ -22,7 +26,7 @@ export type Happened =
 
 export type Shown = {
   listens: boolean;
-  /** Newest last, and never more than the few that fit over the page. */
+  /** Newest first, or it would be cut off, and never more than the few that fit over the page. */
   done: (Did & { undone?: boolean })[];
   asks: Asks | null;
   failed: boolean;
@@ -40,7 +44,12 @@ export function after(now: Shown, what: Happened): Shown {
     case "asked":
       return { ...now, asks: null };
     case "did":
-      return { ...now, done: [...now.done, what].slice(-FIT), asks: null, failed: false };
+      return {
+        ...now,
+        done: [what, ...now.done.filter(({ id }) => !what.id || id !== what.id)].slice(0, FIT),
+        asks: null,
+        failed: false,
+      };
     case "undone":
       return {
         ...now,

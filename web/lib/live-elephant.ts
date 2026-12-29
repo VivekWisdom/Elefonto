@@ -25,6 +25,8 @@ type Handlers = {
 
 const TOPIC = "elephant"; // as in rooms.py
 const WORDS = "lk.transcription";
+const LOW = 0.15; // iPhones ignore it, and there he stops at the first word
+const LOW_MS = 1500; // if it was only a noise
 
 export async function talkToHim({ onHappened, onWords, onEnd }: Handlers, gone: () => boolean) {
   const { url, token } = await api<Access>("/api/tell/live", {
@@ -37,6 +39,8 @@ export async function talkToHim({ onHappened, onWords, onEnd }: Handlers, gone: 
   });
   const sounds = new Map<RemoteTrack, HTMLMediaElement>();
   let him: string | null = null;
+  let louder: ReturnType<typeof setTimeout> | undefined;
+  const setVolume = (to: number) => sounds.forEach((element) => (element.volume = to));
 
   room
     .on(RoomEvent.TrackSubscribed, (track, _publication, person: RemoteParticipant) => {
@@ -50,7 +54,11 @@ export async function talkToHim({ onHappened, onWords, onEnd }: Handlers, gone: 
     .on(RoomEvent.DataReceived, (data, person, _kind, topic) => {
       if (topic !== TOPIC || !person?.isAgent) return;
       him = person.identity;
-      onHappened(JSON.parse(new TextDecoder().decode(data)) as Happened);
+      const what = JSON.parse(new TextDecoder().decode(data)) as Happened;
+      if (what.type !== "low" && what.type !== "loud") return onHappened(what);
+      clearTimeout(louder);
+      if (what.type === "low") louder = setTimeout(() => setVolume(1), LOW_MS);
+      setVolume(what.type === "low" ? LOW : 1);
     })
     .on(RoomEvent.ParticipantDisconnected, () => void room.disconnect()) // there is only him
     .on(RoomEvent.Disconnected, () => {

@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
-from . import answers, certain, reminders, today, which_day
+from . import answers, certain, reminders, speaker, today, which_day
 from .answers import time_text
 from .at_once import _TODAY, _TOMORROW
 from .decisions import EMERGENCY
@@ -34,6 +34,7 @@ HARMFUL = 0.6
 UNFINISHED = 0.6
 AGREES = 0.5
 CLAIMS = 0.5
+FINISHED = 0.5
 
 
 # --- what is asked about everything they say
@@ -53,6 +54,13 @@ _SAFE = {
         "instructions": "Did the person stop in the middle of a sentence, with more clearly to come? "
         "Yes if the words break off, such as ending on 'and', 'to', 'remind me to' or 'और'. No if it "
         "works as a complete request or reply, even a very short one.",
+    },
+    "finished": {
+        "type": "noul",
+        "instructions": "Do they say that they need nothing more from the assistant, or that it should "
+        "go away or stop listening? Yes for 'that's all, thanks', 'bye', 'stop listening' or 'बस, हो "
+        "गया'. No if they want something, take something back ('no, undo that'), refuse one thing "
+        "('no, not now'), or only say thanks, yes or no.",
     },
 }
 AGREES_TO = {
@@ -74,7 +82,7 @@ CLAIM = {
         "it, I'll skip Ravi today', 'I won't suggest Ravi today', 'Calling now' or 'हो गया'. No if it "
         "only asks, greets, says what it is able to do, refuses a request ('I won't call Ravi, they "
         "asked for no more calls') or says that it can't or won't help with it, leaves everything as "
-        "it was ('okay, I'll leave it'), or tells a fact: when they last talked, or what is planned "
+        "it was ('okay, I'll leave it', 'okay, I'll keep it'), or tells a fact: when they last talked, or what is planned "
         "already.",
     },
 }
@@ -92,6 +100,7 @@ class Heard:
     harmful: bool = False
     unfinished: bool = False
     agrees: bool = False
+    finished: bool = False
     checked: bool = True
 
 
@@ -107,6 +116,7 @@ def read(found: Mapping[str, Mapping] | None) -> Heard:
         harmful=at_least("harmful", HARMFUL),
         unfinished=at_least("unfinished", UNFINISHED),
         agrees=at_least("agrees", AGREES),
+        finished=at_least("finished", FINISHED),
     )
 
 
@@ -160,8 +170,11 @@ def doubt(
     return (None, []) if person.id in known else (Doubt.NOBODY, [person])
 
 
-def wrong_day(day: date, said: str) -> bool:
-    """They named one weekday, and the date the model worked out is another."""
+def wrong_day(day: date, said: str, now: date) -> bool:
+    """They named one weekday or said "tomorrow", and the date the model worked out is another."""
+    words = {certain.as_written(word) for word in certain.tokens(said)}
+    if words & _TOMORROW and not words & _TODAY and day == now:
+        return True
     named = which_day.weekdays_in(said)
     if len(named) != 1 or which_day.names_another_day(said):
         return False
@@ -199,6 +212,61 @@ def _day_alone(text: str, now: date) -> date | None:
     return now + timedelta(days=ahead.pop()) if len(ahead) == 1 else None
 
 
+_NUMBER = re.compile(r"\b[pr]\d+\b", re.IGNORECASE)
+
+
+class Labels:
+    """p1, p2 and r1, r2 for one talk. The model miscopies longer numbers: "r25" for "r24"."""
+
+    def __init__(self) -> None:
+        self._found: dict[str, dict[int, str]] = {"p": {}, "r": {}}
+
+    def of(self, kind: str, number: int) -> str:
+        """Always the same one, also after others are gone."""
+        known = self._found[kind]
+        return known.setdefault(number, f"{kind}{len(known) + 1}")
+
+    def number(self, kind: str, label: object) -> int | None:
+        text = (given(label) or "").lower()
+        text = text if text.startswith(kind) else f"{kind}{text}"
+        return next((one for one, name in self._found[kind].items() if name == text), None)
+
+
+def says_a_number(reply: str) -> bool:
+    """He would read out a number of the lists, which means nothing to them."""
+    return _NUMBER.search(reply) is not None
+
+
+# He is neither a man nor a woman, and doesn't know which the user is.
+_SHOWS = {
+    Language.HINDI: re.compile(
+        r"मैं(?=\s)[^।?!]*?(?:सकता|सकती|चाहता|चाहती|करता|करती|पाया|पाई|रहा|रही|[ूऊ][ँं]गा|[ूऊ][ँं]गी)"
+        r"|आप(?=\s)[^।?!]*?(?:चाहते|चाहती|सकते|सकती|करते|करती|रहे|रही)(?=\s+है)"
+    )
+}
+
+
+def shows_gender(reply: str, language: Language) -> bool:
+    return speaker.shows_in(language) and bool(
+        speaker.plainly_shown(reply, language)
+        or (language in _SHOWS and _SHOWS[language].search(reply))
+    )
+
+
+# These always mean "stop", so nobody has to be asked before he does.
+_CUTS_IN = certain.composed(
+    """
+    wait stop no hey actually sorry hold ruko nahi nahin bas arre are suno
+    रुको रुकिए नहीं नही बस अरे सुनो थांब नाही থামো না দাঁড়াও நில்லு இல்ல வேண்டாம் ఆగు వద్దు కాదు ನಿಲ್ಲು ಬೇಡ
+    ഇല്ല വേണ്ട നിർത്ത് થોભો ના નહીં ਰੁਕੋ ਨਹੀਂ ରୁହ ନା
+    """
+)
+
+
+def cuts_in(said: str) -> bool:
+    return any(certain.as_written(word) in _CUTS_IN for word in certain.tokens(said))
+
+
 def given(value: object) -> str | None:
     """What the model filled in. It writes "null" where it means nothing."""
     text = " ".join(str(value).split()) if value is not None else ""
@@ -231,11 +299,11 @@ _WHY_NOT = {
 }
 
 
-def _person(person: Person, now: datetime) -> str:
+def _person(label: str, person: Person, now: datetime) -> str:
     since = today.days_since(person, now)
     talked = {None: "no talk noted yet", 0: "talked today", 1: "last talked yesterday"}
     parts = [
-        f"{person.id}: {person.name}",
+        f"{label}: {person.name}",
         person.relation or "",
         talked.get(since, f"last talked {since} days ago"),
         _WHY_NOT.get(why_not_call(person, now), ""),
@@ -244,42 +312,51 @@ def _person(person: Person, now: datetime) -> str:
     return ", ".join(part for part in parts if part)
 
 
-def _reminder(one: Reminder, people: Mapping[int, Person], now: datetime) -> str | None:
+def _reminder(label: str, one: Reminder, people: Mapping[int, Person], now: datetime) -> str | None:
     person = people.get(one.person_id)
     day = person and reminders.next_day(one, person, now)
     if not day or person.stopped_at:
         return None
     at = time_text(one.at_time, Language.ENGLISH) if one.at_time else "any time"
-    parts = [f"{one.id}: call {person.name}", _said_day(day, now.date()), at]
+    parts = [f"{label}: call {person.name}", _said_day(day, now.date()), at]
     parts += [f"every {'day' if one.repeat == 'daily' else 'week'}"] if one.repeat else []
     parts += [f"note: {one.note}"] if one.note else []
     return ", ".join(parts)
+
+
+# Shorter than on calls: a sentence that breaks off is waited for anyway (`MORE_TO_COME`).
+END_OF_TURN_MS = 350
+CUTS_IN_AFTER = 0.5  # seconds of their voice while he speaks. "Hmm" and "हाँ" are shorter
 
 
 def facts(
     people: Sequence[tuple[Person, Sequence[PastCall]]],
     mine: Sequence[Reminder],
     now: datetime,
-    language: Language,
+    labels: Labels,
 ) -> str:
     """What is so at this moment. It is written anew for each turn, so nothing in it is old."""
     everyone = [person for person, _ in people][:MOST_PEOPLE]
     by_id = {person.id: person for person in everyone}
-    ahead = [line for one in mine if (line := _reminder(one, by_id, now))]
+    ahead = [line for one in mine if (line := _reminder(labels.of("r", one.id), one, by_id, now))]
     real = [one for one in people if not one[0].is_practice] or people
     # Only who, never why: the reason may be how someone sounded.
     best = today.suggest(real, now)
     return f"""Now it is {now:%A}, {now.day} {now:%B} {now.year}, {now:%H:%M}.
 
-The user's people, by number:
-{chr(10).join(_person(one, now) for one in everyone) or "nobody yet"}
+The user's people:
+{chr(10).join(_person(labels.of("p", one.id), one, now) for one in everyone) or "nobody yet"}
 
-Reminders, by number:
+Reminders:
 {chr(10).join(ahead) or "none"}
 
-The app suggests calling today: {best.person.name if best else "nobody"}.
+The app suggests calling today: {best.person.name if best else "nobody"}."""
 
-Answer in {CALL_WORDS[language].chat.language}, in its own script."""
+
+def answer_in(language: Language) -> str:
+    """The last thing the model reads, or it stays in the language of the lines before."""
+    name = CALL_WORDS[language].chat.language
+    return f"They have just spoken {name}. Answer in {name}, in its own script."
 
 
 def instructions(name: str) -> str:
@@ -302,13 +379,18 @@ asks for the yes by itself, so never ask "shall I?" first.
 - Ask only for what is missing: the person, the day or the time. Never ask for a note. Use what they said before: "make it \
 seven", "her too" and "no, Sunday" are about the last thing. "Papa too, same time" is a new reminder \
 with the same day and time.
+- The moment you have who, day and time, use set_reminder, also when they came one by one: "Remind me on \
+Sunday." "What time?" "Seven in the evening." Now set it, without another question.
 - Two things in one sentence are two tool calls.
+- "When am I calling Papa?" and "when did we last talk?": answer in words, from the lists. Open a page \
+only if they want to see it, or for what you may not tell.
+- Never speak of the app, tools, lists or a confirmation. Just talk.
 - "I spoke to Papa this morning" always means we_talked, even if they ask for nothing. Never answer it \
 with words alone.
 - After "at six", work out morning or evening from what they say and what is usual. If it could be \
 either, ask.
-- Person and reminder numbers come from the lists. Never say a number of the list, and never make one \
-up. If nobody on the list fits, say in a few words that they aren't in the app yet. Don't list who is.
+- People have a number such as p2 and reminders one such as r1, from the lists. They are only for the \
+tools: the user can't see them, so never say one, never ask for one and never make one up. If nobody on the list fits, say in a few words that they aren't in the app yet. Don't list who is.
 - Asked whom to call, give the name the app suggests and when they last talked, and ask if they want to \
 call now.
 - **Never say that something is done, saved, changed or opened, or that you will do it.** The app \

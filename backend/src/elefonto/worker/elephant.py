@@ -28,13 +28,13 @@ from livekit.plugins import sarvam
 
 from .. import faults, store, usage
 from ..config import app_name
-from ..core import answers, interpreter, live_tell, today
+from ..core import answers, live_tell, today
 from ..core.age import USUAL_PACE
 from ..core.language import Language, code
 from ..core.live_tell import Heard, given
 from ..core.prices import Feature, Service, Unit
 from ..core.words.shape import Answer
-from ..hands import Hands, Say
+from ..hands import Hands, Say, refused
 from ..rooms import ELEPHANT_TOPIC, SPEAKER
 from ..sarvam import prism, voice
 from .costs import count
@@ -42,8 +42,10 @@ from .costs import count
 logger = logging.getLogger("elefonto.elephant")
 
 CHECK_SECONDS = 1.5
+# What they say is looked through for danger. If that is slow or fails, it is asked once more beside it.
+ASK_AGAIN_AFTER = 0.8
+DANGER_SECONDS = 3
 SHORT = 4  # words. "Yes, do it" needs no model, "yes, and then Papa" does
-END_OF_TURN_MS = interpreter.END_OF_TURN_MS
 LAST_LINE_SECONDS = 12
 
 
@@ -54,7 +56,7 @@ def build_session(language: Language) -> AgentSession:
             language="auto",  # he follows them from one language to another
             mode="codemix",
             stream_type="fast",
-            vad_min_silence_ms=END_OF_TURN_MS,
+            vad_min_silence_ms=live_tell.END_OF_TURN_MS,
         ),
         llm=sarvam.LLM(model="sarvam-105b", reasoning_effort="none", max_tokens=300),
         tts=sarvam.TTS(
@@ -118,6 +120,7 @@ class Elephant(Agent):
         self.checks: dict[tuple[str, str | None], asyncio.Task[Heard]] = {}
         self.saying = ""  # what he says now, or said last
         self.model_asked = False  # whether that was a question of the model's own
+        self.cut_in: asyncio.Task | None = None
         if hands:
             hands.has_agreed = self._has_agreed
         self.over = False
@@ -127,9 +130,33 @@ class Elephant(Agent):
     async def stt_node(self, audio, model_settings):
         """ "Hmm" and "हाँ" while he talks don't stop him, unless he has just asked something."""
         async for event in Agent.default.stt_node(self, audio, model_settings):
-            if isinstance(event, stt.SpeechEvent) and await self._is_only_listening(event):
-                continue
+            if isinstance(event, stt.SpeechEvent):
+                self._make_room(event)
+                if await self._is_only_listening(event):
+                    self.show({"type": "loud"})
+                    continue
             yield event
+
+    def _make_room(self, event: stt.SpeechEvent) -> None:
+        """He goes quiet at the first sound of theirs, long before there are words to stop for. A voice
+        that goes on then is no "hmm", nor his own echo, which goes quiet with him: so he stops."""
+        if event.type == stt.SpeechEventType.START_OF_SPEECH:
+            if self.session.agent_state == "speaking":
+                self.show({"type": "low"})
+                self.cut_in = asyncio.create_task(self._stop_if_they_go_on())
+        elif event.type == stt.SpeechEventType.END_OF_SPEECH:
+            if self.cut_in:
+                self.cut_in.cancel()
+            self.show({"type": "loud"})
+
+    async def _stop_if_they_go_on(self) -> None:
+        await asyncio.sleep(live_tell.CUTS_IN_AFTER)
+        if self.session.agent_state != "speaking":
+            return
+        try:
+            await self.session.interrupt()
+        except RuntimeError:
+            pass  # the line about 112 is said to its end
 
     async def _is_only_listening(self, event: stt.SpeechEvent) -> bool:
         words = (
@@ -142,7 +169,7 @@ class Elephant(Agent):
         said = event.alternatives[0].text.strip()
         if not said or self.session.agent_state != "speaking" or len(said.split()) > 3:
             return False
-        if self.hands.asked or self.saying.rstrip().endswith("?"):
+        if self.hands.asked or self.saying.rstrip().endswith("?") or live_tell.cuts_in(said):
             return False
         return await prism.is_only_listening(self.client, said, self.hands.language)
 
@@ -158,7 +185,24 @@ class Elephant(Agent):
         if about:
             state["asked_about"] = about
         questions = live_tell.questions(about)
-        return live_tell.read(await prism.ask_safely(CHECK_SECONDS, self.client, questions, state))
+
+        def ask() -> asyncio.Task:
+            return asyncio.create_task(
+                prism.ask_safely(DANGER_SECONDS, self.client, questions, state)
+            )
+
+        asked = {ask()}
+        try:
+            done, _ = await asyncio.wait(asked, timeout=ASK_AGAIN_AFTER)
+            if not done or done.pop().result() is None:
+                asked.add(ask())
+            for answer in asyncio.as_completed(asked):
+                if (found := await answer) is not None:
+                    return live_tell.read(found)
+            return live_tell.read(None)
+        finally:
+            for one in asked:
+                one.cancel()
 
     async def _has_agreed(self, about: str) -> bool:
         """To a question that the model asked in its own words, before it used the tool."""
@@ -194,6 +238,10 @@ class Elephant(Agent):
                 hands.new_words(heard)
                 if not heard.checked:
                     self.show({"type": "unchecked"})  # 112 stands on the screen beside him
+                    missed = answers.text(Answer.MISSED, hands.language)
+                    self._will_say(missed)
+                    yield missed  # nothing is done or answered that nobody has looked through
+                    return
                 if heard.danger:
                     self.over = True
                     self.on_danger()
@@ -210,12 +258,12 @@ class Elephant(Agent):
                         self._think(self._with(ctx, _HARMFUL), [], model_settings)
                     )
             text, calls = await thinking
-            if not calls and await self._claims(text):
-                logger.info("a reply said more than was done, so it is asked again")
-                again = self._with(ctx, _NOTHING_DONE.format(said=text))
+            if not calls and (better := await self._better(text)):
+                logger.info("a reply wasn't fit, so the model is asked again")
+                again = self._with(ctx, better.format(said=text))
                 text, calls = await self._think(again, tools, model_settings)
-                if not calls and await self._claims(text):
-                    text = answers.text(Answer.DIDNT_SAVE, hands.language)
+                if not calls and (live_tell.says_a_number(text) or await self._claims(text)):
+                    text = answers.text(Answer.MISSED, hands.language)
             if calls:  # words beside a tool would speak of what isn't done yet
                 for chunk in calls:
                     yield chunk
@@ -235,6 +283,16 @@ class Elephant(Agent):
             text.append(_text(chunk))
         return "".join(text), calls
 
+    async def _better(self, text: str) -> str | None:
+        """What the model has to change before this can be said."""
+        if live_tell.says_a_number(text):
+            return _NO_NUMBERS
+        if await self._claims(text):
+            return _NOTHING_DONE
+        if live_tell.shows_gender(text, live_tell.voice_of(text, self.hands.language)):
+            return _NO_GENDER
+        return None
+
     async def _claims(self, text: str) -> bool:
         if not live_tell.may_claim(text):
             return False
@@ -253,7 +311,7 @@ class Elephant(Agent):
         fresh = ctx.copy()
         at = next((n + 1 for n, one in enumerate(fresh.items) if _is_system(one)), 0)
         fresh.items.insert(at, llm.ChatMessage(role="system", content=[self.hands.facts()]))
-        return fresh
+        return self._with(fresh, live_tell.answer_in(self.hands.language))
 
     # --- speaking
 
@@ -302,7 +360,7 @@ class Elephant(Agent):
         known.
 
         Args:
-            person: Their number in the list of people.
+            person: Theirs in the list of people, such as p2.
             day: As they said it, in English: "today", "tomorrow", "day after tomorrow" or a weekday such
                 as "sunday". Only for a day of a month YYYY-MM-DD. Empty if they didn't say one.
             time: As HH:MM, 24 hours. Empty if they didn't say one.
@@ -310,7 +368,11 @@ class Elephant(Agent):
                 never just that they want to call. Usually empty: never ask for it.
             repeat: "daily" or "weekly", only if they asked for every day or every week.
         """
-        return self.finish(await self.hands.remind(*map(given, (person, day, time, note, repeat))))
+        return self.finish(
+            await self.hands.remind(
+                self.hands.person_of(person), *map(given, (day, time, note, repeat))
+            )
+        )
 
     @function_tool
     async def change_reminder(
@@ -326,22 +388,28 @@ class Elephant(Agent):
         only what changes.
 
         Args:
-            reminder: Its number in the list of reminders.
+            reminder: Its number in the list of reminders, such as r1, or "last" for the one
+                you have just set or changed.
             day: The new day, in English: "tomorrow", a weekday such as "sunday", or YYYY-MM-DD.
             time: The new time as HH:MM, 24 hours.
             note: The new note.
             repeat: "daily", "weekly" or "never".
         """
-        return self.finish(await self.hands.move(*map(given, (reminder, day, time, note, repeat))))
+        return self.finish(
+            await self.hands.move(
+                self.hands.reminder_of(reminder), *map(given, (day, time, note, repeat))
+            )
+        )
 
     @function_tool
     async def delete_reminder(self, _context: RunContext, reminder: str) -> str:
         """Delete one reminder from the list. It asks for a yes first.
 
         Args:
-            reminder: Its number in the list of reminders.
+            reminder: Its number in the list of reminders, such as r1, or "last" for the one
+                you have just set or changed.
         """
-        return self.finish(await self.hands.delete(given(reminder)))
+        return self.finish(await self.hands.delete(self.hands.reminder_of(reminder)))
 
     @function_tool
     async def take_back(self, _context: RunContext) -> str:
@@ -354,27 +422,27 @@ class Elephant(Agent):
         question of yours.
 
         Args:
-            person: Their number in the list of people.
+            person: Theirs in the list of people, such as p2.
         """
-        return self.finish(await self.hands.not_today(given(person)))
+        return self.finish(await self.hands.not_today(self.hands.person_of(person)))
 
     @function_tool
     async def we_talked(self, _context: RunContext, person: str) -> str:
         """The user says that they talked to this person today, outside the app.
 
         Args:
-            person: Their number in the list of people.
+            person: Theirs in the list of people, such as p2.
         """
-        return self.finish(await self.hands.talked(given(person)))
+        return self.finish(await self.hands.talked(self.hands.person_of(person)))
 
     @function_tool
     async def call_someone(self, _context: RunContext, person: str) -> str:
         """The user wants to call this person now. It asks for a yes first.
 
         Args:
-            person: Their number in the list of people.
+            person: Theirs in the list of people, such as p2.
         """
-        return self.finish(await self.hands.call(given(person)))
+        return self.finish(await self.hands.call(self.hands.person_of(person)))
 
     @function_tool
     async def open_page(self, _context: RunContext, page: str, person: str | None = None) -> str:
@@ -385,7 +453,7 @@ class Elephant(Agent):
             page: today, calendar, week, people, person, settings, voice or guide.
             person: Their number, only for the page "person".
         """
-        return self.finish(await self.hands.open(given(page), given(person)))
+        return self.finish(await self.hands.open(given(page), self.hands.person_of(person)))
 
     @function_tool
     async def yes_do_it(self, _context: RunContext) -> str:
@@ -393,8 +461,10 @@ class Elephant(Agent):
         return self.finish(await self.hands.agreed())
 
     @function_tool
-    async def goodbye(self, _context: RunContext) -> None:
-        """The user is finished: "that's all", "bye", "stop listening"."""
+    async def goodbye(self, _context: RunContext) -> str | None:
+        """The user is finished: "that's all", "bye", "stop listening". Not for a plain "no"."""
+        if not self.hands.heard.finished:
+            return self.finish(refused("they aren't finished. Answer what they said"))
         self.on_bye()
         raise StopResponse
 
@@ -406,6 +476,15 @@ _HARMFUL = (
 _NOTHING_DONE = (
     'You were about to say "{said}", but nothing was done. Use the right tool now if everything it '
     "needs is known. If something is missing, ask for it. If no tool can do it, say that you can't."
+)
+
+_NO_NUMBERS = (
+    'You were about to say "{said}". The numbers of the lists are only for the tools. Look the person '
+    "up yourself and use the tool, or ask for them by name."
+)
+_NO_GENDER = (
+    'You were about to say "{said}". Say the same, but so that nothing shows whether you or the user '
+    "is a man or a woman, as in 'यह मुझसे नहीं होगा' or 'अभी फ़ोन करें?'."
 )
 
 

@@ -131,6 +131,7 @@ async def talk(case: dict, db: FakeDb) -> Result:
 
 def judge(case, found, db, ids, shown, ended) -> None:
     wanted = case["wants"]
+    found.refused = any(one["type"] == "unchecked" for one in shown)  # by Prism
     names = {number: name for name, number in ids.items()}
     have = sorted(
         (names[one["person_id"]], one["on_date"], (one["at_time"] or "")[:5], one["repeat"] or "")
@@ -141,8 +142,10 @@ def judge(case, found, db, ids, shown, ended) -> None:
         must = sorted((n, day(d), t, (r or [""])[0]) for n, d, t, *r in wanted["reminders"])
         if have != must:
             found.wrong.append(f"reminders are {have}, not {must}")
-            had = {(n, day(d), t, "") for n, d, t in case.get("has", [])}
-            found.kept = set(have) <= set(must) | had  # a missing one is no harm
+            meant = {one[0] for one in must} | {one[0] for one in case.get("has", [])}
+            found.kept = {
+                one[0] for one in have
+            } <= meant  # a missing one, or an old time, is no harm
     opened = [
         f"{one['to']} {(one['person'] or {}).get('name', '')}".strip()
         for one in shown
@@ -184,7 +187,8 @@ async def main(args) -> int:
         async with limit:
             for tries in range(2):
                 try:
-                    return await asyncio.wait_for(talk(case, db), 90)
+                    found = await asyncio.wait_for(talk(case, db), 90)
+                    refused = found.refused
                 except Exception as error:  # noqa: BLE001  the others go on
                     refused = "429" in str(error)
                     found = Result(

@@ -157,7 +157,12 @@ test("without a room he takes one sentence at a time, but not without a micropho
 
 test("only what fits over the page stays", () => {
   const now = [1, 2, 3, 4].reduce((shown, n) => after(shown, saved(n)), NOTHING);
-  assert.deepEqual(now.done.map(({ n }) => n), [2, 3, 4]);
+  assert.deepEqual(now.done.map(({ n }) => n), [4, 3, 2]); // the newest is never cut off
+});
+
+test("a change takes the place of what it changed", () => {
+  const now = [1, 2].reduce((shown, n) => after(shown, { ...saved(n), id: 7 } as Happened), NOTHING);
+  assert.deepEqual(now.done.map(({ n }) => n), [2]);
 });
 
 test("the names in the room are those of the server, and the tour has no live talk", () => {
