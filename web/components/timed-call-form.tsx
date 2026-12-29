@@ -3,12 +3,14 @@
 import { type FormEvent, useRef, useState } from "react";
 import { ApiError, api, limitReached } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
-import type { Person } from "@/lib/people";
+import type { Person, SpeaksAs } from "@/lib/people";
 import { BEFORE, type Before, LONGEST, type PersonTimes, type Timed, whyNotSet, type Written } from "@/lib/timed-calls";
 import { ownZone } from "@/lib/times";
+import { asksWhoSpeaks, saveAndDraft } from "@/lib/who-speaks";
 import { chip, field, hint, label, primary, quiet, secondary } from "@/lib/ui";
 import { above, wideForm } from "./columns";
 import { useWords } from "./screens";
+import { WhoSpeaks } from "./who-speaks";
 import { WhenFields, type When } from "./when-fields";
 
 type Props = {
@@ -37,6 +39,7 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
   const [ready, setReady] = useState<(Omit<Written, "approval"> & { approval?: string }) | null>(
     old?.wrote && old.says ? { says: old.says, back: null } : null,
   );
+  const [asking, setAsking] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -62,10 +65,30 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
     }
   }
 
+  const written = (better: boolean) =>
+    api<Written>(`${path}/write`, { method: "POST", json: { text: typed, better } });
+
   const write = (better: boolean) =>
     doing(async () => {
       setReady(null);
-      setReady(await api<Written>(`${path}/write`, { method: "POST", json: { text: typed, better } }));
+      setAsking(false);
+      try {
+        setReady(await written(better));
+      } catch (error) {
+        if (!asksWhoSpeaks(error)) throw error;
+        setAsking(true);
+      }
+    });
+
+  /** In Hindi and some others a verb shows it. Asked once, and kept as in My voice. */
+  const speakAs = (speaks_as: NonNullable<SpeaksAs>) =>
+    doing(async () => {
+      const save = () => api("/api/me", { method: "PATCH", json: { speaks_as } });
+      const after = await saveAndDraft(save, () => written(true));
+      if ("unsaved" in after) throw after.unsaved;
+      setAsking(false);
+      if ("refused" in after) throw after.refused;
+      setReady(after.draft);
     });
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -123,11 +146,13 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
             onChange={(event) => {
               setText(event.target.value);
               setReady(null); // what was approved were other words
+              setAsking(false);
             }}
           />
         </label>
         {!typed && <p className={hint}>{t.usual(times.usual)}</p>}
-        {typed && !ready && (
+        {typed && asking && <WhoSpeaks busy={busy} onChoose={(who) => void speakAs(who)} />}
+        {typed && !ready && !asking && (
           <div className="flex flex-col gap-3 wide:flex-row">
             <button type="button" disabled={busy} className={secondary} onClick={() => write(true)}>
               {t.better}

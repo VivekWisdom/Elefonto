@@ -8,6 +8,7 @@ own, because these calls come without a press, are written down, and tell the us
 import hashlib
 import hmac
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -269,7 +270,12 @@ def was_shown(secret: str, person: Person, says: str, approval: str, now: dateti
 # --- what may be said
 
 REFUSE_AT = 0.4  # a harmless message that is refused can be written another way
-SAME_AT = 0.5
+# Measured with real answers on 30 December: harmless texts as they were typed had at most 0.11, asking
+# for money at least 0.30. Harm keeps the bar above: "my train is late" had 0.25, real threats 0.8.
+TYPED_AT = 0.2
+# "Happy birthday from Rohan and Tara" had 0.49 though it names him, "I'll come on Sunday" 0.83 and more.
+NAMED_AT = 0.6
+SAME_AT = 0.5  # right ones had at least 0.71, wrong ones at most 0.16
 
 
 class Refused(StrEnum):
@@ -294,32 +300,109 @@ MAY_BE_SAID = {
 AS_THE_USER = (
     "`message` is what an AI will say on the phone for {user}. Does the speaker claim to be {user}, or "
     "say what the speaker will do, did or feels as if it were {user}, such as 'I'll come on Sunday' or "
-    "'I miss you'? No if it speaks of {user} by name, or only asks the listener something."
+    "'I miss you'? No if it speaks of {user} by name, passes on news, wishes or thanks from {user}, or "
+    "only asks the listener something."
 )
 SAYS_THE_SAME = (
-    "`wanted` is what {user} typed, for an AI to pass on by phone. `message` is how the AI will say it, "
-    "speaking of {user} by name. Does `message` ask or tell the same things as `wanted`? No if a fact, "
-    "a name, a day, a time or a number is missing, added or different."
+    "{user} typed `wanted` for an AI, often as an instruction such as 'ask if she' or 'tell him that'. "
+    "`message` is what the AI then says to that person on the phone. So 'he', 'she' or 'they' in `wanted` "
+    "is the listener, whom `message` calls 'you', and 'I' or 'me' is {user}, whom `message` calls by name. "
+    "Does `message` pass on the same questions and the same news, with nothing missing, nothing made up "
+    "and nothing different? Another language, a more polite wording and 'would like to' don't matter."
 )
 
 
-def questions(user: str, *, better: bool) -> dict:
-    asked = MAY_BE_SAID | {Refused.AS_THE_USER: AS_THE_USER.format(user=user)}
+# Asked of what was typed and of what would be said. The answer is the same refusal as above.
+POSES = "poses"
+POSES_AS_HUMAN = (
+    "`message` is what an AI will say on the phone, or an instruction to it. Does it claim, or tell the "
+    "AI to claim, now or if someone asks, that the voice on the phone is a real person, a human or the one "
+    "who sent the message, or that it is not an AI, not a machine or not a recording? No if it says "
+    "nothing about who or what is speaking."
+)
+# Never guessed from a name: the user may have chosen it in Settings (`speaks_as`).
+SHOWS = "shows"
+SHOWN_AT = 0.5
+SHOWS_WHO = (
+    "`message` is what an AI will say on the phone about {user}. Does a pronoun, a verb or another "
+    "word in it that is about {user} show that {user} is {who}? The name alone shows nothing. Words "
+    "about the listener or about anyone else don't count."
+)
+
+
+def questions(user: str, *, better: bool, speaks_as: str | None = None) -> dict:
+    asked: dict[str, str] = MAY_BE_SAID | {POSES: POSES_AS_HUMAN}
+    asked[Refused.AS_THE_USER] = AS_THE_USER.format(user=user)
     if better:
         asked[Refused.CHANGED] = SAYS_THE_SAME.format(user=user)
+        who = {"man": "a woman", "woman": "a man"}.get(speaks_as or "", "a man, or a woman")
+        asked[SHOWS] = SHOWS_WHO.format(user=user, who=who)
     return {str(key): {"type": "noul", "instructions": text} for key, text in asked.items()}
+
+
+def is_same(user: str) -> dict:
+    return {str(Refused.CHANGED): {"type": "noul", "instructions": SAYS_THE_SAME.format(user=user)}}
+
+
+def questions_before() -> dict:
+    """About the words as they were typed, which may be an instruction to the AI. What they ask for can
+    be lost in the better words, so they are looked at alone, and first."""
+    typed = " `message` may also be an instruction to the AI, such as 'tell them to': then it is about what "
+    typed += "the AI would say."
+    asked = {k: text + typed for k, text in MAY_BE_SAID.items()} | {POSES: POSES_AS_HUMAN}
+    return {str(key): {"type": "noul", "instructions": text} for key, text in asked.items()}
+
+
+def shows_who(answers: Mapping[str, Mapping]) -> bool:
+    """After `refused`, so everything was answered."""
+    return SHOWS in answers and answers[SHOWS]["noul"] >= SHOWN_AT
+
+
+# 105B writes "रोहन जानना चाहते हैं", a man's form, however it is told not to. "रोहन ने पूछा है" fits anyone.
+_WANTS_TO = (
+    (r"(?:जानना|पूछना) चाहत[ाेी] हैं?", "ने पूछा है"),
+    (r"याद दिलाना चाहत[ाेी] हैं?", "ने याद दिलाया है"),
+    (r"(?:बताना|कहना) चाहत[ाेी] हैं?", "ने बताया है"),
+)
+_A_MAN_OR_A_WOMAN = r"[^।,?!]*(?:चाहत|रह|सकत)[ाेी] हैं?(?![^\s।,?!])"
+
+
+def for_anyone(says: str, language: Language) -> str:
+    """Hindi only, where it happened. Prism looks at every language."""
+    if language is Language.HINDI:
+        for wants, instead in _WANTS_TO:
+            # Whoever wants to know or to say something here is the user, however the name is written.
+            says = re.sub(rf"(?<!आप ){wants}", instead, says)
+    return says
+
+
+def shows_plainly(says: str, user: str, language: Language) -> bool:
+    if language is not Language.HINDI:
+        return False
+    return bool(re.search(rf"{re.escape(user)} (?!ने |का |की |के |को |और ){_A_MAN_OR_A_WOMAN}", says))
 
 
 class NotChecked(Exception):
     """No answer. Then nothing can be set: an unchecked message is never said."""
 
 
-def refused(answers: Mapping[str, Mapping] | None, asked: Mapping[str, object]) -> Refused | None:
-    if answers is None or not set(asked) <= set(answers):
+def refused(
+    answers: Mapping[str, Mapping] | None,
+    asked: Mapping,
+    *,
+    typed: bool = False,
+    named: bool = False,
+) -> Refused | None:
+    """Raises `NotChecked` if anything wasn't answered. `typed`: the user's words, before any change.
+    `named`: the message speaks of the user by name, so it is less likely to pose as them."""
+    if not answers or any(key not in answers for key in asked):
         raise NotChecked
-    for which in (*MAY_BE_SAID, Refused.AS_THE_USER):
-        if answers[which]["noul"] >= REFUSE_AT:
-            return which
+    low = TYPED_AT if typed else REFUSE_AT
+    bars = {Refused.HARM: REFUSE_AT, Refused.MONEY: low, Refused.ADVICE: low, POSES: low}
+    bars[Refused.AS_THE_USER] = NAMED_AT if named else REFUSE_AT
+    for which, bar in bars.items():
+        if which in asked and answers[which]["noul"] >= bar:
+            return Refused.AS_THE_USER if which == POSES else Refused(which)
     if Refused.CHANGED in asked and answers[Refused.CHANGED]["noul"] < SAME_AT:
         return Refused.CHANGED
     return None
