@@ -35,7 +35,18 @@ from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_va
 from sarvamai.core.api_error import ApiError
 from starlette.background import BackgroundTask
 
-from .. import budget, faults, notify, phone_line, push, sign_in, store, switches, usage
+from .. import (
+    budget,
+    faults,
+    notify,
+    phone_line,
+    push,
+    reminding,
+    sign_in,
+    store,
+    switches,
+    usage,
+)
 from ..config import agent_name, app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
@@ -98,11 +109,13 @@ from . import (
     direct_texts,
     elephant,
     health,
+    live_tell,
     messages,
     my_hours,
     overview,
     own_phone,
     phone,
+    practice,
     ring_out,
     trust,
     who,
@@ -121,6 +134,7 @@ logger = logging.getLogger("elefonto.api")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(usage.Metered)
 app.include_router(phone.router)
+app.include_router(practice.router)
 app.include_router(helping.router)
 app.include_router(trust.router)
 app.include_router(own_phone.router)
@@ -155,6 +169,7 @@ def only_if_told(_user: who.MyUser) -> None:
 
 app.include_router(telling.router, dependencies=[Depends(only_if_told)])
 app.include_router(elephant.router, dependencies=[Depends(only_if_told)])
+app.include_router(live_tell.router, dependencies=[Depends(only_if_told)])
 app.include_router(elephant.owners)
 # Not this one: it only goes on with what began on the card, and one of its answers may be a danger.
 app.include_router(answers.router)
@@ -176,6 +191,7 @@ OUTSIDE_THEIR_TIMES = "outside_their_times"  # not a refusal: the user can confi
 SPACES_TAKE = (
     60  # seconds, at most, for deleting expired spaces. The clean-up has 120 for everything
 )
+PLAIN_SPACES_TAKE = 40  # of these, for the ones that go hundreds at a time
 ONE_SPACE_TAKES = 20
 LARGEST_RECORDING = 5_000_000  # bytes; 30 seconds of 24 kHz mono is 1.4 MB
 
@@ -503,6 +519,7 @@ class Me(BaseModel):
     tell_speaks: bool  # and he answers aloud
     tell_stays: bool  # and stays open over every page, listening for the next thing
     tell_talks: bool  # and understands "no, make it seven", or two things at once
+    tell_live: bool  # and holds a live talk
     can_chat: bool  # one chat for each person, on their page
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
@@ -720,7 +737,9 @@ async def start_call(user: MyUser, ring: Ring | None = None) -> NewCall:
 
 
 @app.post("/api/calls/{call_id}/answer")
-async def answer(call_id: UUID) -> Access:
+async def answer(
+    call_id: UUID, asks: practice.Asks, side: Annotated[str | None, Cookie()] = None
+) -> Access:
     """The relative picks up. This is what brings the AI into the room."""
     call = await store.find_call(call_id)
     if (
@@ -731,6 +750,7 @@ async def answer(call_id: UUID) -> Access:
         or call.answers >= limits.ANSWERS
     ):
         raise HTTPException(404, "This link has expired")
+    practice.refuse_anyone_else(call, asks, side)
     refuse_if_not_allowed(call.person)
     async with api.LiveKitAPI() as livekit:
         if await active_calls(livekit) >= limits.ACTIVE_CALLS:
@@ -1191,22 +1211,23 @@ async def read_calendar(user: MyUser, timezone: TimeZone) -> CalendarView:
 
 async def reminder_values(user: store.User, edit: ReminderEdit) -> dict:
     """Database values. Only for the user's own people, and nobody who asked for calls to stop."""
-    person = await store.find_person(user.id, edit.person_id)
-    if person is None:
-        raise HTTPException(404, "No such person")
-    if person.stopped_at:
-        raise HTTPException(409, Refusal.STOPPED)
-    today_there = datetime.now(ZoneInfo(edit.timezone)).date()
-    if not today_there <= edit.date <= today_there + timedelta(days=reminders.LAST_DAY):
-        raise HTTPException(422, "That day has passed, or is more than a year away")
-    return {
-        "person_id": person.id,
-        "on_date": edit.date.isoformat(),
-        "at_time": edit.time and f"{edit.time:%H:%M}",
-        "timezone": edit.timezone,
-        "note": reminders.clean_note(edit.note),
-        "repeat": edit.repeat,
-    }
+    try:
+        return await reminding.values_for(
+            user.id,
+            edit.person_id,
+            edit.date,
+            edit.time,
+            edit.timezone,
+            note=edit.note,
+            repeat=edit.repeat,
+        )
+    except reminding.NotKept as error:
+        refused = {
+            reminding.Why.NOBODY: (404, "No such person"),
+            reminding.Why.STOPPED: (409, Refusal.STOPPED),
+            reminding.Why.DAY: (422, "That day has passed, or is more than a year away"),
+        }
+        raise HTTPException(*refused[error.why]) from error
 
 
 async def my_reminder(reminder_id: int, user: MyUser) -> reminders.Reminder:
@@ -1238,16 +1259,10 @@ async def fits(person: MyPerson, timezone: TimeZone, date: date, time: clock) ->
 @app.post("/api/reminders", status_code=201)
 async def add_reminder(user: MyUser, new: ReminderEdit) -> SavedReminder:
     values = await reminder_values(user, new)
-    people = {person.id: person for person, _ in await store.people_of(user.id)}
-    now, left = datetime.now(UTC), 0
-    for one in await store.reminders_of(user.id):
-        if reminders.next_day(one, people[one.person_id], now) is None:
-            await store.forget_reminder(one.id)  # they have talked, so it never shows again
-        else:
-            left += 1
-    if left >= limits.REMINDERS:
-        raise HTTPException(429, limits.TooMany.YOURS)
-    return SavedReminder(id=(await store.add_reminder(**values)).id)
+    try:
+        return SavedReminder(id=(await reminding.add(user.id, values)).id)
+    except reminding.NotKept as error:
+        raise HTTPException(429, limits.TooMany.YOURS) from error
 
 
 @app.put("/api/reminders/{reminder_id}", status_code=204)
@@ -1838,6 +1853,7 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
         tell_stays=telling.stays() and switches.allows(Feature.TELL),
         tell_talks=telling.talks() and switches.allows(Feature.TELL),
+        tell_live=telling.is_live() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
         rings_phones=ring_out.may_use(user) is not None,
         paused=paused_for(user),
@@ -2159,10 +2175,21 @@ async def sign_out(response: Response, space: Annotated[str | None, Cookie()] = 
 
 
 async def forget_expired(at_most: int) -> int:
-    """Deletes spaces whose time is up, with their cloned voices. One failure waits its turn, and what
-    there is no time for waits for the next night."""
-    gone, stops_at = 0, time.monotonic() + SPACES_TAKE
+    """Deletes spaces whose time is up. `at_most` so many times it takes hundreds at once, and then so
+    many others one by one, with their cloned voices. One failure waits its turn, and what there is
+    no time for waits for the next night."""
+    started = time.monotonic()
+    gone, stops_at = 0, started + SPACES_TAKE
     failures = (ApiError, httpx.HTTPError, store.StoreError, sign_in.SignInFailed, TimeoutError)
+    last: int | None = 0
+    try:
+        for _ in range(at_most):
+            if last is None or time.monotonic() >= started + PLAIN_SPACES_TAKE:
+                break
+            went, last = await store.forget_plain_spaces(last)
+            gone += went
+    except store.StoreError as error:
+        logger.warning("expired spaces are still here (%s)", type(error).__name__)
     for user in await store.expired_users(at_most):
         if time.monotonic() >= stops_at:
             break
@@ -2192,7 +2219,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
     if not secret or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(403, "Not allowed")
     # First what we promised to delete.
-    deleted = await by_itself(lambda: forget_expired(50))
+    deleted = await by_itself(lambda: forget_expired(100))
     for step in (
         kept_chats.forget_due,
         store.forget_old_sessions,

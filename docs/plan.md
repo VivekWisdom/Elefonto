@@ -343,6 +343,8 @@ They speak Bengali, and the user reads and hears Hindi or English.
 
 **Measured on 26 December:** 105B translates a sentence in about 0.2 s, against 0.6 s for Sarvam Translate, which steps in when 105B fails. In test calls the translation was heard 1.5 to 1.9 s after the sentence ended. **Cost:** about ₹4 a minute (estimate), because both sides are heard, translated and spoken.
 
+**Times and amounts (28 December).** The check compared sets of digits, so it refused 528 of 720 clock times although they were right, and let 9:20 through for "20 minutes to 9". Now both sides are read as times, dates and amounts, in digits or in words, in all 11 languages (`core/said_numbers.py`). One fault is out of its reach: asked to write down "चार बजने में बीस मिनट" (3:40), Saaras itself sometimes writes 4:20.
+
 **Risks:** the echo of the interpreter being translated again, two people talking at once, and guesses about gender. In the test, Sarvam gave a speaker of unknown gender the feminine form in Hindi.
 
 **Checks:** a live call between two synthetic people in different languages, a stop request and an emergency during translation, proof that nothing from it reaches the database, and that a same-language call still loses the AI.
@@ -1049,6 +1051,10 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 **Order:** the spoken answer, then step 1, because it is useful alone and touches no one's data.
 
 **Still to do:** steps 5 and 6 on a real phone with real people, and in Safari. The user switched them on before that. **Decided on 28 December:** the limit stays at 30 sentences a day for each person.
+
+**7. A live talk. Built on 29 December, online but switched off (`TELL_LIVE`).** Before, he needed a sentence to fit a pattern, took one at a time, and forgot most of the talk. Now a room is open while he listens, Sarvam 105B understands and uses his tools, and plain code and Prism decide what may happen. He can be interrupted, corrected in the middle, asked for two things at once and spoken to in another language. He says "Done" only once the database has it, and refuses to pester or trick someone.
+
+**Before it is switched on for others:** the user tries it with their own voice, `/privacy`, the guide and the landing page say so in 11 languages, someone checks it on a real phone with the loudspeaker on, and the worker goes online before the website.
 
 ## M40: one chat for each person (steps 1 to 3 online)
 

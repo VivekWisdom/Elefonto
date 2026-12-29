@@ -41,6 +41,7 @@ from livekit.agents.utils.audio import audio_frames_from_file
 
 from elefonto import store
 from elefonto.api import help as help_page
+from elefonto.api import practice
 from elefonto.api.app import app, my_user, user_key
 from elefonto.core import lines
 from elefonto.core.flow import Line
@@ -560,7 +561,7 @@ class Scenario:
         self.headers = {"X-Host-Key": self.call["host_key"]}
         self.path = f"/api/calls/{self.call['id']}"
         for _ in range(10):  # an earlier call may still be closing, so every line can be in use
-            response = await self.http.post(f"{self.path}/answer")
+            response = await self.http.post(f"{self.path}/answer", headers=me)
             if response.status_code != 429:
                 break
             await asyncio.sleep(2)
@@ -1176,6 +1177,10 @@ async def test_help_user(x_test_user: Annotated[str, Header()]) -> store.User:
     return await my_user(x_test_user)
 
 
+async def test_side(x_test_user: Annotated[str | None, Header()] = None) -> store.User | None:
+    return await store.find_user(x_test_user) if x_test_user else None
+
+
 async def forget(key: str) -> None:
     await store._send("DELETE", "users", params={"key": f"eq.{key}"})
 
@@ -1185,6 +1190,7 @@ async def main(
 ) -> None:
     app.dependency_overrides[user_key] = test_user
     app.dependency_overrides[help_page.my_user] = test_help_user
+    app.dependency_overrides[practice.who_asks] = test_side
     # Made-up names, and no cloned voice.
     store.demo_names = lambda: MADE_UP_NAMES[Language.HINDI]
     logging.getLogger("livekit").setLevel(logging.CRITICAL)  # WebRTC noise

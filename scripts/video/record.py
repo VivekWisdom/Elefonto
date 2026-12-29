@@ -282,6 +282,8 @@ async def call(browser, folder: Path, clips: dict[str, str], *, joins: bool) -> 
     link = me.page.locator("a[href*='/call?in=']")
     await link.wait_for()
     them = await window(browser, folder, f"{kind}-them")
+    # Only the user may answer a practice call, so this window is another tab of the same browser.
+    await them.page.context.add_cookies(await me.page.context.cookies())
     await them.page.goto(await link.evaluate("(one) => one.href"))
     await them.film()
     await asyncio.sleep(1)

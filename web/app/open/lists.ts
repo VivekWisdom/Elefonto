@@ -80,6 +80,11 @@ export const CHECKS: [string, string, string][] = [
     "27 December"
   ],
   [
+    "Clock times in live translation, in 11 languages",
+    "right ones refused: 1 in 500 of 80,000. Wrong ones let through: well under 1 in 1,000",
+    "28 December"
+  ],
+  [
     "Delay before a reply",
     "about 1.5 s",
     "27 December"

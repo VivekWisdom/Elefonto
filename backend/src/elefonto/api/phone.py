@@ -206,10 +206,11 @@ async def stop(device: MyDevice) -> None:
 async def ring(call_id: UUID, user: store.User, person: Person) -> bool:
     """Whether at least one of their phones was sent a ring. Call it only after every other check.
 
-    The link works either way, so nothing that goes wrong here may stop the call.
+    The link works either way, so nothing that goes wrong here may stop the call. Never for a practice
+    call: only the user can answer it, in their own browser (`practice.py`).
     """
     now = datetime.now(UTC)
-    if not push.services() or not may_ring(person, now):
+    if not push.services() or person.is_practice or not may_ring(person, now):
         return False
     call = push.Ring(
         call_id=call_id,

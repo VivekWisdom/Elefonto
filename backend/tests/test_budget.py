@@ -41,7 +41,16 @@ SRC = ROOT / "backend/src/elefonto"
 MIGRATION = (ROOT / "supabase/migrations/20261228160000_daily_limit.sql").read_text("utf-8")
 STOPS = {
     *(Kind.CALL, Kind.CLONE, Kind.LISTEN, Kind.TRANSLATE, Kind.DICTATE, Kind.MONTH, Kind.LETTER),
-    *(Kind.NOTE, Kind.MESSAGE, Kind.CHANGE, Kind.LINE, Kind.RING_OUT, Kind.TELL, Kind.SPEAK),
+    *(
+        Kind.NOTE,
+        Kind.MESSAGE,
+        Kind.CHANGE,
+        Kind.LINE,
+        Kind.RING_OUT,
+        Kind.TELL,
+        Kind.SPEAK,
+        Kind.LIVE,
+    ),
     Kind.ASK,
 }
 DAY = (429, "day_limit")

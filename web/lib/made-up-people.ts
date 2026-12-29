@@ -30,6 +30,7 @@ const ON = {
   tell_speaks: false,
   tell_stays: true,
   tell_talks: false,
+  tell_live: false,
   can_chat: true,
   can_send_messages: true,
   can_keep_words: true,

@@ -428,8 +428,7 @@ export const en = {
     callNow: "Call now",
     openTheirSide: "Open their side",
     openTheirSideFirst: "Open their side.",
-    headphones:
-      "Use headphones, or open the link on your phone, so the two sides don’t echo.",
+    headphones: "Use headphones, so the two sides don’t echo.",
     join: "Join",
     notNowButton: "Not now",
     leave: "Leave",
@@ -767,7 +766,7 @@ export const en = {
     joinOrNot:
       `Back on your side, press Join to talk, or Not now to let ${app.name} chat with them.`,
     headphones:
-      "Use headphones, or open their side on your phone, so the two sides don’t echo. Choose Not now to see a recap.",
+      "Use headphones, so the two sides don’t echo. Choose Not now to see a recap.",
     start: "Start the practice call",
   },
   setupReady: {

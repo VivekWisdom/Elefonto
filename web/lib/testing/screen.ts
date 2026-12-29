@@ -44,6 +44,8 @@ const instead: Record<string, string> = {
   // A drawing that moves, which is tested by itself.
   "@/components/logo/logo-mark": fake("export const LogoMark = () => null;"),
   "@/components/hello": fake("export const Hello = () => null;"),
+  // The room of a live talk. A test is the other side of it.
+  "@/lib/live-elephant": fake("export const talkToHim = (...given) => globalThis.testLive(...given);"),
   // Only for someone without a space, and it brings half the app with it.
   "./welcome": fake("export const Welcome = () => null;"),
 };

@@ -3,6 +3,9 @@
 English is given in words, as Saaras writes it. The others have digits, as Saaras writes those.
 
 Usage: uv run --project backend scripts/eval_numbers.py [--language ta] [--show]
+With `--clock 60` it translates that many clock times instead, any minute of the hour, said in any of
+the ways in `tests/clock_sayings.py`, between any two languages. Read what it prints: whether it is
+right is told by the same code that checks it on a call.
 Not during live calls: Sarvam limits requests.
 """
 
@@ -10,8 +13,11 @@ import argparse
 import asyncio
 import collections
 import logging
+import random
 import statistics
+import sys
 import time
+from pathlib import Path
 
 from elefonto.core.language import Language
 from elefonto.core.numbers import days_in, found_in, in_digits, names_part_of_day
@@ -158,12 +164,17 @@ class Steps(logging.Handler):
         self.seen[record.getMessage()] += 1
 
 
-async def main(languages: list[Language], show: bool) -> None:
-    sarvam, steps = voice.client(), Steps()
+def count_steps() -> Steps:
+    steps = Steps()
     logger = logging.getLogger("elefonto.translate")
     logger.setLevel(logging.INFO)
     logger.propagate = False
     logger.addHandler(steps)
+    return steps
+
+
+async def main(languages: list[Language], show: bool) -> None:
+    sarvam, steps = voice.client(), count_steps()
     turn = iter(range(10_000))
 
     async def one(source: Language, target: Language, line: str, expected) -> dict:
@@ -209,10 +220,42 @@ async def main(languages: list[Language], show: bool) -> None:
     print("a model's answer was not used:", dict(steps.seen) or "never")
 
 
+async def clock(count: int, seed: int) -> None:
+    sys.path.append(str(Path(__file__).parents[1] / "backend"))
+    from tests.clock_sayings import ALL, FRAMES, SAY
+
+    sarvam, steps, pick = voice.client(), count_steps(), random.Random(seed)
+
+    async def one(turn: int) -> bool:
+        # English in every third, because it alone comes in words.
+        source = Language.ENGLISH if turn % 3 == 0 else pick.choice(list(OTHERS))
+        target = pick.choice([language for language in Language if language is not source])
+        (hour, minute), at = pick.choice(ALL), pick.randrange(6)
+        said = SAY[source](hour, minute)
+        if source is Language.ENGLISH:
+            said = [one for one in said if not any(char.isdigit() for char in one)]
+        line = FRAMES[source][at].format(t=pick.choice(said))
+        await asyncio.sleep(turn * APART)
+        text = await translate.live(
+            sarvam, source, target, line, "mother", user_speaks=source is Language.ENGLISH
+        )
+        print(f"{source} > {target} {hour}:{minute:02} | {line} | {text or 'NOT TRANSLATED'}")
+        return text is not None
+
+    done = await asyncio.gather(*(one(turn) for turn in range(count)))
+    print(f"{sum(done)} of {count} translated, the rest asked to be said again")
+    print("a model's answer was not used:", dict(steps.seen) or "never")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--language", type=Language, choices=list(OTHERS))
     parser.add_argument("--show", action="store_true", help="print every sentence")
+    parser.add_argument("--clock", type=int, metavar="N", help="N clock times instead")
+    parser.add_argument("--seed", type=int, default=1, help="another number, other clock times")
     chosen = parser.parse_args()
     logging.basicConfig(level=logging.ERROR)
+    if chosen.clock:
+        asyncio.run(clock(chosen.clock, chosen.seed))
+        sys.exit()
     asyncio.run(main([chosen.language] if chosen.language else list(OTHERS), chosen.show))

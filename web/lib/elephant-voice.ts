@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { askForSound } from "./api.ts";
+import { kept } from "./late.ts";
 
 /**
  * What the elephant on Today says aloud, one thing at a time. He only names a line that the server
@@ -30,6 +31,9 @@ let turn = 0; // whatever began before the last `hush` is dropped
 let ends: ((heard: boolean) => void) | null = null;
 let asking: AbortController | null = null;
 let ringing = false;
+const [keepRinging, useRing] = kept<true>();
+/** While a call rings: a live talk ends then. */
+export const useRinging = () => useRing() !== null;
 let quietNow = false; // where the browser keeps nothing, until the page is loaded again
 
 export function isQuiet() {
@@ -85,6 +89,7 @@ export function untilHushed() {
 /** While a call rings he says nothing. */
 export function whileRinging(rings: boolean) {
   ringing = rings;
+  keepRinging(rings || null);
   if (rings) hush();
 }
 
