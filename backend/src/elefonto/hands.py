@@ -209,13 +209,16 @@ class Hands:
         names = [f"{one.name} ({one.relation})" if one.relation else one.name for one in could_be]
         return missing("who they mean") | {"why": _DOUBT[why], "could_be": names}
 
-    def _when(self, day: str | None, at: str | None) -> tuple[date, time] | dict:
-        """Both, and as they said them."""
+    def _when(
+        self, day: str | None, at: str | None, had: date | None = None
+    ) -> tuple[date, time] | dict:
+        """Both, and as they said them. `had` is the day of a reminder that is only changed."""
         today_here = self.now().date()
         on, clock = live_tell.day_of(day or "", today_here), _time(at)
         if on is None:
             return missing("the day")
-        if live_tell.wrong_day(on, self.said, today_here):
+        at_night = clock is not None and clock.hour < 4
+        if on != had and live_tell.wrong_day(on, self.said, today_here, at_night):
             return {
                 "status": "wrong_date",
                 "why": f"that is a {on:%A}, and they said another day. Use the tool again with "
@@ -366,7 +369,7 @@ class Hands:
         note = live_tell.worth_noting(note, person)
         had = one.at_time and f"{one.at_time:%H:%M}"
         if day or at:
-            when = self._when(day or one.on_date.isoformat(), at or had)
+            when = self._when(day or one.on_date.isoformat(), at or had, one.on_date)
             if isinstance(when, dict):
                 return when
         else:

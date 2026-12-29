@@ -395,6 +395,51 @@ def test_tomorrow_never_becomes_today(house):
     assert not live_tell.wrong_day(now, "Remind me today at six", now)
 
 
+@pytest.mark.parametrize(
+    ("said", "ahead", "wrong"),  # said on a Tuesday
+    [
+        ("Remind me to call Nani tomorrow at 6 PM and Papa on Sunday at 9", 2, True),
+        ("Remind me to call Nani tomorrow at 6 PM and Papa on Sunday at 9", 1, False),
+        ("Remind me to call Nani tomorrow at 6 PM and Papa on Sunday at 9", 5, False),
+        ("No wait, tomorrow at six", 2, True),
+        ("Remind me today at six", 1, True),
+        ("Remind me the day after tomorrow at six", 2, False),
+        ("कल शाम छह बजे नानी को फ़ोन करने की याद दिला देना", 2, True),
+        ("परसों शाम छह बजे", 2, False),
+        ("Not tomorrow, on the 14th of January", 16, False),
+        ("At seven in the evening", 3, False),
+    ],
+)
+def test_the_day_has_to_be_one_that_they_said(said, ahead, wrong):
+    now = datetime(2026, 12, 29).date()
+    assert live_tell.wrong_day(now + timedelta(days=ahead), said, now) is wrong
+
+
+def test_one_at_night_still_belongs_to_the_evening():
+    now = datetime(2026, 12, 29).date()
+    after = now + timedelta(days=1)
+    assert not live_tell.wrong_day(after, "Remind me tonight at one", now, at_night=True)
+    assert live_tell.wrong_day(after, "Remind me tonight at nine", now)
+
+
+def test_a_day_that_nobody_said_is_not_saved(house):
+    said = "Remind me to call Nani tomorrow at 6 PM and Papa on Sunday at 9 in the morning"
+    wrong = [("set_reminder", reminder(house, day="day after tomorrow"))]
+    house.talk(said, model=Script(wrong, "Which day?"))
+    assert house.reminders == []
+
+
+def test_a_change_may_keep_the_day_it_had(house):
+    said = "Make it seven. And remind me to call Papa tomorrow at nine in the morning"
+    both = [
+        ("change_reminder", {"reminder": "last", "day": soon(3).isoformat(), "time": "19:00"}),
+        ("set_reminder", reminder(house, house.papa, at="09:00")),
+    ]
+    first = [("set_reminder", reminder(house, days=3))]
+    house.talk(f"Remind me to call Nani on {soon(3):%A} at six", said, model=Script(first, both))
+    assert [one["at_time"][:5] for one in house.reminders] == ["19:00", "09:00"]
+
+
 def test_the_numbers_of_the_lists_are_never_said(house):
     model = Script("Is it p2?", [("set_reminder", reminder(house))])
     [text] = house.talk(SAID, model=model)

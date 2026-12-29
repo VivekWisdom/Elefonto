@@ -170,15 +170,42 @@ def doubt(
     return (None, []) if person.id in known else (Doubt.NOBODY, [person])
 
 
-def wrong_day(day: date, said: str, now: date) -> bool:
-    """They named one weekday or said "tomorrow", and the date the model worked out is another."""
+# Beside a day, these name no other one: "No wait, tomorrow".
+_NO_DAY = {
+    "no",
+    "not",
+    "never",
+    "again",
+    "back",
+    "till",
+    "until",
+    "from",
+    "by",
+    "nahi",
+    "nahin",
+    "नहीं",
+}
+_A_DATE = re.compile(r"\d ?[/-] ?\d|\d(?:st|nd|rd|th)\b|\b(?:april|june)\b", re.IGNORECASE)
+
+
+def wrong_day(day: date, said: str, now: date, at_night: bool = False) -> bool:
+    """They named one day or more, and the date the model worked out is none of them. The first hours
+    after midnight belong to the evening before, too: "tonight at one"."""
     words = {certain.as_written(word) for word in certain.tokens(said)}
-    if words & _TOMORROW and not words & _TODAY and day == now:
+    today, tomorrow = bool(words & _TODAY), bool(words & _TOMORROW)
+    if tomorrow and not today and day == now:
         return True
+    rest = words - _TODAY - _TOMORROW - _NO_DAY
+    if _A_DATE.search(said) or any(which_day.names_another_day(word) for word in rest):
+        return False  # "the day after tomorrow", "in January": more than plain code can tell
     named = which_day.weekdays_in(said)
-    if len(named) != 1 or which_day.names_another_day(said):
+    if not (named or today or tomorrow):
         return False
-    return day.weekday() not in named
+    could_be = {day, day - timedelta(days=1)} if at_night else {day}
+    near = {
+        now + timedelta(days=ahead) for ahead, is_said in ((0, today), (1, tomorrow)) if is_said
+    }
+    return not (could_be & near or {one.weekday() for one in could_be} & named)
 
 
 _WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
