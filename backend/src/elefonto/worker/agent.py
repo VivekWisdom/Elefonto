@@ -40,11 +40,13 @@ from ..rooms import (
     RELATIVE,
     CallStatus,
     call_id,
+    is_elephants,
 )
 from ..sarvam import prism, recap, voice
 from ..store import StoreError
 from ..stores import direct
 from ..stores import words as saved_words
+from . import elephant
 from .clips import Clips, NoClip
 from .costs import count
 from .interpreter import Interpreter, Side
@@ -982,6 +984,8 @@ running: dict[str, Call] = {}  # by job ID
 
 async def after_call(ctx: JobContext) -> None:
     """LiveKit allows five minutes here, long after the people have gone."""
+    if await elephant.after_talk(ctx):
+        return
     call = running.pop(ctx.job.id, None)
     await ctx.room.disconnect()  # the AI is out of the room before any of this work
     if call:
@@ -1009,6 +1013,9 @@ async def message_call(ctx: JobContext, record: store.Call) -> Call | None:
 @server.rtc_session(agent_name=agent_name(), on_session_end=after_call)
 async def call(ctx: JobContext) -> None:
     protect_logs()
+    if is_elephants(ctx.job.room.name):
+        await elephant.talk(ctx)
+        return
     try:
         record = await store.find_call(UUID(call_id(ctx.job.room.name)))
         memories, kept = [], []

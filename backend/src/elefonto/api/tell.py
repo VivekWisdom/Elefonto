@@ -56,6 +56,11 @@ def talks() -> bool:
     return stays() and os.environ.get("TELL_TALKS") == "1"
 
 
+def is_live() -> bool:
+    """And he can hold a live talk (`api/live_tell.py`). Where that fails, the page goes on as above."""
+    return stays() and os.environ.get("TELL_LIVE") == "1"
+
+
 class Someone(BaseModel):
     id: int
     name: str
