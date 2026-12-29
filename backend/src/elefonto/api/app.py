@@ -94,6 +94,7 @@ from ..stores import elephant as told_him
 from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, own_phones
+from ..stores import timed_calls as timed_kept
 from ..stores import trust as stops
 from ..stores import words as kept_chats
 from ..switches import Feature
@@ -118,6 +119,7 @@ from . import (
     phone,
     practice,
     ring_out,
+    timed_calls,
     trust,
     who,
 )
@@ -151,6 +153,7 @@ app.include_router(judges.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
 app.include_router(ring_out.router)
+app.include_router(timed_calls.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
@@ -529,6 +532,7 @@ class Me(BaseModel):
     tell_live: bool  # and holds a live talk
     can_chat: bool  # one chat for each person, on their page
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
+    times_calls: bool  # and at a time they set, by itself
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
@@ -1875,6 +1879,7 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_live=telling.is_live() and switches.allows(Feature.TELL),
         can_chat=chats.is_on(),
         rings_phones=ring_out.may_use(user) is not None,
+        times_calls=timed_calls.may_use(user) is not None,
         paused=paused_for(user),
         notify_key=notify.public_key(),
     )
@@ -2288,6 +2293,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         linked.forget_old_invites,
         circles.tidy_up,
         stops.forget_old_faults,
+        timed_kept.forget_old,
         changes_made.forget_old_changes,
         costs_kept.forget_old,
         told_him.forget_old,

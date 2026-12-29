@@ -19,6 +19,7 @@ from . import budget, faults, notify, rings, store, switches, usage
 from .core import decisions, incoming, limits
 from .core.flow import Event, Outcome, State
 from .core.incoming import Finished, Via
+from .core.kept_words import Private
 from .core.prices import Feature as For
 from .core.rules import Person
 from .sarvam import prism, recap, safety, voice
@@ -590,15 +591,20 @@ async def after_a_link(
 
 
 async def take(
-    call: Finished, user: store.User, person: Person | None, alert: UUID | None = None
+    call: Finished,
+    user: store.User,
+    person: Person | None,
+    alert: UUID | None = None,
+    found: list[tuple[recap.Talk, Private]] | None = None,
 ) -> None:
-    """Everything after the call. It is already saved by now, marked as being written."""
+    """Everything after the call. It is already saved by now, marked as being written. `found`: gets
+    what `timed_words.py` needs, and stays empty unless a recap was saved."""
     usage.count_for(user)
     usage.doing(For.RING_OUT if call.by_us else For.PHONE_LINE)
     # Also when it can't be written.
     kind: notify.Kind | None = notify.Kind.CHATTED if call.by_us else notify.Kind.RANG
     try:
-        if await _write(call, user, person, alert):
+        if await _write(call, user, person, alert, found):
             kind = None
     except (Unchecked, recap.RecapError, store.StoreError) as error:
         logger.error("a phone call has no recap (%s)", type(error).__name__)
@@ -613,8 +619,30 @@ async def take(
         await notify.tell(user, notify.Note(kind, person, str(call.id), tag))
 
 
+async def _may_note_mood(sarvam, talk: recap.Talk, person: Person) -> bool:
+    """Only after a call at a set time. In doubt not, and a no counts for later calls too."""
+    if not person.mood_allowed:
+        return False
+    gate, asked = asyncio.Semaphore(AT_ONCE), decisions.mood_questions(talk.language)
+
+    async def refuses(text: str) -> bool | None:
+        async with gate:
+            state = prism.turn(text, talk.language)
+            found = await prism.ask_safely(CHECK_SECONDS, sarvam, asked, state)
+        return None if found is None else decisions.refuses_mood(found)
+
+    answers = await asyncio.gather(*(refuses(text) for text in talk.said))
+    if True in answers:
+        await store.refuse_mood(person.id)
+    return not any(answer is None or answer for answer in answers)
+
+
 async def _write(
-    call: Finished, user: store.User, person: Person | None, alert: UUID | None
+    call: Finished,
+    user: store.User,
+    person: Person | None,
+    alert: UUID | None,
+    kept: list[tuple[recap.Talk, Private]] | None = None,
 ) -> bool:
     """Whether the user was alerted instead of getting a recap."""
     said = " ".join(text for by_caller, text in call.turns if by_caller)
@@ -651,11 +679,19 @@ async def _write(
         raise unchecked
     if person:
         talk = replace(talk, known=await _known(person))
-    found = incoming.may_see(await recap.write(sarvam, talk), person)
+        if call.timed:
+            talk = replace(talk, mood=await _may_note_mood(sarvam, talk, person))
+    if call.timed:
+        written, private = await recap.write_both(sarvam, talk)
+    else:
+        written, private = await recap.write(sarvam, talk), None
+    found = incoming.may_see(written, person, mood=talk.mood)
     if not person:
         await store.finish_other(call.id, found.notes)
         return False
     record = store.Call(call.id, call.at, person, user)
     await store.save_notes(record, found)
     await store.save_recap(record, found)
+    if kept is not None and private and Event.STOP not in events:
+        kept.append((talk, private))
     return False

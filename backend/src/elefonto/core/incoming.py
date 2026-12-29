@@ -240,10 +240,14 @@ class Finished:
     at: datetime
     turns: Sequence[tuple[bool, str]]  # whether the caller said it, and the words
     by_us: bool = False  # The AI rang them, because the user pressed for it
+    # Or at a time that the user set. They were told before that how they are is passed on, and that the
+    # words are kept: only then may either happen after a call on an ordinary phone.
+    timed: bool = False
 
 
-def may_see(found: Recap, person: Person | None) -> Recap:
-    """From someone under 18, only what they asked to pass on. Never a mood from this line."""
+def may_see(found: Recap, person: Person | None, *, mood: bool = False) -> Recap:
+    """From someone under 18, only what they asked to pass on. Never a mood from this line, only from a
+    call at a set time, whose own message speaks of it."""
     notes = found.notes
     if person and not person.may_chat:
         notes = tuple(note for note in notes if note.kind is Kind.MESSAGE)
@@ -252,4 +256,5 @@ def may_see(found: Recap, person: Person | None) -> Recap:
         notes=notes,
         question=found.question if chatted else None,
         suggested_at=found.suggested_at,
+        mood=found.mood if mood and person and person.mood_allowed else None,
     )

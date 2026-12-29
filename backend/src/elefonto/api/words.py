@@ -22,6 +22,7 @@ from ..config import app_name
 from ..core import kept_words
 from ..core.kept_words import Keep, Line, Unreadable
 from ..core.language import Language, in_language
+from ..stores import timed_words
 from ..stores import words as saved
 from ..switches import Feature
 from .direct import MyCall, _only
@@ -128,12 +129,15 @@ async def delete_all(user: MyAccount) -> None:
 
 @router.get("/words/about-me")
 async def anything_about_me(user: MyAccount) -> AboutMe:
-    return AboutMe(any=await saved.any_about(user.id))
+    rows = await saved.rows_about(user.id)
+    return AboutMe(any=await saved.any_about(user.id) or await timed_words.any_about(rows))
 
 
 @router.delete("/words/about-me", status_code=204)
 async def delete_about_me(user: MyAccount) -> None:
     await saved.forget_about(user.id)
+    for person_id in await saved.rows_about(user.id):
+        await timed_words.forget_theirs(person_id)
 
 
 @router.get("/words/file")

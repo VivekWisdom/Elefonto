@@ -52,10 +52,18 @@ PARENTS = {
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
     ("phone_rings", "people"): ("person_id", "id"),
+    ("phone_rings", "timed_calls"): ("timed_call", "id"),
+    ("timed_calls", "people"): ("person_id", "id"),
+    ("timed_words", "calls"): ("call_id", "id"),
+    ("timed_words", "people"): ("person_id", "id"),
+    ("timed_words", "users"): ("user_id", "id"),
+    ("noticed", "people"): ("person_id", "id"),
+    ("noticed", "users"): ("user_id", "id"),
 }
 STAYS = {
     ("service_settings", "users"),
     ("messages", "voices"),
+    ("phone_rings", "timed_calls"),
 }  # "on delete set null", and not "cascade"
 
 DEFAULTS = {
@@ -108,6 +116,7 @@ DEFAULTS = {
         "words_deleted_at": None,
         "texts_agreed_at": None,
         "phone_told_at": None,
+        "timed_told_at": None,
         "created_at": now(),
     },
     "calls": lambda: {
@@ -177,7 +186,14 @@ DEFAULTS = {
         "attempt_id": None,
         "state": "ringing",
         "checked_at": None,
+        "timed_call": None,
     },
+    "timed_calls": lambda: {
+        **dict.fromkeys(("tell_at", "next_at", "nonce", "ciphertext", "result", "result_at")),
+        "created_at": now(),
+    },
+    "timed_words": dict,
+    "noticed": dict,
     "feedback": lambda: {
         "version": "",
         "created_at": now(),

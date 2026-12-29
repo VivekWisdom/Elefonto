@@ -1,6 +1,7 @@
 """Asks Sarvam Voice Agents to ring one phone, once. Off unless RING_OUT=1 and all the rest is set.
 
-`place` is called from one place only, when the user has pressed for this one call. It never tries
+`place` is called from one place only (`ring_once` in `api/ring_out.py`): when the user has pressed for
+this one call, or at a time that they set for it. It never tries
 again: a call that timed out may still be ringing.
 """
 
@@ -18,7 +19,20 @@ logger = logging.getLogger("elefonto.ring_out")
 
 URL = "https://apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{workspace}/outbounds"
 SECONDS = 15
-LANGUAGES = {Language.HINDI: "Hindi", Language.ENGLISH: "English"}
+# As Sarvam's page names them. A press rings only in the two of `core/ring_out.py`.
+LANGUAGES = {
+    Language.HINDI: "Hindi",
+    Language.ENGLISH: "English",
+    Language.BENGALI: "Bengali",
+    Language.TAMIL: "Tamil",
+    Language.TELUGU: "Telugu",
+    Language.KANNADA: "Kannada",
+    Language.MALAYALAM: "Malayalam",
+    Language.MARATHI: "Marathi",
+    Language.GUJARATI: "Gujarati",
+    Language.PUNJABI: "Punjabi",
+    Language.ODIA: "Odia",
+}
 
 
 class NotPlaced(Exception):

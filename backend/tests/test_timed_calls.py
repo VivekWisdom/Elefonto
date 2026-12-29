@@ -1,0 +1,838 @@
+"""Calls that the AI makes by itself at a time the user set: on a made-up database, with the real queries.
+Nobody is called, and no model is asked."""
+
+import asyncio
+import json
+from datetime import UTC, date, datetime, time, timedelta
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from elefonto import faults, phone_line, rings, store, switches, timed_words
+from elefonto.api import timed_calls as api
+from elefonto.config import ROOT
+from elefonto.core import noticed, timed_calls
+from elefonto.core.flow import Event
+from elefonto.core.kept_words import Chat, Line, Private
+from elefonto.core.language import Language
+from elefonto.core.noticed import Read
+from elefonto.core.recap import Kind, Mood, MoodNote, Note, Recap
+from elefonto.core.reminders import Repeat
+from elefonto.core.ring_out import NoRing
+from elefonto.core.rules import Refusal
+from elefonto.core.timed_calls import NotChecked, NoTimer, Plan, Refused, Result
+from elefonto.sarvam import noticed as noticing
+from elefonto.sarvam import prism, ring_out, translate
+from elefonto.sarvam import recap as writer
+from elefonto.sarvam import words as lines_of
+from elefonto.stores import timed_calls as kept
+
+from .test_live import KEY
+from .test_phone_line import HASHING, HOOK, NUMBER, SIGNING
+from .test_ring_out import SETTINGS
+from .test_rules import NOON, person
+from .world import LOCK, NEVER, accept, invite
+
+MIGRATION = next((ROOT / "supabase/migrations").glob("*_timed_calls.sql")).read_text("utf-8")
+TIMER = {"Authorization": "Bearer tick"}
+INDIA = ZoneInfo("Asia/Kolkata")
+AGREED = {"agreed": True}
+
+
+def ago(**time_) -> str:
+    return (datetime.now(UTC) - timedelta(**time_)).isoformat()
+
+
+@pytest.fixture
+def home(world, monkeypatch):
+    """Meera may have calls made at set times, and Kamla said yes to the message about them."""
+    world.meera = world.account("Meera", is_owner=True)
+    said_yes = ago(days=3)
+    world.kamla = world.person(
+        world.meera,
+        "Kamla",
+        phone_key=KEY,
+        phone_ending="1234",
+        consent_at=said_yes,
+        phone_told_at=said_yes,
+        timed_told_at=said_yes,
+    )
+    settings = {
+        "LINE_USER_ID": str(world.user(world.meera)["id"]),
+        "LINE_HOOK_SECRET": HOOK,
+        "LINE_WEBHOOK_SECRET": SIGNING,
+        "PHONE_KEY_SECRET": HASHING,
+        "WORDS_KEY": LOCK,
+        "TIMED_CALLS": "1",
+        "TIMED_CALLS_AGENT_VERSION": "7",
+        "TIMER_SECRET": "tick",
+    }
+    for name, value in (SETTINGS | settings).items():
+        monkeypatch.setenv(name, value)
+    world.placed, world.shown = [], []
+    world.answer = "attempt-1"
+
+    async def place(using, *args):
+        world.placed.append((using, *args))
+        if isinstance(world.answer, Exception):
+            raise world.answer
+        return world.answer
+
+    async def show(_user, notice):
+        world.shown.append(notice)
+        return True
+
+    monkeypatch.setattr(ring_out, "place", place)
+    monkeypatch.setattr(rings, "_show", show)
+    world.path = f"/api/people/{world.kamla['id']}/timed-calls"
+    return world
+
+
+def wanted(**more) -> dict:
+    tomorrow = datetime.now(INDIA).date() + timedelta(days=1)
+    usual = {"phone": NUMBER, "date": f"{tomorrow}", "time": "19:00", "timezone": "Asia/Kolkata"}
+    return usual | more
+
+
+def set_one(home, **more) -> dict:
+    answer = home.meera.post(home.path, json=wanted(**more))
+    assert answer.status_code == 201, answer.text
+    return next(row for row in home.db.rows("timed_calls") if row["id"] == answer.json()["id"])
+
+
+def due(row, *, late: float = 0, notice: bool = False) -> dict:
+    """As if its moment had come `late` minutes ago, or only that of the notice."""
+    moment = datetime.now(UTC) - timedelta(minutes=late)
+    ahead = moment + timedelta(minutes=5)
+    row |= (
+        {"next_at": ahead.isoformat(), "tell_at": moment.isoformat()}
+        if notice
+        else {"next_at": moment.isoformat(), "tell_at": None}
+    )
+    if row["repeat"] is None:
+        there = (ahead if notice else moment).astimezone(INDIA)
+        row |= {"on_date": f"{there:%Y-%m-%d}", "at_time": f"{there:%H:%M}"}
+    return row
+
+
+def tick(home):
+    answer = home.browser().post("/api/timed-calls/run", headers=TIMER)
+    assert answer.status_code == 200, answer.text
+    return answer.json()["rang"]
+
+
+def told(home) -> list[str]:
+    return [note["kind"] for _, note, _ in home.told]
+
+
+# --- when
+
+
+@pytest.mark.parametrize(
+    ("repeat", "first", "after", "found"),
+    [
+        (None, "2027-01-04", "2027-01-03T10:00", "2027-01-04T19:00"),
+        (None, "2027-01-04", "2027-01-04T19:00", None),
+        (Repeat.DAILY, "2027-01-04", "2027-01-01T10:00", "2027-01-04T19:00"),
+        (Repeat.DAILY, "2027-01-04", "2027-01-09T18:59", "2027-01-09T19:00"),
+        (Repeat.DAILY, "2027-01-04", "2027-01-09T19:00", "2027-01-10T19:00"),
+        (Repeat.WEEKLY, "2027-01-04", "2027-01-04T19:00", "2027-01-11T19:00"),
+        (Repeat.WEEKLY, "2027-01-04", "2027-01-06T08:00", "2027-01-11T19:00"),
+        (Repeat.WEEKLY, "2027-01-04", "2027-02-01T18:00", "2027-02-01T19:00"),
+    ],
+)
+def test_the_next_time(repeat, first, after, found):
+    plan = Plan(date.fromisoformat(first), time(19), "Asia/Kolkata", repeat)
+    after = datetime.fromisoformat(after).replace(tzinfo=INDIA)
+    moment = timed_calls.next_at(plan, after)
+    assert (moment and f"{moment.astimezone(INDIA):%Y-%m-%dT%H:%M}") == found
+
+
+def test_it_stays_at_seven_when_the_clocks_change():
+    """In New York on 14 March 2027."""
+    plan = Plan(date(2027, 3, 10), time(19), "America/New_York", Repeat.WEEKLY)
+    zone = ZoneInfo("America/New_York")
+    first = timed_calls.next_at(plan, datetime(2027, 3, 9, tzinfo=UTC))
+    second = timed_calls.next_at(plan, first)
+    assert [f"{at.astimezone(zone):%d %H:%M}" for at in (first, second)] == ["10 19:00", "17 19:00"]
+    assert second - first == timedelta(days=7) - timedelta(hours=1)
+
+
+# --- whom
+
+
+@pytest.mark.parametrize(
+    ("values", "reason"),
+    [
+        ({"is_practice": True}, NoTimer.REAL_PEOPLE_ONLY),
+        ({"consent_at": None}, Refusal.NO_CONSENT),
+        ({"stopped_at": NOON.isoformat()}, Refusal.STOPPED),
+        ({"stop_heard_at": NOON.isoformat()}, Refusal.MAY_HAVE_STOPPED),
+        ({"is_adult": False}, NoRing.ADULTS_ONLY),
+        ({"phone_ending": None}, NoRing.NO_NUMBER),
+        ({"is_sample": True}, Refusal.SAMPLE),
+        ({}, None),
+    ],
+)
+def test_the_rules_say_no(values, reason):
+    yes = datetime.fromisoformat(person().consent_at)
+    who = person(**{"phone_ending": "1234"} | values)
+    assert timed_calls.why_not(who, NOON, told_at=yes) == reason
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_every_language(language):
+    who = person(phone_ending="1234", language=language)
+    yes = datetime.fromisoformat(who.consent_at)
+    assert timed_calls.why_not(who, NOON, told_at=yes) is None
+    assert language in ring_out.LANGUAGES
+
+
+def test_a_yes_to_a_ring_by_a_press_isnt_enough(home):
+    home.kamla["timed_told_at"] = None
+    assert home.meera.get(home.path).json()["cannot"] == "not_told"
+    assert home.meera.post(home.path, json=wanted()).json()["detail"] == "not_told"
+    # Nor one from before a later yes to links alone.
+    home.kamla |= {"timed_told_at": ago(days=4)}
+    assert home.meera.post(home.path, json=wanted()).status_code == 409
+    assert home.meera.post(f"{home.path}/yes", json=AGREED).status_code == 204
+    row = home.kamla
+    assert row["consent_at"] == row["phone_told_at"] == row["timed_told_at"] > ago(minutes=1)
+    assert set_one(home)
+
+
+def test_someone_with_an_account_says_yes_to_it_apart(home):
+    theirs = home.account("Kamla")
+    home.kamla |= {"consent_at": None, "relation": "aunt", "timed_told_at": None}
+    assert accept(theirs, invite(home.meera, home.kamla)).status_code == 200
+    connected = home.kamla["consent_at"]
+    assert home.meera.post(home.path, json=wanted()).json()["detail"] == "not_told"
+    assert home.meera.post(f"{home.path}/yes", json=AGREED).status_code == 204
+    assert home.kamla["consent_at"] == connected < home.kamla["timed_told_at"]
+    assert set_one(home)
+
+
+@pytest.mark.parametrize(
+    "name", ["TIMED_CALLS", "TIMED_CALLS_AGENT_VERSION", "TIMER_SECRET", "WORDS_KEY", *SETTINGS]
+)
+def test_without_every_setting_there_is_nothing(home, monkeypatch, name):
+    row = due(set_one(home))
+    monkeypatch.delenv(name)
+    assert home.meera.get("/api/me").json()["times_calls"] is False
+    assert home.meera.post(home.path, json=wanted()).status_code == 404
+    assert home.meera.get(home.path).json()["on"] is False
+    answer = home.browser().post("/api/timed-calls/run", headers=TIMER)
+    assert answer.status_code == (403 if name == "TIMER_SECRET" else 200)
+    assert not home.placed and row
+
+
+def test_the_owner_can_switch_it_off(home):
+    due(set_one(home))
+    row = {"key": "feature:timed_calls", "is_on": False}
+    home.db._add("service_settings", row, "", {})
+    switches.forget()
+    assert home.meera.post(home.path, json=wanted()).status_code == 404
+    assert tick(home) == 0 and not home.placed
+
+
+def test_nobody_else_sees_or_changes_it(home):
+    row = set_one(home)
+    other = home.account("Tara", phone_access=True)
+    for method, path in (("PUT", ""), ("DELETE", ""), ("POST", "/skip")):
+        body = {"json": wanted()} if method == "PUT" else {}
+        assert (
+            other.request(method, f"/api/timed-calls/{row['id']}{path}", **body).status_code == 404
+        )
+    assert other.get("/api/timed-calls").json() == [] and other.get(home.path).status_code == 404
+    assert row["ciphertext"]
+
+
+# --- setting one
+
+
+def test_the_number_and_the_words_are_locked(home, caplog):
+    row = set_one(home, repeat="weekly")
+    assert NUMBER[-10:] not in json.dumps(home.db.tables, default=str)
+    assert NUMBER[-10:] not in caplog.text
+    (seen,) = home.meera.get(home.path).json()["calls"]
+    assert seen["phone_ending"] == NUMBER[-4:]
+    assert NUMBER not in home.meera.get(home.path).text
+    assert (seen["repeat"], seen["time"], seen["tell_before"]) == ("weekly", "19:00", 5)
+    moment, notice = (datetime.fromisoformat(row[name]) for name in ("next_at", "tell_at"))
+    assert moment - notice == timedelta(minutes=5)
+    # It can't be opened in the place of another row.
+    other = kept._timed(row | {"id": str(uuid4())})
+    assert asyncio.run(kept.opened(other, home.user(home.meera)["id"])) is None
+
+
+@pytest.mark.parametrize(
+    ("more", "status"),
+    [
+        ({"phone": "+915550009999"}, 409),
+        ({"phone": "hello"}, 422),
+        ({"phone": None}, 422),
+        ({"date": "2020-01-01"}, 422),
+        ({"date": "2090-01-01"}, 422),
+        ({"tell_before": 7}, 422),
+        ({"timezone": "Mars/Base"}, 422),
+        ({"says": "Did the parcel come?"}, 409),  # never approved
+    ],
+)
+def test_what_cant_be_set(home, more, status):
+    answer = home.meera.post(home.path, json=wanted(**more))
+    assert answer.status_code == status, answer.text
+    assert not home.db.rows("timed_calls")
+
+
+def test_ten_at_most(home):
+    for _ in range(timed_calls.MOST):
+        set_one(home)
+    assert home.meera.post(home.path, json=wanted()).status_code == 429
+
+
+def test_changing_it_keeps_the_number_unless_theirs_changed(home):
+    row = set_one(home)
+    path = f"/api/timed-calls/{row['id']}"
+    assert home.meera.put(path, json=wanted(phone=None, time="08:30")).status_code == 204
+    assert row["at_time"] == "08:30"
+    home.kamla["phone_key"] = "another"
+    assert home.meera.put(path, json=wanted(phone=None)).json()["detail"] == "other_number"
+
+
+# --- the timer
+
+
+def test_it_rings_by_itself_once(home):
+    row = due(set_one(home))
+    assert tick(home) == 1
+    ((using, phone, language, says, name, _ticket, _webhook),) = home.placed
+    assert (using.version, phone, language, name) == (7, NUMBER, "hi", says and name)
+    assert says == timed_calls.opening("Meera", Language.HINDI, None)
+    assert row["next_at"] is row["ciphertext"] is row["nonce"] is None  # and the number is gone
+    assert row["result"] == "ringing"
+    (ring,) = home.db.rows("phone_rings")
+    assert ring["timed_call"] == row["id"]
+    assert tick(home) == 0 and len(home.placed) == 1
+
+
+def test_two_timers_at_once_ring_once(home):
+    row = due(set_one(home, repeat="weekly"))
+    one, owner = kept._timed(dict(row)), home.user(home.meera)["id"]
+    now = datetime.now(UTC)
+
+    async def both():
+        return await asyncio.gather(*(api._its_time(one, owner, now) for _ in range(2)))
+
+    assert sorted(asyncio.run(both())) == [False, True]
+    assert len(home.placed) == 1
+
+
+def test_a_weekly_one_goes_on(home):
+    row = due(set_one(home, repeat="weekly"))
+    first = datetime.fromisoformat(row["next_at"])
+    assert tick(home) == 1
+    after = datetime.fromisoformat(row["next_at"])
+    assert first < after <= first + timedelta(days=7) and row["ciphertext"]
+    assert datetime.fromisoformat(row["tell_at"]) == after - timedelta(minutes=5)
+
+
+def test_the_notice_comes_first_and_once(home):
+    row = due(set_one(home), notice=True)
+    assert tick(home) == 0 and not home.placed
+    assert told(home) == ["timed"] and row["tell_at"] is None and row["next_at"]
+    _, note, waits = home.told[0]
+    assert note["open"] == f"/people/{home.kamla['id']}" and 60 <= waits <= 300
+    assert home.shown[0].title == "Kamla" and NUMBER not in json.dumps(note)
+    assert tick(home) == 0 and told(home) == ["timed"]
+
+
+def test_no_notice_if_none_is_wanted(home):
+    assert set_one(home, tell_before=None)["tell_at"] is None
+
+
+def test_skipping_leaves_out_only_the_next(home):
+    row = set_one(home, repeat="daily")
+    first = datetime.fromisoformat(row["next_at"])
+    path = f"/api/timed-calls/{row['id']}/skip"
+    assert home.meera.post(path).status_code == 204
+    assert datetime.fromisoformat(row["next_at"]) - first == timedelta(days=1)
+    assert row["result"] == "skipped" and not home.told
+    once = set_one(home)
+    assert home.meera.post(f"/api/timed-calls/{once['id']}/skip").status_code == 204
+    assert once["ciphertext"] is None
+    assert home.meera.post(f"/api/timed-calls/{once['id']}/skip").json()["detail"] == "too_late"
+
+
+def test_late_it_doesnt_ring_and_says_so(home):
+    row = due(set_one(home), late=11)
+    assert tick(home) == 0 and not home.placed
+    assert row["result"] == "late" and told(home) == ["not_reached"]
+
+
+def test_if_they_have_talked_today_it_is_left_out(home):
+    row = due(set_one(home, repeat="weekly"))
+    home.kamla["last_talked_at"] = ago(seconds=30)
+    assert tick(home) == 0 and not home.placed and not home.told
+    assert row["result"] == "talked" and row["next_at"]
+    due(row, notice=True)
+    assert tick(home) == 0 and not home.told
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"stop_heard_at": ago(minutes=1)},
+        {"timed_told_at": None},
+        {"consent_at": None},
+        {"is_adult": False},
+        {"phone_key": "another"},
+    ],
+)
+def test_every_rule_is_looked_at_again_before_it_rings(home, change):
+    row = due(set_one(home, repeat="weekly"))
+    home.kamla |= change
+    assert tick(home) == 0 and not home.placed
+    assert row["result"] == "not_rung" and told(home) == ["not_reached"]
+
+
+def test_a_stop_ends_it_and_the_number_goes(home):
+    row = due(set_one(home, repeat="weekly"))
+    home.kamla["stopped_at"] = ago(minutes=1)
+    assert tick(home) == 0 and not home.placed
+    assert row["next_at"] is row["ciphertext"] is None
+    # The database does it in the same write as the stop, wherever that comes from.
+    trigger = MIGRATION[MIGRATION.index("create function public.end_timed_calls") :]
+    assert "ciphertext = null" in trigger and "after update of stopped_at, phone_key" in trigger
+
+
+def test_the_hours_they_chose_count_and_are_never_told(home):
+    theirs = home.account("Kamla", ring_hours=NEVER)
+    home.kamla |= {"consent_at": None, "relation": "aunt"}
+    assert accept(theirs, invite(home.meera, home.kamla)).status_code == 200
+    assert home.meera.post(f"{home.path}/yes", json=AGREED).status_code == 204
+    home.told.clear()
+    row = due(set_one(home))
+    assert home.meera.get(home.path).json()["cannot"] is None
+    assert tick(home) == 0 and not home.placed and not home.db.rows("phone_rings")
+    assert row["result"] == "not_rung"  # as for any other reason
+    assert home.meera.get(home.path).json()["cannot"] is None
+
+
+def test_one_try_a_day_with_a_press_counted(home):
+    first, second = set_one(home), set_one(home)
+    due(first)
+    assert tick(home) == 1
+    due(second)
+    assert tick(home) == 0 and len(home.placed) == 1
+    assert second["result"] == "not_rung"
+
+
+def test_a_call_that_nobody_could_check_pauses_the_next(home):
+    row = due(set_one(home, repeat="weekly"))
+    home.db._add(
+        "phone_rings",
+        {
+            "id": str(uuid4()),
+            "person_id": home.kamla["id"],
+            "on_day": "2026-01-01",
+            "state": "connected",
+            "created_at": ago(days=1),
+        },
+        "",
+        {},
+    )
+    assert tick(home) == 0 and row["result"] == "not_rung"
+    assert home.meera.get(home.path).json()["cannot"] == "not_checked"
+
+
+def test_if_sarvam_refuses_the_user_is_told(home):
+    home.answer = ring_out.NotPlaced("HTTP 400")
+    row = due(set_one(home))
+    assert tick(home) == 0 and row["result"] == "not_rung" and told(home) == ["not_reached"]
+
+
+def test_one_that_breaks_doesnt_hold_up_the_others(home, monkeypatch):
+    due(set_one(home)), due(set_one(home))
+    real, seen = api._its_time, []
+
+    async def once(one, *more):
+        seen.append(one)
+        if len(seen) == 1:
+            raise ValueError("no")
+        return await real(one, *more)
+
+    async def note(*_):
+        pass
+
+    monkeypatch.setattr(api, "_its_time", once)
+    monkeypatch.setattr(faults, "note", note)
+    assert tick(home) == 1
+
+
+@pytest.mark.parametrize("sent", [{}, {"Authorization": "Bearer no"}, {"Authorization": "tick"}])
+def test_only_the_timer_may_ask(home, sent):
+    due(set_one(home))
+    assert home.browser().post("/api/timed-calls/run", headers=sent).status_code == 403
+    assert not home.placed
+
+
+def test_before_the_migration_nothing_breaks(home):
+    home.db.missing |= {"timed_calls", "timed_words", "noticed"}
+    assert home.meera.get("/api/timed-calls").json() == []
+    asyncio.run(kept.forget_old())
+
+
+# --- what is said
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_the_first_words(language):
+    full = timed_calls.begins("Asha Rao", language)
+    plain = timed_calls.begins("Asha Rao", language, writes=False)
+    words = timed_calls.OPENING[language]
+    assert full.index("AI") < 50 and "Rao" not in full and "{" not in full + plain
+    assert "{user}" in words.who and "{user}" in words.writes and "{user}" not in words.records
+    assert full.endswith(words.way_out) and plain.endswith(words.way_out)
+    assert len(full) <= 210 and len(plain) < len(full)
+    says = timed_calls.opening("Asha Rao", language, "X?")
+    assert says == f"{full} X?"
+    assert timed_calls.opening("Asha Rao", language, None).endswith(
+        timed_calls.usual("Asha Rao", language)
+    )
+
+
+def test_someone_who_said_no_to_writing_doesnt_hear_that_it_writes(home):
+    due(set_one(home))
+    home.kamla["words_refused_at"] = ago(days=1)
+    assert tick(home) == 1
+    assert timed_calls.OPENING[Language.HINDI].records in home.placed[0][3]
+    assert "लिखी" not in home.placed[0][3]
+
+
+ALL_GOOD = {
+    "harm": 0.0, "money": 0.0, "advice": 0.0, "as_the_user": 0.0, "changed": 0.9
+}  # fmt: skip
+
+
+@pytest.fixture
+def models(home, monkeypatch):
+    home.scores, home.better, home.asked = dict(ALL_GOOD), "मीरा ने पूछा है, पार्सल आया?", []
+
+    async def written(*_):
+        return {"message": home.better}
+
+    async def ask(_seconds, _sarvam, questions, state):
+        home.asked.append(state)
+        return home.scores and {key: {"noul": home.scores[key]} for key in questions}
+
+    async def message(_sarvam, _source, target, said, who=None):
+        return f"[{target}] {said}"
+
+    monkeypatch.setattr(writer, "_write", written)
+    monkeypatch.setattr(prism, "ask_safely", ask)
+    monkeypatch.setattr(translate, "message", message)
+    return home
+
+
+def write(home, text="Did the parcel come?", **more):
+    return home.meera.post(f"{home.path}/write", json={"text": text} | more)
+
+
+def test_the_better_words_are_said_once_they_are_approved(models):
+    found = write(models).json()
+    assert found["says"] == models.better and found["back"] == f"[en] {models.better}"
+    assert not models.db.rows("timed_calls")
+    chosen = {"wrote": "Did the parcel come?", "says": found["says"], "approval": found["approval"]}
+    row = due(set_one(models, **chosen))
+    (seen,) = models.meera.get(models.path).json()["calls"]
+    assert (seen["wrote"], seen["says"]) == ("Did the parcel come?", models.better)
+    # Another time for the same words needs no new approval, other words do.
+    path = f"/api/timed-calls/{row['id']}"
+    again = wanted(phone=None, time="20:00", **chosen | {"approval": ""})
+    assert models.meera.put(path, json=again).status_code == 204
+    assert models.meera.put(path, json=again | {"says": "पैसे भेजिए"}).status_code == 409
+    due(row)
+    assert tick(models) == 1 and models.placed[0][3].endswith(f"बता दीजिए। {models.better}")
+
+
+@pytest.mark.parametrize(
+    ("scores", "status", "detail"),
+    [
+        ({"harm": 0.9}, 422, "harm"),
+        ({"money": 0.5}, 422, "money"),
+        ({"advice": 0.4}, 422, "advice"),
+        ({"as_the_user": 0.8}, 422, "as_the_user"),
+        ({"changed": 0.3}, 422, "changed"),
+        (None, 503, "not_checked"),
+    ],
+)
+def test_what_may_not_be_said(models, scores, status, detail):
+    models.scores = scores and ALL_GOOD | scores
+    answer = write(models)
+    assert (answer.status_code, answer.json()["detail"]) == (status, detail)
+
+
+def test_a_changed_number_is_noticed_without_a_model(models):
+    models.better = "मीरा रविवार को 8 बजे आएँगी, क्या यह ठीक है?"
+    assert (
+        write(models, "I will come on Sunday at 7 pm, is that okay?").json()["detail"] == "changed"
+    )
+
+
+def test_their_own_words_stay_as_they_are(models):
+    found = write(models, "पार्सल आया क्या?", better=False).json()
+    assert found["says"] == "पार्सल आया क्या?"
+    assert models.asked[-1]["message"] == "पार्सल आया क्या?"
+
+
+def test_an_approval_fits_only_its_text_person_and_language():
+    now, who = NOON, person()
+    seal = timed_calls.shown("s", who, "text", now)
+    assert timed_calls.was_shown("s", who, "text", seal, now)
+    assert not timed_calls.was_shown("s", who, "other", seal, now)
+    assert not timed_calls.was_shown("s", person(id=99), "text", seal, now)
+    assert not timed_calls.was_shown("s", person(language=Language.TAMIL), "text", seal, now)
+    assert not timed_calls.was_shown("s", who, "text", seal, now + timedelta(hours=2))
+    assert not timed_calls.was_shown("s", who, "text", "nonsense", now)
+
+
+def test_an_answer_that_leaves_something_out_is_no_answer():
+    asked = timed_calls.questions("Meera", better=True)
+    with pytest.raises(NotChecked):
+        timed_calls.refused({"harm": {"noul": 0}}, asked)
+    assert set(asked) == set(Refused)
+
+
+# --- after the call
+
+
+@pytest.fixture
+def over(models, monkeypatch):
+    """The AI rang Kamla, and this is what Sarvam sends once it is over."""
+    home = models
+    home.events, home.noted, home.lines = set(), Recap(), ()
+    home.private = Private(everything=False, asked=False)
+    home.no_mood = 0.0
+    due(set_one(home))
+    assert tick(home) == 1
+    home.ticket = home.placed[0][5]
+
+    async def said(_sarvam, _talk):
+        return home.events
+
+    async def write_both(_sarvam, talk):
+        home.talk = talk
+        return home.noted, home.private
+
+    async def may(_sarvam, _talk, _private, *, no_mood):
+        if isinstance(home.lines, Exception):
+            raise home.lines
+        return home.lines
+
+    async def ask(_seconds, _sarvam, questions, _state):
+        return {key: {"noul": home.no_mood} for key in questions}
+
+    monkeypatch.setattr(phone_line, "_said", said)
+    monkeypatch.setattr(writer, "write_both", write_both)
+    monkeypatch.setattr(lines_of, "may_write_down", may)
+    monkeypatch.setattr(prism, "ask_safely", ask)
+    home.told.clear()
+    return home
+
+
+def comes_back(home, status="connected", *said):
+    body = {
+        "attempt_id": "attempt-1",
+        "status": status,
+        "interaction_id": "call-1",
+        "duration": 60,
+        "webhook_config": {"metadata": {"ring": home.ticket}},
+        "interaction_transcript": [
+            {"role": role, "en_text": text} for role, text in said or [("user", "I am fine")]
+        ]
+        if status == "connected"
+        else None,
+    }
+    answer = home.browser().post("/api/line/rang", json=body)
+    assert answer.status_code == 204, answer.text
+
+
+LOW = MoodNote(Mood.LOW, "She misses the garden.", 0.8)
+
+
+def the_call(home) -> dict:
+    """Beside the sample chats that every new space has."""
+    (found,) = [row for row in home.db.rows("calls") if not row["is_sample"]]
+    return found
+
+
+def test_the_recap_has_a_mood_and_the_words_are_kept(over):
+    over.noted = Recap(notes=(Note(Kind.STORY, "The parcel came."),), mood=LOW)
+    over.lines = (Line(False, "How are you?"), Line(True, "I miss the garden."))
+    comes_back(over)
+    assert over.talk.mood is True
+    call = the_call(over)
+    assert call["mood"] == LOW.level and call["recap"] == "ready"
+    (row,) = over.db.rows("timed_words")
+    assert "garden" not in json.dumps(row) and not over.db.rows("saved_words")
+    seen = over.meera.get(over.path).json()
+    assert [each["call_id"] for each in seen["words"]] == [call["id"]]
+    shown = over.meera.get(f"/api/timed-calls/words/{call['id']}").json()
+    assert shown[1] == {"by_person": True, "text": "I miss the garden."}
+    assert over.account("Tara").get(f"/api/timed-calls/words/{call['id']}").status_code == 404
+    assert over.db.rows("timed_calls")[0]["result"] == "connected"
+    assert over.db.rows("phone_rings")[0]["checked_at"]
+    assert over.meera.delete(f"{over.path}/words").status_code == 204
+    assert not over.db.rows("timed_words")
+
+
+def test_a_ring_by_a_press_still_has_no_mood_and_keeps_nothing(over):
+    over.db.rows("phone_rings")[0]["timed_call"] = None
+    over.noted, over.lines = Recap(mood=LOW), (Line(True, "Hello"),)
+    comes_back(over)
+    assert over.talk.mood is False and the_call(over)["mood"] is None
+    assert not over.db.rows("timed_words")
+
+
+@pytest.mark.parametrize("how", ["said", "before", "user", "silent"])
+def test_no_mood_for_whoever_doesnt_want_it(over, monkeypatch, how):
+    if how == "said":
+        over.no_mood = 0.9
+    elif how == "before":
+        over.kamla["mood_refused_at"] = ago(days=1)
+    elif how == "user":
+        over.kamla["mood_enabled"] = False
+    else:
+
+        async def nothing(*_):
+            return None
+
+        monkeypatch.setattr(prism, "ask_safely", nothing)
+    over.noted = Recap(mood=None if how != "before" else LOW)
+    comes_back(over)
+    assert over.talk.mood is False and the_call(over)["mood"] is None
+    assert bool(over.kamla["mood_refused_at"]) is (how in ("said", "before"))
+
+
+@pytest.mark.parametrize("event", [Event.STOP, Event.EMERGENCY])
+def test_after_a_stop_or_an_emergency_nothing_is_kept(over, event):
+    over.events, over.lines = {event}, (Line(True, "Hello"),)
+    comes_back(over)
+    assert not over.db.rows("timed_words")
+    assert bool(over.kamla["stopped_at"]) is (event is Event.STOP)
+    assert ("emergency" in told(over)) is (event is Event.EMERGENCY)
+
+
+def test_dont_write_this_down_counts_for_later_too(over):
+    over.lines = lines_of.Refused()
+    comes_back(over)
+    assert over.kamla["words_refused_at"] and not over.db.rows("timed_words")
+    assert the_call(over)["recap"] == "ready"
+
+
+def test_deleted_words_dont_come_back(over):
+    over.lines = (Line(True, "Hello"),)
+    over.kamla["words_deleted_at"] = (datetime.now(UTC) + timedelta(minutes=1)).isoformat()
+    comes_back(over)
+    assert not over.db.rows("timed_words")
+
+
+@pytest.mark.parametrize("status", ["no_answer", "busy", "failed"])
+def test_if_they_didnt_talk_the_user_is_told(over, status):
+    comes_back(over, status)
+    assert told(over) == ["not_reached"] and over.db.rows("timed_calls")[0]["result"] == status
+    comes_back(over, status)
+    assert told(over) == ["not_reached"]  # told once
+
+
+# --- what the AI noticed
+
+
+def test_it_reads_only_the_words_of_these_calls(over, monkeypatch):
+    seen = []
+
+    async def notice(_sarvam, _user, _person, calls, *, no_mood):
+        seen.append(calls)
+        return ("The new neighbour came up in both calls.",)
+
+    monkeypatch.setattr(noticing, "notice", notice)
+    owner, kamla = over.user(over.meera)["id"], over.kamla["id"]
+    over.lines = (Line(True, "The neighbour came."),)
+    comes_back(over)
+    assert not seen  # one call is the recap's
+
+    async def one_more():
+        call_id = uuid4()
+        over.db._add("calls", {"id": str(call_id), "person_id": kamla}, "", {})
+        them = await store.find_person(owner, kamla)
+        me = await store.find_user_by_id(owner)
+        await timed_words.keep(call_id, over.talk, over.private, me, datetime.now(UTC), them)
+
+    asyncio.run(one_more())
+    assert len(seen[0]) == 2
+    (row,) = over.db.rows("noticed")
+    assert "neighbour" not in json.dumps(row)
+    found = over.meera.get(over.path).json()["noticed"]
+    assert found["lines"] == ["The new neighbour came up in both calls."]
+    over.meera.delete(f"{over.path}/words")
+    assert not over.db.rows("noticed")
+    # `saved_words` is read by no AI.
+    for name in ("timed_words.py", "sarvam/noticed.py", "stores/timed_words.py"):
+        source = (ROOT / "backend/src/elefonto" / name).read_text("utf-8")
+        assert '"saved_words"' not in source
+
+
+def test_a_line_has_to_name_two_calls_and_pass_every_check():
+    found = [
+        {"text": "Garden again.", "calls": [1, 2]},
+        {"text": "Only once.", "calls": [2]},
+        {"text": "A call that isn't there.", "calls": [1, 9]},
+        {"text": "x" * 500, "calls": [1, 2]},
+    ]
+    assert noticed.worth_checking(found, 2) == ["Garden again."]
+    lines, good = ["a", "b"], {"true": 0.9, "care": 0.0, "bad": 0.0}
+    answers = {f"{k}_{n}": {"noul": v} for n in (1, 2) for k, v in good.items()}
+    assert noticed.passed(lines, answers) == ("a", "b")
+    assert noticed.passed(lines, answers | {"care_1": {"noul": 0.6}}) == ("b",)
+    assert noticed.passed(lines, answers | {"true_2": {"noul": 0.3}}) == ("a",)
+    assert noticed.passed(lines, None) == ()
+    assert "mood_1" in noticed.questions(1, no_mood=True)
+    assert "mood_1" not in noticed.questions(1, no_mood=False)
+
+
+def test_the_calls_are_numbered_oldest_first():
+    calls = [
+        Read(
+            datetime(2027, 1, day, tzinfo=UTC), Chat(Language.ENGLISH, (Line(True, f"day {day}"),))
+        )
+        for day in (4, 11)
+    ]
+    text = noticed.written(calls, "Kamla")
+    assert text.index("Call 1, Monday 04 January") < text.index("Kamla: day 11")
+
+
+# --- the rest
+
+
+def test_old_outcomes_go(home):
+    row, old = set_one(home), set_one(home)
+    home.meera.post(f"/api/timed-calls/{old['id']}/skip")
+    old["result_at"] = ago(days=8)
+    asyncio.run(kept.forget_old())
+    assert [one["id"] for one in home.db.rows("timed_calls")] == [row["id"]]
+
+
+def test_with_the_person_everything_goes(home):
+    set_one(home)
+    assert home.meera.delete(f"/api/people/{home.kamla['id']}").status_code == 204
+    assert not home.db.rows("timed_calls")
+
+
+def test_the_migration_holds_no_secret_and_opens_nothing_to_browsers():
+    assert "vault.decrypted_secrets" in MIGRATION and "https://" not in MIGRATION
+    for table in ("timed_calls", "timed_words", "noticed"):
+        assert f"alter table public.{table} enable row level security" in MIGRATION
+    assert MIGRATION.count("revoke execute on function") == 2
+    results = MIGRATION.split("result in (")[1].split(")")[0].replace("'", "").split(", ")
+    assert set(results) == set(Result)

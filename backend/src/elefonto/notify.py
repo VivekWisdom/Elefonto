@@ -60,6 +60,8 @@ class Kind(StrEnum):
     ANSWERED = "answered"  # they answered a message in the user's voice
     WROTE = "wrote"  # another account wrote a text, which nobody but the two reads
     READY = "ready"  # they accepted an invitation, so the two can call each other
+    TIMED = "timed"  # the AI rings them soon, as the user set it
+    NOT_REACHED = "not_reached"  # it was to ring them, and they didn't talk
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
     # Only for the owner too: 80 and 100 percent of the day's money (budget.py).
@@ -77,6 +79,7 @@ class Note:
     call_id: str = ""  # a later one about the same call replaces it
     replaces: str = ""  # a tag, if it takes the place of more than the ones about this call
     joinable: bool = True  # False when it wasn't said on a call, so there is no line to join
+    lasts: int | None = None  # seconds, where it depends on more than the kind
     texts: bool = False  # of READY: the two can write to each other too
 
     def payload(self, language: str) -> bytes:
@@ -112,6 +115,8 @@ class Note:
     @property
     def waits(self) -> int:
         """Seconds. Being rung is no news once it is over, and neither is a call that goes on."""
+        if self.lasts is not None:
+            return self.lasts
         short = {Kind.DIRECT: RINGS_SECONDS, Kind.ON_LINE: CALL_SECONDS}
         return short.get(self.kind, WAITS_SECONDS)
 

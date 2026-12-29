@@ -57,6 +57,7 @@ ALL = {
     "join",
     "shared_line",
     "ring_out",
+    "timed_calls",
     "own_voice",
     "chat",
     "tell",
@@ -112,6 +113,7 @@ def test_every_setting_on_the_server_switches_its_feature_on(shared, monkeypatch
     key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
     settings_ = SETTINGS | dict.fromkeys(("OWN_VOICE_MESSAGES", "CHAT", "TELL", "KEEP_WORDS"), "1")
     settings_ |= {"OWN_QUESTIONS": "1", "PLAN_AGENT_ID": "a", "WORDS_KEY": key}
+    settings_ |= {"TIMED_CALLS": "1", "TIMED_CALLS_AGENT_VERSION": "7", "TIMER_SECRET": "tick"}
     for name, value in settings_.items():
         monkeypatch.setenv(name, value)
     found = admin.on_the_server()
