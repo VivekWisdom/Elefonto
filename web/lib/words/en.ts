@@ -1466,6 +1466,7 @@ export const en = {
       prying: "They asked about the people at home. That gets no answer.",
       check_first: "An office, or a sign of danger: first ask how to check it.",
       some_danger: "A sign of danger, but not enough to turn anyone away. So a message.",
+      need_first: "An everyday reason. But scammers start that way too, so one more question.",
       genuine: "An everyday reason, and no sign of danger.",
       no_reason: "They haven’t said what it’s about.",
       not_known: "Nothing bad, but nothing shows that they have something to do with you.",

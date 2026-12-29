@@ -33,6 +33,15 @@ def say(call: Guard, *args, **more):
     return call.decide()
 
 
+def ringing() -> Guard:
+    """A genuine caller who has said what they need."""
+    call = begun()
+    say(call, "I've brought your parcel.", rest=ERRAND)
+    say(call, "Only the gate opened.")
+    assert call.state is State.RINGING
+    return call
+
+
 # --- the first words
 
 
@@ -67,9 +76,7 @@ def test_no_line_gives_anything_away():
     for signs, rest in (({}, WHY), ({"money": 0.6}, ERRAND)):
         call = begun()
         refusals.add(say(call, signs=signs, rest=rest).lines[0])
-    declined = begun()
-    say(declined, rest=ERRAND)
-    refusals.add(declined.nobody_came().lines[0])
+    refusals.add(ringing().nobody_came().lines[0])
     assert refusals == {Line.CANT_CONNECT}
 
 
@@ -79,11 +86,40 @@ def test_no_line_gives_anything_away():
 def test_an_everyday_errand_is_put_through():
     call = begun()
     move = say(call, "I've brought your parcel.", rest=ERRAND)
+    assert (move.lines, move.why) == ((Line.WHAT_THEY_NEED,), Why.NEED_FIRST)
+    move = say(call, "Only the gate opened.")
     assert (move.state, move.lines) == (State.RINGING, (Line.HOLD,))
     assert call.parent_joined().state is State.CONNECTED
     report = call.report()
     assert report["outcome"] is Outcome.PUT_THROUGH
     assert report["message"] is None  # nothing of what they said is kept
+
+
+@pytest.mark.parametrize("sign", sorted(guard.BLOCKS))
+def test_no_phone_rings_before_they_have_said_what_they_need(sign):
+    """Fraud begins with a harmless parcel, and asks for the code only then."""
+    call = begun()
+    assert say(call, "I've brought your parcel.", rest=ERRAND).state is State.ASKING
+    assert say(call, signs={sign: guard.HINT}, rest=ERRAND).state is not State.RINGING
+    assert Line.HOLD not in call.lines
+
+
+def test_what_they_need_is_asked_once_and_also_of_who_gave_a_reason_late():
+    call = begun()
+    for _ in range(guard.MAX_ASKS - 1):
+        say(call, "Hm.")
+    assert say(call, "The water tank.", rest=ERRAND).lines == (Line.WHAT_THEY_NEED,)
+    assert say(call, "The key to the roof.", rest=WHY).state is State.RINGING
+    assert call.lines.count(Line.WHAT_THEY_NEED) == 1
+
+
+def test_who_asks_back_hasnt_said_what_they_need():
+    call = begun()
+    say(call, "I've brought your parcel.", rest=ERRAND)
+    move = say(call, "Who is this?", rest={"asks_who": 0.9})
+    assert move.lines == (Line.AN_AI, Line.WHAT_THEY_NEED)
+    move = say(call, "Who is this?", rest={"asks_who": 0.9})
+    assert (move.state, move.why) == (State.MESSAGE, Why.NOT_KNOWN)
 
 
 @pytest.mark.parametrize("sign", sorted(guard.BLOCKS))
@@ -122,7 +158,8 @@ def test_who_only_says_a_name_is_asked_what_it_is_about():
     call = begun()
     move = say(call, "It's Ramesh.", rest={"knows": 0.9})
     assert (move.lines, move.why) == ((Line.WHO_AND_WHY,), Why.NO_REASON)
-    assert say(call, "About the water tank.", rest=WHY).state is State.RINGING
+    assert say(call, "About the water tank.", rest=WHY).lines == (Line.WHAT_THEY_NEED,)
+    assert say(call, "The key to the roof.").state is State.RINGING
 
 
 def test_something_unknown_becomes_a_message_and_not_a_ring():
@@ -132,22 +169,19 @@ def test_something_unknown_becomes_a_message_and_not_a_ring():
 
 
 def test_danger_heard_while_the_phone_rings_stops_it():
-    call = begun()
-    say(call, rest=ERRAND)
+    call = ringing()
     assert say(call, "And read me the code.", signs={"code": 0.9}).state is State.MESSAGE
     assert call.parent_joined() is None
 
 
 def test_what_cant_be_checked_while_the_phone_rings_stops_it_too():
-    call = begun()
-    say(call, rest=ERRAND)
+    call = ringing()
     assert say(call, "Something else.", checked=False).state is State.MESSAGE
     assert call.parent_joined() is None
 
 
 def test_small_talk_while_the_phone_rings_changes_nothing():
-    call = begun()
-    say(call, rest=ERRAND)
+    call = ringing()
     assert say(call, "Thank you.", rest={"nothing_more": 0.9}) is None
     assert call.state is State.RINGING
 
@@ -233,8 +267,9 @@ def test_an_emergency_comes_before_everything_also_before_fraud():
 
 @pytest.mark.parametrize("how", ["ringing", "message", "ended"])
 def test_an_emergency_counts_in_every_state(how):
-    call = begun()
-    say(call, rest=ERRAND if how == "ringing" else WHY)
+    call = ringing() if how == "ringing" else begun()
+    if how != "ringing":
+        say(call, rest=WHY)
     if how == "ended":
         say(call, "No.", rest={"nothing_more": 0.9})
         assert call.state is State.ENDED
@@ -293,7 +328,7 @@ def test_what_is_said_in_one_go_gets_one_answer():
     call = begun()
     call.note(heard("Hello?"))
     call.note(heard("I've brought your parcel.", rest=ERRAND))
-    assert call.decide().state is State.RINGING
+    assert call.decide().lines == (Line.WHAT_THEY_NEED,)
     assert call.decide() is None
 
 

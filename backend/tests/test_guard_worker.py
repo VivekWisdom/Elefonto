@@ -137,23 +137,39 @@ def run(line, work, **changed):
     return asyncio.run(whole())
 
 
+async def rings(call, said="A parcel.") -> None:
+    """They say why, and what they need. Takes two turns of `hears`."""
+    call.heard(said)
+    await settle(call)
+    assert call.guard.state is State.ASKING
+    call.heard("Only the gate.")
+    await settle(call)
+
+
 def joins(line, call, identity=HOST):
     line.room.remote_participants[identity] = SimpleNamespace(track_publications={})
     call.on_participant(SimpleNamespace(identity=identity))
 
 
 def test_the_parent_comes_in_and_the_guard_goes(line, monkeypatch):
-    hears(monkeypatch, {"rest": ERRAND})
+    hears(monkeypatch, {"rest": ERRAND}, {})
 
     async def work(call):
-        call.heard(SECRET)
-        await settle(call)
+        await rings(call, SECRET)
         assert call.guard.state is State.RINGING
-        assert line.rows["message"] == SECRET  # the parent reads it while it rings
+        assert (
+            line.rows["message"] == f"{SECRET} Only the gate."
+        )  # the parent reads it while it rings
         joins(line, call)
 
     run(line, work)
-    assert line.lines() == [Line.HELLO, Line.WHO_AND_WHY, Line.HOLD, Line.THROUGH]
+    assert line.lines() == [
+        Line.HELLO,
+        Line.WHO_AND_WHY,
+        Line.WHAT_THEY_NEED,
+        Line.HOLD,
+        Line.THROUGH,
+    ]
     assert line.left == []  # both stay
     assert line.ended == ["the guard left the call"]
     assert line.rows["outcome"] is Outcome.PUT_THROUGH
@@ -163,11 +179,10 @@ def test_the_parent_comes_in_and_the_guard_goes(line, monkeypatch):
 
 def test_the_parent_is_never_left_with_somebody_who_was_found_out(line, monkeypatch):
     """They picked up in the very moment in which the guard heard something."""
-    hears(monkeypatch, {"rest": ERRAND}, {"signs": {Sign.CODE: 0.9}})
+    hears(monkeypatch, {"rest": ERRAND}, {}, {"signs": {Sign.CODE: 0.9}})
 
     async def work(call):
-        call.heard("A parcel.")
-        await settle(call)
+        await rings(call)
         call.heard("And the code.")
         await settle(call)
         joins(line, call)
@@ -181,12 +196,11 @@ def test_the_parent_is_never_left_with_somebody_who_was_found_out(line, monkeypa
 
 @pytest.mark.parametrize("how", ["declined", "no phone may ring"])
 def test_not_now_and_nobody_there_sound_the_same(line, monkeypatch, how):
-    hears(monkeypatch, {"rest": ERRAND})
+    hears(monkeypatch, {"rest": ERRAND}, {})
     line.rings = how == "declined"
 
     async def work(call):
-        call.heard("A parcel.")
-        await settle(call)
+        await rings(call)
         if how == "declined":
             sent = SimpleNamespace(participant=None, topic=ANSWER_TOPIC, data=DECLINE)
             call.on_data(sent)
@@ -199,11 +213,10 @@ def test_not_now_and_nobody_there_sound_the_same(line, monkeypatch, how):
 
 
 def test_only_our_server_can_say_not_now(line, monkeypatch):
-    hears(monkeypatch, {"rest": ERRAND})
+    hears(monkeypatch, {"rest": ERRAND}, {})
 
     async def work(call):
-        call.heard("A parcel.")
-        await settle(call)
+        await rings(call)
         them = SimpleNamespace(identity=RELATIVE)
         call.on_data(SimpleNamespace(participant=them, topic=ANSWER_TOPIC, data=DECLINE))
         await settle(call)
@@ -264,10 +277,9 @@ def test_it_waits_while_they_go_on(line, monkeypatch):
         call.heard("I've brought a parcel.")
         call.speaking = False
         await settle(call)
-        call.ringing.cancel()
 
     run(line, work)
-    assert line.lines()[2:] == [Line.HOLD]
+    assert line.lines()[2:] == [Line.WHAT_THEY_NEED]
 
 
 def test_turns_are_noted_in_the_order_in_which_they_were_said(line, monkeypatch):

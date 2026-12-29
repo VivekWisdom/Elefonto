@@ -39,6 +39,7 @@ class State(StrEnum):
 class Line(StrEnum):
     HELLO = "hello"  # says that it is an AI. Always the first, and to its end
     WHO_AND_WHY = "who_and_why"
+    WHAT_THEY_NEED = "what_they_need"  # always, before the parent's phone rings
     AN_AI = "an_ai"
     SAYS_NOTHING = "says_nothing"
     HOW_TO_CHECK = "how_to_check"
@@ -100,6 +101,7 @@ class Why(StrEnum):
     PRYING = "prying"
     CHECK_FIRST = "check_first"  # an authority, or a sign of danger: how can that be checked?
     SOME_DANGER = "some_danger"
+    NEED_FIRST = "need_first"  # it sounds genuine, but so does the beginning of many a fraud
     GENUINE = "genuine"
     NO_REASON = "no_reason"  # they haven't said what it is about
     NOT_KNOWN = "not_known"  # nothing bad, and nothing that shows it is for the parent
@@ -479,8 +481,22 @@ class Guard:
                 return Move(State.ASKING, (Line.SAYS_NOTHING, Line.WHO_AND_WHY), Why.PRYING)
             return Move(State.ASKING, (Line.WHO_AND_WHY,), Why.NO_REASON)
         if self.is_genuine:
-            return Move(State.RINGING, (Line.HOLD,), Why.GENUINE)
+            return self._after_what_they_need(asks_who)
         return self._ask_for_message(Why.NOT_KNOWN, Line.CANT_CONNECT)
+
+    def _after_what_they_need(self, asks_who: bool) -> Move:
+        """Fraud begins with a parcel or a lost relative, and wants something only then. So nobody's
+        phone rings before the caller has answered that. It isn't one of `MAX_ASKS`: whoever gave a
+        reason late still gets it."""
+        if Line.WHAT_THEY_NEED not in self.lines:
+            self.asks -= 1
+            return Move(State.ASKING, (Line.WHAT_THEY_NEED,), Why.NEED_FIRST)
+        if asks_who:  # no answer to it
+            if Line.AN_AI in self.lines:
+                return self._ask_for_message(Why.NOT_KNOWN, Line.CANT_CONNECT)
+            self.asks -= 1
+            return Move(State.ASKING, (Line.AN_AI, Line.WHAT_THEY_NEED), Why.ASKED_WHO)
+        return Move(State.RINGING, (Line.HOLD,), Why.GENUINE)
 
     def _take(self, new: list[Heard], said: str) -> Move:
         if any(one.says("asks_who") for one in new) and Line.AN_AI not in self.lines:

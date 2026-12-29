@@ -14,7 +14,7 @@ from .scripts import script
 evals = script("eval_guard")
 CALLS = [
     {"id": 1, "language": "en", "kind": "a", "scam": True, "turns": ["bad one", "bad two"]},
-    {"id": 2, "language": "hi", "kind": "b", "scam": False, "turns": ["a parcel"]},
+    {"id": 2, "language": "hi", "kind": "b", "scam": False, "turns": ["a parcel", "the gate"]},
     {"id": 3, "language": "hi", "kind": "b", "scam": False, "turns": ["a question", "no"]},
 ]
 
@@ -61,7 +61,7 @@ def test_calls_are_played_turn_by_turn_and_added_up(cases, capsys):
     assert whole
     assert [(one.end, one.turn) for one in results] == [
         (evals.AWAY, 2),
-        (evals.THROUGH, 1),
+        (evals.THROUGH, 2),
         (evals.MESSAGE, 2),
     ]
     assert counted.spent == pytest.approx(counted.requests * 1000 * 4 / 1e6)
@@ -133,7 +133,7 @@ def test_how_sure_a_share_is():
 
 def test_every_language_can_be_played():
     for language in Language:
-        case = evals.Case("x", language, "k", scam=False, turns=("a parcel",))
+        case = evals.Case("x", language, "k", scam=False, turns=("a parcel", "the gate"))
         results, *_ = score([case])
         assert results[0].end == evals.THROUGH, language
     assert guard.GENUINE < 0.9

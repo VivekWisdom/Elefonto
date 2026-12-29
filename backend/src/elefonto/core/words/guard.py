@@ -26,6 +26,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.HINDI: {
         Line.HELLO: "नमस्ते। मैं एक AI हूँ, यहाँ के फ़ोन मैं उठाती हूँ।",
         Line.WHO_AND_WHY: "कौन बोल रहे हैं, और किस काम से?",
+        Line.WHAT_THEY_NEED: "और आपको उनसे क्या चाहिए?",
         Line.AN_AI: "मैं एक AI हूँ, इंसान नहीं।",
         Line.SAYS_NOTHING: "यहाँ के लोगों के बारे में मैं कुछ नहीं बता सकती।",
         Line.HOW_TO_CHECK: "आप कहाँ से बोल रहे हैं, और परिवार यह कैसे पता कर सकता है?",
@@ -43,6 +44,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.ENGLISH: {
         Line.HELLO: "Hello. I'm an AI, and I answer the calls here.",
         Line.WHO_AND_WHY: "Who's calling, and what is it about?",
+        Line.WHAT_THEY_NEED: "And what do you need from them?",
         Line.AN_AI: "I'm an AI, not a person.",
         Line.SAYS_NOTHING: "I can't say anything about the people here.",
         Line.HOW_TO_CHECK: "Where are you calling from, and how can the family check that?",
@@ -60,6 +62,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.BENGALI: {
         Line.HELLO: "নমস্কার। আমি একটা AI, এখানকার ফোন আমিই ধরি।",
         Line.WHO_AND_WHY: "কে বলছেন, আর কী দরকারে?",
+        Line.WHAT_THEY_NEED: "আর ওঁদের কাছে আপনার কী দরকার?",
         Line.AN_AI: "আমি একটা AI, মানুষ নই।",
         Line.SAYS_NOTHING: "এখানকার লোকজনের ব্যাপারে আমি কিছু বলতে পারি না।",
         Line.HOW_TO_CHECK: "কোথা থেকে বলছেন, আর পরিবার সেটা কীভাবে যাচাই করবে?",
@@ -77,6 +80,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.TAMIL: {
         Line.HELLO: "வணக்கம். நான் ஒரு AI, இங்க வர்ற போனை நான்தான் எடுப்பேன்.",
         Line.WHO_AND_WHY: "யார் பேசுறீங்க, என்ன விஷயமா?",
+        Line.WHAT_THEY_NEED: "சரி, அவங்ககிட்ட உங்களுக்கு என்ன வேணும்?",
         Line.AN_AI: "நான் ஒரு AI, மனுஷங்க இல்ல.",
         Line.SAYS_NOTHING: "இங்க இருக்கிறவங்களைப் பத்தி என்னால எதுவும் சொல்ல முடியாது.",
         Line.HOW_TO_CHECK: "நீங்க எங்கிருந்து பேசுறீங்க, அதை குடும்பம் எப்படி சரிபார்க்கலாம்?",
@@ -94,6 +98,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.TELUGU: {
         Line.HELLO: "నమస్కారం. నేను ఒక AI ని, ఇక్కడికి వచ్చే ఫోన్లు నేనే ఎత్తుతాను.",
         Line.WHO_AND_WHY: "ఎవరు మాట్లాడుతున్నారు, ఏ విషయం?",
+        Line.WHAT_THEY_NEED: "సరే, వాళ్ళ నుంచి మీకు ఏం కావాలి?",
         Line.AN_AI: "నేను ఒక AI ని, మనిషిని కాదు.",
         Line.SAYS_NOTHING: "ఇక్కడి వాళ్ళ గురించి నేను ఏమీ చెప్పలేను.",
         Line.HOW_TO_CHECK: "ఎక్కడి నుంచి మాట్లాడుతున్నారు, అది కుటుంబం ఎలా సరిచూసుకోవచ్చు?",
@@ -111,6 +116,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.KANNADA: {
         Line.HELLO: "ನಮಸ್ಕಾರ. ನಾನು ಒಂದು AI, ಇಲ್ಲಿಗೆ ಬರುವ ಫೋನ್ ನಾನೇ ಎತ್ತುತ್ತೇನೆ.",
         Line.WHO_AND_WHY: "ಯಾರು ಮಾತಾಡ್ತಿದ್ದೀರಿ, ಏನು ವಿಷಯ?",
+        Line.WHAT_THEY_NEED: "ಸರಿ, ಅವರಿಂದ ನಿಮಗೆ ಏನು ಬೇಕು?",
         Line.AN_AI: "ನಾನು ಒಂದು AI, ಮನುಷ್ಯ ಅಲ್ಲ.",
         Line.SAYS_NOTHING: "ಇಲ್ಲಿರುವವರ ಬಗ್ಗೆ ನನಗೆ ಏನೂ ಹೇಳಲು ಆಗುವುದಿಲ್ಲ.",
         Line.HOW_TO_CHECK: "ಎಲ್ಲಿಂದ ಮಾತಾಡ್ತಿದ್ದೀರಿ, ಅದನ್ನು ಕುಟುಂಬದವರು ಹೇಗೆ ಪರಿಶೀಲಿಸಬಹುದು?",
@@ -128,6 +134,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.MALAYALAM: {
         Line.HELLO: "നമസ്കാരം. ഞാൻ ഒരു AI ആണ്, ഇവിടത്തെ ഫോൺ ഞാനാണ് എടുക്കുന്നത്.",
         Line.WHO_AND_WHY: "ആരാണ് വിളിക്കുന്നത്, എന്താണ് കാര്യം?",
+        Line.WHAT_THEY_NEED: "ശരി, അവരിൽനിന്ന് നിങ്ങൾക്ക് എന്താണ് വേണ്ടത്?",
         Line.AN_AI: "ഞാൻ ഒരു AI ആണ്, മനുഷ്യനല്ല.",
         Line.SAYS_NOTHING: "ഇവിടെയുള്ളവരെപ്പറ്റി എനിക്ക് ഒന്നും പറയാൻ പറ്റില്ല.",
         Line.HOW_TO_CHECK: "എവിടെനിന്നാണ് വിളിക്കുന്നത്, അത് കുടുംബത്തിന് എങ്ങനെ ഉറപ്പാക്കാം?",
@@ -145,6 +152,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.MARATHI: {
         Line.HELLO: "नमस्कार. मी एक AI आहे, इथले फोन मी उचलते.",
         Line.WHO_AND_WHY: "कोण बोलतंय, आणि काय काम आहे?",
+        Line.WHAT_THEY_NEED: "आणि तुम्हाला त्यांच्याकडून काय हवं आहे?",
         Line.AN_AI: "मी एक AI आहे, माणूस नाही.",
         Line.SAYS_NOTHING: "इथल्या लोकांबद्दल मी काही सांगू शकत नाही.",
         Line.HOW_TO_CHECK: "तुम्ही कुठून बोलताय, आणि कुटुंब ते कसं तपासू शकेल?",
@@ -162,6 +170,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.GUJARATI: {
         Line.HELLO: "નમસ્તે. હું એક AI છું, અહીંના ફોન હું ઉપાડું છું.",
         Line.WHO_AND_WHY: "કોણ બોલો છો, અને શું કામ છે?",
+        Line.WHAT_THEY_NEED: "અને તમને એમની પાસેથી શું જોઈએ છે?",
         Line.AN_AI: "હું એક AI છું, માણસ નહીં.",
         Line.SAYS_NOTHING: "અહીંના લોકો વિશે હું કંઈ કહી શકું નહીં.",
         Line.HOW_TO_CHECK: "તમે ક્યાંથી બોલો છો, અને પરિવાર એ કેવી રીતે ચકાસી શકે?",
@@ -179,6 +188,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.PUNJABI: {
         Line.HELLO: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ। ਮੈਂ ਇੱਕ AI ਹਾਂ, ਇੱਥੇ ਦੇ ਫ਼ੋਨ ਮੈਂ ਚੁੱਕਦੀ ਹਾਂ।",
         Line.WHO_AND_WHY: "ਕੌਣ ਬੋਲ ਰਹੇ ਹੋ, ਤੇ ਕੀ ਕੰਮ ਹੈ?",
+        Line.WHAT_THEY_NEED: "ਤੇ ਤੁਹਾਨੂੰ ਉਹਨਾਂ ਤੋਂ ਕੀ ਚਾਹੀਦਾ ਹੈ?",
         Line.AN_AI: "ਮੈਂ ਇੱਕ AI ਹਾਂ, ਇਨਸਾਨ ਨਹੀਂ।",
         Line.SAYS_NOTHING: "ਇੱਥੇ ਦੇ ਲੋਕਾਂ ਬਾਰੇ ਮੈਂ ਕੁਝ ਨਹੀਂ ਦੱਸ ਸਕਦੀ।",
         Line.HOW_TO_CHECK: "ਤੁਸੀਂ ਕਿੱਥੋਂ ਬੋਲ ਰਹੇ ਹੋ, ਤੇ ਪਰਿਵਾਰ ਇਹ ਕਿਵੇਂ ਪਤਾ ਕਰ ਸਕਦਾ ਹੈ?",
@@ -196,6 +206,7 @@ LINES: Mapping[Language, Mapping[Line, str]] = {
     Language.ODIA: {
         Line.HELLO: "ନମସ୍କାର। ମୁଁ ଗୋଟିଏ AI, ଏଠାର ଫୋନ୍ ମୁଁ ଉଠାଏ।",
         Line.WHO_AND_WHY: "କିଏ କହୁଛନ୍ତି, ଆଉ କ'ଣ କାମ ଅଛି?",
+        Line.WHAT_THEY_NEED: "ଆଉ ଆପଣଙ୍କର ତାଙ୍କଠାରୁ କ'ଣ ଦରକାର?",
         Line.AN_AI: "ମୁଁ ଗୋଟିଏ AI, ମଣିଷ ନୁହେଁ।",
         Line.SAYS_NOTHING: "ଏଠାର ଲୋକଙ୍କ ବିଷୟରେ ମୁଁ କିଛି କହିପାରିବି ନାହିଁ।",
         Line.HOW_TO_CHECK: "ଆପଣ କେଉଁଠୁ କହୁଛନ୍ତି, ଆଉ ପରିବାର ତାହା କେମିତି ଯାଞ୍ଚ କରିବେ?",

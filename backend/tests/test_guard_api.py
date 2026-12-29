@@ -320,7 +320,9 @@ def test_a_typed_call_shows_each_step_and_saves_nothing(typed):
 
 def test_nobody_picks_up_in_a_typed_call(typed):
     typed.found = {"rest": {"why": 0.9, "errand": 0.9}}
-    rings_now = turn(typed, turn(typed).json()["call"], said=STRANGER).json()
+    asked = turn(typed, turn(typed).json()["call"], said=STRANGER).json()
+    assert [one["line"] for one in asked["says"]] == ["what_they_need"]
+    rings_now = turn(typed, asked["call"], said="Only the gate opened.").json()
     assert rings_now["state"] == "ringing"
     after = turn(typed, rings_now["call"], nobody_came=True).json()
     assert (after["state"], after["why"]) == ("message", "nobody_came")
@@ -329,7 +331,8 @@ def test_nobody_picks_up_in_a_typed_call(typed):
 def test_nobody_can_change_what_was_found(typed):
     sealed = turn(typed).json()["call"]
     text, _, seal = sealed.partition(".")
-    for wrong in (f"{text}x.{seal}", f"{text}.{seal[:-1]}0", "", "a.b"):
+    other_end = "1" if seal[-1] == "0" else "0"
+    for wrong in (f"{text}x.{seal}", f"{text}.{seal[:-1]}{other_end}", "", "a.b"):
         assert turn(typed, wrong, said="Hello").status_code == 409, wrong
     other = typed.user(typed.daughter)
     other["is_owner"] = True  # and nobody can take up somebody else's
