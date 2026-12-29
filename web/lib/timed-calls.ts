@@ -73,6 +73,7 @@ export function whyNotSet(detail: unknown, words: Words): string | null {
   const known: Record<string, string> = {
     ...{ harm: t.harm, money: t.money, advice: t.advice, as_the_user: t.as_the_user },
     ...{ changed: t.changed, not_written: t.not_written, not_checked: t.not_checked },
+    who_speaks: t.not_written, // they have just said it, so they aren't asked again
     ...{ too_soon: t.too_soon, too_far: t.too_far, too_late: t.too_late, approve_again: t.approve },
     ...{ other_number: line.other_number, other_country: line.other_country },
   };
