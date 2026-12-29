@@ -410,7 +410,8 @@ class Call:
             self.dispatch(Event.SERVICE_ERROR)
         else:
             self.dispatch(Event.OPENING_DONE)
-        self.disclosed.set()
+        finally:  # also when they hang up during it: what they said still has to be checked
+            self.disclosed.set()
 
     async def perform(self, move: Move) -> None:
         if move.state is State.TRANSLATING or self.interpreter:

@@ -158,6 +158,9 @@ def refuse_if_not_allowed(person: Person) -> None:
     """Before a message is made and before it is sent, in a voice or as text."""
     from .app import hides_hours
 
+    if person.is_practice:
+        # Nobody asked them for a yes, and the user can give them any name. The link could reach anyone.
+        raise HTTPException(409, "real_people_only")
     if not person.is_adult:
         raise HTTPException(409, "adults_only")
     reason = why_not_call(person, datetime.now(UTC))
@@ -337,7 +340,7 @@ async def of_link(code: str) -> sent_ones.Sent:
 async def waiting(code: str, *, text: bool | None = None) -> sent_ones.Sent:
     """`text`: only a text, or only a message in a voice."""
     found = await of_link(code)
-    if text not in (None, found.message.is_text):
+    if text not in (None, found.message.is_text) or found.person.is_practice:
         raise HTTPException(404, "This link has expired")
     if reason := why_not_reach(found.person, datetime.now(UTC)):
         raise HTTPException(409, reason)
