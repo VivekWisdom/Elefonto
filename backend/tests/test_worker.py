@@ -772,7 +772,7 @@ def test_what_they_said_over_the_opening_counts_when_they_hang_up_then(
 ):
     prism_says(monkeypatch, event)
     told = []
-    call.tell = told.append
+    call.tell = lambda kind, **_: told.append(kind)
 
     async def endless(*_args, **_named):
         await asyncio.Event().wait()

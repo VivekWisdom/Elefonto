@@ -142,6 +142,21 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     ask_time: false,
     reminder: { id: 1, starts: today, note: null, repeat: "weekly" },
   };
+  /** "This month" stands open on a computer. As in the app, the recap's own lines, labelled as a sample. */
+  const month = {
+    person_id: AGREED,
+    name: agreed.name,
+    title: null,
+    by_model: false,
+    lines: [t.flowers, t.umbrella].map((text) => ({
+      text,
+      when: recap.created_at,
+      yours: false,
+      is_sample: true,
+      is_letter: false,
+    })),
+    talked: [recap.created_at],
+  };
   const calendar: Calendar = {
     ahead: [reminder],
     talked: [{ person_id: AGREED, name: agreed.name, date: laterDate(today, -6) }],
@@ -176,6 +191,7 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     "/api/words": { keep: null, undecided: false, any_saved: false, endless: false },
     "/api/words/about-me": { any: false },
     "/api/calendar": calendar,
+    "/api/month": [month],
   };
   return (path) => {
     const plain = path.split("?")[0];

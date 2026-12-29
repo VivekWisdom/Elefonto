@@ -19,7 +19,7 @@ logger = logging.getLogger("elefonto.prism")
 MODEL = "sarvam-prism"
 TIMEOUT_SECONDS = 1.5
 TOLD_SECONDS = 8  # after the call
-RETRY_SECONDS = 0.3  # after a rate limit, for as long as the timeout allows
+RETRY_SECONDS = 0.5  # after a rate limit, then twice as long each time, or we would keep it up
 OVERLAP_TIMEOUT_SECONDS = 0.5  # the companion is still talking over them while we wait
 
 
@@ -29,7 +29,7 @@ class Reading(NamedTuple):
     refuses_mood: bool = False  # they don't want the user told about their mood
     stops: bool = False  # also when the event is an emergency, which comes first
     no_words: bool = False  # they don't want the chat written down
-    failed: bool = False  # Prism didn't answer
+    failed: bool = False  # Prism didn't answer, so none of this is known
 
 
 async def ask(sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]) -> dict:
@@ -47,11 +47,13 @@ async def ask_safely(
     """The answers, or None if Prism didn't give them in time."""
 
     async def until_it_answers() -> dict:
+        wait = RETRY_SECONDS
         while True:
             try:
                 return await ask(sarvam, questions, state)
             except TooManyRequestsError:
-                await asyncio.sleep(RETRY_SECONDS)
+                await asyncio.sleep(wait)
+                wait *= 2
 
     try:
         return await asyncio.wait_for(until_it_answers(), timeout)
@@ -67,17 +69,24 @@ async def understand(
     asked: str,
     language: Language,
     written: bool = False,
+    *,
+    seconds: float = TIMEOUT_SECONDS,
 ) -> Reading:
+    """Never raises. An answer that makes no sense counts as none."""
     questions = decisions.questions(state, language, written=written)
-    found = await ask_safely(TIMEOUT_SECONDS, sarvam, questions, turn(said, language, asked))
-    return Reading(
-        decisions.read(state, found, language, said),
-        decisions.is_unfinished(found),
-        decisions.refuses_mood(found),
-        decisions.asks_to_stop(state, found, language, said),
-        kept_words.refuses_words(found),
-        found is None,
-    )
+    try:
+        found = await ask_safely(seconds, sarvam, questions, turn(said, language, asked))
+        return Reading(
+            decisions.read(state, found, language, said),
+            decisions.is_unfinished(found),
+            decisions.refuses_mood(found),
+            decisions.asks_to_stop(state, found, language, said),
+            kept_words.refuses_words(found),
+            found is None,
+        )
+    except Exception as error:  # noqa: BLE001  whatever it was, the turn must be read again
+        logger.warning("Prism's answer was no use (%s)", type(error).__name__)
+        return Reading(decisions.read(state, None, language, said), failed=True)
 
 
 async def knows_user(
