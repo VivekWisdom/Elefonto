@@ -184,3 +184,21 @@ def test_a_space_that_could_not_be_filled_is_not_left_behind(place, monkeypatch)
     client = place.browser()
     assert client.post("/api/judges", json=ENTRY).status_code >= 500
     assert "space" not in client.cookies and place.db.rows("users") == []
+
+
+def test_they_are_greeted_by_the_name_they_signed_in_with_until_they_type_another(place):
+    client = judge(place)
+    me = client.get("/api/me").json()
+    assert (me["name"], me["name_is_made_up"]) == ("Judge", False)
+    client.patch("/api/me", json={"name": "Asha"})
+    client.post("/api/judges", json=ENTRY)
+    client.post("/api/sign-out")
+    client.post("/api/judges", json=ENTRY)
+    assert client.get("/api/me").json()["name"] == "Asha"
+
+
+def test_a_space_from_before_gets_that_name_at_the_next_sign_in(place):
+    client = judge(place)
+    client.patch("/api/me", json={"name": "Rohan"})
+    client.post("/api/judges", json=ENTRY)
+    assert client.get("/api/me").json()["name"] == "Judge"

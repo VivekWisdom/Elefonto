@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, limitReached, ownApi } from "@/lib/api";
 import { forgetClosed, hasClosed } from "@/lib/closed-space";
+import { askAgain } from "@/lib/tour";
 import { primary, quiet } from "@/lib/ui";
 import { remembered, useWords } from "./screens";
 
@@ -43,6 +44,7 @@ export function TryIt({ to, className = "" }: { to?: string; className?: string 
     setError(null);
     try {
       await ownApi("/api/visit", { method: "POST" });
+      askAgain();
       const language = remembered();
       if (language !== "en") await ownApi("/api/me", { method: "PATCH", json: { language } });
       enter(to);
@@ -58,6 +60,7 @@ export function TryIt({ to, className = "" }: { to?: string; className?: string 
     try {
       await ownApi("/api/visit/again", { method: "POST" });
       forgetClosed();
+      askAgain();
       enter(to);
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 404) {

@@ -30,6 +30,12 @@ class Door:
     ends: datetime
     test_user_id: int | None = None
 
+    @property
+    def called(self) -> str:
+        """They are greeted by the name they signed in with, and can change it in the setup."""
+        name = self.name.strip()
+        return (name[:1].upper() + name[1:])[:40]
+
     def opens_with(self, name: str, password: str) -> bool:
         same_name = hmac.compare_digest(name.strip().lower().encode(), self.name.lower().encode())
         same_password = hmac.compare_digest(password.strip().encode(), self.password.encode())

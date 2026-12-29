@@ -115,7 +115,7 @@ export function TodayScreen() {
                 {urgent}
                 <OnTheLineNow people={onTheLine.on} />
               </Column>
-              <Column className={LAST}>{data.setup === "done" && <TourOffer />}</Column>
+              <Column className={LAST}>{data.setup !== "open" && <TourOffer />}</Column>
               <Column className={BESIDE}>
                 {rang}
                 <ReadyToTalk people={data.ready} />
@@ -279,7 +279,7 @@ export function TodayScreen() {
               {!urgent && <OnTheLineNow people={onTheLine.on} />}
             </Column>
             <Column className={LAST}>
-              {!urgent && !calling && data.setup === "done" && <TourOffer />}
+              {!urgent && !calling && data.setup !== "open" && <TourOffer />}
             </Column>
             <Column className={BESIDE}>
               {/* Someone who may need help comes before what others answered. */}

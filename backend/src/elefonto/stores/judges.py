@@ -16,9 +16,9 @@ AFTERNOONS = week.Free.model_validate(
 )
 
 
-async def fill(user: store.User, now: datetime, test_user_id: int | None = None) -> int:
-    """Returns the number of the family's circle."""
-    you, practice = MADE_UP_NAMES[Language.ENGLISH]
+async def fill(user: store.User, now: datetime, you: str, test_user_id: int | None = None) -> int:
+    """Returns the number of the family's circle. `you`: what they are called until they say another."""
+    _, practice = MADE_UP_NAMES[Language.ENGLISH]
     await store.change_user(
         user.id,
         is_judge=True,

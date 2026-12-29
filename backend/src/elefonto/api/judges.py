@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from .. import store
 from ..core import judges, limits
+from ..core.language import is_made_up
 from ..stores import judges as filled
 from ..stores import test_users
 from . import circles, phone
@@ -51,10 +52,12 @@ async def open_space(
 
     here = await store.find_user(app.key_of(space)) if space else None
     if is_theirs(here):
+        await call_by_name(here, door)
         return Opened()  # pressed twice: keep the space they have
     before = await store.find_user(app.key_of(closed)) if closed else None
     if closed and is_theirs(before):
         token, user = closed, before  # the one they closed here
+        await call_by_name(user, door)
         response.delete_cookie(app.CLOSED_COOKIE)
     else:
         # Not by their internet connection: several judges may sit in one room.
@@ -67,6 +70,12 @@ async def open_space(
         opened.again_until = datetime.fromisoformat(here.expires_at)
     app.give_cookie(request, response, app.COOKIE, token, app.left_of(user))
     return opened
+
+
+async def call_by_name(user: store.User, door: judges.Door) -> None:
+    """A space from before they were called by it. A name that they typed always stays."""
+    if is_made_up(user.name):
+        await store.change_user(user.id, name=door.called)
 
 
 async def which_door(entry: Entry, now: datetime) -> judges.Door | None:
@@ -94,7 +103,7 @@ async def new_space(door: judges.Door) -> tuple[str, store.User]:
     now = datetime.now(UTC)
     token, _, user = await app.new_space(lasts=door.ends - now)
     try:
-        family = await filled.fill(user, now, door.test_user_id)
+        family = await filled.fill(user, now, door.called, door.test_user_id)
         await _plan(user, family)
     except Exception:
         await store.forget_user(user.id)  # half a space would only confuse them
