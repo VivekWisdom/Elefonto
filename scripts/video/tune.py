@@ -4,7 +4,7 @@ used. Everything is stereo: an array with two columns."""
 import numpy as np
 
 RATE = 48000
-BEAT = 60 / 108
+BEAT = 60 / 104
 A4 = 440.0
 # Eight bars in D: the low note, and the chord above it.
 CHORDS = [

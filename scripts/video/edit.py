@@ -26,26 +26,14 @@ SWEEP = 0.5  # how long one scene takes to follow another
 TAP = 0.6
 LOUD = 0.12
 EMPTY = 12_000  # bytes in a picture with nothing on it
+NARRATOR_QUICKER = 1.07
 
 
-def sound(path: Path) -> np.ndarray:
-    command = [
-        "ffmpeg",
-        "-v",
-        "error",
-        "-i",
-        path,
-        "-ac",
-        "1",
-        "-ar",
-        str(RATE),
-        "-f",
-        "f32le",
-        "-",
-    ]
-    return np.frombuffer(
-        subprocess.run(command, capture_output=True, check=True).stdout, np.float32
-    )
+def sound(path: Path, quicker: float = 1) -> np.ndarray:
+    command = ["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(RATE)]
+    command += ["-af", f"atempo={quicker}"] if quicker != 1 else []
+    made = subprocess.run([*command, "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(made, np.float32)
 
 
 def level(wave: np.ndarray) -> float:
@@ -55,10 +43,10 @@ def level(wave: np.ndarray) -> float:
 def tight(wave: np.ndarray, longest: float = 0.26) -> np.ndarray:
     """Without the silence around it, and with no pause longer than this."""
     step = RATE // 100
-    loud = np.sqrt((wave[: len(wave) // step * step].reshape(-1, step) ** 2).mean(1)) > 0.005
+    loud = np.sqrt((wave[: len(wave) // step * step].reshape(-1, step) ** 2).mean(1)) > 0.01
     on = np.flatnonzero(loud)
     kept, still = [], 0
-    for at in range(max(0, on[0] - 5), min(len(loud), on[-1] + 12)):
+    for at in range(max(0, on[0] - 3), min(len(loud), on[-1] + 9)):
         still = 0 if loud[at] else still + 1
         if still * 0.01 <= longest:
             kept.append(wave[at * step : (at + 1) * step])
@@ -98,8 +86,12 @@ class Edit:
         names = ("contacts", "circles", "elephant", "join-me", "join-them", "busy-me")
         self.films = {name: Film(shots, name) for name in names}
         self.voices = {
-            one.stem: tight(sound(one), 0.24 if one.stem in NARRATION else 0.18)
+            one.stem: tight(sound(one, NARRATOR_QUICKER if one.stem in NARRATION else 1))
             for one in sorted((folder / "voices").glob("*.wav"))
+        }
+        self.calls = {
+            name: sound(shots / name / "sound.webm")
+            for name in ("elephant", "join-them", "busy-them")
         }
         self.now = 0.0
         self.scenes: list[tuple] = []
@@ -121,12 +113,17 @@ class Edit:
     def effect(self, after: float, wave: np.ndarray, loud: float, pan: float = 0) -> None:
         self.effects.append((self.now + after, wave, loud, pan))
 
-    def lines(self, script: dict, after: float, gap: float = 0.13, gaps=None) -> dict:
+    def lines(self, script: dict, call: str, after: float, gap: float = 0.16, gaps=None) -> dict:
         """People and the AI, one after the other: when each begins and ends, and how open the mouth
         is."""
         found = {}
-        for name, (who, words, means, clip, clock) in script.items():
-            wave = self.voices[clip]
+        for name, (who, words, means, clips, clock) in script.items():
+            pieces = [
+                self.voices[one] if isinstance(one, str) else tight(self.piece(call, *one))
+                for one in clips
+            ]
+            silence = np.zeros(int(0.12 * RATE), np.float32)
+            wave = np.concatenate([p for one in pieces for p in (one, silence)][:-1])
             after += (gaps or {}).get(name, gap)
             ends = after + len(wave) / RATE
             self.said.append((self.now + after, wave, 1.06 if who != "AI" else 1.0))
@@ -138,6 +135,11 @@ class Edit:
             found[name] = (after, ends, who, words, means, clock, mouth)
             after = ends
         return found
+
+    def piece(self, call: str, starts: float, ends: float) -> np.ndarray:
+        """What the phone played then, on its own clock."""
+        first, last = (int(when * RATE) for when in (starts, ends))
+        return self.calls[call][first:last]
 
     @staticmethod
     def speaking(found: dict, t: float, hold: float = 0.12) -> dict:
@@ -188,7 +190,7 @@ class Edit:
         self.effect(word, thud(), 0.55)
         self.scene(
             "tomorrow",
-            stops + 0.55,
+            stops + 0.6,
             lambda t: {},
             0,
             {"mean": 0.35, "every": every, "thinks": 1.0, "flips": flips, "word": word},
@@ -232,16 +234,16 @@ class Edit:
             return {"home": "shots/home/top.png", "press": [956, 776], "shot": shot}
 
         cues = {"press": press, "phone": phone, "added": added}
-        self.scene("setup", max(adds + 0.35, added[3] + 1.25), draw, 1, cues)
+        self.scene("setup", max(adds + 0.35, added[3] + 1.2), draw, 1, cues)
 
     def elephant(self) -> None:
         film = self.films["elephant"]
         self.band("soft")
         ends = self.tell("tell", 0.3)
-        tap = 2.8
+        tap = 2.6
         self.effect(tap, click(), 0.6)
         self.effect(tap + 0.25, chime(74, 81), 0.1, 0.4)
-        found = self.lines(ELEPHANT, ends, 0.14)
+        found = self.lines(ELEPHANT, "elephant", ends + 0.05, 0.22)
         leaves = found["yes-call"][1]
         clock = self.clock(
             found,
@@ -275,7 +277,7 @@ class Edit:
         press = answers - 0.55
         self.effect(press, click(), 0.6)
         self.effect(answers, chime(69, 74), 0.1, -0.4)
-        found = self.lines(first, answers, 0.18)
+        found = self.lines(first, "join-them", answers, 0.3)
         stops = found["yes"][1]
         clock = self.clock(
             found, [(0, 0.3), (press, 1.6), (answers + 0.1, 5.5)], [(stops + 0.5, 15.2)]
@@ -288,7 +290,7 @@ class Edit:
             {"answers": answers},
         )
 
-        found = self.lines({"brings": JOIN["brings"]}, 0.0, 0.1)
+        found = self.lines({"brings": JOIN["brings"]}, "join-them", 0.0, 0.1)
         stops = found["brings"][1]
         press = stops - 0.35
         self.effect(0.15, chime(78, 81, 86), 0.1)
@@ -305,13 +307,13 @@ class Edit:
         )
 
         self.band("close")
-        found = self.lines({"here": JOIN["here"]}, 0.0, 0.2)
-        alone = self.tell("alone", found["here"][1] + 0.2)
-        leaves = found["here"][1] + 0.25
+        found = self.lines({"here": JOIN["here"]}, "join-them", 0.0, 0.3)
+        alone = self.tell("alone", found["here"][1] + 0.3)
+        leaves = found["here"][1] + 0.35
         two = leaves + 0.42 * (alone - leaves)
         self.effect(leaves + 0.3, chime(81, 74), 0.08)
         script = {k: JOIN[k] for k in ("hello", "happy", "miss", "home")}
-        talks = self.lines(script, alone, 0.13)
+        talks = self.lines(script, "join-them", alone + 0.05, 0.16)
         cues = {"leaves": leaves, "two": two, "hello": talks["hello"][0]}
         self.scene(
             "together", talks["home"][1] + 0.4, lambda t: self.speaking(found | talks, t), 1, cues
@@ -330,9 +332,9 @@ class Edit:
             "cannot", press + 0.35, lambda t: {"shot": me.at(float(np.interp(t, times, there)))}, 1
         )
         said = 0.3 + len(whole) / RATE - self.scenes[-1][1] + self.scenes[-1][0]
-        found = self.lines(BUSY, said, 0.14)
-        self.effect(found["halwa"][0] + 0.55, pop(74), 0.25, 0.1)
-        self.effect(found["secret"][0] + 1.6, pop(78), 0.25, 0.1)
+        found = self.lines(BUSY, "busy-them", said + 0.05, 0.16)
+        self.effect(found["halwa"][0] + 0.7, pop(74), 0.25, 0.1)
+        self.effect(found["secret"][0] + 1.9, pop(78), 0.25, 0.1)
         cues = {k: v[0] for k, v in found.items()} | {"first": found["day"][0]}
         self.scene(
             "company", found["promise"][1] + 0.35, lambda t: self.speaking(found, t), 0, cues
@@ -363,7 +365,7 @@ class Edit:
         for at in range(3):
             self.effect(memory + 0.35 + at * 0.28, pop(76 + 3 * at), 0.16, 0.4)
         self.effect(keeps + 0.75, thud(), 0.4)
-        self.scene("ears", ends + 0.35, lambda t: {}, 0, {"memory": memory, "keeps": keeps})
+        self.scene("ears", ends + 0.3, lambda t: {}, 0, {"memory": memory, "keeps": keeps})
 
     def line(self) -> None:
         ends = self.tell("phone", 0.25)
@@ -390,7 +392,7 @@ class Edit:
         }
         cues = {"number": number, "switch": switch, "on": on}
         cues |= {"calls": calls, "press": press, "rings": rings, "answers": rings + 1.9}
-        self.scene("line", max(stops + 0.4, rings + 2.4), lambda t: shots, 1, cues)
+        self.scene("line", max(stops + 0.25, rings + 2.2), lambda t: shots, 1, cues)
 
     def more(self) -> None:
         self.band("full")
@@ -410,7 +412,7 @@ class Edit:
         )
         ends = self.tell("plan", 0.2)
         shots = {"plan": "shots/week/plan.png", "calendar": "shots/week/calendar.png"}
-        self.scene("plan", ends + 0.45, lambda t: shots, -1, {"calendar": ends - 0.55})
+        self.scene("plan", ends + 0.75, lambda t: shots, -1, {"calendar": ends - 0.55})
 
         ends = self.tell("translate", 0.2)
         eleven = ends + 0.05
@@ -420,7 +422,7 @@ class Edit:
                 0.25 + at * 0.27, pop(69 + [0, 5, 2, 7, 4, 9][at % 6]), 0.09, (-1) ** at * 0.5
             )
         self.effect(eleven, thud(), 0.4)
-        self.scene("eleven", ends + 0.5, lambda t: {}, "iris", {"eleven": eleven})
+        self.scene("eleven", ends + 0.45, lambda t: {}, "iris", {"eleven": eleven})
 
         ends = self.tell("control", 0.2)
         cues = {"memories": 0.2 + 0.56 * (ends - 0.2)}
@@ -432,7 +434,7 @@ class Edit:
             self.effect(cues[name], thud(), 0.3)
         cues["always"] = ends + 0.08
         ends = self.tell("always", cues["always"])
-        self.scene("control", ends + 0.35, lambda t: {}, 1, cues)
+        self.scene("control", ends + 0.4, lambda t: {}, 1, cues)
 
         self.band("still")
         ends = self.tell("today", 0.3)
@@ -440,18 +442,18 @@ class Edit:
         self.effect(turn, chime(74, 78, 81, 86), 0.16)
         self.effect(turn, thud(), 0.45)
         self.band("full", turn)
-        self.scene("today", turn + 1.6, lambda t: {}, 1, {"line": 0.3, "turn": turn})
+        self.scene("today", turn + 1.5, lambda t: {}, 1, {"line": 0.3, "turn": turn})
         ends = self.tell("android", 0.3)
         opens = 1.15
         self.effect(opens, click(), 0.6)
         self.effect(opens + 0.1, chime(74, 81), 0.1)
         shot = {"shot": {"src": "shots/line/today.png"}}
-        self.scene("android", ends + 0.35, lambda t: shot, 1, {"opens": opens})
+        self.scene("android", max(ends + 0.3, opens + 1.4), lambda t: shot, 1, {"opens": opens})
         ends = self.tell("end", 0.6)
         site = ends + 0.1
         self.effect(site, chime(81, 86), 0.1)
         self.scene(
-            "end", site + 2.4, lambda t: {"small": SMALL}, "iris", {"line": 0.6, "site": site}
+            "end", site + 2.3, lambda t: {"small": SMALL}, "iris", {"line": 0.6, "site": site}
         )
 
     # --- sound
@@ -548,15 +550,6 @@ async def draw(edit: Edit, moments: list[float], names: list[Path], sharp: float
         await asyncio.gather(*(work(first) for first in range(min(BROWSERS, len(moments)))))
 
 
-def loudness(mixed: Path) -> float:
-    """The whole film is made louder by one amount. Anything cleverer makes the music pump."""
-    command = ["ffmpeg", "-hide_banner", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", mixed]
-    told = subprocess.run(
-        [*command, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, check=True
-    )
-    return float(told.stderr.rsplit("I:", 1)[1].split()[0])
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Cut the film")
     parser.add_argument("folder", type=Path)
@@ -589,8 +582,7 @@ def main() -> None:
     (folder / f"{args.name}.vtt").write_text(edit.captions())
     command = ["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", drawn / "%05d.jpg"]
     command += ["-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", edit.mix()]
-    command += ["-af", f"volume={-15 - loudness(edit.mix()):.2f}dB,alimiter=limit=0.84:level=false"]
-    command += ["-ar", str(RATE)]
+    command += ["-af", "loudnorm=I=-15:TP=-1.5:LRA=11", "-ar", str(RATE)]
     command += ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p"]
     command += ["-c:a", "aac", "-b:a", "256k", "-shortest", "-map_metadata", "-1"]
     command += ["-movflags", "+faststart", folder / f"{args.name}.mp4"]

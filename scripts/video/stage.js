@@ -389,7 +389,7 @@
       const line = cord([712, 640], [1248, 640], sag, tight > 0.5 ? loud : 0, t);
       const grip = [960, 640 + sag];
       return `${camera(`${rooms({ t, apart, table: false, him: { talk: talk.Rohan, smile: 1, arm: "phone" }, her: { talk: talk.Mammi, smile: 1, arm: "phone" } })}
-        ${svg(`${string(line, 19)}${gone < 1 ? elephant(grip[0] - 170, grip[1] + 215 + 700 * gone, 3.4, { t, state: gone > 0 ? "goodbye" : "hello", ground: "#4a4034" }) : ""}${t > c.leaves + 1 ? hearts(960, 560, t - c.leaves - 1, 7) : ""}`)}`, mix(960, on, 0.75), 620, 1 + 0.045 * smooth((t - c.leaves) / 4))}
+        ${svg(`${string(line, 19)}${gone < 1 ? elephant(grip[0] - 170, grip[1] + 215 + 700 * gone, 3.4, { t, state: gone > 0 ? "goodbye" : "hello", ground: "#4a4034" }) : ""}`)}`, mix(960, on, 0.75), 620, 1 + 0.045 * smooth((t - c.leaves) / 4))}
         <div class="layer" style="background:linear-gradient(transparent 62%, rgb(12 6 3 / .74) 92%)"></div>
         ${type("The AI leaves.", 960, 80, 132, t - c.leaves, { align: "center", leaves: c.two - c.leaves - 0.1 })}${type("Just the *two of you.", 960, 80, 132, t - c.two, { align: "center", leaves: c.hello - c.two + 0.3 })}
         ${said ? says(said, 210, 800, 1500, t - said[3], { align: "center", size: 78 }) : ""}`;
@@ -406,8 +406,8 @@
     company: (now) => {
       const { t, c, talk, said } = now;
       const she = person("mammi", mix(1900, 1490, spring(t * 1.3)), 1110, 2.5, { faces: -1, t, seed: 2, talk: talk.Mammi, smile: 1, arm: "phone", tilt: t > c.secret && t < c.promise ? 9 : 0 });
-      const sweet = spring((t - c.halwa - 0.55) * 1.6) * (1 - smooth((t - c.secret + 0.25) / 0.25));
-      const knit = spring((t - c.secret - 1.6) * 1.6);
+      const sweet = spring((t - c.halwa - 0.7) * 1.6) * (1 - smooth((t - c.secret + 0.25) / 0.25));
+      const knit = spring((t - c.secret - 1.9) * 1.6);
       return camera(`${ground("#5b3560", "#8d5a94", 62, 42)}${svg(`${disc(1470, 560, 450, "#8d5a94", t)}${lamp(1790, 150, 0.6)}${she}${string(cord([770, 830], [1250, 700], 150, max(talk.AI, talk.Mammi) * 0.6, t), 15)}
         ${elephant(520, 1090 + 300 * (1 - spring(t * 1.5)), 4.3, { t, state: talk.AI > 0.08 ? "hello" : "company", ground: "#5b3560" })}${sweet > 0.01 ? halwa(1010, 520, 1.25 * sweet, t) : ""}${knit > 0.01 ? sweater(1010, 440, 0.95 * knit, t) : ""}`)}
         ${t < c.first ? type("Elefonto keeps Mammi company.", 100, 110, 96, t - 0.1, { leaves: c.first - 0.35 }) : ""}
@@ -544,7 +544,7 @@
       const tight = spring((t - c.turn - 0.7) * 1.1);
       const calls = t > c.turn + 0.45;
       return `${camera(`${rooms({ t, day, apart: day ? 1 - smooth((t - c.turn - 0.6) / 0.7) : 1, shut: day ? smooth((t - c.turn - 0.1) / 0.3) : 0, him: { smile: day ? 1 : -0.2, tilt: day ? 0 : 10, arm: calls ? "phone" : undefined }, her: { smile: day ? 1 : -0.2, tilt: day ? 0 : 8, arm: t > c.turn + 0.85 ? "phone" : undefined } })}
-        ${svg(`${day ? string(cord([712, 640], [1248, 640], mix(400, 40, clamp(tight, 0, 1.15)), tight > 0.4 ? 0.35 : 0, t), 19, false) : ""}${tight > 0.6 ? hearts(960, 560, t + 2, 7) : ""}`)}`, 960, 640, 1 + 0.06 * smooth(t / c.end))}
+        ${svg(`${day ? string(cord([712, 640], [1248, 640], mix(400, 40, clamp(tight, 0, 1.15)), tight > 0.4 ? 0.35 : 0, t), 19, false) : ""}`)}`, 960, 640, 1 + 0.06 * smooth(t / c.end))}
         <div class="layer" style="background:#fff3dc;opacity:${n(flash)}"></div>
         ${type(["Don’t wait for tomorrow."], 960, 84, 116, t - c.line, { align: "center", leaves: c.turn - c.line - 0.1 })}
         ${day ? `<div class="paper" style="left:838px;top:90px;width:244px;height:240px;overflow:hidden;text-align:center;transform:scale(${n(max(0, spring((t - c.turn) * 1.8)))}) rotate(-3deg)"><div style="height:62px;background:${GREEN}"></div><p class="big" style="font-size:88px;padding-top:42px">Today</p></div>` : ""}`;

@@ -12,16 +12,10 @@ ADDRESS = "https://api.sarvam.ai/text-to-speech"
 
 
 async def speak(
-    speaker: str,
-    text: str,
-    language: Language,
-    feeling: str = "",
-    pace: float = 1.0,
-    pitch: float = 0,
-    take: int = 0,
+    speaker: str, text: str, language: Language, feeling: str = "", pace: float = 1.0, take: int = 0
 ) -> bytes:
     """Each is made once and then kept, so another cut costs nothing."""
-    path = voice.bulbul_path(f"film 48 {speaker} {feeling} {pitch} {take}", language, text, pace)
+    path = voice.bulbul_path(f"film {speaker} {feeling}{take or ''}", language, text, pace)
     if not path.exists():
         wanted = {
             "model": os.environ["SARVAM_EXPRESSIVE_TTS_MODEL"],
@@ -29,8 +23,6 @@ async def speak(
             "language_code": code(language),
             "speaker": speaker,
             "pace": pace,
-            "pitch": pitch,
-            "speech_sample_rate": 48000,  # it sounds dull without this
         }
         headers = {"api-subscription-key": os.environ["SARVAM_API_KEY"]}
         async with httpx.AsyncClient(timeout=60, headers=headers) as http:
