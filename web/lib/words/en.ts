@@ -386,9 +386,9 @@ export const en = {
   askFirst: {
     /** What to tell them. A mood is noted only for adults. */
     adult:
-      "Tell them you’ll sometimes send a link for a call. When they open it, an AI speaks first, maybe in a copy of your voice, and always says it’s an AI. It passes on what they share and how they seem, except what they ask it to keep. They can say “stop calling me” at any time.",
+      "You send them a link for a call. An AI speaks first, maybe in a copy of your voice, and tells you what they say and how they seem. They can say “stop calling me” at any time.",
     minor:
-      "They’re under 18, so ask a parent or guardian too. Tell them both that you’ll sometimes send a link for a call. When it’s opened, an AI speaks first, maybe in a copy of your voice, and always says it’s an AI. Then it connects you two. It doesn’t chat with them. If they’re busy, it asks for a better time and tells you. They can say “stop calling me” at any time.",
+      "They’re under 18, so ask a parent or guardian too. You send a link for a call. An AI speaks first, maybe in a copy of your voice, then connects you two. They can say “stop calling me” at any time.",
     message: "A message you can send them",
     copyMessage: "Copy the message",
     stillYes: (name: string) => `I asked ${name}, and they’re still happy to get these calls.`,
@@ -1221,7 +1221,8 @@ export const en = {
     other_language: `${app.name} AI can only ring a phone in Hindi or English so far.`,
     no_number: `Save their number first. Then ${app.name} AI can ring it.`,
     /** What to tell them beside what they hear about links (`askFirst.adult`). */
-    tell: "Tell them that an AI may also ring their ordinary phone, that you get a summary of the call, and that Sarvam records it.",
+    tell:
+      "An AI may also ring their ordinary phone. You get a summary of the call, and Sarvam records it.",
     /** Added for someone with an account. */
     tellAccount: `If they tell ${app.name} AI that they don’t want such calls, that also ends the connection between you two here.`,
     not_told: "They haven’t said yes to this yet.",
@@ -1261,7 +1262,8 @@ export const en = {
     too_soon: "That time has passed, or is only a moment away. Choose a later one.",
     too_far: "Choose a day within a year.",
     too_late: "This call is starting already.",
-    tell: "Tell them that an AI may ring at times you set. Sarvam records the call. What they say is written down for you, an AI reads it to tell you what stands out, and it notes how they seem.",
+    tell:
+      "At times you set, it rings by itself, and writes down for you what they say and how they seem.",
     ringing: `${app.name} AI is ringing them`,
     connected: "Someone picked up",
     no_answer: "Nobody picked up",

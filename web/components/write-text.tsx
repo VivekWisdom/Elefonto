@@ -8,17 +8,25 @@ import type { Person } from "@/lib/people";
 import { TEXT_PAGE } from "@/lib/to-them";
 import { field, primary, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
-import { whyItFailed } from "./voice-message";
+import { LONGEST as IN_VOICE, whyItFailed } from "./voice-message";
 
 const LONGEST = 300; // as in core/message.py
 
 type Link = { code: string; language: CallLanguage };
 
+type Props = {
+  person: Person;
+  /** What is in the box. The chat keeps it, because the box goes while they speak. */
+  text: string;
+  onText: React.Dispatch<React.SetStateAction<string>>;
+  onSent: () => void;
+  onSpeak?: () => void;
+};
+
 /** To someone without an account. The user sends the link to it themselves. */
-export function WriteText({ person, onSent }: { person: Person; onSent: () => void }) {
+export function WriteText({ person, text, onText, onSent, onSpeak }: Props) {
   const words = useWords();
   const t = words.chat;
-  const [text, setText] = useState("");
   const [link, setLink] = useState<Link | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +48,7 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
       // As it was typed: nothing is tidied up on the way.
       setLink(await api<Link>(`/api/people/${person.id}/texts`, { method: "POST", json: { text } }));
       // What they typed while it was being sent is still there for the next one.
-      setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
+      onText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
       onSent();
     } catch (reason) {
       setError(whyItFailed(reason, words, true));
@@ -75,8 +83,9 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
       longest={LONGEST}
       busy={busy}
       error={error}
-      onChange={setText}
+      onChange={onText}
       onSend={() => void send()}
+      onSpeak={onSpeak}
     />
   );
 }
@@ -89,10 +98,32 @@ type Writes = {
   error: string | null;
   onChange: (text: string) => void;
   onSend: () => void;
+  /** Only where they can send a message in their own voice. */
+  onSpeak?: () => void;
 };
 
+/** The way to a message in the user's own voice: beside the box, or with its name where there is none. */
+export function SpeakButton({ named, ...rest }: { named?: boolean; disabled?: boolean; onClick: () => void }) {
+  const t = useWords().family;
+  return (
+    <button
+      type="button"
+      aria-label={named ? undefined : t.sayTitle}
+      title={named ? undefined : t.sayTitle}
+      className={named ? secondary : `${secondary} w-14! shrink-0 px-0! text-accent wide:min-h-14!`}
+      {...rest}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden className="size-7 shrink-0 fill-none stroke-current stroke-2">
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" />
+      </svg>
+      {named && t.sayTitle}
+    </button>
+  );
+}
+
 /** One line to write in, which grows with the words. */
-export function Writing({ box, text, longest, busy, error, onChange, onSend }: Writes) {
+export function Writing({ box, text, longest, busy, error, onChange, onSend, onSpeak }: Writes) {
   const t = useWords().chat;
   return (
     <form
@@ -104,6 +135,8 @@ export function Writing({ box, text, longest, busy, error, onChange, onSend }: W
     >
       {/* "Send" is beside it, so nothing below moves once that goes, and a second tap lands nowhere. */}
       <div className="flex items-end gap-2">
+        {/* Never where "Send" was, or that second tap would switch the microphone on. */}
+        {onSpeak && <SpeakButton disabled={busy || text.length > IN_VOICE} onClick={onSpeak} />}
         <textarea
           ref={box}
           required

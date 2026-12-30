@@ -111,6 +111,13 @@ test("asking for their yes names the AI and calls it one, and only an adult may 
   }
 });
 
+test("the message that asks for their yes is short enough to be read, also with all that may be in it", () => {
+  for (const language of ALL_LANGUAGES) {
+    const says = (...more: boolean[]) => messageAsking(language, "Mammi", true, app.name, ...more).length;
+    assert.ok(says() <= 460 && says(true, true, true) <= 880, `${language}: ${says()}, ${says(true, true, true)}`);
+  }
+});
+
 test("that a chat is written down is said in every language, and only when it is so", () => {
   const seen = new Set<string>();
   for (const language of ALL_LANGUAGES) {

@@ -491,3 +491,13 @@ test("Today says that someone wrote, apart from an answer, and never what", asyn
   assert.ok(rows[0].includes("Kamla") && rows[0].includes(en.notify.wrote));
   assert.ok(rows[1].includes("Tara") && rows[1].includes(en.family.answered));
 });
+
+test("where there is no box yet, the way to a message in one's own voice has its name on it", async () => {
+  answers["/api/me"] = { ...madeUpMe(en), can_send_messages: true };
+  answers[CHAT] = asks("wait");
+  const shown = await chat();
+  await shown.press(en.family.sayTitle);
+  assert.ok(shown.all("button").some((one) => one.text === en.back));
+  answers[CHAT] = asks("on"); // then it is the microphone beside the box
+  assert.ok(!(await chat()).text().includes(en.family.sayTitle));
+});
