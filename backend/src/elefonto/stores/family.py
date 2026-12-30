@@ -40,7 +40,10 @@ def _read(row: dict) -> FamilyCall | None:
     return None if family.is_over(found.created_at, datetime.now(UTC)) else found
 
 
-async def add(host: store.User, host_name: str, secret: str) -> FamilyCall:
+async def add(
+    host: store.User, host_name: str, secret: str, circle_id: int | None = None
+) -> FamilyCall | None:
+    """None: that circle has an open call already. The database knows it, also of two at once."""
     new = uuid4()
     row = {
         "id": str(new),
@@ -48,8 +51,24 @@ async def add(host: store.User, host_name: str, secret: str) -> FamilyCall:
         "host_name": host_name,
         "code_key": family.code_key(secret, family.code(secret, new, 0)),
     }
-    saved = (await store._send("POST", "family_calls", json=row))[0]
-    return FamilyCall(new, host, host_name, datetime.fromisoformat(saved["created_at"]))
+    if circle_id is None:
+        saved = await store._send("POST", "family_calls", json=row)
+    else:
+        await forget_old(circle_id)  # its row stays until the clean-up, and there is room for one
+        saved = await store._send(
+            "POST",
+            "family_calls",
+            prefer="resolution=ignore-duplicates",
+            params={"on_conflict": "circle_id"},
+            json=row | {"circle_id": circle_id},
+        )
+    if not saved:
+        return None
+    return FamilyCall(new, host, host_name, datetime.fromisoformat(saved[0]["created_at"]))
+
+
+async def of_circle(user_id: int, circle_id: int) -> FamilyCall | None:
+    return await _find(user_id=f"eq.{user_id}", circle_id=f"eq.{circle_id}")
 
 
 async def _find(**wanted: str) -> FamilyCall | None:
@@ -107,6 +126,9 @@ async def forget(call: UUID) -> None:
     await store._send("DELETE", "family_calls", params={"id": f"eq.{call}"})
 
 
-async def forget_old() -> None:
+async def forget_old(circle_id: int | None = None) -> None:
     before = (datetime.now(UTC) - family.LINK_LASTS).isoformat()
-    await store._send("DELETE", "family_calls", params={"created_at": f"lte.{before}"})
+    params = {"created_at": f"lte.{before}"}
+    if circle_id is not None:
+        params["circle_id"] = f"eq.{circle_id}"
+    await store._send("DELETE", "family_calls", params=params)

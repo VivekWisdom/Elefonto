@@ -27,7 +27,7 @@ from ..rooms import FamilyNote, FamilyStatus, family_room
 from ..stores import family as calls
 from ..stores.family import FamilyCall
 from ..switches import Feature
-from . import places
+from . import circles, places
 from .who import MyUser
 
 logger = logging.getLogger("elefonto.families")
@@ -60,6 +60,7 @@ Proof = Annotated[str, Field(min_length=1, max_length=200)]
 class NewCall(BaseModel, extra="forbid"):
     language: Language  # of the host. Nothing is kept of it: they choose again when they come in
     name: Name | None = None
+    circle_id: int | None = None  # it has one open call at most: a second press finds the first
 
 
 class Started(BaseModel):
@@ -360,13 +361,34 @@ async def start(user: MyUser, new: NewCall) -> Started:
         raise HTTPException(404, "There are no family calls")
     if not user.is_kept:
         raise HTTPException(403, "sign_in_first")
+    circle = await circles.my_circle(new.circle_id, user) if new.circle_id is not None else None
+    if circle:
+        if there := await calls.of_circle(user.id, circle.id):
+            return _started(there)
+        if circles.is_too_large(circle, await circles.may_be_in_one(user)):
+            raise HTTPException(409, "too_many")
     if user.is_visitor and (reason := await budget.used_up(limits.Kind.FAMILY, user)):
         raise HTTPException(429, reason)
     if await calls.open_ones(user.id) >= family.LINKS_AT_ONCE:
         raise HTTPException(429, limits.TooMany.YOURS)
-    call = await calls.add(user, new.name or clean_name(user.name), _secret())
+    name = new.name or clean_name(user.name)
+    call = await calls.add(user, name, _secret(), circle.id if circle else None)
+    if call is None and (call := await calls.of_circle(user.id, circle.id)) is None:
+        raise HTTPException(503, "Please try again")  # it ended at this very moment
+    return _started(call)
+
+
+def _started(call: FamilyCall) -> Started:
+    """With the host's key, so only for the signed-in user whose call it is."""
     key = family.host_key(_secret(), call.id)
     return Started(id=call.id, code=_code(call), host_key=key, ends_at=call.ends_at)
+
+
+@router.get("/circles/{circle_id}")
+async def open_call(user: MyUser, circle: circles.MyCircle) -> Started | None:
+    """So that the circle's page shows it on every device where its owner is signed in."""
+    call = await calls.of_circle(user.id, circle.id)
+    return _started(call) if call else None
 
 
 @router.post("/look")

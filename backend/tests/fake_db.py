@@ -62,6 +62,7 @@ PARENTS = {
     ("phone_rings", "calls"): ("chat_id", "id"),
     ("together_calls", "people"): ("person_id", "id"),
     ("family_calls", "users"): ("user_id", "id"),
+    ("family_calls", "circles"): ("circle_id", "id"),
     ("guard_calls", "users"): ("user_id", "id"),
     ("guard_calls", "people"): ("person_id", "id"),
     ("phone_rings", "timed_calls"): ("timed_call", "id"),
@@ -88,6 +89,7 @@ STAYS = {
     ("phone_costs", "users"),
     ("phone_costs", "people"),
     ("phone_payments", "users"),
+    ("family_calls", "circles"),
 }  # "on delete set null", and not "cascade"
 
 DEFAULTS = {
@@ -289,7 +291,13 @@ DEFAULTS = {
     "test_users": lambda: {"created_at": now()},
     "elephant_sentences": sentence,
     "service_settings": lambda: {"is_on": None, "user_id": None, "changed_at": now()},
-    "family_calls": lambda: {"links": 0, "taken_out": [], "ai_since": None, "created_at": now()},
+    "family_calls": lambda: {
+        "links": 0,
+        "taken_out": [],
+        "ai_since": None,
+        "circle_id": None,
+        "created_at": now(),
+    },
     "daily_limits": lambda: {
         "changed_at": now(),
         "told_on": None,
