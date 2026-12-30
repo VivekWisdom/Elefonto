@@ -139,6 +139,7 @@ from . import (
     phone,
     places,
     practice,
+    recaps,
     ring_out,
     test_steps,
     timed_calls,
@@ -190,6 +191,7 @@ app.include_router(from_livekit.router)
 app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
 app.include_router(lasting.router)
+app.include_router(recaps.router)
 app.include_router(bring_in.router)
 app.include_router(by_link.router)
 app.include_router(thoughts.router)
@@ -274,6 +276,7 @@ class Status(BaseModel):
 
 
 class SharedNote(BaseModel):
+    id: int | None = None  # to delete it. None: the page only shows it
     kind: recap.Kind
     text: str
 

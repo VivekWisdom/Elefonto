@@ -888,7 +888,7 @@ async def recap_failed(call_id: UUID) -> None:
 
 RECAP_COLUMNS = (
     "id,outcome,recap,mood,mood_reason,question,suggested_at,person_id,created_at,is_sample,"
-    "incoming,translations,memories(kind,text)"
+    "incoming,translations,memories(id,kind,text)"
 )
 VISIBLE_NOTES = {"memories.kind": f"neq.{Kind.AVOID}", "memories.order": "id"}
 
@@ -900,6 +900,18 @@ async def read_recap(call_id: UUID) -> dict:
     if not rows:
         raise StoreError("no such call")
     return rows[0]
+
+
+async def find_recap(person_id: int, call_id: UUID | str) -> dict | None:
+    """The same row as read_recap, only if it is about this person."""
+    params = {"id": f"eq.{call_id}", "person_id": f"eq.{person_id}", "select": RECAP_COLUMNS}
+    rows = await _send("GET", "calls", params=params | VISIBLE_NOTES)
+    return rows[0] if rows else None
+
+
+async def change_recap(call_id: UUID | str, says: dict, **others) -> None:
+    """`says` is all of what the recap itself says, with its translations."""
+    await _send("PATCH", "calls", params={"id": f"eq.{call_id}"}, json=says | others)
 
 
 async def save_translations(call_id: str, translations: dict) -> None:

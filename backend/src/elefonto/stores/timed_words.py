@@ -141,6 +141,11 @@ async def forget_noticed(person_id: int) -> None:
 # --- deleting. What was noticed came from the words, so it goes with them
 
 
+async def forget_call(call_id: UUID) -> bool:
+    """False if there was nothing."""
+    return bool(await store._send("DELETE", "timed_words", params={"call_id": f"eq.{call_id}"}))
+
+
 async def forget_person(person_id: int) -> None:
     await store._send("DELETE", "timed_words", params={"person_id": f"eq.{person_id}"})
     await forget_noticed(person_id)
