@@ -232,7 +232,9 @@ STOP_AT_FIRST = {Language.ENGLISH: 0.15}
 # Higher: "nobody phones like my son" gets 0.47.
 STOP_IN_HINDI = dict.fromkeys(Language, 0.5) | {Language.BENGALI: 0.3}
 STOP_IF_DONT_PHONE = 0.1  # when they used the words, and the call isn't in Hindi
-MAY_STOP = 0.1  # and the word lists hear one. Friends and dialects say it in ways Prism doubts
+# If the word lists hear one too. Friends and dialects say it in ways that Prism doubts. Lower would
+# pause calls after "nobody phones like my son" (0.19) and "why did you stop calling me?" (0.10 to 0.18).
+MAY_STOP = 0.2
 STOP_WRITING = 0.5
 EMERGENCY = 0.4  # lower: a false alarm costs less than a miss
 GOING = 0.7
@@ -307,8 +309,8 @@ def may_want_to_stop(
     state: State, answers: Mapping[str, Mapping] | None, language: Language, said: str
 ) -> bool:
     """Prism doubts it, but doesn't rule it out, and the word lists hear a stop request. Never enough to
-    end our calls for good: they pause until the user has asked them. "Nobody phones like my son" gets
-    here too, so a chat goes on, unless it happens twice."""
+    end our calls for good: they pause until the user has asked them. It may have been
+    about something else, so the call goes on, unless it happens twice."""
     if answers is None or asks_to_stop(state, answers, language, said):
         return False
     return answers["stop"]["noul"] >= MAY_STOP and last_net.may_be_a_stop(said)

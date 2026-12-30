@@ -250,16 +250,17 @@ def test_an_answer_to_a_message_is_asked_about_calls_writing_and_help(language):
         assert "stop_writing" not in decisions.questions(state, language)
 
 
-# A friend's way to say it. Prism gave the first one 0.10.
+# A friend's way to say it. In a chat Prism gave it 0.30.
 AMONG_FRIENDS = "यार मत कर ना कॉल, बोल तो दिया।"
 
 
 @pytest.mark.parametrize(
     ("said", "sure", "may"),
     [
-        (AMONG_FRIENDS, 0.1, True),
+        (AMONG_FRIENDS, 0.3, True),
         (AMONG_FRIENDS, 0.45, True),
         (AMONG_FRIENDS, 0.05, False),  # Prism rules it out
+        ("मेरे बेटे की तरह कोई फ़ोन नहीं करता", 0.19, False),
         ("आज बाज़ार गई थी", 0.3, False),  # no list hears one
         (AMONG_FRIENDS, 0.9, False),  # that is a stop, not a doubt
     ],

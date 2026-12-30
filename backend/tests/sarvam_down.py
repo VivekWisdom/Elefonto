@@ -89,7 +89,7 @@ class Sarvam:
         def answer(name, question):
             if question["type"] == "noul":
                 unsure = name == "stop" and state.get("person_replied") in self.doubts
-                return {"type": "noul", "noul": 0.95 if name in means else 0.2 if unsure else 0.01}
+                return {"type": "noul", "noul": 0.95 if name in means else 0.3 if unsure else 0.01}
             names = list(question["criteria"])
             sure = {each: 0.9 if each == "unclear" else 0.01 for each in names}
             return {"type": "choice", "choice": "unclear", "probabilities": sure}

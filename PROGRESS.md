@@ -1,5 +1,7 @@
 # Progress
 
+**On a branch since 30 December:** a stop said in dialect or among friends. 1,131 made-up sentences in 11 languages, 657 of them a stop, each asked right after the opening and in the middle of a chat: Prism missed 42 of 1,314. Where it doubts and our word lists hear one, our calls now pause until the user has asked them, which saves 15 of the 42. Of 948 harmless ones 5 cause a pause, all from the 275 that were written to look like a stop. **Found on the way and not changed:** in 41 of those 550 Prism is sure of a stop that was none, such as "why did you stop calling me, are you upset?", and that ends the calls for good. Written sentences only, that no native speaker has read.
+
 **Now:** M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. From 12 PM on 29 December only bugs are fixed.
 
 **Working, for the user's own phone only:** M15, a number that the AI answers, and M20 on Android.
