@@ -716,7 +716,7 @@
       },
       {
         "do": "Look at [Minutes left] before and after a call.",
-        "then": "Each part of the call counts in whole minutes: the AI’s part, and the two of you talking."
+        "then": "The AI’s part counts in whole minutes, and the two of you talking in half minutes."
       },
       {
         "do": "Call a fourth time on the same day.",
