@@ -129,7 +129,7 @@ NEVER_ASK = {
         "look_again",  # a stop and an emergency, after such a call
     },
     # The same. `_note_costs` asks for nothing: it only adds up a call that is over.
-    "api/together.py": {"it_rang", "_note_costs"},
+    "api/together.py": {"_note_costs"},
     "api/messages.py": {
         "spoken",  # for `hear`, which asks, and for `listen`: that message was sent already
         "answer",  # it may be a stop or a call for help

@@ -521,13 +521,7 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> Response | None:
         logger.error("a phone we rang was answered, but not all that was said came")
         tasks.add_task(faults.note, faults.Fault.RECAP)
     length = ringing.length_of(sent)
-    if rules.is_handed_over(call.at):
-        await _note_costs(call, length)
-    elif not call.at.ended_at:
-        usage.count_for(call.user)
-        usage.doing(For.TOGETHER)
-        agent, _ = rules.seconds(call.at, length)
-        usage.on_the_phone(agent if call.at.told_agent_at else sent.duration)
+    await _note_costs(call, length)
     if not call.at.told_agent_at:
         found = Outcome.MESSAGE if theirs else Outcome.NO_TALK
         await _over(call, found, length)
@@ -540,7 +534,8 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> Response | None:
 
 
 async def _note_costs(call: Together, length: float | None) -> None:
-    """Of a call on the user's own phone. Sarvam alone knows how long it was, and may say it twice."""
+    """Once, though Sarvam may say it twice, and often only after the page has ended the call. Of a talk
+    on the user's own phone Sarvam alone knows the length. One in the room was noted at its end."""
     usage.count_for(call.user)
     usage.doing(For.TOGETHER)
     try:
@@ -551,7 +546,7 @@ async def _note_costs(call: Together, length: float | None) -> None:
     if first:
         agent, talk = rules.seconds(call.at, length)
         usage.on_the_phone(agent)
-        if talk:
+        if talk and call.to_phone:
             usage.note(Service.PUT_THROUGH, {Unit.PULSES: math.ceil(talk / 30)})
 
 

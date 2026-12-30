@@ -728,6 +728,22 @@ def test_what_such_a_call_costs_is_noted_once(home, monkeypatch):
     assert noted == [20]
 
 
+@pytest.mark.parametrize("over_first", [True, False])
+def test_the_ais_part_of_a_talk_on_this_page_is_counted_whenever_sarvam_says_it(
+    home, monkeypatch, over_first
+):
+    """After a talk Sarvam's news comes late, once the page has ended the call."""
+    noted = []
+    monkeypatch.setattr(api.usage, "on_the_phone", lambda seconds: noted.append(round(seconds)))
+    call_id = talking(home)
+    row(home)["answered_at"], row(home)["told_agent_at"] = ago(seconds=140), ago(seconds=120)
+    if over_first:
+        home.meera.delete(f"/api/together/{call_id}")
+    for _ in range(2):
+        tell(home, call_id, [HELLO, OKAY], duration=300)
+    assert noted == [20]
+
+
 # --- whose it is
 
 
