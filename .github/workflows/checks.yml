@@ -83,3 +83,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
+      # What Expo's servers do first. The tests don't notice a file that the bundler can't reach.
+      - run: pnpm bundle
