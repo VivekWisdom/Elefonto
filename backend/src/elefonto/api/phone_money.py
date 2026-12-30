@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field
 from .. import faults, phones, razorpay, store, switches
 from ..core import phone_money as rules
 from ..core.limits import TooMany
-from ..core.phone_money import Trouble
 from ..stores import phone_money as kept
 from ..switches import Feature
 from . import phones as ways
@@ -125,7 +124,7 @@ async def razorpay_says(
     except razorpay.Unreadable:
         # Sending it again wouldn't change it. The owner has to look.
         logger.error("Razorpay sent something that we can't read")
-        tasks.add_task(faults.note, Trouble.PAYMENT)
+        tasks.add_task(faults.note, faults.Fault.PAYMENT)
         return {"ok": True}
     if isinstance(news, razorpay.Paid):
         answer = await kept.paid(
@@ -133,7 +132,7 @@ async def razorpay_says(
         )
         if answer in TO_LOOK_INTO:
             logger.error("a payment couldn't be added (%s)", answer)
-            tasks.add_task(faults.note, Trouble.PAYMENT)
+            tasks.add_task(faults.note, faults.Fault.PAYMENT)
     elif news:
         await kept.refunded(news.refund_id, news.payment_id, news.paise)
     return {"ok": True}

@@ -9,7 +9,7 @@ import logging
 import re
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import jwt
 import pytest
@@ -299,6 +299,7 @@ def test_money_can_say_no_and_gets_back_what_wasnt_used(home, monkeypatch):
 
     async def settle(call_id, **seconds):
         seen.append(("settle", str(call_id), {k: round(v) for k, v in seconds.items()}))
+        return True
 
     for fake in (hold, release, settle):
         monkeypatch.setattr(phone_money, fake.__name__, fake)
@@ -318,7 +319,8 @@ def test_money_can_say_no_and_gets_back_what_wasnt_used(home, monkeypatch):
     row(home)["talked_at"] = ago(seconds=115)
     home.meera.delete(f"/api/together/{call_id}")
     tell(home, call_id, [HELLO, OKAY])  # and Sarvam's own length isn't added to it
-    assert seen[1:] == [("settle", call_id, {"agent_seconds": 20, "talk_seconds": 115})]
+    # Told twice, and the account counts it once.
+    assert seen[1:] == [("settle", call_id, {"agent_seconds": 20, "talk_seconds": 115})] * 2
 
 
 def test_with_real_minutes_the_talk_ends_when_they_are_used_up(home, monkeypatch):
@@ -336,6 +338,34 @@ def test_with_real_minutes_the_talk_ends_when_they_are_used_up(home, monkeypatch
     assert home.meera.get("/api/phone-money").json()["minutes_left"] == 0
     row(home)["checked_at"] = ago(minutes=1)
     assert begin(home).json()["detail"] == "no_minutes"
+
+
+def test_minutes_that_couldnt_be_counted_are_told_again(home, monkeypatch):
+    counted, works = [], {"now": False}
+
+    async def settle(call_id, **seconds):
+        counted.append(seconds)
+        return works["now"]
+
+    monkeypatch.setattr(api.phone_money, "settle", settle)
+    call_id = rung(home)
+    said = [HELLO, {"role": "user", "en_text": "Not now, call me tomorrow please."}]
+    assert tell(home, call_id, said).status_code == 503
+    works["now"] = True
+    assert tell(home, call_id, said).status_code == 204
+    assert counted[-1]["agent_seconds"] > 0
+    assert len(ours(home)) == 1, "the message is there once"
+
+
+def test_three_rings_a_day_whichever_way(home):
+    for _ in range(3):
+        home.db._add(
+            "calls",
+            {"id": str(uuid4()), "person_id": home.kamla["id"], "kind": "phone", "answers": 1},
+            "",
+            {},
+        )
+    assert begin(home).json()["detail"] == "rang_enough"
 
 
 def test_when_sarvam_refuses_nothing_rang_and_their_phone_isnt_paused(home):

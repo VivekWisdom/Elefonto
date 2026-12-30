@@ -174,10 +174,3 @@ def why_not(facts: Facts) -> No | None:
     ):
         return No.TOO_MANY
     return No.NO_MINUTES if facts.left < LEAST else None
-
-
-class Trouble(StrEnum):
-    """Counted with `faults.note`, which tells the owner."""
-
-    FULL = "phone_day_full"  # `EVERYONE_A_DAY` was reached. Once a day
-    PAYMENT = "payment"  # money came that couldn't be added: see `phone_payments.problem`

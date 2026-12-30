@@ -386,12 +386,6 @@ def test_the_functions_that_give_nothing_back_are_those_of_the_database():
         # The database's own timer, which our server may not call.
         for name in re.findall(r"on function public\.(\w+)\(\) from [^;]*service_role;", sql):
             made.pop(f"rpc/{name}", None)
-    # A part of other functions, which our server never calls itself.
-    made.pop("rpc/take_back_minutes")
-    assert not any(
-        "take_back_minutes" in path.read_text(encoding="utf-8")
-        for path in (ROOT / "backend/src").rglob("*.py")
-    )
     assert {name for name, gives in made.items() if gives == "void"} == store.GIVE_NOTHING
 
 

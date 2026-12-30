@@ -266,7 +266,11 @@ export const t = {
   yes: "Yes",
   no: "No",
   /** Beside those in `lib/words`. */
-  faults: { costs: "Uses of Sarvam whose cost wasn’t noted" },
+  faults: {
+    costs: "Uses of Sarvam whose cost wasn’t noted",
+    phone_day_full: "Days on which calls to phones reached their limit",
+    payment: "Payments to look into, in Razorpay",
+  },
   wrote: en.access.wrote,
   nobodyWrote: "Nobody has written yet.",
   done: "Done",

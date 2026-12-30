@@ -15,7 +15,7 @@ from uuid import UUID
 
 from . import faults, phones, store
 from .core import phone_money as rules
-from .core.phone_money import No, Trouble
+from .core.phone_money import No
 from .core.rules import Person
 from .core.ways import Way
 from .stores import phone_money as kept
@@ -47,7 +47,7 @@ async def _tell_owner() -> None:
     except store.StoreError:
         return  # the next call that is refused tells it
     if first:
-        await faults.note(Trouble.FULL)
+        await faults.note(faults.Fault.PHONE_DAY_FULL)
 
 
 async def hold(user: store.User, person: Person, call_id: UUID, way: Way) -> str | None:

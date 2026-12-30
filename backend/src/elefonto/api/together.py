@@ -18,7 +18,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import aiohttp
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
 from livekit import api
 from pydantic import BaseModel, Field, ValidationError
 
@@ -325,16 +325,20 @@ async def _close(code: str) -> None:
         logger.warning("a room wasn't closed (%s)", type(error).__name__)
 
 
+async def _count(call: Together, agent: float, talk: float) -> bool:
+    if agent or talk:
+        return await phone_money.settle(call.id, agent_seconds=agent, talk_seconds=talk)
+    await phone_money.release(call.id)
+    return True
+
+
 async def _over(call: Together, outcome: Outcome, told: float | None = None) -> None:
     """Once for each call. `told`: Sarvam's length of it, in seconds."""
     if not await calls.end(call.id, outcome):
         return
     now = await calls.find(call.id)
     agent, talk = rules.seconds(now.at if now else call.at, told)
-    if not agent and not talk:
-        await phone_money.release(call.id)
-        return
-    await phone_money.settle(call.id, agent_seconds=agent, talk_seconds=talk)
+    await _count(call, agent, talk)
     if talk:
         usage.count_for(call.user)
         usage.doing(For.TOGETHER)
@@ -428,8 +432,8 @@ async def _may_come(call: Together) -> bool:
 # --- Sarvam's side, after the call
 
 
-@router.post("/api/line/together/rang", status_code=204)
-async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
+@router.post("/api/line/together/rang", status_code=204, response_model=None)
+async def it_rang(request: Request, tasks: BackgroundTasks) -> Response | None:
     """How it went. Read once, and never logged or kept."""
     from .app import body_of, the_line
 
@@ -446,7 +450,7 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
     if sent.status != "connected":
         await _over(call, Outcome(sent.status))
         await calls.checked(call.id)
-        return
+        return None
     turns, whole = ringing.said_in(sent)
     theirs = any(by_them for by_them, _ in turns)
     if call.at.told_agent_at:
@@ -476,6 +480,11 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
     if not call.at.told_agent_at:
         found = Outcome.MESSAGE if theirs else Outcome.NO_TALK
         await _over(call, found, length)
+    now = await calls.find(call.id)
+    if now and now.at.ended_at and not await _count(call, *rules.seconds(now.at, length)):
+        # Everything else is done. Sarvam sends the news again, and then the minutes are counted.
+        return Response(status_code=503)
+    return None
 
 
 def _finished(call: Together, sent: ringing.Rang, turns: list) -> incoming.Finished:

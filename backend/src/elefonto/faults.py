@@ -27,6 +27,8 @@ class Fault(StrEnum):
     # Someone rang a number whose account no longer exists, or a message was saved for nobody because
     # the number was linked to another account.
     LINE = "line"
+    PHONE_DAY_FULL = "phone_day_full"  # what all calls to phones may cost in a day was reached
+    PAYMENT = "payment"  # money came that couldn't be added
     COSTS = "costs"  # what something used at Sarvam wasn't saved
 
 

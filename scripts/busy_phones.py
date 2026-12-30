@@ -42,6 +42,7 @@ from elefonto.core.language import Language
 from elefonto.core.openings import Style
 from elefonto.core.rules import Person, why_not_call
 from elefonto.core.ways import Way
+from elefonto.faults import Fault
 from tests import conftest
 from tests.fake_db import FakeDb
 from tests.fake_money import CALLS, INDIA, MINUTES, PAYMENTS, REFUNDS
@@ -515,7 +516,7 @@ def play(families: int, seed: int = 1, *, ceiling: int | None = None) -> Day:
         day.got["difference to the provider's bill, in paise"] = after
         day.got["asked to stop"] = len(day.stopped)
         told = [row["kind"] for row in day.db.rows("faults")]
-        day.got["the owner was told that the day was full"] = told.count(rules.Trouble.FULL)
+        day.got["the owner was told that the day was full"] = told.count(Fault.PHONE_DAY_FULL)
     finally:
         patch.undo()
     return day

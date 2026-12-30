@@ -15,9 +15,10 @@ import pytest
 
 from elefonto import phone_money, sign_in, store
 from elefonto.core import phone_money as rules
-from elefonto.core.phone_money import Facts, No, Trouble
+from elefonto.core.phone_money import Facts, No
 from elefonto.core.prices import Service, Unit, prices
 from elefonto.core.ways import Way
+from elefonto.faults import Fault
 
 FREE = rules.FREE_MINUTES * 60
 
@@ -457,7 +458,7 @@ def test_all_accounts_together_have_a_day_and_the_owner_is_told_once(world, monk
     assert third.why_not() is None
     other.hold()
     assert third.why_not() == third.hold()[1] == No.TOO_MANY
-    assert [row["kind"] for row in world.db.rows("faults")] == [Trouble.FULL]
+    assert [row["kind"] for row in world.db.rows("faults")] == [Fault.PHONE_DAY_FULL]
     one.settle(call, 10)  # it took far less than it might have
     assert third.why_not() is None
 

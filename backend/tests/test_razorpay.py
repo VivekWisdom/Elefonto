@@ -14,7 +14,7 @@ import pytest
 from elefonto import razorpay, sign_in, store, switches
 from elefonto.api import phone_money as api
 from elefonto.core import phone_money as rules
-from elefonto.core.phone_money import Trouble
+from elefonto.faults import Fault
 from elefonto.stores.admin import Kept
 from elefonto.switches import Feature
 
@@ -299,7 +299,7 @@ def test_only_the_right_amount_currency_and_link_count(shop, changes):
     for _ in range(2):
         assert shop.paid(row, **changes).status_code == 200  # again would change nothing
     assert shop.see()["minutes_left"] == 10 and row["problem"] == "wrong"
-    assert shop.faults() == [Trouble.PAYMENT]
+    assert shop.faults() == [Fault.PAYMENT]
 
 
 @pytest.mark.parametrize(
@@ -313,7 +313,7 @@ def test_only_the_right_amount_currency_and_link_count(shop, changes):
 )
 def test_what_we_cant_read_is_for_the_owner_to_look_into(shop, news):
     assert shop.says(news(shop.bought())).status_code == 200
-    assert shop.see()["minutes_left"] == 10 and shop.faults() == [Trouble.PAYMENT]
+    assert shop.see()["minutes_left"] == 10 and shop.faults() == [Fault.PAYMENT]
 
 
 def test_what_isnt_about_our_account_is_left_alone(shop):
@@ -372,14 +372,14 @@ def test_a_payment_for_an_account_that_is_gone_is_kept_and_told(shop, monkeypatc
     for _ in range(2):
         assert shop.paid(row).status_code == 200
     assert row["user_id"] is None and row["payment_id"] == "pay_1" and row["problem"] == "nobody"
-    assert shop.db.rows("phone_minutes") == [] and shop.faults() == [Trouble.PAYMENT]
+    assert shop.db.rows("phone_minutes") == [] and shop.faults() == [Fault.PAYMENT]
 
 
 def test_a_second_payment_for_the_same_link_is_told_once(shop):
     row = shop.bought()
     for pay in ("pay_1", "pay_2", "pay_2"):
         shop.paid(row, pay=pay)
-    assert shop.see()["minutes_left"] == 110 and shop.faults() == [Trouble.PAYMENT]
+    assert shop.see()["minutes_left"] == 110 and shop.faults() == [Fault.PAYMENT]
 
 
 # --- refunds
