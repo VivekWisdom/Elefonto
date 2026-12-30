@@ -254,13 +254,17 @@ async def may_be_in_one(user: store.User) -> dict[int, Person]:
     }
 
 
+def is_too_large(circle: Circle, known: dict[int, Person]) -> bool:
+    """For a call of all of them. One from before there was a limit stays as it is, and is planned for,
+    until the user changes it. `known`: as `may_be_in_one` gives it."""
+    return len(known if circle.everyone else known.keys() & set(circle.people)) > week.MOST_PEOPLE
+
+
 def people_from(kind: Kind, edit: CircleEdit, known: dict[int, Person]) -> tuple[int, ...]:
-    if edit.people is None:
-        if kind is not Kind.FAMILY:
-            raise HTTPException(422, "Who is in it?")
-        return ()
-    people = tuple(dict.fromkeys(edit.people))
-    if kind is not Kind.FAMILY and len(people) > week.MOST_FRIENDS:
+    if edit.people is None and kind is not Kind.FAMILY:
+        raise HTTPException(422, "Who is in it?")
+    people = tuple(dict.fromkeys(edit.people or ()))
+    if len(known if edit.people is None else people) > week.MOST_PEOPLE:
         raise HTTPException(422, "Too many people")
     if not set(people) <= set(known):
         raise HTTPException(404, "No such person")

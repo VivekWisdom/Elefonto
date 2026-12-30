@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from . import availability
 from .availability import Slot, Weekday
+from .family import GUESTS
 from .hours import DAYS as WEEKDAYS
 from .hours import RingHours
 from .rules import Person, Refusal, why_not_reach
@@ -24,7 +25,9 @@ from .today import days_since
 DAYS = 7
 MOST_CALLS = 7
 MOST_CALLERS = 5  # besides the user
-MOST_FRIENDS = 8  # in a circle of friends, or a club. A family may have more
+MOST_PEOPLE = (
+    GUESTS  # besides the user, so that a whole circle fits into one call. Older ones may have more
+)
 MOST_BUSY = 10  # training and match times of a club
 # The usual length of a call: a time that both have must be as long to be worth planning, two calls of
 # one caller are as far apart, and as much is left before a club's own time.

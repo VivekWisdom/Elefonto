@@ -499,16 +499,16 @@ def test_someone_who_says_stop_after_the_plan_is_no_longer_in_it(world):
     assert world["reminders"] == []
 
 
-def test_a_circle_holds_five_callers_and_eight_friends(world):
+def test_a_circle_holds_five_callers_and_eleven_people(world):
     caller = {"person_id": 1}
     assert made(world, callers=[caller] * 5).status_code == 201
     assert made(world, callers=[caller] * 6).status_code == 422
     assert made(world, kind="friends", people=[1]).status_code == 201
     assert made(world, kind="friends", people=[2]).status_code == 404  # not on the user's list
-    assert made(world, kind="friends", people=list(range(9))).status_code == 422
+    assert made(world, kind="friends", people=list(range(12))).status_code == 422
     assert made(world, kind="club", people=[1]).status_code == 201
     assert made(world, kind="club", people=[2]).status_code == 404
-    assert made(world, kind="club", people=list(range(9))).status_code == 422
+    assert made(world, kind="club", people=list(range(12))).status_code == 422
     assert made(world, kind="work").status_code == 422
 
 

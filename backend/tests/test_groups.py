@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from elefonto.core import week
+from elefonto.core import family, week
 from elefonto.core.hours import RingHours
 from elefonto.sarvam import planner
 
@@ -121,12 +121,36 @@ def test_nobody_chosen_is_a_mistake_and_never_everyone(home):
     home.edit(home.make([home.nani["id"]]), people=[], status=422)
 
 
-def test_only_a_family_may_have_more_than_eight(home):
-    nine = home.everyone + [home.person(f"Friend {n}")["id"] for n in range(3)]
-    assert len(home.make(nine)["people"]) == 9
-    for kind in ("friends", "club"):
-        assert home.me.post("/api/circles", json=home.new(nine, kind=kind)).status_code == 422
-        assert home.make(nine[:8], kind=kind)["people"] == nine[:8]
+def twelve(home) -> list[int]:
+    return [*home.everyone, *(home.person(f"Friend {n}")["id"] for n in range(6))]
+
+
+@pytest.mark.parametrize("kind", list(week.Kind))
+def test_eleven_others_at_most_so_that_all_fit_into_one_call(home, kind):
+    assert week.MOST_PEOPLE == 11 == family.LARGEST - 1
+    many = twelve(home)
+    answer = home.me.post("/api/circles", json=home.new(many, kind=kind))
+    assert (answer.status_code, answer.json()["detail"]) == (422, "Too many people")
+    assert len(home.make(many[:11], kind=kind)["people"]) == 11
+
+
+def test_everyone_is_too_many_too_once_there_are_twelve(home):
+    circle = home.make()
+    twelve(home)
+    home.edit(circle, status=422, name="Family")
+    assert home.look(circle)["everyone"], "nobody was taken out"
+    assert home.plan(circle)["lines"], "and the week goes on"
+
+
+def test_a_larger_circle_from_before_keeps_everyone_until_the_user_chooses(home):
+    many = twelve(home)
+    circle = home.make(many[:11])
+    home.world.db.rows("circle_people").append({"circle_id": circle["id"], "person_id": many[11]})
+    before = home.look(circle)
+    assert len(before["people"]) == 12 and home.plan(circle)["lines"]
+    home.edit(before, status=422, name="Family")
+    home.edit(before, name="Family", people=many[1:])
+    assert len(home.look(circle)["people"]) == 11
 
 
 @pytest.mark.parametrize(
