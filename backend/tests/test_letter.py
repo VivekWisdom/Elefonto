@@ -201,13 +201,15 @@ def test_the_ai_gets_only_what_the_user_allowed(monkeypatch):
 
     async def send(method, table, **request):
         sent.append((method, table, request["params"]))
-        return [{"id": 7, "for_jumbo": "The marigolds bloomed."}]
+        return [{"id": 7, "person_id": 4, "for_jumbo": "The marigolds bloomed."}]
 
     monkeypatch.setattr(store, "_send", send)
     assert asyncio.run(store.for_jumbo(4)) == [store.Allowed(7, "The marigolds bloomed.")]
     [(method, table, params)] = sent
     assert (method, table) == ("GET", "moments")
-    assert (params["for_jumbo"], params["select"]) == ("not.is.null", "id,for_jumbo")
+    # Allowed in plain words, or in locked ones. Nothing else of the row is asked for.
+    assert params["or"] == "(for_jumbo.not.is.null,jumbo_ciphertext.not.is.null)"
+    assert params["select"] == "id,person_id,for_jumbo,jumbo_nonce,jumbo_ciphertext"
     assert params["told_at"] == "is.null"  # and never the same thing twice
     assert params["person_id"] == "eq.4"
 
@@ -263,8 +265,9 @@ def test_allowing_touches_only_that_persons_thing(monkeypatch):
     monkeypatch.setattr(store, "_send", send)
     asyncio.run(store.let_ai(4, 7, None))
     where = {"id": "eq.7", "person_id": "eq.4"}
+    nothing = dict.fromkeys(("for_jumbo", "jumbo_nonce", "jumbo_ciphertext", "told_at"))
     assert sent == [
-        ("PATCH", "moments", {"params": where, "json": {"for_jumbo": None, "told_at": None}}),
+        ("PATCH", "moments", {"params": where, "json": nothing}),
         # What was made while the AI knew it. Only that person's.
         ("DELETE", "asks", {"params": {"person_id": "eq.4", "used_at": "is.null"}}),
     ]

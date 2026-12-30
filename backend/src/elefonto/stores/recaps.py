@@ -38,7 +38,7 @@ async def _mine(person_id: int, call_id: UUID | str) -> dict | None:
     return row if row and row["recap"] == "ready" else None
 
 
-def without(row: dict, note_id: int) -> dict:
+def without(row: dict, note_id: int) -> tuple[dict, dict]:
     """What is left of the recap's own row. The question may be about that note, so it goes."""
     [gone] = [note["text"] for note in row["memories"] if note["id"] == note_id]
     left = [note["text"] for note in row["memories"] if note["id"] != note_id]
@@ -54,13 +54,7 @@ def without(row: dict, note_id: int) -> dict:
         language: {line: said for line, said in lines.items() if line in kept}
         for language, lines in row["translations"].items()
     }
-    return {
-        "mood": mood,
-        "mood_reason": reason,
-        "mood_probability": None,
-        "question": None,
-        "translations": translations,
-    }
+    return store.NOTHING_SAID | {"mood": mood, "mood_reason": reason}, translations
 
 
 async def forget_note(person_id: int, note_id: int) -> bool:
@@ -77,7 +71,7 @@ async def forget_note(person_id: int, note_id: int) -> bool:
     if row is None:
         return False
     await _not_remembered(person_id, [note_id])
-    await store.change_recap(row["id"], without(row, note_id))
+    await store.change_recap(person_id, row["id"], *without(row, note_id))
     await _made_from_them(person_id)
     await store._send("DELETE", "memories", params=params)
     return True
@@ -98,7 +92,6 @@ async def forget_recap(person_id: int, call_id: UUID) -> bool:
             await timed_words.forget_noticed(person_id)
     params = {"call_id": f"eq.{call_id}", "kind": f"neq.{Kind.AVOID}"}
     await store._send("DELETE", "memories", params=params)
-    empty = dict.fromkeys(("mood", "mood_reason", "mood_probability", "question"))
     others = {"recap": "none", "better_time": None, "suggested_at": None}
-    await store.change_recap(row["id"], empty | {"translations": {}}, **others)
+    await store.change_recap(person_id, row["id"], store.NOTHING_SAID, {}, **others)
     return True

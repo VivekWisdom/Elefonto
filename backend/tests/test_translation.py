@@ -323,7 +323,7 @@ def reader(monkeypatch):
         done.asked.append((language, [*lines, *said]))
         return {line: done.words[line] for line in [*lines, *said] if line in done.words}
 
-    async def save_translations(call_id, translations):
+    async def save_translations(_user_id, call_id, translations):
         done.saved.append((call_id, translations))
 
     async def use(kind, _user):

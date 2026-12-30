@@ -711,7 +711,8 @@ async def in_their_language(
             if new := {x: found[x] for x in mine if x in found and x not in words}:
                 words |= new
                 kept = row["translations"].get(language, {}) | new
-                await store.save_translations(row["id"], row["translations"] | {language: kept})
+                both = row["translations"] | {language: kept}
+                await store.save_translations(user.id, row["id"], both)
     return [translation.put_into(row, words) for row, words in zip(rows, known, strict=True)]
 
 
