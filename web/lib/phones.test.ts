@@ -512,6 +512,51 @@ test("going to another page ends the call, but not one on the user's own phone",
   assert.deepEqual([...kept.keys()], ["phone-call"]);
 });
 
+/** A call that is put through to the user's own phone, where the page can't see how it goes. */
+async function onMine() {
+  await phone({ own_phone: true });
+  answers[`POST ${PATH}/together`] = { id: "c1", url: null, token: null, person: name };
+  await open!.press(t.onMine);
+  say("coming");
+  await shows(t.yourPhoneRings);
+}
+const SAID = `${TOGETHER}/did-you-talk`;
+
+test("after a call on the user's own phone the page asks whether the two talked, and never says that they didn't", async () => {
+  await onMine();
+  say("ended", "unknown");
+  await shows(en.today.didYouTalk(name));
+  assert.ok(!open!.text().includes(t.didntTalk));
+  await open!.press(en.today.weTalked);
+  assert.deepEqual(sent.at(-1), { path: SAID, method: "POST", json: { talked: true } });
+  await shows(en.ring.youTalked(name));
+  open!.leave();
+
+  await onMine();
+  await open!.press(t.hangUp); // that phone may go on
+  await shows(en.today.didYouTalk(name));
+  await open!.press(en.today.didntTalk);
+  assert.deepEqual(sent.at(-1)?.json, { talked: false });
+  await shows(t.didntTalk);
+});
+
+test("Today asks the same once, and asks again if the answer wasn't saved", async () => {
+  const { TodayScreen } = await import("../app/(app)/today-screen.tsx");
+  const today = space("/api/today") as object;
+  answers["/api/today"] = { ...today, did_you_talk: [{ id: "c1", name }] };
+  await show(TodayScreen, {}, en, ALL);
+  assert.ok(open!.text().includes(en.today.didYouTalk(name)));
+  refuse[`POST ${SAID}`] = [503, "down"];
+  await open!.press(en.today.weTalked);
+  await shows(en.didntSave);
+  assert.ok(buttons().includes(en.today.weTalked));
+  refuse = {};
+  answers["/api/today"] = today;
+  await open!.press(en.today.weTalked);
+  assert.equal(posts(SAID), 2);
+  await until(() => !open!.text().includes(en.today.didYouTalk(name)), "the question goes");
+});
+
 test("the call itself says that they may need help, also without a number of one's own", async () => {
   await phone();
   await open!.press(en.ring.callNow);

@@ -787,14 +787,19 @@
     "missing": "The same as for “Press Call, and their ordinary phone rings”.",
     "start": "/settings",
     "covers": [
-      "OwnNumber"
+      "OwnNumber",
+      "DidYouTalk"
     ],
     "steps": [
       "In Settings open [Talk on your own phone] and save your number.",
-      "Change it, and then remove it."
+      "Ring your second phone with [Talk on my own phone instead], say yes there, and pick up your own phone. Talk for two minutes and hang up.",
+      "Open Today and answer the question there.",
+      "Change your number, and then remove it."
     ],
     "good": [
       "Only the last four digits are shown after saving.",
+      "Today asks once “Did you talk to …?”. After [Yes, we talked] it doesn’t ask you to call them, and the day is on their page.",
+      "The page never says that you two didn’t talk while you were talking.",
       "After removing, the button for your own phone is gone."
     ]
   },

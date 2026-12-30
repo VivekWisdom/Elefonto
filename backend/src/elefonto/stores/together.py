@@ -37,7 +37,13 @@ def _time(text: str | None) -> datetime | None:
 
 
 def _times(row: dict) -> Times:
-    return Times(**{name: _time(row[name]) for name in _TIMES})
+    return Times(**{name: _time(row[name]) for name in _TIMES}, to_phone=row["to_phone"])
+
+
+def _outcome(row: dict) -> Outcome | None:
+    if row["outcome"]:
+        return Outcome(row["outcome"])
+    return Outcome.UNKNOWN if row["ended_at"] else None
 
 
 async def new(person_id: int, *, to_phone: bool) -> tuple[UUID, str]:
@@ -68,7 +74,7 @@ async def _find(**which: str) -> Together | None:
         code=row["code"],
         to_phone=row["to_phone"],
         at=_times(row),
-        outcome=Outcome(row["outcome"]) if row["outcome"] else None,
+        outcome=_outcome(row),
         attempt_id=row["attempt_id"],
         checked_at=_time(row["checked_at"]),
         person=store._pick(Person, person),
@@ -148,7 +154,8 @@ async def checked(call_id: UUID) -> None:
 async def end(call_id: UUID, outcome: Outcome, at: datetime | None = None) -> bool:
     """False if it was over already."""
     params = {"id": f"eq.{call_id}", "ended_at": "is.null"}
-    row = {"ended_at": at.isoformat() if at else store._now(), "outcome": outcome}
+    known = None if outcome is Outcome.UNKNOWN else outcome
+    row = {"ended_at": at.isoformat() if at else store._now(), "outcome": known}
     return bool(await store._send("PATCH", "together_calls", params=params, json=row))
 
 
@@ -156,6 +163,38 @@ async def outcome(call_id: UUID, found: Outcome) -> None:
     """Of a call that the user had left before it was known."""
     params = {"id": f"eq.{call_id}", "talked_at": "is.null"}
     await store._send("PATCH", "together_calls", params=params, json={"outcome": found})
+
+
+async def they_say(call_id: UUID, talked: bool) -> bool:
+    """The user's answer. Only the first one counts, and only where nobody else could know."""
+    params = {
+        "id": f"eq.{call_id}",
+        "to_phone": "is.true",
+        "told_agent_at": "not.is.null",
+        "ended_at": "not.is.null",
+        "outcome": "is.null",
+    }
+    row = {"outcome": Outcome.TALKED if talked else Outcome.NO_TALK}
+    return bool(await store._send("PATCH", "together_calls", params=params, json=row))
+
+
+async def not_known(user_id: int) -> list[tuple[UUID, int, Times]]:
+    """The user's own calls that were put through to their phone, with whom, and how each went isn't
+    known. The newest first. Before the migration there are none."""
+    params = {
+        "people.user_id": f"eq.{user_id}",
+        "to_phone": "is.true",
+        "told_agent_at": "not.is.null",
+        "outcome": "is.null",
+        "select": "*,people!inner(user_id)",
+        "order": "told_agent_at.desc",
+        "limit": 20,
+    }
+    try:
+        rows = await store._send("GET", "together_calls", params=params)
+    except store.Missing:
+        return []
+    return [(UUID(row["id"]), row["person_id"], _times(row)) for row in rows]
 
 
 async def forget(call_id: UUID) -> None:

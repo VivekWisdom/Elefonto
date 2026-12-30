@@ -86,6 +86,7 @@ export const en = {
     didYouTalk: (name: string) => `Did you talk to ${name}?`,
     callThem: "Call them on your phone, then come back here.",
     weTalked: "Yes, we talked",
+    didntTalk: "No, we didn’t",
     noAnswer: "Couldn’t reach them",
     callMyself: "I’ll call them myself",
     noteTheirYes: "Note their yes",

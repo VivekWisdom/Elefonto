@@ -20,6 +20,7 @@ HEARD_WITHIN = timedelta(
     minutes=10
 )  # the longest the agent may talk, and the time until we are told
 COMES_WITHIN = timedelta(seconds=60)  # from their yes until the two are together
+HANDS_OVER = timedelta(seconds=15)  # so long the agent may still speak after it was told
 AWAY_FOR = timedelta(seconds=45)  # without a word from the page, the user has gone
 LONGEST = timedelta(hours=1)  # so that a line left open can't cost for ever
 _DIGITS = 15  # as many as a phone number may have, so that no provider on the way refuses it
@@ -50,6 +51,9 @@ class Outcome(StrEnum):
     BUSY = "busy"
     FAILED = "failed"
     NO_TALK = "no_talk"  # they picked up, and it came to nothing
+    # They were put through to the user's own phone, where nobody but the two can know whether they
+    # talked. In the database the outcome stays empty, until the user has said it.
+    UNKNOWN = "unknown"
 
 
 # After the two sentences that every such call begins with (`timed_calls.OPENING`): what it is, whom it
@@ -93,6 +97,19 @@ class Times:
     talked_at: datetime | None = None
     seen_at: datetime | None = None
     ended_at: datetime | None = None
+    to_phone: bool = False  # the user's own, so neither of them ever comes into the room
+
+
+def is_handed_over(at: Times) -> bool:
+    """To the user's own phone. From then on nobody tells us anything but Sarvam, once it is over."""
+    return at.to_phone and at.told_agent_at is not None
+
+
+def asks_the_user(at: Times, talked: datetime | None, now: datetime) -> bool:
+    """Whether to ask "Did you two talk?". `talked`: when they last did, as far as we know."""
+    if not is_handed_over(at) or now - at.told_agent_at <= COMES_WITHIN:
+        return False
+    return talked is None or talked < at.told_agent_at
 
 
 def state_of(at: Times) -> State:
@@ -116,7 +133,8 @@ def overdue(at: Times, now: datetime) -> Outcome | None:
         gone = now - max(at.seen_at or at.talked_at, at.talked_at) > AWAY_FOR
         return Outcome.TALKED if gone or now - at.talked_at > LONGEST else None
     if state is State.COMING:
-        return Outcome.NO_TALK if now - at.told_agent_at > COMES_WITHIN else None
+        nothing = Outcome.UNKNOWN if at.to_phone else Outcome.NO_TALK
+        return nothing if now - at.told_agent_at > COMES_WITHIN else None
     if state is State.WAITING:
         return Outcome.FAILED if now - at.created_at > RINGS_WITHIN else None
     return Outcome.FAILED if now - at.rang_at > HEARD_WITHIN else None
@@ -129,12 +147,27 @@ def is_unclear(at: Times, checked_at: datetime | None, now: datetime) -> bool:
 
 def seconds(at: Times, told: float | None) -> tuple[float, float]:
     """How long the AI was on the line, and how long the two talked. `told` is Sarvam's length of the
-    call, and whether that includes the talk isn't known, so it counts only when there was none."""
+    call, and whether that includes the talk isn't known, so it counts only when there was none, or
+    on the user's own phone, where it is all that anybody knows."""
     if not at.told_agent_at:
         return max(told or 0, 0), 0
+    if at.to_phone:
+        return _on_their_own_phones(at, told)
     began = at.answered_at or at.rang_at or at.told_agent_at
     talk = (at.ended_at - at.talked_at).total_seconds() if at.talked_at and at.ended_at else 0
     return max((at.told_agent_at - began).total_seconds(), 0), max(talk, 0)
+
+
+def _on_their_own_phones(at: Times, told: float | None) -> tuple[float, float]:
+    """Never a guess: without a length from Sarvam only the AI's part counts, as far as we saw it."""
+    if told is None:
+        if not at.answered_at:
+            return 0, 0
+        return max((at.told_agent_at - at.answered_at).total_seconds(), 0), 0
+    began = at.answered_at or at.rang_at or at.told_agent_at
+    agent = max((at.told_agent_at - began).total_seconds(), 0)
+    talk = told - agent
+    return (agent, talk) if talk > HANDS_OVER.total_seconds() else (max(told, 0), 0)
 
 
 def why_not_again(

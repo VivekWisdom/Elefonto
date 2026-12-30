@@ -10,7 +10,7 @@
 4. The agent transfers the call to an address that is good for this one call, `sip:<15 digits>@<our project at LiveKit>`. LiveKit's phone bridge puts them into the room with that code. The agent is off the call, and the two talk.
 5. If they can't talk now, the agent takes a message, which comes as a recap, as after every such call.
 
-The user can have their own phone rung instead of the page (`to_phone`). Then the agent transfers to that number. It is kept locked with the user's key, like the number of the person.
+The user can have their own phone rung instead of the page (`to_phone`). Then the agent transfers to that number. It is kept locked with the user's key, like the number of the person. Nobody is in the room then, so we can't see whether the two talked: a minute after the transfer the call counts as "not known", and Today asks the user once. The minutes are those of Sarvam's report. If it is made at the transfer, the talk after it isn't counted.
 
 **What this is not.** Sarvam's agent holds the call until the transfer, so everything that [ring-out.md](ring-out.md) says about that holds here: Prism checks what was said only afterwards. After the transfer nobody checks for a stop or an emergency: two people talk.
 

@@ -526,11 +526,18 @@ class ReadyView(BaseModel):
     name: str
 
 
+class NotKnown(BaseModel):
+    id: UUID
+    name: str
+
+
 class TodayView(BaseModel):
     suggestion: SuggestionView | None = None
     next_up: NextUp | None = None
     reminders: list[EntryView] = []  # the user's own, for today
     ready: list[ReadyView] = []  # connected a short time ago, and not called yet
+    # Calls that came to the user's own phone: only the user can say whether the two talked.
+    did_you_talk: list[NotKnown] = []
     setup: Literal["open", "paused", "done"]
 
 
@@ -1265,6 +1272,8 @@ async def suggest(user: MyUser) -> TodayView:
     if user.setup_step is SetupStep.DONE:
         setup = "done"
     ready = [ReadyView(id=p.id, name=p.name) for p in today.ready([p for p, _ in found], now)]
+    by_id = {person.id: person for person, _ in found}
+    asked = [NotKnown(id=i, name=name) for i, name in await together.not_known(user, by_id)]
     if best := today.suggest(found, now):
         invited = await is_invited(user, best.person)
         calls = next(calls for person, calls in found if person.id == best.person.id)
@@ -1277,6 +1286,7 @@ async def suggest(user: MyUser) -> TodayView:
             setup=setup,
             reminders=mine,
             ready=ready,
+            did_you_talk=asked,
             suggestion=SuggestionView(
                 person=PersonView(**view(best.person), invited=invited),
                 reason=best.reason,
@@ -1285,7 +1295,7 @@ async def suggest(user: MyUser) -> TodayView:
         )
     after = today.next_up(found, now)
     next_up = after and NextUp(name=after[0].name, in_days=after[1])
-    return TodayView(setup=setup, next_up=next_up, reminders=mine, ready=ready)
+    return TodayView(setup=setup, next_up=next_up, reminders=mine, ready=ready, did_you_talk=asked)
 
 
 # --- the calendar

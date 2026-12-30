@@ -650,10 +650,11 @@ async def refuse_mood(person_id: int) -> None:
     await _set_person(person_id, {"mood_refused_at": "is.null"}, mood_refused_at=_now())
 
 
-async def they_talked(person_id: int) -> None:
-    now = _now()
-    await _set_person(person_id, last_talked_at=now, snoozed_until=None)
-    await note_talk(person_id, now)
+async def they_talked(person_id: int, when: datetime | None = None) -> None:
+    """`when`: not now, but earlier."""
+    at = when.isoformat() if when else _now()
+    await _set_person(person_id, last_talked_at=at, snoozed_until=None)
+    await note_talk(person_id, at)
 
 
 async def note_talk(person_id: int, when: str) -> None:

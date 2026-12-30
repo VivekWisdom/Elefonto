@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { AiCallsSoon } from "@/components/ai-calls-soon";
 import { Avatar } from "@/components/avatar";
 import { boxed, Column, Columns, sheet } from "@/components/columns";
+import { DidYouTalk } from "@/components/did-you-talk";
 import { FamilyCallLine } from "@/components/family-call-line";
 import { LoadFailed } from "@/components/load-failed";
 import { GoodToday } from "@/components/good-today";
@@ -125,6 +126,7 @@ export function TodayScreen() {
               </Column>
               <Column className={LAST}>{data.setup !== "open" && <TourOffer />}</Column>
               <Column className={BESIDE}>
+                <DidYouTalk calls={data.did_you_talk} onSaid={reload} />
                 {rang}
                 <MissedCalls turn={data} />
                 <ReadyToTalk people={data.ready} />
@@ -304,6 +306,7 @@ export function TodayScreen() {
             </Column>
             <Column className={BESIDE}>
               {/* Someone who may need help comes before what others answered. */}
+              {!urgent && <DidYouTalk calls={data.did_you_talk} onSaid={reload} />}
               {!urgent && rang}
               {!urgent && <MissedCalls turn={data} />}
               {!urgent && <ReadyToTalk people={data.ready} />}
@@ -315,6 +318,7 @@ export function TodayScreen() {
               {urgent && <Answers />}
               {urgent && <ReadyToTalk people={data.ready} />}
               {urgent && rang}
+              {urgent && <DidYouTalk calls={data.did_you_talk} onSaid={reload} />}
               {urgent && <MissedCalls turn={data} />}
               {others}
               {!urgent && <AiCallsSoon turn={data} />}

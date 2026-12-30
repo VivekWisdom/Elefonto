@@ -9,6 +9,7 @@ Off without TOGETHER=1 and all that ringing by Sarvam needs.
 """
 
 import asyncio
+import hashlib
 import hmac
 import logging
 import math
@@ -31,10 +32,12 @@ from ..core.prices import Feature as For
 from ..core.prices import Service, Unit
 from ..core.ring_out import NoRing, why_not_ring
 from ..core.rules import Person, Refusal
+from ..core.today import talked_at
 from ..core.together import NoTogether, Outcome, State
 from ..core.ways import Way
 from ..rooms import HOST, waiting_room
 from ..sarvam import ring_out
+from ..stores import line as lines
 from ..stores import live, numbers, own_number
 from ..stores import ring_out as rung
 from ..stores import together as calls
@@ -73,6 +76,10 @@ class View(BaseModel):
     state: State
     outcome: Outcome | None
     help: UUID | None = None  # they may need help: the alert, which has everything to do now
+
+
+class DidTalk(BaseModel, extra="forbid"):
+    talked: bool
 
 
 class OwnNumber(BaseModel, extra="forbid"):
@@ -318,6 +325,30 @@ async def they_talk(call: MyCall) -> None:
         await store.they_talked(call.person.id)
 
 
+@router.post("/api/together/{call_id}/did-you-talk", status_code=204)
+async def the_user_says(call: MyCall, said: DidTalk) -> None:
+    """After a call on the user's own phone, about which nobody else can know it. The first answer
+    counts. A second one, or one from another page, changes nothing."""
+    if not rules.is_handed_over(call.at):
+        raise HTTPException(409, "not_asked")
+    if not call.at.ended_at:
+        await _over(call, Outcome.UNKNOWN)
+    if await calls.they_say(call.id, said.talked) and said.talked:
+        await store.they_talked(call.person.id, call.at.told_agent_at)
+
+
+async def not_known(user: store.User, people: dict[int, Person]) -> list[tuple[UUID, str]]:
+    """For Today: the calls after which only the user can say whether the two talked, and with whom."""
+    if not phones.puts_through():
+        return []
+    now = datetime.now(UTC)
+    return [
+        (call_id, people[person_id].name)
+        for call_id, person_id, at in await calls.not_known(user.id)
+        if person_id in people and rules.asks_the_user(at, talked_at(people[person_id]), now)
+    ]
+
+
 @router.delete("/api/together/{call_id}", status_code=204)
 async def hang_up(call: MyCall) -> None:
     """A phone that rings can't be stopped. If they pick up, the AI takes a message."""
@@ -328,7 +359,7 @@ async def hang_up(call: MyCall) -> None:
     elif call.at.talked_at:
         await _over(call, Outcome.TALKED)
     elif call.at.told_agent_at:
-        await _over(call, Outcome.NO_TALK)
+        await _over(call, Outcome.UNKNOWN if call.to_phone else Outcome.NO_TALK)
     # Else it goes on without the user: the agent finds nobody in the room, and takes a message.
     if not call.to_phone:
         await _close(call.code)
@@ -490,7 +521,9 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> Response | None:
         logger.error("a phone we rang was answered, but not all that was said came")
         tasks.add_task(faults.note, faults.Fault.RECAP)
     length = ringing.length_of(sent)
-    if not call.at.ended_at:
+    if rules.is_handed_over(call.at):
+        await _note_costs(call, length)
+    elif not call.at.ended_at:
         usage.count_for(call.user)
         usage.doing(For.TOGETHER)
         agent, _ = rules.seconds(call.at, length)
@@ -499,10 +532,27 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> Response | None:
         found = Outcome.MESSAGE if theirs else Outcome.NO_TALK
         await _over(call, found, length)
     now = await calls.find(call.id)
-    if now and now.at.ended_at and not await _count(call, *rules.seconds(now.at, length)):
+    over = now and (now.at.ended_at or rules.is_handed_over(now.at))
+    if over and not await _count(call, *rules.seconds(now.at, length)):
         # Everything else is done. Sarvam sends the news again, and then the minutes are counted.
         return Response(status_code=503)
     return None
+
+
+async def _note_costs(call: Together, length: float | None) -> None:
+    """Of a call on the user's own phone. Sarvam alone knows how long it was, and may say it twice."""
+    usage.count_for(call.user)
+    usage.doing(For.TOGETHER)
+    try:
+        first = await lines.first_time(hashlib.sha256(call.id.bytes).hexdigest())
+    except store.StoreError as error:
+        logger.warning("the length of a call wasn't counted (%s)", type(error).__name__)
+        return usage.missed()
+    if first:
+        agent, talk = rules.seconds(call.at, length)
+        usage.on_the_phone(agent)
+        if talk:
+            usage.note(Service.PUT_THROUGH, {Unit.PULSES: math.ceil(talk / 30)})
 
 
 def _finished(call: Together, sent: ringing.Rang, turns: list) -> incoming.Finished:

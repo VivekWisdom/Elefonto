@@ -1,3 +1,4 @@
+import type { NotKnown } from "@/components/did-you-talk";
 import type { Ready } from "@/components/ready-to-talk";
 import type { Entry } from "./calendar";
 import type { Person } from "./people";
@@ -17,6 +18,8 @@ export type Today = {
   reminders: Entry[];
   /** They accepted an invitation, and haven't talked with the user since. */
   ready: Ready[];
+  /** Calls that came to the user's own phone: only they know whether the two talked. */
+  did_you_talk: NotKnown[];
   setup: "open" | "paused" | "done";
 };
 

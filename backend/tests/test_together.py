@@ -597,6 +597,137 @@ def test_the_users_own_phone_can_ring_instead(home):
     assert home.meera.get(own).json() == {"ending": None}
 
 
+def handed_over(home, *, since: int = 0) -> str:
+    """They said yes `since` seconds ago, and Sarvam was told to ring Meera's own phone."""
+    assert home.meera.put("/api/me/own-number", json={"phone": MINE}).status_code == 204
+    call_id = begin(home, to_phone=True).json()["id"]
+    assert ring(home, call_id).status_code == 204
+    asks(home, call_id, "answered")
+    assert asks(home, call_id, "connect").json() == {"connect": "yes"}
+    row(home).update(
+        rang_at=ago(seconds=since + 30),
+        answered_at=ago(seconds=since + 20),
+        told_agent_at=ago(seconds=since),
+    )
+    return call_id
+
+
+def asked_about(home) -> list[str]:
+    return [one["id"] for one in home.meera.get("/api/today").json()["did_you_talk"]]
+
+
+def say(home, call_id, talked, who=None):
+    who = who or home.meera
+    return who.post(f"/api/together/{call_id}/did-you-talk", json={"talked": talked})
+
+
+def test_on_the_users_own_phone_an_empty_room_says_nothing(home):
+    """The two never come into the room there, so a minute without them doesn't mean "no talk"."""
+    call_id = handed_over(home, since=50)
+    assert look(home, call_id) == ("coming", None) and not asked_about(home)
+    row(home)["told_agent_at"] = ago(seconds=61)
+    assert look(home, call_id) == ("ended", "unknown")
+    assert asked_about(home) == [call_id]
+    assert not home.db.rows("talks") and not home.kamla["last_talked_at"]
+
+
+def test_closing_that_page_doesnt_mean_no_talk_either(home):
+    call_id = handed_over(home)
+    home.meera.delete(f"/api/together/{call_id}")
+    assert look(home, call_id) == ("ended", "unknown")
+    assert not asked_about(home), "the user's phone may still be ringing"
+    row(home)["told_agent_at"] = ago(seconds=61)
+    assert asked_about(home) == [call_id]
+
+
+def test_on_this_page_an_empty_room_still_means_no_talk(home):
+    call_id = rung(home)
+    asks(home, call_id, "connect")
+    row(home)["told_agent_at"] = ago(seconds=61)
+    assert look(home, call_id) == ("ended", "no_talk") and not asked_about(home)
+    assert say(home, call_id, True).status_code == 409 and not home.db.rows("talks")
+
+
+def test_a_yes_counts_as_a_talk_at_the_time_of_the_call_and_once(home):
+    call_id = handed_over(home, since=30 * 60 * 60)  # nobody had the page open, and it is tomorrow
+    when = row(home)["told_agent_at"]
+    assert asked_about(home) == [call_id]
+    for _ in range(2):
+        assert say(home, call_id, True).status_code == 204
+    [talk] = home.db.rows("talks")
+    assert talk["talked_at"] == when == home.kamla["last_talked_at"]
+    assert not asked_about(home) and look(home, call_id) == ("ended", "talked")
+    say(home, call_id, False)
+    assert look(home, call_id) == ("ended", "talked")
+
+
+def test_a_no_is_never_asked_again_and_is_no_talk(home):
+    call_id = handed_over(home, since=90)
+    assert say(home, call_id, False).status_code == 204
+    assert not asked_about(home) and look(home, call_id) == ("ended", "no_talk")
+    say(home, call_id, True)
+    assert not home.db.rows("talks") and not home.kamla["last_talked_at"]
+
+
+def test_nobody_is_asked_once_they_talked_since(home):
+    handed_over(home, since=90)
+    assert home.meera.post(path(home, "/talked")).status_code == 204
+    assert not asked_about(home)
+
+
+def test_only_the_user_is_asked_and_can_say_it(home):
+    call_id, tara = handed_over(home, since=90), home.account("Tara")
+    assert tara.get("/api/today").json()["did_you_talk"] == []
+    assert say(home, call_id, True, tara).status_code == 404
+    assert asked_about(home) == [call_id]
+
+
+def test_today_works_before_the_migration(home):
+    home.db.missing.add("together_calls")
+    assert asked_about(home) == []
+
+
+@pytest.mark.parametrize("told_first", [True, False])
+@pytest.mark.parametrize(
+    ("duration", "agent", "talk"),
+    [
+        (320, 20, 300),  # Sarvam's length has the talk in it
+        (27, 27, 0),  # only the agent, who still said "I'll connect you"
+        (None, 20, 0),  # no length: nothing is made up
+    ],
+)
+def test_minutes_on_the_users_own_phone_are_those_that_sarvam_reports(
+    home, monkeypatch, told_first, duration, agent, talk
+):
+    counted = []
+
+    async def settle(_call_id, *, agent_seconds=0, talk_seconds=0):
+        counted.append((round(agent_seconds), round(talk_seconds)))
+        return True
+
+    monkeypatch.setattr(phone_money, "settle", settle)
+    call_id = handed_over(home, since=61)
+    if told_first:
+        tell(home, call_id, [HELLO, OKAY], duration=duration)
+        assert look(home, call_id) == ("ended", "unknown")
+    else:
+        assert look(home, call_id) == ("ended", "unknown")
+        tell(home, call_id, [HELLO, OKAY], duration=duration)
+    # Of each part the longest report counts.
+    assert (max(one for one, _ in counted), max(two for _, two in counted)) == (agent, talk)
+    assert asked_about(home) == [call_id], "a length doesn't say whether the two talked"
+
+
+def test_what_such_a_call_costs_is_noted_once(home, monkeypatch):
+    noted = []
+    monkeypatch.setattr(api.usage, "on_the_phone", lambda seconds: noted.append(round(seconds)))
+    call_id = handed_over(home, since=61)
+    look(home, call_id)
+    for _ in range(2):
+        tell(home, call_id, [HELLO, OKAY], duration=320)
+    assert noted == [20]
+
+
 # --- whose it is
 
 
@@ -647,7 +778,8 @@ def test_the_states_in_their_order():
 
 def test_the_migration_knows_every_outcome_and_opens_the_table_to_nobody():
     text = (ROOT / "supabase/migrations/20261230100000_together.sql").read_text("utf-8")
-    assert all(f"'{each}'" in text for each in Outcome)
+    # Nobody knowing it is no value there: the column stays empty.
+    assert all(f"'{each}'" in text for each in Outcome if each is not Outcome.UNKNOWN)
     assert "enable row level security" in text and "revoke all" in text
 
 

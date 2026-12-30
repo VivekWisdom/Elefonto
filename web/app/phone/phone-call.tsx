@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Now } from "@/app/talk/line";
 import { Side } from "@/components/alone";
 import { Back } from "@/components/back";
+import { YesOrNo } from "@/components/did-you-talk";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { Loading } from "@/components/loading";
@@ -296,7 +297,9 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
     const talked = haveTalked(since) || state === "talking";
     leave();
     if (call) void api(at(call.id), { method: "DELETE" }).catch(() => null);
-    finish(talked ? "talked" : "gave_up");
+    // The user's own phone may ring already, or be talking: this page can't end that.
+    const handedOver = !call?.token && state === "coming";
+    finish(talked ? "talked" : handedOver ? "unknown" : "gave_up");
   }
 
   const press = (onMine: boolean) => {
@@ -490,12 +493,15 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
               <OurTime person={person} />
             </div>
           )}
+          {end === "unknown" && call && (
+            <YesOrNo id={call.id} main onSaid={(talked) => setEnd(talked ? "talked" : "no_talk")} />
+          )}
           {said && (
             <Link href={`/people/${person.id}`} className={primary}>
               {words.setupReady.see(name)}
             </Link>
           )}
-          {end !== "talked" && (
+          {end !== "talked" && end !== "unknown" && (
             <>
               {!said && (
                 <button type="button" disabled={busy} className={primary} onClick={() => press(toPhone)}>
@@ -528,6 +534,8 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
     switch (how) {
       case "talked":
         return [ring.youTalked(name)];
+      case "unknown":
+        return [words.today.didYouTalk(name)];
       case "message":
         return [t.message, t.messageSoon(name)];
       case "no_answer":

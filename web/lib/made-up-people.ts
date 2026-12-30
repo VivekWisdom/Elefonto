@@ -176,6 +176,7 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
       next_up: null,
       reminders: [reminder],
       ready: [],
+      did_you_talk: [],
       setup: "done",
     },
     "/api/line/calls": [],

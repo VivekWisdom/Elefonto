@@ -107,6 +107,7 @@ export const bn: Words = {
     didYouTalk: (name) => `${of(name)} সঙ্গে কথা হলো?`,
     callThem: "আপনার ফোন থেকে ওঁকে ফোন করুন, তারপর এখানে ফিরে আসুন।",
     weTalked: "হ্যাঁ, কথা হয়েছে",
+    didntTalk: "না, কথা হয়নি",
     noAnswer: "ওঁকে পাইনি",
     callMyself: "আমি নিজেই ফোন করব",
     noteTheirYes: "উনি রাজি হলে লিখে রাখুন",
