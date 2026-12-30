@@ -155,6 +155,13 @@ def test_one_word_for_a_niece_and_a_daughter_in_law():
     assert check("മരുമകൾ വരുന്നു", "माँ आ रही है", L.MALAYALAM, L.HINDI).verdict is Verdict.WRONG
 
 
+def test_an_unknown_not_is_no_proof_of_a_wrong_translation():
+    said = "ఈరోజు కాల్ ఏమైందో తెలియలేదు. రేపటి వరకు AI మళ్ళీ ప్రయత్నించదు."
+    text = "ਅੱਜ ਦੀ ਕਾਲ ਦਾ ਕੀ ਬਣਿਆ, ਪਤਾ ਨਹੀਂ ਲੱਗਿਆ। AI ਭਲਕ ਤੋਂ ਪਹਿਲਾਂ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਨਹੀਂ ਕਰੇਗੀ।"
+    assert check(said, text, L.TELUGU, L.PUNJABI).verdict is not Verdict.WRONG
+    assert check(text, said, L.PUNJABI, L.TELUGU).verdict is not Verdict.WRONG
+
+
 def test_a_question_for_prism_is_about_the_fact_alone():
     found = check("मुझे चीनी मत देना", "Give me sugar", L.HINDI, L.ENGLISH)
     assert found.about == {About.NOT}

@@ -717,7 +717,8 @@ def _look_at_no(one: _Side, two: _Side, wrong: set[About], unsure: set[About]) -
     (no, yes), (no_there, yes_there) = one.denied(), two.denied()
     turned = (no - yes) & (yes_there - no_there)
     back = (yes - no) & (no_there - yes_there)
-    if turned and back:
+    # With more of them on one side, a "not" there may be a word that we don't know.
+    if turned and back and len(one.no) == len(two.no):
         wrong.add(About.NOT)
     elif turned or back:
         unsure.add(About.NOT)

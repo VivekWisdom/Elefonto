@@ -66,6 +66,10 @@ ALL = {
     "plan_agent",
     "live_mammi",
     "family_call",
+    "together",
+    "whatsapp",
+    "missed_calls",
+    "phone_money",
 }
 
 
@@ -117,6 +121,11 @@ def test_every_setting_on_the_server_switches_its_feature_on(shared, monkeypatch
     settings_ |= {"PRACTICE_ACTOR": "1", "FAMILY_CALL": "1"}
     settings_ |= {"OWN_QUESTIONS": "1", "PLAN_AGENT_ID": "a", "WORDS_KEY": key}
     settings_ |= {"TIMED_CALLS": "1", "TIMED_CALLS_AGENT_VERSION": "7", "TIMER_SECRET": "tick"}
+    settings_ |= {"TOGETHER": "1", "TOGETHER_AGENT_VERSION": "3", "TOGETHER_SIP": "a.example"}
+    whatsapp = ("NUMBER_ID", "TOKEN", "APP_SECRET", "VERIFY", "TEMPLATE")
+    settings_ |= {"WHATSAPP": "1"} | {f"WHATSAPP_{name}": "w" for name in whatsapp}
+    settings_ |= {"MISSED_CALLS": "1", "MISSED_NUMBER": "+915550000009", "MISSED_SECRET": "m" * 32}
+    settings_ |= {"PHONE_MONEY": "1"}
     for name, value in settings_.items():
         monkeypatch.setenv(name, value)
     found = admin.on_the_server()

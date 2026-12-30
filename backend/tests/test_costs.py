@@ -335,7 +335,6 @@ def test_every_setting_that_we_describe_is_listed():
     # the worker reads.
     ours = {"SUPABASE_DB_PASSWORD", "APNS_SANDBOX", "PRACTICE_ACTOR", "QUICK_REPLIES"}
     ours |= {"VISITOR_CALLS_A_DAY", "VISITORS_A_DAY", "AI_CALLS_AT_ONCE", "FAMILY_CALLS_A_DAY"}
-    ours |= {"TOGETHER_A_DAY"}
     ours |= {"TRIAL_PERCENT_OF_DAY", "TRIAL_PERCENT_OF_PLACES", "JUDGES_UNTIL"}
     assert described - listed == ours | {"DEMO_USER_NAME", "DEMO_PERSON_NAME"}
     assert listed <= described

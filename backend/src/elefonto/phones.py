@@ -8,6 +8,8 @@ from . import phone_line
 from .core import kept_words
 from .sarvam import ring_out
 
+SHORTEST = 24  # characters of a secret that stands in an address
+
 
 def _all_set(*names: str) -> bool:
     return all((os.environ.get(name) or "").strip() for name in names)
@@ -39,7 +41,8 @@ def whatsapp() -> bool:
 def takes_missed_calls() -> bool:
     return (
         os.environ.get("MISSED_CALLS") == "1"
-        and _all_set("MISSED_NUMBER", "MISSED_SECRET")
+        and _all_set("MISSED_NUMBER")
+        and len((os.environ.get("MISSED_SECRET") or "").strip()) >= SHORTEST
         and phone_line.settings() is not None
     )
 
