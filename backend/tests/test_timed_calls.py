@@ -397,6 +397,40 @@ def test_calls_that_rang_already_today_count(home):
     assert ask(home, **when | {"date": f"{soon + timedelta(days=1):%Y-%m-%d}"}).status_code == 201
 
 
+def test_the_last_ring_to_somebody_counts_once_and_not_for_the_account_again():
+    """It is a use of the account as well, so it stands in two places."""
+    evening = datetime(2027, 1, 1, 20, tzinfo=INDIA)
+    morning, papa = evening + timedelta(hours=13), evening + timedelta(hours=1)
+    taken = timed_calls.Taken([], [evening], last=evening)
+    assert timed_calls.fits([morning], taken, person(), 2)
+    assert not timed_calls.fits([evening + timedelta(hours=11)], taken, person(), 2)
+    # With another person's it is the third.
+    both = timed_calls.Taken([], [evening, papa], last=evening)
+    assert not timed_calls.fits([morning], both, person(), 2)
+
+
+def test_the_page_says_which_ring_was_the_last_to_them(home, monkeypatch):
+    seen, fits = [], timed_calls.fits
+    monkeypatch.setattr(
+        timed_calls, "fits", lambda new, taken, *more: seen.append(taken) or fits(new, taken, *more)
+    )
+    owner, at = home.user(home.meera)["id"], ago(hours=20)
+    rang(home, owner, hours=20)
+    mammi = int(home.path.split("/")[3])
+    ring = {
+        "id": str(uuid4()),
+        "person_id": mammi,
+        "on_day": at[:10],
+        "created_at": at,
+        "state": "connected",
+        "checked_at": at,
+    }
+    home.db._add("phone_rings", ring, "", {})
+    assert ask(home, date=on(3)).status_code == 201
+    assert len(seen[0].others) == 1 and not seen[0].theirs
+    assert seen[0].last == datetime.fromisoformat(at)
+
+
 def test_two_calls_each_day_at_the_same_times_all_go_out(home):
     """The timer never comes on the second, so a day can be some minutes short."""
     owner = home.user(home.meera)["id"]

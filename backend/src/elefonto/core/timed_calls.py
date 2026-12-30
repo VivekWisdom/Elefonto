@@ -113,7 +113,8 @@ class Taken:
     """What rings already, or has rung: for this person, and for the others."""
 
     theirs: Sequence[datetime]
-    others: Sequence[datetime]
+    others: Sequence[datetime]  # and each use of the account, whomever it rang
+    last: datetime | None = None  # when this person was rung last. It is among the uses already
 
 
 OFFERS = 14  # days after the one that is full
@@ -122,6 +123,8 @@ OFFERS = 14  # days after the one that is full
 def fits(new: Sequence[datetime], taken: Taken, person: Person, most: int) -> bool:
     """Whether every one of these could ring by the limits that count then: each phone once a day, and
     `most` phones for one account. A press can still use up a day afterwards."""
+    if taken.last and any(used_today(person, taken.last, at) for at in new):
+        return False
     window = limits.looks_back(limits.Kind.RING_OUT)
     same = sorted([(at, True) for at in new] + [(at, False) for at in taken.theirs])
     for (one, new_one), (next_, new_next) in pairwise(same):

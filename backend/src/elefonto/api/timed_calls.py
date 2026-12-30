@@ -386,13 +386,13 @@ async def _has_room(
     """Refuses one that the day's limits would stop when its time comes, now or in a year."""
     until = datetime.now(UTC) + timedelta(days=reminders.LAST_DAY + 1)
     last = await rung.latest(person.id)
-    theirs = [last.created_at] if last else []
+    theirs: list[datetime] = []
     others = await store.when_used(limits.Kind.RING_OUT, user.id)
     for one in ahead:
         found = theirs if one.person_id == person.id else others
         found += timed_calls.moments(one.plan, one.next_at, until)
-    taken, most = timed_calls.Taken(theirs, others), limits.a_day(limits.Kind.RING_OUT)[0]
-    most *= user.times
+    taken = timed_calls.Taken(theirs, others, last and last.created_at)
+    most = limits.a_day(limits.Kind.RING_OUT)[0] * user.times
     if timed_calls.fits(timed_calls.moments(plan, first, until), taken, person, most):
         return
     free = timed_calls.free_day(plan, first, until, taken, person, most)
