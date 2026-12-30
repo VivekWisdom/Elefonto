@@ -2,6 +2,7 @@
 
 import type { Room } from "livekit-client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { alone, Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
@@ -41,7 +42,7 @@ function Page({ children = <Loading />, nobodyWaits }: Around) {
   return (
     <main
       data-nobody-waits={nobodyWaits || undefined}
-      className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-6 px-6 py-8"
+      className={`${alone} justify-between gap-6 px-6 py-8`}
     >
       {children}
     </main>
@@ -140,31 +141,33 @@ function Alert({ id }: { id: string }) {
           </p>
         )}
       </div>
-      <div className="flex flex-col gap-3">
-        {state === "open" && (
-          <button type="button" onClick={join} disabled={busy} className={danger}>
-            {t.join}
-          </button>
-        )}
-        {(ringThem || missing) && (
-          <a href="tel:112" className={secondary}>
-            {t.call112}
-          </a>
-        )}
-        {talking ? (
-          <button
-            type="button"
-            onClick={() => void roomRef.current?.disconnect()}
-            className={secondary}
-          >
-            {words.ring.leave}
-          </button>
-        ) : (
-          <Back to="/" center>
-            {words.ring.backToToday}
-          </Back>
-        )}
-      </div>
+      <Side>
+        <div className="flex flex-col gap-3">
+          {state === "open" && (
+            <button type="button" onClick={join} disabled={busy} className={danger}>
+              {t.join}
+            </button>
+          )}
+          {(ringThem || missing) && (
+            <a href="tel:112" className={secondary}>
+              {t.call112}
+            </a>
+          )}
+          {talking ? (
+            <button
+              type="button"
+              onClick={() => void roomRef.current?.disconnect()}
+              className={secondary}
+            >
+              {words.ring.leave}
+            </button>
+          ) : (
+            <Back to="/" center>
+              {words.ring.backToToday}
+            </Back>
+          )}
+        </div>
+      </Side>
     </Page>
   );
 }

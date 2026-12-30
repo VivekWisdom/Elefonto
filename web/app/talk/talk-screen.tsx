@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
@@ -37,9 +38,11 @@ export function TalkScreen({ personId }: { personId: string }) {
     return (
       <>
         <Now what={words.ring.cannotCall(person.name)} />
-        <Link href={`/people/${person.id}`} className={secondary}>
-          {words.setupReady.see(person.name)}
-        </Link>
+        <Side>
+          <Link href={`/people/${person.id}`} className={secondary}>
+            {words.setupReady.see(person.name)}
+          </Link>
+        </Side>
       </>
     );
   }
@@ -158,10 +161,12 @@ function Ring({ person }: { person: Person }) {
     return (
       <>
         <Now what={callNow112} />
-        <a href="tel:112" className={danger}>
-          {call112}
-        </a>
-        {phase === "told" && back}
+        <Side>
+          <a href="tel:112" className={danger}>
+            {call112}
+          </a>
+          {phase === "told" && back}
+        </Side>
       </>
     );
   }
@@ -176,30 +181,34 @@ function Ring({ person }: { person: Person }) {
             what={phase === "ready" ? ring.call(name) : ring.callAnyway(name)}
             more={t.noAi}
           />
-          <div className="flex flex-col gap-4">
-            {problem}
-            <button
-              type="button"
-              disabled={busy}
-              className={primary}
-              onClick={() => start(phase === "unusual")}
-            >
-              {busy ? words.oneMoment : ring.callNow}
-            </button>
-            <Link href={`/ring?person=${person.id}&link=1`} className={secondary}>
-              {t.linkInstead}
-            </Link>
-            {back}
-          </div>
+          <Side>
+            <div className="flex flex-col gap-4">
+              {problem}
+              <button
+                type="button"
+                disabled={busy}
+                className={primary}
+                onClick={() => start(phase === "unusual")}
+              >
+                {busy ? words.oneMoment : ring.callNow}
+              </button>
+              <Link href={`/ring?person=${person.id}&link=1`} className={secondary}>
+                {t.linkInstead}
+              </Link>
+              {back}
+            </div>
+          </Side>
         </>
       );
     case "ringing":
       return (
         <>
           <Now logo="together" what={t.calling(name)} more={t.noAi} />
-          <button type="button" className={danger} onClick={giveUp}>
-            {ring.leave}
-          </button>
+          <Side>
+            <button type="button" className={danger} onClick={giveUp}>
+              {ring.leave}
+            </button>
+          </Side>
         </>
       );
     case "talking":
@@ -213,9 +222,11 @@ function Ring({ person }: { person: Person }) {
             what={byAi ? t.aiHere : ring.talking(name)}
             more={byAi ? undefined : t.noAi}
           />
-          <button type="button" className={danger} onClick={hangUp}>
-            {ring.leave}
-          </button>
+          <Side>
+            <button type="button" className={danger} onClick={hangUp}>
+              {ring.leave}
+            </button>
+          </Side>
         </>
       );
     }
@@ -228,27 +239,29 @@ function Ring({ person }: { person: Person }) {
             what={phase === "silent" ? t.silent(name) : t.noAnswer(name)}
             more={t.offer}
           />
-          {call && <WrittenDown language={words.language} direct={call} />}
-          <div className="flex flex-col gap-4">
-            {problem}
-            <button type="button" disabled={busy} className={primary} onClick={toAi}>
-              {busy ? words.oneMoment : t.toAi}
-            </button>
-            {phase === "unanswered" && (
-              <button
-                type="button"
-                disabled={busy}
-                className={secondary}
-                onClick={() => start(true)}
-              >
-                {ring.ringAgain}
+          <Side>
+            {call && <WrittenDown language={words.language} direct={call} />}
+            <div className="flex flex-col gap-4">
+              {problem}
+              <button type="button" disabled={busy} className={primary} onClick={toAi}>
+                {busy ? words.oneMoment : t.toAi}
               </button>
-            )}
-            <Link href={`/ring?person=${person.id}&link=1`} className={secondary}>
-              {t.linkInstead}
-            </Link>
-            {back}
-          </div>
+              {phase === "unanswered" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={secondary}
+                  onClick={() => start(true)}
+                >
+                  {ring.ringAgain}
+                </button>
+              )}
+              <Link href={`/ring?person=${person.id}&link=1`} className={secondary}>
+                {t.linkInstead}
+              </Link>
+              {back}
+            </div>
+          </Side>
         </>
       );
     case "told":
@@ -259,20 +272,24 @@ function Ring({ person }: { person: Person }) {
             what={status?.outcome === "stopped" ? t.apart(name) : ring.ended}
             more={status?.outcome === "companion" ? t.aiTells(name) : undefined}
           />
-          {call && status?.outcome === "companion" && (
-            <WrittenDown after language={words.language} direct={call} />
-          )}
-          {back}
+          <Side>
+            {call && status?.outcome === "companion" && (
+              <WrittenDown after language={words.language} direct={call} />
+            )}
+            {back}
+          </Side>
         </>
       );
     case "talked":
       return (
         <>
           <Now logo="together" what={ring.youTalked(name)} />
-          <div className="text-left">
-            <OurTime person={person} />
-          </div>
-          {back}
+          <Side>
+            <div className="text-left">
+              <OurTime person={person} />
+            </div>
+            {back}
+          </Side>
         </>
       );
   }

@@ -45,7 +45,7 @@ export function Now({
 }) {
   return (
     <div className="flex flex-1 flex-col justify-center gap-4">
-      {logo && <LogoMark state={logo} className="mb-4 size-32 self-center" />}
+      {logo && <LogoMark state={logo} className="mb-4 size-32 self-center lg:self-start" />}
       <h1 aria-live="polite" className={title}>
         {what}
       </h1>

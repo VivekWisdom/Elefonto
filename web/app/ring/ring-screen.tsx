@@ -4,6 +4,7 @@ import type { Room } from "livekit-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { alone, Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
 import { Chevron } from "@/components/chevron";
@@ -467,7 +468,7 @@ export function RingScreen({
 
   if (!people || !person) {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-6 py-14">
+      <main className={`${alone} justify-center gap-4 px-6 py-14`}>
         {people ? (
           <>
             <p className="text-xl">{words.personGone}</p>
@@ -597,13 +598,17 @@ export function RingScreen({
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 px-6 py-8">
+    <main className={`${alone} justify-between gap-8 px-6 py-8`}>
       {way === "live" && (
         <p className="self-start rounded-2xl bg-[#f2b134] px-4 py-1.5 text-lg leading-snug font-semibold text-[#2b211b]">
           {words.practice.label(name)}
         </p>
       )}
-      <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
+      {/* After a call there is much to read beside it, so it stands at the top. */}
+      <div
+        className={`flex flex-1 flex-col justify-center gap-4 ${ended ? "lg:self-start" : ""}`}
+        aria-live="polite"
+      >
         {call && !confirming && !cannot && !urgent && (
           <LogoMark
             state={logoFor(status, aiHere)}
@@ -643,206 +648,208 @@ export function RingScreen({
         {limit && <p className="text-xl">{words.limits[limit]}</p>}
         {(error || limit) && !call && !person.is_practice && <TryLink full={limit} />}
       </div>
-      {call && ended && status.outcome === "companion" && (
-        <RecapView key={call.id} callId={call.id} hostKey={call.host_key} person={call.person} />
-      )}
-      {call && ended && status.outcome === "connected" && asked && question && (
-        <TheirAnswer
-          key={`answer-${call.id}`}
-          person={person}
-          question={question}
-          guess={asked.guess}
-          onSkip={() => setAsked(null)}
-        />
-      )}
-      {call && ended && status.outcome === "connected" && !person.is_practice && (
-        <OurTime key={`time-${call.id}`} person={person} />
-      )}
-      {call &&
-        ended &&
-        (status.outcome === "companion" || (status.outcome === "connected" && !question)) && (
-          <KeepMoment key={`keep-${call.id}`} person={person} />
+      <Side>
+        {call && ended && status.outcome === "companion" && (
+          <RecapView key={call.id} callId={call.id} hostKey={call.host_key} person={call.person} />
         )}
-
-      {!call && !cannot && !person.is_practice && person.suits_now === null && (
-        <p className="text-xl">{t.timesUnknown}</p>
-      )}
-      {(!call || ended) && person.is_practice && !person.stopped && me && (
-        <PracticeLanguage practice={practice} offered={me.call_languages} disabled={busy} />
-      )}
-
-      {/* In sight before every call, because the AI would stay between the two. */}
-      {!call && !cannot && !confirming && me?.can_translate && mayTranslate(person, me) && (
-        <TranslateTick key={person.id} person={person} />
-      )}
-      {/* Who, and one button. How to open and what to ask are a tap away. */}
-      {!call && !cannot && !confirming && me && (
-        <div>
-          {!style && (
-            <Link
-              href="/voice"
-              className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-xl font-semibold">{t.howToOpen}</span>
-                <span className={`block ${hint}`}>
-                  <Marked text={t.aiVoice}>{(record) => record}</Marked>
-                </span>
-              </span>
-              <span className="text-muted">
-                <Chevron />
-              </span>
-            </Link>
-          )}
-          {opening && (
-            <Fold
-              title={
-                <>
-                  {t.howToOpen}
-                  <span className={`${hint} font-normal`}> · {words.styles[style.style]}</span>
-                </>
-              }
-            >
-              <fieldset className="flex flex-col gap-3">
-                <legend className="sr-only">{t.howToOpen}</legend>
-                <div className="flex flex-wrap gap-2">
-                  {recorded.map((one) => (
-                    <label key={one.style} className={chip}>
-                      <input
-                        type="radio"
-                        name="style"
-                        className="sr-only"
-                        checked={one === style}
-                        onChange={() => setPicked(one.style)}
-                      />
-                      {words.styles[one.style]}
-                    </label>
-                  ))}
-                </div>
-                <p lang={htmlLang(opening.lang)} className="text-xl">
-                  “{opening.text}”
-                </p>
-              </fieldset>
-            </Fold>
-          )}
-          {asked && question && (
-            <Fold title={words.question.ask}>
-              <AskThem
-                question={question}
-                byAi={Boolean(own)}
-                guess={asked.guess}
-                onGuess={(guess) => setAsked(moved(asked, ready, { guess }))}
-                onAnother={() => setAsked(moved(asked, ready, { step: asked.step + 1, guess: "" }))}
-                onSkip={() => setAsked(null)}
-              />
-            </Fold>
-          )}
-        </div>
-      )}
-
-      {!call && !cannot && way === "both" && person.is_practice && (
-        <Fold title={words.declutter.help}>
-          <ol className="flex list-decimal in-[[lang=bn]]:[list-style-type:bengali] flex-col gap-2 pl-6 text-xl">
-            <li>{words.setupPractice.ringThem}</li>
-            <li>
-              <AnswerHint person={person.name} language={practice.language} />
-            </li>
-            <li>{words.setupPractice.joinOrNot}</li>
-          </ol>
-          <p className={hint}>{words.setupPractice.headphones}</p>
-        </Fold>
-      )}
-      {!call && !cannot && !confirming && <Foot>{ringThem}</Foot>}
-      <div className="flex flex-col gap-3">
-        {call && ended && !cannot && !confirming && ringThem}
-        {confirming && !cannot && (
-          <button type="button" onClick={() => ring(true)} disabled={busy} className={secondary}>
-            {t.confirm}
-          </button>
-        )}
-        {ringing && status.state === "waiting" && (
-          <p className="text-lg text-muted">{t.ifNoAnswer}</p>
-        )}
-        {call && status.state === "waiting" && !person.is_practice && (
-          <SendLink
-            key={call.id}
-            message={messageWithLink(call.language, call.person, Boolean(style))}
-            language={call.language}
-            link={link}
-            note={words.linkMessage.hint}
-            onSent={() => setSent(true)}
+        {call && ended && status.outcome === "connected" && asked && question && (
+          <TheirAnswer
+            key={`answer-${call.id}`}
+            person={person}
+            question={question}
+            guess={asked.guess}
+            onSkip={() => setAsked(null)}
           />
         )}
-        {call && status.state === "waiting" && person.is_practice && !call.actor && (
-          <>
-            <p className="text-lg text-muted">
-              <AnswerHint person={name} language={call.language} /> {t.headphones}
-            </p>
-            {inApp ? (
-              <button type="button" onClick={openTheirSide} disabled={busy} className={secondary}>
-                {t.openTheirSide}
-              </button>
-            ) : (
-              <a href={link} target="_blank" rel="noreferrer" className={secondary}>
-                {t.openTheirSide}
-              </a>
+        {call && ended && status.outcome === "connected" && !person.is_practice && (
+          <OurTime key={`time-${call.id}`} person={person} />
+        )}
+        {call &&
+          ended &&
+          (status.outcome === "companion" || (status.outcome === "connected" && !question)) && (
+            <KeepMoment key={`keep-${call.id}`} person={person} />
+          )}
+
+        {!call && !cannot && !person.is_practice && person.suits_now === null && (
+          <p className="text-xl">{t.timesUnknown}</p>
+        )}
+        {(!call || ended) && person.is_practice && !person.stopped && me && (
+          <PracticeLanguage practice={practice} offered={me.call_languages} disabled={busy} />
+        )}
+
+        {/* In sight before every call, because the AI would stay between the two. */}
+        {!call && !cannot && !confirming && me?.can_translate && mayTranslate(person, me) && (
+          <TranslateTick key={person.id} person={person} />
+        )}
+        {/* Who, and one button. How to open and what to ask are a tap away. */}
+        {!call && !cannot && !confirming && me && (
+          <div>
+            {!style && (
+              <Link
+                href="/voice"
+                className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-xl font-semibold">{t.howToOpen}</span>
+                  <span className={`block ${hint}`}>
+                    <Marked text={t.aiVoice}>{(record) => record}</Marked>
+                  </span>
+                </span>
+                <span className="text-muted">
+                  <Chevron />
+                </span>
+              </Link>
             )}
-          </>
+            {opening && (
+              <Fold
+                title={
+                  <>
+                    {t.howToOpen}
+                    <span className={`${hint} font-normal`}> · {words.styles[style.style]}</span>
+                  </>
+                }
+              >
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="sr-only">{t.howToOpen}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {recorded.map((one) => (
+                      <label key={one.style} className={chip}>
+                        <input
+                          type="radio"
+                          name="style"
+                          className="sr-only"
+                          checked={one === style}
+                          onChange={() => setPicked(one.style)}
+                        />
+                        {words.styles[one.style]}
+                      </label>
+                    ))}
+                  </div>
+                  <p lang={htmlLang(opening.lang)} className="text-xl">
+                    “{opening.text}”
+                  </p>
+                </fieldset>
+              </Fold>
+            )}
+            {asked && question && (
+              <Fold title={words.question.ask}>
+                <AskThem
+                  question={question}
+                  byAi={Boolean(own)}
+                  guess={asked.guess}
+                  onGuess={(guess) => setAsked(moved(asked, ready, { guess }))}
+                  onAnother={() => setAsked(moved(asked, ready, { step: asked.step + 1, guess: "" }))}
+                  onSkip={() => setAsked(null)}
+                />
+              </Fold>
+            )}
+          </div>
         )}
-        {(asking || status.state === "companion") && (
-          <button
-            type="button"
-            onClick={() => respond(true)}
-            disabled={busy}
-            className={primary}
-          >
-            {t.join}
-          </button>
+
+        {!call && !cannot && way === "both" && person.is_practice && (
+          <Fold title={words.declutter.help}>
+            <ol className="flex list-decimal in-[[lang=bn]]:[list-style-type:bengali] flex-col gap-2 pl-6 text-xl">
+              <li>{words.setupPractice.ringThem}</li>
+              <li>
+                <AnswerHint person={person.name} language={practice.language} />
+              </li>
+              <li>{words.setupPractice.joinOrNot}</li>
+            </ol>
+            <p className={hint}>{words.setupPractice.headphones}</p>
+          </Fold>
         )}
-        {status.state === "help" && (
-          <button type="button" onClick={() => respond(true)} disabled={busy} className={danger}>
-            {words.help.join}
-          </button>
-        )}
-        {asking && (
-          <button
-            type="button"
-            onClick={() => respond(false)}
-            disabled={busy}
-            className={secondary}
-          >
-            {t.notNowButton}
-          </button>
-        )}
-        {translating && (
-          <button type="button" onClick={sendAway} disabled={busy} className={secondary}>
-            {t.withoutAi}
-          </button>
-        )}
-        {talking && (
-          <button
-            type="button"
-            onClick={() => void roomRef.current?.disconnect()}
-            className={danger}
-          >
-            {t.leave}
-          </button>
-        )}
-        {/* It needs no microphone and no free line, so there is always this one. */}
-        {(!call || ended) && person.is_practice && (
-          <button type="button" onClick={() => goTo("recorded")} className={cannot ? primary : error ? secondary : quiet}>
-            {words.practice.tryIt}
-          </button>
-        )}
-        {mayLeave &&
-          (practised ? (
-            <Link href="/setup" className={secondary}>
-              {words.today.finishSetup}
-            </Link>
-          ) : (
-            wayBack
-          ))}
-      </div>
+        {!call && !cannot && !confirming && <Foot>{ringThem}</Foot>}
+        <div className="flex flex-col gap-3">
+          {call && ended && !cannot && !confirming && ringThem}
+          {confirming && !cannot && (
+            <button type="button" onClick={() => ring(true)} disabled={busy} className={secondary}>
+              {t.confirm}
+            </button>
+          )}
+          {ringing && status.state === "waiting" && (
+            <p className="text-lg text-muted">{t.ifNoAnswer}</p>
+          )}
+          {call && status.state === "waiting" && !person.is_practice && (
+            <SendLink
+              key={call.id}
+              message={messageWithLink(call.language, call.person, Boolean(style))}
+              language={call.language}
+              link={link}
+              note={words.linkMessage.hint}
+              onSent={() => setSent(true)}
+            />
+          )}
+          {call && status.state === "waiting" && person.is_practice && !call.actor && (
+            <>
+              <p className="text-lg text-muted">
+                <AnswerHint person={name} language={call.language} /> {t.headphones}
+              </p>
+              {inApp ? (
+                <button type="button" onClick={openTheirSide} disabled={busy} className={secondary}>
+                  {t.openTheirSide}
+                </button>
+              ) : (
+                <a href={link} target="_blank" rel="noreferrer" className={secondary}>
+                  {t.openTheirSide}
+                </a>
+              )}
+            </>
+          )}
+          {(asking || status.state === "companion") && (
+            <button
+              type="button"
+              onClick={() => respond(true)}
+              disabled={busy}
+              className={primary}
+            >
+              {t.join}
+            </button>
+          )}
+          {status.state === "help" && (
+            <button type="button" onClick={() => respond(true)} disabled={busy} className={danger}>
+              {words.help.join}
+            </button>
+          )}
+          {asking && (
+            <button
+              type="button"
+              onClick={() => respond(false)}
+              disabled={busy}
+              className={secondary}
+            >
+              {t.notNowButton}
+            </button>
+          )}
+          {translating && (
+            <button type="button" onClick={sendAway} disabled={busy} className={secondary}>
+              {t.withoutAi}
+            </button>
+          )}
+          {talking && (
+            <button
+              type="button"
+              onClick={() => void roomRef.current?.disconnect()}
+              className={danger}
+            >
+              {t.leave}
+            </button>
+          )}
+          {/* It needs no microphone and no free line, so there is always this one. */}
+          {(!call || ended) && person.is_practice && (
+            <button type="button" onClick={() => goTo("recorded")} className={cannot ? primary : error ? secondary : quiet}>
+              {words.practice.tryIt}
+            </button>
+          )}
+          {mayLeave &&
+            (practised ? (
+              <Link href="/setup" className={secondary}>
+                {words.today.finishSetup}
+              </Link>
+            ) : (
+              wayBack
+            ))}
+        </div>
+      </Side>
     </main>
   );
 }

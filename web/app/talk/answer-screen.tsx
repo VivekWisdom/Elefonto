@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { Loading } from "@/components/loading";
 import { OurTime } from "@/components/our-time";
@@ -88,7 +89,9 @@ export function AnswerScreen() {
     return (
       <>
         <Now logo="together" what={ring.ended} />
-        {back}
+        <Side>
+          {back}
+        </Side>
       </>
     );
   }
@@ -103,29 +106,31 @@ export function AnswerScreen() {
         >
           {call.says && <p className="text-2xl wrap-anywhere">{words.guard.theySay(call.says)}</p>}
         </Now>
-        <div className="flex flex-col gap-4">
-          {error && (
-            <p role="alert" className="text-xl text-danger">
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={busy}
-            className={primary}
-            onClick={() => void answer(call.id)}
-          >
-            {busy ? words.oneMoment : t.answer}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            className={secondary}
-            onClick={() => decline(call.id)}
-          >
-            {ring.notNowButton}
-          </button>
-        </div>
+        <Side>
+          <div className="flex flex-col gap-4">
+            {error && (
+              <p role="alert" className="text-xl text-danger">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              className={primary}
+              onClick={() => void answer(call.id)}
+            >
+              {busy ? words.oneMoment : t.answer}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className={secondary}
+              onClick={() => decline(call.id)}
+            >
+              {ring.notNowButton}
+            </button>
+          </div>
+        </Side>
       </>
     );
   }
@@ -137,9 +142,11 @@ export function AnswerScreen() {
           what={stranger ? call.name : ring.talking(call.name)}
           more={stranger ? words.guard.nobodyChecked : t.noAi}
         />
-        <button type="button" className={danger} onClick={hangUp}>
-          {ring.leave}
-        </button>
+        <Side>
+          <button type="button" className={danger} onClick={hangUp}>
+            {ring.leave}
+          </button>
+        </Side>
       </>
     );
   }
@@ -155,17 +162,19 @@ export function AnswerScreen() {
               : t.missed(call.name)
         }
       />
-      {/* What came of a stranger's call is on the guard's page. */}
-      {call.person_id === null ? null : phase === "talked" ? (
-        <div className="text-left">
-          <OurTime person={{ id: call.person_id }} />
-        </div>
-      ) : (
-        <Link href={`/talk?person=${call.person_id}`} className={primary}>
-          {t.callBack}
-        </Link>
-      )}
-      {back}
+      <Side>
+        {/* What came of a stranger's call is on the guard's page. */}
+        {call.person_id === null ? null : phase === "talked" ? (
+          <div className="text-left">
+            <OurTime person={{ id: call.person_id }} />
+          </div>
+        ) : (
+          <Link href={`/talk?person=${call.person_id}`} className={primary}>
+            {t.callBack}
+          </Link>
+        )}
+        {back}
+      </Side>
     </>
   );
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { SendLink } from "@/app/ring/send-link";
 import { Avatar } from "@/components/avatar";
 import { Back } from "@/components/back";
+import { Column, Columns, sheet } from "@/components/columns";
 import { Loading } from "@/components/loading";
 import { useAsked, useMe, useWords } from "@/components/screens";
 import { api, explain } from "@/lib/api";
@@ -42,14 +43,18 @@ export function StartFamilyCall() {
       {call ? (
         <Open key={call.id} call={call} onChange={setCall} />
       ) : (
-        <>
-          <header className="flex flex-col gap-3">
-            <h1 className={title}>{t.title}</h1>
-            <p className="text-xl">{t.about}</p>
-            <p className="text-xl font-semibold">{t.nobodyRung}</p>
-          </header>
-          <Make first={me.language === "en" ? null : me.language} onMade={setCall} />
-        </>
+        <Columns>
+          <Column>
+            <header className="flex flex-col gap-3">
+              <h1 className={title}>{t.title}</h1>
+              <p className="text-xl">{t.about}</p>
+              <p className="text-xl font-semibold">{t.nobodyRung}</p>
+            </header>
+          </Column>
+          <Column className={sheet}>
+            <Make first={me.language === "en" ? null : me.language} onMade={setCall} />
+          </Column>
+        </Columns>
       )}
     </>
   );
@@ -165,57 +170,63 @@ function Open({ call, onChange }: { call: Hosting; onChange: (call: Hosting | nu
   }
 
   return (
-    <div ref={goOnHere} tabIndex={-1} className="flex flex-col gap-6 outline-none">
-      <header className="flex flex-col gap-3">
-        <h1 className={title}>{t.open}</h1>
-        <p className="text-xl">{t.nobodyRung}</p>
-      </header>
-      <SendLink
-        message={t.message}
-        language={words.language}
-        link={familyLink(code, window.location.href)}
-        note={t.works}
-      />
-      <section className={`${card} flex flex-col gap-3`}>
-        <h2 className={heading}>{t.here}</h2>
-        <ul role="status" className="flex flex-col gap-3">
-          {people.length === 0 && <li className={hint}>{t.nobody}</li>}
-          {people.map((one) => (
-            <li key={one.identity} className="flex items-center gap-3">
-              <Avatar id={one.name.length} name={one.name} />
-              <span className="min-w-0 flex-1 text-xl font-semibold wrap-anywhere">{one.name}</span>
-              {one.language && <span className={`${hint} shrink-0`}>{LANGUAGES[one.language].own}</span>}
-            </li>
-          ))}
-        </ul>
-        {/* A new page: a call has nothing around it. */}
-        <a href={`/family#${code}`} className={primary}>
-          {t.goIn}
-        </a>
-      </section>
-      {failed && (
-        <p role="alert" className="text-xl text-danger">
-          {words.welcome.failed}
-        </p>
-      )}
-      {asking ? (
-        <div className="flex flex-col gap-3 rounded-2xl border-2 border-danger p-5">
-          <p role="status" className="text-xl font-semibold">
-            {t.endAsk}
-          </p>
-          {/* The safe one comes first, so that a double tap can't end anything. */}
-          <button type="button" disabled={busy} className={secondary} onClick={() => setAsking(false)}>
-            {words.cancel}
-          </button>
-          <button type="button" disabled={busy} className={danger} onClick={() => void end()}>
-            {t.endYes}
-          </button>
-        </div>
-      ) : (
-        <button type="button" className={`${secondary} text-danger`} onClick={() => setAsking(true)}>
-          {t.end}
-        </button>
-      )}
+    <div ref={goOnHere} tabIndex={-1} className="flex flex-col gap-6 outline-none wide:w-(--wide) wide:max-w-none!">
+      <Columns>
+        <Column>
+          <header className="flex flex-col gap-3">
+            <h1 className={title}>{t.open}</h1>
+            <p className="text-xl">{t.nobodyRung}</p>
+          </header>
+          <SendLink
+            message={t.message}
+            language={words.language}
+            link={familyLink(code, window.location.href)}
+            note={t.works}
+          />
+        </Column>
+        <Column>
+          <section className={`${card} flex flex-col gap-3`}>
+            <h2 className={heading}>{t.here}</h2>
+            <ul role="status" className="flex flex-col gap-3">
+              {people.length === 0 && <li className={hint}>{t.nobody}</li>}
+              {people.map((one) => (
+                <li key={one.identity} className="flex items-center gap-3">
+                  <Avatar id={one.name.length} name={one.name} />
+                  <span className="min-w-0 flex-1 text-xl font-semibold wrap-anywhere">{one.name}</span>
+                  {one.language && <span className={`${hint} shrink-0`}>{LANGUAGES[one.language].own}</span>}
+                </li>
+              ))}
+            </ul>
+            {/* A new page: a call has nothing around it. */}
+            <a href={`/family#${code}`} className={primary}>
+              {t.goIn}
+            </a>
+          </section>
+          {failed && (
+            <p role="alert" className="text-xl text-danger">
+              {words.welcome.failed}
+            </p>
+          )}
+          {asking ? (
+            <div className="flex flex-col gap-3 rounded-2xl border-2 border-danger p-5">
+              <p role="status" className="text-xl font-semibold">
+                {t.endAsk}
+              </p>
+              {/* The safe one comes first, so that a double tap can't end anything. */}
+              <button type="button" disabled={busy} className={secondary} onClick={() => setAsking(false)}>
+                {words.cancel}
+              </button>
+              <button type="button" disabled={busy} className={danger} onClick={() => void end()}>
+                {t.endYes}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className={`${secondary} text-danger`} onClick={() => setAsking(true)}>
+              {t.end}
+            </button>
+          )}
+        </Column>
+      </Columns>
     </div>
   );
 }

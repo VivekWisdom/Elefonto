@@ -3,6 +3,7 @@
 import type { Room } from "livekit-client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { alone, Side } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { asFull, insteadOfLive } from "@/lib/practice/instead";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
@@ -118,11 +119,11 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
   return (
     <main
       lang={htmlLang(language)}
-      className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-between gap-8 px-6 py-14 text-center"
+      className={`${alone} items-center justify-between gap-8 px-6 py-14 text-center`}
     >
       <div className="flex flex-1 flex-col justify-center gap-4">
         {!emergency && (
-          <LogoMark state={logoFor(phase, status, aiHere)} className="mb-4 size-36 self-center" />
+          <LogoMark state={logoFor(phase, status, aiHere)} className="mb-4 size-36 self-center lg:self-start" />
         )}
         <h1 aria-live="polite" className="text-4xl leading-snug font-semibold text-balance">
           {emergency
@@ -154,64 +155,66 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
         )}
         {translating && caption && <p className="text-3xl">{caption}</p>}
       </div>
-      {translating && (
-        <button
-          type="button"
-          onClick={() => void talkWithoutAi(window.location.hash.slice(1)).catch(() => null)}
-          className={`${secondary} min-h-16 text-2xl`}
-        >
-          {words.withoutAi}
-        </button>
-      )}
-      {emergency ? (
-        <div className="flex w-full flex-col gap-4">
-          {/* It leaves the call too, so that nothing here gets in the way of the one to 112. */}
-          <a
-            href="tel:112"
-            onClick={() => void roomRef.current?.disconnect()}
-            className={`${button} bg-danger`}
-          >
-            {words.call112}
-          </a>
-          {inCall && (
-            <button
-              type="button"
-              onClick={() => void roomRef.current?.disconnect()}
-              className={`${secondary} min-h-16 text-2xl`}
-            >
-              {words.hangUp}
-            </button>
-          )}
-        </div>
-      ) : (
-        !stopped && !looking && !["usedUp", "notYours"].includes(phase) && (
+      <Side>
+        {translating && (
           <button
             type="button"
-            onClick={inCall ? () => void roomRef.current?.disconnect() : answer}
-            className={`${button} ${inCall ? "bg-danger" : "bg-accent"}`}
+            onClick={() => void talkWithoutAi(window.location.hash.slice(1)).catch(() => null)}
+            className={`${secondary} min-h-16 text-2xl`}
           >
-            {inCall ? words.hangUp : phase === "ready" ? words.talk : words.talkAgain}
+            {words.withoutAi}
           </button>
-        )
-      )}
-      {practice && ["blocked", "failed"].includes(phase) && (
-        <Screens space={false}>
-          <TryLink />
-        </Screens>
-      )}
-      {phase === "notYours" && (
-        <Screens space={false}>
-          <TryMammi className="w-full" />
-        </Screens>
-      )}
-      {!inCall && !emergency && !looking && (
-        <div className="flex w-full flex-col gap-4">
-          {!stopped && phase !== "notYours" && (
-            <WrittenDown key={phase === "ended" ? "after" : "before"} after={phase === "ended"} language={language} />
-          )}
-          <ReportVoice words={words} />
-        </div>
-      )}
+        )}
+        {emergency ? (
+          <div className="flex w-full flex-col gap-4">
+            {/* It leaves the call too, so that nothing here gets in the way of the one to 112. */}
+            <a
+              href="tel:112"
+              onClick={() => void roomRef.current?.disconnect()}
+              className={`${button} bg-danger`}
+            >
+              {words.call112}
+            </a>
+            {inCall && (
+              <button
+                type="button"
+                onClick={() => void roomRef.current?.disconnect()}
+                className={`${secondary} min-h-16 text-2xl`}
+              >
+                {words.hangUp}
+              </button>
+            )}
+          </div>
+        ) : (
+          !stopped && !looking && !["usedUp", "notYours"].includes(phase) && (
+            <button
+              type="button"
+              onClick={inCall ? () => void roomRef.current?.disconnect() : answer}
+              className={`${button} ${inCall ? "bg-danger" : "bg-accent"}`}
+            >
+              {inCall ? words.hangUp : phase === "ready" ? words.talk : words.talkAgain}
+            </button>
+          )
+        )}
+        {practice && ["blocked", "failed"].includes(phase) && (
+          <Screens space={false}>
+            <TryLink />
+          </Screens>
+        )}
+        {phase === "notYours" && (
+          <Screens space={false}>
+            <TryMammi className="w-full" />
+          </Screens>
+        )}
+        {!inCall && !emergency && !looking && (
+          <div className="flex w-full flex-col gap-4">
+            {!stopped && phase !== "notYours" && (
+              <WrittenDown key={phase === "ended" ? "after" : "before"} after={phase === "ended"} language={language} />
+            )}
+            <ReportVoice words={words} />
+          </div>
+        )}
+      </Side>
     </main>
   );
 }

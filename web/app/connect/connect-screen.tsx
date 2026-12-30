@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Adult } from "@/app/(app)/people/[id]/connection";
+import { Side } from "@/components/alone";
 import { AgreeToTerms } from "@/components/agree-to-terms";
 import { Choice } from "@/components/choice";
 import { Fold } from "@/components/fold";
@@ -85,33 +86,37 @@ export function ConnectScreen() {
   }
   const { found, me } = loaded;
   if (agreed) return <TheirHours />;
+  const open = found?.state === "open" ? found : null;
+  const why = found && found.state !== "open" ? t[found.state] : t.gone;
   return (
     <>
-      <Wordmark className="h-14 self-center" />
-      <LanguageChoice withoutSpace={!me} />
-      {found?.state === "open" ? (
-        <>
+      <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-8 lg:self-start">
+        <Wordmark className="h-14 self-center lg:self-start" />
+        <LanguageChoice withoutSpace={!me} />
+        {open && (
           <header className="flex flex-col gap-3">
-            <h1 className={title}>{t.wants(found.name)}</h1>
-            <p className="text-xl">{accountWords(words, found.texts).means}</p>
-            {found.writes && <p className="text-xl">{words.kept.invite(found.name)}</p>}
+            <h1 className={title}>{t.wants(open.name)}</h1>
+            <p className="text-xl">{accountWords(words, open.texts).means}</p>
+            {open.writes && <p className="text-xl">{words.kept.invite(open.name)}</p>}
           </header>
-          {me?.signed_in ? (
-            <Accept {...loaded} found={found} onAgreed={() => setAgreed(true)} />
-          ) : (
-            <ComeIn code={loaded.code} />
-          )}
-        </>
-      ) : (
-        <div className="flex flex-1 flex-col justify-center gap-6">
-          <p className="text-2xl">{found ? t[found.state] : t.gone}</p>
-          {me && (
-            <Link href="/people" className={secondary}>
-              {words.backToPeople}
-            </Link>
-          )}
-        </div>
-      )}
+        )}
+      </div>
+      <Side>
+        {!open ? (
+          <div className="flex flex-1 flex-col justify-center gap-6">
+            <p className="text-2xl">{why}</p>
+            {me && (
+              <Link href="/people" className={secondary}>
+                {words.backToPeople}
+              </Link>
+            )}
+          </div>
+        ) : me?.signed_in ? (
+          <Accept {...loaded} found={open} onAgreed={() => setAgreed(true)} />
+        ) : (
+          <ComeIn code={loaded.code} />
+        )}
+      </Side>
     </>
   );
 }

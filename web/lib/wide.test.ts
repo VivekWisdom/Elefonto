@@ -30,15 +30,31 @@ test("each of these pages uses the width: none stands there as narrow as on a ph
     "settings/settings-screen",
     "voice/voice-screen",
     "long-calls/long-calls-screen",
+    "long-call/long-call-screen",
+    "live/live-screen",
+    "people/family/start-family-call",
     "admin/admin-screen",
   ]) {
     const code = readFileSync(path.join(web, `app/(app)/${page}.tsx`), "utf8");
     assert.match(code, /<Columns/, page);
     // Each starts with its title. On Today that is the greeting.
-    assert.match(code, page === "today-screen" ? /<Hello/ : /<h1 className=\{`?(\$\{)?title/, page);
+    assert.match(code, page === "today-screen" ? /<Hello/ : /<h1 [^>]*className=\{`?(\$\{)?title/, page);
   }
   const form = readFileSync(path.join(web, "app/(app)/calendar/reminder-form.tsx"), "utf8");
   assert.match(form, /page \? wideForm : ""/);
+});
+
+test("a page without the menu is one wide sheet on a computer, never as narrow as on a phone", () => {
+  const alone = readFileSync(path.join(web, "components/alone.tsx"), "utf8");
+  assert.match(alone, /lg:\S*max-w-5xl/);
+  for (const file of files) {
+    const code = readFileSync(path.join(web, file), "utf8");
+    // The frame of a page: a `main` that is narrow has to say how wide it gets.
+    for (const [frame] of code.matchAll(/<main\b[^>]*max-w-md[^>]*>/g))
+      assert.match(frame, /(lg|md|wide):max-w-/, file);
+  }
+  for (const page of ["ring/ring-screen", "talk/page", "call/call-screen", "connect/page", "message/message-screen", "help/help-screen", "app/app-screen", "family/at-the-door", "family/no-way-in"])
+    assert.match(readFileSync(path.join(web, `app/${page}.tsx`), "utf8"), /<main[^>]*\$\{alone\}/, page);
 });
 
 test("in the calendar the days stand first, then their people and the suggestions", () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { alone } from "@/components/alone";
 import { Chevron } from "@/components/chevron";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { asName } from "@/lib/family/room";
@@ -39,20 +40,21 @@ export function AtTheDoor({ words: t, look, busy, host, language, onLanguage, na
   const [agreed, setAgreed] = useState(false);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6">
+    <main className={`${alone} gap-6 px-5 py-6 lg:max-w-5xl lg:gap-10`}>
       <header className="flex items-center gap-4">
         <LogoMark state="ringing" className="size-20" />
         <h1 className={`${title} min-w-0 text-3xl`}>{host ? t.yours : t.invites(look.host ?? "?")}</h1>
       </header>
       <form
-        className="flex flex-1 flex-col gap-6"
+        // On a computer: what happens at the left, and what they fill in beside it.
+        className="flex flex-1 flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-16 lg:*:col-start-2"
         onSubmit={(event) => {
           event.preventDefault();
           onCome(); // still in the press, which lets the page play sound
         }}
       >
         <LanguageField words={t} value={language} onChange={onLanguage} disabled={busy} />
-        <section className={`${card} flex flex-col gap-3 text-xl leading-snug`}>
+        <section className={`${card} flex flex-col gap-3 text-xl leading-snug lg:col-start-1! lg:row-span-4 lg:row-start-1 lg:bg-background lg:shadow-none`}>
           <p>{t.everyoneOwn}</p>
           <p className="font-semibold">{look.ai ? t.aiHears : t.aiFull}</p>
           {look.ai && <p>{t.youRead}</p>}

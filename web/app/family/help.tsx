@@ -44,7 +44,7 @@ export function Help({ words: t, me, name, open, inCall, onOpen, onCall }: Props
         onClose={() => onOpen(false)}
         className="m-0 h-dvh max-h-none w-full max-w-none bg-background p-0 text-foreground"
       >
-        <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-6 border-danger px-6 py-10">
+        <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-6 border-danger lg:max-w-3xl px-6 py-10">
           <h2 id="help-title" className="text-4xl leading-tight font-semibold text-balance text-danger">
             {headline}
           </h2>
