@@ -75,7 +75,6 @@ async def main(languages: list[Language], only: str | None, show: bool, pretend:
 
         async def silent(_seconds, _sarvam, questions, state):
             requests.append(tokens({"state": state, "questions": questions}))
-            return None
 
         prism.ask_safely = silent
     sarvam, gate = None if pretend else voice.client(), asyncio.Semaphore(AT_ONCE)
