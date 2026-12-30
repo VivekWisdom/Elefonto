@@ -8,8 +8,9 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 from .. import store
-from ..core import chat, kept_words
+from ..core import chat, kept_words, lasting
 from ..core.rules import Person, TheirSide
+from . import lasting as lines
 from . import words
 
 INVITE_LASTS = timedelta(days=7)
@@ -126,7 +127,10 @@ async def confirm(user_id: int, person: Person) -> None:
         if mine:
             now = store._now()
             texts = {"consent_at": now} | _texts(now)
+    lasts = await lines.goes_on(person)
     await store.record_consent(person.id, **texts)
+    if lasts:
+        await lines.they_agreed(person.id)
 
 
 async def agree_to_texts(person_id: int) -> None:
@@ -142,6 +146,9 @@ async def leave_all(user_id: int) -> None:
     that goes first."""
     if kept_words.is_on():
         await words.forget_about(user_id)
+    if lasting.is_on():
+        for person_id in await words.rows_about(user_id):
+            await lines.forget_all(person_id)
     params = {"linked_user_id": f"eq.{user_id}"}
     values = {"linked_user_id": None, "consent_at": None} | _texts(None)
     await store._send("PATCH", "people", params=params, json=values)

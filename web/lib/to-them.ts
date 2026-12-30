@@ -516,6 +516,7 @@ const aboutPhone = (language: CallLanguage, timed: boolean, connects: boolean) =
 /**
  * `written`: the user keeps the words of chats, so the message says that too. `phone`: the AI may also
  * ring their ordinary phone. Their yes then has to be saved as one that knows of it (`/phone-ring/yes`).
+ * `remembers`: the AI remembers them for longer (`/remembers/yes`).
  * `timed`: also by itself at set times (`/timed-calls/yes`). `connects`: an AI may connect the two.
  */
 export function messageAsking(
@@ -527,8 +528,10 @@ export function messageAsking(
   phone = false,
   timed = false,
   connects = false,
+  remembers = false,
 ) {
   const more =
+    (remembers ? ` ${REMEMBERS[language].asking}` : "") +
     (written ? ` ${WRITTEN_DOWN[language].asking}` : "") +
     (phone ? ` ${aboutPhone(language, timed, connects)}` : "");
   return ASKING[language](name, adult, more, ai);
@@ -1374,5 +1377,119 @@ export const WRITTEN_DOWN: Record<CallLanguage, WrittenDown> = {
     removeYes: "ହଁ, ଲିଭାଇ ଦିଅନ୍ତୁ",
     removed: "ଲିଭାଇ ଦିଆଗଲା।",
     asking: "ସେହି କଥା ମୋ ପାଇଁ ଲେଖି ମଧ୍ୟ ରଖିବ। ନ ଚାହିଁଲେ ମନା କରିଦେବେ।",
+  },
+};
+
+type Remembers = {
+  /** In the user's own voice, in the message that asks for a yes to calls. */
+  asking: string;
+  /** The same for someone who said yes to calls before, as a message of its own. */
+  ask: (name: string) => string;
+  remove: string;
+  removeYes: string;
+  removed: string;
+  again: string;
+};
+
+/** That the AI remembers what they tell it, and how they can have it forgotten. */
+export const REMEMBERS: Record<CallLanguage, Remembers> = {
+  hi: {
+    asking: "आप जो बताएँगे, उसे वह अगली कॉल के लिए याद भी रखेगी। आप उसे कॉल के पेज पर मिटा सकते हैं।",
+    ask: (name) =>
+      `नमस्ते ${name}! मेरी कॉल पर जो AI आपसे बात करती है, क्या वह आपकी बताई बातें अगली कॉल के लिए याद रख सकती है? आप उन्हें कॉल के पेज पर कभी भी मिटा सकते हैं। क्या यह आपको ठीक लगेगा?`,
+    remove: "एलेफ़ोंटो AI को मेरे बारे में जो याद है, उसे मिटाएँ",
+    removeYes: "हाँ, सब मिटा दीजिए",
+    removed: "मिटा दिया गया। अब कुछ भी याद नहीं रखा जाएगा।",
+    again: "फिर से याद रख सकती है",
+  },
+  en: {
+    asking: "It also remembers what you tell it, for later calls. You can delete that on the page of a call.",
+    ask: (name) =>
+      `Hello ${name}! May the AI that chats with you on my calls remember what you tell it, for later calls? You can delete that at any time on the page of a call. Is that all right with you?`,
+    remove: `Delete what ${app.name} AI remembers about me`,
+    removeYes: "Yes, delete all of it",
+    removed: "It’s deleted, and nothing new is remembered.",
+    again: "It may remember again",
+  },
+  bn: {
+    asking: "আপনি যা বলবেন, পরের কলের জন্য সে তা মনেও রাখবে। কলের পাতায় আপনি তা মুছে দিতে পারেন।",
+    ask: (name) =>
+      `নমস্কার ${name}! আমার কলে যে AI আপনার সঙ্গে গল্প করে, সে কি পরের কলের জন্য আপনার বলা কথা মনে রাখতে পারে? কলের পাতায় আপনি যে কোনও সময় তা মুছে দিতে পারেন। এতে কি আপনি রাজি?`,
+    remove: "আমার সম্পর্কে এলেফোন্টো AI যা মনে রেখেছে মুছে ফেলুন",
+    removeYes: "হ্যাঁ, সব মুছে ফেলুন",
+    removed: "মুছে ফেলা হয়েছে। নতুন কিছু মনে রাখা হবে না।",
+    again: "আবার মনে রাখতে পারে",
+  },
+  ta: {
+    asking: "நீங்க சொல்றதை அடுத்த அழைப்புகளுக்காக அது நினைவுலயும் வெச்சுக்கும். அழைப்போட பக்கத்துல அதை நீங்க அழிக்கலாம்.",
+    ask: (name) =>
+      `வணக்கம் ${name}! என் அழைப்புகள்ல உங்ககிட்ட பேசற AI, நீங்க சொல்றதை அடுத்த அழைப்புகளுக்காக நினைவுல வெச்சுக்கலாமா? அழைப்போட பக்கத்துல எப்ப வேணும்னாலும் நீங்க அதை அழிக்கலாம். இது உங்களுக்கு சரியா?`,
+    remove: "என்னைப் பத்தி எலெஃபோன்டோ AI நினைவுல வெச்சிருக்கறதை அழிங்க",
+    removeYes: "ஆமா, எல்லாத்தையும் அழிச்சிடுங்க",
+    removed: "அழிச்சாச்சு. இனிமே எதுவும் நினைவுல வெக்கப்படாது.",
+    again: "மறுபடியும் நினைவுல வெச்சுக்கலாம்",
+  },
+  te: {
+    asking: "మీరు చెప్పేది తర్వాతి కాల్స్ కోసం గుర్తు కూడా ఉంచుకుంటుంది. కాల్ పేజీలో మీరు దాన్ని తొలగించవచ్చు.",
+    ask: (name) =>
+      `నమస్కారం ${name}! నా కాల్స్‌లో మీతో మాట్లాడే AI, మీరు చెప్పేది తర్వాతి కాల్స్ కోసం గుర్తుంచుకోవచ్చా? కాల్ పేజీలో మీరు ఎప్పుడైనా దాన్ని తొలగించవచ్చు. ఇది మీకు సరేనా?`,
+    remove: "నా గురించి ఎలెఫోంటో AI కి గుర్తున్నవి తొలగించండి",
+    removeYes: "అవును, అన్నీ తొలగించండి",
+    removed: "తొలగించాం. ఇక ఏదీ గుర్తుంచుకోదు.",
+    again: "మళ్ళీ గుర్తుంచుకోవచ్చు",
+  },
+  kn: {
+    asking: "ನೀವು ಹೇಳುವುದನ್ನು ಮುಂದಿನ ಕರೆಗಳಿಗಾಗಿ ಅದು ನೆನಪಿಡುತ್ತದೆ ಕೂಡ. ಕರೆಯ ಪುಟದಲ್ಲಿ ನೀವು ಅದನ್ನು ಅಳಿಸಬಹುದು.",
+    ask: (name) =>
+      `ನಮಸ್ಕಾರ ${name}! ನನ್ನ ಕರೆಗಳಲ್ಲಿ ನಿಮ್ಮ ಜೊತೆ ಮಾತಾಡುವ AI, ನೀವು ಹೇಳುವುದನ್ನು ಮುಂದಿನ ಕರೆಗಳಿಗಾಗಿ ನೆನಪಿಡಬಹುದಾ? ಕರೆಯ ಪುಟದಲ್ಲಿ ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಅದನ್ನು ಅಳಿಸಬಹುದು. ಇದು ನಿಮಗೆ ಒಪ್ಪಿಗೆಯಾ?`,
+    remove: "ನನ್ನ ಬಗ್ಗೆ ಎಲೆಫೋಂಟೋ AI ನೆನಪಿಟ್ಟಿರುವುದನ್ನು ಅಳಿಸಿ",
+    removeYes: "ಹೌದು, ಎಲ್ಲವನ್ನೂ ಅಳಿಸಿ",
+    removed: "ಅಳಿಸಲಾಗಿದೆ. ಹೊಸದೇನನ್ನೂ ನೆನಪಿಡುವುದಿಲ್ಲ.",
+    again: "ಮತ್ತೆ ನೆನಪಿಡಬಹುದು",
+  },
+  ml: {
+    asking: "നിങ്ങൾ പറയുന്നത് അടുത്ത കോളുകൾക്കായി അത് ഓർത്തുവെക്കുകയും ചെയ്യും. കോളിന്റെ പേജിൽ നിങ്ങൾക്ക് അത് മായ്ക്കാം.",
+    ask: (name) =>
+      `നമസ്കാരം ${name}! എന്റെ കോളുകളിൽ നിങ്ങളോട് സംസാരിക്കുന്ന AI, നിങ്ങൾ പറയുന്നത് അടുത്ത കോളുകൾക്കായി ഓർത്തുവെച്ചോട്ടെ? കോളിന്റെ പേജിൽ എപ്പോൾ വേണമെങ്കിലും നിങ്ങൾക്ക് അത് മായ്ക്കാം. ഇത് നിങ്ങൾക്ക് സമ്മതമാണോ?`,
+    remove: "എന്നെപ്പറ്റി എലെഫോന്റോ AI ഓർത്തുവെച്ചത് മായ്ക്കൂ",
+    removeYes: "അതെ, എല്ലാം മായ്ക്കൂ",
+    removed: "മായ്ച്ചു. പുതിയതൊന്നും ഓർത്തുവെക്കില്ല.",
+    again: "വീണ്ടും ഓർത്തുവെച്ചോളൂ",
+  },
+  mr: {
+    asking: "तुम्ही जे सांगाल ते पुढच्या कॉलसाठी ती लक्षातही ठेवेल. कॉलच्या पानावर तुम्ही ते पुसू शकता.",
+    ask: (name) =>
+      `नमस्कार ${name}! माझ्या कॉलवर तुमच्याशी गप्पा मारणारी AI, तुम्ही जे सांगता ते पुढच्या कॉलसाठी लक्षात ठेवू शकते का? कॉलच्या पानावर तुम्ही ते कधीही पुसू शकता. हे तुम्हाला चालेल का?`,
+    remove: "माझ्याबद्दल एलिफोंटो AI च्या लक्षात असलेलं पुसून टाका",
+    removeYes: "हो, सगळं पुसून टाका",
+    removed: "पुसून टाकलं. आता नवीन काही लक्षात ठेवलं जाणार नाही.",
+    again: "पुन्हा लक्षात ठेवलं तर चालेल",
+  },
+  gu: {
+    asking: "તમે જે કહેશો એ પછીના કૉલ માટે એ યાદ પણ રાખશે. કૉલના પેજ પર તમે એ ભૂંસી શકો છો.",
+    ask: (name) =>
+      `નમસ્તે ${name}! મારા કૉલ પર તમારી સાથે વાતો કરતી AI, તમે જે કહો એ પછીના કૉલ માટે યાદ રાખી શકે? કૉલના પેજ પર તમે ગમે ત્યારે એ ભૂંસી શકો છો. શું આ તમને બરાબર લાગે છે?`,
+    remove: "મારા વિશે એલેફોન્ટો AI ને જે યાદ છે એ ભૂંસી નાખો",
+    removeYes: "હા, બધું ભૂંસી નાખો",
+    removed: "ભૂંસી નાખ્યું. હવે નવું કંઈ યાદ રખાશે નહીં.",
+    again: "ફરી યાદ રાખી શકે છે",
+  },
+  pa: {
+    asking: "ਤੁਸੀਂ ਜੋ ਦੱਸੋਗੇ, ਉਸਨੂੰ ਉਹ ਅਗਲੀਆਂ ਕਾਲਾਂ ਲਈ ਯਾਦ ਵੀ ਰੱਖੇਗੀ। ਕਾਲ ਦੇ ਪੰਨੇ ਉੱਤੇ ਤੁਸੀਂ ਉਸਨੂੰ ਮਿਟਾ ਸਕਦੇ ਹੋ।",
+    ask: (name) =>
+      `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${name}! ਮੇਰੀਆਂ ਕਾਲਾਂ ਉੱਤੇ ਤੁਹਾਡੇ ਨਾਲ ਗੱਲਾਂ ਕਰਨ ਵਾਲੀ AI, ਕੀ ਤੁਹਾਡੀਆਂ ਦੱਸੀਆਂ ਗੱਲਾਂ ਅਗਲੀਆਂ ਕਾਲਾਂ ਲਈ ਯਾਦ ਰੱਖ ਸਕਦੀ ਹੈ? ਕਾਲ ਦੇ ਪੰਨੇ ਉੱਤੇ ਤੁਸੀਂ ਉਨ੍ਹਾਂ ਨੂੰ ਕਦੇ ਵੀ ਮਿਟਾ ਸਕਦੇ ਹੋ। ਕੀ ਇਹ ਤੁਹਾਨੂੰ ਠੀਕ ਲੱਗੇਗਾ?`,
+    remove: "ਏਲੇਫ਼ੋਂਟੋ AI ਨੂੰ ਮੇਰੇ ਬਾਰੇ ਜੋ ਯਾਦ ਹੈ, ਉਹ ਮਿਟਾਓ",
+    removeYes: "ਹਾਂ, ਸਭ ਮਿਟਾ ਦਿਓ",
+    removed: "ਮਿਟਾ ਦਿੱਤਾ ਗਿਆ। ਹੁਣ ਕੁਝ ਨਵਾਂ ਯਾਦ ਨਹੀਂ ਰੱਖਿਆ ਜਾਵੇਗਾ।",
+    again: "ਫਿਰ ਯਾਦ ਰੱਖ ਸਕਦੀ ਹੈ",
+  },
+  od: {
+    asking: "ଆପଣ ଯାହା କହିବେ, ପରବର୍ତ୍ତୀ କଲ୍ ପାଇଁ ଏହା ତାହା ମନେ ମଧ୍ୟ ରଖିବ। କଲ୍‌ର ପୃଷ୍ଠାରେ ଆପଣ ତାହା ଲିଭାଇପାରିବେ।",
+    ask: (name) =>
+      `ନମସ୍କାର ${name}! ମୋ କଲ୍‌ରେ ଆପଣଙ୍କ ସହ ଗପ କରୁଥିବା AI, ଆପଣ ଯାହା କହନ୍ତି ତାହା ପରବର୍ତ୍ତୀ କଲ୍ ପାଇଁ ମନେ ରଖିପାରିବ କି? କଲ୍‌ର ପୃଷ୍ଠାରେ ଆପଣ ଯେକୌଣସି ସମୟରେ ତାହା ଲିଭାଇପାରିବେ। ଏଥିରେ କ'ଣ ଆପଣ ରାଜି?`,
+    remove: "ମୋ ବିଷୟରେ ଏଲେଫୋଣ୍ଟୋ AI ଯାହା ମନେ ରଖିଛି ତାହା ଲିଭାନ୍ତୁ",
+    removeYes: "ହଁ, ସବୁ ଲିଭାଇ ଦିଅନ୍ତୁ",
+    removed: "ଲିଭାଇ ଦିଆଗଲା। ଆଉ ନୂଆ କିଛି ମନେ ରଖାଯିବ ନାହିଁ।",
+    again: "ପୁଣି ମନେ ରଖିପାରେ",
   },
 };

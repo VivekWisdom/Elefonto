@@ -28,7 +28,7 @@ from ..core.rules import Person, Refusal, why_not_call
 from ..core.timed_calls import NotChecked, NoTimer, Plan, Result
 from ..core.ways import Way
 from ..sarvam import ring_out, timed_message, translate, voice
-from ..stores import numbers, own_number
+from ..stores import lasting, numbers, own_number
 from ..stores import ring_out as rung
 from ..stores import timed_calls as kept
 from ..stores import timed_words as words
@@ -266,7 +266,10 @@ async def they_agreed(user: MyUser, person: MyPerson, said_yes: SaidYes) -> None
         raise HTTPException(404, NOT_HERE)
     if person.linked_user_id is None:
         app.check_yes(person)
+        lasts = await lasting.goes_on(person)
         await rung.they_agreed(person.id, timed=True, connects=connects)
+        if lasts:
+            await lasting.they_agreed(person.id)
         return
     # They said yes to the rest themselves, in their account. That yes stays as it is.
     reason = why_not_call(person, datetime.now(UTC))

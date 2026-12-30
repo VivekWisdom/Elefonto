@@ -58,6 +58,7 @@ class Feature(StrEnum):
     OWN_LINE = "own_line"
     GUARD = "guard"
     LONG_CALLS = "long_calls"
+    LASTING_MEMORY = "lasting_memory"
 
 
 class _Memory:

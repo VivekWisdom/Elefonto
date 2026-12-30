@@ -69,6 +69,7 @@ from ..core import (
     today,
     translation,
 )
+from ..core import lasting as lasting_rules
 from ..core import long_call as long_calls
 from ..core.age import STARTS_SLOW, AgeGroup, is_adult
 from ..core.availability import Availability
@@ -100,6 +101,7 @@ from ..stores import elephant as told_him
 from ..stores import family as family_calls
 from ..stores import guard as guarded_calls
 from ..stores import help as alerts
+from ..stores import lasting as lasting_kept
 from ..stores import line as lines
 from ..stores import live, numbers, own_phones
 from ..stores import long_call as calls_that_were_long
@@ -126,6 +128,7 @@ from . import (
     from_livekit,
     health,
     judges,
+    lasting,
     live_tell,
     long_call,
     messages,
@@ -186,6 +189,7 @@ app.include_router(together.router)
 app.include_router(from_livekit.router)
 app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
+app.include_router(lasting.router)
 app.include_router(bring_in.router)
 app.include_router(by_link.router)
 app.include_router(thoughts.router)
@@ -220,7 +224,7 @@ app.include_router(elephant.owners)
 app.include_router(answers.router)
 
 # What is there of these stays, so the screens go on showing it.
-CAN_PAUSE = (Feature.OWN_VOICE, Feature.CHAT, Feature.WORDS)
+CAN_PAUSE = (Feature.OWN_VOICE, Feature.CHAT, Feature.WORDS, Feature.LASTING_MEMORY)
 CAN_JOIN = {State.CHECKING_ME, State.COMPANION}
 LINK_LASTS = timedelta(hours=1)  # a link is for this ring, not a standing way in
 REPORT_LASTS = timedelta(days=7)  # how long the same link can report the voice
@@ -587,6 +591,7 @@ class Me(BaseModel):
     can_family_call: bool  # one call for up to twelve, each in their own language
     times_calls: bool  # and at a time they set, by itself
     calls_phones: bool  # press Call, their ordinary phone rings, and the two talk
+    lasts_memory: bool  # the AI remembers people for longer. `paused` says when nothing new lasts
     connects_calls: bool  # an AI connects the two there, which the message for their yes has to say
     takes_missed_calls: bool  # their people can give one ring to a number, and the user is told
     brings_in: bool  # a call at a set time can bring the user in
@@ -1186,6 +1191,8 @@ async def edit_person(user: MyUser, person: MyPerson, edit: PersonEdit) -> None:
         await stop_is_kept(user, values)
         if kept_words.is_on() and values.get("is_adult") is False:
             await kept_chats.forget_person(person.id)  # nothing is written down under 18
+        if lasting_rules.is_on() and values.get("is_adult") is False:
+            await lasting_kept.forget_all(person.id)  # and nothing lasts
     if when := values.get("last_talked_at"):
         await store.note_talk(person.id, when)
 
@@ -2012,6 +2019,7 @@ async def me(user: MyUser, key: Key) -> Me:
         can_family_call=families.is_open() and user.is_kept,
         times_calls=timed_calls.may_use(user) is not None,
         calls_phones=phone_ways.may_call(user),
+        lasts_memory=lasting_rules.is_on() and user.auth_user_id is not None,
         connects_calls=together.may_use(user) is not None or brings,
         brings_in=brings,
         tells_free=notify.says_free() and switches.allows(Feature.FREE_NOTICE),
