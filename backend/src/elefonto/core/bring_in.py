@@ -229,12 +229,14 @@ def before_the_two(turns: Sequence[Turn]) -> tuple[list[Turn], list[Turn]]:
 
 # --- what is asked of Prism, beside the questions of every call (`core/decisions.py`)
 
-# Written on 30 December 2026 and not yet measured with real answers (scripts/eval_bring_in.py).
+# Measured on 30 December 2026 in all 11 languages with evals/bring_in.json, which is small.
 YES_AT = 0.6
 OTHER_AT = 0.4  # low: then the AI only asks for them once more
+CAME_AT = 0.6  # high: until then a yes is the neighbour's
 
 
-def questions(user: str) -> dict:
+def questions(user: str, *, other: bool = False) -> dict:
+    """`other`: with their last answer somebody else, or a child, had the phone."""
     asked = {
         "talk_now": f"An AI phoned this person for {user}, and asked whether they are free to talk with "
         f"{user} now. Do they say with `person_replied` that they can or want to talk with {user} now? "
@@ -248,6 +250,14 @@ def questions(user: str) -> dict:
         "is a child or is under 18? Yes if they say their age, their class at school, or that a parent "
         "isn't there. No if they only talk about a child, or if nothing shows it.",
     }
+    if other:
+        asked["came"] = (
+            "Until now somebody else, or a child, had the phone: not the one who was called. Does "
+            "`person_replied` show that the one who was called has now come to the phone and speaks "
+            "themselves? Yes if they say that it is them now, or that they were asleep, away or busy and "
+            "are here now. No if they are only being fetched, or if nothing shows who speaks: a hello, a "
+            "yes, or that a talk is possible now shows nothing."
+        )
     return {key: {"type": "noul", "instructions": text} for key, text in asked.items()}
 
 
@@ -256,4 +266,8 @@ def said_yes(answers: Mapping[str, Mapping]) -> bool:
 
 
 def is_other(answers: Mapping[str, Mapping]) -> bool:
+    """A yes sounds the same from a neighbour. So whoever had the phone still has it, until the one who
+    was called is heard to have come."""
+    if "came" in answers and answers["came"]["noul"] < CAME_AT:
+        return True
     return max(answers[who]["noul"] for who in ("someone_else", "child")) >= OTHER_AT

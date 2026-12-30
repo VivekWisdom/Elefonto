@@ -9,7 +9,7 @@ from elefonto.sarvam import bring_in, prism
 
 ASKS = "Hello! I'm Elefonto AI, an AI, calling for Vivek. This call is recorded. Are you free now?"
 CALM = {"stop": 0.01, "emergency": 0.01, "going": 0.05, "stop_in_hindi": 0.01, "in_hindi": 0.01}
-QUIET = {"talk_now": 0.02, "someone_else": 0.02, "child": 0.02}
+QUIET = {"talk_now": 0.02, "someone_else": 0.02, "child": 0.02, "came": 0.02}
 
 
 @pytest.fixture
@@ -58,6 +58,27 @@ def test_a_yes_of_somebody_else_or_of_a_child_is_none(model, who):
     model.says["Yes"] = {"reply": "free", "talk_now": 0.9, who: 0.5}
     found = first("Yes")
     assert found.other and not found.yes
+
+
+def test_a_plain_yes_after_a_neighbour_is_still_the_neighbours(model):
+    model.says["Yes, we can talk now"] = {"talk_now": 0.9}
+    found = listen("Yes, we can talk now", other=True)
+    assert found.other and not found.yes, "nothing in it says that somebody else speaks, or doesn't"
+
+
+def test_the_one_who_was_called_has_to_be_heard_coming_to_the_phone(model):
+    model.says["I was asleep, it's me now"] = {"came": 0.9}
+    assert not listen("I was asleep, it's me now", other=True).other
+    model.says["It's me. Yes, put them through"] = {"came": 0.9, "talk_now": 0.9}
+    assert listen("It's me. Yes, put them through", other=True).yes
+    model.says["She's coming"] = {"came": 0.9, "someone_else": 0.8}
+    assert listen("She's coming", other=True).other, "both questions have to agree"
+
+
+def test_whether_they_came_is_asked_only_after_somebody_else(model):
+    model.says["Yes"] = {"talk_now": 0.9}
+    assert listen("Yes").yes
+    assert not any("came" in turn["questions"] for turn in model.seen)
 
 
 def test_a_yes_to_something_else_later_is_none(model):

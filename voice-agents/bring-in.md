@@ -102,6 +102,10 @@ On 30 December 2026, with the version for the test site, by typing. In each chat
 
 It went on in Hindi, the language the chat was set to, when only one line was in another one. Not tried: `end`, `stop` and `help` as answers, a real emergency (it would send an alert), sound, and any real call.
 
+### What Prism heard, with its real answers
+
+`scripts/eval_bring_in.py`, 30 December 2026: 10 made-up calls in each of the 11 languages, about ₹0.50 for a whole run. No missed stop, no missed emergency, and one yes that was none: in Hindi a neighbour said "she's asleep" and then "yes, I can talk now", and that counted as the person's own. Now whoever had the phone still has it until Prism hears that the person came. After that every answer was right in all 11 languages, but for one missed yes in English that was right when tried again. Two answers in Punjabi were tried twice, because Sarvam didn't answer at first. The set is small, and nobody spoke: these are written sentences.
+
 ## What isn't known
 
 - **How well the agent passes on what they said.** A model writes `said` and `asked`, so a word can be wrong or missing. A false yes brings only a notice, because the user still has to press. A stop and an emergency have two more nets: the agent's own rules, and the check of Sarvam's transcript after the call.

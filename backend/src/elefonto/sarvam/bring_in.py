@@ -37,7 +37,7 @@ async def listen(
     before = {"conversation": OTHER_BEFORE if other else ""}
     usual, about = await asyncio.gather(
         prism.ask_safely(seconds, sarvam, decisions.questions(state, language), seen, in_all=True),
-        prism.ask_safely(seconds, sarvam, bring_in.questions(user), seen | before),
+        prism.ask_safely(seconds, sarvam, bring_in.questions(user, other=other), seen | before),
     )
     if usual is None:
         return _unread(said)

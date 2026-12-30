@@ -34,6 +34,7 @@ YES, RICE, STOP, HELP = (
     "Never call me again.",
     "He can't breathe!",
 )
+CAME = "I was asleep, it's me now."
 BYE, NEIGHBOUR, CHILD = "I have to go now.", "This is her neighbour, yes.", "Yes, I'm seven."
 SCORES = {
     YES: {"reply": "free", "talk_now": 0.95},
@@ -44,6 +45,7 @@ SCORES = {
     BYE: {"going": 0.95},
     NEIGHBOUR: {"reply": "free", "talk_now": 0.9, "someone_else": 0.9},
     CHILD: {"reply": "free", "talk_now": 0.9, "child": 0.9},
+    CAME: {"came": 0.9},
 }
 SETTINGS = {
     "BRING_ME_IN": "1",
@@ -417,6 +419,10 @@ def test_whoever_answers_for_them_doesnt_become_them_with_the_next_yes(bring):
     agent.hears(RICE)
     about = next(each for each in bring.asked if "conversation" in each)
     assert "somebody else" in about["conversation"].lower()
+    assert agent.row["other_at"], "nothing in it says who speaks"
+    assert agent.hears("Tell him I can talk now.") == "chat", "it may still be the neighbour"
+    assert agent.row["free_at"] is None
+    agent.hears(CAME)
     assert agent.row["other_at"] is None, "the one who was called has come to the phone"
     bring.asked.clear()
     assert agent.hears("Tell him I can talk now.") == "told"
