@@ -203,6 +203,7 @@ export function RingScreen({
   });
   const roomRef = useRef<Room | null>(null);
   const cameBack = useRef(kept !== null);
+  const pressed = useRef(false);
   const name = call?.person ?? person?.name ?? "";
   const [settled, setSettled] = useState(false);
   const ended = status.state === "ended";
@@ -382,6 +383,8 @@ export function RingScreen({
   async function ring(confirmed = false) {
     if (!person) return;
     if (person.suits_now === false && !confirmed) return setConfirming(true);
+    if (pressed.current) return; // twice at once is one press, or two calls could ring their phone
+    pressed.current = true;
     setBusy(true);
     setError(null);
     setFull(null);
@@ -440,6 +443,7 @@ export function RingScreen({
       if (why) return setFull(why);
       setError(isMicrophoneDenied(reason) ? t.allowMicrophone : t.didntStart);
     } finally {
+      pressed.current = false;
       setBusy(false);
     }
   }
@@ -681,7 +685,7 @@ export function RingScreen({
       <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
         {call && !confirming && !cannot && !urgent && (
           <LogoMark
-            state={logoFor(status, aiHere)}
+            state={beforeThem && status.state !== "ringing" ? "calm" : logoFor(status, aiHere)}
             left={asking ? (status.seconds_left ?? JOIN_SECONDS) / JOIN_SECONDS : 1}
             className="mb-2 size-28"
           />

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import { clockIn, dateIn, dayAndMonth, ownZone } from "@/lib/times";
-import { heading, hint, quiet } from "@/lib/ui";
+import { hint, quiet } from "@/lib/ui";
 import { boxed } from "./columns";
+import { Fold } from "./fold";
 import { InOnePiece } from "./in-one-piece";
 import { useMe, useWords } from "./screens";
 
@@ -85,12 +86,11 @@ export function MissedNumber() {
   const { data } = useLoad<Missed>(PATH);
   if (!data?.number) return null;
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className={heading}>{t.title}</h2>
+    <Fold title={t.title}>
       <p className="text-xl font-semibold">
         <InOnePiece text={words.aiLine.number(data.number)} number={data.number} />
       </p>
       <p className={hint}>{t.about}</p>
-    </section>
+    </Fold>
   );
 }
