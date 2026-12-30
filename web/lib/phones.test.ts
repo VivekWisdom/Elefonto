@@ -512,6 +512,18 @@ test("going to another page ends the call, but not one on the user's own phone",
   assert.deepEqual([...kept.keys()], ["phone-call"]);
 });
 
+test("the call itself says that they may need help, also without a number of one's own", async () => {
+  await phone();
+  await open!.press(en.ring.callNow);
+  answers[TOGETHER] = { state: "asking", outcome: null, help: "h2" };
+  await shows(t.asking);
+  assert.ok(open!.text().includes(en.today.mayNeedHelp(name)));
+  assert.ok(links().some(([, to]) => to === "/help#h2"));
+  answers[TOGETHER] = { state: "ended", outcome: "message", help: "h2" };
+  await shows(t.message);
+  assert.ok(links().some(([, to]) => to === "/help#h2"), "still there on the last screen");
+});
+
 test("the user's own phone is offered only once it was saved", async () => {
   await phone();
   assert.ok(!buttons().includes(t.onMine));

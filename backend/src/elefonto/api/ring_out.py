@@ -195,9 +195,13 @@ async def today_with(user: store.User, person: Person, told: rings.Told, now: da
 
 @router.get("/api/people/{person_id}/phone-ring")
 async def read_ring(user: MyUser, person: MyPerson) -> RingView:
-    if may_use(user) and (told := await rings.told(person.id)):
+    languages = languages_for(user)
+    told = await rings.told(person.id) if languages else None
+    if told is None:
+        return RingView()
+    if may_use(user):
         return await today_with(user, person, told, datetime.now(UTC))
-    return RingView(asks=is_offered(person, languages_for(user)))
+    return RingView(asks=is_offered(person, languages))
 
 
 @router.post("/api/people/{person_id}/phone-ring/yes", status_code=204)

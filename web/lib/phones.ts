@@ -24,7 +24,8 @@ export type Ways = {
 
 export type PhoneState = "waiting" | "ringing" | "asking" | "coming" | "talking" | "ended";
 export type PhoneOutcome = "talked" | "message" | "no_answer" | "busy" | "failed" | "no_talk";
-export type Now = { state: PhoneState; outcome: PhoneOutcome | null };
+/** `help`: the alert, if they may need help. */
+export type Now = { state: PhoneState; outcome: PhoneOutcome | null; help?: string | null };
 
 /** While the page is in sight. Hidden, only so often that the server knows that they are still there. */
 export const LOOK_MS = 1_000;

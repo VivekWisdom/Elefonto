@@ -72,6 +72,7 @@ class NewCall(BaseModel):
 class View(BaseModel):
     state: State
     outcome: Outcome | None
+    help: UUID | None = None  # they may need help: the alert, which has everything to do now
 
 
 class OwnNumber(BaseModel, extra="forbid"):
@@ -170,7 +171,7 @@ def _token(code: str) -> str:
         can_publish_data=False,
     )
     made = api.AccessToken(os.environ["LIVEKIT_API_KEY"], os.environ["LIVEKIT_API_SECRET"])
-    made = made.with_identity(HOST).with_ttl(rules.RINGS_WITHIN).with_grants(may)
+    made = made.with_identity(HOST).with_ttl(rules.LONGEST).with_grants(may)
     return made.with_room_config(room).to_jwt()
 
 
@@ -265,6 +266,23 @@ async def _numbers(user: store.User, call: Together) -> tuple[str, str]:
 
 @router.get("/api/together/{call_id}")
 async def how_it_goes(call: MyCall) -> View:
+    seen = await _how_it_goes(call)
+    seen.help = await _needs_help(call)
+    return seen
+
+
+async def _needs_help(call: Together) -> UUID | None:
+    """Only while the AI has them, or had them last. In doubt the notification still tells the user."""
+    if not call.at.answered_at or call.at.told_agent_at:
+        return None
+    try:
+        since = call.at.rang_at
+        return await live.needs_help(call.user.id, call.person.id, since, Via.RING_OUT)
+    except store.StoreError:
+        return None
+
+
+async def _how_it_goes(call: Together) -> View:
     now = datetime.now(UTC)
     if late := rules.overdue(call.at, now):
         await _over(call, late)

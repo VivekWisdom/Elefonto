@@ -412,8 +412,12 @@ def test_after_a_stop_or_an_emergency_nobody_is_put_through(home):
     )
     assert answer.json() == {"ok": True}
     assert [told[0] for told in home.told] == ["Meera"]
+    asks(home, call_id, "answered")
+    seen = home.meera.get(f"/api/together/{call_id}").json()
+    assert seen["help"] and home.meera.get(f"/api/help/{seen['help']}").status_code == 200
     assert asks(home, call_id, "connect").json() == {"connect": "no"}
     tell(home, call_id, status="failed")
+    assert home.meera.get(f"/api/together/{call_id}").json()["help"], "also on the last screen"
     other = rung(home)
     home.kamla["stopped_at"] = ago(seconds=1)
     assert asks(home, other, "connect").json() == {"connect": "no"}

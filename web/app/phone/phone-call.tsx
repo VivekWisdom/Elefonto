@@ -78,7 +78,11 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [counted, setCounted] = useState(false); // the server knows that they talked
   const pressed = useRef(false);
-  const onLine = useOnTheLine();
+  const line = useOnTheLine();
+  const [alert, setAlert] = useState<string | null>(null);
+  // The server says it of this call by itself, also to someone without a number of their own.
+  const onThisCall = alert && !line.help.some((one) => one.help === alert);
+  const needHelp = onThisCall ? [{ id: alert, name: person.name, help: alert }, ...line.help] : line.help;
   const goingOn = useRef<Together | null>(call); // to end it if the user goes to another page
 
   /** Nothing goes on here any more. */
@@ -125,6 +129,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
       try {
         const now = await api<State>(at(call.id));
         if (!active) return;
+        if (now.help) setAlert(now.help);
         // Never cut off two who are talking, whatever the server makes of a page that was asleep.
         if (now.state === "ended" && !together.current) {
           leave();
@@ -205,6 +210,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
       setCall(made);
       setCounted(false);
       setEnd(null);
+      setAlert(null);
       setState("ringing");
       setPhase("live");
     } catch (reason) {
@@ -318,15 +324,15 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
   // Someone who may need help is never waited for. While the two talk, the line would leave the call.
   const help = (
     <>
-      <OnTheLineSaid help={onLine.help} on={[]} />
+      <OnTheLineSaid help={needHelp} on={[]} />
       {there ? (
-        onLine.help.map((one) => (
+        needHelp.map((one) => (
           <p key={one.id} className="text-xl font-semibold text-danger">
             {words.today.mayNeedHelp(one.name)}
           </p>
         ))
       ) : (
-        <OnTheLineNow people={onLine.help} />
+        <OnTheLineNow people={needHelp} />
       )}
     </>
   );
