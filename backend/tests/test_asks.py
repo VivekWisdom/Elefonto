@@ -11,9 +11,10 @@ from sarvamai.core.api_error import ApiError
 
 from elefonto import store
 from elefonto.config import ROOT
-from elefonto.core import asks, limits, week
+from elefonto.core import asks, companion, limits, week
 from elefonto.core.asks import Dropped
 from elefonto.core.language import Language
+from elefonto.core.recap import Kind
 from elefonto.sarvam import asks as writer
 from elefonto.sarvam import voice
 from elefonto.stores import asks as kept
@@ -986,12 +987,18 @@ def test_other_short_words_do_not(one, other):
 
 
 def test_what_they_would_rather_not_talk_about_never_expires(page):
-    """The AI has only the newest 30 notes in mind, and the recaps reach further back."""
+    """Neither for the questions nor for the AI on a call, which has only the newest 30 of the rest."""
     here = page(Sarvam(TULSI))
     here.ask()
     here.recap(("avoid", "Would rather not discuss the tulsi."))
     here.recap(*[("fact", f"Sang song number {n}.") for n in range(35)])
-    assert len(run(store.remembered(here.kamla["id"]))) == 30
+    in_mind = run(store.remembered(here.kamla["id"]))
+    assert [one.text for one in in_mind if one.kind == Kind.AVOID] == [
+        "Would rather not discuss the tulsi."
+    ]
+    assert [one.text for one in in_mind[1:]] == [f"Sang song number {n}." for n in range(5, 35)]
+    told = companion.instructions("Asha", "Kamla", Language.HINDI, in_mind, datetime.now(UTC))
+    assert "Never bring these up:\n- Would rather not discuss the tulsi." in told
     here.sarvam = Sarvam(RADIO)
     assert here.ask() is None  # the one that was ready stays hidden
     assert here.sarvam.written

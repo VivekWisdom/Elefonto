@@ -22,7 +22,7 @@ from .core.rules import Person
 from .core.setup import SetupStep
 from .core.today import PastCall, talked_at
 
-MEMORIES_KEPT_IN_MIND = 30
+MEMORIES_KEPT_IN_MIND = 30  # and all that they would rather not talk about
 KEPT_FOR_AI = 20  # the newest ones the user lets the AI bring up
 RECENT_CALLS = 10
 RANG_LATELY = timedelta(days=2)  # how long Today shows a call from someone on the user's list
@@ -938,17 +938,24 @@ async def recent_moods(person_id: int, until: str) -> list[Mood]:
 
 
 async def remembered(person_id: int) -> list[Memory]:
-    """Oldest first. None of these is private: private things are never saved."""
-    params = {
+    """Oldest first: the newest of what they told, and all that they'd rather not talk about, however
+    long ago they said so. None of these is private: private things are never saved."""
+    asked = {
         "person_id": f"eq.{person_id}",
-        "select": "kind,text,created_at",
+        "select": "id,kind,text,created_at",
         "order": "id.desc",
-        "limit": MEMORIES_KEPT_IN_MIND,
     }
-    rows = await _send("GET", "memories", params=params)
+    told, avoid = await asyncio.gather(
+        _send(
+            "GET",
+            "memories",
+            params=asked | {"kind": f"neq.{Kind.AVOID}", "limit": MEMORIES_KEPT_IN_MIND},
+        ),
+        _send("GET", "memories", params=asked | {"kind": f"eq.{Kind.AVOID}"}),
+    )
     return [
         Memory(Kind(row["kind"]), row["text"], datetime.fromisoformat(row["created_at"]))
-        for row in reversed(rows)
+        for row in sorted(told + avoid, key=lambda row: row["id"])
     ]
 
 
