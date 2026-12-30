@@ -16,9 +16,9 @@ import { Marked } from "./marked";
 import { type Recap, RecapBody } from "./recap-body";
 import { RemoveMessage } from "./remove-message";
 import { useMe, useWords } from "./screens";
-import { maySend, VoiceMessage } from "./voice-message";
+import { maySend, SpeakInChat, useMaySpeak } from "./voice-message";
 import { WriteDirectly } from "./write-directly";
-import { WriteText } from "./write-text";
+import { SpeakButton, WriteText } from "./write-text";
 
 const LOOK_MS = 5_000;
 /** A text can turn up a little late, so the server looks back this far (`LATE` there), and a bit. */
@@ -131,6 +131,9 @@ function Chat({ person, version, onRemoved, children }: Props) {
   const [said, setSaid] = useState<{ writing: Writing; of: ChatPart | null } | null>(null);
   const direct = person.connection === "on";
   const [draft, setDraft] = useState("");
+  const maySpeak = useMaySpeak(person);
+  const [speaking, setSpeaking] = useState(false);
+  const onSpeak = maySpeak ? () => setSpeaking(true) : undefined;
   const writing = said?.of === data ? said.writing : (data?.writing ?? null);
 
   const readAgain = useCallback(() => {
@@ -307,8 +310,20 @@ function Chat({ person, version, onRemoved, children }: Props) {
             </ol>
           </div>
         )}
+        {speaking && (
+          <SpeakInChat
+            person={person}
+            begin={draft}
+            onSent={() => {
+              setDraft("");
+              readAgain();
+            }}
+            onClose={() => setSpeaking(false)}
+          />
+        )}
         {maySend(person) &&
           !paused &&
+          !speaking &&
           (direct ? (
             <>
               {writing === "on" && (
@@ -331,6 +346,7 @@ function Chat({ person, version, onRemoved, children }: Props) {
                     onText={setDraft}
                     onSent={(sent) => add([sent])}
                     onNotAgreed={(now) => setSaid({ writing: now, of: data })}
+                    onSpeak={onSpeak}
                   />
                 </>
               )}
@@ -344,10 +360,19 @@ function Chat({ person, version, onRemoved, children }: Props) {
             </>
           ) : (
             <div data-tour="write">
-              <WriteText person={person} onSent={readAgain} />
+              <WriteText
+                person={person}
+                text={draft}
+                onText={setDraft}
+                onSent={readAgain}
+                onSpeak={onSpeak}
+              />
             </div>
           ))}
-        <VoiceMessage person={person} inChat onSent={readAgain} />
+        {/* Without a box there is no place beside it. */}
+        {onSpeak && !speaking && (paused || (direct && writing !== "on")) && (
+          <SpeakButton named onClick={onSpeak} />
+        )}
         {(whole?.has_texts || entries.some(isText)) && (
           <RemoveMessage
             small

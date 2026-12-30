@@ -6,6 +6,7 @@ import { SendLink } from "@/app/ring/send-link";
 import { ApiError, api, askForSound, explain, useLoad } from "@/lib/api";
 import type { CallLanguage } from "@/lib/call-languages";
 import { useClip } from "@/lib/clip";
+import { goOnHere } from "@/lib/focus";
 import { htmlLang, langOf } from "@/lib/languages";
 import type { Me, Person, SpeaksAs } from "@/lib/people";
 import { dayAndMonth } from "@/lib/times";
@@ -20,7 +21,7 @@ import { RemoveMessage } from "./remove-message";
 import { useWords } from "./screens";
 import { WhoSpeaks } from "./who-speaks";
 
-const LONGEST = 300; // as in core/message.py
+export const LONGEST = 300; // as in core/message.py
 
 type Draft = { wrote: string; says: string; language: CallLanguage; back: string | null };
 type Sent = {
@@ -34,9 +35,11 @@ type Sent = {
 };
 type Props = {
   person: Person;
-  /** In the chat, which shows what was sent. Here is only the way to make one. */
-  inChat?: boolean;
   onSent?: () => void;
+  /** What they had already typed in the chat. */
+  begin?: string;
+  /** Opened with the microphone in the chat, so it listens at once if nothing was typed. */
+  speaks?: boolean;
 };
 
 /** `text`: it was something typed, so the reasons speak of writing and not of calls. */
@@ -56,25 +59,45 @@ export function whyItFailed(error: unknown, words: Words, text = false) {
  * name, so a link to them could reach someone who never said yes. The server decides it again. */
 export const maySend = (person: Person) => !person.cannot_ring && person.is_adult && !person.is_practice;
 
-/** Messages in the user's own voice, on someone's page. Only where they are switched on. */
-export function VoiceMessage({ person, inChat, onSent }: Props) {
-  const words = useWords();
+/** Null where messages in the user's own voice are switched off. */
+function useOwnVoice(person: Person) {
   const { data: me } = useLoad<Me>("/api/me");
   if (!me?.can_send_messages) return null;
-  const hasVoice = me.styles.some((style) => style.recorded);
-  const canMake = maySend(person) && !me.paused?.includes("own_voice");
-  if (!inChat) return <Section person={person} hasVoice={hasVoice} canMake={canMake} />;
-  if (!canMake) return null;
+  return {
+    hasVoice: me.styles.some((style) => style.recorded),
+    canMake: maySend(person) && !me.paused?.includes("own_voice"),
+  };
+}
+
+/** Messages in the user's own voice, on the page of someone where there is no chat. */
+export function VoiceMessage({ person }: { person: Person }) {
+  const voice = useOwnVoice(person);
+  return voice && <Section person={person} {...voice} />;
+}
+
+/** Whether the chat has a microphone beside its box. */
+export const useMaySpeak = (person: Person) => Boolean(useOwnVoice(person)?.canMake);
+
+/** In the chat, in the place of the box, once its microphone was pressed. What was sent is in the chat. */
+export function SpeakInChat({ onClose, ...props }: Props & { onClose: () => void }) {
+  const words = useWords();
+  const voice = useOwnVoice(props.person);
   return (
-    <Fold title={words.family.sayTitle}>
-      <Make person={person} hasVoice={hasVoice} onSent={onSent} />
-    </Fold>
+    <div className="flex flex-col gap-4">
+      <h3 ref={goOnHere} tabIndex={-1} className={`${label} outline-none`}>
+        {words.family.sayTitle}
+      </h3>
+      {voice?.canMake && <Make {...props} hasVoice={voice.hasVoice} speaks />}
+      <button type="button" className={`${quiet} self-start`} onClick={onClose}>
+        {words.back}
+      </button>
+    </div>
   );
 }
 
-function Make({ person, hasVoice, onSent }: Props & { hasVoice: boolean }) {
+function Make({ hasVoice, ...props }: Props & { hasVoice: boolean }) {
   const words = useWords();
-  if (hasVoice) return <Compose person={person} onSent={onSent} />;
+  if (hasVoice) return <Compose {...props} />;
   return (
     <>
       <p className="text-xl">{words.family.sayNoVoice}</p>
@@ -101,12 +124,15 @@ function Section({ person, hasVoice, canMake }: Props & { hasVoice: boolean; can
   );
 }
 
-function Compose({ person, onSent }: Props) {
+function Compose({ person, onSent, begin = "", speaks }: Props) {
   const words = useWords();
   const t = words.family;
   const path = `/api/people/${person.id}/messages`;
   const clip = useClip();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(begin);
+  const [atOnce, setAtOnce] = useState(speaks);
+  /** While they speak there is only that. The words come with a field to change them in. */
+  const [writes, setWrites] = useState(!speaks || Boolean(begin.trim()));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [approval, setApproval] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -193,21 +219,25 @@ function Compose({ person, onSent }: Props) {
           void prepare();
         }}
       >
-        <p className="text-xl">{t.sayAbout(person.name)}</p>
-        <label className="flex flex-col gap-2">
-          <span className={label}>{t.sayWords}</span>
-          <textarea
-            required
-            rows={3}
-            maxLength={LONGEST}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              setAsking(false); // other words may not need it
-            }}
-            className={`${field} py-3`}
-          />
-        </label>
+        {writes && (
+          <>
+            <p className="text-xl">{t.sayAbout(person.name)}</p>
+            <label className="flex flex-col gap-2">
+              <span className={label}>{t.sayWords}</span>
+              <textarea
+                required
+                rows={3}
+                maxLength={LONGEST}
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setAsking(false); // other words may not need it
+                }}
+                className={`${field} py-3`}
+              />
+            </label>
+          </>
+        )}
         {problem}
         {asking ? (
           <WhoSpeaks busy={busy} onChoose={(who) => void speakAs(who)} />
@@ -219,6 +249,8 @@ function Compose({ person, onSent }: Props) {
           <Record
             atOnce
             calm
+            now={atOnce}
+            onStart={() => setAtOnce(false)}
             seconds={28}
             start={t.saySpeak}
             save={words.save}
@@ -229,6 +261,7 @@ function Compose({ person, onSent }: Props) {
                 body: said,
               });
               setText(found.text);
+              setWrites(true);
             }}
           />
         )}

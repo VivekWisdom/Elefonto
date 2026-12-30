@@ -40,7 +40,12 @@ const type = async (shown: Awaited<ReturnType<typeof screen>>, value: string) =>
 const person = (madeUpSpace(en)("/api/people") as { id: number }[]).find((one) => one.id === AGREED)!;
 const writer = async () => {
   const { WriteText } = await import("../components/write-text.tsx");
-  return screen(WriteText, { person, onSent: () => null }, en);
+  const { useState } = await import("react");
+  const Page = () => { // as the chat, which keeps what is in the box
+    const [text, onText] = useState("");
+    return { type: WriteText, props: { person, text, onText, onSent: () => null } };
+  };
+  return screen(Page, {}, en);
 };
 
 test("a text goes off as it was typed, and the user sends the link", async () => {

@@ -250,3 +250,80 @@ test("an empty chat says so", async () => {
   answers[CHAT] = { entries: [], more: false };
   assert.ok((await page()).text().includes(en.chat.empty));
 });
+
+// --- the microphone beside the box
+
+const speaks = { ...madeUpMe(en), can_chat: true, can_send_messages: true, paused: [] as string[] };
+const callable = { ...theirs, cannot_ring: null };
+const mic = (shown: Awaited<ReturnType<typeof page>>) =>
+  shown.all("button").find((one) => one.props["aria-label"] === en.family.sayTitle);
+const pressMic = async (shown: Awaited<ReturnType<typeof page>>) => {
+  (mic(shown)!.props.onClick as () => void)();
+  await shown.settle();
+};
+/** Counts how often the microphone was asked for. This browser says no each time. */
+function microphone() {
+  const seen = { asked: 0 };
+  const getUserMedia = async () => {
+    seen.asked += 1;
+    throw new DOMException("no", "NotAllowedError");
+  };
+  Object.defineProperty(globalThis, "navigator", { value: { mediaDevices: { getUserMedia } }, configurable: true });
+  return seen;
+}
+
+test("a message in one's own voice begins at the microphone beside the box, and nothing of it stands below", async () => {
+  const seen = microphone();
+  answers["/api/me"] = { ...speaks, styles: [{ style: "warm", recorded: true }] };
+  answers[`/api/people/${AGREED}`] = callable;
+  const shown = await page();
+  assert.ok(!shown.text().includes(en.family.sayTitle) && shown.all("textarea").length === 1);
+  await pressMic(shown);
+  assert.equal(seen.asked, 1); // it listens at once, and doesn't try again by itself
+  assert.ok(shown.text().includes(en.record.allowMicrophone));
+  assert.ok(shown.text().includes(en.family.sayTitle) && !mic(shown));
+  assert.equal(shown.all("textarea").length, 0); // nothing to read or fill in while they speak
+  await shown.press(en.back);
+  assert.ok(mic(shown) && shown.all("textarea").length === 1);
+  assert.equal(seen.asked, 1);
+});
+
+test("what was typed goes along, and then the microphone stays off", async () => {
+  const seen = microphone();
+  answers["/api/me"] = { ...speaks, styles: [{ style: "warm", recorded: true }] };
+  answers[`/api/people/${AGREED}`] = callable;
+  const shown = await page();
+  const type = async (value: string) => {
+    (shown.all("textarea")[0].props.onChange as (event: object) => void)({ target: { value } });
+    await shown.settle();
+  };
+  await type("x".repeat(301));
+  assert.equal(mic(shown)!.props.disabled, true); // too long for a voice
+  await type("See you on Sunday");
+  await pressMic(shown);
+  assert.equal(shown.all("textarea")[0].props.value, "See you on Sunday");
+  assert.equal(seen.asked, 0);
+  await shown.press(en.back);
+  assert.equal(shown.all("textarea")[0].props.value, "See you on Sunday");
+});
+
+test("without a voice the microphone leads to recording one, and it is there only where it may be used", async () => {
+  const seen = microphone();
+  answers["/api/me"] = { ...speaks, styles: [{ style: "warm", recorded: false }] };
+  answers[`/api/people/${AGREED}`] = callable;
+  const shown = await page();
+  await pressMic(shown);
+  assert.ok(shown.text().includes(en.family.sayNoVoice) && seen.asked === 0);
+  for (const [me, who] of [
+    [{ ...speaks, can_send_messages: false }, callable],
+    [{ ...speaks, paused: ["own_voice"] }, callable],
+    [speaks, { ...callable, is_adult: false }],
+    [speaks, { ...callable, is_practice: true }],
+    [speaks, { ...callable, cannot_ring: "stopped" }],
+  ] as const) {
+    answers["/api/me"] = me;
+    answers[`/api/people/${AGREED}`] = who;
+    const other = await page();
+    assert.ok(!mic(other) && !other.text().includes(en.family.sayTitle));
+  }
+});
