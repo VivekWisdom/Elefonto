@@ -285,7 +285,7 @@ Branch `claude/scam-guard`, off without `GUARD=1`. It needs the migration `scam_
 - **M5 built, not deployed.** Each visitor gets a private space with labelled sample chats, deleted after three days with any voice they cloned. Daily limits cover calls, cloning and listening. "How it works" shows which Sarvam model does what.
 - **Bug found while checking M5, and fixed:** from the second call on, the recap could list old news as new, because Jumbo had mentioned it.
 - **Online.** Website and API on Vercel, worker on LiveKit Cloud in Mumbai. Both endings of a call were run on the public link, and the worker's logs held no words from the calls.
-- Vercel deployed the website by itself on a push, shortly before the go-ahead. That is now off: only `scripts/deploy.sh` deploys.
+- Vercel deployed the website by itself on a push, shortly before the go-ahead. That is now off: only `scripts/deploy.sh` deploys the live site. Since 30 December 2026 a push to `staging` deploys the test site by itself.
 - **M7 built.** Setup opens by itself in a new space: how it works, what is kept, name, sound check, voice, people, a practice call, ready. Every step can be skipped, and Today offers a way back.
 - **Bug found while checking M7, and fixed:** if someone hung up before saying anything to Jumbo, the page said "Writing your recap…" for a minute.
 - **M7 is online,** and the user has tried the app on their phone.

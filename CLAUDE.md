@@ -46,7 +46,7 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 | Check times and amounts in live translation | `uv run --project backend scripts/eval_numbers.py` (`--language ta --show` for one; `--clock 60` translates that many odd clock times between any two languages; same limit) |
 | Check the long-call alert on this computer | `gradle -p mobile/modules/long-calls/check test` (made-up calls on the real code of Android 15; needs Java 21 and Gradle, no Android SDK) |
 | Change the database | `supabase migration new <name> </dev/null`, edit the file, `supabase db push --linked` (without `</dev/null` it waits for input) |
-| Put the last commit online | `scripts/deploy.sh [worker\|web]`. Ask first. Pushing never deploys |
+| Put the last commit online | `scripts/deploy.sh [worker\|web]`. Ask first. A push never changes the live site. Only a push to `staging` deploys by itself, the website and API of https://staging.elefonto.com, never the worker |
 | Backend tests | `cd backend && uv run pytest` |
 | Backend lint | `cd backend && uv run ruff check . && uv run ruff format --check .` |
 

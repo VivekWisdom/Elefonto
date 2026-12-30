@@ -1,8 +1,11 @@
 """What differs between a computer and the public site."""
 
+import json
+
 from elefonto import config, notify
 from elefonto.api import ring_out
 from elefonto.api.app import app_link
+from elefonto.config import ROOT
 
 
 def test_a_local_worker_never_answers_calls_from_the_public_site(monkeypatch):
@@ -41,3 +44,10 @@ def test_nobody_is_the_owner_by_default_on_a_host(monkeypatch):
     assert config.local_owner()
     monkeypatch.setattr(config, "HOSTED", True)
     assert not config.local_owner()
+
+
+def test_only_staging_goes_online_by_a_push():
+    """`**` holds for every branch, also one with a slash. Vercel deploys what no rule forbids, so
+    without it `main` would put the live site online."""
+    vercel = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+    assert vercel["git"]["deploymentEnabled"] == {"**": False, "staging": True}
