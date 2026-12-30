@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -481,3 +482,23 @@ def test_the_agent_never_hangs_up_in_the_reply_they_must_hear(starts):
     (rule,) = [line for line in instructions().splitlines() if line.startswith(starts)]
     assert "the very next reply says" in rule
     assert "That reply never calls end_interaction" in rule
+
+
+@pytest.mark.usefixtures("no_database")
+@pytest.mark.parametrize("by_us", [False, True])
+def test_a_stop_that_prism_doubts_only_pauses_and_the_message_is_kept(after, by_us):
+    """Also when we rang them, where a sure one is final."""
+    after["events"] = {phone_line.MAY_STOP}
+    asyncio.run(phone_line.take(replace(call(), by_us=by_us), USER, person()))
+    assert after["saved"]["may_have_stopped"][0] == (1, call().at)
+    assert "stop_calls" not in after["saved"] and "save_recap" in after["saved"]
+
+
+def test_the_check_after_a_call_tells_a_doubt_from_a_stop(monkeypatch):
+    async def ask_safely(_seconds, _sarvam, _questions, _state):
+        return {"stop": {"noul": 0.2}, "emergency": {"noul": 0.0}}
+
+    monkeypatch.setattr(phone_line.prism, "ask_safely", ask_safely)
+    turns = [writer.Turn(True, "यार मत कर ना कॉल, बोल तो दिया"), writer.Turn(True, "बाज़ार गई थी")]
+    talk = writer.Talk("रोहन", "मम्मी", turns, datetime.now(UTC), Language.HINDI)
+    assert asyncio.run(phone_line._said(None, talk)) == {phone_line.MAY_STOP}

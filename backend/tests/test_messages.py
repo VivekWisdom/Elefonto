@@ -394,6 +394,17 @@ def test_a_stop_in_an_answer_blocks_everything_also_beside_an_emergency(world):
     assert world["steps"][:2] == [("told", "emergency"), ("stopped", 1)]
 
 
+def test_a_stop_that_prism_doubts_only_pauses_our_calls(world, monkeypatch):
+    async def pause(person_id, _at):
+        world["steps"].append(("paused", person_id))
+
+    monkeypatch.setattr(store, "may_have_stopped", pause)
+    world["prism"] = {"stop": {"noul": 0.2}, "emergency": {"noul": 0.0}}
+    world["heard"] = "यार मत कर ना कॉल, बोल तो दिया"
+    assert reply(world, link(world)).json()["stopped"] is True
+    assert ("paused", 1) in world["steps"] and ("stopped", 1) not in world["steps"]
+
+
 @pytest.mark.usefixtures("no_database")
 def test_an_answer_that_could_not_be_checked_goes_nowhere(world):
     world["prism"] = None

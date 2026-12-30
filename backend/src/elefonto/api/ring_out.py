@@ -571,6 +571,8 @@ async def look_again(ring: Placed, call: incoming.Finished, mark: Mark) -> None:
                 await store.may_have_stopped(ring.person.id, call.at)
             else:
                 await store.stop_calls(ring.person.id)
+        elif phone_line.MAY_STOP in events:
+            await store.may_have_stopped(ring.person.id, call.at)
         if Event.EMERGENCY in events:
             await store.finish_call(call.id, Outcome.EMERGENCY)
         if unchecked:

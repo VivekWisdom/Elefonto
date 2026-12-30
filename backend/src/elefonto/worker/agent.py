@@ -13,7 +13,7 @@ from collections.abc import (
     Sequence,
 )
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import cached_property, partial
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -259,6 +259,9 @@ class Call:
     words: Words | None = None  # set when this chat may be written down for the user
     alerted = False  # the user knows that they may need help
     said_stop = False  # or may have
+    doubted_since: datetime | None = (
+        None  # when it first sounded like a stop, and Prism wasn't sure
+    )
     trial = False  # only to try the app: see `api/places.py`. With a made-up Mammi, `acted` says it
     may_hurry = True  # when replies may be quick at all
     patience: Patience | None = None  # None: the old waits
@@ -652,6 +655,7 @@ class Call:
                 self.unread.add(Turn(State.TRANSLATING, said, ""))
             else:
                 self.unread.prism_answers()
+                self.keep_doubt(reading)
                 self.act_on_safety(reading)
             return True
 
@@ -1096,14 +1100,15 @@ class Call:
             # Not an answer, or the call moved on while it was being read. Only safety matters.
             self.act_on_safety(reading)
             return True
+        unsure_since = datetime.now(UTC) if reading.ask_them else None
         if event is Event.EMERGENCY and reading.stops:
-            self.keep_stop()
+            self.keep_stop(unsure_since)
         if state is State.WRAP_UP and event is None:
             refused = reading.no_words or (self.words and self.words.refused)
             if not refused:  # the user would read it, and is never told of a no
                 self.note = said.strip()[:200]
             event = Event.GAVE_TIME
-        if event and self.dispatch(event):
+        if event and self.dispatch(event, unsure_since=unsure_since):
             return True
         if state is not State.COMPANION:
             return True
@@ -1123,6 +1128,21 @@ class Call:
         else:
             self.keep_decision(lambda: store.stop_calls(self.person.id))
 
+    def keep_doubt(self, reading: prism.Reading) -> None:
+        """Our words heard a stop and Prism wasn't sure. The first time, our calls pause until the user
+        has asked them, and the call goes on: it may have been about something else. Whoever says it
+        twice means it."""
+        if not reading.may_stop:
+            return
+        again, self.doubted_since = self.doubted_since, self.doubted_since or datetime.now(UTC)
+        if self.words:
+            self.words.unsure = True  # so nothing of this call is written down
+        if again:
+            self.dispatch(Event.STOP, unsure_since=again)
+        elif not self.said_stop:
+            since = self.doubted_since
+            self.keep_decision(lambda: store.may_have_stopped(self.person.id, since))
+
     def alert(self) -> None:
         """The user is told at once, and once."""
         if not self.alerted:
@@ -1132,25 +1152,27 @@ class Call:
 
     def keep_wishes(self, reading: prism.Reading, *, in_chat: bool) -> None:
         """What must not be noted or written down, whenever it is read."""
+        self.keep_doubt(reading)
         if reading.refuses_mood:  # for later calls too, whether or not this one notes a mood
             self.mood_wanted = False
             self.keep_decision(lambda: store.refuse_mood(self.person.id))
         if self.words and self.words.heard(reading, in_chat=in_chat):
             self.save(lambda: saved_words.refuse(self.person.id))
 
-    def act_on_safety(self, reading: prism.Reading) -> None:
+    def act_on_safety(self, reading: prism.Reading, said_at: datetime | None = None) -> None:
+        unsure_since = (said_at or datetime.now(UTC)) if reading.ask_them else None
         if reading.event is Event.EMERGENCY and reading.stops:
             # Only the emergency decides what the AI does next, but the stop counts too.
-            self.keep_stop()
+            self.keep_stop(unsure_since)
         if reading.event in (Event.STOP, Event.EMERGENCY):
-            self.dispatch(reading.event)
+            self.dispatch(reading.event, unsure_since=unsure_since)
 
     def read_late(self, turn: Turn, reading: prism.Reading) -> None:
         """Prism has read a turn that it didn't answer for at first."""
         self.keep_wishes(reading, in_chat=turn.in_chat)
         if reading.no_words and turn.state is State.WRAP_UP:
             self.note = None
-        self.act_on_safety(reading)
+        self.act_on_safety(reading, turn.at)
 
     def looked(self, turn: Turn, found: safety.Found) -> None:
         """105B or the word lists have looked at a turn that Prism didn't read."""

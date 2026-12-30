@@ -66,13 +66,14 @@ def outage(kind: str, seconds: float) -> Callable:
 class Sarvam:
     """Reads what was said by looking it up in `means`: "stop", "emergency" or both."""
 
-    def __init__(self, means: dict[str, set[str]], prism=None, second=None) -> None:
+    def __init__(self, means: dict[str, set[str]], prism=None, second=None, doubts=()) -> None:
         self.means, self._prism, self._second = means, prism, second
         self.decisions = SimpleNamespace(create=self._decide)
         self.chat = SimpleNamespace(completions=self._chat)
         self.asked_prism: list[float] = []
         self.asked_second: list[float] = []
         self._began: float | None = None
+        self.doubts = doubts  # what Prism isn't sure of
 
     def _elapsed(self) -> float:
         now = asyncio.get_running_loop().time()
@@ -87,7 +88,8 @@ class Sarvam:
 
         def answer(name, question):
             if question["type"] == "noul":
-                return {"type": "noul", "noul": 0.95 if name in means else 0.01}
+                unsure = name == "stop" and state.get("person_replied") in self.doubts
+                return {"type": "noul", "noul": 0.95 if name in means else 0.3 if unsure else 0.01}
             names = list(question["criteria"])
             sure = {each: 0.9 if each == "unclear" else 0.01 for each in names}
             return {"type": "choice", "choice": "unclear", "probabilities": sure}

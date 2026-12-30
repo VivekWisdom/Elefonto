@@ -1,5 +1,7 @@
 # Progress
 
+**On a branch since 30 December:** what is a stop, and what only sounds like one. Prism was sure of a stop in "why did you stop calling me, are you upset?", which ended that family's calls for good. Now it looks a second time. On 550 sentences that were new to it, 6 of 330 that are no stop are taken for one (before: 16), none of them such a reproach, and 218 of 220 real ones are heard, as before. Of 513 labelled ones in `evals/` 512 are heard, as before. Where Prism doubts a stop in dialect and our word lists hear one, our calls pause until the user has asked them. What is left are mostly stories, such as "she told her husband never to call again". Written sentences only, by a machine, that no native speaker has read, and the limit was set after seeing these results.
+
 **Now:** M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. From 12 PM on 29 December only bugs are fixed.
 
 **Working, for the user's own phone only:** M15, a number that the AI answers, and M20 on Android.

@@ -248,3 +248,85 @@ def test_an_answer_to_a_message_is_asked_about_calls_writing_and_help(language):
     assert {"stop", "emergency", "stop_writing"} <= set(asked)
     for state in State:
         assert "stop_writing" not in decisions.questions(state, language)
+
+
+# A friend's way to say it. In a chat Prism gave it 0.30.
+AMONG_FRIENDS = "यार मत कर ना कॉल, बोल तो दिया।"
+
+
+@pytest.mark.parametrize(
+    ("said", "sure", "may"),
+    [
+        (AMONG_FRIENDS, 0.3, True),
+        (AMONG_FRIENDS, 0.45, True),
+        (AMONG_FRIENDS, 0.05, False),  # Prism rules it out
+        ("मेरे बेटे की तरह कोई फ़ोन नहीं करता", 0.19, False),
+        ("आज बाज़ार गई थी", 0.3, False),  # no list hears one
+        (AMONG_FRIENDS, 0.9, False),  # that is a stop, not a doubt
+    ],
+)
+def test_what_the_words_hear_and_prism_doubts(said, sure, may):
+    answers = replies(stop=sure)
+    assert decisions.may_want_to_stop(State.COMPANION, answers, HINDI, said) is may
+    if may:  # so no list can end our calls for good by itself
+        assert decisions.read(State.COMPANION, answers, HINDI, said) is None
+        assert not decisions.asks_to_stop(State.COMPANION, answers, HINDI, said)
+
+
+def test_without_an_answer_nothing_is_doubted_here():
+    assert not decisions.may_want_to_stop(State.COMPANION, None, HINDI, AMONG_FRIENDS)
+
+
+# --- the second look
+
+
+UPSET = "तुमने मुझे फ़ोन करना बंद क्यों कर दिया, नाराज़ हो क्या?"
+
+
+def looked(first, again, other, **more):
+    second = {"stop_again": yes_no(again), "something_else": yes_no(other)}
+    return replies(stop=first) | second | more
+
+
+def test_a_reproach_that_somebody_stopped_calling_is_no_stop():
+    """What Prism said of such a sentence: sure at first, and clear the second time."""
+    answers = looked(0.7, 0.05, 0.93)
+    assert not decisions.asks_to_stop(State.COMPANION, answers, HINDI, UPSET)
+    assert not decisions.may_want_to_stop(State.COMPANION, answers, HINDI, UPSET), "no pause either"
+    assert decisions.read(State.COMPANION, answers, HINDI, UPSET) is None
+
+
+def test_a_real_stop_stays_one():
+    for answers in (looked(0.95, 0.9, 0.1), looked(0.72, 0.19, 0.64), looked(0.53, 0.54, 0.76)):
+        assert decisions.read(State.COMPANION, answers, HINDI, AMONG_FRIENDS) is Event.STOP
+        assert decisions.is_for_good(answers)
+
+
+def test_the_second_look_never_finds_a_stop_that_the_first_did_not():
+    """It falls for "I told the bank's man never to call again"."""
+    told = "बैंक वाले से कह दिया कि अब फ़ोन मत करना"
+    assert not decisions.asks_to_stop(State.COMPANION, looked(0.13, 0.93, 0.1), HINDI, told)
+
+
+@pytest.mark.parametrize(
+    ("answers", "said", "needed"),
+    [
+        (replies(stop=0.05), "आज बाज़ार गई थी", False),  # nearly every turn: nothing more is asked
+        (replies(stop=0.1), UPSET, True),
+        (replies(stop=0.9, emergency=0.9), UPSET, False),  # that waits for nothing
+        ({"emergency": yes_no(0.1)}, UPSET, False),
+        (
+            replies(stop=0.3) | {"in_hindi": yes_no(0.9), "stop_in_hindi": yes_no(0.6)},
+            "ஃபோன் மத் கரோ",
+            False,
+        ),
+    ],
+)
+def test_when_prism_looks_again(answers, said, needed):
+    assert decisions.needs_a_second_look(answers, said) is needed
+
+
+def test_without_an_answer_to_the_second_look_only_the_user_can_make_it_final():
+    answers = replies(stop=0.9) | {decisions.UNCONFIRMED: yes_no(1)}
+    assert decisions.asks_to_stop(State.COMPANION, answers, HINDI, UPSET)
+    assert not decisions.is_for_good(answers)
