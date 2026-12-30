@@ -19,11 +19,10 @@ type Props = {
   onSent: (sent: Text) => void;
   /** They connected anew on another page, so a yes is missing again. */
   onNotAgreed: (now: State) => void;
-  onSpeak?: () => void;
 };
 
 /** To someone with an account who is connected with the user: it is in their app at once. */
-export function WriteDirectly({ person, text, onText, onSent, onNotAgreed, onSpeak }: Props) {
+export function WriteDirectly({ person, text, onText, onSent, onNotAgreed }: Props) {
   const words = useWords();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +54,7 @@ export function WriteDirectly({ person, text, onText, onSent, onNotAgreed, onSpe
 
   return (
     <Writing
+      person={person}
       box={box}
       text={text}
       longest={LONGEST}
@@ -62,7 +62,6 @@ export function WriteDirectly({ person, text, onText, onSent, onNotAgreed, onSpe
       error={error}
       onChange={onText}
       onSend={() => void send()}
-      onSpeak={onSpeak}
     />
   );
 }

@@ -6,27 +6,20 @@ import { api } from "@/lib/api";
 import type { CallLanguage } from "@/lib/call-languages";
 import type { Person } from "@/lib/people";
 import { TEXT_PAGE } from "@/lib/to-them";
-import { field, primary, secondary } from "@/lib/ui";
+import { danger, field, hint, primary, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
-import { LONGEST as IN_VOICE, whyItFailed } from "./voice-message";
+import { useSpeech } from "./speech";
+import { whyItFailed } from "./voice-message";
 
 const LONGEST = 300; // as in core/message.py
 
 type Link = { code: string; language: CallLanguage };
 
-type Props = {
-  person: Person;
-  /** What is in the box. The chat keeps it, because the box goes while they speak. */
-  text: string;
-  onText: React.Dispatch<React.SetStateAction<string>>;
-  onSent: () => void;
-  onSpeak?: () => void;
-};
-
 /** To someone without an account. The user sends the link to it themselves. */
-export function WriteText({ person, text, onText, onSent, onSpeak }: Props) {
+export function WriteText({ person, onSent }: { person: Person; onSent: () => void }) {
   const words = useWords();
   const t = words.chat;
+  const [text, setText] = useState("");
   const [link, setLink] = useState<Link | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +41,7 @@ export function WriteText({ person, text, onText, onSent, onSpeak }: Props) {
       // As it was typed: nothing is tidied up on the way.
       setLink(await api<Link>(`/api/people/${person.id}/texts`, { method: "POST", json: { text } }));
       // What they typed while it was being sent is still there for the next one.
-      onText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
+      setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
       onSent();
     } catch (reason) {
       setError(whyItFailed(reason, words, true));
@@ -78,53 +71,38 @@ export function WriteText({ person, text, onText, onSent, onSpeak }: Props) {
   }
   return (
     <Writing
+      person={person}
       box={box}
       text={text}
       longest={LONGEST}
       busy={busy}
       error={error}
-      onChange={onText}
+      onChange={setText}
       onSend={() => void send()}
-      onSpeak={onSpeak}
     />
   );
 }
 
 type Writes = {
+  person: Person;
   box: React.RefObject<HTMLTextAreaElement | null>;
   text: string;
   longest: number;
   busy: boolean;
   error: string | null;
-  onChange: (text: string) => void;
+  onChange: React.Dispatch<React.SetStateAction<string>>;
   onSend: () => void;
-  /** Only where they can send a message in their own voice. */
-  onSpeak?: () => void;
 };
 
-/** The way to a message in the user's own voice: beside the box, or with its name where there is none. */
-export function SpeakButton({ named, ...rest }: { named?: boolean; disabled?: boolean; onClick: () => void }) {
-  const t = useWords().family;
-  return (
-    <button
-      type="button"
-      aria-label={named ? undefined : t.sayTitle}
-      title={named ? undefined : t.sayTitle}
-      className={named ? secondary : `${secondary} w-14! shrink-0 px-0! text-accent wide:min-h-14!`}
-      {...rest}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden className="size-7 shrink-0 fill-none stroke-current stroke-2">
-        <rect x="9" y="3" width="6" height="11" rx="3" />
-        <path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" />
-      </svg>
-      {named && t.sayTitle}
-    </button>
+/** One line to write in, which grows with the words. They can be said instead. */
+export function Writing({ person, box, text, longest, busy, error, onChange, onSend }: Writes) {
+  const words = useWords();
+  const t = words.chat;
+  const speech = useSpeech(`/api/people/${person.id}/texts/say`, (said) =>
+    onChange((now) => [now.trim(), said].filter(Boolean).join(" ").slice(0, longest)),
   );
-}
-
-/** One line to write in, which grows with the words. */
-export function Writing({ box, text, longest, busy, error, onChange, onSend, onSpeak }: Writes) {
-  const t = useWords().chat;
+  const listens = speech.state === "on";
+  const problem = speech.error ?? error;
   return (
     <form
       className="flex flex-col gap-3"
@@ -133,30 +111,55 @@ export function Writing({ box, text, longest, busy, error, onChange, onSend, onS
         onSend();
       }}
     >
-      {/* "Send" is beside it, so nothing below moves once that goes, and a second tap lands nowhere. */}
+      {/* Above the box, so that the button under their finger stays where it is. */}
+      <p role="status" className={speech.state === "off" ? "sr-only" : hint}>
+        {speech.state !== "off" && t.byVoice}
+      </p>
+      {/* "Send" is beside it, so nothing below moves once that goes, and a second tap lands nowhere:
+          the microphone has the end of the line for itself, and never moves. */}
       <div className="flex items-end gap-2">
-        {/* Never where "Send" was, or that second tap would switch the microphone on. */}
-        {onSpeak && <SpeakButton disabled={busy || text.length > IN_VOICE} onClick={onSpeak} />}
         <textarea
           ref={box}
           required
           rows={1}
           maxLength={longest}
           aria-label={t.write}
-          placeholder={t.write}
+          placeholder={listens ? words.tell.hears : speech.state === "writing" ? words.calendar.writing : t.write}
           value={text}
           onChange={(event) => onChange(event.target.value)}
           className={`${field} field-sizing-content max-h-36 min-w-0 resize-none flex-1 py-3`}
         />
         {text.trim() && (
-          <button type="submit" disabled={busy} className={`${primary} w-auto! min-h-14! px-5! text-xl!`}>
+          <button
+            type="submit"
+            disabled={busy || speech.state !== "off"}
+            className={`${primary} w-auto! min-h-14! px-5! text-xl!`}
+          >
             {t.send}
           </button>
         )}
+        <button
+          type="button"
+          aria-label={listens ? words.record.stop : words.family.saySpeak}
+          disabled={busy || speech.state === "opening" || speech.state === "writing"}
+          onClick={speech.press}
+          className={`${listens ? danger : secondary} size-14! min-h-14! shrink-0 px-0!`}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden className="size-7 fill-none stroke-current stroke-2">
+            {listens ? (
+              <rect x="7" y="7" width="10" height="10" rx="2" className="fill-current" />
+            ) : (
+              <>
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" />
+              </>
+            )}
+          </svg>
+        </button>
       </div>
-      {error && (
+      {problem && (
         <p role="alert" className="text-xl text-danger">
-          {error}
+          {problem}
         </p>
       )}
     </form>
