@@ -5,7 +5,7 @@ import { ALL_LANGUAGES } from "./languages.ts";
 import { madeUpMe, madeUpSpace } from "./made-up-people.ts";
 import { screen } from "./testing/screen.ts";
 import { mayAnswer, openFromApp, readHash } from "./their-side.ts";
-import { CALL_PAGE } from "./to-them.ts";
+import { APP_PAGE, CALL_PAGE } from "./to-them.ts";
 import { en } from "./words/en.ts";
 
 const { CallScreen } = (await import("../app/call/call-screen.tsx")) as { CallScreen: unknown };
@@ -107,6 +107,43 @@ test("someone real is asked nothing first", async () => {
   const page = await screen(CallScreen, { language: "hi", practice: false }, en);
   assert.ok(page.all("button").some((one) => one.text === CALL_PAGE.hi.talk));
   assert.ok(!asked.some((one) => one.includes("/side")));
+});
+
+/** Their page after a press on "Talk", when the server answers like this. */
+async function pressed(language: "hi" | "ta" | "en", status: number, practice = false) {
+  at("#five");
+  answers["POST /api/calls/five/answer"] = () => Response.json({ detail: "x" }, { status });
+  const page = await screen(CallScreen, { language, practice }, en);
+  if (practice) await goesOn(page, 30);
+  await page.press(CALL_PAGE[language].talk);
+  await goesOn(page, 30);
+  const again = page.all("button").some((one) => [CALL_PAGE[language].talk, CALL_PAGE[language].talkAgain].includes(one.text));
+  return { page, again };
+}
+
+test("a link that is over says so, and offers no way to try it again", async () => {
+  for (const language of ["hi", "ta", "en"] as const) {
+    // 422 is an address of which a part was lost on the way.
+    for (const status of [404, 422]) {
+      const { page, again } = await pressed(language, status);
+      const [title] = page.all("h1");
+      assert.equal(title.text, APP_PAGE[language].expired);
+      assert.ok(!again && !page.text().includes(CALL_PAGE[language].failed), language);
+    }
+  }
+});
+
+test("any other failure can still be tried again", async () => {
+  for (const status of [500, 503]) {
+    const { page, again } = await pressed("en", status);
+    assert.ok(again && page.text().includes(CALL_PAGE.en.failed));
+  }
+});
+
+test("after a practice call whose link is over there is still the recorded one", async () => {
+  answers["POST /api/calls/five/side"] = fine;
+  const { page, again } = await pressed("hi", 404, true);
+  assert.ok(!again && page.all("a").some((one) => String(one.props.href).startsWith("/try")));
 });
 
 test("the sentence is there in every language", () => {

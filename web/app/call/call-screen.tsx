@@ -11,7 +11,7 @@ import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { mayAnswer } from "@/lib/their-side";
-import { CALL_PAGE } from "@/lib/to-them";
+import { APP_PAGE, CALL_PAGE } from "@/lib/to-them";
 import { Screens } from "@/components/screens";
 import { TryLink, TryMammi } from "@/components/try-link";
 import { WrittenDown } from "@/components/written-down";
@@ -28,7 +28,11 @@ type Phase =
   | "stopped"
   | "busy"
   | "usedUp"
+  | "over"
   | "notYours";
+
+/** Nothing more can be done with this link, so there is no button to press again. */
+const NO_MORE: Phase[] = ["usedUp", "over", "notYours"];
 
 /** The elephant is the AI, so it leaves the logo only once the AI has left the call. */
 function logoFor(phase: Phase, status: CallStatus | null, aiHere: boolean): LogoState {
@@ -84,6 +88,8 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
       });
       if (response.status === 403) return setPhase("notYours");
       if (response.status === 409) return setPhase("stopped");
+      // An hour old, answered as often as it can be, or 422: a part of the address was lost on the way.
+      if (response.status === 404 || response.status === 422) return setPhase("over");
       if (response.status === 429) {
         // Only a full line is worth trying again soon. The others are limits for the day.
         const { detail } = await response.json().catch(() => ({}));
@@ -133,7 +139,9 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
               ? words.bothOnLine
               : looking
                 ? words.connecting
-                : words[phase]}
+                : phase === "over"
+                  ? APP_PAGE[language].expired
+                  : words[phase]}
         </h1>
         {phase === "notYours" && <p className="text-2xl text-muted">{words.notYoursText}</p>}
         {!emergency && !looking && (phase === "ready" || inCall) && (
@@ -187,7 +195,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
             )}
           </div>
         ) : (
-          !stopped && !looking && !["usedUp", "notYours"].includes(phase) && (
+          !stopped && !looking && !NO_MORE.includes(phase) && (
             <button
               type="button"
               onClick={inCall ? () => void roomRef.current?.disconnect() : answer}
@@ -197,7 +205,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
             </button>
           )
         )}
-        {practice && ["blocked", "failed"].includes(phase) && (
+        {practice && ["blocked", "failed", "over"].includes(phase) && (
           <Screens space={false}>
             <TryLink />
           </Screens>

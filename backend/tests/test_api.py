@@ -890,6 +890,20 @@ def test_looking_at_the_limit_counts_nothing(monkeypatch, mine, refused):
     assert set(asked) == {("HEAD", "count=exact")}
 
 
+def test_two_answers_at_the_same_moment_are_no_end_of_the_link(client, monkeypatch):
+    """404 tells the page that the link is over. Here a second press works."""
+    call = client.post("/api/calls").json()
+    take = store.take_answer
+
+    async def another_was_first(_):
+        return False
+
+    monkeypatch.setattr(store, "take_answer", another_was_first)
+    assert client.post(f"/api/calls/{call['id']}/answer").status_code == 503
+    monkeypatch.setattr(store, "take_answer", take)
+    assert client.post(f"/api/calls/{call['id']}/answer").status_code == 200
+
+
 def test_a_link_can_be_answered_only_a_few_times(client):
     call = client.post("/api/calls").json()
     found = [client.post(f"/api/calls/{call['id']}/answer").status_code for _ in range(4)]

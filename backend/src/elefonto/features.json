@@ -205,13 +205,15 @@
       "Open the page of someone who said yes, and press [Send them a call link], then [Make a call link].",
       "Open the link on the other side, and say that you can talk. Press [Join].",
       "Make another, and press [Not now]. Chat with the AI for a minute, then say goodbye.",
-      "Make a third, open it, and close the page without a word."
+      "Make a third, open it, and close the page without a word.",
+      "Open that link three more times, and press [Talk] each time."
     ],
     "good": [
       "The first words always say that it’s an AI.",
       "You have 25 seconds to join. If you join, it says one line and leaves.",
       "If not, it chats with them.",
-      "If nobody says anything, your page says so."
+      "If nobody says anything, your page says so.",
+      "The last time the page says that the link doesn’t work any more and to ask for a new one, with no button to try again."
     ],
     "covers": [
       "ring",

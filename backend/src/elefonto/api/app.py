@@ -853,7 +853,8 @@ async def answer(
     practice.refuse_anyone_else(call, asks, side)
     refuse_if_not_allowed(call.person)
     if not await places.bring_in(call, call.user):
-        raise HTTPException(404, "This link has just been answered")
+        # Another answer was first. A 404 would tell the page that the link is over.
+        raise HTTPException(503, "This link has just been answered")
     trial = places.is_trial(call.user, call.person)
     return access(call_id, RELATIVE, places.room_for_ai(trial=trial))
 
