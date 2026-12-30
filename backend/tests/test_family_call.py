@@ -948,8 +948,9 @@ def test_whoever_cant_be_heard_is_heard_in_their_own_voice(made):
 
 
 def test_it_warns_and_then_goes_when_its_time_is_up(made, monkeypatch):
-    monkeypatch.setattr(rules, "MINUTES", 0.3 / 60)
-    monkeypatch.setattr(rules, "WARNS_BEFORE", 0.2)
+    # Everyone has to be greeted before the warning is due, on a busy computer too. Else nobody hears it.
+    monkeypatch.setattr(rules, "MINUTES", 2.2 / 60)
+    monkeypatch.setattr(rules, "WARNS_BEFORE", 1.2)
 
     async def scenario(world):
         await world.until(lambda: world.ctx.ended)
