@@ -14,6 +14,7 @@ import {
 import app from "../../app.config.json";
 import { LateHelp } from "@/components/late-help";
 import { PhoneApp } from "@/components/phone-app";
+import { Visits } from "@/components/visits";
 import "./globals.css";
 
 // Mukta covers both Latin and Devanagari.
@@ -106,6 +107,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <LateHelp />
         {children}
         <PhoneApp />
+        {online && <Visits />}
       </body>
     </html>
   );

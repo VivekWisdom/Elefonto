@@ -5,6 +5,7 @@ All people, emails and numbers are made up."""
 
 import asyncio
 import logging
+import re
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -235,7 +236,9 @@ def test_only_the_name_of_an_earlier_account_does(under_way, caplog, greeted):
     told = {"user_name": greeted}
     assert ends(under_way, start_datetime=now, final_agent_variables=told) == 204
     assert nothing_saved(under_way) and counted(under_way) == [faults.Fault.LINE]
-    kept_of_it = str(under_way.db.rows("faults")) + caplog.text
+    # A time or a random ID can have those four digits by chance.
+    of_chance = r"\d{4}-\d\d-\d\dT[\d:.+]+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|0x[0-9a-f]+"
+    kept_of_it = re.sub(of_chance, "", str(under_way.db.rows("faults")) + caplog.text)
     assert not any(each in kept_of_it for each in (NUMBER, NUMBER[-4:], greeted))
     # Unless it is hers too.
     under_way.user(under_way.other)["name"] = "Meera"

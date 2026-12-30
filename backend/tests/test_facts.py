@@ -5,14 +5,14 @@ nobody hears it. So no wrong one may be RIGHT, and no right one WRONG.
 """
 
 import collections
+import functools
 import itertools
 import json
-import random
 from pathlib import Path
 
 import pytest
 
-from elefonto.core import facts
+from elefonto.core import facts, numbers, said_numbers
 from elefonto.core.facts import About, Verdict, check
 from elefonto.core.language import Language
 from elefonto.core.words import CALL_WORDS, samples
@@ -137,16 +137,45 @@ def _written_by_hand() -> list[dict[Language, str]]:
     return [row for row in found if "{" not in "".join(row.values())]
 
 
-def test_translations_that_people_wrote_are_never_refused():
-    """They say things freely, so some may need a look. A word that isn't known counts for nothing."""
-    pick, seen = random.Random(1), collections.Counter()
+@pytest.mark.parametrize("source", L)
+def test_translations_that_people_wrote_are_never_refused(source, monkeypatch):
+    """They say things freely, so some may need a look. A word that isn't known counts for nothing.
+
+    Every pair, not a sample: which ones a sample had depended on the order of the files on the disk.
+    """
+    # Each text is in many pairs, and reading it is what takes long.
+    monkeypatch.setattr(facts, "_Side", functools.cache(facts._Side))
+    monkeypatch.setattr(numbers, "as_read", functools.cache(numbers.as_read))
+    seen, refused = collections.Counter(), []
     for row in _written_by_hand():
-        for source, target in pick.sample(list(itertools.permutations(row, 2)), 3):
+        for target in row.keys() - {source} if source in row else ():
             found = check(row[source], row[target], source, target)
-            assert found.verdict is not Verdict.WRONG, (row[source], row[target], found)
             seen[found.verdict] += 1
-    assert seen.total() > 1500
+            if found.verdict is Verdict.WRONG:
+                refused.append((target, row[source], row[target], found.about))
+    assert not refused
+    assert seen.total() > 100
     assert seen[Verdict.UNSURE] < 0.06 * seen.total()
+
+
+def test_a_greeting_and_a_not_are_no_numbers():
+    """ਸਤ is also how some write seven, and ନ is also nine."""
+    greeting = "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ ਦੋ ਵਜੇ ਆਵਾਂਗਾ"
+    assert check(greeting, "Hello, I'll come at two", L.PUNJABI, L.ENGLISH).verdict is Verdict.RIGHT
+    assert [fact.value for fact in said_numbers.read(greeting, L.PUNJABI).facts] == [2]
+    for text, verdict in (
+        ("Take seven tablets", Verdict.RIGHT),
+        ("Take five tablets", Verdict.WRONG),
+    ):
+        assert check("ਸਤ ਗੋਲੀਆਂ ਲੈਣਾ", text, L.PUNJABI, L.ENGLISH).verdict is verdict
+    assert check("ସେ ଘରେ ନ ଥାଏ", "He isn't at home", L.ODIA, L.ENGLISH).verdict is Verdict.RIGHT
+    assert check("ନ ଟାରେ ଆସ", "Come at eight", L.ODIA, L.ENGLISH).verdict is Verdict.WRONG
+
+
+def test_a_telugu_verb_can_say_not_by_itself():
+    said = "రమేష్ రేపు ప్రయత్నించడు"
+    assert check(said, "Ramesh won't try tomorrow", L.TELUGU, L.ENGLISH).verdict is Verdict.RIGHT
+    assert check(said, "Ramesh will try tomorrow", L.TELUGU, L.ENGLISH).verdict is Verdict.UNSURE
 
 
 def test_one_word_for_a_niece_and_a_daughter_in_law():
