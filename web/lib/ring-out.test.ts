@@ -237,3 +237,15 @@ test("that their phone is silent now shows only after a press", async () => {
   assert.deepEqual(sent, [RING]);
   assert.ok(shown.text().includes(en.account.silent(person.name)));
 });
+
+test("if no minutes are left, a press says so", async () => {
+  [ring, refused] = [{ on: true, asks: true, cannot: null, state: null, number: true } as Ring, "no_minutes"];
+  const { RingNow } = await import("../app/(app)/people/[id]/ring-now.tsx");
+  const page = await screen(RingNow, { person, onDone: () => {} }, en, CAN);
+  await page.press(en.aiLine.ringNow);
+  assert.ok(page.text().includes(en.phones.why.no_minutes));
+  refused = "too_many_calls";
+  await page.press(en.aiLine.ringNow);
+  page.leave();
+  assert.ok(page.text().includes(en.limits.busy));
+});

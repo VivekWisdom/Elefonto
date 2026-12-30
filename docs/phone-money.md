@@ -11,6 +11,7 @@ Built on 30 December 2026, and off. Nothing here was tried with the real Razorpa
 - With less than 5 minutes no call begins. The AI may speak for that long, and nobody can cut it off.
 - A minute with the AI and a minute of the two alone count the same for the user. Each minute with the AI and each half minute of the two counts whole once it began, because it is billed to us like that.
 - The two are cut off when what was set aside is used up. Whoever connects them has to do that: `phone_money.may_talk` says how long they have. If nobody does, it goes on at our cost, never at the user's (`phone_costs.over`).
+- A press for the AI to ring them, and a call at a set time, count like any other (since 30 December 2026).
 - An app call and a link cost no minutes. The owner is never held up, but is counted.
 
 Everything counts once, however often and in whatever order it is told: late, twice, in pieces, after "nobody picked up". Of each part of a call the longest report counts. If no report ever comes, what was set aside is free again after its own length and 10 minutes.

@@ -13,10 +13,21 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import budget, faults, notify, phone_line, phones, store, switches, timed_words, usage
+from .. import (
+    budget,
+    faults,
+    notify,
+    phone_line,
+    phone_money,
+    phones,
+    store,
+    switches,
+    timed_words,
+    usage,
+)
 from ..core import availability, details, incoming, limits, timed_calls
 from ..core.flow import Event, Outcome
 from ..core.language import OFFERED, Language, in_language
@@ -34,6 +45,7 @@ from ..core.ring_out import (
     why_not_ring,
 )
 from ..core.rules import Person, Refusal, why_not_call
+from ..core.ways import Way
 from ..sarvam import recap, ring_out, voice
 from ..stores import numbers, together
 from ..stores import ring_out as rings
@@ -283,22 +295,35 @@ async def ring_once(
         # answer must not tell the hours they chose.
         if full := await budget.used_up(limits.Kind.RING_OUT, user):
             raise HTTPException(429, full)
+        if poor := await _money(phone_money.why_not(user, person, Way.AGENT)):
+            raise HTTPException(409, poor)  # first too, for the same reason
         raise HTTPException(409, "silent")  # as for a call in the app
     ring_id = await rings.claim(person.id, day_of(person, now), timed_call)
     if ring_id is None:  # pressed twice at once
         raise HTTPException(409, "rang_today")
+
+    async def nothing_rings(status: int, why: str) -> HTTPException:
+        await rings.give_back(ring_id)
+        await phone_money.release(ring_id)
+        return HTTPException(status, why)
+
+    # What the call may cost at most is set aside, and given back if nothing rings.
+    try:
+        poor = await _money(phone_money.hold(user, person, ring_id, Way.AGENT))
+    except HTTPException as error:
+        raise await nothing_rings(error.status_code, error.detail) from None
+    if poor:
+        raise await nothing_rings(409, poor)
     # `allow` lets the owner through. These calls have a limit for everyone.
     if reason := await budget.use(limits.Kind.RING_OUT, user):
-        await rings.give_back(ring_id)
-        raise HTTPException(429, reason)
+        raise await nothing_rings(429, reason)
     # Read again: all of this took a while, and they may have asked us to stop meanwhile.
     person = await store.find_person(user.id, person.id)
     told = person and await rings.told(person.id)
     if not told or (reason := refusal(person, told, datetime.now(UTC))):
-        await rings.give_back(ring_id)
         if not told:
-            raise HTTPException(404, NOT_HERE)
-        raise HTTPException(409, "silent" if reason is Refusal.OUTSIDE_HOURS else reason)
+            raise await nothing_rings(404, NOT_HERE)
+        raise await nothing_rings(409, "silent" if reason is Refusal.OUTSIDE_HOURS else reason)
     language = Language(person.language)
     name = incoming.first_name(in_language(user.name, language))
     ticket = ticket_for(ring_id, line)
@@ -307,9 +332,18 @@ async def ring_once(
     except ring_out.NotPlaced as error:
         logger.warning("a phone wasn't rung (%s)", error)
         await rings.end(ring_id, "failed")
+        await phone_money.release(ring_id)
         raise HTTPException(502, "It couldn't be rung") from None
     if attempt:
         await rings.placed(ring_id, attempt)
+
+
+async def _money(asked: Awaitable[str | None]) -> str | None:
+    """Without an answer about the minutes nothing rings: a call must never be free by mistake."""
+    try:
+        return await asked
+    except store.StoreError:
+        raise HTTPException(503, "Try again") from None
 
 
 async def their_number(
@@ -332,8 +366,8 @@ async def their_number(
 # --- Sarvam's side
 
 
-@router.post("/api/line/rang", status_code=204)
-async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
+@router.post("/api/line/rang", status_code=204, response_model=None)
+async def it_rang(request: Request, tasks: BackgroundTasks) -> Response | None:
     """How it went. Read once, and never logged or kept."""
     from .app import body_of, the_line
 
@@ -362,6 +396,12 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
             # Someone picked up, and nobody can check whether they asked us to stop or needed help.
             logger.error("a phone we rang was answered, but not all that was said came")
             tasks.add_task(faults.note, faults.Fault.RECAP)
+    if sent.status != "connected":
+        await phone_money.release(ring.id)
+    elif not await phone_money.settle(ring.id, agent_seconds=length_of(sent) or 0):
+        # Everything else is done, and counts once. Sarvam sends the news again.
+        return Response(status_code=503)
+    return None
 
 
 def said_in(sent: Rang) -> tuple[list[tuple[bool, str]], bool]:
