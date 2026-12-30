@@ -144,6 +144,7 @@ DEFAULTS = {
         "phone_nonce": None,
         "phone_locked": None,
         "timed_told_at": None,
+        "connect_told_at": None,
         "created_at": now(),
     },
     "calls": lambda: {

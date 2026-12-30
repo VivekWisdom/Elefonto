@@ -6,6 +6,8 @@ import {
   APP_PAGE,
   MESSAGE_LINK,
   MESSAGE_PAGE,
+  CONNECTS,
+  messageAboutPhone,
   messageAsking,
   messageToConnect,
   messageWithApp,
@@ -116,6 +118,25 @@ test("the message that asks for their yes is short enough to be read, also with 
     const says = (...more: boolean[]) => messageAsking(language, "Mammi", true, app.name, ...more).length;
     assert.ok(says() <= 460 && says(true, true, true) <= 880, `${language}: ${says()}, ${says(true, true, true)}`);
   }
+});
+
+test("that an AI may connect the two, and that the recording may go on, is said in every language", () => {
+  const recording = /recording|रिकॉर्डिंग|রেকর্ডিং|பதிவு|రికార్డింగ్|ರೆಕಾರ್ಡಿಂಗ್|റെക്കോർഡിങ്|रेकॉर्डिंग|રેકોર્ડિંગ|ਰਿਕਾਰਡਿੰਗ|ରେକର୍ଡିଂ/;
+  const seen = new Set<string>();
+  for (const language of ALL_LANGUAGES) {
+    const asks = (adult: boolean, connects: boolean) =>
+      messageAsking(language, "Mammi", adult, app.name, false, adult, adult, connects);
+    const [before, after] = [asks(true, false), asks(true, true)];
+    const more = CONNECTS[language];
+    assert.ok(after.includes(` ${more} `) && !before.includes(more), language);
+    assert.equal(after.length - before.length, more.length + 1, language);
+    assert.match(more, recording, language);
+    assert.ok(more.length <= 130 && after.length <= 1000, `${language}: ${more.length}, ${after.length}`);
+    assert.equal(asks(false, true), asks(false, false), language); // nobody under 18 is rung
+    assert.ok(messageAboutPhone(language, "Mammi", app.name, false, true).includes(more), language);
+    seen.add(more);
+  }
+  assert.equal(seen.size, ALL_LANGUAGES.length);
 });
 
 test("that a chat is written down is said in every language, and only when it is so", () => {

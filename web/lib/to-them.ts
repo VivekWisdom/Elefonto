@@ -490,13 +490,33 @@ const RINGS_AT_TIMES: Record<CallLanguage, string> = {
   od: "ମୁଁ ଠିକ୍ କରିଥିବା ସମୟରେ AI ନିଜେ ମଧ୍ୟ କଲ୍ କରିପାରେ। ସେତେବେଳେ ଏହା ଆପଣଙ୍କ କଥା ମୋ ପାଇଁ ଲେଖି ରଖିବ, ଆଉ ବିଶେଷ କଥା ଓ ଆପଣ କେମିତି ଲାଗିଲେ ତାହା ମୋତେ ଜଣାଇବ। ଏଥିରୁ କିଛି ବି ନ ଚାହିଁଲେ, କଲ୍‌ରେ ହିଁ କହିଦିଅନ୍ତୁ।",
 };
 
-const aboutPhone = (language: CallLanguage, timed: boolean) =>
-  RINGS_PHONE[language] + (timed ? ` ${RINGS_AT_TIMES[language]}` : "");
+/**
+ * Beside that, from a user for whom an AI on the phone can connect the two (`connects_calls`). Sarvam's
+ * agent leaves then, and its recording may go on. Their yes is saved as one that knows of it (`connects`).
+ */
+export const CONNECTS: Record<CallLanguage, string> = {
+  hi: "वह हम दोनों की बात भी करवा सकती है, और बात के दौरान रिकॉर्डिंग चलती रह सकती है।",
+  en: "It may also connect the two of us, and the recording may go on while we talk.",
+  bn: "সে আমাদের দুজনের কথাও বলিয়ে দিতে পারে, আর তখনও রেকর্ডিং চলতে পারে।",
+  ta: "அது நம்ம ரெண்டு பேரையும் பேச வைக்கலாம், நாம பேசும்போதும் பதிவு தொடரலாம்.",
+  te: "అది మన ఇద్దరినీ కలిపి మాట్లాడించవచ్చు, అప్పుడు కూడా రికార్డింగ్ కొనసాగవచ్చు.",
+  kn: "ಅದು ನಮ್ಮಿಬ್ಬರನ್ನೂ ಮಾತಾಡಿಸಬಹುದು, ನಾವು ಮಾತಾಡುವಾಗಲೂ ರೆಕಾರ್ಡಿಂಗ್ ಮುಂದುವರಿಯಬಹುದು.",
+  ml: "അത് നമ്മളെ രണ്ടുപേരെയും തമ്മിൽ സംസാരിപ്പിച്ചേക്കാം, അപ്പോഴും റെക്കോർഡിങ് തുടർന്നേക്കാം.",
+  mr: "ती आपल्या दोघांचं बोलणंही करून देऊ शकते, आणि तेव्हाही रेकॉर्डिंग सुरू राहू शकतं.",
+  gu: "એ આપણા બંનેની વાત પણ કરાવી શકે છે, અને ત્યારે પણ રેકોર્ડિંગ ચાલુ રહી શકે છે.",
+  pa: "ਉਹ ਸਾਡੀ ਦੋਹਾਂ ਦੀ ਗੱਲ ਵੀ ਕਰਵਾ ਸਕਦੀ ਹੈ, ਅਤੇ ਉਦੋਂ ਵੀ ਰਿਕਾਰਡਿੰਗ ਚੱਲਦੀ ਰਹਿ ਸਕਦੀ ਹੈ।",
+  od: "ଏହା ଆମ ଦୁଇଜଣଙ୍କୁ କଥା କରାଇ ଦେଇପାରେ, ଆଉ ସେତେବେଳେ ମଧ୍ୟ ରେକର୍ଡିଂ ଚାଲିପାରେ।",
+};
+
+const aboutPhone = (language: CallLanguage, timed: boolean, connects: boolean) =>
+  RINGS_PHONE[language] +
+  (connects ? ` ${CONNECTS[language]}` : "") +
+  (timed ? ` ${RINGS_AT_TIMES[language]}` : "");
 
 /**
  * `written`: the user keeps the words of chats, so the message says that too. `phone`: the AI may also
  * ring their ordinary phone. Their yes then has to be saved as one that knows of it (`/phone-ring/yes`).
- * `timed`: also by itself at set times (`/timed-calls/yes`).
+ * `timed`: also by itself at set times (`/timed-calls/yes`). `connects`: an AI may connect the two.
  */
 export function messageAsking(
   language: CallLanguage,
@@ -506,10 +526,11 @@ export function messageAsking(
   written = false,
   phone = false,
   timed = false,
+  connects = false,
 ) {
   const more =
     (written ? ` ${WRITTEN_DOWN[language].asking}` : "") +
-    (phone ? ` ${aboutPhone(language, timed)}` : "");
+    (phone ? ` ${aboutPhone(language, timed, connects)}` : "");
   return ASKING[language](name, adult, more, ai);
 }
 
@@ -542,8 +563,14 @@ const ABOUT_PHONE: Record<CallLanguage, (name: string, more: string, ai: string)
     `ନମସ୍କାର ${name}! ${more} ଏପରି କଲ୍ ଦରକାର ନାହିଁ ବୋଲି AI କୁ କହିଲେ, ଏଲେଫୋଣ୍ଟୋ ଆପ୍‌ରେ ଆମ ସଂଯୋଗ ମଧ୍ୟ ଶେଷ ହୋଇଯିବ। ଏଥିରେ କ'ଣ ଆପଣ ରାଜି?`,
 };
 
-export function messageAboutPhone(language: CallLanguage, name: string, ai: string, timed = false) {
-  return ABOUT_PHONE[language](name, aboutPhone(language, timed), ai);
+export function messageAboutPhone(
+  language: CallLanguage,
+  name: string,
+  ai: string,
+  timed = false,
+  connects = false,
+) {
+  return ABOUT_PHONE[language](name, aboutPhone(language, timed, connects), ai);
 }
 
 type AppPage = {

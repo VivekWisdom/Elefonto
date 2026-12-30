@@ -219,17 +219,17 @@ async def read_all(user: MyUser) -> list[TimedView]:
 
 
 @router.post("/api/people/{person_id}/timed-calls/yes", status_code=204)
-async def they_agreed(user: MyUser, person: MyPerson, _said_yes: SaidYes) -> None:
+async def they_agreed(user: MyUser, person: MyPerson, said_yes: SaidYes) -> None:
     """To the message that speaks of all of this. It covers a ring by a press too, and it ends the pause
     after a call that nobody could check, because the user asked them just now."""
     from . import app
 
-    await only_if_on(user, person)
+    connects = ringing.connects_too(person, await only_if_on(user, person), said_yes)
     if person.is_practice or not person.may_chat:
         raise HTTPException(404, NOT_HERE)
     if person.linked_user_id is None:
         app.check_yes(person)
-        await rung.they_agreed(person.id, timed=True)
+        await rung.they_agreed(person.id, timed=True, connects=connects)
         return
     # They said yes to the rest themselves, in their account. That yes stays as it is.
     reason = why_not_call(person, datetime.now(UTC))
@@ -237,7 +237,7 @@ async def they_agreed(user: MyUser, person: MyPerson, _said_yes: SaidYes) -> Non
         raise HTTPException(409, reason)
     if details.missing(person):
         raise HTTPException(409, app.DETAILS_MISSING)
-    await rung.also_by_phone(person.id, timed=True)
+    await rung.also_by_phone(person.id, timed=True, connects=connects)
 
 
 # --- what is said

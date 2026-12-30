@@ -108,6 +108,12 @@ def why_not_ring(
     return reason
 
 
+def knows_of(person: Person, told_at: datetime | None) -> bool:
+    """Whether they said yes to a message that spoke of this, and to no other one since."""
+    since = datetime.fromisoformat(person.consent_at) if person.consent_at else None
+    return bool(told_at and since and told_at >= since)
+
+
 # So that two tries never fall on either side of midnight.
 APART = timedelta(hours=12)
 

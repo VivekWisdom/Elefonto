@@ -40,6 +40,7 @@ from ..core.ring_out import (
     day_of,
     is_offered,
     is_unclear,
+    knows_of,
     opening,
     used_today,
     why_not_ring,
@@ -85,6 +86,8 @@ class RingThem(BaseModel, extra="forbid"):
 
 class SaidYes(BaseModel, extra="forbid"):
     agreed: Literal[True]
+    # The message said that the AI may connect the two, and that the recording may go on then.
+    connects: bool = False
 
 
 class Rang(BaseModel):
@@ -217,7 +220,7 @@ async def read_ring(user: MyUser, person: MyPerson) -> RingView:
 
 
 @router.post("/api/people/{person_id}/phone-ring/yes", status_code=204)
-async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes) -> None:
+async def they_know_and_agree(user: MyUser, person: MyPerson, said_yes: SaidYes) -> None:
     """Their yes, to the message that also speaks of these calls. The user asked them just now, so it
     also ends the pause after a call that nobody could check."""
     from . import app
@@ -227,11 +230,11 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
     if told is None:
         raise HTTPException(404, NOT_HERE)
     # Calls at set times go on too, if they had said yes to those. This never makes a first yes to them.
-    since = datetime.fromisoformat(person.consent_at) if person.consent_at else None
-    timed = bool(told.timed_at and since and told.timed_at >= since)
+    timed = knows_of(person, told.timed_at)
+    connects = connects_too(person, told, said_yes)
     if person.linked_user_id is None:
         app.check_yes(person)
-        await rings.they_agreed(person.id, timed=timed)
+        await rings.they_agreed(person.id, timed=timed, connects=connects)
         return
     # They said yes to the rest themselves, in their account. That yes stays as it is.
     reason = why_not_call(person, datetime.now(UTC))
@@ -239,7 +242,12 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
         raise HTTPException(409, reason)
     if details.missing(person):
         raise HTTPException(409, app.DETAILS_MISSING)
-    await rings.also_by_phone(person.id, timed=timed)
+    await rings.also_by_phone(person.id, timed=timed, connects=connects)
+
+
+def connects_too(person: Person, told: rings.Told, said_yes: SaidYes) -> bool:
+    """Whoever knew that the AI may connect the two still does. Without its migration it isn't saved."""
+    return told.knows_connect and (said_yes.connects or knows_of(person, told.connect_at))
 
 
 @router.post("/api/people/{person_id}/phone-ring", status_code=204)

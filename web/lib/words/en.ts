@@ -1226,6 +1226,8 @@ export const en = {
     /** What to tell them beside what they hear about links (`askFirst.adult`). */
     tell:
       "An AI may also ring their ordinary phone. You get a summary of the call, and Sarvam records it.",
+    /** Added where an AI on the phone can connect the two. */
+    tellConnects: "It may also connect the two of you, and the recording may go on while you talk.",
     /** Added for someone with an account. */
     tellAccount: `If they tell ${app.name} AI that they don’t want such calls, that also ends the connection between you two here.`,
     not_told: "They haven’t said yes to this yet.",

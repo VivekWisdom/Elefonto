@@ -6,7 +6,7 @@ import { ALL_LANGUAGES } from "./languages.ts";
 import { AGREED, madeUpSpace } from "./made-up-people.ts";
 import { screen } from "./testing/screen.ts";
 import type { Person } from "./people.ts";
-import { messageAboutPhone, messageAsking } from "./to-them.ts";
+import { CONNECTS, messageAboutPhone, messageAsking } from "./to-them.ts";
 import { bn } from "./words/bn.ts";
 import { en } from "./words/en.ts";
 
@@ -248,4 +248,24 @@ test("if no minutes are left, a press says so", async () => {
   await page.press(en.aiLine.ringNow);
   page.leave();
   assert.ok(page.text().includes(en.limits.busy));
+});
+
+test("where an AI connects the two, the message says so and the yes is saved with that", async () => {
+  const { AskFirst } = await import("../components/ask-first.tsx");
+  const asked: object[] = [];
+  const plain = globalThis.fetch;
+  globalThis.fetch = (async (path: string, ask?: { method?: string; body?: string }) => {
+    if (ask?.method === "POST") asked.push(JSON.parse(ask.body ?? "{}"));
+    return plain(path, ask);
+  }) as typeof fetch;
+  for (const connects_calls of [true, false]) {
+    const shown = await screen(AskFirst, { person, forPhone: true, onDone: () => {} }, en, { ...CAN, connects_calls });
+    assert.equal(shown.text().includes(CONNECTS.en), connects_calls);
+    assert.equal(shown.text().includes(en.aiLine.tellConnects), connects_calls);
+    (shown.all("input")[0].props.onChange as (event: object) => void)({ target: { checked: true } });
+    await shown.settle();
+    await shown.press(en.askFirst.save);
+    shown.leave();
+    assert.deepEqual(asked.at(-1), { agreed: true, connects: connects_calls });
+  }
 });

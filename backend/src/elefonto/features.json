@@ -544,7 +544,7 @@
     "careful": "A real phone rings, Sarvam records the call for a day, and it costs money. Ring only your own phones.",
     "steps": [
       "In Settings, save your first phone under [Talk on your own phone].",
-      "Add a person with the number of your second phone, and press [Save their yes].",
+      "Add a person with the number of your second phone, and press [Save their yes]. The message there says that the AI may connect the two of you. Whoever agreed before 30 December 2026 is asked again.",
       "Open their page and press Call. Pick up the second phone and say “Yes, I can talk”.",
       "Do it again and press [Talk on my own phone instead].",
       "Do it once more, and say “Not now, tell them I’m fine”."

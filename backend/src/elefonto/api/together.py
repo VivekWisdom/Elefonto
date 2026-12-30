@@ -30,7 +30,7 @@ from ..core.incoming import Via
 from ..core.language import Language
 from ..core.prices import Feature as For
 from ..core.prices import Service, Unit
-from ..core.ring_out import NoRing, why_not_ring
+from ..core.ring_out import NoRing, knows_of, why_not_ring
 from ..core.rules import Person, Refusal
 from ..core.today import talked_at
 from ..core.together import NoTogether, Outcome, State
@@ -120,6 +120,8 @@ async def _by_the_rules(
     reason = why_not_ring(
         person, now, told_at=told.at, unclear_at=unclear_at, languages=frozenset(rules.ASKS)
     )
+    if reason in (None, Refusal.OUTSIDE_HOURS) and not knows_of(person, told.connect_at):
+        return NoRing.NOT_TOLD
     if reason or but:
         return reason
     times, before = await calls.lately(person.id, now - A_DAY)
