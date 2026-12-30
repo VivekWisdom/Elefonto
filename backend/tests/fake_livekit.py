@@ -135,6 +135,9 @@ def livekit_api(rooms: Rooms) -> type:
         )
         agent_dispatch = SimpleNamespace(create_dispatch=rooms.create_dispatch)
 
+        def __init__(self, **_):
+            pass
+
         async def __aenter__(self):
             return self
 

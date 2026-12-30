@@ -33,7 +33,7 @@ from ..core.ring_out import NoRing, why_not_ring
 from ..core.rules import Person, Refusal
 from ..core.together import NoTogether, Outcome, State
 from ..core.ways import Way
-from ..rooms import HOST, code_of, waiting_room
+from ..rooms import HOST, waiting_room
 from ..sarvam import ring_out
 from ..stores import live, numbers, own_number
 from ..stores import ring_out as rung
@@ -53,7 +53,6 @@ KEPT = timedelta(days=2)
 SEEN_EVERY = timedelta(
     seconds=15
 )  # the page asks each second, and that needn't be written each time
-LARGEST_EVENT = 100_000  # bytes
 BACK_WITHIN = 12  # seconds, for a page that lost the network
 ANSWERS_WITHIN = 1.5  # seconds. The agent waits two, and somebody waits for the agent
 
@@ -116,7 +115,8 @@ async def _by_the_rules(
     if reason or but:
         return reason
     times, before = await calls.lately(person.id, now - A_DAY)
-    return rules.why_not_again(person, times, before, now)
+    other_ways = await store.rung_since(person.id, now - A_DAY)
+    return rules.why_not_again(person, times + other_ways, before, now)
 
 
 async def why_not(user: store.User, person: Person) -> str | None:
@@ -491,26 +491,12 @@ def _finished(call: Together, sent: ringing.Rang, turns: list) -> incoming.Finis
 # --- LiveKit's side: who came and who left
 
 
-@router.post("/api/livekit", status_code=204)
-async def livekit_says(
-    request: Request, tasks: BackgroundTasks, authorization: Annotated[str, Header()] = ""
-) -> None:
-    """The page tells us the same, but it can crash, and then somebody would be left on a silent line.
-    LiveKit signs this with the key that we share. Events of other rooms are none of our business."""
-    from .app import body_of
-
-    body = await body_of(request, LARGEST_EVENT)
-    try:
-        event = api.WebhookReceiver(api.TokenVerifier()).receive(body.decode(), authorization)
-    except Exception:  # noqa: BLE001  a wrong key, an old token, another body
-        raise HTTPException(403, "Not allowed") from None
-    code = code_of(event.room.name)
-    if code is None or event.event not in ("participant_joined", "participant_left"):
-        return
+def livekit_said(code: str, event: api.WebhookEvent, tasks: BackgroundTasks) -> None:
+    """The page tells us the same, but it can crash, and then somebody would be left on a silent line."""
     by_phone = event.participant.kind == api.ParticipantInfo.Kind.SIP
     if event.event == "participant_left":
         tasks.add_task(_somebody_left, code, by_phone)
-    elif by_phone:
+    elif event.event == "participant_joined" and by_phone:
         tasks.add_task(_they_came, code)
 
 

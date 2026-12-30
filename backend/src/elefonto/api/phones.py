@@ -10,7 +10,7 @@ from ..core.rules import Person
 from ..core.ways import Way, choose
 from ..stores import own_number
 from ..switches import Feature
-from . import together
+from . import dial, together
 from .help import MyUser
 
 router = APIRouter()
@@ -32,8 +32,6 @@ def _is_named(user: store.User) -> bool:
 
 
 def may_call(user: store.User) -> bool:
-    from . import dial
-
     if not _is_named(user) or not switches.allows(Feature.RING_OUT):
         return False
     through = phones.puts_through() and switches.allows(Feature.TOGETHER)
@@ -55,6 +53,10 @@ def _to_ask(user: store.User, person: Person) -> dict[Way, Awaitable[str | None]
     found: dict[Way, Awaitable[str | None]] = {}
     if together.may_use(user):
         found[Way.AGENT] = together.why_not(user, person)
+    if dial.has(user, Way.LINE):
+        found[Way.LINE] = dial.why_not_line(user, person)
+    if dial.has(user, Way.WHATSAPP):
+        found[Way.WHATSAPP] = dial.why_not_whatsapp(user, person)
     return found
 
 

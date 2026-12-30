@@ -121,6 +121,7 @@ from . import (
     direct,
     direct_texts,
     elephant,
+    from_livekit,
     health,
     judges,
     live_tell,
@@ -151,6 +152,7 @@ from . import phone_money as minutes_paid
 from . import phones as phone_ways
 from . import tell as telling
 from . import test_users as tests
+from . import whatsapp as by_whatsapp
 from . import words as written
 
 logger = logging.getLogger("elefonto.api")
@@ -172,11 +174,13 @@ app.include_router(direct_texts.router)
 app.include_router(long_call.router)
 app.include_router(circles.router)
 app.include_router(dial.router)
+app.include_router(by_whatsapp.router)
 app.include_router(judges.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
 app.include_router(ring_out.router)
 app.include_router(together.router)
+app.include_router(from_livekit.router)
 app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
 app.include_router(thoughts.router)
@@ -2410,6 +2414,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         guarded_calls.forget_old,
         together.tidy_up,
         calls_missed.forget_old,
+        dial.finish_old,
     ):
         await by_itself(step)
     if long_calls.is_on():  # before that, its tables may not be there
