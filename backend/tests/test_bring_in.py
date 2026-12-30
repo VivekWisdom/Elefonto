@@ -127,7 +127,10 @@ class Agent:
             headers={"Authorization": f"Bearer {secret}"},
         )
         assert found.status_code == 200, found.text
-        return found.json()["say"]
+        answer = found.json()
+        self.goes_to = answer["goes_to"]
+        assert bool(self.goes_to) == (answer["say"] == "connect"), "never before it's allowed"
+        return answer["say"]
 
     @property
     def ticket(self) -> str:
@@ -198,7 +201,7 @@ def test_on_the_users_own_phone(bring):
     agent = rung(bring)
     says, more = bring.placed[0], bring.more[0]
     assert rules.opening("Meera", Language(bring.kamla["language"])) in says
-    assert more == {"version": 8, "goes_to": MINE.replace(" ", "")}
+    assert more == {"version": 8}, "Sarvam doesn't get the number yet"
     assert state(bring, agent) == "ringing"
 
     assert agent.hears("Hello?") == "chat"
@@ -228,7 +231,7 @@ def test_on_the_users_own_phone(bring):
 def test_on_the_page(bring):
     agent = rung(bring, "page")
     code = agent.row["code"]
-    assert bring.more[0] == {"version": 9, "goes_to": f"sip:{code}@{BRIDGE}"}
+    assert bring.more[0] == {"version": 9}
     assert agent.hears(YES) == "told"
     seen = join(bring, agent).json()
     assert seen["url"] and seen["token"]
@@ -236,6 +239,7 @@ def test_on_the_page(bring):
     assert agent.hears(RICE) == "chat"
     enter(bring, agent, WEB)
     assert agent.hears(RICE) == "connect"
+    assert agent.goes_to == f"sip:{code}@{BRIDGE}"
     assert bring.meera.post(f"/api/brought/{agent.id}/talked").status_code == 409, "not there yet"
     enter(bring, agent, WEB, SIP)
     assert bring.meera.post(f"/api/brought/{agent.id}/talked").status_code == 204
@@ -429,6 +433,21 @@ def test_a_stop_that_only_the_word_lists_saw_connects_nobody_and_pauses_our_call
         "only Prism makes it final"
     )
     assert agent.hears(RICE) == "stop" and agent.row["told_agent_at"] is None
+
+
+def test_the_agent_learns_where_to_only_with_the_word_to_connect(bring):
+    """Without it Sarvam's transfer has no destination, whatever its model does by itself."""
+    agent = handed_over(bring)
+    assert agent.goes_to == MINE.replace(" ", "")
+    assert agent.hears(RICE) != "connect" and not agent.goes_to
+
+
+def test_without_a_number_to_ring_nobody_is_connected(bring):
+    agent = rung(bring)
+    agent.hears(YES)
+    join(bring, agent)
+    assert bring.meera.delete("/api/me/own-number").status_code < 300
+    assert agent.hears(RICE) == "chat" and agent.row["told_agent_at"] is None
 
 
 def test_answers_are_counted_also_while_the_user_isnt_in_the_room_yet(bring):

@@ -319,8 +319,9 @@ async def ring_once(
             raise HTTPException(409, poor)  # first too, for the same reason
         raise HTTPException(409, "silent")  # as for a call in the app
     code = new_code() if comes else None
-    goes_to = await bring_in.goes_to(user, comes, phone, code) if comes else None
-    if comes and (comes not in bring_in.ways() or not goes_to):
+    if comes and (
+        comes not in bring_in.ways() or not await bring_in.goes_to(user, comes, phone, code)
+    ):
         raise HTTPException(409, "no_own_number" if comes in bring_in.ways() else "not_here")
     brings = {"comes": comes, "code": code} if comes else {}
     ring_id = await rings.claim(person.id, day_of(person, now), timed_call, **brings)
@@ -352,7 +353,8 @@ async def ring_once(
     language = Language(person.language)
     name = incoming.first_name(in_language(user.name, language))
     ticket = ticket_for(ring_id, line)
-    more = {"version": bring_in.ways()[comes], "goes_to": goes_to} if comes else {}
+    # Where to isn't said yet: the agent gets that only with the word to connect (`api/bring_in.py`).
+    more = {"version": bring_in.ways()[comes]} if comes else {}
     try:
         attempt = await ring_out.place(using, phone, language, says, name, ticket, WEBHOOK, **more)
     except ring_out.NotPlaced as error:

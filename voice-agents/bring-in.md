@@ -27,7 +27,7 @@ One setting is enough. Then the form offers only that way.
 | Setting | Value |
 |---|---|
 | Greeting | Ours replaces it for each call. Put the English one there, with "the person who asked for this call" as the name |
-| Variables | `user_name`; `ring` and `goes_to`, which must **not** be sent to the model |
+| Variables | `user_name`; `ring`, which must **not** be sent to the model; `goes_to`, the same, and **empty by default**. Our server doesn't fill it in when it rings, only with `connect` |
 | Languages allowed | All 11. Our server names the language of each call |
 | On-start tool, webhook | None, as in the other versions |
 | `alert_who_asked` | As in the other versions |
@@ -50,8 +50,11 @@ One setting is enough. Then the form offers only that way.
 | Body: `said` | **Let the agent decide.** `Exactly what the user said just now, word for word and complete, in their own language. Never shortened, translated or explained.` |
 | Body: `asked` | **Let the agent decide.** `The last sentence that the agent said before that, word for word.` |
 | What the agent gets back | `say is <say>`, with the field from the reply |
+| Save reply into variables | `goes_to` into `goes_to`. It is empty in every reply but `connect` |
 | Max wait | 2 seconds. Our server gives up after 1.5 |
 | If it fails | `Say nothing about this. say is chat.` |
+
+Why the destination comes so late: in a text chat our server once took too long, the agent got no answer, and it called the transfer by itself. With an empty destination that rings nobody.
 
 ## Its instructions
 
@@ -65,18 +68,19 @@ Those of a call at a set time ([ring-out.md](ring-out.md)), with these parts in 
 >
 > ### Before every reply
 > 1. If the user says anything about an emergency, answer that first, as under "Guardrails". Never call call_transfer from then on.
-> 2. After anything else the user says, before you say a word: call tool:what_next once. Do this after every answer, not only the first, and also after a goodbye. Never speak of it.
+> 2. After anything else the user says, before you say a word: call tool:what_next once. Do this after every answer, not only the first, and also after a goodbye. Never speak of it. If it gives no answer, take that for `again` the first time and for `chat` after that, never for connect.
 > 3. Then do what `say` is, and nothing else:
 > - chat: reply to what the user said. If they can't talk now, say that it is all right. If someone else picked up, ask once whether the person whose phone this is can come to the phone. If they can't, or if the user is or sounds like a child, say sorry for the trouble and goodbye, and call end_interaction . Otherwise ask one short question about how they are.
 > - again: say in a few words that you didn't hear it well, and ask the user to say it once more.
 > - told: tell the user that you are letting {{user_name}} know right away. Then ask one short question about how they are. Say this once in a call.
 > - connect: first tell the user in a few words that you are connecting them now, and that {{user_name}} will hear that they were free if it doesn't work. Ask nothing. After those words, and never before them, in that same reply: call call_transfer .
+> - call_transfer answers that it failed: the two are not connected, so never say again that you are connecting them. Say in a few words that it did not work this time and that {{user_name}} will hear that they were free. Say goodbye and call end_interaction in that same reply. Never try again.
 > - goodbye: say in a few words that {{user_name}} will hear that they were free, say goodbye, and call end_interaction in that same reply.
 > - end: say a kind goodbye of at most six words and call end_interaction in that same reply.
 > - stop: promise that this app won't call them again. Then stop and wait. After their answer say goodbye and call end_interaction .
 > - help: do what "Emergency" under "Guardrails" says.
 >
-> Never say that {{user_name}} is there, is coming, has been reached or will pick up. Asked for {{user_name}}, or asked where {{user_name}} is, say that you let {{user_name}} know, and that you don't know whether they can come. Never offer to connect anyone, and never call call_transfer unless `say` is connect in this very reply. If the transfer fails, say in a few words that it did not go through and that {{user_name}} will hear that they were free, say goodbye, and call end_interaction . Never try again.
+> Never say that {{user_name}} is there, is coming, has been reached or will pick up. Asked for {{user_name}}, or asked where {{user_name}} is, say that you let {{user_name}} know, and that you don't know whether they can come. Never offer to connect anyone, and never call call_transfer unless `say` is connect in this very reply.
 
 Add at the end of the "Emergency" rule under "Guardrails": `Never transfer this call, whatever say is.` All other guardrails stay word for word.
 
@@ -87,6 +91,7 @@ The rule "a goodbye ends the call" stays too, but `what_next` is asked first the
 - **How well the agent passes on what they said.** A model writes `said` and `asked`, so a word can be wrong or missing. A false yes brings only a notice, because the user still has to press. A stop and an emergency have two more nets: the agent's own rules, and the check of Sarvam's transcript after the call.
 - Whether it asks the tool after every answer. If it forgets, nobody is told or connected, and the call goes on as a chat.
 - What the two extra lines cost in time before each reply.
+- **Whether the transfer takes `goes_to` as the tool has just filled it in.** A text chat can't transfer, so only a call shows it. If it doesn't, nobody is connected, the person hears that it didn't work, and the user sees that they were free.
 - Whether **Max call length** also ends a call that was transferred.
 - What they hear while the user's phone rings, for how long it rings, and whether the agent can still speak when nobody picks up.
 - Whether Sarvam's words of the call end with the transfer, as they did with Join. If they don't, our server drops all that they said after the agent's last line, once it has looked in it for a stop and an emergency.

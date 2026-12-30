@@ -32,7 +32,7 @@ from ..core.rules import Person
 from ..core.today import talked_at
 from ..sarvam import bring_in, voice
 from ..stores import bring_in as kept
-from ..stores import live, own_number
+from ..stores import live, numbers, own_number
 from ..stores import ring_out as rung
 from ..stores.bring_in import Brought
 from ..switches import Feature
@@ -54,7 +54,7 @@ def ways() -> dict[Comes, int]:
     return rules.ways() if switches.allows(Feature.BRING_IN) else {}
 
 
-async def goes_to(user: store.User, comes: Comes, theirs: str, code: str) -> str | None:
+async def goes_to(user: store.User, comes: Comes, theirs: str | None, code: str) -> str | None:
     """Where the agent puts them through to. None: the user's own number is missing, or it is the very
     one that is rung."""
     if comes is Comes.PAGE:
@@ -77,7 +77,11 @@ class Asks(BaseModel):
 
 
 class Next(BaseModel):
+    """`goes_to` is filled in only with `connect`. The agent's transfer takes it from here, so without our
+    word it has nobody to ring, whatever its model does by itself."""
+
     say: Say
+    goes_to: str = ""
 
 
 @router.post("/api/line/what-next")
@@ -106,7 +110,7 @@ async def what_next(
                 await answer.find(call, asked)
     except Exception as error:  # noqa: BLE001  its text could repeat what was said
         logger.warning("an answer to the agent wasn't sure (%s)", type(error).__name__)
-    return Next(say=answer.say)
+    return Next(say=answer.say, goes_to=answer.goes_to if answer.say is Say.CONNECT else "")
 
 
 def _ringing():
@@ -120,7 +124,7 @@ class Answer:
     are said also when saving them fails: that goes on after the answer."""
 
     def __init__(self, tasks: BackgroundTasks) -> None:
-        self.say, self.tasks = Say.CHAT, tasks
+        self.say, self.goes_to, self.tasks = Say.CHAT, "", tasks
 
     async def find(self, call: Brought, asked: Asks) -> None:
         now, at = datetime.now(UTC), call.at
@@ -166,8 +170,10 @@ class Answer:
             return
         if call.comes is Comes.PAGE and not (await _here(call.code))[0]:
             return
-        if await kept.connect(call, now):
-            self.say = Say.CONNECT
+        theirs = await numbers.of(call.user.id, call.person.id)
+        to = await goes_to(call.user, call.comes, theirs, call.code)
+        if to and await kept.connect(call, now):
+            self.say, self.goes_to = Say.CONNECT, to
 
 
 def _text(sent: object) -> str:
