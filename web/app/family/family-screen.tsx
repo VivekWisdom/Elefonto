@@ -5,7 +5,7 @@ import { fromBrowser } from "@/lib/offer";
 import { remembered } from "@/components/screens";
 import { ApiError, api } from "@/lib/api";
 import { canCall, type End, type FamilyRoom, prepare, type Snapshot } from "@/lib/family/call";
-import { type Hosting, hosting, keepHosting, keepSeat, keptSeat } from "@/lib/family/kept";
+import { dropHosting, type Hosting, hostOf, keepHosting, keepSeat, keptSeat } from "@/lib/family/kept";
 import {
   addLine,
   ASK_MS,
@@ -106,10 +106,9 @@ export function FamilyScreen() {
   const spoken = useFamilyWords(language);
 
   const open = useCallback(async () => {
-    const own = hosting();
+    const mine = hostOf(code());
     // An alert opens this page without the code, because we don't have it: only their browser does.
-    if (!code() && own) window.history.replaceState(null, "", `#${own.code}`);
-    const mine = own?.code === code() ? own : null;
+    if (!code() && mine) window.history.replaceState(null, "", `#${mine.code}`);
     const seat = keptSeat(code());
     setHost(mine);
     const reads = remembered();
@@ -127,7 +126,7 @@ export function FamilyScreen() {
       if (look.state === "open" || (look.state === "full" && (seat || mine))) {
         setStage({ at: "door", look, busy: false });
       } else {
-        if (look.state === "over" && mine) keepHosting(null);
+        if (look.state === "over" && mine) dropHosting(mine.id);
         setStage({ at: "closed", why: look.state });
       }
     } catch (error) {
@@ -168,8 +167,7 @@ export function FamilyScreen() {
   async function comeIn(speaks: Language, called: string) {
     const door = prepare(); // in the press itself
     await door.asked;
-    const current = hosting();
-    const own = current?.code === code() ? current : null;
+    const own = hostOf(code());
     let joined: Joined;
     try {
       joined = await api<Joined>("/api/family/join", {
@@ -327,7 +325,7 @@ export function FamilyScreen() {
   /** Whoever was taken out knew the old link, so there is a new one, also at the top of this page. */
   function newLink(next: string) {
     const seat = keptSeat(code());
-    const own = hosting();
+    const own = hostOf(code());
     if (own) {
       keepHosting({ ...own, code: next });
       setHost({ ...own, code: next });
@@ -354,7 +352,7 @@ export function FamilyScreen() {
         onSpeak={speak}
         onBringBack={() => askForAi(true)}
         onNewLink={newLink}
-        onEnded={() => keepHosting(null)}
+        onEnded={() => host && dropHosting(host.id)}
       />
     ) : stage.at === "opening" ? (
       <p className="m-auto text-2xl text-muted">{words.opening}</p>

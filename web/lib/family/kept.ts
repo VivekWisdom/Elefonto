@@ -20,11 +20,16 @@ export type Hosting = {
   code: string;
   host_key: string;
   ends_at: string;
-  language: Language;
+  /** Missing for a call that this browser didn't make the link for. */
+  language?: Language;
+  /** Of the circle that the call is for. Its page finds it again on every device. */
+  circle_id?: number;
 };
 
 const SEAT = "family-seat";
 const HOST = "family-host";
+/** The calls of circles by their ID, beside the one without a circle: there may be several. */
+const CIRCLES = "family-host-circles";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -60,26 +65,70 @@ export function keptSeat(code: string, store = tab as () => Store): Seat | null 
 
 export const keepSeat = (seat: Seat | null, store = tab as () => Store) => write(store, SEAT, seat);
 
-/** The call this browser made the link for, while it is open. */
-export function hosting(now = new Date(), store = browser as () => Store): Hosting | null {
-  const found = read(store, HOST);
-  if (!found) return null;
-  const { id, code, host_key, ends_at, language } = found;
-  if (!text(id) || !text(code) || !text(host_key) || !text(ends_at) || !isLanguage(language)) return null;
-  if (!(new Date(ends_at) > now)) {
-    write(store, HOST, null);
-    return null;
-  }
-  return { id, code, host_key, ends_at, language };
+function readHost(found: unknown): Hosting | null {
+  if (typeof found !== "object" || !found) return null;
+  const { id, code, host_key, ends_at, language, circle_id } = found as Record<string, unknown>;
+  if (!text(id) || !text(code) || !text(host_key) || !text(ends_at)) return null;
+  if (language !== undefined && !isLanguage(language)) return null;
+  return {
+    id,
+    code,
+    host_key,
+    ends_at,
+    ...(language ? { language } : {}),
+    ...(typeof circle_id === "number" ? { circle_id } : {}),
+  };
 }
 
-export const keepHosting = (host: Hosting | null, store = browser as () => Store) =>
-  write(store, HOST, host);
+const isOpen = (call: Hosting | null, now: Date): call is Hosting =>
+  call !== null && new Date(call.ends_at) > now;
+
+/** The call without a circle that this browser made the link for, while it is open. */
+export function hosting(now = new Date(), store = browser as () => Store): Hosting | null {
+  const found = readHost(read(store, HOST));
+  if (isOpen(found, now)) return found;
+  if (found) write(store, HOST, null);
+  return null;
+}
+
+const ofCircles = (now: Date, store: () => Store) =>
+  Object.values(read(store, CIRCLES) ?? {}).map(readHost).filter((one) => isOpen(one, now));
+
+/** The call with this link, if it is this browser's. Without a code the newest one: an alert opens the
+ * page of the call without it, because we don't have it. */
+export function hostOf(code: string, now = new Date(), store = browser as () => Store): Hosting | null {
+  const own = hosting(now, store);
+  const all = own ? [own, ...ofCircles(now, store)] : ofCircles(now, store);
+  if (code) return all.find((one) => one.code === code) ?? null;
+  return all.sort((a, b) => Date.parse(b.ends_at) - Date.parse(a.ends_at))[0] ?? null;
+}
+
+export function keepHosting(host: Hosting, store = browser as () => Store) {
+  if (host.circle_id === undefined) return write(store, HOST, host);
+  const others = ofCircles(new Date(0), store).filter((one) => one.id !== host.id && one.circle_id !== host.circle_id);
+  write(store, CIRCLES, Object.fromEntries([...others, host].map((one) => [one.id, one])));
+}
+
+/** Once it is over. */
+export function dropHosting(id: string, store = browser as () => Store) {
+  if (readHost(read(store, HOST))?.id === id) write(store, HOST, null);
+  const others = ofCircles(new Date(0), store).filter((one) => one.id !== id);
+  write(store, CIRCLES, others.length ? Object.fromEntries(others.map((one) => [one.id, one])) : null);
+}
+
+/** The circle was deleted, and its call goes on. Then it is found where a call without a circle is. */
+export function circleIsGone(circle_id: number, now = new Date(), store = browser as () => Store) {
+  const call = ofCircles(now, store).find((one) => one.circle_id === circle_id);
+  if (!call) return;
+  dropHosting(call.id, store);
+  if (!hosting(now, store)) keepHosting({ ...call, circle_id: undefined }, store);
+}
 
 /** Once they sign out or delete everything. */
 export function forgetFamilyCalls() {
   keepSeat(null);
-  keepHosting(null);
+  write(browser, HOST, null);
+  write(browser, CIRCLES, null);
 }
 
 /** The code sits after the # so that it never reaches a server log. */
