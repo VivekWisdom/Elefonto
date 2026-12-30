@@ -1207,6 +1207,19 @@ Put on hold by the user on 30 December, to be picked up later. The code is built
 
 When it is picked up, the ten steps in [phone-money.md](phone-money.md#what-the-owner-has-to-do) are the order: prices, an accountant and somebody who knows telecom law, an account at Razorpay in test mode, its key and webhook on the test site, one purchase and one refund there, and only then the live key.
 
+## M45: signed-in spaces that nobody uses any more (asked for on 30 December, not built)
+
+Today a space without an account goes after three days, and one with a Google account never does. The user wants unused ones to be deleted too, with what still hangs on them. The rows of text take little room: the gain is that voices, chats and connections of people who are long gone don't stay with us.
+
+**Proposed, and still to be decided by the user:**
+
+1. **When:** after 12 months without use. `users.last_used_on` has the day, since 28 December 2026. An empty one counts from the day on which this goes online, never as "long ago".
+2. **What counts as use:** opening the app, but also being rung in it, answering, or the phone line. Someone who only ever picks up must not lose their account. This needs a check of where that day is set.
+3. **Never:** the owner, whoever may use the phone line, has minutes left that they paid for, or has a call at a set time or a reminder still to come.
+4. **Told first.** `/privacy` promises that a kept space stays until its owner deletes it. So everyone is told on Today, the 11 texts and `/privacy` change, and the 12 months begin only then. A month and a week before the end a notification goes to browsers and phones that have them on. Opening the app once is enough to keep all of it. We send no emails, so without notifications nobody is reached: that is the weak point, and the reason for a year.
+5. **How:** by `forget_everything`, as "Delete everything" does: the copied voice at Sarvam first, then the connections of others (`leave_all`), then the space. A stop, a refusal on WhatsApp and payments stay as they do there. A few each night, counted on `/admin`, with a switch, and first a run that only counts.
+6. **Dangling links:** links to calls, messages, invites and family calls already end by themselves. What is to be looked for are copied voices and rooms that no row speaks of any more. Only counted at first, and deleted after a yes.
+
 ## Order
 
 **Before the deadline (29 December):**
