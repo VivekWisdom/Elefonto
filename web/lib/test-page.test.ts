@@ -10,7 +10,7 @@ import { en } from "./words/en.ts";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const FILE = "../backend/src/elefonto/features.json";
 type Entry = {
-  id: string; title: string; what: string; since: string; needs?: string[]; missing?: string;
+  id: string; part: string; title: string; what: string; since: string; needs?: string[]; missing?: string;
   waits_for?: string; start?: string; steps: string[]; good: string[]; covers?: string[];
 };
 const FEATURES: Entry[] = JSON.parse(read(FILE).replaceAll("{app}", app.name));
@@ -20,17 +20,34 @@ const folders = (path: string) =>
     .map((entry) => entry.name);
 const covered = FEATURES.flatMap(({ covers = [] }) => covers);
 
-/** Pages without steps of their own, each with the reason. */
-const WITHOUT = [
-  "app", // where our Android app is paired. The installed app opens only the live site
+/** The screens that hold most of what people can do. */
+const SCREENS = [
+  "today-screen", "people/people-screen", "people/[id]/person-screen", "people/new/new-person",
+  "calendar/calendar-screen", "calendar/week/week-screen", "settings/settings-screen", "admin/admin-screen",
 ];
+/** What only holds or shows something there, and types: nothing that somebody could try by itself. */
+const PLUMBING = [
+  "Avatar", "Back", "Chevron", "Column", "Columns", "Confirm", "Fold", "Foot", "Link", "LoadFailed", "Loading",
+  "Opens", "Page", "OnePerson", "Calendar", "Detail", "Draft", "Editing", "Heard", "Me", "Overview", "Person", "Today",
+];
+
+test("every section of the main screens has an entry too, so that nothing hides inside a page", () => {
+  const sections = SCREENS.flatMap((name) =>
+    [...read(`app/(app)/${name}.tsx`).matchAll(/<([A-Z][A-Za-z]+)[\s/>]/g)].map(([, tag]) => tag!),
+  );
+  assert.ok(new Set(sections).size > 50, "the sections are read from the screens");
+  const missing = sections.filter((name) => !PLUMBING.includes(name) && !covered.includes(name));
+  assert.deepEqual([...new Set(missing)], []);
+  const gone = [...covered.filter((name) => /^[A-Z]/.test(name)), ...PLUMBING].filter((name) => !sections.includes(name));
+  assert.deepEqual(gone, []);
+});
 
 test("every page and every switch has steps to try it: a new one needs an entry in features.json", () => {
   const pages = [...folders("app").filter((name) => name !== "(app)"), ...folders("app/(app)")];
   const python = read("../backend/src/elefonto/switches.py");
   const switches = [...python.matchAll(/^ {4}[A-Z_]+ = "([a-z_]+)"$/gm)].map(([, name]) => name!);
   assert.ok(switches.length > 15, "the switches are read from switches.py");
-  const known = [...covered, ...WITHOUT];
+  const known = covered.filter((name) => !/^[A-Z]/.test(name));
   assert.deepEqual([...pages, ...switches].filter((name) => !known.includes(name)), []);
   // And none that is gone.
   const there = [...pages, ...switches, "people/family", ""];
@@ -74,12 +91,12 @@ test("the steps come only from the API, which asks who it is: the page itself ha
 });
 
 const one = (more: object) => ({
-  id: "x", title: "X", what: "It does X.", since: "2026-12-30", pr: null, on: true, waits_for: null, missing: null,
+  id: "x", part: "calls", title: "X", what: "It does X.", since: "2026-12-30", pr: null, on: true, waits_for: null, missing: null,
   switched_off: [], bring: null, careful: null, start: null, steps: ["Press [Go]"], good: ["It goes."], ...more,
 });
-const chat = one({ id: "chat", title: "A chat", start: "/people", pr: 7, careful: "Mind this.", bring: "Two phones", switched_off: ["chat"] });
-const ring = one({ id: "ring", title: "A ring", on: false, waits_for: "outside", missing: "A number.", start: "/ring" });
-const guard = one({ id: "guard", title: "A guard", on: false, waits_for: "setting", missing: "GUARD=1." });
+const chat = one({ id: "chat", part: "messages", title: "A chat", start: "/people", pr: 7, careful: "Mind this.", bring: "Two phones", switched_off: ["chat"] });
+const ring = one({ id: "ring", title: "A ring", since: "2026-12-29", on: false, waits_for: "outside", missing: "A number.", start: "/ring" });
+const guard = one({ id: "guard", part: "safety", title: "A guard", on: false, waits_for: "setting", missing: "GUARD=1." });
 let status = 200;
 let shown: Awaited<ReturnType<typeof screen>>;
 afterEach(() => shown?.leave());
@@ -105,22 +122,23 @@ test("for anyone but the owner there is no such page", async () => {
   await assert.rejects(open(), /not found/);
 });
 
-test("the list has every feature with what it does, those that are on first", async () => {
+test("the list has every feature, sorted by part of the app, and marks what is off", async () => {
   const t = await texts();
   await open();
   const list = shown.all("nav")[0]!.text;
-  const places = [t.before, t.ready(1), "A chat", t.off(2), "A ring", "A guard"].map((each) => list.indexOf(each));
+  const places = [t.before, t.parts.calls, "A ring", t.off, t.parts.messages, "A chat", t.somethingOff, t.parts.safety, "A guard"].map((each) => list.indexOf(each));
   assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1]!)), String(places));
-  assert.ok(list.includes("It does X."));
-  assert.deepEqual(shown.all("a").map(({ props }) => props.href).slice(1), ["#before", "#chat", "#ring", "#guard"]);
+  assert.ok(!list.includes(t.parts.week), "a part without features has no heading");
+  assert.deepEqual(shown.all("a").map(({ props }) => props.href).slice(1, 5), ["#before", "#ring", "#chat", "#guard"]);
 });
 
-test("before one is chosen the page says what is off and why, sorted by what it waits for", async () => {
-  const t = await texts();
+test("before one is chosen the page says what came last, and what is off and why, sorted by what it waits for", async () => {
+  const [t, { dayOf }] = [await texts(), await import("../app/(app)/admin/texts.ts")];
   await open();
+  assert.ok(beside().includes(`${t.latest(dayOf("2026-12-30"))}A chatA guard`), beside());
   for (const each of [...t.ruleLines, "A number.", "GUARD=1.", "abc"]) assert.ok(beside().includes(each), each);
-  assert.ok(beside().indexOf(t.waits.setting) < beside().indexOf("A guard"));
-  assert.ok(beside().indexOf("A guard") < beside().indexOf(t.waits.outside));
+  assert.ok(beside().indexOf(t.waits.setting) < beside().lastIndexOf("A guard"));
+  assert.ok(beside().lastIndexOf("A guard") < beside().indexOf(t.waits.outside));
   assert.ok(!beside().includes(t.waits.app)); // nothing waits for that here
 });
 

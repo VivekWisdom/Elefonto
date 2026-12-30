@@ -12,10 +12,12 @@ import { heading, hint, secondary, title } from "@/lib/ui";
 import app from "../../../../../app.config.json";
 import { dayOf, FEATURES, type FeatureName, testing as t } from "../texts";
 
+type Part = keyof typeof t.parts;
 type Waits = "setting" | "app" | "outside";
 /** As `Shown` in `api/test_steps.py`. */
 type Feature = {
   id: string;
+  part: Part;
   title: string;
   what: string;
   since: string;
@@ -33,6 +35,7 @@ type Feature = {
 
 /** The part of the address for what stands before the features. */
 const FIRST = "before";
+const PARTS = Object.keys(t.parts) as Part[];
 const WAITS: Waits[] = ["setting", "app", "outside"];
 
 /** What is chosen stands after the `#`, so that Back works and a feature has an address. */
@@ -77,12 +80,11 @@ export function FeaturesScreen({ version }: { version: string }) {
           className={`${opened ? "hidden wide:flex" : "flex"} flex-col gap-5 wide:overflow-y-auto wide:rounded-3xl wide:bg-white wide:p-3 wide:shadow-sm wide:shadow-foreground/10`}
         >
           <ul>
-            <Item id={FIRST} name={t.before} chosen={!feature}>
-              {t.beforeAbout}
-            </Item>
+            <Item id={FIRST} name={t.before} chosen={!feature} />
           </ul>
-          <List name={t.ready(on.length)} of={on} chosen={feature} />
-          {off.length > 0 && <List name={t.off(off.length)} of={off} chosen={feature} />}
+          {PARTS.map((part) => (
+            <List key={part} name={t.parts[part]} of={data.features.filter((one) => one.part === part)} chosen={feature} />
+          ))}
         </nav>
         <article
           // Another one starts at its top.
@@ -96,7 +98,7 @@ export function FeaturesScreen({ version }: { version: string }) {
               {t.all}
             </a>
           )}
-          {feature ? <One feature={feature} /> : <Before off={off} version={version} opened={opened} />}
+          {feature ? <One feature={feature} /> : <Before all={data.features} off={off} version={version} opened={opened} />}
         </article>
       </div>
     </div>
@@ -104,16 +106,14 @@ export function FeaturesScreen({ version }: { version: string }) {
 }
 
 function List({ name, of, chosen }: { name: string; of: Feature[]; chosen?: Feature }) {
+  if (!of.length) return null;
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="px-3 text-xl font-semibold">{name}</h2>
-      <ul className="flex flex-col gap-1">
+    <section className="flex flex-col gap-1">
+      <h2 className="px-3 text-lg text-muted">{name}</h2>
+      <ul className="flex flex-col">
         {of.map((one) => (
           <Item key={one.id} id={one.id} name={one.title} chosen={one === chosen}>
-            {one.what}
-            {one.switched_off.length > 0 && (
-              <b className="block font-semibold text-danger">{t.somethingOff}</b>
-            )}
+            {!one.on ? t.off : one.switched_off.length > 0 && t.somethingOff}
           </Item>
         ))}
       </ul>
@@ -121,7 +121,7 @@ function List({ name, of, chosen }: { name: string; of: Feature[]; chosen?: Feat
   );
 }
 
-type ItemProps = { id: string; name: string; chosen: boolean; children: React.ReactNode };
+type ItemProps = { id: string; name: string; chosen: boolean; children?: React.ReactNode };
 
 function Item({ id, name, chosen, children }: ItemProps) {
   const ref = useRef<HTMLLIElement>(null);
@@ -136,7 +136,7 @@ function Item({ id, name, chosen, children }: ItemProps) {
         className={`block rounded-2xl px-3 py-2 hover:bg-foreground/5 focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${chosen ? "wide:bg-accent/10" : ""}`}
       >
         <span className="block text-lg leading-snug font-semibold">{name}</span>
-        <span className="block text-base text-muted">{children}</span>
+        {children && <span className="block text-base text-danger">{children}</span>}
       </a>
     </li>
   );
@@ -221,11 +221,26 @@ function One({ feature }: { feature: Feature }) {
   );
 }
 
-function Before({ off, version, opened }: { off: Feature[]; version: string; opened: boolean }) {
+type BeforeProps = { all: Feature[]; off: Feature[]; version: string; opened: boolean };
+
+function Before({ all, off, version, opened }: BeforeProps) {
+  const day = all.map(({ since }) => since).sort().at(-1);
   return (
     <>
       <Name here={opened}>{t.before}</Name>
       <Lines name={t.rules} of={t.ruleLines} />
+      {day && (
+        <section className="flex flex-col gap-3">
+          <h3 className={heading}>{t.latest(dayOf(day))}</h3>
+          <ul className="-mx-3 grid wide:grid-cols-2 wide:gap-x-8">
+            {all
+              .filter(({ since }) => since === day)
+              .map(({ id, title: name }) => (
+                <Item key={id} id={id} name={name} chosen={false} />
+              ))}
+          </ul>
+        </section>
+      )}
       {off.length > 0 && (
         <section className="flex flex-col gap-5">
           <h3 className={heading}>{t.offWhy}</h3>

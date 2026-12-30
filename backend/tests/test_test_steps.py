@@ -1,6 +1,8 @@
 """The list of features with their test steps: for the owner only, never on the live site, and right
 about what is on. All made up."""
 
+from typing import get_args
+
 from elefonto import switches
 from elefonto.api import test_steps
 from elefonto.config import app_name
@@ -52,11 +54,10 @@ def test_it_says_what_the_owner_switched_off(home):  # noqa: F811
     assert found["chat"]["switched_off"] == ["chat"] and found["elephant"]["switched_off"] == []
 
 
-def test_every_entry_is_whole_and_the_newest_stands_first():
+def test_every_entry_is_whole():
     every = test_steps.entries()
-    assert len({one.id for one in every}) == len(every) > 30
-    days = [one.since for one in every]
-    assert days == sorted(days, reverse=True)
+    assert len({one.id for one in every}) == len(every) > 70
+    assert {one.part for one in every} == set(get_args(test_steps.Part))
     for one in every:
         assert one.steps and one.good and one.what.endswith("."), one.id
         # What is missing is said only of something that can be off.

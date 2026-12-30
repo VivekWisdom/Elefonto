@@ -1,8 +1,8 @@
 """Every feature, what it is and how to try it by hand, for the owner on the admin page.
 
 The entries are in `features.json`. Whoever adds or changes something that people can use adds or
-changes its entry there, in the same commit: `web/lib/test-page.test.ts` fails for a page, a switch or
-a label that doesn't fit. The repo is public, so never a password, a number, a real name or a private
+changes its entry there, in the same commit: `web/lib/test-page.test.ts` fails for a page, a switch, a
+section of a main screen or a label that doesn't fit. One thing that people can do is one entry. The repo is public, so never a password, a number, a real name or a private
 link in it. [Square brackets] are words on the screen, exactly as they stand there, and {app} is the
 app's name.
 
@@ -31,8 +31,15 @@ FILE = Path(__file__).parent.parent / "features.json"
 OF_SWITCHES = frozenset(Feature)
 
 
+# The parts of the app, in the order of the page.
+Part = Literal[
+    "people", "calls", "ai", "phones", "messages", "week", "kept", "safety", "space", "new", "owner"
+]
+
+
 class Entry(BaseModel, extra="forbid"):
     id: str  # also the end of its address
+    part: Part
     title: str
     what: str  # it does, in one sentence
     since: date  # it went in, or was last changed in a way that needs a new try
@@ -47,13 +54,16 @@ class Entry(BaseModel, extra="forbid"):
     start: str | None = None  # where to begin
     steps: list[str]
     good: list[str]  # what has to happen
-    covers: list[str] = []  # folders in `web/app` (those in `(app)` too), and switches
+    # Folders in `web/app` (those in `(app)` too), switches, and the sections of the main screens by the
+    # name of their component.
+    covers: list[str] = []
 
 
 class Shown(BaseModel):
     """`on` goes by the settings of the website. The AI in calls has its own."""
 
     id: str
+    part: Part
     title: str
     what: str
     since: date
@@ -70,7 +80,7 @@ class Shown(BaseModel):
 
 
 class Page(BaseModel):
-    features: list[Shown]  # the newest first
+    features: list[Shown]  # in the order of the file
 
 
 def is_shown() -> bool:
@@ -80,9 +90,7 @@ def is_shown() -> bool:
 @cache
 def entries() -> tuple[Entry, ...]:
     found = json.loads(FILE.read_text(encoding="utf-8").replace("{app}", app_name()))
-    every = [Entry.model_validate(one) for one in found]
-    # Those of one day stay in the order of the file.
-    return tuple(sorted(every, key=lambda one: one.since, reverse=True))
+    return tuple(Entry.model_validate(one) for one in found)
 
 
 def _shown(one: Entry) -> Shown:
