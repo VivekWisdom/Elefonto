@@ -674,6 +674,7 @@ def test_if_they_have_talked_today_it_is_left_out(home):
     assert tick(home) == 0 and not home.placed and not home.told
     assert row["result"] == "talked" and row["next_at"]
     due(row, notice=True)
+    home.kamla["last_talked_at"] = row["next_at"]  # the same day, also shortly before midnight
     assert tick(home) == 0 and not home.told
 
 
