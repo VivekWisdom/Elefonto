@@ -680,6 +680,12 @@ export const en = {
 
   moods: { bright: "Bright", okay: "Okay", low: "Low", not_sure: "Not sure" },
   recap: {
+    forget: "Delete from this recap",
+    forgetNote: "Delete this note",
+    forgetNoteWarning: "This note is deleted, with what was made from it, such as the question for next time. It can’t be undone.",
+    forgetAll: "Delete the whole recap",
+    forgetAllWarning: "Everything in this recap is deleted, also what was said on that call if it was written down. It can’t be undone.",
+    forgetFailed: "That wasn’t deleted. Try again in a moment.",
     empty: "They’d like to tell you about it themselves.",
     callToday: (name: string) =>
       `${name} seemed low on the last two calls. Try to call today.`,

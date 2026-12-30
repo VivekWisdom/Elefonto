@@ -323,15 +323,15 @@ def reader(monkeypatch):
         done.asked.append((language, [*lines, *said]))
         return {line: done.words[line] for line in [*lines, *said] if line in done.words}
 
-    async def save_translations(call_id, translations):
-        done.saved.append((call_id, translations))
+    async def keep_translations(_user_id, _person_id, row, translations):
+        done.saved.append((row["id"], translations))
 
     async def use(kind, _user):
         done.used.append(kind)
         return done.limit
 
     monkeypatch.setattr(translate, "into", into)
-    monkeypatch.setattr(store, "save_translations", save_translations)
+    monkeypatch.setattr(module.kept_recaps, "keep_translations", keep_translations)
     monkeypatch.setattr(store, "use", use)
     user = store.User(1, "ரோஹன்", expires_at="2099-01-01T00:00:00+00:00", language="ta")
     done.read = lambda *rows, **changes: asyncio.run(

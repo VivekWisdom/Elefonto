@@ -61,3 +61,5 @@ async def _keep(call: store.Call, talk: Talk, private: Private) -> None:
     # Somebody may have deleted the words meanwhile.
     if await kept.may_keep(user.id, person.id, call.created_at):
         await kept.save_noticed(user.id, person.id, shown)
+        if not await kept.are_there(user.id, person.id, calls):  # one was deleted, with its recap
+            await kept.forget_noticed(person.id)

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from .. import store
+from ..core import locked
 from ..core.language import Language
 
 # A row that says only "this call has had its turn", already used. So a call is tried once, also
@@ -37,10 +38,12 @@ async def of(person_id: int) -> list[Ask]:
     """Oldest first."""
     params = {
         "person_id": f"eq.{person_id}",
-        "select": "id,call_id,english,texts,created_at,used_at",
+        "select": f"id,call_id,english,texts,created_at,used_at,{locked.ASK.columns}",
         "order": "id.desc",
         "limit": KEPT_IN_MIND,
     }
+    rows = await store._send("GET", "asks", params=params)
+    rows = await store.opened(rows, locked.ASK, person_id=person_id)
     return [
         Ask(
             row["id"],
@@ -50,7 +53,7 @@ async def of(person_id: int) -> list[Ask]:
             row["texts"],
             row["used_at"] is not None,
         )
-        for row in reversed(await store._send("GET", "asks", params=params))
+        for row in reversed(rows)
     ]
 
 
@@ -70,25 +73,41 @@ async def give_back(mark: int) -> None:
 
 
 async def save(person_id: int, call_id: str, asks: Sequence[tuple[str, dict]]) -> None:
+    if not asks:
+        return
+    who = await store.owner(person_id=person_id)
     rows = [
-        {"person_id": person_id, "call_id": call_id, "english": english, "texts": texts}
-        for english, texts in asks
+        {"person_id": person_id} | _locked(who, call_id, english, texts) for english, texts in asks
     ]
-    if rows:
-        await store._send("POST", "asks", json=rows)
+    await store._send("POST", "asks", json=rows)
+
+
+def _locked(who: locked.Owner | None, call_id: str, english: str, texts: Mapping) -> dict:
+    row, says = {"call_id": call_id}, {"english": english, "texts": dict(texts)}
+    return row | locked.ASK.lock(who, row, says, {"english": "", "texts": {}})
 
 
 async def _change_texts(ask_id: int, change: Callable[[dict], dict | None]) -> bool:
     """Only on top of what was read, so that two pages never undo each other's. False if there is
     nothing to change."""
     for _ in range(4):
-        rows = await store._send("GET", "asks", params={"id": f"eq.{ask_id}", "select": "texts"})
-        after = change(dict(rows[0]["texts"])) if rows else None
+        columns = f"person_id,call_id,english,texts,{locked.ASK.columns}"
+        params = {"id": f"eq.{ask_id}", "select": columns}
+        if not (rows := await store._send("GET", "asks", params=params)):
+            return False
+        [row] = await store.opened(rows, locked.ASK, person_id=rows[0]["person_id"])
+        after = change(dict(row["texts"]))
         if after is None:
             return False
-        before = json.dumps(rows[0]["texts"], ensure_ascii=False)
-        params = {"id": f"eq.{ask_id}", "texts": f"eq.{before}"}
-        if await store._send("PATCH", "asks", params=params, json={"texts": after}):
+        if locked.ASK.is_in(rows[0]):  # a new one each time it is locked
+            as_read = {"nonce": f"eq.{rows[0]['nonce']}"}
+        else:
+            before = json.dumps(row["texts"], ensure_ascii=False)
+            as_read = {"texts": f"eq.{before}", "nonce": "is.null"}
+        who = await store.owner(person_id=row["person_id"])
+        new = _locked(who, row["call_id"], row["english"], after)
+        params = {"id": f"eq.{ask_id}"} | as_read
+        if await store._send("PATCH", "asks", params=params, json=new):
             return True
     return False
 

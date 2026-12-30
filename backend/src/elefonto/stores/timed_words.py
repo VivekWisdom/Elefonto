@@ -49,7 +49,10 @@ async def save(call: store.Call, chat: Chat) -> bool:
         "ciphertext": locked.text,
     }
     await store._add_once("timed_words", key="call_id", **row)
-    if await may_keep(call.user.id, call.person.id, call.created_at):
+    # The user could read the recap before this, and may have deleted it with all that was said.
+    params = {"id": f"eq.{call.id}", "recap": "eq.ready", "select": "id"}
+    has_recap = await store._send("GET", "calls", params=params)
+    if has_recap and await may_keep(call.user.id, call.person.id, call.created_at):
         return True
     await store._send("DELETE", "timed_words", params={"call_id": f"eq.{call.id}"})
     return False
@@ -119,6 +122,12 @@ async def save_noticed(user_id: int, person_id: int, lines: Sequence[str]) -> No
     )
 
 
+async def are_there(user_id: int, person_id: int, calls: Sequence[Read]) -> bool:
+    """Whether the words of all these calls are still kept."""
+    left = {at for _, at in await which_have(user_id, person_id)}
+    return all(call.at in left for call in calls)
+
+
 async def read_noticed(user_id: int, person_id: int) -> Noticed | None:
     params = {"user_id": f"eq.{user_id}", "person_id": f"eq.{person_id}"}
     rows = await store._send("GET", "noticed", params=params)
@@ -139,6 +148,11 @@ async def forget_noticed(person_id: int) -> None:
 
 
 # --- deleting. What was noticed came from the words, so it goes with them
+
+
+async def forget_call(call_id: UUID) -> bool:
+    """False if there was nothing."""
+    return bool(await store._send("DELETE", "timed_words", params={"call_id": f"eq.{call_id}"}))
 
 
 async def forget_person(person_id: int) -> None:

@@ -150,6 +150,14 @@ async def _key(user_id: int) -> bytes:
     raise Unreadable
 
 
+async def key_of(user_id: int, *, make: bool = False) -> bytes | None:
+    """None: this user has none yet, so nothing of theirs is locked. Never with `make`."""
+    try:
+        return await (_key if make else _read_key)(user_id)
+    except Unreadable:
+        raise store.StoreError("the key can't be opened") from None
+
+
 # --- the chats
 
 

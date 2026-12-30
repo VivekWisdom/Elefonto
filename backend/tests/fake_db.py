@@ -171,6 +171,8 @@ DEFAULTS = {
         "mood_probability": None,
         "question": None,
         "translations": {},
+        **dict.fromkeys(("recap_nonce", "recap_ciphertext")),
+        **dict.fromkeys(("translations_nonce", "translations_ciphertext")),
         "is_sample": False,
         "incoming": False,
         "answers": 0,
@@ -188,7 +190,14 @@ DEFAULTS = {
         "session_id": None,
         "created_at": now(),
     },
-    "moments": lambda: {"created_at": now(), "for_jumbo": None, "told_at": None},
+    "moments": lambda: {
+        "created_at": now(),
+        "is_letter": False,
+        "for_jumbo": None,
+        "told_at": None,
+        **dict.fromkeys(("nonce", "ciphertext", "jumbo_nonce", "jumbo_ciphertext")),
+    },
+    "months": lambda: {"title": None, "nonce": None, "ciphertext": None},
     "circles": lambda: {"about": "", "callers": [], "busy": [], "created_at": now()},
     "line_calls": lambda: {
         "id": str(uuid4()),
@@ -198,7 +207,13 @@ DEFAULTS = {
         "ended_at": None,
     },
     "help_alerts": lambda: {"created_at": now(), "sent_at": None},
-    "asks": lambda: {"texts": {}, "created_at": now(), "used_at": None},
+    "asks": lambda: {
+        "texts": {},
+        "created_at": now(),
+        "used_at": None,
+        "nonce": None,
+        "ciphertext": None,
+    },
     "messages": lambda: {
         "id": str(uuid4()),
         "voice_id": None,
@@ -275,6 +290,8 @@ DEFAULTS = {
         "recap": "writing",
         "notes": [],
         "warning": None,
+        "nonce": None,
+        "ciphertext": None,
     },
     "timed_calls": lambda: {
         **dict.fromkeys(
@@ -284,7 +301,10 @@ DEFAULTS = {
     },
     "timed_words": dict,
     "noticed": dict,
-    "memories": lambda: {"created_at": now(), "looked_at": None, "left_out_at": None},
+    "memories": lambda: {
+        "created_at": now(),
+        **dict.fromkeys(("looked_at", "left_out_at", "nonce", "ciphertext")),
+    },
     "lasting_notes": lambda: {"by_user": False, "notes": []},
     "missed_calls": lambda: {"id": str(uuid4()), "told_at": None},
     "feedback": lambda: {

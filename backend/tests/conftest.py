@@ -111,6 +111,7 @@ def nothing_real(monkeypatch):
         "TELL_TALKS",
         "TELL_LIVE",
         "KEEP_WORDS",
+        "LOCK_NOTES",
         "CHAT",
         "FAMILY_CALL",
         "LONG_CALLS",

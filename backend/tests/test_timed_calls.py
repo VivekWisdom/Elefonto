@@ -5,7 +5,7 @@ import asyncio
 import json
 from datetime import UTC, date, datetime, time, timedelta
 from time import monotonic
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -1177,7 +1177,8 @@ def test_it_reads_only_the_words_of_these_calls(over, monkeypatch):
 
     async def one_more():
         call_id = uuid4()
-        over.db._add("calls", {"id": str(call_id), "person_id": kamla}, "", {})
+        row = {"id": str(call_id), "person_id": kamla, "recap": "ready"}
+        over.db._add("calls", row, "", {})
         them = await store.find_person(owner, kamla)
         me = await store.find_user_by_id(owner)
         await timed_words.keep(call_id, over.talk, over.private, me, datetime.now(UTC), them)
@@ -1194,6 +1195,43 @@ def test_it_reads_only_the_words_of_these_calls(over, monkeypatch):
     for name in ("timed_words.py", "sarvam/noticed.py", "stores/timed_words.py"):
         source = (ROOT / "backend/src/elefonto" / name).read_text("utf-8")
         assert '"saved_words"' not in source
+
+
+def test_words_that_come_after_their_recap_was_deleted_are_not_kept(over, monkeypatch):
+    """The recap is on the screen up to a minute before the words are saved."""
+    over.lines = (Line(True, "I miss the garden."),)
+
+    async def may(*_args, **_more):
+        path = f"/api/people/{over.kamla['id']}/recaps/{the_call(over)['id']}"
+        assert over.meera.delete(path).status_code == 204
+        return over.lines
+
+    monkeypatch.setattr(lines_of, "may_write_down", may)
+    comes_back(over)
+    assert the_call(over)["recap"] == "none" and not over.db.rows("timed_words")
+
+
+def test_nothing_is_noticed_in_words_that_were_deleted_meanwhile(over, monkeypatch):
+    over.lines = (Line(True, "The neighbour came."),)
+    comes_back(over)
+    first = the_call(over)["id"]
+    owner, kamla = over.user(over.meera)["id"], over.kamla["id"]
+
+    async def notice(*_args, **_more):
+        assert over.meera.delete(f"/api/people/{kamla}/recaps/{first}").status_code == 204
+        return ("The new neighbour came up in both calls.",)
+
+    monkeypatch.setattr(noticing, "notice", notice)
+
+    async def one_more():
+        row = over.db._add("calls", {"person_id": kamla, "recap": "ready"}, "", {})
+        them = await store.find_person(owner, kamla)
+        me = await store.find_user_by_id(owner)
+        now = datetime.now(UTC)
+        await timed_words.keep(UUID(row["id"]), over.talk, over.private, me, now, them)
+
+    asyncio.run(one_more())
+    assert len(over.db.rows("timed_words")) == 1 and not over.db.rows("noticed")
 
 
 def test_a_line_has_to_name_two_calls_and_pass_every_check():

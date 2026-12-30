@@ -2,12 +2,12 @@
 user's own key."""
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from .. import store
-from ..core import kept_words, lasting
+from ..core import kept_words, lasting, locked
 from ..core.companion import Memory
 from ..core.kept_words import Locked, Unreadable
 from ..core.lasting import Change, Line, Note, Said
@@ -104,6 +104,23 @@ async def leave_out(person_id: int, notes: Sequence[int]) -> None:
     await store._send("PATCH", "memories", params=params, json={"left_out_at": store._now()})
 
 
+async def forget_from(person_id: int, notes: Collection[int]) -> None:
+    """Nothing the AI remembers comes from these notes any more. A line in the user's own words comes from
+    none, so it stays. By number only, so that one which can't be opened goes as well."""
+    params = {"person_id": f"eq.{person_id}", "select": "id,notes"}
+    rows = await store._send("GET", _TABLE, params=params)
+    gone = [row for row in rows if set(row["notes"]) & set(notes)]
+    await leave_out(person_id, [note for row in gone for note in row["notes"]])
+    for row in gone:
+        await store._send("DELETE", _TABLE, params={"id": f"eq.{row['id']}"})
+
+
+async def _still_there(person_id: int, notes: Collection[int]) -> set[int]:
+    which = {"person_id": f"eq.{person_id}", "id": f"in.({','.join(map(str, notes))})"}
+    rows = await store._send("GET", "memories", params=which | {"select": "id"})
+    return {row["id"] for row in rows}
+
+
 async def put_right(user_id: int, person_id: int, line: Line, text: str) -> None:
     await leave_out(person_id, line.notes)
     key = await messages.key_of(user_id, make=True)
@@ -133,6 +150,11 @@ async def forget_all(person_id: int) -> None:
 # --- after a call
 
 
+async def _notes(person_id: int, params: dict) -> list[dict]:
+    rows = await store._send("GET", "memories", params=params)
+    return await store.opened(rows, locked.NOTE, person_id=person_id)
+
+
 async def new_notes(person_id: int, since: datetime) -> list[Note]:
     """The ones nobody has looked at yet, oldest first. Nothing from before they were told."""
     kinds = ",".join(lasting.LOOKED_AT)
@@ -142,13 +164,13 @@ async def new_notes(person_id: int, since: datetime) -> list[Note]:
         "looked_at": "is.null",
         "left_out_at": "is.null",
         "created_at": f"gte.{since.isoformat()}",
-        "select": "id,kind,text,created_at",
+        "select": store.NOTE_COLUMNS,
         "order": "id.asc",
         "limit": str(lasting.AT_ONCE),
     }
     return [
         Note(row["id"], Kind(row["kind"]), row["text"], datetime.fromisoformat(row["created_at"]))
-        for row in await store._send("GET", "memories", params=params)
+        for row in await _notes(person_id, params)
     ]
 
 
@@ -186,6 +208,11 @@ async def save(
     await leave_out(person_id, change.leave_out)
     looked = {"person_id": f"eq.{person_id}", "id": f"in.({','.join(str(n.id) for n in notes)})"}
     await store._send("PATCH", "memories", params=looked, json={"looked_at": store._now()})
+    # The model took a while. The user may have deleted a note meanwhile, and that came too early for
+    # its line. Deleting cleans up again after the note is gone, so nothing slips in between.
+    mine = {note.id for note in notes}
+    if gone := mine - await _still_there(person_id, mine):
+        await forget_from(person_id, gone)
 
 
 # --- for a call
@@ -197,11 +224,11 @@ async def told(person_id: int, most: int) -> list[Memory]:
         "person_id": f"eq.{person_id}",
         "kind": f"neq.{Kind.AVOID}",
         "left_out_at": "is.null",
-        "select": "id,kind,text,created_at",
+        "select": store.NOTE_COLUMNS,
         "order": "id.desc",
         "limit": str(most),
     }
-    rows = await store._send("GET", "memories", params=params)
+    rows = await _notes(person_id, params)
     return [
         Memory(Kind(row["kind"]), row["text"], datetime.fromisoformat(row["created_at"]))
         for row in reversed(rows)
@@ -213,10 +240,10 @@ async def avoided(person_id: int) -> list[Memory]:
     params = {
         "person_id": f"eq.{person_id}",
         "kind": f"eq.{Kind.AVOID}",
-        "select": "id,text,created_at",
+        "select": store.NOTE_COLUMNS,
         "order": "id.asc",
     }
-    rows = await store._send("GET", "memories", params=params)
+    rows = await _notes(person_id, params)
     return [
         Memory(Kind.AVOID, row["text"], datetime.fromisoformat(row["created_at"])) for row in rows
     ]

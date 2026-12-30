@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import httpx
 
 from .config import VISITOR_NAMES, demo_names
-from .core import guard, kept_words, limits, mammi, samples
+from .core import guard, kept_words, limits, locked, mammi, samples
 from .core.companion import Memory
 from .core.month import LASTS, Choice
 from .core.openings import Style, Voice
@@ -199,6 +199,67 @@ async def _send(method: str, table: str, *, prefer: str = "", **request) -> list
         raise StoreError(f"{method} {table}: {type(error).__name__}") from None
     except ValueError:  # empty, or no JSON. Whatever came is never repeated
         raise StoreError(f"{method} {table}: no answer that can be read") from None
+
+
+# --- the lock on notes and moods, see core/locked.py
+
+
+async def _owner_of(person_id: int) -> int:
+    params = {"id": f"eq.{person_id}", "select": "user_id"}
+    rows = await _send("GET", "people", params=params)
+    if not rows:
+        raise StoreError("they are gone")
+    return rows[0]["user_id"]
+
+
+async def owner(user_id: int | None = None, *, person_id: int | None = None) -> locked.Owner | None:
+    """With what something new is locked. None while that is off. If the key can't be read, nothing is
+    saved: never without the lock instead."""
+    if not locked.is_on():
+        return None
+    from .stores import words
+
+    whose = user_id or await _owner_of(person_id)
+    return locked.Owner(whose, await words.key_of(whose, make=True))
+
+
+async def opened(
+    rows: Sequence[dict],
+    *parts: locked.Part,
+    user_id: int | None = None,
+    person_id: int | None = None,
+) -> list[dict]:
+    """The rows with their words in the plain columns. The key is read only if one of them is locked."""
+    from .stores import words
+
+    who = None
+    if any(part.is_in(row) for part in parts for row in rows):
+        whose = user_id or await _owner_of(person_id)
+        key = await words.key_of(whose)
+        who = locked.Owner(whose, key) if key else None
+    try:
+        for part in parts:
+            rows = [part.open(who, row) for row in rows]
+    except kept_words.Unreadable:
+        raise StoreError("a note can't be opened") from None
+    return list(rows)
+
+
+async def _opened_recaps(rows: Sequence[dict], **whose: int) -> list[dict]:
+    """With the notes in them."""
+    notes = [note | {"call_id": row["id"]} for row in rows for note in row.get("memories", ())]
+    found, notes = await asyncio.gather(
+        opened(rows, locked.RECAP, locked.TRANSLATIONS, **whose),
+        opened(notes, locked.NOTE, **whose),
+    )
+    left = iter(notes)
+    return [
+        row | {"memories": [next(left) for _ in row["memories"]]} if "memories" in row else row
+        for row in found
+    ]
+
+
+NOTHING_SAID = dict.fromkeys(("mood", "mood_reason", "mood_probability", "question"))
 
 
 async def _count(table: str, params: dict) -> int:
@@ -570,7 +631,10 @@ async def _known(user_id: int, people: list[Person]) -> list[Person]:
     return await accounts.with_their_side(user_id, people)
 
 
-PAST_CALL = "id,created_at,outcome,better_time,suggested_at,mood,question,translations"
+_LOCKED_RECAP = f"{locked.RECAP.columns},{locked.TRANSLATIONS.columns}"
+PAST_CALL = (
+    "id,created_at,outcome,better_time,suggested_at,mood,question,translations," + _LOCKED_RECAP
+)
 
 
 async def people_of(user_id: int) -> list[tuple[Person, list[PastCall]]]:
@@ -584,8 +648,10 @@ async def people_of(user_id: int) -> list[tuple[Person, list[PastCall]]]:
     }
     rows = await _send("GET", "people", params=params)
     people = await _known(user_id, [_pick(Person, row) for row in rows])
+    calls = [call for row in rows for call in row["calls"]]
+    left = iter(await _opened_recaps(calls, user_id=user_id))
     return [
-        (person, [_past_call(c) for c in row["calls"]])
+        (person, [_past_call(next(left)) for _ in row["calls"]])
         for person, row in zip(people, rows, strict=True)
     ]
 
@@ -611,7 +677,8 @@ async def latest_calls(person_id: int) -> list[PastCall]:
         "order": "created_at.desc",
         "limit": RECENT_CALLS,
     }
-    return [_past_call(row) for row in await _send("GET", "calls", params=params)]
+    rows = await _send("GET", "calls", params=params)
+    return [_past_call(row) for row in await _opened_recaps(rows, person_id=person_id)]
 
 
 async def practice_person(user: User) -> Person:
@@ -761,7 +828,14 @@ async def _set_other(call_id: UUID, **values) -> None:
 
 async def finish_other(call_id: UUID, notes: Sequence[Note], *, urgent: bool = False) -> None:
     texts = [note.text for note in notes if note.kind is not Kind.AVOID]
-    await _set_other(call_id, recap="ready" if texts else "none", notes=texts, urgent=urgent)
+    who = None
+    if texts and locked.is_on():
+        params = {"id": f"eq.{call_id}", "select": "user_id"}
+        if not (rows := await _send("GET", "other_calls", params=params)):
+            return  # its user is gone
+        who = await owner(rows[0]["user_id"])
+    says = locked.OTHER_CALL.lock(who, {"id": call_id}, {"notes": texts}, {"notes": []})
+    await _set_other(call_id, recap="ready" if texts else "none", urgent=urgent, **says)
 
 
 async def warn_of_other(call_id: UUID, warning: str) -> None:
@@ -775,14 +849,15 @@ async def other_failed(call_id: UUID) -> None:
 
 async def other_calls_of(user_id: int) -> list[dict]:
     """Newest first. The column for warnings is asked for only while something writes it."""
-    columns = "id,created_at,phone_ending,urgent,recap,notes"
+    columns = f"id,created_at,phone_ending,urgent,recap,notes,{locked.OTHER_CALL.columns}"
     params = {
         "user_id": f"eq.{user_id}",
         "select": f"{columns},warning" if guard.is_on() else columns,
         "order": "created_at.desc",
         "limit": RECENT_CALLS,
     }
-    return await _send("GET", "other_calls", params=params)
+    rows = await _send("GET", "other_calls", params=params)
+    return await opened(rows, locked.OTHER_CALL, user_id=user_id)
 
 
 async def rang_lately(user_id: int) -> list[tuple[Person, dict]]:
@@ -796,7 +871,7 @@ async def rang_lately(user_id: int) -> list[tuple[Person, dict]]:
         "order": "created_at.desc",
         "limit": RECENT_CALLS,
     } | VISIBLE_NOTES
-    rows = await _send("GET", "calls", params=params)
+    rows = await _opened_recaps(await _send("GET", "calls", params=params), user_id=user_id)
     found = [(_pick(Person, row.pop("people")), row) for row in rows]
     return [
         (person, row)
@@ -856,29 +931,29 @@ async def finish_call(call_id: UUID, outcome: str | None, **values) -> None:
 
 async def save_notes(call: Call, recap: Recap) -> None:
     """Save these before the recap itself, so that one marked ready is always complete."""
+    if not recap.notes:
+        return
+    who = await owner(call.user.id)
     rows = [
-        {
-            "person_id": call.person.id,
-            "call_id": str(call.id),
-            "kind": note.kind,
-            "text": note.text,
-        }
+        about | locked.NOTE.lock(who, about, {"text": note.text}, {"text": ""})
         for note in recap.notes
+        for about in [{"person_id": call.person.id, "call_id": str(call.id), "kind": note.kind}]
     ]
-    if rows:
-        await _send("POST", "memories", json=rows)
+    await _send("POST", "memories", json=rows)
 
 
 async def save_recap(call: Call, recap: Recap) -> None:
     mood = recap.mood
-    row = {
-        "recap": "ready",
+    says = {
         "mood": mood and mood.level,
         "mood_reason": mood and mood.reason,
         "mood_probability": mood and mood.probability,
         "question": recap.question,
-        "suggested_at": recap.suggested_at and recap.suggested_at.isoformat(),
     }
+    row = {
+        "recap": "ready",
+        "suggested_at": recap.suggested_at and recap.suggested_at.isoformat(),
+    } | locked.RECAP.lock(await owner(call.user.id), {"id": call.id}, says, NOTHING_SAID)
     await _send("PATCH", "calls", params={"id": f"eq.{call.id}"}, json=row)
 
 
@@ -888,7 +963,7 @@ async def recap_failed(call_id: UUID) -> None:
 
 RECAP_COLUMNS = (
     "id,outcome,recap,mood,mood_reason,question,suggested_at,person_id,created_at,is_sample,"
-    "incoming,translations,memories(kind,text)"
+    f"incoming,translations,{_LOCKED_RECAP},memories(id,kind,text,{locked.NOTE.columns})"
 )
 VISIBLE_NOTES = {"memories.kind": f"neq.{Kind.AVOID}", "memories.order": "id"}
 
@@ -899,13 +974,37 @@ async def read_recap(call_id: UUID) -> dict:
     rows = await _send("GET", "calls", params=params)
     if not rows:
         raise StoreError("no such call")
-    return rows[0]
+    return (await _opened_recaps(rows, person_id=rows[0]["person_id"]))[0]
 
 
-async def save_translations(call_id: str, translations: dict) -> None:
-    """Kept with the call, so that deleting it deletes these too."""
-    params = {"id": f"eq.{call_id}"}
-    await _send("PATCH", "calls", params=params, json={"translations": translations})
+async def find_recap(person_id: int, call_id: UUID | str) -> dict | None:
+    """The same row as read_recap, only if it is about this person."""
+    params = {"id": f"eq.{call_id}", "person_id": f"eq.{person_id}", "select": RECAP_COLUMNS}
+    rows = await _send("GET", "calls", params=params | VISIBLE_NOTES)
+    return (await _opened_recaps(rows, person_id=person_id))[0] if rows else None
+
+
+async def change_recap(
+    person_id: int, call_id: UUID | str, says: dict, translations: dict, **others
+) -> None:
+    """`says` is all of what the recap itself says."""
+    who, about = await owner(person_id=person_id), {"id": call_id}
+    row = locked.RECAP.lock(who, about, says, NOTHING_SAID)
+    row |= _translations(who, call_id, translations)
+    await _send("PATCH", "calls", params={"id": f"eq.{call_id}"}, json=row | others)
+
+
+def _translations(who: locked.Owner | None, call_id: UUID | str, translations: dict) -> dict:
+    says, empty = {"translations": translations}, {"translations": {}}
+    return locked.TRANSLATIONS.lock(who, {"id": call_id}, says, empty)
+
+
+async def save_translations(
+    user_id: int | None, call_id: UUID | str, translations: dict, *, person_id: int | None = None
+) -> None:
+    """Kept with the call, so that deleting it deletes these too. One of the two IDs is enough."""
+    row = _translations(await owner(user_id, person_id=person_id), call_id, translations)
+    await _send("PATCH", "calls", params={"id": f"eq.{call_id}"}, json=row)
 
 
 async def past_recaps(
@@ -921,20 +1020,25 @@ async def past_recaps(
     } | VISIBLE_NOTES
     if before:
         params["created_at"] = f"lt.{before.isoformat()}"
-    return await _send("GET", "calls", params=params)
+    return await _opened_recaps(await _send("GET", "calls", params=params), person_id=person_id)
 
 
 async def recent_moods(person_id: int, until: str) -> list[Mood]:
     """Newest first, up to and including the call made at `until`."""
     params = {
         "person_id": f"eq.{person_id}",
-        "mood": "not.is.null",
+        "or": f"(mood.not.is.null,{locked.RECAP.text}.not.is.null)",
         "created_at": f"lte.{until}",
-        "select": "mood",
+        "select": f"id,mood,{locked.RECAP.columns}",
         "order": "created_at.desc",
         "limit": 10,
     }
-    return [Mood(row["mood"]) for row in await _send("GET", "calls", params=params)]
+    rows = await _send("GET", "calls", params=params)
+    rows = await opened(rows, locked.RECAP, person_id=person_id)
+    return [Mood(row["mood"]) for row in rows if row["mood"]]
+
+
+NOTE_COLUMNS = f"id,call_id,kind,text,created_at,{locked.NOTE.columns}"
 
 
 async def remembered(person_id: int) -> list[Memory]:
@@ -942,7 +1046,7 @@ async def remembered(person_id: int) -> list[Memory]:
     long ago they said so. None of these is private: private things are never saved."""
     asked = {
         "person_id": f"eq.{person_id}",
-        "select": "id,kind,text,created_at",
+        "select": NOTE_COLUMNS,
         "order": "id.desc",
     }
     told, avoid = await asyncio.gather(
@@ -955,15 +1059,18 @@ async def remembered(person_id: int) -> list[Memory]:
     )
     return [
         Memory(Kind(row["kind"]), row["text"], datetime.fromisoformat(row["created_at"]))
-        for row in sorted(told + avoid, key=lambda row: row["id"])
+        for row in sorted(
+            await opened(told + avoid, locked.NOTE, person_id=person_id), key=lambda row: row["id"]
+        )
     ]
 
 
 async def unwanted(person_id: int) -> list[str]:
     """All that they'd rather not talk about, however long ago they said so. Only for keeping things
     back: the API never returns it."""
-    params = {"person_id": f"eq.{person_id}", "kind": f"eq.{Kind.AVOID}", "select": "text"}
-    return [row["text"] for row in await _send("GET", "memories", params=params)]
+    params = {"person_id": f"eq.{person_id}", "kind": f"eq.{Kind.AVOID}", "select": NOTE_COLUMNS}
+    rows = await _send("GET", "memories", params=params)
+    return [row["text"] for row in await opened(rows, locked.NOTE, person_id=person_id)]
 
 
 # --- reminders
@@ -1028,11 +1135,13 @@ async def moments_of(person_id: int) -> list[Moment]:
     """What the user kept about them, newest first."""
     params = {
         "person_id": f"eq.{person_id}",
-        "select": "id,text,created_at,is_letter,for_jumbo,told_at",
+        "select": "id,person_id,text,created_at,is_letter,for_jumbo,told_at,"
+        f"{locked.MOMENT.columns},{locked.FOR_JUMBO.columns}",
         "order": "created_at.desc",
         "limit": limits.MOMENTS,
     }
     rows = await _send("GET", "moments", params=params)
+    rows = await opened(rows, locked.MOMENT, locked.FOR_JUMBO, person_id=person_id)
     return [
         Moment(
             row["id"],
@@ -1046,10 +1155,18 @@ async def moments_of(person_id: int) -> list[Moment]:
     ]
 
 
+async def _for_jumbo(person_id: int, text: str | None) -> dict:
+    """Nothing is saved as nothing, so that the worker sees it without a key."""
+    who = await owner(person_id=person_id) if text is not None else None
+    says, empty = {"for_jumbo": text}, {"for_jumbo": None}
+    return locked.FOR_JUMBO.lock(who, {"person_id": person_id}, says, empty)
+
+
 async def let_ai(person_id: int, moment_id: int, text: str | None) -> None:
     """What the AI may bring up from it, or None for nothing. Told before or not, it is new again."""
     params = {"id": f"eq.{moment_id}", "person_id": f"eq.{person_id}"}
-    await _send("PATCH", "moments", params=params, json={"for_jumbo": text, "told_at": None})
+    row = {"told_at": None} | await _for_jumbo(person_id, text)
+    await _send("PATCH", "moments", params=params, json=row)
     await forget_asks(person_id)
 
 
@@ -1072,21 +1189,29 @@ async def for_jumbo(person_id: int) -> list[Allowed]:
     else that they kept."""
     params = {
         "person_id": f"eq.{person_id}",
-        "for_jumbo": "not.is.null",
+        "or": f"(for_jumbo.not.is.null,{locked.FOR_JUMBO.text}.not.is.null)",
         "told_at": "is.null",
-        "select": "id,for_jumbo",
+        "select": f"id,person_id,for_jumbo,{locked.FOR_JUMBO.columns}",
         "order": "created_at.desc",
         "limit": KEPT_FOR_AI,
     }
     rows = await _send("GET", "moments", params=params)
+    rows = await opened(rows, locked.FOR_JUMBO, person_id=person_id)
     return [Allowed(row["id"], row["for_jumbo"]) for row in rows]
 
 
 async def keep_moment(
     person_id: int, text: str, is_letter: bool, for_jumbo: str | None = None
 ) -> None:
-    row = {"person_id": person_id, "text": text, "is_letter": is_letter, "for_jumbo": for_jumbo}
+    row = {"person_id": person_id, "is_letter": is_letter}
+    row |= await _for_jumbo(person_id, for_jumbo)
+    row |= locked.MOMENT.lock(await owner(person_id=person_id), row, {"text": text}, {"text": ""})
     await _send("POST", "moments", json=row)
+
+
+async def forget_titles(person_id: int) -> None:
+    """Of their month, in every language. They are made again from the lines that are left."""
+    await _send("DELETE", "months", params={"person_id": f"eq.{person_id}"})
 
 
 async def forget_moment(person_id: int, moment_id: int) -> None:
@@ -1094,7 +1219,7 @@ async def forget_moment(person_id: int, moment_id: int) -> None:
     a used one: those are sent again, to never ask the same twice."""
     params = {"id": f"eq.{moment_id}", "person_id": f"eq.{person_id}"}
     await _send("DELETE", "moments", params=params)
-    await _send("DELETE", "months", params={"person_id": f"eq.{person_id}"})
+    await forget_titles(person_id)
     await forget_asks(person_id, used=True)
 
 
@@ -1130,25 +1255,23 @@ async def chosen_before(person_id: int, language: str, lines_key: str) -> Choice
         "person_id": f"eq.{person_id}",
         "language": f"eq.{language}",
         "lines_key": f"eq.{lines_key}",
-        "select": "picks,title",
+        "select": f"person_id,language,picks,title,{locked.MONTH.columns}",
     }
     rows = await _send("GET", "months", params=params)
+    rows = await opened(rows, locked.MONTH, person_id=person_id)
     return Choice(tuple(rows[0]["picks"]), rows[0]["title"]) if rows else None
 
 
 async def keep_choice(person_id: int, language: str, lines_key: str, choice: Choice) -> None:
+    row = {"person_id": person_id, "language": language}
+    who = await owner(person_id=person_id)
+    row |= locked.MONTH.lock(who, row, {"title": choice.title}, {"title": None})
     await _send(
         "POST",
         "months",
         prefer="resolution=merge-duplicates",
         params={"on_conflict": "person_id,language"},
-        json={
-            "person_id": person_id,
-            "language": language,
-            "lines_key": lines_key,
-            "picks": list(choice.picks),
-            "title": choice.title,
-        },
+        json=row | {"lines_key": lines_key, "picks": list(choice.picks)},
     )
 
 

@@ -54,10 +54,7 @@ def _place(part: str, message_id: UUID | str, user_id: int) -> str:
 
 async def key_of(user_id: int, *, make: bool = False) -> bytes | None:
     """None: this user has none yet, so nothing of theirs is locked. Never with `make`."""
-    try:
-        return await (words._key if make else words._read_key)(user_id)
-    except Unreadable:
-        raise store.StoreError("the key can't be opened") from None
+    return await words.key_of(user_id, make=make)
 
 
 def opened(row: dict, user_id: int, key: bytes | None) -> dict:

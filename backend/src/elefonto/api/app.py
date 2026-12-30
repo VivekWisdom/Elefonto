@@ -8,7 +8,7 @@ import logging
 import os
 import secrets
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
@@ -108,6 +108,7 @@ from ..stores import live, numbers, own_phones
 from ..stores import long_call as calls_that_were_long
 from ..stores import missed as calls_missed
 from ..stores import phone_money as phone_minutes
+from ..stores import recaps as kept_recaps
 from ..stores import timed_calls as timed_kept
 from ..stores import trust as stops
 from ..stores import words as kept_chats
@@ -140,6 +141,7 @@ from . import (
     phone,
     places,
     practice,
+    recaps,
     ring_out,
     test_steps,
     timed_calls,
@@ -193,6 +195,7 @@ app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
 app.include_router(lasting.router)
 app.include_router(unused.router)
+app.include_router(recaps.router)
 app.include_router(bring_in.router)
 app.include_router(by_link.router)
 app.include_router(thoughts.router)
@@ -277,6 +280,7 @@ class Status(BaseModel):
 
 
 class SharedNote(BaseModel):
+    id: int | None = None  # to delete it. None: the page only shows it
     kind: recap.Kind
     text: str
 
@@ -714,7 +718,8 @@ async def in_their_language(
             if new := {x: found[x] for x in mine if x in found and x not in words}:
                 words |= new
                 kept = row["translations"].get(language, {}) | new
-                await store.save_translations(row["id"], row["translations"] | {language: kept})
+                both = row["translations"] | {language: kept}
+                await kept_recaps.keep_translations(user.id, person.id, row, both)
     return [translation.put_into(row, words) for row, words in zip(rows, known, strict=True)]
 
 
@@ -1595,7 +1600,11 @@ async def read_letter(request: Request, user: MyUser, _person: MyPerson) -> Lett
 
 
 async def choice_for(
-    user: store.User, person: Person, lines: list[month.Line], language: Language
+    user: store.User,
+    person: Person,
+    lines: list[month.Line],
+    language: Language,
+    came_from: set[tuple[str, int]],
 ) -> tuple[month.Choice, bool]:
     """Which lines to show, and whether the open model chose them. It is asked once for each set."""
     key = month.key_of(lines, language)
@@ -1610,7 +1619,17 @@ async def choice_for(
     if choice is None:
         return month.newest(lines), False
     await store.keep_choice(person.id, language, key, choice)
+    # The model took a while, and the user may have deleted a line that the title speaks of.
+    rows, kept = await asyncio.gather(store.past_recaps(person.id), store.moments_of(person.id))
+    if came_from - sources(rows, kept):
+        await store.forget_titles(person.id)
     return choice, True
+
+
+def sources(rows: list[dict], kept: Sequence[store.Moment]) -> set[tuple[str, int]]:
+    """What a month is made of, by number."""
+    notes = {("note", note["id"]) for row in rows for note in row["memories"] if "id" in note}
+    return notes | {("kept", one.id) for one in kept}
 
 
 async def month_of(user: store.User, person: Person) -> MonthView | None:
@@ -1619,6 +1638,7 @@ async def month_of(user: store.User, person: Person) -> MonthView | None:
     rows, kept, talked = await asyncio.gather(
         store.past_recaps(person.id), store.moments_of(person.id), store.talks_of(person.id)
     )
+    came_from = sources(rows, kept)
     rows = await in_their_language(user, person, rows)
     mine = [
         month.Line(one.text, one.created_at, yours=True, is_letter=one.is_letter) for one in kept
@@ -1626,7 +1646,7 @@ async def month_of(user: store.User, person: Person) -> MonthView | None:
     lines = month.lines_of(rows, mine, datetime.now(UTC))
     if len(lines) < month.FEWEST:
         return None
-    choice, by_model = await choice_for(user, person, lines, language)
+    choice, by_model = await choice_for(user, person, lines, language, came_from)
     return MonthView(
         person_id=person.id,
         name=person.name,
