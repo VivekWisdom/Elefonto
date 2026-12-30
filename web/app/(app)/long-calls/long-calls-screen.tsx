@@ -66,18 +66,27 @@ export function LongCallsScreen() {
       </Column>
 
       <Column className="wide:col-start-1">
-        <Who
-          key={on ? "on" : "off"}
-          people={data.people}
-          on={on}
-          there={phone.there}
-          onChange={reload}
-        />
+        {data.paused && (
+          <p role="status" className="border-l-4 border-danger pl-4 text-xl font-semibold">
+            {t.paused}
+          </p>
+        )}
+        {(on || !data.paused) && (
+          <Who
+            key={on ? "on" : "off"}
+            people={data.people}
+            on={on}
+            there={phone.there}
+            onChange={reload}
+          />
+        )}
         {on && (
           <section className="flex flex-col gap-5">
-            <p role="status" className="text-xl font-semibold">
-              {!phone.there || works(phone) ? t.isOn : t.waits}
-            </p>
+            {!data.paused && (
+              <p role="status" className="text-xl font-semibold">
+                {!phone.there || works(phone) ? t.isOn : t.waits}
+              </p>
+            )}
             {phone.there && <Allow phone={phone} />}
             <SwitchOff onChange={reload} />
           </section>

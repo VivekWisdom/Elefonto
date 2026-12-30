@@ -1717,6 +1717,8 @@ export const en = {
     switchOff: "Switch off",
     isOn: "It’s on.",
     waits: "It’s on, but Android still has to allow it below.",
+    /** While the service has it switched off. What was chosen stays. */
+    paused: "This is paused for now. Nobody is told of a long call.",
     calls: "Ordinary calls",
     callsHow: "Android asks whether this app may see who is calling, and whether a call goes on. We let every call through. Android allows only one such app, so one like Truecaller then stops doing it.",
     whatsapp: "WhatsApp calls",

@@ -19,13 +19,13 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
 from .. import budget, notify, phone_line, phones, store, switches
-from ..core import family, kept_words, limits, mammi, timed_calls
+from ..core import family, guard, kept_words, limits, long_call, mammi, timed_calls
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
 from ..stores import admin, costs
 from ..stores import line as lines
 from ..switches import Feature
-from . import asks, chat, messages, tell
+from . import asks, chat, dial, messages, tell, test_steps
 from . import costs as costs_page
 from .access import PHONE_ACCESS, Email, TheOwner, sent_as
 
@@ -67,6 +67,7 @@ class Overview(BaseModel):
     lines: list[LineView]
     first_space: bool  # the first line can be linked to the space that opens with the owner's code
     features: list[FeatureView]
+    testing: bool  # the page with the test steps is there, so not on the live site
 
 
 class AccountView(Who):
@@ -162,6 +163,9 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.WHATSAPP: phones.whatsapp(),
         Feature.MISSED_CALLS: phones.takes_missed_calls(),
         Feature.PHONE_MONEY: phones.costs_money(),
+        Feature.OWN_LINE: dial.settings() is not None,
+        Feature.GUARD: guard.is_on(),
+        Feature.LONG_CALLS: long_call.is_on(),
     }
 
 
@@ -231,6 +235,7 @@ async def overview(owner: TheOwner) -> Overview:
         features=[
             FeatureView(feature=each, state=state_of(each, there, kept.off)) for each in Feature
         ],
+        testing=test_steps.is_shown(),
     )
 
 

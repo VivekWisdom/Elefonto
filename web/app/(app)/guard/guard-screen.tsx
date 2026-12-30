@@ -50,7 +50,7 @@ export function GuardScreen() {
             <p className={hint}>{t.none}</p>
           )}
         </section>
-        {data.may_try && <WhoIsTold family={data.family} onChange={reload} />}
+        {(data.may_try || data.family.length > 0) && <WhoIsTold family={data.family} onChange={reload} />}
         {data.may_try && (
           <div className={sheet}>
             <TalkToIt onEnd={reload} />

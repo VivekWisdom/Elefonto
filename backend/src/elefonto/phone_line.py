@@ -623,9 +623,9 @@ async def take(
 
 async def _look_for_fraud(call: Finished, language: Language, sarvam) -> None:
     """Of a number that isn't on the user's list. It only puts a warning beside the message, and never
-    hides or holds one back. Off with the guard. Never raises, and has a task of its own, so that what
+    hides or holds one back. Off with the guard, also on the admin page. Never raises, and has a task of its own, so that what
     it uses is counted for the guard."""
-    if not guard.is_on():
+    if not guard.is_on() or not switches.allows(Feature.GUARD):
         return
     usage.doing(For.GUARD)
     try:

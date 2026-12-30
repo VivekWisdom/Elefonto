@@ -451,6 +451,44 @@ export const elephant = {
   couldBe: (names: string) => `Could be: ${names}`,
 };
 
+/** The page with every feature and how to try it. What it says of each one is in `features.json`. */
+export const testing = {
+  title: "Features and how to test",
+  admin: adminLink.name,
+  list: "All features",
+  all: "All features",
+  counts: (on: number, off: number) => `${on} ready to try, ${off} switched off here. The newest stand first.`,
+  before: "Before you start",
+  beforeAbout: "What to know for every test, and why some features are off here.",
+  ready: (on: number) => `Ready to try: ${on}`,
+  off: (off: number) => `Switched off here: ${off}`,
+  somethingOff: "Switched off on the admin page",
+  since: (day: string) => `New or changed on ${day}`,
+  missing: "Still missing here:",
+  switchedOff: "Switched off on the admin page:",
+  bring: "You need:",
+  steps: "How to test",
+  good: "Then this has to be true",
+  start: "Start here",
+  changed: "What was changed",
+  rules: "For every test",
+  ruleLines: [
+    "Use two browsers, or a normal and a private window: one is you, the other is the person you call.",
+    "Wear headphones, or the two sides echo.",
+    "Use made-up names and stories. What you say to the AI goes to Sarvam, and each call costs a little.",
+    "Everything here is apart from the live site: other accounts, other data.",
+    "Never press the button to call 112. It rings the real emergency number.",
+  ],
+  offWhy: "What is off here, and why",
+  waits: {
+    setting: "Only a setting of ours is missing",
+    app: "A setting and a new Android app",
+    outside: "Something outside is missing: an account, a number or an agent",
+  },
+  version: (version: string) =>
+    `Website version ${version}. It updates itself with every push to the branch staging. The AI in calls runs apart from it, with settings of its own, and is updated by hand.`,
+};
+
 export type FeatureName =
   | "phone_alerts"
   | "join"
@@ -468,7 +506,10 @@ export type FeatureName =
   | "together"
   | "whatsapp"
   | "missed_calls"
-  | "phone_money";
+  | "phone_money"
+  | "own_line"
+  | "guard"
+  | "long_calls";
 
 /** Its name, what stops when it is switched off, and what the server needs to have it at all. */
 export const FEATURES: Record<FeatureName, { name: string; stops: string; needs: string }> = {
@@ -556,6 +597,21 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Plans for calls to phones",
     stops: "Nobody can buy one. Minutes that were paid for can still be used.",
     needs: "PHONE_MONEY, and Razorpay’s three settings to be paid",
+  },
+  own_line: {
+    name: "Calls to phones through our own line",
+    stops: "No ordinary phone rings through our own line. The other ways to a phone stay, and calls that go on aren’t cut off.",
+    needs: "DIAL, DIAL_TRUNK, WORDS_KEY and the phone line",
+  },
+  guard: {
+    name: "The guard that answers strangers",
+    stops: "It answers no new call, and a stranger’s message gets no warning that it may be fraud. What it did can still be read.",
+    needs: "GUARD, and the migration `scam_guard`",
+  },
+  long_calls: {
+    name: "Alerts for long calls",
+    stops: "No new alert goes out, and nobody new can switch it on. Those who have it read that it is paused.",
+    needs: "LONG_CALLS, the migration `long_calls`, and an Android app that is built with it",
   },
 };
 

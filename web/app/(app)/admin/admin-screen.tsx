@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useState } from "react";
 import { Back } from "@/components/back";
@@ -8,7 +9,7 @@ import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useLoad } from "@/lib/api";
-import { hint, title } from "@/lib/ui";
+import { hint, secondary, title } from "@/lib/ui";
 import { Accounts } from "./accounts";
 import { Changes } from "./changes";
 import { DailyLimit } from "./budget";
@@ -19,7 +20,7 @@ import { HowItIs } from "./health";
 import { Numbers } from "./numbers";
 import { type Line, PhoneNumbers } from "./phone-numbers";
 import { TestUsers } from "./test-users";
-import { t } from "./texts";
+import { t, testing } from "./texts";
 import { Wrote } from "./wrote";
 
 type Overview = {
@@ -29,6 +30,8 @@ type Overview = {
   /** The space that opens with the owner's code is there, and doesn't have the number. */
   first_space: boolean;
   features: Feature[];
+  /** The page with the test steps is there. Not on the live site. */
+  testing?: boolean;
 };
 
 /**
@@ -46,6 +49,11 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
           <Back to="/settings">{t.settings}</Back>
           <h1 className={title}>{t.title}</h1>
           <p className={hint}>{t.about}</p>
+          {data.testing && (
+            <Link href="/admin/testing" className={`${secondary} w-auto! self-start`}>
+              {testing.title}
+            </Link>
+          )}
           {!data.ready && <p className="border-l-4 border-danger pl-4 text-lg">{t.notReady}</p>}
         </header>
         <Column className={`${sheet} wide:col-span-2 wide:empty:hidden`}>

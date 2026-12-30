@@ -1,0 +1,101 @@
+"""Every feature, what it is and how to try it by hand, for the owner on the admin page.
+
+The entries are in `features.json`. Whoever adds or changes something that people can use adds or
+changes its entry there, in the same commit: `web/lib/test-page.test.ts` fails for a page, a switch or
+a label that doesn't fit. The repo is public, so never a password, a number, a real name or a private
+link in it. [Square brackets] are words on the screen, exactly as they stand there, and {app} is the
+app's name.
+
+Not on the live site: the steps make calls, and those belong on the test site.
+"""
+
+import json
+import os
+from datetime import date
+from functools import cache
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from .. import switches
+from ..config import app_name
+from ..switches import Feature
+from .access import TheOwner
+from .health import is_there
+
+router = APIRouter(prefix="/api/admin")
+
+FILE = Path(__file__).parent.parent / "features.json"
+OF_SWITCHES = frozenset(Feature)
+
+
+class Entry(BaseModel, extra="forbid"):
+    id: str  # also the end of its address
+    title: str
+    what: str  # it does, in one sentence
+    since: date  # it went in, or was last changed in a way that needs a new try
+    pr: int | None = None  # the pull request that brought it
+    needs: list[str] = []  # settings of the server without which it is off
+    # While it is off. setting: only a setting of ours. app: also a new Android app. outside: an
+    # account, a number or an agent somewhere else.
+    waits_for: Literal["setting", "app", "outside"] | None = None
+    missing: str | None = None  # what that is, in short
+    bring: str | None = None  # beside a browser with a space in it
+    careful: str | None = None
+    start: str | None = None  # where to begin
+    steps: list[str]
+    good: list[str]  # what has to happen
+    covers: list[str] = []  # folders in `web/app` (those in `(app)` too), and switches
+
+
+class Shown(BaseModel):
+    """`on` goes by the settings of the website. The AI in calls has its own."""
+
+    id: str
+    title: str
+    what: str
+    since: date
+    pr: int | None
+    on: bool
+    waits_for: Literal["setting", "app", "outside"] | None
+    missing: str | None
+    switched_off: list[Feature]  # on the admin page
+    bring: str | None
+    careful: str | None
+    start: str | None
+    steps: list[str]
+    good: list[str]
+
+
+class Page(BaseModel):
+    features: list[Shown]  # the newest first
+
+
+def is_shown() -> bool:
+    return os.environ.get("VERCEL_ENV") != "production"
+
+
+@cache
+def entries() -> tuple[Entry, ...]:
+    found = json.loads(FILE.read_text(encoding="utf-8").replace("{app}", app_name()))
+    every = [Entry.model_validate(one) for one in found]
+    # Those of one day stay in the order of the file.
+    return tuple(sorted(every, key=lambda one: one.since, reverse=True))
+
+
+def _shown(one: Entry) -> Shown:
+    off = [Feature(name) for name in one.covers if name in OF_SWITCHES]
+    return Shown(
+        on=all(is_there(name) for name in one.needs),
+        switched_off=[each for each in off if not switches.allows(each)],
+        **one.model_dump(exclude={"needs", "covers"}),
+    )
+
+
+@router.get("/testing")
+async def read_steps(_owner: TheOwner) -> Page:
+    if not is_shown():
+        raise HTTPException(404, "Not Found")
+    return Page(features=[_shown(one) for one in entries()])

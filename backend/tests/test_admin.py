@@ -14,7 +14,7 @@ import pytest
 from fastapi.routing import APIRoute
 
 from elefonto import phone_line, sign_in, store, switches
-from elefonto.api import access, admin, budget, costs, health, test_users, trust
+from elefonto.api import access, admin, budget, costs, health, test_steps, test_users, trust
 from elefonto.api import app as module
 from elefonto.api import overview as first_numbers
 from elefonto.config import ROOT
@@ -52,6 +52,7 @@ LOOKS = [
     ("GET", "/health", None),
     ("GET", "/budget", None),
     ("GET", "/test-users", None),
+    ("GET", "/testing", None),
     ("POST", "/accounts", {"email": TARA}),
     ("POST", "/line/look", {"email": TARA}),
 ]
@@ -212,7 +213,10 @@ FIELDS = {
         "first_space",
         "features.feature",
         "features.state",
+        "testing",
     },
+    # What we wrote about the app ourselves, and nothing about anyone.
+    ("GET", "/api/admin/testing"): {f"features.{name}" for name in test_steps.Shown.model_fields},
     ("GET", "/api/admin/overview"): {
         *("numbers.accounts", "numbers.new_week", "numbers.calls_today"),
         *("numbers.active_today", "numbers.active_7", "numbers.active_28"),
@@ -295,6 +299,7 @@ def test_every_answer_has_only_the_fields_on_this_list():
             costs.router,
             budget.router,
             test_users.router,
+            test_steps.router,
             first_numbers.router,
             health.router,
             access.router,
@@ -340,7 +345,9 @@ def test_nothing_from_inside_a_space_gets_out(home, monkeypatch):
     on_the_phone(home)
     link(home)
     home.owner.put("/api/access", json={"email": TARA, "allowed": True})
-    shown = "".join(send(home.owner, *each).text for each in LOOKS)
+    # The test steps are a file of ours, with no row of anybody's, and words such as "Sunday".
+    looks = [each for each in LOOKS if each[1] != "/testing"]
+    shown = "".join(send(home.owner, *each).text for each in looks)
     assert "Tara" in shown and MEERA in shown
     secrets = ("Kamla", "knee", "Pune", "mango", "Sunday", "low", "voice-1", KEY, "1234")
     for part in (*secrets, NUMBER, HOOK, SIGNING):

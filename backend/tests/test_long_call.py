@@ -7,10 +7,11 @@ from uuid import uuid4
 
 import pytest
 
-from elefonto import push, rings, store
+from elefonto import push, rings, store, switches
 from elefonto.config import ROOT
 from elefonto.core import long_call
 from elefonto.core.language import Language
+from elefonto.stores.admin import Kept
 
 from .world import NEVER, accept, connect, invite
 
@@ -445,3 +446,46 @@ def test_what_a_phone_shows_is_what_a_browser_shows():
             else:
                 flat = json.loads((words / "more" / f"{language}.json").read_text())
                 assert flat[f"longCalls.{name}"] == texts[language], (language, name)
+
+
+# --- switched off on the admin page
+
+
+def paused(on=True):
+    switches._heard(Kept(off=frozenset({"long_calls"} if on else ())))
+
+
+def test_while_it_is_paused_no_new_alert_goes_out_and_nobody_can_switch_it_on(world, two, parent):
+    one, _, mine, _ = two
+    paused()
+    assert parent.say(uuid4(), 20).json() == {"told": [], "alerts": 0, "fine": False}
+    assert not world.told and not world.db.rows("long_calls")
+    assert one.put(PATH, json={"people": [mine["id"]]}).status_code == 404
+    # They read that it is paused, and what they chose stays.
+    found = one.get(PATH).json()
+    assert found["paused"] and found["on"] and [each["told"] for each in found["people"]] == [True]
+    paused(False)
+    assert not one.get(PATH).json()["paused"]
+    assert parent.say(uuid4(), 20).json()["alerts"] == 1
+
+
+def test_an_alert_that_went_out_before_the_pause_still_ends(world, parent):
+    call = uuid4()
+    parent.say(call, 20)
+    paused()
+    assert parent.say(call, 45).json()["alerts"] == 1  # but not a second one
+    parent.say(call, 50, over=True)
+    assert kinds(world) == [("Tara", "long_call"), ("Tara", "long_call_over")]
+
+
+def test_the_phone_that_watches_has_the_switch_read_first(world, parent):
+    """It has no sign-in of its own, so nothing else reads the switches for it."""
+    world.db._add("service_settings", {"key": "feature:long_calls", "is_on": False}, "", {})
+    switches.forget()
+    assert parent.say(uuid4(), 20).json()["alerts"] == 0
+
+
+def test_while_it_is_paused_it_can_still_be_switched_off(world, two, parent):
+    paused()
+    assert two[0].delete(PATH).status_code == 204
+    assert two[0].get(PATH).json()["on"] is False

@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from livekit import api as livekit
 from pydantic import BaseModel, StringConstraints
 
-from .. import store, usage
+from .. import store, switches, usage
 from ..config import agent_name
 from ..core import guard, limits
 from ..core.guard import Guard, Line, Move, Outcome, Sign, State, Why
@@ -44,8 +44,13 @@ LONGEST = 500  # letters of one thing a stranger says
 TYPED_WITHIN = 5  # seconds. Nobody waits on a line, so a slow check may still count
 
 
-def may_try(user: store.User) -> bool:
+def has_it(user: store.User) -> bool:
+    """Also while it is switched off on the admin page: who is told stays the parent's own choice."""
     return guard.is_on() and user.is_owner
+
+
+def may_try(user: store.User) -> bool:
+    return has_it(user) and switches.allows(switches.Feature.GUARD)
 
 
 async def _who_tries(user: MyUser) -> store.User:
@@ -54,7 +59,14 @@ async def _who_tries(user: MyUser) -> store.User:
     return user
 
 
+async def _whose_calls(user: MyUser) -> store.User:
+    if not has_it(user):
+        raise HTTPException(404, "Off")
+    return user
+
+
 Tries = Annotated[store.User, Depends(_who_tries)]
+Parent = Annotated[store.User, Depends(_whose_calls)]
 
 
 # --- what it did
@@ -98,7 +110,7 @@ class WhoIsTold(BaseModel, extra="forbid"):
 @router.get("")
 async def read(user: MyUser) -> Page:
     rows = await calls.lately(user.id)
-    family = await calls.who_may_be_told(user.id) if may_try(user) else []
+    family = await calls.who_may_be_told(user.id) if has_it(user) else []
     return Page(
         may_try=may_try(user),
         calls=[Seen(name=(row.pop("people") or {}).get("name"), **row) for row in rows],
@@ -112,7 +124,7 @@ async def forget(user: MyUser, call_id: UUID) -> None:
 
 
 @router.put("/told/{person_id}", status_code=204)
-async def tell_them(_user: Tries, person: MyPerson, wanted: WhoIsTold) -> None:
+async def tell_them(_user: Parent, person: MyPerson, wanted: WhoIsTold) -> None:
     """The user's own decision, about their own calls."""
     if wanted.told and not (person.linked_user_id and person.is_adult and not person.stopped_at):
         raise HTTPException(409, "not_connected")

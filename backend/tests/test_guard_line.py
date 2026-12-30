@@ -4,11 +4,12 @@ import asyncio
 
 import pytest
 
-from elefonto import faults, phone_line, store
+from elefonto import faults, phone_line, store, switches
 from elefonto.core import guard
 from elefonto.core.flow import Event
 from elefonto.core.guard import Caution
 from elefonto.sarvam import recap as writer
+from elefonto.stores.admin import Kept
 
 from .test_phone_line import USER, after, call  # noqa: F401  (a fixture)
 from .test_rules import person
@@ -114,3 +115,10 @@ def test_the_column_is_asked_for_only_while_it_is_on(world, monkeypatch):
     monkeypatch.setenv("GUARD", "1")
     [found] = asyncio.run(store.other_calls_of(user["id"]))
     assert found["warning"] == guard.Caution.FRAUD
+
+
+def test_switched_off_on_the_admin_page_nothing_is_looked_at_and_the_message_is_kept(line):
+    switches._heard(Kept(off=frozenset({"guard"})))
+    line["scores"] = {"code": 0.9, "threat": 0.9}
+    take()
+    assert line["order"] == ["message"]

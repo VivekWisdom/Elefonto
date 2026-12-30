@@ -68,7 +68,8 @@ def settings() -> Settings | None:
 def may_use(user: store.User) -> Settings | None:
     """Only for the owner and accounts that the owner named, as for everything that rings phones."""
     named = phone_line.is_named(user) and user.expires_at is None
-    return settings() if named and switches.allows(Feature.RING_OUT) else None
+    on = switches.allows(Feature.RING_OUT) and switches.allows(Feature.OWN_LINE)
+    return settings() if named and on else None
 
 
 def has(user: store.User, way: Way) -> bool:

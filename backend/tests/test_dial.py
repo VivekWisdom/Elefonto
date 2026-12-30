@@ -10,7 +10,8 @@ import pytest
 from livekit import api as livekit
 from livekit import rtc
 
-from elefonto import phone_money, store
+from elefonto import phone_money, store, switches
+from elefonto.api import dial as dial_api
 from elefonto.config import ROOT
 from elefonto.core import dial, incoming
 from elefonto.core.dial import NoDial, Unreached
@@ -18,6 +19,8 @@ from elefonto.core.ring_out import NoRing
 from elefonto.core.rules import Refusal
 from elefonto.rooms import HOST, READY, RELATIVE, RINGING, CallStatus
 from elefonto.stores import numbers
+from elefonto.stores.admin import Kept
+from elefonto.switches import Feature
 from elefonto.worker import agent, by_phone
 from elefonto.worker.by_phone import PhoneCall
 
@@ -657,3 +660,13 @@ def test_a_number_and_a_yes_can_be_saved_where_only_our_own_line_rings(home):
     path = f"/api/people/{theirs['id']}/phone-ring"
     assert nobody.get(path).json()["asks"] is False
     assert nobody.post(f"{path}/yes", json={"agreed": True}).status_code == 404
+
+
+def test_switched_off_on_the_admin_page_no_new_call_rings_through_our_own_line(home):
+    owner = asyncio.run(store.find_user_by_id(home.user(home.tara)["id"]))
+    assert dial_api.may_use(owner) is not None
+    for feature in (Feature.OWN_LINE, Feature.RING_OUT):
+        switches._heard(Kept(off=frozenset({feature})))
+        assert dial_api.may_use(owner) is None
+        assert press(home).status_code == 404
+    assert not home.rung

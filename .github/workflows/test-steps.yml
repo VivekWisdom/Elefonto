@@ -1,5 +1,5 @@
-# The page /testing on the test site says how to try each feature. So a pull request that changes what
-# people can use has to change web/app/testing/features.ts too, or say in its text that there is
+# The page /admin/testing on the test site says how to try each feature. So a pull request that changes what
+# people can use has to change backend/src/elefonto/features.json too, or say in its text that there is
 # nothing new to test.
 name: Test steps
 
@@ -32,11 +32,11 @@ jobs:
           changed=$(git diff --name-only "$BASE...HEAD")
           if ! grep -E '^(web/(app|components)|backend/src|mobile/src)/' <<< "$changed" | grep -qvE '\.test\.'; then
             echo "Nothing that people use was changed."
-          elif grep -qx 'web/app/testing/features.ts' <<< "$changed"; then
+          elif grep -qx 'backend/src/elefonto/features.json' <<< "$changed"; then
             echo "The test steps were changed too."
           elif grep -qi 'nothing new to test' <<< "$TEXT"; then
             echo "The pull request says that there is nothing new to test."
           else
-            echo "::error::Add or change the steps in web/app/testing/features.ts, or write \"Nothing new to test\" and why in the pull request."
+            echo "::error::Add or change the steps in backend/src/elefonto/features.json, or write \"Nothing new to test\" and why in the pull request."
             exit 1
           fi

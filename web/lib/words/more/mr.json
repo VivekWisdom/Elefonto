@@ -1329,6 +1329,7 @@
   "longCalls.switchOff": "बंद करा",
   "longCalls.isOn": "हे सुरू आहे.",
   "longCalls.waits": "हे सुरू आहे, पण खाली Android ची परवानगी अजून बाकी आहे.",
+  "longCalls.paused": "सध्या हे थांबलेलं आहे. बराच वेळ चाललेल्या कॉलबद्दल कोणालाही कळवलं जात नाही.",
   "longCalls.calls": "साधे फोन कॉल",
   "longCalls.callsHow": "कोण फोन करतंय आणि कॉल चालू आहे का, हे या अ‍ॅपने बघावं का, असं Android विचारतं. आम्ही प्रत्येक कॉल येऊ देतो. Android असं एकाच अ‍ॅपला करू देतं, म्हणून Truecaller सारखं अ‍ॅप मग हे काम करत नाही.",
   "longCalls.whatsapp": "WhatsApp कॉल",

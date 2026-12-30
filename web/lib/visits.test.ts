@@ -14,7 +14,7 @@ test("only pages that are open to everyone are counted", () => {
   // A new page isn't counted until someone decides that it may be.
   assert.deepEqual(
     folders.filter((folder) => !isCounted(folder)).sort(),
-    ["(app)", "app", "call", "connect", "family", "help", "judges", "message", "phone", "ring", "setup", "suggest-language", "sw.js", "talk", "testing"],
+    ["(app)", "app", "call", "connect", "family", "help", "judges", "message", "phone", "ring", "setup", "suggest-language", "sw.js", "talk"],
   );
   assert.equal(isCounted(null), false);
 });

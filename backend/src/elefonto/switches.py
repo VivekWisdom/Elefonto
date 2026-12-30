@@ -53,6 +53,9 @@ class Feature(StrEnum):
     WHATSAPP = "whatsapp"
     MISSED_CALLS = "missed_calls"
     PHONE_MONEY = "phone_money"
+    OWN_LINE = "own_line"
+    GUARD = "guard"
+    LONG_CALLS = "long_calls"
 
 
 class _Memory:

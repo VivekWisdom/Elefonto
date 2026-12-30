@@ -135,6 +135,7 @@ from . import (
     places,
     practice,
     ring_out,
+    test_steps,
     timed_calls,
     together,
     trust,
@@ -194,6 +195,7 @@ app.include_router(minutes_paid.router)
 app.include_router(tests.router)
 app.include_router(overview.router)
 app.include_router(health.router)
+app.include_router(test_steps.router)
 # After all others under /api/admin, because it answers for the rest of it.
 app.include_router(admin.router)
 app.include_router(families.router)

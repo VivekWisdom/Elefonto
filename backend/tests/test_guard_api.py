@@ -6,13 +6,14 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from elefonto import guarding, notify, rings, usage
+from elefonto import guarding, notify, rings, switches, usage
 from elefonto.api import app as module
 from elefonto.api import guard as page
 from elefonto.core.guard import Heard, Outcome, Sign
 from elefonto.core.language import Language
 from elefonto.sarvam import guard as checker
 from elefonto.stores import guard as calls
+from elefonto.stores.admin import Kept
 
 from .world import ALWAYS, NEVER, connect
 
@@ -355,3 +356,20 @@ def test_both_ways_to_try_it_count(typed, monkeypatch):
     turn(typed, turn(typed).json()["call"], said="Hello")
     ring_it(typed)
     assert asked == ["guard_turn", "guard"]
+
+
+# --- switched off on the admin page
+
+
+def test_switched_off_it_answers_nobody_new_and_what_it_did_stays(home):
+    call_id = ring_it(home)
+    finish(home, call_id)
+    switches._heard(Kept(off=frozenset({"guard"})))
+    assert home.parent.post("/api/guard/calls", json={}).status_code == 404
+    assert home.parent.post("/api/guard/try", json={"language": "en"}).status_code == 404
+    page = home.parent.get("/api/guard").json()
+    assert page["may_try"] is False and [one["id"] for one in page["calls"]] == [str(call_id)]
+    assert home.parent.get(f"/api/guard/calls/{call_id}").status_code == 200
+    # Who is told stays the parent's own choice.
+    assert page["family"] and tell_her(home, False).status_code == 204
+    assert home.parent.delete(f"/api/guard/calls/{call_id}").status_code == 204

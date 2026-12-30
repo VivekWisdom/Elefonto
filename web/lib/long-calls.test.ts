@@ -62,6 +62,7 @@ afterEach(() => page?.leave());
 
 const mine = (more: Partial<Mine> = {}): Mine => ({
   on: false,
+  paused: false,
   people: [
     { id: 1, name: "Meera", told: false },
     { id: 2, name: "Ravi", told: false },
@@ -273,4 +274,19 @@ test("in every language the notice has a place for the names, and nobody is call
     const all = Object.values(words.longCalls).map(String).join(" ");
     assert.doesNotMatch(all, /scam|fraud|cheat|स्कैम|ठग|धोखेबाज़|ধোঁকা|মোসাদ|ஏமாற்று|మోస|ವಂಚ|തട്ടിപ്പ|फसव|છેતર|ਠੱਗ|ଠକ/i, language);
   }
+});
+
+test("while the service has it switched off, the page says so and offers no switching on", async () => {
+  inApp();
+  answers[`GET ${PATH}`] = mine({ paused: true });
+  await open("LongCallsScreen");
+  assert.ok(page.text().includes(t.paused));
+  assert.ok(!page.all("button").some((one) => one.text === t.switchOn));
+  page.leave();
+  // Someone who had it on isn't told that it works, and can still switch it off.
+  inApp({ on: true, calls: true });
+  answers[`GET ${PATH}`] = { ...told, paused: true };
+  await open("LongCallsScreen");
+  assert.ok(page.text().includes(t.paused) && !page.text().includes(t.isOn));
+  assert.ok(page.all("button").some((one) => one.text === t.switchOff));
 });

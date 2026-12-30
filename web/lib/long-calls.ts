@@ -13,7 +13,7 @@ export type MyAlert = {
   twice: boolean;
   told: string[];
 };
-export type Mine = { on: boolean; people: OneOfThem[]; alerts: MyAlert[] };
+export type Mine = { on: boolean; paused: boolean; people: OneOfThem[]; alerts: MyAlert[] };
 /** What someone who was told sees. */
 export type Told = { id: string; person_id: number; name: string; minutes: number; state: State };
 

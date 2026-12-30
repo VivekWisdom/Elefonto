@@ -283,7 +283,8 @@ test("after a change the log is read again", async () => {
 
 test("it is in English in every language, with its texts beside it", async () => {
   assert.equal((await page(bn)).text(), (await page(en)).text());
-  for (const file of readdirSync(FOLDER)) {
+  for (const file of readdirSync(FOLDER, { recursive: true, encoding: "utf8" })) {
+    if (!/\.tsx?$/.test(file)) continue; // a folder
     const source = readFileSync(new URL(file, FOLDER), "utf8");
     assert.doesNotMatch(source, /useWords/, file);
     // No small underlined links, and every request through `api`.

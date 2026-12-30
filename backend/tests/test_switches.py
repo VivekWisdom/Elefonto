@@ -70,6 +70,9 @@ ALL = {
     "whatsapp",
     "missed_calls",
     "phone_money",
+    "own_line",
+    "guard",
+    "long_calls",
 }
 
 
@@ -125,7 +128,8 @@ def test_every_setting_on_the_server_switches_its_feature_on(shared, monkeypatch
     whatsapp = ("NUMBER_ID", "TOKEN", "APP_SECRET", "VERIFY", "TEMPLATE")
     settings_ |= {"WHATSAPP": "1"} | {f"WHATSAPP_{name}": "w" for name in whatsapp}
     settings_ |= {"MISSED_CALLS": "1", "MISSED_NUMBER": "+915550000009", "MISSED_SECRET": "m" * 32}
-    settings_ |= {"PHONE_MONEY": "1"}
+    settings_ |= {"PHONE_MONEY": "1", "GUARD": "1", "LONG_CALLS": "1"}
+    settings_ |= {"DIAL": "1", "DIAL_TRUNK": "ST_made_up"}
     for name, value in settings_.items():
         monkeypatch.setenv(name, value)
     found = admin.on_the_server()

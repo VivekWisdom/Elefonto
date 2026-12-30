@@ -14,12 +14,13 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import notify, rings, store
+from .. import notify, rings, store, switches
 from ..core import long_call
 from ..core.long_call import State
 from ..core.rules import Person, connected
 from ..stores import accounts
 from ..stores import long_call as kept
+from ..switches import Feature
 from . import phone
 from .direct_texts import _their_side as both_sides
 from .who import MyAccount, me, my_account
@@ -61,6 +62,7 @@ class MyAlert(BaseModel):
 
 class Mine(BaseModel):
     on: bool
+    paused: bool  # switched off on the admin page: no new alert goes out, whatever they chose
     people: list[OneOfThem]  # who can be chosen
     alerts: list[MyAlert]  # of the last day
 
@@ -102,6 +104,10 @@ class Hears:
     person: Person
     account: store.User
     theirs: Person
+
+
+def _allowed() -> bool:
+    return switches.allows(Feature.LONG_CALLS)
 
 
 async def _who_hears(user: store.User) -> list[Hears]:
@@ -171,7 +177,8 @@ async def read_mine(user: MyAccount) -> Mine:
     people = [
         OneOfThem(id=one.id, name=one.name, told=one.id in told) for one in await _can_choose(user)
     ]
-    return Mine(on=await kept.is_watched(user.id), people=people, alerts=alerts)
+    on = await kept.is_watched(user.id)
+    return Mine(on=on, paused=not _allowed(), people=people, alerts=alerts)
 
 
 @router.put("")
@@ -181,6 +188,8 @@ async def switch_on(
     """Only from the phone that will watch, so its sign-in ends this too. The key is for that phone."""
     from . import app
 
+    if not _allowed():
+        raise HTTPException(404, "Off")
     session = app.key_of(space) if space else ""
     if not session.startswith(store.SIGNED_IN):
         raise HTTPException(403, "sign_in_first")
@@ -212,6 +221,7 @@ async def _by_key(authorization: str) -> store.User:
     user = None
     if scheme.lower() == "bearer" and key:
         user = await kept.whose_phone(phone.fingerprint(key))
+        await switches.fresh()
     if user is None:
         raise HTTPException(401, "This phone doesn't watch any more")
     return user
@@ -243,11 +253,12 @@ async def hear_word(
     word: Word, later: BackgroundTasks, user: Annotated[store.User, Depends(_watching)]
 ) -> Said:
     """The same word twice tells nobody twice. The answer says all that went out so far, because the
-    phone may have missed an earlier one, and has to show each alert to its owner."""
+    phone may have missed an earlier one, and has to show each alert to its owner. While it is switched
+    off on the admin page no new alert goes out. The end of one that did still does."""
     call, hears = await kept.find(user.id, word.call), await _who_hears(user)
     rows = await kept.rows_told(word.call) if call else set()
     if not rows:  # nobody has heard of it yet, also if we broke off in the middle of that
-        if not hears or not await _begin(word, user, new=call is None):
+        if not _allowed() or not hears or not await _begin(word, user, new=call is None):
             return Said(told=[], alerts=0)
         await kept.note_told(word.call, [one.theirs.id for one in hears])
         if word.over:
@@ -263,7 +274,7 @@ async def hear_word(
     if word.over:
         if not call.ended_at:
             _tell(later, word.call, told, OVER)
-    elif _again_now(word, call) and hears and await kept.tell_again(word.call):
+    elif _allowed() and _again_now(word, call) and hears and await kept.tell_again(word.call):
         await kept.note_told(word.call, [one.theirs.id for one in hears])
         _tell(later, word.call, hears, LONG)
         told, alerts = hears, 2
