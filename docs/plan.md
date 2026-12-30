@@ -1188,6 +1188,25 @@ People who take turns say about 10 to 12 sentences a minute. So up to six langua
 
 **To do before it is switched on:** one real sentence through Bulbul's sound in pieces, `supabase db push` (table `family_calls`), `FAMILY_CALL=1` for the API and the worker, and one call with real people. A twelfth live connection to Saaras has never been tried: here the live connections were bridged.
 
+## M43: the long-call alert, on real phones (next, built, switched off)
+
+Decided by the user on 30 December: it is developed further and tested on the live site. The Android app opens the live site, and a test app would need Google's key and a build of its own. What is built is in [PROGRESS.md](../PROGRESS.md), and the list of what to try on two phones in [mobile/README.md](../mobile/README.md).
+
+1. **The code gets to the live site.** None of it is on `main` yet. It comes with everything else on `develop`, which stays switched off there until its own settings are set.
+2. **The migrations** that the live database doesn't have yet, `long_calls` among them, before that code goes online.
+3. **`LONG_CALLS=1`** on Vercel, for the live site only then. Until an app with the alert is out, `/admin` can hide it.
+4. **An app with the alert,** built with the profile `phone-long-calls` and given only to the user's own two phones. The download that everyone gets stays as it is.
+5. **Trying it** with made-up calls between the user's own phones, first with 2 minutes in place of 20. That needs a build and a server setting of its own, because both sides have the same times.
+6. **Then the decision** whether 20 and 45 minutes are right, and whether everyone gets this app.
+
+Each of the steps 1 to 4 changes something live, so each needs the user's yes.
+
+## M44: buying minutes, with Razorpay (on hold)
+
+Put on hold by the user on 30 December, to be picked up later. The code is built and tested with a made-up Razorpay, and has never spoken to the real one. Minutes are counted without it (`PHONE_MONEY=1` on the test site), but nobody can buy any.
+
+When it is picked up, the ten steps in [phone-money.md](phone-money.md#what-the-owner-has-to-do) are the order: prices, an accountant and somebody who knows telecom law, an account at Razorpay in test mode, its key and webhook on the test site, one purchase and one refund there, and only then the live key.
+
 ## Order
 
 **Before the deadline (29 December):**
