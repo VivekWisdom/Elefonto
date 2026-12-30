@@ -110,14 +110,26 @@ const Inside = createContext<{
   more: NO_MORE,
 });
 
+const never = () => () => {};
+
+/**
+ * False while the browser takes over a part that the server drew. The menu is taken over late, when we
+ * may know already whose space it is. The server never does, and React throws away what looks different.
+ */
+function useTakenOver() {
+  return useSyncExternalStore(never, () => true, () => false);
+}
+
 /** Whose space it is. Null until we know, and without a space. */
 export function useMe() {
-  return useContext(Inside).me;
+  const { me } = useContext(Inside);
+  return useTakenOver() ? me : null;
 }
 
 /** Whether the server has said, or failed to say, whose space it is. Until then `useMe` means nothing. */
 export function useAsked() {
-  return useContext(Inside).asked;
+  const { asked } = useContext(Inside);
+  return useTakenOver() && asked;
 }
 
 /** On the tour: the screens inside belong to someone made up, or to nobody. */
