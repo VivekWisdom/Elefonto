@@ -22,6 +22,7 @@ import { Thread } from "@/components/thread";
 import { VoiceMessage } from "@/components/voice-message";
 import { ApiError, api, useLoad } from "@/lib/api";
 import { langOf } from "@/lib/languages";
+import { useLookAgain } from "@/lib/look-again";
 import { lastTalked, type Me, type Person, relationInside } from "@/lib/people";
 import { callPage, ringsPhone } from "@/lib/phones";
 import { dayAndMonth } from "@/lib/times";
@@ -70,6 +71,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
   const [editing, setEditing] = useState(false);
   const [changes, setChanges] = useState(0); // to what they kept
   const [voiced, setVoiced] = useState(0); // messages in the user's voice, which the chat shows
+  useLookAgain(reload, !editing && !busy);
 
   if (!person) {
     if (failed instanceof ApiError && [404, 422].includes(failed.status)) {

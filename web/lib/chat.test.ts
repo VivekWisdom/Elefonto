@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { beforeEach, test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import { AGREED, madeUpMe, madeUpSpace } from "./made-up-people.ts";
 import { screen } from "./testing/screen.ts";
 import { en } from "./words/en.ts";
@@ -28,6 +28,7 @@ const answer = {
   kind: "answer", at: "2026-12-13T10:00:00Z", id: "m1", text: "ठीक हूँ", shown: "I am fine", urgent: false,
 };
 
+const quiet = { addEventListener: () => {}, removeEventListener: () => {} };
 beforeEach(() => {
   asked.length = 0;
   [silent, broken] = [[], []];
@@ -37,7 +38,8 @@ beforeEach(() => {
     [HELP]: null,
   };
   Object.assign(globalThis, {
-    window: { location: { pathname: "/people/1", search: "", origin: "https://example.test" } },
+    window: { location: { pathname: "/people/1", search: "", origin: "https://example.test" }, ...quiet },
+    document: { visibilityState: "visible", ...quiet },
     fetch: async (path: string, { method = "GET" }: RequestInit = {}) => {
       asked.push(`${method} ${path}`);
       const plain = path.split("?")[0];
@@ -49,9 +51,15 @@ beforeEach(() => {
   });
 });
 
+const open: { leave: () => void }[] = []; // an open page looks again and again
+afterEach(() => {
+  for (const one of open.splice(0)) one.leave();
+});
 const page = async () => {
   const { PersonScreen } = await import("../app/(app)/people/[id]/person-screen.tsx");
-  return screen(PersonScreen, { id: String(AGREED) }, en);
+  const shown = await screen(PersonScreen, { id: String(AGREED) }, en);
+  open.push(shown);
+  return shown;
 };
 const box = (shown: Awaited<ReturnType<typeof page>>) =>
   shown.all("div").find((one) => one.props.role === "log");
@@ -197,19 +205,20 @@ test("the box for help waits for nothing else on the page, and outlives it", asy
 });
 
 test("the box for help is asked for again when it couldn't be read", async () => {
-  const [real, later] = [globalThis.setInterval, [] as (() => void)[]];
+  const { setInterval, clearInterval } = globalThis;
+  const later: (() => void)[] = [];
   Object.assign(globalThis, { setInterval: (run: () => void) => later.push(run), clearInterval: () => null });
   try {
     broken = [HELP];
     const shown = await page();
-    assert.equal(later.length, 1);
+    assert.equal(later.length, 2); // this one, and the page itself
     broken = [];
     answers[HELP] = { ...answer, shown: "I fell", urgent: true };
-    later[0]();
+    for (const look of later) look();
     await shown.sized(0);
     assert.ok(shown.text().includes("I fell"));
   } finally {
-    globalThis.setInterval = real;
+    Object.assign(globalThis, { setInterval, clearInterval });
   }
 });
 
@@ -257,4 +266,32 @@ test("a message in one's own voice stands with the other sections, and not below
   const text = (await page()).text();
   assert.ok(text.indexOf(en.family.sayTitle) > text.indexOf(en.thread.title));
   assert.equal(text.split(en.family.sayTitle).length, 2);
+});
+
+/** What the browser tells an open page, and the timers that it set. */
+function browser() {
+  const heard: [string, () => void][] = [];
+  const listen = { addEventListener: (name: string, run: () => void) => void heard.push([name, run]), removeEventListener: () => null };
+  const tell = (name: string) => heard.filter(([one]) => one === name).forEach(([, run]) => run());
+  Object.assign(globalThis.window, listen);
+  const document = { visibilityState: "visible", ...listen };
+  Object.assign(globalThis, { document });
+  return { tell, document };
+}
+
+test("a page that stays open shows by itself that they asked us to stop", async () => {
+  const { tell, document } = browser();
+  const shown = await page();
+  assert.ok(shown.text().includes(en.sendLink));
+  answers[`/api/people/${AGREED}`] = { ...theirs, stopped: true, cannot_ring: "stopped" };
+  tell("focus");
+  await shown.settle();
+  assert.ok(!shown.text().includes(en.sendLink), "the button is gone without loading the page again");
+  assert.ok(shown.text().includes(en.whyNot.stopped));
+  // In a tab that nobody sees it asks for nothing.
+  document.visibilityState = "hidden";
+  const before = asked.length;
+  tell("visibilitychange");
+  await shown.settle();
+  assert.equal(asked.length, before);
 });

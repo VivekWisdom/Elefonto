@@ -15,7 +15,8 @@ const TEXT = "  Hi <b>Mammi</b>\nwww.example.com  ";
 
 function at(pathname: string, hash = "") {
   const location = { pathname, search: "", hash, origin: "https://example.test" };
-  Object.assign(globalThis, { window: { location, addEventListener: () => {}, removeEventListener: () => {} } });
+  const quiet = { addEventListener: () => {}, removeEventListener: () => {} };
+  Object.assign(globalThis, { window: { location, ...quiet }, document: { visibilityState: "visible", ...quiet } });
 }
 
 beforeEach(() => {
@@ -99,7 +100,9 @@ test("only someone of 18 or over who may be called can be written to", async () 
     };
     const { PersonScreen } = await import("../app/(app)/people/[id]/person-screen.tsx");
     const shown = await screen(PersonScreen, { id: String(AGREED) }, en);
-    return shown.all("textarea").some((one) => one.props["aria-label"] === en.chat.write);
+    const writes = shown.all("textarea").some((one) => one.props["aria-label"] === en.chat.write);
+    shown.leave();
+    return writes;
   };
   assert.equal(await look({}), true); // also without a copied voice, and with those switched off
   assert.equal(await look({ is_adult: false }), false);
