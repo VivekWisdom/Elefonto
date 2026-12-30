@@ -1127,13 +1127,16 @@ Asked for on 28 December: messages should look like a chat that goes both ways, 
 
 **Decided on 28 December:** texts stay until their owner deletes them. A link still ends after 7 days.
 
-## M42: set-time calls that bring you in (built, switched off, never tried on a real call)
+## M42: told when they are free, and brought in (built, switched off, never tried on a real call)
 
 Asked for on 30 December. At a time that the user set, the AI rings, asks whether they are free to talk with the user, and tells the user. One press puts the two together. If the user doesn't come, the AI keeps them company as before. The design with everything that can happen: [2026-12-30-set-time-calls-that-bring-you-in-design.md](superpowers/specs/2026-12-30-set-time-calls-that-bring-you-in-design.md). The agent's side: [voice-agents/bring-in.md](../voice-agents/bring-in.md).
 
 1. **Three older faults,** found while planning: done.
 2. **The call that brings the user in,** on their own phone or in the app: built with made-up services.
-3. **The same notice for calls by link,** and joining them again after a reload: open.
+3. **The same notice for calls by link:** built with made-up services, off without `FREE_NOTICE=1`. When somebody opens a link and says yes, the user's other browsers and Android phones say so, and a press opens the page of that call. The page says every four seconds that it is in front of the user, and then there is no notice. Whatever comes of the call, the notice changes to that.
+4. **Joining again after a reload or in another tab:** built. The address of the page has the call's ID behind the `#`, never its key: the server gives that only to whoever is signed in as the user who made the call. This needs no setting.
+
+**Left as it is:** once the two talk, nobody can come back into the call after a reload. The page then says that they talked. And whoever closes the page and has no notifications finds the call again only by its address, not on Today.
 
 ## M41: a family call (built, switched off)
 

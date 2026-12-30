@@ -19,7 +19,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import faults, notify, phone_line, phone_money, rings, store, switches, usage
+from .. import faults, notify, phone_line, phone_money, store, switches, usage
 from ..core import bring_in as rules
 from ..core import incoming
 from ..core import together as talks
@@ -44,7 +44,6 @@ router = APIRouter()
 ANSWERS_WITHIN = 1.5  # seconds for all of it. Somebody waits in silence meanwhile
 READS_WITHIN = 1.0  # of them, for Prism
 LARGEST = 100_000  # bytes. Five minutes of talk are far less
-FREE_FOR = 5 * 60  # seconds after which "free now" is no news any more
 
 
 # --- whether, and how
@@ -231,18 +230,15 @@ def _tag(call: Brought) -> str:
 
 async def _show(call: Brought, kind: notify.Kind, *, only_phones: bool = False) -> None:
     free = kind is notify.Kind.FREE_NOW
-    waits = FREE_FOR if free else None
-    note = notify.Note(
-        kind, call.person, str(call.id) if free else "", replaces=_tag(call), lasts=waits
+    await notify.about_free(
+        call.user,
+        call.person,
+        kind,
+        _tag(call),
+        call_id=str(call.id) if free else "",
+        waits=notify.FREE_FOR if free else None,
+        browsers=not only_phones,
     )
-    telling = [
-        rings.say_brought(
-            call.user, call.person, kind, _tag(call), ring_id=call.id if free else None, waits=waits
-        )
-    ]
-    if not only_phones:
-        telling.append(notify.tell(call.user, note))
-    await asyncio.gather(*telling)
 
 
 async def is_over(ring_id: UUID) -> None:

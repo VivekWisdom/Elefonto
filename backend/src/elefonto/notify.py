@@ -88,6 +88,7 @@ class Kind(StrEnum):
     SPENT = "spent"
 
 
+FREE_FOR = 5 * 60  # seconds after which "free now" is no news any more
 ABOUT_US = {Kind.BROKEN: "/numbers", Kind.NEARLY_SPENT: "/admin", Kind.SPENT: "/admin"}
 
 FROM_GUARD = (Kind.GUARD_AWAY, Kind.GUARD_WORRY, Kind.GUARD_MESSAGE, Kind.GUARD_DANGER)
@@ -305,6 +306,34 @@ async def tell(user: store.User, note: Note, *, only: str | None = None) -> bool
         return await _tell_browsers(user, note, only)
     both = _tell_browsers(user, note, only), rings.for_help(user, note.person, note.call_id)
     return any(await asyncio.gather(*both))
+
+
+def says_free() -> bool:
+    """Whether this server tells the user that somebody is free on a call by link."""
+    return os.environ.get("FREE_NOTICE") == "1"
+
+
+async def about_free(
+    user: store.User,
+    person: Person,
+    kind: Kind,
+    tag: str,
+    *,
+    call_id: str = "",
+    waits: int | None = None,
+    phones: bool = True,
+    browsers: bool = True,
+) -> None:
+    """They are free to talk with the user now, or that is over: in browsers and as a line on their own
+    phones, which never rings. `tag`: of the line that it replaces. `call_id`: the page with the button."""
+    telling = []
+    if phones:
+        telling.append(
+            rings.say_brought(user, person, kind, tag, call_id=call_id or None, waits=waits)
+        )
+    if browsers:
+        telling.append(tell(user, Note(kind, person, call_id, replaces=tag, lasts=waits)))
+    await asyncio.gather(*telling)
 
 
 async def _tell_browsers(user: store.User, note: Note, only: str | None) -> bool:

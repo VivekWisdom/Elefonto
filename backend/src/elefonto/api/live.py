@@ -22,7 +22,7 @@ from ..core.incoming import via_of
 from ..stores import live
 from ..stores.live import Live
 from ..switches import Feature
-from . import bring_in
+from . import bring_in, by_link
 from .help import MyUser
 
 logger = logging.getLogger("elefonto.live")
@@ -41,6 +41,9 @@ class LiveView(BaseModel):
     help: UUID | None = None  # they may need help: the alert to open instead of this page
     # A call that the AI placed at a set time, to bring the user in. Then only this says how it goes.
     brings: bring_in.BroughtView | None = None
+    # A call by link, or through our own line. The page where it was made has the button for it.
+    by_link: bool = False
+    was_free: bool = False  # and only then: they could have talked, and it came to nothing
 
 
 class OnTheLine(BaseModel):
@@ -108,7 +111,9 @@ async def read_live(live_id: UUID, user: MyUser) -> LiveView:
             help=help_id,
             brings=seen,
         )
-    call = await my_live(live_id, user)
+    call = await live.find(user.id, live_id)
+    if call is None:
+        return await _by_link(live_id, user)
     help_id = await _needs_help(call, user)
     state, can_join = state_of(call, datetime.now(UTC)), False
     if state in ("on", "joining") and not call.told_agent_at:
@@ -118,6 +123,19 @@ async def read_live(live_id: UUID, user: MyUser) -> LiveView:
             state = "on"  # also if they had pressed: nobody is put through now
     return LiveView(
         state=state, name=call.name, person_id=call.person_id, can_join=can_join, help=help_id
+    )
+
+
+async def _by_link(call_id: UUID, user: store.User) -> LiveView:
+    call = await by_link.find_mine(call_id, user)
+    seen = await by_link.look(call)
+    return LiveView(
+        state="over" if seen.over else "on",
+        name=call.person.name,
+        person_id=call.person.id,
+        help=seen.help,
+        by_link=True,
+        was_free=seen.was_free,
     )
 
 

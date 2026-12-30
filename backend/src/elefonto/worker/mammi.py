@@ -511,6 +511,7 @@ class ActedCall(Call):
     """The real call, except that nothing it learns from Mammi counts as someone's own decision."""
 
     may_hurry = False  # nobody is there to wait for an answer
+    tells_free = False  # the visitor made this call a moment ago, and nobody real waits
 
     def __init__(self, ctx: JobContext, record: store.Call) -> None:
         # No notes from earlier calls, and nothing the user kept: it would be marked as told.

@@ -14,6 +14,7 @@ HOST = "host"
 ANSWER_TOPIC = "host-answer"
 DECLINE = b"decline"
 NO_TRANSLATION = b"no-translation"  # either of them can send this
+WATCHING = b"watching"  # the user has the page of this call in front of them right now
 WAITING = "waiting"  # the state before the AI is there. The flow knows the others
 # Only when their ordinary phone is rung, and before anyone has picked up.
 READY = "ready"  # the AI is there with its first lines, so the phone may ring now
@@ -53,10 +54,15 @@ class CallStatus:
     join_by: float | None = None  # Unix time the join prompt closes
     acted: bool = False  # the AI plays the person who was called too, so it stays with the user
     trial: bool = False  # only to try the app, so it takes only some of the AI's places
+    notice: bool = False  # the user was told outside the page of this call that they are free
 
     def dump(self) -> str:
         values = asdict(self)
-        for late in ("acted", "trial"):  # a server from before these fields couldn't read them
+        for late in (
+            "acted",
+            "trial",
+            "notice",
+        ):  # a server from before these fields couldn't read them
             if not values[late]:
                 del values[late]
         return json.dumps(values, ensure_ascii=False)

@@ -137,7 +137,7 @@ test("the main button says in every language that a mother is meant and that she
 test("the microphone is asked for only with Join when an AI plays her", () => {
   const ring = read("app/ring/ring-screen.tsx");
   assert.match(ring, /if \(way !== "live"\) await allowMicrophone\(\);/);
-  assert.match(ring, /if \(join && call\.actor\) \{ const allowed = await allowMicrophone\(\)/);
+  assert.match(ring, /if \(join && \(call\.actor \|\| foundFor !== null\)\) \{ const allowed = await allowMicrophone\(\)/);
   assert.match(ring, /way === "live" && \{ actor: true \}/);
   assert.match(ring, /chosenWay === "live" && !me\?\.mammi_can_answer/);
 });

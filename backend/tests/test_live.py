@@ -233,7 +233,8 @@ def test_the_notification_says_only_who_and_what():
 def test_only_the_user_whose_call_it_is_may_look_or_press(house):
     live_id = on_the_phone(house)
     found = {"state": "on", "name": "Kamla", "person_id": house.kamla["id"], "can_join": True}
-    assert look(house.owner, live_id) == found | {"help": None, "brings": None}
+    found |= {"help": None, "brings": None, "by_link": False, "was_free": False}
+    assert look(house.owner, live_id) == found
     house.user(house.other)["phone_access"] = True
     for client in (house.other, house.browser()):
         assert client.get(f"/api/live/{live_id}").status_code in (401, 404)
@@ -570,6 +571,8 @@ def test_a_late_end_does_not_close_the_call_after_a_redial(house):
             "can_join": True,
             "help": None,
             "brings": None,
+            "by_link": False,
+            "was_free": False,
         }
 
 

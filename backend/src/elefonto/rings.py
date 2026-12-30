@@ -429,12 +429,12 @@ async def say_brought(
     kind: str,
     about: str,
     *,
-    ring_id: UUID | None = None,
+    call_id: object = None,
     waits: int | None = None,
 ) -> bool:
-    """Everything about a call that brings the user in. `ring_id`: they are free now, and the page of
+    """Everything about a call that brings the user in. `call_id`: they are free now, and the page of
     that call has the button."""
-    page = f"/live#{ring_id}" if ring_id else f"/people/{person.id}"
+    page = f"/live#{call_id}" if call_id else f"/people/{person.id}"
     text, urgent = BROUGHT[kind][Language(user.language)], waits is not None
     more = {"waits": waits} if urgent else {}
     return await _show(
