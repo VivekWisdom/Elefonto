@@ -18,14 +18,15 @@ def model(monkeypatch):
     seen: list[dict] = []
     says: dict[str, dict | None] = {}
 
-    async def ask(_seconds, _sarvam, questions, state):
+    async def ask(_seconds, _sarvam, questions, state, **_):
         said = state["person_replied"]
         seen.append({"questions": set(questions), **state})
         found = says.get(said, {})
         if found is None:
             return None
         scores = CALM | QUIET | found
-        answers = {key: {"noul": scores[key]} for key in questions if key != "reply"}
+        looked = {"stop_again", "something_else"} & found.keys()
+        answers = {key: {"noul": scores[key]} for key in {*questions, *looked} - {"reply"}}
         if "reply" in questions:
             choice = found.get("reply", "unclear")
             answers["reply"] = {"choice": choice, "probabilities": {choice: 0.9}}
@@ -101,8 +102,8 @@ def test_a_stop_counts_also_if_the_other_question_got_no_answer(model, monkeypat
     model.says["Never call me again"] = {"stop": 0.9}
     whole = prism.ask_safely
 
-    async def half(seconds, sarvam, questions, state):
-        return None if "talk_now" in questions else await whole(seconds, sarvam, questions, state)
+    async def half(*asked, **more):
+        return None if "talk_now" in asked[2] else await whole(*asked, **more)
 
     monkeypatch.setattr(prism, "ask_safely", half)
     found = listen("Never call me again")
@@ -116,9 +117,51 @@ def test_prism_is_told_if_somebody_else_had_the_phone(model):
 
 
 def test_an_answer_that_makes_no_sense_counts_as_none(model, monkeypatch):
-    async def odd(*_):
+    async def odd(*_, **__):
         return {"stop": {}}
 
     monkeypatch.setattr(prism, "ask_safely", odd)
     found = first("Yes")
     assert not found.read and not found.yes
+
+
+@pytest.mark.parametrize("second", [None, 5, 0.01])
+def test_a_stop_is_only_for_good_if_the_second_look_came_in_time(monkeypatch, second):
+    """The agent waits, so both looks together have the time of one. `None`: Prism fails."""
+    said = "Never call me again"
+
+    async def ask(_sarvam, questions, _state):
+        if "stop_again" in questions:
+            if second is None:
+                raise TimeoutError
+            await asyncio.sleep(second)
+            return {"stop_again": {"noul": 0.95}, "something_else": {"noul": 0.05}}
+        scores = CALM | QUIET | {"stop": 0.95}
+        return {key: {"noul": scores[key]} for key in questions if key != "reply"} | {
+            "reply": {"choice": "unclear", "probabilities": {"unclear": 0.9}}
+        }
+
+    monkeypatch.setattr(prism, "ask", ask)
+
+    async def timed():
+        began = asyncio.get_running_loop().time()
+        found = await bring_in.listen(None, said, ASKS, "Vivek", Language.ENGLISH, 0.2)
+        return found, asyncio.get_running_loop().time() - began
+
+    found, took = asyncio.run(timed())
+    assert found.read and took < 0.35
+    assert (found.stop, found.may_stop) == ((True, False) if second == 0.01 else (False, True))
+
+
+def test_a_reproach_that_somebody_stopped_calling_is_no_stop(model):
+    said = "Why did you stop calling me? Yes, put me through"
+    model.says[said] = {"stop": 0.7, "stop_again": 0.05, "something_else": 0.93, "talk_now": 0.9}
+    found = listen(said)
+    assert found.yes and not (found.stop or found.may_stop)
+
+
+def test_a_stop_that_prism_doubts_and_the_words_hear_connects_nobody(model):
+    said = "Never call me again"
+    model.says[said] = {"stop": 0.3, "talk_now": 0.9}
+    found = listen(said)
+    assert found.may_stop and not found.stop

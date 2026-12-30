@@ -61,17 +61,22 @@ def turn(said: str, language: Language, asked: str = "") -> dict[str, str]:
 
 
 async def ask_safely(
-    timeout: float, sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]
+    timeout: float,
+    sarvam: AsyncSarvamAI,
+    questions: dict,
+    state: dict[str, str],
+    *,
+    in_all: bool = False,
 ) -> dict | None:
     """The answers, or None if Prism didn't give them in time. Where it sounded like "stop calling me",
-    Prism looks at it a second time, wherever that is asked."""
+    Prism looks at it a second time, wherever that is asked. `in_all`: `timeout` is for both looks."""
+    began = asyncio.get_running_loop().time()
     found = await _ask_safely(timeout, sarvam, questions, state)
     said = state.get("person_replied", "")
     if found is None or not decisions.needs_a_second_look(found, said):
         return found
-    again = await _ask_safely(
-        min(timeout, SECOND_LOOK_SECONDS), sarvam, decisions.SECOND_LOOK, state
-    )
+    left = timeout - (asyncio.get_running_loop().time() - began if in_all else 0)
+    again = await _ask_safely(min(left, SECOND_LOOK_SECONDS), sarvam, decisions.SECOND_LOOK, state)
     return found | (again or {decisions.UNCONFIRMED: {"type": "noul", "noul": 1}})
 
 

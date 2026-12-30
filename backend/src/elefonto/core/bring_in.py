@@ -180,7 +180,7 @@ class Heard:
     read: bool = True  # by Prism, all of it
     emergency: bool = False
     stop: bool = False
-    may_stop: bool = False  # only the word lists saw it, because Prism was silent
+    may_stop: bool = False  # nobody is sure of it, or only the word lists saw it
     yes: bool = False  # they can talk with the user now
     goes: bool = False  # they want to end the call
     other: bool = False  # someone else speaks, or a child

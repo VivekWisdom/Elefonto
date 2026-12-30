@@ -86,6 +86,22 @@ Add at the end of the "Emergency" rule under "Guardrails": `Never transfer this 
 
 The rule "a goodbye ends the call" stays too, but `what_next` is asked first there as well: "Okay, bye. And don't call again" is a stop.
 
+### What the text chat showed
+
+On 30 December 2026, with the version for the test site, by typing. In each chat the agent asked `what_next` after every answer, and passed on the person's words and its own last sentence exactly, in Hindi, Tamil, Bengali and English.
+
+| Answer of the tool | What the agent did |
+|---|---|
+| `chat` | Said who it is, and asked about the cooking they had spoken of |
+| `chat`, to "okay, bye, and don't call again" in Hindi | Promised it, waited for the next answer, then said goodbye |
+| `told` | Said that it lets them know, and asked how they are. To "are they coming?": it doesn't know |
+| `connect` | Tried the transfer, which a text chat can't make, said that it didn't work and that the user will know, and ended |
+| `goodbye` | Said that the user will know, and ended |
+| `again` | Asked kindly to say it once more |
+| None, because our server was asleep | Once it tried to transfer by itself. Since then the destination is empty until `connect`, and it chats on |
+
+It went on in Hindi, the language the chat was set to, when only one line was in another one. Not tried: `end`, `stop` and `help` as answers, a real emergency (it would send an alert), sound, and any real call.
+
 ## What isn't known
 
 - **How well the agent passes on what they said.** A model writes `said` and `asked`, so a word can be wrong or missing. A false yes brings only a notice, because the user still has to press. A stop and an emergency have two more nets: the agent's own rules, and the check of Sarvam's transcript after the call.

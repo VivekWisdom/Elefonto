@@ -36,7 +36,7 @@ async def listen(
     seen = prism.turn(said, language, asked)
     before = {"conversation": OTHER_BEFORE if other else ""}
     usual, about = await asyncio.gather(
-        prism.ask_safely(seconds, sarvam, decisions.questions(state, language), seen),
+        prism.ask_safely(seconds, sarvam, decisions.questions(state, language), seen, in_all=True),
         prism.ask_safely(seconds, sarvam, bring_in.questions(user), seen | before),
     )
     if usual is None:
@@ -44,6 +44,9 @@ async def listen(
     try:
         event = decisions.read(state, usual, language, said)
         stop = decisions.asks_to_stop(state, usual, language, said)
+        may_stop = decisions.may_want_to_stop(state, usual, language, said)
+        if stop and not decisions.is_for_good(usual):
+            stop, may_stop = False, True
         yes, someone = (
             (bring_in.said_yes(about), bring_in.is_other(about)) if about else (False, False)
         )
@@ -58,6 +61,7 @@ async def listen(
         read=about is not None,
         emergency=event is Event.EMERGENCY,
         stop=stop,
+        may_stop=may_stop,
         yes=yes and not (someone or goes),
         goes=goes,
         other=someone,

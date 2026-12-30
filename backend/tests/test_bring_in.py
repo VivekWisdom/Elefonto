@@ -66,7 +66,7 @@ def bring(home, monkeypatch):
         home.more.append(more)
         return await place(*args)
 
-    async def ask(_seconds, _sarvam, questions, state):
+    async def ask(_seconds, _sarvam, questions, state, **_):
         home.asked.append(state)
         found = home.prism.get(state["person_replied"], {})
         if found is None:
