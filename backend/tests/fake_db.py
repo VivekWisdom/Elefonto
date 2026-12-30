@@ -239,10 +239,11 @@ DEFAULTS = {
         "checked_at": None,
         "timed_call": None,
         "read_turns": 0,
+        "answers": 0,
         **dict.fromkeys(
             ("comes", "code", "answered_at", "free_at", "free_turn", "noticed_at")
             + ("join_pressed_at", "told_agent_at", "blocked_at", "blocked_for", "talked_at")
-            + ("seen_at", "ended_at", "talked", "chat_id")
+            + ("seen_at", "ended_at", "talked", "chat_id", "other_at")
         ),
     },
     "guard_calls": lambda: {

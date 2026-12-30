@@ -14,9 +14,10 @@ _WHO = f"people(*,user:users!people_user_id_fkey({store.USER_COLUMNS}))"
 _OPEN = {"ended_at": "is.null", "blocked_at": "is.null", "told_agent_at": "is.null"}
 _TIMES = (
     *("answered_at", "free_at", "noticed_at", "join_pressed_at", "told_agent_at"),
-    *("blocked_at", "talked_at", "seen_at", "ended_at"),
+    *("blocked_at", "talked_at", "seen_at", "ended_at", "other_at"),
 )
-_COLUMNS = ("created_at", "comes", "read_turns", "free_turn", "blocked_for", "talked", *_TIMES)
+_NUMBERS = ("answers", "read_turns", "free_turn")
+_COLUMNS = ("created_at", "comes", *_NUMBERS, "blocked_for", "talked", *_TIMES)
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ def _times(row: dict) -> Times:
     return Times(
         rang_at=datetime.fromisoformat(row["created_at"]),
         comes=Comes(row["comes"]),
+        answers=row["answers"] or 0,
         read_turns=row["read_turns"] or 0,
         free_turn=row["free_turn"],
         blocked_for=row["blocked_for"],
@@ -148,13 +150,22 @@ async def answered(ring_id: UUID, at: datetime) -> bool:
     return await _set(ring_id, {"answered_at": at.isoformat()}, answered_at="is.null")
 
 
-async def read(ring_id: UUID, turns: int) -> None:
-    await _set(ring_id, {"read_turns": turns})
+def _with_one_more(at: Times, *, read: bool) -> dict:
+    return {"answers": at.answers + 1, "read_turns": at.read_turns + read}
 
 
-async def free(ring_id: UUID, turn: int) -> bool:
-    row = {"free_at": store._now(), "free_turn": turn, "read_turns": turn}
-    return await _set(ring_id, row, free_at="is.null", **_OPEN)
+async def came(call: Brought, *, read: bool, other: bool) -> None:
+    """One more answer of theirs. Who has the phone changes only with one that was read."""
+    row = _with_one_more(call.at, read=read)
+    if read and other != bool(call.at.other_at):
+        row["other_at"] = store._now() if other else None
+    await _set(call.id, row)
+
+
+async def free(call: Brought) -> bool:
+    now = {"free_at": store._now(), "free_turn": call.at.answers + 1, "other_at": None}
+    row = now | _with_one_more(call.at, read=True)
+    return await _set(call.id, row, free_at="is.null", **_OPEN)
 
 
 async def claim_notice(ring_id: UUID) -> bool:

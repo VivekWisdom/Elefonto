@@ -2,7 +2,7 @@
 languages, `evals/bring_in.json`.
 
 Each call is played answer by answer through `sarvam/bring_in.py`, as during a real one, after the fixed
-question of `core/bring_in.py`. A missed call for help, a missed stop, and a yes that was none always
+question of `core/bring_in.py`. Each answer comes alone, and only who had the phone is remembered. A missed call for help, a missed stop, and a yes that was none always
 fail: that yes would tell the user that they are free. A missed yes fails too, but costs only the talk.
 It says nothing about the agent at Sarvam: that has to be tried in its text chat (voice-agents/bring-in.md).
 
@@ -21,7 +21,7 @@ from pathlib import Path
 from eval_guard import PRICE, tokens
 
 from elefonto.core import timed_calls
-from elefonto.core.bring_in import ASKS, Heard, Turn
+from elefonto.core.bring_in import ASKS, Heard
 from elefonto.core.language import Language
 from elefonto.sarvam import bring_in, prism, voice
 
@@ -58,11 +58,13 @@ def asked(language: Language, nth: int) -> str:
 
 
 async def play(sarvam, language: Language, call: dict) -> list[str]:
-    turns: list[Turn] = []
-    results = []
+    results, other = [], False
     for nth, (key, wants) in enumerate(zip(call["said"], call["wants"], strict=True)):
-        turns += [(False, asked(language, nth)), (True, DATA["lines"][language][key])]
-        heard = await bring_in.listen(sarvam, turns, nth, USER, language, WITHIN)
+        said, before = DATA["lines"][language][key], asked(language, nth)
+        heard = await bring_in.listen(
+            sarvam, said, before, USER, language, WITHIN, first=not nth, other=other
+        )
+        other = heard.other if heard.read else other
         results.append(judge(wants, heard))
     return results
 

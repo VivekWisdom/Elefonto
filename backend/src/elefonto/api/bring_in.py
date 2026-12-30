@@ -2,8 +2,8 @@
 version of the agent for one of the two ways, and everything that calls at set times need.
 
 `api/timed_calls.py` rings, as for every such call. Here is what comes after: before each reply the agent
-at Sarvam asks `/api/line/what-next`, with the words said so far. Prism reads them, `core/bring_in.py`
-decides, and the agent gets one word. The words are neither logged nor saved here.
+at Sarvam asks `/api/line/what-next`, with what they just said, as the agent heard it. Prism reads it,
+`core/bring_in.py` decides, and the agent gets one word. What they said is neither logged nor saved here.
 """
 
 import asyncio
@@ -12,7 +12,7 @@ import logging
 import math
 import os
 from contextlib import suppress
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -43,7 +43,7 @@ router = APIRouter()
 
 ANSWERS_WITHIN = 1.5  # seconds for all of it. Somebody waits in silence meanwhile
 READS_WITHIN = 1.0  # of them, for Prism
-LARGEST = 100_000  # bytes. Five minutes of talk are far less
+LARGEST = 20_000  # bytes. One answer is far less
 
 
 # --- whether, and how
@@ -67,12 +67,13 @@ async def goes_to(user: store.User, comes: Comes, theirs: str, code: str) -> str
 
 
 class Asks(BaseModel):
-    """Nothing in it can give an order. The words only answer the questions that we ask of Prism."""
+    """Nothing in it can give an order. What they said only answers the questions that we ask of Prism.
+    A model fills in the last two, so they may be missing or of any kind."""
 
     ring: str
     interaction: str = ""
-    words: Any = None
-    length: Any = None  # of the call so far, in seconds
+    said: Any = None  # by them, just now
+    asked: Any = None  # by the agent, right before
 
 
 class Next(BaseModel):
@@ -125,29 +126,29 @@ class Answer:
         now, at = datetime.now(UTC), call.at
         usage.count_for(call.user)
         usage.doing(For.RING_OUT)
-        turns, length = rules.words_in(asked.words), rules.length_in(asked.length)
-        first = at.answered_at is None
-        if first:
-            began = max(at.rang_at, now - timedelta(seconds=length or 0))
-            await kept.answered(call.id, began)
+        said = _text(asked.said)
+        if at.answered_at is None:
+            await kept.answered(call.id, now)
         if at.free_at and not at.noticed_at:  # the first try was lost
             self.tasks.add_task(tell_free, call.id)
         helps, heard, _ = await asyncio.gather(
-            _was_told_112(call), _listen(call, turns), switches.fresh()
+            _was_told_112(call), _listen(call, said, _text(asked.asked)), switches.fresh()
         )
-        if turns is None:
-            logger.error("the words of a call came in a form that we can't read")
-            if first:
+        if not said:
+            logger.error("the agent didn't send what they said")
+            if not at.answers:
                 self.tasks.add_task(faults.note, faults.Fault.CALL)
-        say = rules.next_word(at, heard, length, now, helps=helps)
+        say = rules.next_word(at, heard, now, helps=helps)
         if call.person.stopped_at and say is not Say.HELP:
             say = Say.STOP
         if heard.stop:
             self.tasks.add_task(_they_said_stop, call)
+        elif heard.may_stop:
+            self.tasks.add_task(_they_may_have_said_stop, call, now)
         if say is Say.CONNECT:  # the only one that has to be true in the database first
             await self._connect(call, now)
-            return
-        self.say = say
+        else:
+            self.say = say
         if say is Say.HELP:
             self.tasks.add_task(_help, call, asked.interaction)
         elif say in (Say.STOP, Say.GOODBYE, Say.END):
@@ -156,9 +157,9 @@ class Answer:
             await kept.block(call.id, say)
         elif say is Say.TOLD:
             self.tasks.add_task(tell_free, call.id)
-            await kept.free(call.id, heard.turns)
-        elif heard.read and heard.turns > at.read_turns:
-            await kept.read(call.id, heard.turns)
+            await kept.free(call)
+        elif self.say is not Say.CONNECT:
+            await kept.came(call, read=heard.read, other=heard.other)
 
     async def _connect(self, call: Brought, now: datetime) -> None:
         if call.comes not in ways() or not switches.allows(Feature.TIMED_CALLS):
@@ -169,16 +170,23 @@ class Answer:
             self.say = Say.CONNECT
 
 
-async def _listen(call: Brought, turns: list[rules.Turn] | None) -> Heard:
-    if turns is None:
-        return Heard(turns=call.at.read_turns, read=False)
+def _text(sent: object) -> str:
+    return sent.strip() if isinstance(sent, str) else ""
+
+
+async def _listen(call: Brought, said: str, asked: str) -> Heard:
+    if not said:
+        return Heard(read=False)
+    language, first = Language(call.person.language), rules.is_first(call.at)
     return await bring_in.listen(
         voice.client(),
-        turns,
-        call.at.read_turns,
+        said,
+        rules.opening(call.user.name, language) if first else asked,
         call.user.name,
-        Language(call.person.language),
+        language,
         READS_WITHIN,
+        first=first,
+        other=call.at.other_at is not None,
     )
 
 
@@ -199,6 +207,14 @@ async def _they_said_stop(call: Brought) -> None:
         await store.twice(lambda: store.stop_calls(call.person.id))
     except store.StoreError as error:
         logger.error("a stop couldn't be saved during a call (%s)", type(error).__name__)
+
+
+async def _they_may_have_said_stop(call: Brought, now: datetime) -> None:
+    """Our calls pause until the user has asked them. Prism reads all of it again after the call."""
+    try:
+        await store.twice(lambda: store.may_have_stopped(call.person.id, now))
+    except store.StoreError as error:
+        logger.error("a possible stop couldn't be saved (%s)", type(error).__name__)
 
 
 async def _help(call: Brought, interaction: str) -> None:

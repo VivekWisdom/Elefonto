@@ -2,14 +2,13 @@
 bring-you-in-design.md). No network here.
 
 Sarvam's agent rings them, says that it is an AI and that the call is recorded, and asks whether they are
-free to talk with the user now. Before each of its replies it asks our server what comes next. This file
-decides, from what Prism read in their words and from when what happened. The agent gets one word.
+free to talk with the user now. Before each of its replies it sends our server what they just said, and
+asks what comes next. This file decides, from what Prism read in it and from when what happened. The
+agent gets one word. Sarvam sends no more than that while a call goes on, neither the whole talk nor its
+length, so we count the answers and the time ourselves.
 """
 
-import json
-import math
 import os
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -80,7 +79,9 @@ class Times:
     rang_at: datetime
     comes: Comes
     answered_at: datetime | None = None
-    read_turns: int = 0  # so many of their answers were read
+    answers: int = 0  # so many of theirs came before this one
+    read_turns: int = 0  # and so many of them were read
+    other_at: datetime | None = None  # somebody else, or a child, had the phone last
     free_at: datetime | None = None  # they said that they can talk now
     free_turn: int | None = None  # with which of their answers
     noticed_at: datetime | None = None
@@ -163,6 +164,7 @@ class Say(StrEnum):
     """All that the agent is ever told. What it says for each stands in voice-agents/bring-in.md."""
 
     CHAT = "chat"
+    AGAIN = "again"  # once: nobody read their first answer, and a yes in it would be lost
     TOLD = "told"  # once, after their yes: the user is about to hear of it
     CONNECT = "connect"
     GOODBYE = "goodbye"  # they were free, and the user will hear that
@@ -173,107 +175,49 @@ class Say(StrEnum):
 
 @dataclass(frozen=True)
 class Heard:
-    """What Prism read in their words since we were last asked. Never the words."""
+    """What was read in their newest answer. Never the words."""
 
-    turns: int = 0  # answers of theirs so far
-    read: bool = True  # every one of them was read
+    read: bool = True  # by Prism, all of it
     emergency: bool = False
     stop: bool = False
+    may_stop: bool = False  # only the word lists saw it, because Prism was silent
     yes: bool = False  # they can talk with the user now
     goes: bool = False  # they want to end the call
     other: bool = False  # someone else speaks, or a child
 
 
-def next_word(
-    at: Times, heard: Heard, length: float | None, now: datetime, *, helps: bool = False
-) -> Say:
+def is_first(at: Times) -> bool:
+    """Whether this is still their answer to the fixed question, also after `AGAIN`."""
+    return at.read_turns == 0 and at.answers <= 1
+
+
+def next_word(at: Times, heard: Heard, now: datetime, *, helps: bool = False) -> Say:
     """`helps`: they were told to call 112 on this call. CONNECT still has to be claimed in the
     database, which gives it once."""
     if heard.emergency or helps or at.blocked_for == Say.HELP:
         return Say.HELP
-    if heard.stop or at.blocked_at:
+    if heard.stop or heard.may_stop or at.blocked_at:
         return Say.STOP
     if at.told_agent_at:  # it was to connect them, and still asks: that didn't work
         return Say.GOODBYE
-    late = _seconds(at, length, now) >= AI_MOST
+    late = at.answered_at is not None and (now - at.answered_at).total_seconds() >= AI_MOST
     if at.free_at is None:
         if at.ended_at or (late and not heard.yes):
             return Say.END
-        return Say.TOLD if heard.yes else Say.CHAT
+        if heard.yes:
+            return Say.TOLD
+        return Say.CHAT if heard.read or at.answers else Say.AGAIN
     if at.ended_at or heard.goes:
         return Say.GOODBYE
     if has_pressed(at, now) and heard.read and not heard.other:
         return Say.CONNECT
-    many = heard.turns - (at.free_turn or 0) >= ANSWERS
+    many = at.answers + 1 - (at.free_turn or 0) >= ANSWERS
     return Say.GOODBYE if late or many else Say.CHAT
 
 
-def _seconds(at: Times, length: float | None, now: datetime) -> float:
-    return length if length is not None else (now - (at.answered_at or now)).total_seconds()
-
-
-# --- what Sarvam sends. In which form the words come during a call isn't written anywhere.
+# --- after the call
 
 Turn = tuple[bool, str]  # whether it is theirs, and the text
-_THEIRS = frozenset({"user", "caller", "customer", "human", "contact"})
-_OURS = frozenset({"agent", "assistant", "bot", "ai"})
-_TEXTS = ("indic_text", "en_text", "text", "content", "message")
-_LINE = re.compile(r"\s*([A-Za-z]{2,12})\s*[:：]\s*(.*)", re.DOTALL)
-
-
-def words_in(sent: object) -> list[Turn] | None:
-    """None: it can't be read. That is never taken for silence, and nobody is connected."""
-    if isinstance(sent, str):
-        text = sent.strip()
-        if text[:1] in ("[", "{"):
-            try:
-                sent = json.loads(text)
-            except ValueError:
-                return None
-        else:
-            return _from_lines(text)
-    if not isinstance(sent, Sequence) or isinstance(sent, bytes):
-        return None
-    turns = [_from_row(row) for row in sent]
-    if any(turn is None for turn in turns):
-        return None
-    return [turn for turn in turns if turn[1]]
-
-
-def _is_theirs(role: object) -> bool | None:
-    name = str(role).strip().lower()
-    return True if name in _THEIRS else False if name in _OURS else None
-
-
-def _from_row(row: object) -> Turn | None:
-    if not isinstance(row, Mapping) or (theirs := _is_theirs(row.get("role"))) is None:
-        return None
-    said = next((row[name] for name in _TEXTS if isinstance(row.get(name), str)), "")
-    return theirs, said.strip()
-
-
-def _from_lines(text: str) -> list[Turn] | None:
-    turns: list[Turn] = []
-    for line in filter(None, map(str.strip, text.splitlines())):
-        found = _LINE.fullmatch(line)
-        theirs = _is_theirs(found[1]) if found else None
-        if theirs is not None:
-            turns.append((theirs, found[2].strip()))
-        elif found or not turns:  # somebody we don't know, or words that nobody said
-            return None
-        else:
-            turns[-1] = (turns[-1][0], f"{turns[-1][1]} {line}")
-    return [turn for turn in turns if turn[1]]
-
-
-def length_in(sent: object) -> float | None:
-    if isinstance(sent, bool) or not isinstance(sent, int | float | str):
-        return None
-    try:
-        found = float(sent)
-    except ValueError:
-        return None
-    return found if math.isfinite(found) and found >= 0 else None
 
 
 def before_the_two(turns: Sequence[Turn]) -> tuple[list[Turn], list[Turn]]:

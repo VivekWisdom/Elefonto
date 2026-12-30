@@ -728,7 +728,7 @@
       "BRING_ME_IN"
     ],
     "waits_for": "outside",
-    "missing": "Sarvam doesn’t pass on what was said while a call is still going on, although its docs say so. We need another way for that first. More in voice-agents/bring-in.md.",
+    "missing": "A version of the agent at Sarvam, the migrations bring_me_in and bring_me_in_answers, and then the settings. The steps are in voice-agents/bring-in.md.",
     "bring": "Two phones of your own: one is yours, the other plays your relative",
     "careful": "A real phone rings by itself, Sarvam records the call for a day, and it costs money. One phone is rung only once a day, so these steps take several days. Leave a made-up emergency for last: it sends a real alert.",
     "start": "/people",

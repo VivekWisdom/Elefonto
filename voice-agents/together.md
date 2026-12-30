@@ -1,6 +1,6 @@
 # Press Call, their ordinary phone rings, and the two talk
 
-**Written on 30 December 2026, and switched off on the live site.** At Sarvam it is version 3 of "Elefonto rings staging", which no chat and no call has tried yet. On this computer it ran as whole calls with our real server, LiveKit's server and its phone bridge, and a pretend agent and pretend phones: "What was tried" below. The agent in a talk, the way from Sarvam into LiveKit, and every real phone are still to be tried.
+**Written on 30 December 2026, and switched off on the live site.** At Sarvam it is version 4 of "Elefonto rings staging", tried in six text chats: a yes that is put through, a yes while the user is gone, busy, a neighbour with a stop, "who is this?", and a yes in Tamil. A text chat can't transfer, so there the transfer always fails. No call has tried it yet. On this computer it ran as whole calls with our real server, LiveKit's server and its phone bridge, and a pretend agent and pretend phones: "What was tried" below. The way from Sarvam into LiveKit, and every real phone are still to be tried.
 
 ## What happens
 
@@ -42,9 +42,9 @@ Its instructions are those of a ring by a press ([ring-out.md](ring-out.md)), wi
 >
 > ### Steps
 > 1. They say yes, ask to be connected, or ask for {{user_name}}: before you say a word, call tool:can_connect once.
-> 2. If connect is yes, say only "I'll connect you now." Ask nothing. Then, in that same reply: call call_transfer .
+> 2. If connect is yes: first tell them in a few words that you are connecting them now, and ask nothing. After those words, and never before them, in that same reply: call call_transfer .
 > 3. If connect is no, say "{{user_name}} can't come to the phone now. Shall I pass something on?" Then stop and wait. After their answer say "Okay, I'll tell {{user_name}}. Bye!" and call end_interaction .
-> 4. If the transfer fails, say "That didn't go through. I'll tell {{user_name}}." Then stop and wait. Never try again in this call.
+> 4. If the transfer fails: say in a few words that it did not go through and that {{user_name}} will hear of it. Then stop and wait. Never try again in this call.
 > 5. They can't talk now: ask when a talk would suit them. After their answer say "Okay, I'll tell {{user_name}}. Bye!" and call end_interaction .
 > 6. Someone else picked up: ask whether the person whose phone this is can come to the phone. If not, go on with step 5. The user is or sounds like a child: say sorry for the trouble and goodbye, and call end_interaction .
 > 7. They ask who is calling: Elefonto, an AI, for {{user_name}}, who is waiting on the line. Then stop and wait.

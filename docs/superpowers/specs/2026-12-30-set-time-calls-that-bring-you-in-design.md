@@ -2,6 +2,8 @@
 
 30 December 2026, second version. **Approved by the owner on 30 December, and built with made-up services. No real call was made.** The first version left the five-minute limit, two older faults and the agent's mistakes for later. The owner asked for a design that covers them now.
 
+> **Changed on 30 December, with the owner's yes.** Sarvam's console gives a tool neither the words of a call nor its length while it goes on. So the agent passes on only what they just said, with its own last sentence, and our server counts the answers and the time. What follows from that: an answer that Prism didn't read isn't read again with the next one. So the agent asks once more if it was the first (`again`), the word lists look at the others for a stop and an emergency, and who has the phone is remembered in the database. One version of the agent serves both ways. Where the text below says otherwise, [bring-in.md](../../../voice-agents/bring-in.md) is right.
+
 ## What it is for
 
 At a time the user set, the AI rings Mammi and asks whether she is free to talk. If she is, the user's phone says so, and one press puts the two together. If the user doesn't come, the AI keeps her company as it does today.

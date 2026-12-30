@@ -26,12 +26,12 @@ def free(**more) -> Times:
     return times(**({"free_at": ago(30), "free_turn": 1} | more))
 
 
-def heard(turns=1, **more) -> Heard:
-    return Heard(turns=turns, **more)
+def heard(**more) -> Heard:
+    return Heard(**more)
 
 
-def says(at: Times, what: Heard, length: float | None = 60, helps: bool = False) -> Say:
-    return rules.next_word(at, what, length, NOW, helps=helps)
+def says(at: Times, what: Heard, helps: bool = False) -> Say:
+    return rules.next_word(at, what, NOW, helps=helps)
 
 
 # --- the one word that the agent gets
@@ -39,21 +39,32 @@ def says(at: Times, what: Heard, length: float | None = 60, helps: bool = False)
 
 def test_a_yes_is_told_once_and_then_they_go_on_talking():
     assert says(times(), heard(yes=True)) is Say.TOLD
-    assert says(free(), heard(2)) is Say.CHAT
-    assert says(free(), heard(2, yes=True)) is Say.CHAT, "the user was told already"
+    assert says(free(), heard()) is Say.CHAT
+    assert says(free(), heard(yes=True)) is Say.CHAT, "the user was told already"
 
 
 def test_nothing_happens_without_a_yes():
     for more in ({}, {"read": False}, {"other": True, "yes": False}):
-        assert says(times(), heard(**more)) is Say.CHAT
+        assert says(times(answers=1), heard(**more)) is Say.CHAT
+
+
+def test_only_the_first_answer_is_asked_for_again_and_only_if_nobody_read_it():
+    """Each answer comes once, so a yes that Prism didn't read would be lost."""
+    assert says(times(), heard(read=False)) is Say.AGAIN
+    assert says(times(), heard()) is Say.CHAT
+    assert says(times(answers=1), heard(read=False)) is Say.CHAT, "never twice"
+    assert says(times(), heard(read=False, emergency=True)) is Say.HELP
+    assert says(times(), heard(read=False, may_stop=True)) is Say.STOP
+    late = times(answered_at=ago(301))
+    assert says(late, heard(read=False)) is Say.END
 
 
 def test_only_a_press_connects_and_it_counts_for_90_seconds():
-    assert says(free(), heard(2)) is Say.CHAT
-    assert says(free(join_pressed_at=ago(89)), heard(2)) is Say.CONNECT
-    assert says(free(join_pressed_at=ago(91)), heard(2)) is Say.CHAT, "the phone was put down"
+    assert says(free(), heard()) is Say.CHAT
+    assert says(free(join_pressed_at=ago(89)), heard()) is Say.CONNECT
+    assert says(free(join_pressed_at=ago(91)), heard()) is Say.CHAT, "the phone was put down"
     # On the page the user is in the room, or they aren't, and that is asked of LiveKit.
-    assert says(free(join_pressed_at=ago(200), comes=Comes.PAGE), heard(2)) is Say.CONNECT
+    assert says(free(join_pressed_at=ago(200), comes=Comes.PAGE), heard()) is Say.CONNECT
 
 
 def test_a_press_without_their_yes_connects_nobody():
@@ -62,7 +73,7 @@ def test_a_press_without_their_yes_connects_nobody():
 
 @pytest.mark.parametrize("what", [{"read": False}, {"other": True}, {"goes": True}])
 def test_what_they_said_last_has_to_be_read_and_must_not_speak_against_it(what):
-    assert says(free(join_pressed_at=ago(5)), heard(2, **what)) is not Say.CONNECT
+    assert says(free(join_pressed_at=ago(5)), heard(**what)) is not Say.CONNECT
 
 
 def test_after_a_stop_or_an_emergency_nobody_is_ever_connected():
@@ -72,41 +83,44 @@ def test_after_a_stop_or_an_emergency_nobody_is_ever_connected():
         "free_at": (None, ago(30)),
         "told_agent_at": (None, ago(3)),
         "ended_at": (None, ago(2)),
+        "answered_at": (None, ago(10), ago(400)),
         "comes": tuple(Comes),
     }
     for values in product(*options.values()):
         at = times(**dict(zip(options, values, strict=True)), free_turn=1)
-        for yes, goes, length in product((True, False), (True, False), (10, 400)):
-            more = {"yes": yes, "goes": goes}
-            assert says(at, heard(2, emergency=True, stop=True, **more), length) is Say.HELP
-            assert says(at, heard(2, **more), length, helps=True) is Say.HELP
-            assert says(at, heard(2, stop=True, **more), length) is Say.STOP
+        for yes, goes, read in product((True, False), repeat=3):
+            more = {"yes": yes, "goes": goes, "read": read}
+            assert says(at, heard(emergency=True, stop=True, **more)) is Say.HELP
+            assert says(at, heard(**more), helps=True) is Say.HELP
+            assert says(at, heard(stop=True, **more)) is Say.STOP
+            assert says(at, heard(may_stop=True, **more)) is Say.STOP
             blocked = Times(**(vars(at) | {"blocked_at": ago(1)}))
-            assert says(blocked, heard(2, **more), length) is Say.STOP
+            assert says(blocked, heard(**more)) is Say.STOP
             helped = Times(**(vars(blocked) | {"blocked_for": "help"}))
-            assert says(helped, heard(2, stop=True, **more), length) is Say.HELP
+            assert says(helped, heard(stop=True, **more)) is Say.HELP
 
 
 def test_if_nobody_comes_it_ends_after_six_answers_or_five_minutes():
-    assert says(free(), heard(6)) is Say.CHAT
-    assert says(free(), heard(7)) is Say.GOODBYE
-    assert says(free(), heard(2), 299) is Say.CHAT
-    assert says(free(), heard(2), 300) is Say.GOODBYE
-    assert says(times(), heard(4), 300) is Say.END, "they never said that they are free"
-    # Without a length from Sarvam our own clock counts.
-    assert says(free(answered_at=ago(301)), heard(2), None) is Say.GOODBYE
+    """By our own count and our own clock: Sarvam sends neither during a call."""
+    assert says(free(answers=5), heard()) is Say.CHAT
+    assert says(free(answers=6), heard()) is Say.GOODBYE
+    assert says(free(answers=1, answered_at=ago(299)), heard()) is Say.CHAT
+    assert says(free(answers=1, answered_at=ago(300)), heard()) is Say.GOODBYE
+    never = times(answers=3, answered_at=ago(300))
+    assert says(never, heard()) is Say.END, "they never said that they are free"
     # Whoever pressed in the last moment still comes.
-    assert says(free(join_pressed_at=ago(1)), heard(7), 300) is Say.CONNECT
+    last = free(join_pressed_at=ago(1), answers=6, answered_at=ago(300))
+    assert says(last, heard()) is Say.CONNECT
 
 
 def test_whoever_was_free_and_has_to_go_hears_that_the_user_will_know():
-    assert says(free(), heard(3, goes=True)) is Say.GOODBYE
-    assert says(times(), heard(3, goes=True)) is Say.CHAT, "the agent says goodbye by itself"
+    assert says(free(answers=2), heard(goes=True)) is Say.GOODBYE
+    assert says(times(answers=2), heard(goes=True)) is Say.CHAT, "the agent says goodbye by itself"
 
 
 def test_nobody_is_connected_twice():
     at = free(join_pressed_at=ago(5), told_agent_at=ago(3))
-    assert says(at, heard(3)) is Say.GOODBYE
+    assert says(at, heard()) is Say.GOODBYE
 
 
 # --- what the page shows
@@ -149,45 +163,7 @@ def test_whether_they_were_free_and_nobody_came():
     assert rules.was_free(free(told_agent_at=ago(5), talked=False))
 
 
-# --- what Sarvam sends
-
-
-HI = {"role": "agent", "en_text": "Hello! Are you free now?"}
-
-
-@pytest.mark.parametrize(
-    "sent",
-    [
-        [HI, {"role": "user", "en_text": "Yes"}],
-        '[{"role": "agent", "en_text": "Hello! Are you free now?"}, {"role": "user", "text": "Yes"}]',
-        "agent: Hello! Are you free now?\nuser: Yes",
-        "Assistant: Hello!\nAre you free now?\n\nUser: Yes",
-    ],
-)
-def test_the_words_are_read_in_whichever_form_they_come(sent):
-    turns = rules.words_in(sent)
-    assert [by_them for by_them, _ in turns] == [False, True]
-    assert turns[-1] == (True, "Yes") and turns[0][1].endswith("free now?")
-
-
-@pytest.mark.parametrize(
-    "sent", [None, 7, {}, "Yes, I am free", [{"role": "x", "text": "Yes"}], [3], "{", "who: yes"]
-)
-def test_what_cant_be_read_is_never_taken_for_silence(sent):
-    assert rules.words_in(sent) is None
-
-
-def test_silence_is_silence():
-    assert rules.words_in([]) == rules.words_in("") == []
-    assert rules.words_in([HI, {"role": "user", "en_text": "  "}]) == [(False, HI["en_text"])]
-
-
-@pytest.mark.parametrize(
-    ("sent", "found"),
-    [(61, 61.0), ("61", 61.0), ("x", None), (None, None), (True, None), (-1, None), ("nan", None)],
-)
-def test_the_length_comes_from_outside(sent, found):
-    assert rules.length_in(sent) == found
+# --- after the call
 
 
 def test_what_is_said_after_the_agents_last_words_is_kept_apart():

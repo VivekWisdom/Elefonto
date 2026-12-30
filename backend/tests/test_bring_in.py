@@ -59,7 +59,7 @@ def bring(home, monkeypatch):
     for name, value in SETTINGS.items():
         monkeypatch.setenv(name, value)
     home.kamla["connect_told_at"] = home.kamla["consent_at"]
-    home.more, home.prism, home.heard = [], dict(SCORES), set()
+    home.more, home.prism, home.heard, home.asked = [], dict(SCORES), set(), []
     place = ringing.ring_out.place
 
     async def note(*args, **more):
@@ -67,6 +67,7 @@ def bring(home, monkeypatch):
         return await place(*args)
 
     async def ask(_seconds, _sarvam, questions, state):
+        home.asked.append(state)
         found = home.prism.get(state["person_replied"], {})
         if found is None:
             return None
@@ -107,16 +108,19 @@ class Agent:
         self.turns = [("agent", rules.opening("Meera", language))]
         self.length, self.over = 5, False
 
-    def hears(self, said: str, **more) -> str:
-        self.turns.append(("user", said))
+    def hears(self, text: str, **more) -> str:
+        self.turns.append(("user", text))
         self.length += 15
         answer = self.asks(**more)
         self.turns.append(("agent", f"({answer})"))
         return answer
 
     def asks(self, *, secret=HOOK, **more) -> str:
-        words = [{"role": role, "en_text": text} for role, text in self.turns]
-        body = {"ring": self.ticket, "interaction": "call-9", "words": words, "length": self.length}
+        """Only what they said just now, and what the agent had said before it: Sarvam gives a tool
+        neither the words of the call nor its length while it goes on."""
+        theirs = [text for role, text in self.turns if role == "user"]
+        ours = [text for role, text in self.turns if role == "agent"]
+        body = {"ring": self.ticket, "interaction": "call-9", "said": theirs[-1], "asked": ours[-1]}
         found = self.home.sarvam.post(
             "/api/line/what-next",
             json=body | more,
@@ -382,14 +386,57 @@ def test_a_notice_that_was_lost_goes_out_with_the_next_answer(bring, monkeypatch
 def test_without_prism_nobody_is_connected_and_it_ends_kindly(bring):
     agent = rung(bring)
     bring.prism[YES] = None
+    assert agent.hears(YES) == "again" and not bring.told, "once: her yes would be lost"
     assert agent.hears(YES) == "chat" and not bring.told
     bring.prism = dict(SCORES)
-    assert agent.hears(RICE) == "told", "her yes is found with the next answer"
+    assert agent.hears("Tell him I can talk now.") == "told"
     join(bring, agent)
     bring.prism["Hm."] = None
     assert agent.hears("Hm.") == "chat"
     bring.prism["Hm."] = {}
     assert agent.hears(RICE) == "connect"
+
+
+def test_a_yes_that_is_said_again_counts_as_the_answer_to_the_fixed_question(bring):
+    agent = rung(bring)
+    bring.prism[YES] = None
+    assert agent.hears(YES) == "again"
+    bring.prism = dict(SCORES)
+    assert agent.hears(YES) == "told"
+
+
+def test_whoever_answers_for_them_doesnt_become_them_with_the_next_yes(bring):
+    """Each answer comes alone, so our server has to remember who had the phone."""
+    agent = rung(bring)
+    assert agent.hears(NEIGHBOUR) == "chat" and agent.row["other_at"]
+    bring.asked.clear()
+    agent.hears(RICE)
+    about = next(each for each in bring.asked if "conversation" in each)
+    assert "somebody else" in about["conversation"].lower()
+    assert agent.row["other_at"] is None, "the one who was called has come to the phone"
+    bring.asked.clear()
+    assert agent.hears("Tell him I can talk now.") == "told"
+    assert not any(each.get("conversation") for each in bring.asked)
+
+
+def test_a_stop_that_only_the_word_lists_saw_connects_nobody_and_pauses_our_calls(bring):
+    agent = rung(bring)
+    agent.hears(YES)
+    join(bring, agent)
+    bring.prism[STOP] = None
+    assert agent.hears(STOP) == "stop"
+    assert bring.kamla["stop_heard_at"] and not bring.kamla["stopped_at"], (
+        "only Prism makes it final"
+    )
+    assert agent.hears(RICE) == "stop" and agent.row["told_agent_at"] is None
+
+
+def test_answers_are_counted_also_while_the_user_isnt_in_the_room_yet(bring):
+    agent = rung(bring, "page")
+    agent.hears(YES)
+    join(bring, agent)
+    agent.hears(RICE)
+    assert agent.row["answers"] == 2
 
 
 def test_without_the_database_it_goes_on_as_a_chat(bring, monkeypatch):
@@ -424,9 +471,9 @@ def test_an_emergency_is_answered_also_if_it_cant_be_saved(bring, monkeypatch):
     assert "emergency" in told(bring)
 
 
-@pytest.mark.parametrize("words", [None, "Yes, sure", [{"role": "who", "en_text": "Yes"}]])
-def test_words_in_an_unknown_form_connect_nobody_and_the_owner_hears_of_it(
-    bring, monkeypatch, words
+@pytest.mark.parametrize("said", [None, "", "  ", ["Yes"], {"text": "Yes"}])
+def test_without_their_words_nobody_is_connected_and_the_owner_hears_of_it(
+    bring, monkeypatch, said
 ):
     noted = []
 
@@ -435,15 +482,15 @@ def test_words_in_an_unknown_form_connect_nobody_and_the_owner_hears_of_it(
 
     monkeypatch.setattr(faults, "note", note)
     agent = rung(bring)
-    assert agent.hears(YES, words=words) == "chat"
-    assert agent.hears(YES, words=words) == "chat"
+    assert agent.hears(YES, said=said) == "again"
+    assert agent.hears(YES, said=said) == "chat"
     assert not bring.told and noted == [faults.Fault.CALL], "once for each call"
 
 
 def test_the_minutes_of_the_ai_are_over(bring):
     agent = rung(bring)
     agent.hears(RICE)
-    agent.length = 300
+    later(agent, seconds=300)
     assert agent.hears(RICE) == "end"
     assert not bring.told
 
@@ -542,7 +589,7 @@ def test_only_with_our_own_ticket(bring, ticket):
 def test_only_with_the_agents_secret(bring):
     agent = rung(bring)
     wrong = {"Authorization": "Bearer wrong"}
-    body = {"ring": agent.ticket, "words": [], "length": 1}
+    body = {"ring": agent.ticket, "said": YES}
     assert bring.sarvam.post("/api/line/what-next", json=body, headers=wrong).status_code == 403
 
 
@@ -864,7 +911,7 @@ def test_before_the_migration_todays_calls_go_on(bring, monkeypatch):
     bring.meera.get("/api/live")
     bring.meera.get("/api/today")
     rings_ = [each for each in sent if '"phone_rings"' in each or '"timed_calls"' in each]
-    new = ("comes", "told_agent_at", "free_at", "chat_id", "join_pressed_at")
+    new = ("comes", "told_agent_at", "free_at", "chat_id", "join_pressed_at", "answers", "other_at")
     assert rings_ and not [each for each in rings_ if any(f'"{name}"' in each for name in new)]
 
 
@@ -876,7 +923,7 @@ def test_the_log_names_nobody(bring, caplog):
         agent = handed_over(bring, "page")
         agent.reports()
         agent = Agent(bring, agent.row)
-        agent.hears(YES, words="?")
+        agent.hears(YES, said=["?"])
     text = "\n".join(record.getMessage() for record in caplog.records if "elefonto" in record.name)
     for secret in (YES, "Kamla", "Meera", "55500", agent.row["code"], agent.ticket):
         assert secret not in text
