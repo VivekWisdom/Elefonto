@@ -118,7 +118,8 @@ class PhoneCall(Call):
         if not self.left:
             at, them = datetime.now(UTC), RELATIVE in self.ctx.room.remote_participants
             await super().leave(hang_up=hang_up)
-            self.count_the_time(at, over=hang_up or not them)
+            # Closing takes two seconds. They are on the line until then, but not alone.
+            self.count_the_time(datetime.now(UTC) if hang_up else at, over=hang_up or not them)
 
     async def give_up(self) -> None:
         await super().give_up()

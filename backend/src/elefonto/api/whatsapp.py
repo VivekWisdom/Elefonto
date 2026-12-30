@@ -17,7 +17,6 @@ from .. import whatsapp as meta
 from ..core import dial, incoming, last_net, limits
 from ..core import whatsapp as rules
 from ..core.language import Language, in_language
-from ..core.ring_out import NoRing
 from ..core.rules import Person, Refusal
 from ..core.whatsapp import NoWhatsApp, Permission, State
 from ..stores import dialled, numbers
@@ -102,6 +101,7 @@ async def read_whatsapp(user: MyUser, person_id: int) -> WhatsAppView:
 async def ask(user: MyUser, person_id: int) -> None:
     """One press, one message. WhatsApp asks them, and they answer there."""
     from .app import allow, my_person
+    from .dial import why_no_number
 
     person, now = await my_person(person_id, user), datetime.now(UTC)
     if not may_use(user):
@@ -109,7 +109,7 @@ async def ask(user: MyUser, person_id: int) -> None:
     phone = await numbers.of(user.id, person.id)
     phone_key = await kept.phone_key_of(user.id, person.id)
     if phone is None or phone_key is None:
-        raise HTTPException(409, NoRing.NO_NUMBER)
+        raise HTTPException(409, await why_no_number(person))
     if not dial.is_pretend(phone) and not dial.is_in_india(phone):
         raise HTTPException(409, dial.NoDial.OTHER_COUNTRY)
     try:

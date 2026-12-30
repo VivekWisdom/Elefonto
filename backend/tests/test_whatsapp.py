@@ -233,7 +233,7 @@ def test_before_the_migration_there_is_none(home):
     [
         ({"consent_at": None}, Refusal.NO_CONSENT),
         # And with a stop their number is gone.
-        ({"stopped_at": "2026-12-01T00:00:00+00:00"}, NoRing.NO_NUMBER),
+        ({"stopped_at": "2026-12-01T00:00:00+00:00"}, Refusal.STOPPED),
         ({"stop_heard_at": "2026-12-01T00:00:00+00:00"}, Refusal.MAY_HAVE_STOPPED),
         ({"consent_at": None, "is_practice": True}, Refusal.NO_CONSENT),
         ({"phone_told_at": None}, NoRing.NOT_TOLD),

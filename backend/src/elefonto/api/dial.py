@@ -268,8 +268,14 @@ async def number_of(user: store.User, person: Person, typed: str | None) -> str:
         if kept is not None and typed != kept:
             raise HTTPException(409, "other_number")
     if kept is None:
-        raise HTTPException(409, NoRing.NO_NUMBER)
+        raise HTTPException(409, await why_no_number(person))
     return kept
+
+
+async def why_no_number(person: Person) -> str:
+    """It goes with a stop, and then that is the reason."""
+    reason = await why_not_them(person, datetime.now(UTC))
+    return reason if reason and reason is not Refusal.OUTSIDE_HOURS else NoRing.NO_NUMBER
 
 
 async def place(using: Settings, phone: str, call_id: UUID) -> None:
