@@ -41,6 +41,7 @@ from .. import (
     faults,
     notify,
     phone_line,
+    phones,
     push,
     reminding,
     sign_in,
@@ -103,6 +104,7 @@ from ..stores import line as lines
 from ..stores import live, numbers, own_phones
 from ..stores import long_call as calls_that_were_long
 from ..stores import missed as calls_missed
+from ..stores import phone_money as phone_minutes
 from ..stores import timed_calls as timed_kept
 from ..stores import trust as stops
 from ..stores import words as kept_chats
@@ -145,6 +147,7 @@ from . import guard as guards
 from . import help as helping
 from . import line as line_switches
 from . import live as going_on
+from . import phone_money as minutes_paid
 from . import phones as phone_ways
 from . import tell as telling
 from . import test_users as tests
@@ -183,6 +186,7 @@ app.include_router(written.router)
 app.include_router(guards.router)
 app.include_router(costs.router)
 app.include_router(money.router)
+app.include_router(minutes_paid.router)
 app.include_router(tests.router)
 app.include_router(overview.router)
 app.include_router(health.router)
@@ -2410,6 +2414,8 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         await by_itself(step)
     if long_calls.is_on():  # before that, its tables may not be there
         await by_itself(calls_that_were_long.forget_old)
+    if phones.costs_money():
+        await by_itself(phone_minutes.forget_old)
     if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
     await by_itself(lambda: costs_kept.ran(costs_kept.CLEAN_UP))

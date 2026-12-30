@@ -270,9 +270,23 @@ async def how_it_goes(call: MyCall) -> View:
         await _over(call, late)
         return View(state=State.ENDED, outcome=late)
     state = rules.state_of(call.at)
+    if state is State.TALKING and await _is_used_up(call, now):
+        await _over(call, Outcome.TALKED)
+        await _close(call.code)
+        return View(state=State.ENDED, outcome=Outcome.TALKED)
     if state is State.TALKING and now - (call.at.seen_at or call.at.talked_at) > SEEN_EVERY:
         await calls.seen(call.id)
     return View(state=state, outcome=call.outcome)
+
+
+async def _is_used_up(call: Together, now: datetime) -> bool:
+    """Whether the two have talked for as long as the user's minutes reach. In doubt they go on."""
+    agent, _ = rules.seconds(call.at, None)
+    try:
+        most = await phone_money.may_talk(call.user, call.id, agent_seconds=agent)
+    except store.StoreError:
+        return False
+    return most is not None and (now - call.at.talked_at).total_seconds() > most
 
 
 @router.post("/api/together/{call_id}/talked", status_code=204)

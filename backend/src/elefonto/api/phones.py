@@ -5,7 +5,7 @@ from collections.abc import Awaitable
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from .. import phone_line, phones, store, switches
+from .. import phone_line, phone_money, phones, store, switches
 from ..core.rules import Person
 from ..core.ways import Way, choose
 from ..stores import own_number
@@ -71,4 +71,5 @@ async def ways(user: MyUser, person_id: int) -> Ways:
     reasons = {way: await asked for way, asked in _to_ask(user, person).items()}
     way, others, cannot = choose(reasons)
     mine = way is Way.AGENT and await own_number.of(user.id) is not None
-    return Ways(way=way, cannot=cannot, others=list(others), own_phone=mine)
+    left = await phone_money.minutes_left(user)
+    return Ways(way=way, cannot=cannot, others=list(others), minutes_left=left, own_phone=mine)

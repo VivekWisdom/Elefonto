@@ -16,6 +16,7 @@ from elefonto.core.rules import Person
 
 from .fake_costs import FUNCTIONS, Costs
 from .fake_elephant import ITS_FUNCTIONS, Elephant, sentence
+from .fake_money import MONEY_FUNCTIONS, Money, payment
 
 # Many to one: the column of a table, and what it points to. As in the migrations.
 PARENTS = {
@@ -71,11 +72,18 @@ PARENTS = {
     ("noticed", "users"): ("user_id", "id"),
     ("missed_calls", "people"): ("person_id", "id"),
     ("missed_calls", "users"): ("user_id", "id"),
+    ("phone_minutes", "users"): ("user_id", "id"),
+    ("phone_costs", "users"): ("user_id", "id"),
+    ("phone_costs", "people"): ("person_id", "id"),
+    ("phone_payments", "users"): ("user_id", "id"),
 }
 STAYS = {
     ("service_settings", "users"),
     ("messages", "voices"),
     ("phone_rings", "timed_calls"),
+    ("phone_costs", "users"),
+    ("phone_costs", "people"),
+    ("phone_payments", "users"),
 }  # "on delete set null", and not "cascade"
 
 DEFAULTS = {
@@ -274,6 +282,8 @@ DEFAULTS = {
         "told_percent": None,
         "tell_after": None,
     },
+    "phone_payments": payment,
+    "phone_full_days": lambda: {"told_at": now()},
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
 
@@ -348,7 +358,7 @@ def _is(row: dict, wanted: dict) -> bool:
     return all(_any(row, w) if c == "or" else _compare(row[c], w) for c, w in wanted.items())
 
 
-class FakeDb(Costs, Elephant):
+class FakeDb(Costs, Elephant, Money):
     def __init__(self) -> None:
         self.tables: dict[str, list[dict]] = {}
         self.ids = count(1)
@@ -367,6 +377,8 @@ class FakeDb(Costs, Elephant):
         params = dict(params or {})
         if table in FUNCTIONS:
             return getattr(self, FUNCTIONS[table])(**(json or {}))
+        if table in MONEY_FUNCTIONS:
+            return getattr(self, MONEY_FUNCTIONS[table])(**json)
         if table in ITS_FUNCTIONS:
             return getattr(self, ITS_FUNCTIONS[table])(**json)
         if table == "rpc/set_phone_access":

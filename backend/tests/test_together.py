@@ -321,6 +321,23 @@ def test_money_can_say_no_and_gets_back_what_wasnt_used(home, monkeypatch):
     assert seen[1:] == [("settle", call_id, {"agent_seconds": 20, "talk_seconds": 115})]
 
 
+def test_with_real_minutes_the_talk_ends_when_they_are_used_up(home, monkeypatch):
+    monkeypatch.setenv("PHONE_MONEY", "1")
+    home.user(home.meera)["is_owner"] = False
+    home.user(home.meera)["phone_access"] = True
+    seen = home.meera.get(path(home, "/ways")).json()
+    assert (seen["way"], seen["minutes_left"]) == ("agent", 10)  # the free ones
+    call_id = talking(home)
+    assert look(home, call_id) == ("talking", None)
+    for name, minutes in (("rang_at", 12), ("answered_at", 12), ("told_agent_at", 11.5)):
+        row(home)[name] = ago(minutes=minutes)
+    row(home)["talked_at"], row(home)["seen_at"] = ago(minutes=11), ago(seconds=1)
+    assert look(home, call_id) == ("ended", "talked")
+    assert home.meera.get("/api/phone-money").json()["minutes_left"] == 0
+    row(home)["checked_at"] = ago(minutes=1)
+    assert begin(home).json()["detail"] == "no_minutes"
+
+
 def test_when_sarvam_refuses_nothing_rang_and_their_phone_isnt_paused(home):
     home.answer = ring_out.NotPlaced("HTTP 422")
     call_id = begin(home).json()["id"]
