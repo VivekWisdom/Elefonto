@@ -322,7 +322,7 @@ grant execute on function public.settle_phone_money(
 -- Takes back what a refund paid for, as far as it isn't used. A part of the money takes the same part
 -- of the minutes, in steps of 30 seconds. Only for the two functions below, which hold the locks.
 create function public.take_back_minutes(pay text)
-returns void
+returns boolean
 language plpgsql
 set search_path = ''
 as $$
@@ -335,7 +335,7 @@ declare
 begin
   select x.* into p from public.phone_payments x where x.payment_id = pay;
   if not found then
-    return;
+    return false;
   end if;
   for r in
     select x.* from public.phone_refunds x where x.payment_id = pay order by x.at, x.id
@@ -352,6 +352,7 @@ begin
       update public.phone_refunds x set seconds = x.seconds + part where x.id = r.id;
     end if;
   end loop;
+  return true;
 end;
 $$;
 revoke execute on function public.take_back_minutes(text) from public, anon, authenticated;
