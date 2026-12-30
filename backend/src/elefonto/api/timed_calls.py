@@ -29,7 +29,6 @@ from ..stores import numbers
 from ..stores import ring_out as rung
 from ..stores import timed_calls as kept
 from ..stores import timed_words as words
-from ..stores import words as choices
 from ..stores.timed_calls import Inside, Timed
 from ..switches import Feature
 from . import ring_out as ringing
@@ -40,6 +39,7 @@ from .ring_out import MyPerson, SaidYes
 logger = logging.getLogger("elefonto.timed_calls")
 router = APIRouter()
 
+LOOKS_BACK = timedelta(days=35)  # as far as a month in the calendar shows
 NOT_HERE = "The AI makes no calls at set times here"
 Before = Literal[5, 15, 30, 60]
 
@@ -189,20 +189,26 @@ async def read_theirs(user: MyUser, person: MyPerson) -> PersonTimes:
     seen.on, seen.cannot = True, await why_not(person, told, now)
     seen.number = await numbers.has(user.id, person.id)
     seen.usual = timed_calls.usual(language)
-    first = not await rung.ever_answered(person.id)
-    seen.begins = timed_calls.begins(user.name, language, first=first)
+    seen.begins = timed_calls.begins(user.name, language)
     seen.calls = [await view(one, user, person) for one in await kept.of_person(user.id, person.id)]
     return seen
 
 
+def _was_due(one: kept.Timed) -> bool:
+    if not one.result_at or one.result == Result.SKIPPED:
+        return False
+    return datetime.now(UTC) - one.result_at < LOOKS_BACK
+
+
 @router.get("/api/timed-calls")
 async def read_all(user: MyUser) -> list[TimedView]:
-    """For the calendar: those still to come, the soonest first."""
+    """For the calendar and Today: those still to come, the soonest first, then those that were due in
+    the last weeks. One that the user skipped is nothing to look back at."""
     if not may_use(user):
         return []
     people = {person.id: person for person, _ in await store.people_of(user.id)}
     try:
-        found = [one for one in await kept.of_user(user.id) if one.next_at]
+        found = [one for one in await kept.of_user(user.id) if one.next_at or _was_due(one)]
     except store.Missing:  # before the migration
         return []
     return [await view(one, user, people[one.person_id]) for one in found]
@@ -432,11 +438,8 @@ async def _ring(one: Timed, inside: Inside | None, user: store.User, person: Per
     if not inside or not (found := may_use(user)):
         return False
     using, line = found
-    them = await choices.theirs(person.id)
-    writes = them is not None and not them.words_refused_at  # the user is never told of their no
     language = Language(person.language)
-    first = not await rung.ever_answered(person.id)
-    says = timed_calls.opening(user.name, language, inside.says, writes=writes, first=first)
+    says = timed_calls.opening(user.name, language, inside.says)
     try:
         phone = await ringing.their_number(user, person, inside.phone, line)
         await ringing.ring_once(user, person, phone, says, using, line, timed_call=one.id)

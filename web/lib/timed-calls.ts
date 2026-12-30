@@ -72,6 +72,11 @@ export function ringsOn({ next_at, repeat }: Timed, day: string, zone = ownZone(
   return repeat === "daily" || (Date.parse(day) - Date.parse(next)) % (7 * 86_400_000) === 0;
 }
 
+/** Whether it was due on that day. One that repeats keeps only its last time. */
+export function rangOn({ result, result_at }: Timed, day: string, zone = ownZone()) {
+  return Boolean(result && result !== "skipped" && result_at) && dateIn(zone, new Date(result_at as string)) === day;
+}
+
 /** Those of the next days, for Today. The soonest first, as they come. */
 export function soon(calls: Timed[], zone = ownZone()) {
   const last = laterDate(dateIn(zone), DAYS_AHEAD);

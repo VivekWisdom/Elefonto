@@ -1,5 +1,6 @@
 "use client";
 
+import { AiIcon } from "@/components/ai-label";
 import { useWords } from "@/components/screens";
 import { useWide } from "@/components/wide";
 import {
@@ -19,6 +20,7 @@ import { Slider } from "./slider";
 /** What a day shows before it is opened. */
 export type Marks = {
   reminder: boolean;
+  ai: boolean; // the AI rings somebody, or did
   others: boolean; // someone else's turn
   suggested: boolean;
   talked: boolean;
@@ -162,7 +164,7 @@ function Day({ date, column, marks, chosen, isToday, onChoose, named, children }
       onClick={onChoose}
       aria-pressed={chosen}
       aria-current={isToday ? "date" : undefined}
-      aria-label={[dateText(date, words), ...marks.names].join(", ")}
+      aria-label={[dateText(date, words), ...marks.names, ...(marks.ai ? [words.timed.rings] : [])].join(", ")}
       style={{ gridColumnStart: column }}
       className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl wide:cursor-pointer wide:hover:bg-foreground/5 focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-foreground"
     >
@@ -171,6 +173,7 @@ function Day({ date, column, marks, chosen, isToday, onChoose, named, children }
         {new Intl.NumberFormat(words.locale).format(Number(date.slice(8)))}
       </span>
       <span className="flex h-2 items-center gap-1">
+        {marks.ai && <AiIcon className="size-4 translate-y-1" />}
         {marks.reminder && <i className="size-2 rounded-full bg-accent" />}
         {marks.others && <i className="size-2 rounded-full bg-foreground/30" />}
         {marks.suggested && <i className="size-2 rounded-full border-2 border-accent" />}

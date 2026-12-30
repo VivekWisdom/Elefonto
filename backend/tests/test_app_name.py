@@ -143,8 +143,8 @@ def test_the_agent_on_the_phone_has_the_same_name():
     greeting = (ROOT / "voice-agents/greeting.md").read_text(encoding="utf-8")
     assert f"नमस्ते! मैं {hindi} हूँ, एक AI।" in greeting
     assert f"Hello! I'm {english}, an AI." in greeting
-    assert f"नमस्ते! मैं {hindi} हूँ, एक AI।" in opening("Asha", Language.HINDI)
-    assert f"Hello! I'm {english}, an AI," in opening("Asha", Language.ENGLISH)
+    assert f"नमस्ते! मैं {hindi} AI हूँ, एक AI।" in opening("Asha", Language.HINDI)
+    assert f"Hello! I'm {english} AI, an AI," in opening("Asha", Language.ENGLISH)
 
 
 @pytest.mark.parametrize("language", Language)

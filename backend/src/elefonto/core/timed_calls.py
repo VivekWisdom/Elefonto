@@ -20,10 +20,9 @@ from . import kept_words
 from .incoming import first_name
 from .language import Language, in_language
 from .reminders import Repeat
-from .ring_out import NoRing, why_not_ring
+from .ring_out import NoRing, its_name, why_not_ring
 from .rules import Person, Refusal
 from .today import talked_at
-from .words import CALL_WORDS
 
 TELL_BEFORE = (5, 15, 30, 60)  # minutes. The first is the usual one
 MOST = 10  # of one user, that are still to come
@@ -132,81 +131,57 @@ def why_not(
 
 class Begins(NamedTuple):
     who: str
-    writes: str  # recorded, and written down
-    records: str  # instead of that, for someone who once said that nothing may be written down
-    way_out: str
+    records: str
 
 
-# The first words, always, whatever the user wrote: what it is, whom it calls for, that it is recorded
-# and written down, and until they have picked up once how to end it. Short, so that it is soon a talk.
-# No model writes them, and they name nobody but the user, because anyone may pick up. The agent at
-# Sarvam is told that they were said (voice-agents/ring-out.md).
+# The first words, always, whatever the user wrote: what it is, whom it calls for and that it is
+# recorded. The user decided on these two sentences and no more. That it is written down, and how to say
+# no, stands in the message they said yes to (`RINGS_AT_TIMES` in web/lib/to-them.ts). No model writes
+# them, and they name nobody but the user, because anyone may pick up.
 OPENING = {
     Language.HINDI: Begins(
         "नमस्ते! मैं {ai} हूँ, एक AI। यह फ़ोन {user} की तरफ़ से है।",
-        "यह कॉल रिकॉर्ड होगी और लिखी भी जाएगी।",
         "यह रिकॉर्ड होगा।",
-        "ऐसे फ़ोन न चाहिए हों, तो बता दीजिए।",
     ),
     Language.ENGLISH: Begins(
         "Hello! I'm {ai}, an AI, calling for {user}.",
-        "This call is recorded and written down.",
         "This call is recorded.",
-        "If you don't want calls like this, just say so.",
     ),
     Language.BENGALI: Begins(
         "নমস্কার! আমি {ai}, একটা AI। {user}-এর তরফ থেকে ফোন করছি।",
-        "এই কল রেকর্ড হবে, আর লেখাও থাকবে।",
         "এই কল রেকর্ড হবে।",
-        "এমন ফোন না চাইলে, বলে দেবেন।",
     ),
     Language.TAMIL: Begins(
         "வணக்கம்! நான் {ai}, ஒரு AI. {user} சார்பா பேசுறேன்.",
-        "இந்த அழைப்பு பதிவாகும், எழுதியும் வைக்கப்படும்.",
         "இந்த அழைப்பு பதிவாகும்.",
-        "இப்படிப்பட்ட அழைப்பு வேண்டாம்னா, சொல்லிடுங்க.",
     ),
     Language.TELUGU: Begins(
         "నమస్కారం! నేను {ai}, ఒక AI ని. {user} తరఫున ఫోన్ చేస్తున్నాను.",
-        "ఈ కాల్ రికార్డ్ అవుతుంది, రాసి కూడా ఉంచుతాను.",
         "ఈ కాల్ రికార్డ్ అవుతుంది.",
-        "ఇలాంటి కాల్స్ వద్దనుకుంటే, చెప్పండి.",
     ),
     Language.KANNADA: Begins(
         "ನಮಸ್ಕಾರ! ನಾನು {ai}, ಒಂದು AI. {user} ಅವರ ಪರವಾಗಿ ಫೋನ್ ಮಾಡ್ತಿದ್ದೀನಿ.",
-        "ಈ ಕರೆ ರೆಕಾರ್ಡ್ ಆಗುತ್ತೆ, ಬರೆದೂ ಇಡ್ತೀನಿ.",
         "ಈ ಕರೆ ರೆಕಾರ್ಡ್ ಆಗುತ್ತೆ.",
-        "ಇಂಥ ಕರೆ ಬೇಡ ಅಂದ್ರೆ, ಹೇಳಿ.",
     ),
     Language.MALAYALAM: Begins(
         "നമസ്കാരം! ഞാൻ {ai}, ഒരു AI ആണ്. {user}-ന് വേണ്ടി വിളിക്കുകയാണ്.",
-        "ഈ കോൾ റെക്കോർഡ് ചെയ്യും, എഴുതിയും വെക്കും.",
         "ഈ കോൾ റെക്കോർഡ് ചെയ്യും.",
-        "ഇങ്ങനെയുള്ള കോൾ വേണ്ടെങ്കിൽ, പറഞ്ഞാൽ മതി.",
     ),
     Language.MARATHI: Begins(
         "नमस्कार! मी {ai}, एक AI. हा फोन {user}च्या वतीने आहे.",
-        "हा कॉल रेकॉर्ड होईल आणि लिहूनही ठेवला जाईल.",
         "हा कॉल रेकॉर्ड होईल.",
-        "असे फोन नको असतील, तर सांगा.",
     ),
     Language.GUJARATI: Begins(
         "નમસ્તે! હું {ai} છું, એક AI. આ ફોન {user} તરફથી છે.",
-        "આ કૉલ રેકૉર્ડ થશે અને લખી પણ રખાશે.",
         "આ કૉલ રેકૉર્ડ થશે.",
-        "આવા ફોન ન જોઈતા હોય, તો કહી દેજો.",
     ),
     Language.PUNJABI: Begins(
         "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ {ai} ਹਾਂ, ਇੱਕ AI। ਇਹ ਫ਼ੋਨ {user} ਵੱਲੋਂ ਹੈ।",
-        "ਇਹ ਕਾਲ ਰਿਕਾਰਡ ਹੋਵੇਗੀ ਅਤੇ ਲਿਖੀ ਵੀ ਜਾਵੇਗੀ।",
         "ਇਹ ਕਾਲ ਰਿਕਾਰਡ ਹੋਵੇਗੀ।",
-        "ਅਜਿਹੇ ਫ਼ੋਨ ਨਾ ਚਾਹੀਦੇ ਹੋਣ, ਤਾਂ ਦੱਸ ਦਿਓ।",
     ),
     Language.ODIA: Begins(
         "ନମସ୍କାର! ମୁଁ {ai}, ଗୋଟିଏ AI। ଏହି ଫୋନ {user}ଙ୍କ ତରଫରୁ।",
-        "ଏହି କଲ ରେକର୍ଡ ହେବ, ଆଉ ଲେଖା ମଧ୍ୟ ରହିବ।",
         "ଏହି କଲ ରେକର୍ଡ ହେବ।",
-        "ଏମିତି ଫୋନ ନ ଚାହିଁଲେ, କହିଦେବେ।",
     ),
 }
 
@@ -234,20 +209,14 @@ def usual(language: Language) -> str:
     return USUAL[language]
 
 
-def begins(user: str, language: Language, *, writes: bool = True, first: bool = True) -> str:
-    """`first`: nobody has picked up such a call yet. The way out is said then, and it is in the message
-    they said yes to. Later it would only make the call begin like an announcement."""
-    words = OPENING[language]
-    said = [words.who, words.writes if writes else words.records]
-    text = " ".join([*said, words.way_out] if first else said)
-    return text.format(ai=CALL_WORDS[language].companion, user=named(user, language))
+def begins(user: str, language: Language) -> str:
+    text = " ".join(OPENING[language])
+    return text.format(ai=its_name(language), user=named(user, language))
 
 
-def opening(
-    user: str, language: Language, says: str | None, *, writes: bool = True, first: bool = True
-) -> str:
+def opening(user: str, language: Language, says: str | None) -> str:
     """Everything the agent says first. `says` is what the user approved, word for word."""
-    return f"{begins(user, language, writes=writes, first=first)} {says or usual(language)}"
+    return f"{begins(user, language)} {says or usual(language)}"
 
 
 # --- the user's yes to a text: only for exactly this one

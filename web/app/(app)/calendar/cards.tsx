@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AiLabel } from "@/components/ai-label";
 import { Avatar } from "@/components/avatar";
 import { useWords } from "@/components/screens";
 import { api } from "@/lib/api";
@@ -16,7 +17,7 @@ import {
 } from "@/lib/calendar";
 import { lastTalked, type Person } from "@/lib/people";
 import type { Timed } from "@/lib/timed-calls";
-import { clockText } from "@/lib/times";
+import { clockIn, clockText, ownZone } from "@/lib/times";
 import { hint, quiet } from "@/lib/ui";
 import { questions } from "@/lib/week";
 
@@ -91,14 +92,20 @@ export function TalkedCard({ talk }: { talk: Talked }) {
   );
 }
 
-/** The AI rings them by itself. Their page is where it is changed or skipped. */
-export function AiCard({ call, name }: { call: Timed; name: string }) {
+/** The AI rings them by itself, or did: `over`. `on` is the day, where the card stands on no day. Their
+ * page is where it is changed or skipped. */
+export function AiCard({ call, name, over, on }: { call: Timed; name: string; over?: boolean; on?: string }) {
   const words = useWords();
   const often = call.repeat && (call.repeat === "daily" ? words.times.everyDay : words.calendar.weekly);
+  const about =
+    over && call.result && call.result_at
+      ? [clockIn(ownZone(), new Date(call.result_at), words), words.timed[call.result]]
+      : [on && dayHeading(on, words), clockText(call.time, words), often];
   return (
-    <div className={`${card} flex items-center gap-3`}>
+    <div className={`${card} flex flex-col gap-2 border-2 border-accent/30`}>
+      <AiLabel />
       <Who id={call.person_id} name={name}>
-        {[words.timed.rings, clockText(call.time, words), often].filter(Boolean).join(" · ")}
+        {about.filter(Boolean).join(" · ")}
       </Who>
     </div>
   );

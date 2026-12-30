@@ -405,8 +405,8 @@ def test_the_opening_discloses_the_ai_and_the_recording_before_anything_else(lan
     recorded = min(says.find(word) for word in ("record", "रिकॉर्ड") if word in says)
     assert says.index("AI") < recorded < says.index("Asha", recorded) and says.index("AI") < 40
     assert "Rao" not in opening("Asha Rao", language)
-    assert len(says) <= 170  # as little as possible, and the way out is still in it
-    assert ("just say so" if language is Language.ENGLISH else "बता दीजिए") in says
+    assert len(says) <= 125  # as little as possible: the user decided on no more
+    assert ("Elefonto AI, an AI" if language is Language.ENGLISH else "एलेफ़ोंटो AI हूँ, एक AI") in says
     # A press rings in these two only. A call at a set time has more (test_timed_calls.py).
     assert set(OPENING) == {Language.HINDI, Language.ENGLISH} < set(ring_out.LANGUAGES)
 

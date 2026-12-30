@@ -555,45 +555,29 @@ def test_before_the_migration_nothing_breaks(home):
 
 @pytest.mark.parametrize("language", list(Language))
 def test_the_first_words(language):
-    full = timed_calls.begins("Asha Rao", language)
-    plain = timed_calls.begins("Asha Rao", language, writes=False)
-    words = timed_calls.OPENING[language]
-    assert full.index("AI") < 50 and "Rao" not in full and "{" not in full + plain
-    assert "{user}" in words.who and words.records != words.writes
-    assert full.endswith(words.way_out) and plain.endswith(words.way_out)
-    later = timed_calls.begins("Asha Rao", language, first=False)
-    assert f"{later} {words.way_out}" == full  # nothing else is ever left out
-    assert len(full) <= 170 and len(later) <= 120 and len(plain) < len(full)
-    says = timed_calls.opening("Asha Rao", language, "X?")
-    assert says == f"{full} X?"
-    assert timed_calls.opening("Asha Rao", language, None).endswith(timed_calls.usual(language))
+    """An AI, for whom, and recorded: the user decided on that and no more. Never less either."""
+    said, words = timed_calls.begins("Asha Rao", language), timed_calls.OPENING[language]
+    assert said.index("AI") < 50 and "Rao" not in said and "{" not in said
+    assert "{user}" in words.who and said.endswith(words.records) and len(said) <= 100
+    assert timed_calls.opening("Asha Rao", language, "X?") == f"{said} X?"
+    assert (
+        timed_calls.opening("Asha Rao", language, None) == f"{said} {timed_calls.usual(language)}"
+    )
 
 
-@pytest.mark.parametrize(
-    ("state", "told_again"), [(None, True), ("no_answer", True), ("connected", False)]
-)
-def test_how_to_say_no_is_told_until_somebody_has_picked_up_once(home, state, told_again):
-    if state:
-        home.db.rows("phone_rings").append(
-            {"id": str(uuid4()), "person_id": home.kamla["id"], "on_day": "2026-12-01"}
-            | {"state": state, "attempt_id": "a", "timed_call": None}
-            | {"created_at": ago(days=20), "checked_at": ago(days=20)}
-        )
-    words = timed_calls.OPENING[Language.HINDI]
-    assert (words.way_out in home.meera.get(home.path).json()["begins"]) is told_again
-    due(set_one(home))
-    assert tick(home) == 1
-    says = home.placed[0][3]
-    assert (words.way_out in says) is told_again
-    assert "AI" in says[:50] and words.writes in says  # these two always
+def test_the_first_words_in_english_are_what_the_user_chose():
+    app = "Hello! I'm Elefonto AI, an AI, calling for Vivek. This call is recorded."
+    assert timed_calls.begins("Vivek", Language.ENGLISH) == app
 
 
-def test_someone_who_said_no_to_writing_doesnt_hear_that_it_writes(home):
-    due(set_one(home))
-    home.kamla["words_refused_at"] = ago(days=1)
-    assert tick(home) == 1
-    assert timed_calls.OPENING[Language.HINDI].records in home.placed[0][3]
-    assert "लिखी" not in home.placed[0][3]
+def test_the_calendar_also_looks_back_but_not_at_a_skipped_one(home):
+    row = set_one(home)
+    row |= {"next_at": None, "result": "connected", "result_at": ago(days=2)}
+    assert [one["result"] for one in home.meera.get("/api/timed-calls").json()] == ["connected"]
+    row["result"] = "skipped"
+    assert home.meera.get("/api/timed-calls").json() == []
+    row |= {"result": "connected", "result_at": ago(days=60)}
+    assert home.meera.get("/api/timed-calls").json() == []
 
 
 ALL_GOOD = {
@@ -642,7 +626,7 @@ def test_the_better_words_are_said_once_they_are_approved(models):
     assert models.meera.put(path, json=again).status_code == 204
     assert models.meera.put(path, json=again | {"says": "पैसे भेजिए"}).status_code == 409
     due(row)
-    assert tick(models) == 1 and models.placed[0][3].endswith(f"बता दीजिए। {models.better}")
+    assert tick(models) == 1 and models.placed[0][3].endswith(f"रिकॉर्ड होगा। {models.better}")
 
 
 @pytest.mark.parametrize(

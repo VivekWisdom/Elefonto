@@ -35,7 +35,7 @@ export function useNumber(person: Person, onDone: () => void) {
 /** Typed once. Only where the AI may ring it is the number itself kept, and the hint says which. */
 export function NumberForm({ person, onDone, onCancel }: Props) {
   const words = useWords();
-  const rings = useMe()?.rings_phones === true;
+  const keeps = useMe()?.rings_phones === true && !person.stopped; // as the server does
   const { busy, problem, save } = useNumber(person, onDone);
 
   function send(event: FormEvent<HTMLFormElement>) {
@@ -48,7 +48,7 @@ export function NumberForm({ person, onDone, onCancel }: Props) {
       <label className="flex flex-col gap-2">
         <span className={label}>{words.line.number}</span>
         <input name="phone" type="tel" required maxLength={24} autoComplete="off" className={field} />
-        <span className={hint}>{rings ? words.aiLine.ringKept : words.line.kept}</span>
+        <span className={hint}>{keeps ? words.aiLine.ringKept : words.line.kept}</span>
       </label>
       {problem && (
         <p role="alert" className="text-xl text-danger">

@@ -29,7 +29,6 @@ import { PersonForm } from "../person-form";
 import { AiCalls } from "./ai-calls";
 import { AppInvite } from "./app-invite";
 import { Connection, InviteFirst, invitesFirst } from "./connection";
-import { TheirNumber } from "./their-number";
 import { type BetterTime, TheirTimes } from "./their-times";
 
 // On a wide screen their name is on the left, with what has to be settled and the chat under it. The
@@ -279,9 +278,9 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         {!person.is_sample && (
           <>
             <Connection person={person} onDone={reload} />
-            {/* Read again after a new number, a new yes or the end of a connection. */}
+            {/* Read again after a new yes or the end of a connection. A new number it reads itself. */}
             <AiCalls
-              key={`${who} ${person.phone_ending} ${person.consent_at} ${person.connection} ${person.stopped}`}
+              key={`${who} ${person.consent_at} ${person.connection} ${person.stopped}`}
               person={person}
               onChange={reload}
             />
@@ -341,8 +340,6 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         )}
 
         <Fold title={words.declutter.theirSettings(person.name)}>
-          {!person.is_sample && <TheirNumber person={person} onDone={reload} />}
-
           {/* A practice call never rings a phone: only the user can answer it. */}
           {!person.is_practice && !person.is_sample && !person.stopped && person.connection === "none" && (
             <AppInvite person={person} />
