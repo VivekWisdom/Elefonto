@@ -422,6 +422,28 @@
     ]
   },
   {
+    "id": "forget-recap",
+    "part": "ai",
+    "title": "Deleting one note, or a whole recap",
+    "what": "A note that is wrong, or that you don’t want kept, can go by itself. What was made from it goes too.",
+    "since": "2026-12-30",
+    "bring": "Someone with a recap. The practice person’s samples will do",
+    "start": "/people",
+    "steps": [
+      "Open the person’s page and a recap in it, and press [Delete from this recap] at its end.",
+      "Press [Delete this note] at one of them, read the warning, and press it again.",
+      "Look at the mood and at [Next time] in the same recap.",
+      "Press [Delete the whole recap], and then [Keep it].",
+      "Press it again and say yes this time. Open the page once more."
+    ],
+    "good": [
+      "Nothing goes at the first press.",
+      "The note is gone and the others are still there. The question for next time is gone too.",
+      "A mood whose only reason was that note is gone. Otherwise its other reason is still there.",
+      "The whole recap is gone, also after the page was opened again. The days on which you talked stay."
+    ]
+  },
+  {
     "id": "mood",
     "part": "ai",
     "title": "Mood lately, and saying no to it",

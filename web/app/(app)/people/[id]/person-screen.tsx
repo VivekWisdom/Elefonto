@@ -70,6 +70,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [changes, setChanges] = useState(0); // to what they kept
+  const [forgot, setForgot] = useState(0); // notes, recaps or messages
   const [voiced, setVoiced] = useState(0); // messages in the user's voice, which the chat shows
 
   if (!person) {
@@ -112,6 +113,13 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
   const inChat = me?.can_chat; // then the recaps are in it
   const [newest, ...older] = inChat ? [] : person.recaps;
   const sampled = person.recaps.some((recap) => recap.is_sample);
+  /** What the AI remembers may have come from what was deleted, so that is read again too. */
+  const forgotten = () => {
+    setForgot((now) => now + 1);
+    reload();
+    onChange();
+  };
+  const body = { person: person.name, past: true, personId: person.id, onForgotten: forgotten };
   const marks = (recap: Detail["recaps"][number]) => (
     <>
       {recap.is_sample && <span className={`${hint} font-normal`}> · {t.sample}</span>}
@@ -159,7 +167,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         on={inChat}
         person={person}
         version={`${person.days_since} ${voiced}`}
-        onRemoved={onChange}
+        onRemoved={forgotten}
       >
         {person.may_have_stopped && (
           <section className={`flex flex-col gap-4 rounded-2xl border-2 border-danger px-5 py-4 ${MAIN} wide:bg-white`}>
@@ -245,7 +253,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
             {day(newest.created_at)}
             {marks(newest)}
           </h2>
-          <RecapBody recap={newest} person={person.name} past callId={newest.id} />
+          <RecapBody recap={newest} {...body} callId={newest.id} />
         </section>
       )}
 
@@ -301,7 +309,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         </Fold>
 
         {me?.lasts_memory && person.is_adult && !person.is_practice && !person.is_sample && (
-          <Remembers key={`${person.id} ${person.consent_at}`} person={person} />
+          <Remembers key={`${person.id} ${person.consent_at} ${forgot}`} person={person} />
         )}
 
         {person.recaps.some((recap) => recap.has_words) && <SearchWords person={person} />}
@@ -343,7 +351,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
                       {marks(recap)}
                     </summary>
                     <div className="pt-3 pb-2">
-                      <RecapBody recap={recap} person={person.name} past callId={recap.id} />
+                      <RecapBody recap={recap} {...body} callId={recap.id} />
                     </div>
                   </details>
                 ))}

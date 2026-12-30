@@ -299,7 +299,16 @@ function Chat({ person, version, onRemoved, children }: Props) {
                     />
                   )}
                   {one.kind === "recap" && (
-                    <OnlyYou card={one} name={person.name} open={one === newestCard} />
+                    <OnlyYou
+                      card={one}
+                      person={person}
+                      open={one === newestCard}
+                      onForgotten={() => {
+                        deleted.current += 1;
+                        readAgain();
+                        onRemoved();
+                      }}
+                    />
                   )}
                   {one.kind === "talked" && <Talked />}
                 </li>
@@ -500,7 +509,17 @@ function More({ at, state, children }: { at: string; state?: string; children: R
 }
 
 /** What the AI wrote. It goes to nobody else, and it looks like no message. */
-function OnlyYou({ card, name, open }: { card: Card; name: string; open: boolean }) {
+function OnlyYou({
+  card,
+  person,
+  open,
+  onForgotten,
+}: {
+  card: Card;
+  person: Person;
+  open: boolean;
+  onForgotten: () => void;
+}) {
   const words = useWords();
   const { recap } = card;
   return (
@@ -525,7 +544,14 @@ function OnlyYou({ card, name, open }: { card: Card; name: string; open: boolean
         </span>
       </summary>
       <div className="pt-3 pb-2">
-        <RecapBody recap={recap} person={name} past callId={recap.id} />
+        <RecapBody
+          recap={recap}
+          person={person.name}
+          past
+          callId={recap.id}
+          personId={person.id}
+          onForgotten={onForgotten}
+        />
       </div>
     </details>
   );

@@ -31,7 +31,7 @@ const KEPT: [string, string][] = [
   ],
   [
     `After a chat with ${app.name} AI`,
-    `Short notes, a mood with its reason, a question to ask next and a time to call. Some notes are only for ${app.name} AI, such as a subject they’d rather avoid, and you don’t see those.`,
+    `Short notes, a mood with its reason, a question to ask next and a time to call. Some notes are only for ${app.name} AI, such as a subject they’d rather avoid, and you don’t see those. You can delete a single note, or a whole recap, on that person’s page.`,
   ],
   [
     `If ${app.name} AI remembers someone for longer, where the app lets you`,
@@ -419,6 +419,13 @@ export default function PrivacyPage() {
           <li>
             <b className="font-semibold">The words of your chats:</b> in Settings, under “Keep the
             words of chats”. When their time is up, the daily clean-up deletes them.
+          </li>
+          <li>
+            <b className="font-semibold">One note or one recap:</b> on that person’s page, at the end of the
+            recap. What was made from a note goes too: the question, a line that {app.name} AI remembers,
+            and the mood if that note was its only reason. With a whole recap, what was said on that call
+            goes as well, if it was written down. That there was a call stays. So does what they’d rather
+            not talk about, so that it isn’t brought up, and anything you kept yourself.
           </li>
           <li>
             <b className="font-semibold">One voice:</b> delete it in My voice.

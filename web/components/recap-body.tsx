@@ -2,6 +2,7 @@ import { hint } from "@/lib/ui";
 import { langOf } from "@/lib/languages";
 import { clockIn, dateIn, dateText, ownZone } from "@/lib/times";
 import type { Words } from "@/lib/words";
+import { ForgetRecap } from "./forget-recap";
 import { useWords } from "./screens";
 import { WhatWasSaid } from "./what-was-said";
 
@@ -13,7 +14,8 @@ export type Recap = {
   mood_reason: string | null;
   /** Set when the app wrote the reason itself, instead of taking it from their notes. */
   mood_reason_code: "theirs_to_tell" | "too_little" | "in_the_notes" | null;
-  notes: { kind: "story" | "fact" | "plan" | "message"; text: string }[];
+  /** Without an `id` it is only shown, as in the tour. */
+  notes: { id?: number | null; kind: "story" | "fact" | "plan" | "message"; text: string }[];
   question: string | null;
   suggested_at: string | null;
   trend: Mood[];
@@ -43,9 +45,12 @@ type Props = {
   byHand?: boolean;
   /** To open what was said. Only with `has_words`. */
   callId?: string;
+  /** To delete a note or all of it. Only on the page of that person. */
+  personId?: number;
+  onForgotten?: () => void;
 };
 
-export function RecapBody({ recap, person, past, byHand, callId }: Props) {
+export function RecapBody({ recap, person, past, byHand, callId, personId, onForgotten }: Props) {
   const t = useWords();
   const messages = recap.notes.filter((note) => note.kind === "message");
   // The mood already shows these as its reason.
@@ -55,6 +60,7 @@ export function RecapBody({ recap, person, past, byHand, callId }: Props) {
   const empty = !recap.notes.length && !recap.mood;
   const reason = recap.mood_reason_code;
   const written = recap.notes.length > 0 || recap.question || (recap.mood_reason && !reason);
+  const canForget = recap.notes.every((note) => note.id);
   const heading = "text-lg font-semibold text-muted";
 
   return (
@@ -118,6 +124,9 @@ export function RecapBody({ recap, person, past, byHand, callId }: Props) {
         </section>
       )}
       {recap.has_words && callId && <WhatWasSaid callId={callId} person={person} />}
+      {callId && personId && onForgotten && canForget && (
+        <ForgetRecap recap={recap} callId={callId} personId={personId} onForgotten={onForgotten} />
+      )}
     </div>
   );
 }
