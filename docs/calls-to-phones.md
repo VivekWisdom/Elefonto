@@ -24,8 +24,8 @@ Part 1 with the user's **own phone** needs the least: Sarvam puts the call throu
 
 ## What was tried, on one computer
 
-- **Whole calls with a pretend Sarvam and pretend phones,** with our real server, LiveKit's server and its phone bridge: 35 of 35 checks. In a real browser: `voice-agents/together.md` says what.
-- **Our own line** with the real worker and pretend phones: all scenarios, also in Tamil, and the length that is counted.
+- **Whole calls with a pretend Sarvam and pretend phones,** with our real server, LiveKit's server and its phone bridge: 44 of 44 checks. Four of the calls were made in a real browser, on the site as it is built for the live one: a talk with a reload in the middle, "not now", nobody picks up, and a browser that is closed.
+- **Our own line** with the real worker and pretend phones: 45 of 45 checks, also a stop, a call for help, Tamil, and the length that is counted.
 - **A made-up day with 100,000 families** (`scripts/busy_phones.py`): up to 3,909 calls at once, the two bills differ by 0 paise once the calls that were never reported are asked for, and nobody was rung after a stop.
 - **Every migration in order** on an empty Postgres 16, without the two extensions for timers.
 
@@ -33,4 +33,4 @@ Part 1 with the user's **own phone** needs the least: Sarvam puts the call throu
 
 - Everything at Sarvam, Vobiz, Meta and Razorpay. Each document has its own list.
 - How well a stop and a call for help are understood in the sound of a real phone, with older people.
-- Whether telling an accountant about GST and somebody who knows telecom law changes the plans.
+- Whether GST or telecom law changes what may be sold. Ask an accountant, and somebody who knows that law.

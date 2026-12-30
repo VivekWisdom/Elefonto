@@ -62,7 +62,7 @@ Add at the end of the "Emergency" rule under "Guardrails": `Never transfer this 
 
 ## What was tried
 
-On 30 December 2026, on one computer: our API, LiveKit's server and phone bridge (`livekit/sip` v1.30.0), a pretend Sarvam that follows the steps above, and pretend people on both ends. Ten kinds of calls, 35 of 35 checks:
+On 30 December 2026, on one computer: our API, LiveKit's server and phone bridge (`livekit/sip` v1.30.0), a pretend Sarvam that follows the steps above, and pretend people on both ends. Ten kinds of calls, and four of them again in a real browser, 44 of 44 checks:
 
 - Both hear each other, and nobody else is in the room. The page never sees a number.
 - Hanging up on the page ends the phone call, and the other way round. A page that crashes ends it too.
