@@ -1,6 +1,6 @@
 # A call at a set time that brings the user in
 
-**Written on 30 December 2026, switched off, and never tried at Sarvam.** On this computer whole calls ran from the timer to the two talking, with our real code, a made-up database, a made-up Prism and a pretend agent that follows the steps below. The two versions of the agent, the form in which Sarvam sends the words, and every real phone are still to be tried.
+**Written on 30 December 2026, switched off, and it can't be set up at Sarvam as it stands here.** Sarvam's docs promise the call's transcript and length to a tool that runs during a call, but its console offers neither (looked at that day): only the variables, the date, the language and IDs such as the interaction's. So `what_next` can't send `words` yet. How the words get to our server instead is the owner's decision. On this computer whole calls ran from the timer to the two talking, with our real code, a made-up database, a made-up Prism and a pretend agent that follows the steps below. The two versions of the agent, the form in which Sarvam sends the words, and every real phone are still to be tried.
 
 ## What happens
 

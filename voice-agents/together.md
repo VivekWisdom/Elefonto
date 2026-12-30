@@ -1,6 +1,6 @@
 # Press Call, their ordinary phone rings, and the two talk
 
-**Written on 30 December 2026, switched off, and never tried at Sarvam.** On this computer it ran as whole calls with our real server, LiveKit's server and its phone bridge, and a pretend agent and pretend phones: "What was tried" below. The agent's new version, the way from Sarvam into LiveKit, and every real phone are still to be tried.
+**Written on 30 December 2026, and switched off on the live site.** At Sarvam it is version 3 of "Elefonto rings staging", which no chat and no call has tried yet. On this computer it ran as whole calls with our real server, LiveKit's server and its phone bridge, and a pretend agent and pretend phones: "What was tried" below. The agent in a talk, the way from Sarvam into LiveKit, and every real phone are still to be tried.
 
 ## What happens
 
@@ -27,10 +27,10 @@ The same agent as for a ring by a press, "Elefonto rings", in a **version of its
 | On-start tool | `picked_up`: `POST https://www.elefonto.com/api/line/together`, bearer token as for `alert_who_asked`, body `{"ring": <ring>, "what": "answered"}`. Wait 2 seconds at most, and go on if it fails. Without it the user's page only says "ringing" for longer |
 | Tool `can_connect` | During the conversation. The same address and token, body `{"ring": <ring>, "what": "connect"}`. The answer is `{"connect": "yes"}` or `no`. Wait 2 seconds at most. If it fails: `connect is no` |
 | `alert_who_asked` | As in the other versions |
-| **Settings → In Call Actions → Call forwarding** | On. Destination type: **SIP address**. Value type: **agent variable**, `goes_to` |
+| **Settings → In Call Actions → Call forwarding** | On. Destination type: **Auto-detect**, with the variable `goes_to`: Sarvam's settings say that its value is taken as a phone number or as a SIP address, so one version serves both. Choose the variable at once: without it Sarvam switches forwarding off again. Reload the page and look |
 | Voicemail, longest call | Off, and 5 minutes, as before. Whether those 5 minutes also end a transferred call has to be tried |
 
-For a call to the user's own phone the variable holds a phone number. If Sarvam wants the destination type fixed for each version, that needs a second version: leave the user's own number out of Settings until then.
+For a call to the user's own phone the variable holds a phone number. Sarvam's docs don't speak of "Auto-detect" yet, so both kinds have to be tried.
 
 Its instructions are those of a ring by a press ([ring-out.md](ring-out.md)), with these parts in place of the old ones:
 
@@ -57,8 +57,8 @@ Add at the end of the "Emergency" rule under "Guardrails": `Never transfer this 
 
 `uv run --project backend scripts/phone_bridge.py make --from <address> --from <address>` makes one entrance and one rule at LiveKit: whoever dials a code comes into the room with that code. `look` shows them, `remove` takes them away. Ask before `make` and `remove`.
 
-- **Which addresses calls come from** has to be asked of Sarvam: numbers rented there run on Vobiz, so they are Vobiz's. Without them the script refuses: everybody on the internet could dial the bridge. Nobody could get into a call, because its code is unknown and lasts for one call, but each try would make an empty room.
-- **`TOGETHER_SIP`** is the address of our project's bridge, `<project>.sip.livekit.cloud`, as LiveKit's page "SIP" shows it.
+- **Which addresses calls come from:** numbers rented at Sarvam run on Vobiz, and [Vobiz lists its addresses](https://www.vobiz.ai/docs/network/ip-allowlist) under "SIP signaling", ten on 30 December 2026. They can change, so read them there before `make`. Without any the script refuses: everybody on the internet could dial the bridge. Nobody could get into a call, because its code is unknown and lasts for one call, but each try would make an empty room.
+- **`TOGETHER_SIP`** is the address of our project's bridge, `<project ID without p_>.sip.livekit.cloud`.
 - **Whether this leg counts as a call that has to stay in India** isn't confirmed. LiveKit writes that calls to and from Indian numbers must, and keeps them there only on its Scale plan ([region pinning](https://docs.livekit.io/telephony/features/region-pinning/)). Here an Indian provider holds the call to the Indian phone, and only the internet side leaves it. Ask Sarvam or Vobiz in writing. If it does count: `<project>.india.sip.livekit.cloud`, and that plan.
 - **Webhook:** in LiveKit's project settings, add `https://www.elefonto.com/api/livekit`. LiveKit then tells us who came and who left, signed with our key. Without it a crashed page would leave them alone on a silent line until they hang up, for an hour at most.
 
@@ -85,7 +85,7 @@ On 30 December 2026, on one computer: our API, LiveKit's server and phone bridge
 
 1. The migration `20261230100000_together.sql`.
 2. The new version of the agent at Sarvam, and a text chat in Hindi, English and two more languages: yes, not now, "who is this?", a stop, a made-up emergency (it sends a real alert).
-3. The addresses from Sarvam, then `scripts/phone_bridge.py make`, and the webhook at LiveKit.
+3. The addresses from Vobiz's page, then `scripts/phone_bridge.py make`, and the webhook at LiveKit.
 4. `TOGETHER_AGENT_VERSION`, `TOGETHER_SIP`, and `TOGETHER=1` last. On the test site first.
 5. The first call to the owner's own second phone: yes, then one with "not now", one that nobody picks up, one that is declined, one where the page is closed while it rings, and one long call of six minutes. Three a day for each person.
 
