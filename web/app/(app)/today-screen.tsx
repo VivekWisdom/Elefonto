@@ -12,6 +12,7 @@ import { GoodToday } from "@/components/good-today";
 import { Hello } from "@/components/hello";
 import { Loading } from "@/components/loading";
 import { LongCallsNow } from "@/components/long-calls-now";
+import { MissedCalls } from "@/components/missed-calls";
 import { NotificationOffer } from "@/components/notifications";
 import { OnTheLineNow, OnTheLineSaid, useOnTheLine } from "@/components/on-the-line";
 import { OtherCalls } from "@/components/other-calls";
@@ -26,6 +27,7 @@ import { DID } from "@/lib/at-once";
 import { whenText } from "@/lib/calendar";
 import { closeElephant } from "@/lib/elephant-open";
 import { langOf } from "@/lib/languages";
+import { callPage, ringsPhone } from "@/lib/phones";
 import { because, type Today } from "@/lib/today";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 
@@ -124,6 +126,7 @@ export function TodayScreen() {
               <Column className={LAST}>{data.setup !== "open" && <TourOffer />}</Column>
               <Column className={BESIDE}>
                 {rang}
+                <MissedCalls turn={data} />
                 <ReadyToTalk people={data.ready} />
                 <Answers />
               </Column>
@@ -154,6 +157,8 @@ export function TodayScreen() {
   const { person, question } = suggestion;
   const urgent = suggestion.reason === "emergency";
   const is_practice = person.is_practice && !urgent;
+  // Then the one button that matters makes their phone ring.
+  const rings = !urgent && !person.cannot_ring && ringsPhone(person, me);
 
   async function send(action: "talked" | "not-today") {
     setBusy(true);
@@ -206,17 +211,23 @@ export function TodayScreen() {
           data-tour="call"
           className="flex flex-col gap-3 wide:grid wide:grid-cols-[repeat(auto-fit,minmax(max(13rem,40%),1fr))]"
         >
+          {rings && (
+            <Link href={callPage(person, me)} className={primary}>
+              {words.ring.callNow}
+            </Link>
+          )}
           {/* Nobody can be rung on a phone in a practice. */}
           {!is_practice && (
             <button
               type="button"
               onClick={() => setCalling(true)}
-              className={urgent ? danger : primary}
+              className={urgent ? danger : rings ? secondary : primary}
             >
               {t.callMyself}
             </button>
           )}
           {!urgent &&
+            !rings &&
             (person.cannot_ring ? (
               <p className={`${hint} py-2 text-center wide:col-span-full`}>
                 {words.whyNot[person.cannot_ring]}{" "}
@@ -294,6 +305,7 @@ export function TodayScreen() {
             <Column className={BESIDE}>
               {/* Someone who may need help comes before what others answered. */}
               {!urgent && rang}
+              {!urgent && <MissedCalls turn={data} />}
               {!urgent && <ReadyToTalk people={data.ready} />}
               {!urgent && <Answers />}
             </Column>
@@ -303,6 +315,7 @@ export function TodayScreen() {
               {urgent && <Answers />}
               {urgent && <ReadyToTalk people={data.ready} />}
               {urgent && rang}
+              {urgent && <MissedCalls turn={data} />}
               {others}
               {!urgent && <AiCallsSoon turn={data} />}
               {!urgent && planned}

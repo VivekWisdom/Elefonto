@@ -37,7 +37,8 @@ test("deleting everything is in Settings only, says what goes, and takes two pre
 
 test("a phone number in Settings stays on one line", () => {
   const box = read("components/phone-line.tsx");
-  assert.ok(box.includes('<span className="whitespace-nowrap">{number}</span>'));
+  assert.ok(read("components/in-one-piece.tsx").includes('<span className="whitespace-nowrap">{number}</span>'));
+  assert.ok(read("components/missed-calls.tsx").includes("<InOnePiece text={words.aiLine.number(data.number)} number={data.number} />"));
   for (const [sentence, number] of [
     ["mine", "own_number"],
     ["number", "number"],

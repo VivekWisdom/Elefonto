@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, explain, useLoad } from "@/lib/api";
 import { sayGoodbye } from "@/lib/farewell";
 import { forgetFamilyCalls } from "@/lib/family/kept";
+import { forgetPhoneCalls } from "@/lib/phones";
 import { forgetGreeting } from "@/lib/greeting";
 import { stopHere } from "@/lib/notify";
 import type { Me } from "@/lib/people";
@@ -29,6 +30,7 @@ export function DeleteEverything() {
       leavePhoneApp();
       forgetGreeting();
       forgetFamilyCalls();
+      forgetPhoneCalls();
       sayGoodbye(t.forgotten);
       remember("en");
       // The front page, loaded afresh and in place of this one, so that Back can't show it again.

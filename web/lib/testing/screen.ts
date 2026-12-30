@@ -41,6 +41,8 @@ const instead: Record<string, string> = {
     export const Small = () => null;
     export const remembered = () => globalThis.testHooks.words.language ?? "en";
     export const useChosenLanguage = remembered;
+    export const remember = () => {};
+    export const LanguageChoice = () => null;
     export const useAsked = () => globalThis.testHooks.me !== "not known yet";
     export const useMe = () => (useAsked() ? globalThis.testHooks.me : null);`),
   // Tests see the phone.
@@ -55,6 +57,11 @@ const instead: Record<string, string> = {
 };
 instead["./screens"] = instead["@/components/screens"];
 instead["./logo/logo-mark"] = instead["@/components/logo/logo-mark"];
+
+/** For one test file, before it loads a page: a module of ours that would need a real call, for example. */
+export function replace(name: string, code: string) {
+  instead[name] = fake(code);
+}
 
 const ours = (url?: string) => url?.startsWith(root.href) && !url.includes("/node_modules/");
 

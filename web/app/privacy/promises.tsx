@@ -9,7 +9,7 @@ const PROMISES: Card[] = [
   {
     icon: ["M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z", "M6 11a6 6 0 0 0 12 0", "M12 17v4", "M4 4l16 16"],
     title: "Never the sound.",
-    text: `This app doesn’t record calls. Only the phone number that ${app.name} AI answers is different, as described below.`,
+    text: `This app doesn’t record calls. Only some calls over an ordinary phone line are different: Sarvam records those, as described below.`,
   },
   {
     icon: ["M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18Z", "M12 7v5l3.5 2"],

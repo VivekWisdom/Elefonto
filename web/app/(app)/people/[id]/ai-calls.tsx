@@ -13,6 +13,7 @@ import { NewTimedCall } from "@/components/timed-call-new";
 import { type Chat, Lines } from "@/components/what-was-said";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import type { Person, Refusal } from "@/lib/people";
+import { callPage } from "@/lib/phones";
 import { momentText, type PersonTimes, type Timed, whyNone, whyNotSet } from "@/lib/timed-calls";
 import { dayAndMonth } from "@/lib/times";
 import { chip, heading, hint, quiet, secondary } from "@/lib/ui";
@@ -220,7 +221,7 @@ export function AiCalls({ person, onChange }: { person: Person; onChange: () => 
                   onClick={() =>
                     send(async () => {
                       await skip(call);
-                      router.push(`/ring?person=${person.id}`);
+                      router.push(callPage(person, me));
                     })
                   }
                 >

@@ -1,10 +1,13 @@
-import { type RemoteTrack, Room, RoomEvent, Track } from "livekit-client";
+import { DisconnectReason, type RemoteTrack, Room, RoomEvent, Track } from "livekit-client";
 
 export type Access = { url: string; token: string };
 
 export type CallStatus = {
   state:
     | "waiting"
+    /** Only when their ordinary phone is rung: the AI is there, so it may ring now. */
+    | "ready"
+    | "ringing"
     | "opening"
     | "checking_them"
     | "checking_me"
@@ -36,7 +39,8 @@ type Handlers = {
   onOther?: (present: boolean) => void;
   /** What the other person just said, in this one's language. */
   onCaption?: (text: string) => void;
-  onEnd: () => void;
+  /** `lost`: nobody hung up here, so the call may still go on without this page. */
+  onEnd: (lost: boolean) => void;
   /** For the person who was called: when they may need help, stay a while even if alone. */
   waitsForHelp?: boolean;
 };
@@ -125,10 +129,10 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
         alone = setTimeout(hangUp, ALONE_MS);
       }
     })
-    .on(RoomEvent.Disconnected, () => {
+    .on(RoomEvent.Disconnected, (reason) => {
       clearTimeout(alone);
       elements.forEach(({ element }) => element.remove());
-      handlers.onEnd();
+      handlers.onEnd(reason !== DisconnectReason.CLIENT_INITIATED);
     });
 
   try {

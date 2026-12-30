@@ -35,7 +35,8 @@ export function useNumber(person: Person, onDone: () => void) {
 /** Typed once. Only where the AI may ring it is the number itself kept, and the hint says which. */
 export function NumberForm({ person, onDone, onCancel }: Props) {
   const words = useWords();
-  const keeps = useMe()?.rings_phones === true && !person.stopped; // as the server does
+  const me = useMe();
+  const keeps = (me?.rings_phones || me?.calls_phones) === true && !person.stopped; // as the server does
   const { busy, problem, save } = useNumber(person, onDone);
 
   function send(event: FormEvent<HTMLFormElement>) {
