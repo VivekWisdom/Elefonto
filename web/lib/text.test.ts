@@ -47,7 +47,7 @@ test("a text goes off as it was typed, and the user sends the link", async () =>
   at("/people/1");
   answer = () => Response.json({ code: "secret", language: "hi" }, { status: 201 });
   const shown = await writer();
-  assert.ok(!shown.all("button").some((one) => one.text === en.chat.send)); // nothing to send yet
+  assert.equal(shown.all("button").length, 0); // nothing to send yet
   await type(shown, TEXT);
   await shown.submit();
   assert.deepEqual(asked, [{ method: "POST", path: `/api/people/${AGREED}/texts`, body: { text: TEXT } }]);
@@ -57,83 +57,6 @@ test("a text goes off as it was typed, and the user sends the link", async () =>
   await shown.press(en.chat.another);
   assert.equal(shown.focused(), "textarea");
   assert.equal(shown.all("textarea")[0].props.value, "");
-});
-
-/** A microphone that records at once, and says no if `allowed` is false. */
-function microphone(allowed = true) {
-  const seen = { asked: 0, off: 0 };
-  const getUserMedia = async () => {
-    seen.asked += 1;
-    if (!allowed) throw new DOMException("no", "NotAllowedError");
-    return { getTracks: () => [{ stop: () => (seen.off += 1) }] };
-  };
-  Object.defineProperty(globalThis, "navigator", { value: { mediaDevices: { getUserMedia } }, configurable: true });
-  const sound = { length: 4, numberOfChannels: 1, getChannelData: () => new Float32Array(4) };
-  Object.assign(globalThis, {
-    MediaRecorder: class {
-      state = "inactive";
-      onstop = () => {};
-      ondataavailable: (part: object) => void = () => {};
-      start() {
-        this.state = "recording";
-      }
-      stop() {
-        this.state = "inactive";
-        this.ondataavailable({ data: new Blob(["sound"]) });
-        this.onstop();
-      }
-    },
-    OfflineAudioContext: class {
-      decodeAudioData = async () => sound;
-    },
-  });
-  return seen;
-}
-const button = (shown: Awaited<ReturnType<typeof screen>>, name: string) =>
-  shown.all("button").find((one) => one.props["aria-label"] === name);
-const pressOn = async (shown: Awaited<ReturnType<typeof screen>>, name: string) => {
-  (button(shown, name)!.props.onClick as () => void)();
-  for (let i = 0; i < 3; i++) await shown.settle();
-};
-
-test("what is said into the box comes back as text, after what stood there, and nothing goes by itself", async () => {
-  at("/people/1");
-  const seen = microphone();
-  answer = () => Response.json({ text: "see you on Sunday" });
-  const shown = await writer();
-  await type(shown, "Hello Mammi,");
-  await pressOn(shown, en.family.saySpeak);
-  assert.ok(shown.text().includes(en.chat.byVoice) && !button(shown, en.family.saySpeak));
-  const send = () => shown.all("button").find((one) => one.text === en.chat.send);
-  assert.equal(send()?.props.disabled, true); // not half of it
-  assert.equal(asked.length, 0); // nothing leaves the browser before they stop
-  await pressOn(shown, en.record.stop);
-  assert.deepEqual(asked.map((one) => one.path), [`/api/people/${AGREED}/texts/say`]);
-  assert.equal(shown.all("textarea")[0].props.value, "Hello Mammi, see you on Sunday");
-  assert.ok(!send()?.props.disabled && button(shown, en.family.saySpeak));
-  assert.ok(!shown.text().includes(en.chat.byVoice));
-  assert.deepEqual(seen, { asked: 1, off: 1 });
-});
-
-test("without the microphone or an answer the words in the box stay, and leaving switches it off", async () => {
-  at("/people/1");
-  microphone(false);
-  const shown = await writer();
-  await type(shown, "Hello");
-  await pressOn(shown, en.family.saySpeak);
-  assert.ok(shown.text().includes(en.record.allowMicrophone));
-  const seen = microphone();
-  answer = () => Response.json({}, { status: 503 });
-  await pressOn(shown, en.family.saySpeak);
-  assert.ok(!shown.text().includes(en.record.allowMicrophone));
-  await pressOn(shown, en.record.stop);
-  assert.equal(shown.all("textarea")[0].props.value, "Hello");
-  assert.ok(shown.all("p").some((one) => one.props.role === "alert"));
-  await pressOn(shown, en.family.saySpeak);
-  const before = asked.length;
-  shown.leave();
-  await new Promise((done) => setTimeout(done));
-  assert.deepEqual([seen.off, asked.length], [2, before]);
 });
 
 test("what is typed while a text is being sent is still there afterwards", async () => {
@@ -330,8 +253,8 @@ test("a link that is over says that it doesn't work any more", async () => {
 test("the privacy page says what happens to a text, whether or not they are switched on", () => {
   const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   for (const claim of [
-    "No AI reads or translates your text",
-    "Your text and the answer stay in your space until you delete them", "No AI reads these texts once they are sent, and nobody checks them", "Sarvam’s AI writes it down first", "that never takes away the other’s",
+    "No AI reads, writes or translates your text",
+    "Your text and the answer stay in your space until you delete them", "No AI reads these texts, and nobody checks them", "that never takes away the other’s",
     "never a recap or anything else ${app.name} AI wrote",
   ]) {
     assert.ok(page.includes(claim), claim);

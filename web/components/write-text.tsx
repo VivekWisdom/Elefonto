@@ -6,9 +6,8 @@ import { api } from "@/lib/api";
 import type { CallLanguage } from "@/lib/call-languages";
 import type { Person } from "@/lib/people";
 import { TEXT_PAGE } from "@/lib/to-them";
-import { danger, field, hint, primary, secondary } from "@/lib/ui";
+import { field, primary, secondary } from "@/lib/ui";
 import { useWords } from "./screens";
-import { useSpeech } from "./speech";
 import { whyItFailed } from "./voice-message";
 
 const LONGEST = 300; // as in core/message.py
@@ -71,7 +70,6 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
   }
   return (
     <Writing
-      person={person}
       box={box}
       text={text}
       longest={LONGEST}
@@ -84,25 +82,18 @@ export function WriteText({ person, onSent }: { person: Person; onSent: () => vo
 }
 
 type Writes = {
-  person: Person;
   box: React.RefObject<HTMLTextAreaElement | null>;
   text: string;
   longest: number;
   busy: boolean;
   error: string | null;
-  onChange: React.Dispatch<React.SetStateAction<string>>;
+  onChange: (text: string) => void;
   onSend: () => void;
 };
 
-/** One line to write in, which grows with the words. They can be said instead. */
-export function Writing({ person, box, text, longest, busy, error, onChange, onSend }: Writes) {
-  const words = useWords();
-  const t = words.chat;
-  const speech = useSpeech(`/api/people/${person.id}/texts/say`, (said) =>
-    onChange((now) => [now.trim(), said].filter(Boolean).join(" ").slice(0, longest)),
-  );
-  const listens = speech.state === "on";
-  const problem = speech.error ?? error;
+/** One line to write in, which grows with the words. */
+export function Writing({ box, text, longest, busy, error, onChange, onSend }: Writes) {
+  const t = useWords().chat;
   return (
     <form
       className="flex flex-col gap-3"
@@ -111,12 +102,7 @@ export function Writing({ person, box, text, longest, busy, error, onChange, onS
         onSend();
       }}
     >
-      {/* Above the box, so that the button under their finger stays where it is. */}
-      <p role="status" className={speech.state === "off" ? "sr-only" : hint}>
-        {speech.state !== "off" && t.byVoice}
-      </p>
-      {/* "Send" is beside it, so nothing below moves once that goes, and a second tap lands nowhere:
-          the microphone has the end of the line for itself, and never moves. */}
+      {/* "Send" is beside it, so nothing below moves once that goes, and a second tap lands nowhere. */}
       <div className="flex items-end gap-2">
         <textarea
           ref={box}
@@ -124,42 +110,20 @@ export function Writing({ person, box, text, longest, busy, error, onChange, onS
           rows={1}
           maxLength={longest}
           aria-label={t.write}
-          placeholder={listens ? words.tell.hears : speech.state === "writing" ? words.calendar.writing : t.write}
+          placeholder={t.write}
           value={text}
           onChange={(event) => onChange(event.target.value)}
           className={`${field} field-sizing-content max-h-36 min-w-0 resize-none flex-1 py-3`}
         />
         {text.trim() && (
-          <button
-            type="submit"
-            disabled={busy || speech.state !== "off"}
-            className={`${primary} w-auto! min-h-14! px-5! text-xl!`}
-          >
+          <button type="submit" disabled={busy} className={`${primary} w-auto! min-h-14! px-5! text-xl!`}>
             {t.send}
           </button>
         )}
-        <button
-          type="button"
-          aria-label={listens ? words.record.stop : words.family.saySpeak}
-          disabled={busy || speech.state === "opening" || speech.state === "writing"}
-          onClick={speech.press}
-          className={`${listens ? danger : secondary} size-14! min-h-14! shrink-0 px-0!`}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden className="size-7 fill-none stroke-current stroke-2">
-            {listens ? (
-              <rect x="7" y="7" width="10" height="10" rx="2" className="fill-current" />
-            ) : (
-              <>
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" />
-              </>
-            )}
-          </svg>
-        </button>
       </div>
-      {problem && (
+      {error && (
         <p role="alert" className="text-xl text-danger">
-          {problem}
+          {error}
         </p>
       )}
     </form>
