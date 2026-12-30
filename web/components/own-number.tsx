@@ -3,7 +3,8 @@
 import { type FormEvent, useState } from "react";
 import { ApiError, api, useLoad } from "@/lib/api";
 import { whyNoPhone } from "@/lib/phones";
-import { field, heading, hint, label, quiet, secondary } from "@/lib/ui";
+import { field, hint, label, quiet, secondary } from "@/lib/ui";
+import { Fold } from "./fold";
 import { useWords } from "./screens";
 
 const PATH = "/api/me/own-number";
@@ -39,8 +40,7 @@ export function OwnNumber() {
   }
 
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className={heading}>{t.title}</h2>
+    <Fold title={t.title}>
       <p className={hint}>{t.about}</p>
       {data.ending && <p className="text-xl font-semibold">{words.line.ending(data.ending)}</p>}
       {problem && (
@@ -74,6 +74,6 @@ export function OwnNumber() {
           </button>
         </div>
       )}
-    </section>
+    </Fold>
   );
 }

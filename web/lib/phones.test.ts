@@ -36,6 +36,7 @@ let kept: Map<string, string>;
 type Handlers = { onOther: (there: boolean) => void; onEnd: (lost: boolean) => void };
 let room: (Handlers & { left: number; muted: boolean; joins: number }) | null;
 let noMicrophone = false;
+let noWayBack = false;
 let later = 0; // added to the clock
 
 const real = { setTimeout, setInterval, now: Date.now };
@@ -46,6 +47,7 @@ const wait = (ms: number) => new Promise((done) => real.setTimeout(done, ms));
 
 beforeEach(() => {
   [sent, read, answers, refuse, kept, room, noMicrophone, later] = [[], [], {}, {}, new Map(), null, false, 0];
+  noWayBack = false;
   Date.now = () => real.now() + later;
   const store = {
     getItem: (key: string) => kept.get(key) ?? null,
@@ -71,6 +73,7 @@ beforeEach(() => {
       addEventListener: () => {}, removeEventListener: () => {}, scrollTo: () => {},
     },
     testJoin: async (_access: unknown, handlers: Handlers) => {
+      if (noWayBack) throw new Error("the network is gone");
       room = { ...handlers, left: 0, muted: false, joins: (room?.joins ?? 0) + 1 };
       const mine = room;
       return {
@@ -78,6 +81,8 @@ beforeEach(() => {
           mine.left += 1;
           mine.onEnd(false);
         },
+        on: () => {},
+        canPlaybackAudio: true,
         localParticipant: { setMicrophoneEnabled: async (on: boolean) => void (mine.muted = !on) },
       };
     },
@@ -112,9 +117,21 @@ const say = (state: string, outcome: string | null = null) => (answers[TOGETHER]
 const posts = (path: string) => sent.filter((one) => one.method === "POST" && one.path === path).length;
 const buttons = () => open!.all("button").map((one) => one.text);
 const links = () => open!.all("a").map((one) => [one.text, one.props.href]);
-async function looks(ms = 40) {
-  await wait(ms);
-  await open!.settle();
+/** Waits for something to happen, however slow this computer is just now. */
+async function until(done: () => boolean, what: string) {
+  for (const end = real.now() + 6_000; ; ) {
+    await open!.settle();
+    if (done()) return;
+    if (real.now() > end) assert.fail(`it never came: ${what}. On the screen: ${open!.text()}`);
+    await wait(4);
+  }
+}
+const shows = (text: string) => until(() => open!.text().includes(text), text);
+/** The page has asked `times` more how the call stands, one after the other. */
+async function asksAgain(times = 2, path = TOGETHER) {
+  const count = () => read.filter((one) => one === path).length;
+  const before = count();
+  await until(() => count() >= before + times, `asking ${path}`);
 }
 
 async function phone(ways: Partial<Ways> = {}, me: object = ALL, who: object = {}) {
@@ -263,15 +280,13 @@ test("one press: into the room first, then one ring, and the page follows the ca
   assert.ok(open!.text().includes(en.ring.phoneRinging) && open!.text().includes(t.waitHere));
   for (const [state, text] of [["asking", t.asking], ["coming", t.connecting]] as const) {
     say(state);
-    await looks();
-    assert.ok(open!.text().includes(text), state);
+    await shows(text);
   }
   room!.onOther(true);
   await open!.settle();
   assert.ok(open!.text().includes(en.ring.talking(name)));
-  await looks(80); // five seconds together
-  assert.equal(posts(`${TOGETHER}/talked`), 1);
-  await looks(80);
+  await until(() => posts(`${TOGETHER}/talked`) > 0, "that they talked"); // after five seconds
+  await asksAgain(12); // more than another five
   assert.equal(posts(`${TOGETHER}/talked`), 1, "said once, when it was heard");
   await open!.press(t.mute);
   assert.ok(room!.muted && open!.text().includes(t.muted));
@@ -285,20 +300,38 @@ test("one press: into the room first, then one ring, and the page follows the ca
   assert.equal(posts(`${TOGETHER}/ring`), 1, "never a second ring");
 });
 
+test("pressed twice at once is one call and one ring, on both pages", async () => {
+  const twice = async () => {
+    const press = open!.all("button").find((one) => one.text === en.ring.callNow)!.props.onClick as () => void;
+    press();
+    press();
+    await open!.settle();
+  };
+  await phone();
+  await twice();
+  await until(() => posts(`${TOGETHER}/ring`) > 0, "the ring");
+  await asksAgain(3);
+  assert.deepEqual([posts(`${PATH}/together`), posts(`${TOGETHER}/ring`)], [1, 1]);
+  open!.leave();
+  await ringBy("line");
+  await twice();
+  await until(() => posts(`${PATH}/phone-call`) > 0, "the call");
+  await asksAgain(3, CALLED);
+  assert.equal(posts(`${PATH}/phone-call`), 1);
+});
+
 test("that they talked is said again until the server has heard it", async () => {
   await phone();
   await open!.press(en.ring.callNow);
   refuse[`POST ${TOGETHER}/talked`] = [409, "not_yet"];
   room!.onOther(true);
   await open!.settle();
-  await looks(130);
-  const tries = posts(`${TOGETHER}/talked`);
-  assert.ok(tries >= 2);
+  await until(() => posts(`${TOGETHER}/talked`) >= 2, "a second try");
   refuse = {};
-  await looks(70);
-  const last = posts(`${TOGETHER}/talked`);
-  await looks(80);
-  assert.equal(posts(`${TOGETHER}/talked`), last);
+  const before = posts(`${TOGETHER}/talked`);
+  await until(() => posts(`${TOGETHER}/talked`) > before, "the one that is heard");
+  await asksAgain(12);
+  assert.equal(posts(`${TOGETHER}/talked`), before + 1);
 });
 
 test("how it ended is said, each in its own words", async () => {
@@ -310,8 +343,7 @@ test("how it ended is said, each in its own words", async () => {
     await phone();
     await open!.press(en.ring.callNow);
     say("ended", outcome);
-    await looks();
-    assert.ok(open!.text().includes(text), outcome);
+    await shows(text);
     assert.equal(kept.size, 0);
     const again = buttons().includes(en.ring.ringAgain);
     assert.equal(again, ["no_answer", "busy", "failed"].includes(outcome), outcome);
@@ -377,30 +409,32 @@ test("without an answer to the ring it may be ringing, so it is never sent again
   await open!.press(en.ring.callNow);
   assert.ok(open!.text().includes(en.ring.phoneRinging));
   say("asking");
-  await looks();
-  assert.ok(open!.text().includes(t.asking));
+  await shows(t.asking);
   assert.equal(posts(`${TOGETHER}/ring`), 1);
 });
 
-test("when the line breaks, the user can go back into the call that goes on", async () => {
+test("when the line breaks, the page goes back into the call that goes on, by itself or with a press", async () => {
   await phone();
   await open!.press(en.ring.callNow);
   say("talking");
   room!.onOther(true);
   await open!.settle();
   room!.onEnd(true);
-  await open!.settle();
-  assert.ok(open!.text().includes(t.lost));
+  await until(() => room!.joins === 2, "back by itself");
+  noWayBack = true;
+  room!.onEnd(true);
+  await shows(t.lost);
+  await shows(en.ring.couldntJoin); // it tried for some time
+  noWayBack = false;
   await open!.press(t.goBack);
-  assert.equal(room!.joins, 2);
+  await until(() => room!.joins === 3, "back with a press");
   room!.onOther(true);
   await open!.settle();
   assert.ok(open!.text().includes(en.ring.talking(name)));
   assert.equal(posts(`${TOGETHER}/ring`), 1);
   room!.onEnd(true);
   say("ended", "talked");
-  await looks();
-  assert.ok(open!.text().includes(en.ring.youTalked(name)));
+  await shows(en.ring.youTalked(name));
 });
 
 test("two who are talking are never cut off by an answer that says it is over", async () => {
@@ -409,7 +443,7 @@ test("two who are talking are never cut off by an answer that says it is over", 
   room!.onOther(true);
   await open!.settle();
   say("ended", "talked"); // the page was asleep for a while
-  await looks();
+  await asksAgain();
   assert.ok(open!.text().includes(en.ring.talking(name)) && room!.left === 0);
 });
 
@@ -418,13 +452,13 @@ test("loaded again, the page finds the call, and rings nobody a second time", as
   await open!.press(en.ring.callNow);
   const before = new Map(kept);
   assert.ok(before.size > 0);
-  // The browser takes the page away without a word, so nothing was ended.
+  // The browser takes the page away without a word. Here it has to be left, or it would go on asking, so
+  // what it kept is put back.
+  open!.leave();
   kept = new Map(before);
   answers[TOGETHER] = { state: "talking", outcome: null };
   await show(PhoneScreen, { personId: String(id) }, en, ALL);
-  await looks();
-  assert.ok(open!.text().includes(t.stillOn(name)));
-  await open!.press(t.goBack);
+  await until(() => room!.joins === 2, "back by itself");
   room!.onOther(true);
   await open!.settle();
   assert.ok(open!.text().includes(en.ring.talking(name)));
@@ -432,17 +466,24 @@ test("loaded again, the page finds the call, and rings nobody a second time", as
   open!.leave();
 
   kept = new Map(before);
+  noWayBack = true;
+  await show(PhoneScreen, { personId: String(id) }, en, ALL);
+  await shows(t.stillOn(name));
+  await until(() => buttons().includes(t.goBack), "the way back");
+  noWayBack = false;
+  open!.leave();
+
+  kept = new Map(before);
   say("ended", "message");
   await show(PhoneScreen, { personId: String(id) }, en, ALL);
-  await looks();
-  assert.ok(open!.text().includes(t.message), "or it says how it ended");
+  await shows(t.message); // or it says how it ended
   open!.leave();
 
   kept = new Map(before);
   say("waiting"); // it was loaded again before anything rang
   await show(PhoneScreen, { personId: String(id) }, en, ALL);
-  await looks();
-  assert.ok(buttons().includes(en.ring.callNow) && kept.size === 0);
+  await until(() => buttons().includes(en.ring.callNow), "the first page");
+  assert.equal(kept.size, 0);
   assert.equal(posts(`${TOGETHER}/ring`), 1);
 });
 
@@ -462,13 +503,13 @@ test("going to another page ends the call, but not one on the user's own phone",
   assert.deepEqual(sent[0].json, { confirmed: false, to_phone: true });
   assert.ok(!room && open!.text().includes(t.yourPhone));
   say("coming");
-  await looks();
-  assert.ok(open!.text().includes(t.yourPhoneRings));
+  await shows(t.yourPhoneRings);
   say("talking");
-  await looks();
-  assert.ok(open!.text().includes(t.hangUpThere) && !buttons().includes(t.hangUp));
+  await shows(t.hangUpThere);
+  assert.ok(!buttons().includes(t.hangUp));
   open!.leave();
-  assert.ok(!sent.some((one) => one.method === "DELETE") && kept.size === 1);
+  assert.ok(!sent.some((one) => one.method === "DELETE"));
+  assert.deepEqual([...kept.keys()], ["phone-call"]);
 });
 
 test("the user's own phone is offered only once it was saved", async () => {
@@ -516,18 +557,17 @@ test("on our own line the AI gets ready first, then their phone rings once, and 
   assert.deepEqual(sent, [{ path: `${PATH}/phone-call`, method: "POST", json: { confirmed: false, way: "line" } }]);
   assert.ok(open!.text().includes(t.gettingReadyText));
   answers[CALLED] = { state: "ready" };
-  await looks(60);
-  assert.equal(posts(`${CALLED}/dial`), 1);
+  await until(() => posts(`${CALLED}/dial`) > 0, "the ring");
   assert.deepEqual(sent.at(-1)?.json, {});
   answers[CALLED] = { state: "ringing" };
-  await looks(60);
-  assert.ok(open!.text().includes(en.ring.phoneRinging));
+  await shows(en.ring.phoneRinging);
   answers[CALLED] = { state: "ready" }; // an answer that was late
-  await looks(60);
+  await shows(t.gettingReady);
+  await asksAgain(3, CALLED);
   assert.equal(posts(`${CALLED}/dial`), 1);
   answers[CALLED] = { state: "checking_me", seconds_left: 20 };
-  await looks(60);
-  assert.ok(open!.text().includes(en.ring.free(name)) && buttons().includes(en.ring.join));
+  await shows(en.ring.free(name));
+  assert.ok(buttons().includes(en.ring.join));
 });
 
 test("nobody picked up, on our own line: why, and what else there is", async () => {
@@ -539,8 +579,7 @@ test("nobody picked up, on our own line: why, and what else there is", async () 
     await ringBy("whatsapp");
     await open!.press(en.ring.callNow);
     answers[CALLED] = { state: "ended", outcome };
-    await looks(60);
-    assert.ok(open!.text().includes(text), outcome);
+    await shows(text);
     assert.ok(buttons().includes(en.ring.ringAgain));
     assert.ok(links().some(([text]) => text === en.account.linkInstead));
     assert.equal(kept.size, 0);
@@ -552,10 +591,10 @@ test("hanging up before they pick up stops the ringing, and so does another page
   await ringBy("line");
   await open!.press(en.ring.callNow);
   answers[CALLED] = { state: "ringing" };
-  await looks(60);
+  await shows(en.ring.phoneRinging);
   await open!.press(t.hangUp);
+  await shows(t.gaveUp);
   assert.deepEqual(sent.at(-1), { path: `${CALLED}/dial`, method: "DELETE", json: null });
-  assert.ok(open!.text().includes(t.gaveUp));
   open!.leave();
   delete answers[CALLED];
   await ringBy("line");
@@ -569,20 +608,19 @@ test("loaded again on our own line, the call is found, or said to be over", asyn
   await ringBy("line");
   await open!.press(en.ring.callNow);
   answers[CALLED] = { state: "ready" };
-  await looks(60);
+  await until(() => kept.size === 1, "what is kept of the call");
   const before = new Map(kept);
-  assert.equal(before.size, 1);
+  open!.leave();
+  kept = new Map(before);
   answers[CALLED] = { state: "companion" };
   await ringBy("line");
-  await looks(60);
-  assert.ok(buttons().includes(en.ring.join));
+  await until(() => buttons().includes(en.ring.join), "Join");
   assert.equal(posts(`${CALLED}/dial`), 1);
   open!.leave();
   kept = new Map(before);
   answers[CALLED] = { state: "connected", outcome: "connected" };
   await ringBy("line");
-  await looks(60);
-  assert.ok(open!.text().includes(t.leftPage));
+  await shows(t.leftPage);
 });
 
 test("if no phone can ring after all, /ring leads to the page that says why", async () => {
@@ -681,8 +719,8 @@ test("back from paying, it says that the money is awaited until it has arrived",
   await minutes({ lines: [bought("2026-12-01T00:00:00Z")] }, "?bought=1");
   assert.ok(open!.text().includes(t.money.waiting) && !open!.text().includes(t.money.arrived));
   answers["/api/phone-money"] = { ...money, lines: [bought("2026-12-30T00:00:00Z"), bought("2026-12-01T00:00:00Z")] };
-  await looks(80);
-  assert.ok(open!.text().includes(t.money.arrived) && !open!.text().includes(t.money.waiting));
+  await shows(t.money.arrived);
+  assert.ok(!open!.text().includes(t.money.waiting));
   // In another tab nothing was noted, so only a fresh one counts.
   kept.clear();
   assert.equal(phones.hasArrived([bought(new Date(Date.now() - 60_000).toISOString())]), true);

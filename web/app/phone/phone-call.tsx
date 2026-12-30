@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Now } from "@/app/talk/line";
 import { Back } from "@/components/back";
 import { Fold } from "@/components/fold";
+import { Foot } from "@/components/foot";
 import { Loading } from "@/components/loading";
 import { OnTheLineNow, OnTheLineSaid, useOnTheLine } from "@/components/on-the-line";
 import { OurTime } from "@/components/our-time";
@@ -30,9 +31,13 @@ import {
   type Ways,
   whyNoPhone,
 } from "@/lib/phones";
-import { danger, hint, primary, quiet, secondary } from "@/lib/ui";
+import { danger, primary, quiet, secondary } from "@/lib/ui";
 import { NoPhone } from "./no-phone";
 import { useRoom } from "./use-room";
+
+/** The server keeps their place for some seconds, then it hangs up on the other one too. */
+const BACK_MS = 2_500;
+const BACK_TRIES = 5;
 
 const at = (id: string) => `/api/together/${encodeURIComponent(id)}`;
 
@@ -72,6 +77,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [counted, setCounted] = useState(false); // the server knows that they talked
+  const pressed = useRef(false);
   const onLine = useOnTheLine();
   const goingOn = useRef<Together | null>(call); // to end it if the user goes to another page
 
@@ -83,7 +89,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
     setPhase("over");
   }, []);
 
-  const { enter, leave, mute, muted, there, since } = useRoom((lost, talked) => {
+  const { enter, leave, mute, muted, listen, silent, there, since } = useRoom((lost, talked) => {
     if (lost) return setPhase("lost");
     // The other phone hung up.
     if (call) void api(at(call.id), { method: "DELETE" }).catch(() => null);
@@ -157,16 +163,26 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
   // From here on it is a talk. The page says so, because only it knows who is in the room.
   useEffect(() => {
     if (!there || counted || !call) return;
-    const timer = setInterval(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    // Said again until it was heard, but never while an answer is still to come.
+    const say = () =>
       api(`${at(call.id)}/talked`, { method: "POST" }).then(
-        () => setCounted(true),
-        () => null, // said again in a moment
+        () => active && setCounted(true),
+        () => {
+          if (active) timer = setTimeout(say, TOGETHER_MS);
+        },
       );
-    }, TOGETHER_MS);
-    return () => clearInterval(timer);
+    timer = setTimeout(say, TOGETHER_MS);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [there, counted, call]);
 
   async function start(confirmed: boolean, onMine: boolean) {
+    if (pressed.current) return; // twice at once is one press, so nothing can ring twice
+    pressed.current = true;
     setBusy(true);
     setError(null);
     setRefused(null);
@@ -201,6 +217,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
       }
       failed(reason);
     } finally {
+      pressed.current = false;
       setBusy(false);
     }
   }
@@ -229,19 +246,44 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
     setError(reason instanceof ApiError && reason.status === 502 ? timed.failed : ring.didntStart);
   }
 
-  async function goBack() {
-    if (!call?.url || !call.token) return;
+  /** Whether the page is in the room again. `quietly`: by itself, and it tries once more. */
+  async function goBack(quietly = false): Promise<boolean> {
+    if (!call?.url || !call.token || pressed.current) return false;
+    pressed.current = true;
     setBusy(true);
     setError(null);
     try {
       await enter({ url: call.url, token: call.token }, true);
       setPhase("live");
+      return true;
     } catch (reason) {
-      setError(isMicrophoneDenied(reason) ? ring.allowMicrophone : ring.couldntJoin);
+      if (!quietly) setError(isMicrophoneDenied(reason) ? ring.allowMicrophone : ring.couldntJoin);
+      return false;
     } finally {
+      pressed.current = false;
       setBusy(false);
     }
   }
+  const comeBack = useRef(goBack);
+  useEffect(() => {
+    comeBack.current = goBack;
+  });
+  // There is little time, so it doesn't wait for a press. This rings nobody: it is the same call.
+  const outside = phase === "lost" || (phase === "found" && state !== null);
+  useEffect(() => {
+    if (!outside) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const again = async (left: number) => {
+      if (await comeBack.current(left > 0)) return;
+      if (active && left > 0) timer = setTimeout(() => void again(left - 1), BACK_MS);
+    };
+    timer = setTimeout(() => void again(BACK_TRIES), 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [outside]);
 
   function hangUp() {
     const talked = haveTalked(since) || state === "talking";
@@ -312,12 +354,11 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
           what={phase === "start" ? ring.call(name) : ring.callAnyway(name)}
           more={phase === "start" ? t.about : notNow(person, words)}
         >
-          {phase === "unusual" && <p className={hint}>{t.about}</p>}
-          {left !== null && (
+          {phase === "start" && left !== null && (
             <p className="text-xl font-semibold">{t.minutesLeft(left.toLocaleString(words.locale))}</p>
           )}
         </Now>
-        <div className="flex flex-col gap-4">
+        <Foot>
           {problem}
           <button
             type="button"
@@ -331,6 +372,8 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
           >
             {busy ? words.oneMoment : ring.callNow}
           </button>
+        </Foot>
+        <div className="-mt-4 flex flex-col gap-4">
           {phase === "start" && ways?.own_phone && (
             <button type="button" disabled={busy} className={secondary} onClick={() => press(true)}>
               {t.onMine}
@@ -366,7 +409,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
         <div className="flex flex-col gap-4">
           {help}
           {problem}
-          <button type="button" disabled={busy} className={primary} onClick={goBack}>
+          <button type="button" disabled={busy} className={primary} onClick={() => void goBack()}>
             {busy ? words.oneMoment : t.goBack}
           </button>
           <button type="button" disabled={busy} className={secondary} onClick={hangUp}>
@@ -393,6 +436,11 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
         <div className="flex flex-col gap-4">
           {help}
           {problem}
+          {there && silent && (
+            <button type="button" className={primary} onClick={listen}>
+              {t.goBack}
+            </button>
+          )}
           {there && (
             <button type="button" aria-pressed={muted} className={secondary} onClick={() => void mute(!muted)}>
               {muted ? t.unmute : t.mute}

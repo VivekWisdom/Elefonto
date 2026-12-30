@@ -1,6 +1,6 @@
 "use client";
 
-import type { Room } from "livekit-client";
+import { type Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Access, joinCall } from "@/lib/call";
 import { haveTalked } from "@/lib/phones";
@@ -17,6 +17,7 @@ export function useRoom(onOver: (lost: boolean, talked: boolean) => void) {
   const [there, setThere] = useState(false); // someone on a phone
   const [since, setSince] = useState<number | null>(null); // when they first came in
   const [muted, setMuted] = useState(false);
+  const [silent, setSilent] = useState(false); // the browser plays nothing before a press
   useEffect(() => {
     over.current = onOver;
   });
@@ -64,12 +65,17 @@ export function useRoom(onOver: (lost: boolean, talked: boolean) => void) {
       throw new Error("the page has gone");
     }
     room.current = mine;
+    // Back after the page was loaded again, nothing was pressed yet, and some browsers want that.
+    const joined = mine;
+    joined.on(RoomEvent.AudioPlaybackStatusChanged, () => setSilent(!joined.canPlaybackAudio));
+    setSilent(!joined.canPlaybackAudio);
   }, []);
+  const listen = useCallback(() => void room.current?.startAudio(), []);
 
   const mute = useCallback(async (off: boolean) => {
     await room.current?.localParticipant.setMicrophoneEnabled(!off);
     setMuted(off);
   }, []);
 
-  return { enter, leave, mute, muted, there, since };
+  return { enter, leave, mute, muted, listen, silent, there, since };
 }
