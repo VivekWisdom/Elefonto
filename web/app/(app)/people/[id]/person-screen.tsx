@@ -67,6 +67,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [changes, setChanges] = useState(0); // to what they kept
+  const [voiced, setVoiced] = useState(0); // messages in the user's voice, which the chat shows
 
   if (!person) {
     if (failed instanceof ApiError && [404, 422].includes(failed.status)) {
@@ -154,7 +155,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
       <ChatBelow
         on={inChat}
         person={person}
-        version={String(person.days_since)}
+        version={`${person.days_since} ${voiced}`}
         onRemoved={onChange}
       >
         {person.may_have_stopped && (
@@ -285,6 +286,10 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
               onChange={reload}
             />
           </>
+        )}
+
+        {inChat && (
+          <VoiceMessage person={person} inChat onSent={() => setVoiced((now) => now + 1)} />
         )}
 
         <Fold title={words.moment.title}>

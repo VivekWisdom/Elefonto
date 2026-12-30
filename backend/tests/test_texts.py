@@ -336,6 +336,39 @@ def test_a_stop_in_hindi_typed_in_latin_letters_needs_only_a_weak_yes(theirs):
     assert decisions.asks_to_stop(State.OPENING, weak, checked_as, said)
 
 
+# --- said into the box instead of typed
+
+
+def say(world, seconds=3):  # noqa: F811
+    return world.me.post(f"/api/people/{world.mother['id']}/texts/say", content=wav(seconds))
+
+
+def test_what_is_said_comes_back_as_text_and_nothing_is_saved_or_sent(texts, monkeypatch):
+    # It needs no copied voice, and works where messages in one's own voice are switched off.
+    monkeypatch.delenv("OWN_VOICE_MESSAGES", raising=False)
+    texts.heard = "Laddoos on Sunday"
+    before = {name: len(rows) for name, rows in texts.db.tables.items() if name != "usage"}
+    answer = say(texts)
+    assert (answer.status_code, answer.json()) == (200, {"text": "Laddoos on Sunday"})
+    after = {name: len(rows) for name, rows in texts.db.tables.items() if name != "usage"}
+    assert after == before
+
+
+def test_only_where_a_text_could_be_written_too(texts, monkeypatch):
+    assert say(texts, seconds=0.5).status_code == 422
+    texts.heard = ""
+    assert say(texts).status_code == 422
+    asked = len(texts.models)
+    texts.mother["is_adult"] = False
+    assert (say(texts).status_code, say(texts).json()["detail"]) == (409, "adults_only")
+    texts.mother["is_adult"] = True
+    texts.mother["stopped_at"] = "2026-12-28T06:00:00+00:00"
+    assert say(texts).status_code == 409
+    monkeypatch.delenv("CHAT")
+    assert say(texts).status_code == 404
+    assert len(texts.models) == asked  # and nothing was heard by an AI
+
+
 # --- no AI reads what the user wrote
 
 

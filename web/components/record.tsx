@@ -24,8 +24,6 @@ type Props = {
   without?: () => void;
   /** At the press, before the microphone is asked for. */
   onStart?: () => void;
-  /** The press that opened this was the one on a microphone, so it begins by itself. */
-  now?: boolean;
 };
 
 /** Record, listen back, then save. Without `atOnce`, nothing leaves the browser before Save. */
@@ -40,7 +38,6 @@ export function Record({
   calm,
   onStart,
   without,
-  now,
 }: Props) {
   const t = useWords();
   const [left, setLeft] = useState<number | null>(null);
@@ -53,7 +50,6 @@ export function Record({
   const here = useRef(true);
   const main = useRef<HTMLButtonElement>(null);
   const recorded = useRef(false);
-  const begins = useRef(now);
 
   useEffect(() => {
     here.current = true;
@@ -70,13 +66,6 @@ export function Record({
     recorded.current = false;
     if (document.activeElement === document.body) main.current?.focus();
   }, [busy]);
-
-  // Once only, however often the page draws it.
-  useEffect(() => {
-    if (!begins.current) return;
-    begins.current = false;
-    void record();
-  });
 
   async function record() {
     let said: Blob | null = null;

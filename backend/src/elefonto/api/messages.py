@@ -5,8 +5,9 @@ The user types or says it, sees it in the other language, hears it, and only the
 person opens a link, hears the AI and then the message as one clip, and answers by talking. No sound
 is kept on either side, and nothing here logs a word.
 
-A text goes the same way without the voice. No AI writes, reads or translates it. Only the answer is
-checked, for a stop and an emergency.
+A text goes the same way without the voice. No AI reads or translates it. If the user says it instead
+of typing, Sarvam Dictate writes it down first. Only the answer is checked, for a stop and an
+emergency.
 """
 
 import logging
@@ -76,6 +77,10 @@ Words = Annotated[str, Field(max_length=message.LONGEST), AfterValidator(_words)
 
 class Typed(BaseModel, extra="forbid"):
     text: Words
+
+
+class SaidText(BaseModel):
+    text: str
 
 
 class Written(BaseModel, extra="forbid"):
@@ -268,6 +273,19 @@ async def send(user: MyUser, person: MyPerson, wanted: ToSend) -> Link:
     code = secrets.token_urlsafe(32)
     await sent_ones.add(user.id, found, fingerprint(code))
     return Link(code=code, language=found.language)
+
+
+@router.post("/people/{person_id}/texts/say")
+async def say_text(request: Request, user: MyUser, person: MyPerson) -> SaidText:
+    """What the user said into the box of the chat, as text for them to read, correct and send. It
+    saves and sends nothing, and needs no copy of their voice."""
+    from .app import spoken as said
+    from .app import written_down
+
+    chat.only_if_open()
+    refuse_if_not_allowed(person)
+    found = await written_down(user, await said(request), [person.name], doing=For.MESSAGES)
+    return SaidText(text=found.text)
 
 
 @router.post("/people/{person_id}/texts", status_code=201)
