@@ -194,6 +194,17 @@ def a_day(kind: Kind) -> tuple[int, int]:
     return each, everyone
 
 
+_DAY = timedelta(days=1)
+# A call at a set time may go out some minutes late (`timed_calls.LATE`), and the next day's in time.
+# Without this, two calls each day at the same times would stop each other now and then.
+_SHORTER = {Kind.RING_OUT: timedelta(minutes=10)}
+
+
+def looks_back(kind: Kind) -> timedelta:
+    """A day's worth is that of the last 24 hours, wherever anyone lives."""
+    return _DAY - _SHORTER.get(kind, timedelta())
+
+
 def ai_places() -> int:
     """How many calls may have the AI in them at once. More need a larger plan at LiveKit."""
     return int(os.environ.get("AI_CALLS_AT_ONCE") or ACTIVE_CALLS)

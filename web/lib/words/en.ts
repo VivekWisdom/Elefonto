@@ -572,7 +572,7 @@ export const en = {
     hidden: "Hidden number",
     remove: "Delete this call",
   },
-  /** Notifications. The last six show on a locked phone, below the person's name. */
+  /** Notifications. The last seven show on a locked phone, below the person's name. */
   notify: {
     title: "Notifications",
     about: "See who rings you, or may need help. Not an emergency service: an alert can fail.",
@@ -597,6 +597,7 @@ export const en = {
     missed: "A missed call from their number.",
     timed: `${app.name} AI rings them soon. Open this to skip it.`,
     notReached: `${app.name} AI didn’t get to talk to them. You can call them yourself.`,
+    dayFull: `No more calls could go out today, so ${app.name} AI didn’t ring them. You can call them yourself.`,
     works: "Notifications work. This is how they look.",
   },
 
@@ -1264,6 +1265,10 @@ export const en = {
     too_soon: "That time has passed, or is only a moment away. Choose a later one.",
     too_far: "Choose a day within a year.",
     too_late: "This call is starting already.",
+    day_full: (day: string) =>
+      `There’s no room for this call: only two can go out in a day, and only one to each person. The next free day is ${day}.`,
+    no_free_day:
+      "There’s no room for this call: only two can go out in a day, and only one to each person. Remove another one first.",
     tell:
       "At times you set, it rings by itself, and writes down for you what they say and how they seem.",
     ringing: `${app.name} AI is ringing them`,

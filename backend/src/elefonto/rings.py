@@ -201,7 +201,7 @@ LONG_CALL_OVER = {
     Language.PUNJABI: "ਸੇਵ ਨਾ ਕੀਤੇ ਕਿਸੇ ਨਾਲ ਉਹਨਾਂ ਦੀ ਲੰਬੀ ਕਾਲ ਖ਼ਤਮ ਹੋ ਗਈ।",
     Language.ODIA: "ସେଭ୍ ନଥିବା କାହା ସହ ତାଙ୍କର ଲମ୍ବା କଲ୍ ସରିଗଲା।",
 }
-# The same as `notify.timed` and `notify.notReached` there. The second never says why.
+# The same as `notify.timed`, `notify.notReached` and `notify.dayFull` there. The second never says why.
 TIMED = {
     Language.HINDI: "थोड़ी देर में इन्हें एलेफ़ोंटो AI का फ़ोन जाएगा। रोकना हो, तो खोलिए।",
     Language.ENGLISH: f"{app_name()} AI rings them soon. Open this to skip it.",
@@ -227,6 +227,19 @@ NOT_REACHED = {
     Language.GUJARATI: "એલેફોન્ટો AI ની એમની સાથે વાત ન થઈ. તમે પોતે ફોન કરી શકો છો.",
     Language.PUNJABI: "ਏਲੇਫ਼ੋਂਟੋ AI ਦੀ ਉਹਨਾਂ ਨਾਲ ਗੱਲ ਨਹੀਂ ਹੋਈ। ਤੁਸੀਂ ਆਪ ਫ਼ੋਨ ਕਰ ਸਕਦੇ ਹੋ।",
     Language.ODIA: "ଏଲେଫୋଣ୍ଟୋ AI ତାଙ୍କ ସହ କଥା ହୋଇପାରିଲା ନାହିଁ। ଆପଣ ନିଜେ ଫୋନ୍ କରିପାରିବେ।",
+}
+DAY_FULL = {
+    Language.HINDI: "आज और फ़ोन नहीं जा सकते थे, इसलिए एलेफ़ोंटो AI ने इन्हें फ़ोन नहीं किया। आप ख़ुद फ़ोन कर सकते हैं।",
+    Language.ENGLISH: f"No more calls could go out today, so {app_name()} AI didn’t ring them. You can call them yourself.",
+    Language.BENGALI: "আজ আর কোনো ফোন করা যেত না, তাই এলেফোন্টো AI ওঁকে ফোন করেনি। আপনি নিজে ফোন করতে পারেন।",
+    Language.TAMIL: "இன்னைக்கு இதுக்கு மேல போன் பண்ண முடியாது, அதனால எலெஃபோன்டோ AI அவங்களுக்கு போன் பண்ணல. நீங்களே போன் பண்ணலாம்.",
+    Language.TELUGU: "ఈరోజుకు ఇంక ఫోన్లు చేయడానికి వీల్లేదు, అందుకే ఎలెఫోంటో AI వాళ్ళకు ఫోన్ చేయలేదు. మీరే ఫోన్ చేయవచ్చు.",
+    Language.KANNADA: "ಇಂದು ಇನ್ನು ಫೋನ್ ಮಾಡಲು ಆಗುತ್ತಿರಲಿಲ್ಲ, ಹಾಗಾಗಿ ಎಲೆಫೋಂಟೋ AI ಅವರಿಗೆ ಫೋನ್ ಮಾಡಲಿಲ್ಲ. ನೀವೇ ಫೋನ್ ಮಾಡಬಹುದು.",
+    Language.MALAYALAM: "ഇന്ന് ഇനി വിളിക്കാൻ പറ്റില്ലായിരുന്നു, അതുകൊണ്ട് എലെഫോന്റോ AI അവരെ വിളിച്ചില്ല. നിങ്ങൾക്ക് നേരിട്ട് വിളിക്കാം.",
+    Language.MARATHI: "आज आणखी फोन करता येत नव्हते, म्हणून एलिफोंटो AI ने त्यांना फोन केला नाही. तुम्ही स्वतः फोन करू शकता.",
+    Language.GUJARATI: "આજે વધુ ફોન થઈ શકે એમ નહોતું, એટલે એલેફોન્ટો AI એ એમને ફોન ન કર્યો. તમે પોતે ફોન કરી શકો છો.",
+    Language.PUNJABI: "ਅੱਜ ਹੋਰ ਫ਼ੋਨ ਨਹੀਂ ਜਾ ਸਕਦੇ ਸਨ, ਇਸ ਲਈ ਏਲੇਫ਼ੋਂਟੋ AI ਨੇ ਉਹਨਾਂ ਨੂੰ ਫ਼ੋਨ ਨਹੀਂ ਕੀਤਾ। ਤੁਸੀਂ ਆਪ ਫ਼ੋਨ ਕਰ ਸਕਦੇ ਹੋ।",
+    Language.ODIA: "ଆଜି ଆଉ ଫୋନ୍ କରାଯାଇପାରିନଥାନ୍ତା, ତେଣୁ ଏଲେଫୋଣ୍ଟୋ AI ତାଙ୍କୁ ଫୋନ୍ କଲା ନାହିଁ। ଆପଣ ନିଜେ ଫୋନ୍ କରିପାରିବେ।",
 }
 # The same as `notify.missed` there. A number can be faked, so it speaks of the number, not of them.
 MISSED = {
@@ -328,8 +341,11 @@ async def say_timed(user: store.User, person: Person, about: str, waits: int) ->
     return await _show(user, push.Notice(person.name, text, about, waits, urgent=True, opens=page))
 
 
-async def say_not_reached(user: store.User, person: Person, about: str) -> bool:
-    text, page = NOT_REACHED[Language(user.language)], f"/people/{person.id}"
+async def say_not_reached(
+    user: store.User, person: Person, about: str, *, day_full: bool = False
+) -> bool:
+    text = (DAY_FULL if day_full else NOT_REACHED)[Language(user.language)]
+    page = f"/people/{person.id}"
     return await _show(user, push.Notice(person.name, text, about, opens=page))
 
 

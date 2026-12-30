@@ -1,5 +1,5 @@
 import type { Repeat } from "./calendar.ts";
-import { clockText, dateIn, dayAndMonth, laterDate, ownZone } from "./times.ts";
+import { clockText, dateIn, dateText, dayAndMonth, laterDate, ownZone } from "./times.ts";
 import type { Words } from "./words";
 
 export type Before = 5 | 15 | 30 | 60;
@@ -93,6 +93,8 @@ export function whyNotSet(detail: unknown, words: Words): string | null {
     ...{ too_soon: t.too_soon, too_far: t.too_far, too_late: t.too_late, approve_again: t.approve },
     ...{ other_number: line.other_number, other_country: line.other_country },
   };
+  const { why, free } = Object(detail) as { why?: unknown; free?: string | null };
+  if (why === "day_full") return free ? t.day_full(dateText(free, words)) : t.no_free_day;
   return typeof detail === "string" && Object.hasOwn(known, detail) ? known[detail] : null;
 }
 

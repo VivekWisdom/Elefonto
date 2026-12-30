@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import app from "../../app.config.json" with { type: "json" };
 import { ALL_LANGUAGES } from "./languages.ts";
 import { AGREED, madeUpSpace } from "./made-up-people.ts";
 import { screen } from "./testing/screen.ts";
 import type { Person } from "./people.ts";
+import { dateText } from "./times.ts";
 import { rangOn, ringsOn, soon, type Timed, whyNone, whyNotSet } from "./timed-calls.ts";
 import { messageAboutPhone, messageAsking } from "./to-them.ts";
+import { bn } from "./words/bn.ts";
 import { en } from "./words/en.ts";
+import { fromFlat } from "./words/flat.ts";
+import { localeOf } from "./words/index.ts";
 
 /** Calls that the AI makes by itself: their yes comes first, and the user reads every word before. */
 
@@ -70,6 +75,20 @@ test("with nothing typed it asks the usual question, and says so", async () => {
   assert.deepEqual([path, method], [PATH, "POST"]);
   assert.ok(json && !("says" in json) && json.tell_before === 5 && !("phone" in json));
   assert.ok(!shown.all("input").some((one) => one.props.type === "tel")); // typed once, elsewhere
+});
+
+test("a day without room is said plainly, with one that has room", async () => {
+  answers[PATH] = [409, { detail: { why: "day_full", free: "2027-01-04" } }];
+  const shown = await form();
+  await save(shown);
+  assert.ok(shown.text().includes("Monday, 4 January"));
+  assert.ok(!shown.text().includes(en.didntSave));
+  const file = (language: string) => JSON.parse(readFileSync(new URL(`./words/more/${language}.json`, import.meta.url), "utf8"));
+  const rest = ALL_LANGUAGES.filter((language) => language !== "en" && language !== "bn");
+  for (const words of [en, bn, ...rest.map((language) => fromFlat(file(language), language, localeOf(language)))]) {
+    const [free, none] = ["2027-01-04", null].map((day) => whyNotSet({ why: "day_full", free: day }, words));
+    assert.ok(free?.includes(dateText("2027-01-04", words)) && none && !none.includes("{0}") && none !== free);
+  }
 });
 
 test("what was typed is set only once the user has read what will be said", async () => {

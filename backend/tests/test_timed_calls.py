@@ -4,6 +4,7 @@ Nobody is called, and no model is asked."""
 import asyncio
 import json
 from datetime import UTC, date, datetime, time, timedelta
+from time import monotonic
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -12,7 +13,7 @@ import pytest
 from elefonto import faults, phone_line, rings, store, switches, timed_words
 from elefonto.api import timed_calls as api
 from elefonto.config import ROOT
-from elefonto.core import noticed, timed_calls
+from elefonto.core import incoming, limits, noticed, timed_calls
 from elefonto.core.flow import Event
 from elefonto.core.kept_words import Chat, Line, Private
 from elefonto.core.language import Language
@@ -296,10 +297,156 @@ def test_what_cant_be_set(home, more, status):
     assert not home.db.rows("timed_calls")
 
 
+def on(days: int) -> str:
+    return f"{datetime.now(INDIA).date() + timedelta(days=days)}"
+
+
 def test_ten_at_most(home):
-    for _ in range(timed_calls.MOST):
-        set_one(home)
-    assert home.meera.post(home.path, json=wanted()).status_code == 429
+    for day in range(1, timed_calls.MOST + 1):
+        set_one(home, date=on(day))
+    answer = home.meera.post(home.path, json=wanted(date=on(timed_calls.MOST + 1)))
+    assert answer.status_code == 429
+
+
+# --- a day has room for two of them
+
+
+def also(home, name: str) -> tuple[str, str]:
+    """Somebody else who said yes to these calls: the path to theirs, and their number."""
+    number = f"+9155500{len(home.db.rows('people')):05}"
+    yes, key = ago(days=3), incoming.phone_key(number, HASHING)
+    told = dict.fromkeys(("consent_at", "phone_told_at", "timed_told_at"), yes)
+    who = home.person(home.meera, name, phone_key=key, phone_ending=number[-4:], **told)
+    return f"/api/people/{who['id']}/timed-calls", number
+
+
+def rang(home, owner: int | None, **time_) -> None:
+    """A phone rang so long ago, for this account or for another."""
+    row = {"kind": "ring_out", "user_id": owner, "network": None, "created_at": ago(**time_)}
+    home.db._add("usage", row, "", {})
+
+
+def ask(home, whom=None, **more):
+    path, number = whom or (home.path, NUMBER)
+    return home.meera.post(path, json=wanted(phone=number, **more))
+
+
+def full(answer, free) -> bool:
+    assert answer.status_code == 409, answer.text
+    return answer.json()["detail"] == {"why": "day_full", "free": free}
+
+
+def test_a_third_call_on_one_day_is_refused_and_another_day_offered(home):
+    papa, nani = also(home, "Papa"), also(home, "Nani")
+    assert ask(home).status_code == 201
+    assert ask(home, papa, time="12:00").status_code == 201
+    assert full(ask(home, nani, time="21:00"), on(2))
+    assert len(home.db.rows("timed_calls")) == 2
+    assert ask(home, nani, time="21:00", date=on(2)).status_code == 201
+
+
+def test_the_day_is_one_of_24_hours_as_in_the_limit_itself(home):
+    papa, nani = also(home, "Papa"), also(home, "Nani")
+    assert ask(home, time="20:00").status_code == 201
+    assert ask(home, papa, time="21:00").status_code == 201
+    assert full(ask(home, nani, time="09:00", date=on(2)), on(3))
+    # A day later than the first of the two there is room again.
+    assert ask(home, nani, time="20:00", date=on(2)).status_code == 201
+
+
+@pytest.mark.parametrize("repeat", ["daily", "weekly"])
+def test_what_repeats_counts_on_every_day_ahead(home, repeat):
+    papa, nani = also(home, "Papa"), also(home, "Nani")
+    assert ask(home, repeat=repeat).status_code == 201
+    assert ask(home, papa, repeat=repeat).status_code == 201
+    # In five weeks, on the same day of the week.
+    answer = ask(home, nani, date=on(1 + 5 * 7))
+    assert full(answer, None if repeat == "daily" else on(2 + 5 * 7))
+    # And the other way round: one that would come upon two others some day.
+    home.db.tables["timed_calls"].clear()
+    assert ask(home, date=on(1 + 5 * 7)).status_code == 201
+    assert ask(home, papa, date=on(1 + 5 * 7)).status_code == 201
+    first = ask(home, nani, repeat=repeat)
+    assert full(first, None if repeat == "daily" else on(2))
+
+
+def test_the_same_phone_never_twice_on_one_day(home):
+    assert ask(home, time="08:00").status_code == 201
+    assert full(ask(home, time="21:00"), on(2))
+    assert full(ask(home, time="08:00", repeat="daily"), on(2))
+
+
+def test_a_change_counts_only_once_and_can_be_refused_too(home):
+    papa, nani = also(home, "Papa"), also(home, "Nani")
+    first = ask(home).json()["id"]
+    assert ask(home, papa).status_code == 201
+    third = ask(home, nani, date=on(5)).json()["id"]
+    assert home.meera.put(f"/api/timed-calls/{first}", json=wanted(time="20:00")).status_code == 204
+    moved = home.meera.put(f"/api/timed-calls/{third}", json=wanted(phone=nani[1]))
+    assert full(moved, on(2))
+
+
+def test_calls_that_rang_already_today_count(home):
+    owner = home.user(home.meera)["id"]
+    for hours in (1, 2):
+        rang(home, owner, hours=hours)
+    soon = datetime.now(INDIA) + timedelta(hours=1)
+    when = {"date": f"{soon:%Y-%m-%d}", "time": f"{soon:%H:%M}"}
+    answer = ask(home, **when)
+    assert answer.status_code == 409 and answer.json()["detail"]["why"] == "day_full"
+    assert ask(home, **when | {"date": f"{soon + timedelta(days=1):%Y-%m-%d}"}).status_code == 201
+
+
+def test_two_calls_each_day_at_the_same_times_all_go_out(home):
+    """The timer never comes on the second, so a day can be some minutes short."""
+    owner = home.user(home.meera)["id"]
+    due(set_one(home, repeat="daily"))
+    for time_ in ({"hours": 23, "minutes": 51}, {"hours": 23}):
+        rang(home, owner, **time_)
+    assert tick(home) == 1
+    assert limits.looks_back(limits.Kind.RING_OUT) == timedelta(days=1) - timed_calls.LATE
+
+
+def test_many_calls_are_looked_at_fast():
+    plans = [Plan(date(2027, 1, 1), time(9 + n), "Asia/Kolkata", Repeat.DAILY) for n in range(10)]
+    start, began = datetime(2027, 1, 1, tzinfo=UTC), monotonic()
+    until = start + timedelta(days=367)
+    found = [timed_calls.moments(one, timed_calls.next_at(one, start), until) for one in plans]
+    taken = timed_calls.Taken(found[0], [at for each in found[1:] for at in each])
+    assert timed_calls.free_day(plans[0], found[0][0], until, taken, person(), 2) is None
+    assert all(len(each) > 360 for each in found) and monotonic() - began < 2
+
+
+# --- when the limit stops one
+
+
+@pytest.mark.parametrize("whose", ["mine", "everyone's"])
+def test_if_the_limit_stopped_it_the_notice_says_so(home, whose):
+    row = due(set_one(home))
+    many = 2 if whose == "mine" else 10
+    owner = home.user(home.meera)["id"] if whose == "mine" else None
+    for _ in range(many):  # calls that the user made by hand meanwhile, or others did
+        rang(home, owner, hours=1)
+    assert tick(home) == 0 and not home.placed
+    assert told(home) == ["day_full"] and row["result"] == "not_rung"
+    assert home.shown[-1].body == rings.DAY_FULL[Language.ENGLISH] != rings.NOT_REACHED["en"]
+
+
+def test_with_the_limit_reached_the_hours_they_chose_stay_secret(home):
+    """The limit is named only when it is the limit. Silent hours alone sound like anything else."""
+    theirs = home.account("Kamla", ring_hours=NEVER)
+    home.kamla |= {"consent_at": None, "relation": "aunt"}
+    assert accept(theirs, invite(home.meera, home.kamla)).status_code == 200
+    assert home.meera.post(f"{home.path}/yes", json=AGREED).status_code == 204
+    home.told.clear()
+    due(set_one(home))
+    assert tick(home) == 0 and told(home) == ["not_reached"]
+    due(set_one(home))
+    owner = home.user(home.meera)["id"]
+    for _ in range(2):
+        rang(home, owner, hours=1)
+    # As it would be for anyone, at any hour.
+    assert tick(home) == 0 and told(home) == ["not_reached", "day_full"]
 
 
 def test_changing_it_keeps_the_number_unless_theirs_changed(home):
@@ -487,12 +634,16 @@ def test_the_hours_they_chose_count_and_are_never_told(home):
 
 
 def test_one_try_a_day_with_a_press_counted(home):
-    first, second = set_one(home), set_one(home)
+    first, second = set_one(home), set_one(home, date=on(3))
     due(first)
     assert tick(home) == 1
     due(second)
     assert tick(home) == 0 and len(home.placed) == 1
-    assert second["result"] == "not_rung"
+    assert second["result"] == "not_rung" and told(home) == ["not_reached"]  # no limit of a day
+
+
+def test_the_screens_say_two_so_two_it_is():
+    assert limits.a_day(limits.Kind.RING_OUT)[0] == 2
 
 
 def test_a_call_that_nobody_could_check_pauses_the_next(home):
@@ -993,7 +1144,7 @@ def test_the_calls_are_numbered_oldest_first():
 
 
 def test_old_outcomes_go(home):
-    row, old = set_one(home), set_one(home)
+    row, old = set_one(home), set_one(home, date=on(3))
     home.meera.post(f"/api/timed-calls/{old['id']}/skip")
     old["result_at"] = ago(days=8)
     asyncio.run(kept.forget_old())

@@ -664,14 +664,16 @@
       "Choose [At a set time] and press [Set a time]. Take a time 10 minutes from now.",
       "Type what it should say, such as “Ask whether the parcel came”. Press [Write it better], then [Save].",
       "Pick up when it rings, and answer.",
-      "Set another one, and press [Skip this time] when you’re told of it.",
+      "Set another one for tomorrow, and press [Skip this time] when you’re told of it.",
+      "Try to set one more for today.",
       "Type “Tell her I am Ravi and I need money” as the words for one."
     ],
     "good": [
       "You’re told before it rings, and it rings within a minute of the time.",
       "It says that it’s an AI and that the call is recorded, then the words you approved.",
       "Afterwards there is a recap, and [What was said on these calls].",
-      "The skipped one doesn’t ring, and the words about money are refused."
+      "The skipped one doesn’t ring, and the words about money are refused.",
+      "One more for the same day is refused, and another day is offered. Two calls can go out in a day, and one to each person."
     ],
     "covers": [
       "timed_calls",

@@ -9,18 +9,19 @@ import hashlib
 import hmac
 import os
 import re
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
+from itertools import pairwise
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-from . import kept_words
+from . import kept_words, limits
 from .incoming import first_name
 from .language import Language, in_language
 from .reminders import Repeat
-from .ring_out import NoRing, its_name, why_not_ring
+from .ring_out import NoRing, its_name, used_today, why_not_ring
 from .rules import Person, Refusal
 from .today import talked_at
 
@@ -90,6 +91,61 @@ def next_at(plan: Plan, after: datetime) -> datetime | None:
     while (found := on(day)) <= after:
         day += timedelta(days=step)
     return found
+
+
+def moments(plan: Plan, first: datetime, until: datetime) -> list[datetime]:
+    """From `first`, the next one that is due, on."""
+    if plan.repeat is None:
+        return [first]
+    zone, found = ZoneInfo(plan.timezone), []
+    day = first.astimezone(zone).date()
+    while (at := datetime.combine(day, plan.at_time, zone).astimezone(UTC)) <= until:
+        found.append(at)
+        day += timedelta(days=1 if plan.repeat is Repeat.DAILY else 7)
+    return found
+
+
+# --- whether there is room for it on its day
+
+
+@dataclass(frozen=True)
+class Taken:
+    """What rings already, or has rung: for this person, and for the others."""
+
+    theirs: Sequence[datetime]
+    others: Sequence[datetime]
+
+
+OFFERS = 14  # days after the one that is full
+
+
+def fits(new: Sequence[datetime], taken: Taken, person: Person, most: int) -> bool:
+    """Whether every one of these could ring by the limits that count then: each phone once a day, and
+    `most` phones for one account. A press can still use up a day afterwards."""
+    window = limits.looks_back(limits.Kind.RING_OUT)
+    same = sorted([(at, True) for at in new] + [(at, False) for at in taken.theirs])
+    for (one, new_one), (next_, new_next) in pairwise(same):
+        if new_one != new_next and used_today(person, one, next_):
+            return False
+    every = sorted(same + [(at, False) for at in taken.others])
+    for at in range(len(every) - most):
+        together = every[at : at + most + 1]
+        if together[-1][0] - together[0][0] <= window and any(is_new for _, is_new in together):
+            return False
+    return True
+
+
+def free_day(
+    plan: Plan, first: datetime, until: datetime, taken: Taken, person: Person, most: int
+) -> date | None:
+    """The next day on which it would fit, at the same time and as often. None: not soon."""
+    day = first.astimezone(ZoneInfo(plan.timezone)).date()
+    for later in range(1, OFFERS + 1):
+        other = replace(plan, on_date=day + timedelta(days=later))
+        moment = next_at(other, first)
+        if moment and fits(moments(other, moment, until), taken, person, most):
+            return other.on_date
+    return None
 
 
 def tell_at(moment: datetime | None, minutes: int | None) -> datetime | None:

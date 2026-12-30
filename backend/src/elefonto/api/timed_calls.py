@@ -316,12 +316,33 @@ async def _set(user: store.User, person: Person, wanted: ToSet, old: Timed | Non
     moment = timed_calls.next_at(plan, now + timed_calls.SOONEST)
     if moment is None:
         raise HTTPException(422, "too_soon")
-    if old is None and len([1 for one in await kept.of_user(user.id) if one.next_at]) >= (
-        timed_calls.MOST
-    ):
+    ahead = [one for one in await kept.of_user(user.id) if one.next_at]
+    if old is None and len(ahead) >= timed_calls.MOST:
         raise HTTPException(429, limits.TooMany.YOURS)
+    await _has_room(
+        user, person, plan, moment, [one for one in ahead if not old or one.id != old.id]
+    )
     inside = await _inside(user, person, wanted, line, old)
     return await kept.save(user.id, person.id, plan, moment, wanted.tell_before, inside, old=old)
+
+
+async def _has_room(
+    user: store.User, person: Person, plan: Plan, first: datetime, ahead: list[Timed]
+) -> None:
+    """Refuses one that the day's limits would stop when its time comes, now or in a year."""
+    until = datetime.now(UTC) + timedelta(days=reminders.LAST_DAY + 1)
+    last = await rung.latest(person.id)
+    theirs = [last.created_at] if last else []
+    others = await store.when_used(limits.Kind.RING_OUT, user.id)
+    for one in ahead:
+        found = theirs if one.person_id == person.id else others
+        found += timed_calls.moments(one.plan, one.next_at, until)
+    taken, most = timed_calls.Taken(theirs, others), limits.a_day(limits.Kind.RING_OUT)[0]
+    most *= user.times
+    if timed_calls.fits(timed_calls.moments(plan, first, until), taken, person, most):
+        return
+    free = timed_calls.free_day(plan, first, until, taken, person, most)
+    raise HTTPException(409, {"why": "day_full", "free": free and free.isoformat()})
 
 
 async def _mine(user: store.User, timed_id: UUID) -> Timed:
@@ -417,15 +438,16 @@ async def _its_time(one: Timed, user_id: int, now: datetime) -> bool:
     result = _left_out(one, person, now)
     if not await kept.go_on(one, now, result or Result.RINGING):
         return False
+    news = notify.Kind.NOT_REACHED
     if result is None:
-        if await _ring(one, inside, user, person):
+        if (failed := await _ring(one, inside, user, person)) is None:
             return True
-        result = Result.NOT_RUNG
+        result, news = Result.NOT_RUNG, failed
         await kept.ended(one.id, result)
     if person.stopped_at:
         await kept.end_all(person.id)
     if result is not Result.TALKED:
-        await tell_not_reached(user, person, one.id)
+        await tell_not_reached(user, person, one.id, news)
     return False
 
 
@@ -435,9 +457,12 @@ def _left_out(one: Timed, person: Person, now: datetime) -> Result | None:
     return Result.LATE if timed_calls.is_late(one.next_at, now) else None
 
 
-async def _ring(one: Timed, inside: Inside | None, user: store.User, person: Person) -> bool:
+async def _ring(
+    one: Timed, inside: Inside | None, user: store.User, person: Person
+) -> notify.Kind | None:
+    """None: it rings. Otherwise what the user is told."""
     if not inside or not (found := may_use(user)):
-        return False
+        return notify.Kind.NOT_REACHED
     using, line = found
     language = Language(person.language)
     says = timed_calls.opening(user.name, language, inside.says)
@@ -446,9 +471,10 @@ async def _ring(one: Timed, inside: Inside | None, user: store.User, person: Per
         await ringing.ring_once(user, person, phone, says, using, line, timed_call=one.id)
     except HTTPException as error:
         # The reason is no secret of anyone's, but which hours someone chose is: so it isn't shown.
+        # A limit is none either: it is looked at before those hours, so it says nothing about them.
         logger.info("a call at a set time wasn't made (%s)", error.status_code)
-        return False
-    return True
+        return notify.Kind.DAY_FULL if error.status_code == 429 else notify.Kind.NOT_REACHED
+    return None
 
 
 def _tag(timed_id: UUID) -> str:
@@ -462,7 +488,13 @@ async def _tell_soon(user: store.User, person: Person, one: Timed, now: datetime
     await rings.say_timed(user, person, _tag(one.id), left)
 
 
-async def tell_not_reached(user: store.User, person: Person, timed_id: UUID) -> None:
-    """Never why: it may be the hours that someone chose."""
-    await notify.tell(user, notify.Note(notify.Kind.NOT_REACHED, person, replaces=_tag(timed_id)))
-    await rings.say_not_reached(user, person, _tag(timed_id))
+async def tell_not_reached(
+    user: store.User,
+    person: Person,
+    timed_id: UUID,
+    news: notify.Kind = notify.Kind.NOT_REACHED,
+) -> None:
+    """Why only if it was the day's limit. Anything else may be the hours that someone chose."""
+    await notify.tell(user, notify.Note(news, person, replaces=_tag(timed_id)))
+    full = news is notify.Kind.DAY_FULL
+    await rings.say_not_reached(user, person, _tag(timed_id), day_full=full)

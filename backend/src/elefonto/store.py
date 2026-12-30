@@ -443,6 +443,19 @@ def _counted_with(user: User) -> str | None:
     return limits.JUDGES if user.has_judges_share else user.network
 
 
+async def when_used(kind: limits.Kind, user_id: int) -> list[datetime]:
+    """Each use of this account that still counts for the day."""
+    since = (datetime.now(UTC) - limits.looks_back(kind)).isoformat()
+    params = {
+        "kind": f"eq.{kind}",
+        "user_id": f"eq.{user_id}",
+        "created_at": f"gte.{since}",
+        "select": "created_at",
+    }
+    rows = await _send("GET", "usage", params=params)
+    return [datetime.fromisoformat(row["created_at"]) for row in rows]
+
+
 async def _refused(
     kind: limits.Kind,
     trial: bool,
@@ -454,7 +467,7 @@ async def _refused(
 ) -> limits.TooMany | None:
     """For a judge "all" are the judges, and for everyone else it is everyone but them."""
     judge = network == limits.JUDGES
-    since = (datetime.now(UTC) - A_DAY).isoformat()
+    since = (datetime.now(UTC) - limits.looks_back(kind)).isoformat()
     today = {"created_at": f"gte.{since}"} | more
 
     async def used(trial: bool, **by) -> int:

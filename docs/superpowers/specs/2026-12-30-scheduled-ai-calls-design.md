@@ -49,7 +49,7 @@ In the form for a reminder:
 
 - **Their yes:** the message that asks for it now says that the AI may ring at set times. No earlier yes counts.
 - **Before each ring** everything is checked again: consent, stop, 18 or over, the hours they chose, the switch on `/admin`, and that the account is still invited.
-- **One try a day** for each person, never a second one. The limits stay at 2 calls a day for each account and 10 for all.
+- **One try a day** for each person, never a second one. The limits stay at 2 calls a day for each account and 10 for all. Since later that day a third call on one day is refused when it is set, and the notice names the limit if a press used up the day.
 - **A stop** ends the schedule and deletes the number. A call that nobody could check pauses it.
 - **If the two talked that day,** the call is left out, as a reminder is today.
 - **More than 10 minutes late,** it doesn't ring, and the user is told.
