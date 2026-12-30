@@ -141,11 +141,11 @@ def open_texts(key: bytes, locked: Locked, place: str) -> dict[str, str | None]:
     return json.loads(_unlock(key, locked, place))
 
 
-def refusal_proof(person_id: int, refused_at: str) -> str:
+def refusal_proof(person_id: int, refused_at: str, what: str = "refused") -> str:
     """For the browser in which they pressed "Don't write it down". Only with it can that be taken
     back: the user has the link of the call too, and must not be able to."""
     at = datetime.fromisoformat(refused_at).timestamp()
-    return hmac.new(_the_master(), f"refused:{person_id}:{at}".encode(), "sha256").hexdigest()
+    return hmac.new(_the_master(), f"{what}:{person_id}:{at}".encode(), "sha256").hexdigest()
 
 
 # --- which lines stay

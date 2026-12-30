@@ -54,7 +54,7 @@ SETTINGS = {
     "more": (
         *("CHAT", "KEEP_WORDS", "WORDS_KEY", "OWN_QUESTIONS", "TELL", "TELL_SPEAKS"),
         *("TELL_STAYS", "TELL_TALKS", "TELL_LIVE", "PLAN_AGENT_ID", "FAMILY_CALL"),
-        *("GUARD", "LONG_CALLS"),
+        *("GUARD", "LONG_CALLS", "LASTING_MEMORY"),
     ),
 }
 

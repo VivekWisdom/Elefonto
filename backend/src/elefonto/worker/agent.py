@@ -34,9 +34,10 @@ from livekit.agents import (
 from livekit.agents.utils.audio import audio_frames_from_file
 from livekit.plugins import sarvam
 
-from .. import faults, notify, store, switches, usage
+from .. import faults, lasting, notify, store, switches, usage
 from ..config import agent_name
 from ..core import age, companion, details, interpreter, limits, lines, mammi, patience
+from ..core import recap as recap_rules
 from ..core.flow import Event, Flow, Line, Move, Outcome, State
 from ..core.language import Language, code, in_language, live_code
 from ..core.prices import Feature, Service, Unit
@@ -379,12 +380,19 @@ class Call:
     def opening_voices(self) -> Sequence[store.Voice]:
         return self.user.voices
 
+    @property
+    def returning(self) -> bool:
+        """Whether there is something from an earlier chat to go back to."""
+        return any(
+            one.kind is not recap_rules.Kind.AVOID and not one.by_user for one in self.memories
+        )
+
     def instructions(self) -> str:
         return companion.instructions(
             self.user_name,
             self.person.name,
             self.language,
-            self.memories,
+            [one for one in self.memories if not (self.took_back and one.by_user)],
             self.local_time(),
             details.relation_told(self.person),
             self.person.age_group,
@@ -398,7 +406,7 @@ class Call:
 
     async def write_nothing(self) -> None:
         """They said no before the chat began, so the AI must not say that it writes it down."""
-        text = lines.companion_lines(self.user_name, self.language, returning=bool(self.memories))[
+        text = lines.companion_lines(self.user_name, self.language, returning=self.returning)[
             Line.COMPANION_INTRO
         ]
         self.clips.change(
@@ -410,7 +418,8 @@ class Call:
     async def take_back(self, said: str) -> None:
         """Someone who doesn't know the user mustn't hear what the user kept. In tests the prompt
         alone let it out twice in nine chats, so it is taken away, for the rest of the call."""
-        if not self.kept or self.took_back:
+        own = self.kept or any(one.by_user for one in self.memories)
+        if not own or self.took_back:
             return
         if await prism.knows_user(self.sarvam, said, self.last_said, self.user_name, self.language):
             return
@@ -425,7 +434,7 @@ class Call:
         texts = lines.companion_lines(
             self.user_name,
             self.language,
-            returning=bool(self.memories),
+            returning=self.returning,
             written=self.words is not None,
         )
         makers = {
@@ -667,7 +676,7 @@ class Call:
         """The introduction has played in full."""
         # Unless they are already talking, begin with something they told her before.
         waiting = self.owed or self.checks or self.session.user_state == "speaking"
-        if self.memories and not waiting:
+        if self.returning and not waiting:
             self.session.generate_reply(instructions=companion.recall(self.language))
 
     async def catch_last_words(self) -> None:
@@ -852,6 +861,8 @@ class Call:
             await self.tell(self.ended_well)
         elif asked:
             await self.tell(notify.Kind.ASKED)
+        if chatted and self.record.kind != "direct":
+            await lasting.learn(self.sarvam, self.payer, self.person)
 
     async def save_outcome(self) -> tuple[Outcome, bool]:
         """How it went, and whether there was a chat to write a recap of."""
@@ -1383,7 +1394,7 @@ async def call(ctx: JobContext) -> None:
         memories, kept = [], []
         if record:
             memories, kept = await asyncio.gather(
-                store.remembered(record.person.id), store.for_jumbo(record.person.id)
+                lasting.remembered(record.user, record.person), store.for_jumbo(record.person.id)
             )
     except StoreError as error:
         logger.error("no call without the database (%s)", error)

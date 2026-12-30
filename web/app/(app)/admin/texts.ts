@@ -524,7 +524,8 @@ export type FeatureName =
   | "phone_money"
   | "own_line"
   | "guard"
-  | "long_calls";
+  | "long_calls"
+  | "lasting_memory";
 
 /** Its name, what stops when it is switched off, and what the server needs to have it at all. */
 export const FEATURES: Record<FeatureName, { name: string; stops: string; needs: string }> = {
@@ -637,6 +638,11 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Alerts for long calls",
     stops: "No new alert goes out, and nobody new can switch it on. Those who have it read that it is paused.",
     needs: "LONG_CALLS, the migration `long_calls`, and an Android app that is built with it",
+  },
+  lasting_memory: {
+    name: "Remembering people for longer",
+    stops: "Nothing new is remembered beyond the last chats, and the AI doesn’t use what is there. It can still be read and deleted.",
+    needs: "LASTING_MEMORY for the website and the voice worker, WORDS_KEY, and the migration `lasting_memory`. Never take the setting away again, only switch it off here: it keeps deleted lines from coming back",
   },
 };
 

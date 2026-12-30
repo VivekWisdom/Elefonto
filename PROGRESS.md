@@ -6,6 +6,8 @@
 
 **Now:** M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. From 12 PM on 29 December only bugs are fixed.
 
+**On a branch since 30 December, switched off:** the AI remembers people for longer than a few chats. Single lines, word for word from the recaps, which the user can read, correct and delete, and which the called person can have forgotten on the page of any call. It needs `LASTING_MEMORY=1` for the API and the worker, and the migration `20261230180000_lasting_memory.sql`. Run once with Sarvam's real models (`scripts/eval_lasting.py`): all 16 made-up people came out right, nothing touchy lasted and no true line was lost. Those are few, and we wrote them ourselves. Not tried yet in a real call. Notes from calls to ordinary phones are looked at only after that person's next call in the app. Older notes and what the user keeps aren't locked yet. The question before a call doesn't use the lines yet.
+
 **Next, and on hold (30 December):** the long-call alert is to be tried on the live site with the user's own phones (M43 in the plan). Buying minutes with Razorpay waits (M44).
 
 **Working, for the user's own phone only:** M15, a number that the AI answers, and M20 on Android.

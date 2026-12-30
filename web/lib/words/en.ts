@@ -1529,6 +1529,23 @@ export const en = {
     invite: (name: string) => `${app.name} AI writes chats down for ${name}. You can say no.`,
   },
 
+  /** What the AI remembers of someone for longer than a few chats, on their page. */
+  remembers: {
+    title: `What ${app.name} AI remembers`,
+    about: "From your recaps. It may bring these up on later calls.",
+    none: "Nothing yet. Names, plans and other things that last show up here after a chat.",
+    plan: "Coming up",
+    yours: "You wrote this",
+    correct: "Correct it",
+    correctHint: "Write what is true. It may say this on a call, so leave out secrets and surprises.",
+    forget: "Forget this",
+    forgetAll: "Forget all of it",
+    forgetWarning: "All of these lines are deleted. Your recaps stay. This can’t be undone.",
+    tell: "It also remembers what they tell it for later calls. They can have that deleted.",
+    askThem: "Ask them first whether the AI may remember more than the last few chats.",
+    paused: "Paused for now. Nothing new is remembered here.",
+  },
+
   /** A call for up to 12 people, each in their own language. Its own page has words in `lib/family`. */
   familyCall: {
     title: "Family call",

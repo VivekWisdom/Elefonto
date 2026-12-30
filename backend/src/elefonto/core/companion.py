@@ -24,6 +24,7 @@ class Memory:
     kind: Kind
     text: str
     created_at: datetime
+    by_user: bool = False  # the user put it right (`core/lasting.py`)
 
 
 def _when(then: datetime, now: datetime) -> str:
@@ -31,8 +32,10 @@ def _when(then: datetime, now: datetime) -> str:
     return "today" if days <= 0 else "yesterday" if days == 1 else f"{days} days ago"
 
 
-def _remembered(memories: Sequence[Memory], now: datetime) -> str:
-    known = [f"- {_when(m.created_at, now)}: {m.text}" for m in memories if m.kind != Kind.AVOID]
+def _remembered(memories: Sequence[Memory], now: datetime, user: str) -> str:
+    told = [m for m in memories if m.kind != Kind.AVOID and not m.by_user]
+    known = [f"- {_when(m.created_at, now)}: {m.text}" for m in told]
+    right = [f"- {m.text}" for m in memories if m.by_user]
     avoid = [f"- {m.text}" for m in memories if m.kind == Kind.AVOID]
     parts = []
     if known:
@@ -40,6 +43,11 @@ def _remembered(memories: Sequence[Memory], now: datetime) -> str:
             "What they told you in earlier calls, in English notes. Never ask for any of it again. "
             "Bring up one thing at a time, when it fits, and ask what happened next. A plan may "
             "have happened since then:\n" + "\n".join(known)
+        )
+    if right:
+        parts.append(
+            f"What {user} wrote about them. Where it differs from the notes above, this is right. Never "
+            "say that they told you this:\n" + "\n".join(right)
         )
     if avoid:
         parts.append("Never bring these up:\n" + "\n".join(avoid))
@@ -95,7 +103,7 @@ def instructions(
     *,
     written: bool = False,
 ) -> str:
-    remembered = _allowed(kept, user, person) + (_remembered(memories, now) if now else "")
+    remembered = _allowed(kept, user, person) + (_remembered(memories, now, user) if now else "")
     unless = " or for something they wrote down below" if kept else ""
     speech = CALL_WORDS[language].chat
     manner = MANNER.get(age)

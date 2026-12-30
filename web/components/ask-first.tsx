@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
-import type { Person } from "@/lib/people";
+import { type Person, remembersMore } from "@/lib/people";
 import { messageAboutPhone, messageAsking } from "@/lib/to-them";
 import { hint, primary, secondary } from "@/lib/ui";
 import app from "../../app.config.json";
@@ -46,10 +46,11 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
   const connects = phone && !again && me?.connects_calls === true;
   // Someone with an account agreed to calls in the app, so there it is only about their ordinary phone.
   const connected = person.connection === "on";
+  const remembers = mayAsk && !connected && remembersMore(me);
   const text =
     connected && forPhone
       ? messageAboutPhone(person.language, person.name, app.name, timed, connects)
-      : messageAsking(person.language, person.name, person.is_adult, app.name, written, phone, timed, connects);
+      : messageAsking(person.language, person.name, person.is_adult, app.name, written, phone, timed, connects, remembers);
 
   if (person.details_missing) return <AboutThem person={person} onDone={onDone} />;
 
@@ -59,6 +60,8 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
     try {
       const to = timed ? "timed-calls/yes" : phone ? "phone-ring/yes" : "consent";
       await api(`${path}/${to}`, { method: "POST", json: phone ? { agreed: true, connects } : { agreed: true } });
+      // A yes to the calls is saved by now. Without this one the AI only remembers less, and their page asks again.
+      if (remembers) await api(`${path}/remembers/yes`, { method: "POST", json: { agreed: true } }).catch(() => null);
       onDone();
     } catch {
       setFailed(true);
@@ -70,6 +73,7 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
   return (
     <>
       {!again && !forPhone && <p className="text-xl">{person.is_adult ? t.adult : t.minor}</p>}
+      {remembers && <p className="text-xl">{words.remembers.tell}</p>}
       {!again && phone && (
         <p className="text-xl">
           {words.aiLine.tell}

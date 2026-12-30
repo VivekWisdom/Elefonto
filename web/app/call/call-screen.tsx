@@ -15,6 +15,7 @@ import { APP_PAGE, CALL_PAGE } from "@/lib/to-them";
 import { Screens } from "@/components/screens";
 import { TryLink, TryMammi } from "@/components/try-link";
 import { WrittenDown } from "@/components/written-down";
+import { ForgetMe } from "./forget-me";
 import { ReportVoice } from "./report-voice";
 import { secondary } from "@/lib/ui";
 
@@ -220,6 +221,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
             {!stopped && phase !== "notYours" && (
               <WrittenDown key={phase === "ended" ? "after" : "before"} after={phase === "ended"} language={language} />
             )}
+            {!stopped && phase !== "notYours" && <ForgetMe language={language} />}
             <ReportVoice words={words} />
           </div>
         )}

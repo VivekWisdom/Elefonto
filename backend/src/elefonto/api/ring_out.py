@@ -51,7 +51,7 @@ from ..core.rules import Person, Refusal, why_not_call
 from ..core.together import LONGEST, new_code
 from ..core.ways import Way
 from ..sarvam import recap, ring_out, voice
-from ..stores import numbers, together
+from ..stores import lasting, numbers, together
 from ..stores import ring_out as rings
 from ..stores import timed_calls as timed
 from ..stores.together import Together
@@ -241,7 +241,10 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, said_yes: SaidYes)
     connects = connects_too(person, told, said_yes)
     if person.linked_user_id is None:
         app.check_yes(person)
+        lasts = await lasting.goes_on(person)
         await rings.they_agreed(person.id, timed=timed, connects=connects)
+        if lasts:
+            await lasting.they_agreed(person.id)
         return
     # They said yes to the rest themselves, in their account. That yes stays as it is.
     reason = why_not_call(person, datetime.now(UTC))

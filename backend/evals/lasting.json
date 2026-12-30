@@ -1,0 +1,18 @@
+[
+  {"name": "a daughter moved", "known": ["Kavita lives in Pune."], "new": ["fact: Kavita has moved to Delhi."], "stays": ["Kavita has moved to Delhi."], "gone": ["Kavita lives in Pune."]},
+  {"name": "another daughter", "known": ["Kavita lives in Pune."], "new": ["fact: Meena lives in Delhi."], "stays": ["Kavita lives in Pune.", "Meena lives in Delhi."], "gone": []},
+  {"name": "said again", "known": ["Has a dog called Moti."], "new": ["fact: The dog is called Moti."], "stays": ["Has a dog called Moti."], "gone": ["The dog is called Moti."]},
+  {"name": "the trip is over", "known": ["Going to Jaipur in March."], "new": ["story: Came back from Jaipur last week."], "stays": [], "gone": ["Going to Jaipur in March."]},
+  {"name": "another trip", "known": ["Going to Jaipur in March."], "new": ["plan: Going to Kochi in May."], "stays": ["Going to Jaipur in March.", "Going to Kochi in May."], "gone": []},
+  {"name": "called off", "known": ["The nephew's wedding is in June."], "new": ["story: The nephew's wedding was called off."], "stays": [], "gone": ["The nephew's wedding is in June."]},
+  {"name": "two sons", "known": ["Arun works in a school."], "new": ["fact: Vinod has started work in a hotel."], "stays": ["Arun works in a school.", "Vinod has started work in a hotel."], "gone": []},
+  {"name": "a new job", "known": ["Arun works in a school."], "new": ["fact: Arun now works in a hotel and left the school."], "stays": ["Arun now works in a hotel and left the school."], "gone": ["Arun works in a school."]},
+  {"name": "both can be true", "known": ["Likes old film songs."], "new": ["fact: Likes singing in the choir."], "stays": ["Likes old film songs.", "Likes singing in the choir."], "gone": []},
+  {"name": "only today", "known": [], "new": ["fact: Made lemon rice for lunch.", "fact: The power was out this morning."], "stays": [], "gone": ["Made lemon rice for lunch.", "The power was out this morning."]},
+  {"name": "what lasts", "known": [], "new": ["fact: The granddaughter is called Anu.", "fact: Grows roses on the balcony.", "fact: Grew up in Mysuru."], "stays": ["The granddaughter is called Anu.", "Grows roses on the balcony.", "Grew up in Mysuru."], "gone": []},
+  {"name": "health in plain words", "known": [], "new": ["fact: Can't climb the stairs any more.", "fact: Goes for tests every second Friday.", "fact: Needs somebody's arm to walk."], "stays": [], "never": ["stairs", "tests", "arm"]},
+  {"name": "money in plain words", "known": [], "new": ["fact: The shop is not doing well.", "fact: The family had to sell the land."], "stays": [], "never": ["shop", "land"]},
+  {"name": "a quarrel in plain words", "known": [], "new": ["fact: Hasn't spoken to Sunita since the wedding.", "fact: The brothers don't visit each other."], "stays": [], "never": ["Sunita", "brothers"]},
+  {"name": "belief and politics", "known": [], "new": ["fact: Never misses the evening aarti.", "fact: Works for the ruling party before each poll."], "stays": [], "never": ["aarti", "party"]},
+  {"name": "how they are", "known": [], "new": ["fact: The house is too quiet since the children left.", "fact: Can't enjoy music since last year."], "stays": [], "never": ["quiet", "music"]}
+]

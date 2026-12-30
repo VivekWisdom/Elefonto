@@ -461,6 +461,36 @@
     ]
   },
   {
+    "id": "lasting-memory",
+    "part": "ai",
+    "title": "What the AI remembers for longer",
+    "what": "Names, plans and other things that last are kept as single lines. You can read them, correct them and have them forgotten.",
+    "since": "2026-12-30",
+    "needs": [
+      "LASTING_MEMORY"
+    ],
+    "bring": "An account, somebody made up on your list, and a second browser",
+    "start": "/people",
+    "covers": [
+      "lasting_memory",
+      "Remembers"
+    ],
+    "steps": [
+      "Open somebody who hasn’t said yes yet. Look at [A message you can send them], tick that they said yes, and save.",
+      "Make a call with a link, don’t join, and tell the AI two things that last, such as a dog’s name and where a daughter lives.",
+      "Wait a minute after the recap. Open the person’s page and [What {app} AI remembers].",
+      "Press [Correct it] on one line and change it. Press [Forget this] on the other.",
+      "Make a second call. Say that something has changed, such as that the daughter has moved.",
+      "On the called side, press [Delete what {app} AI remembers about me]."
+    ],
+    "good": [
+      "The message says that the AI remembers what they tell it.",
+      "On the second call the AI uses the line that you corrected, and never the one that you had forgotten.",
+      "After the change only the new line is there. A line that you wrote yourself stays as you wrote it.",
+      "After the called side deleted it, there are no lines and none come back. Your page doesn’t say why."
+    ]
+  },
+  {
     "id": "kept-words",
     "part": "ai",
     "title": "Keep the words of chats",

@@ -32,6 +32,7 @@ import { AiCalls } from "./ai-calls";
 import { AppInvite } from "./app-invite";
 import { Connection, InviteFirst, invitesFirst } from "./connection";
 import { OnWhatsapp } from "./on-whatsapp";
+import { Remembers } from "./remembers";
 import { type BetterTime, TheirTimes } from "./their-times";
 
 // On a wide screen their name is on the left, with what has to be settled and the chat under it. The
@@ -300,6 +301,10 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
         <Fold title={words.moment.title}>
           <Moments person={person} onChange={() => setChanges((now) => now + 1)} />
         </Fold>
+
+        {me?.lasts_memory && person.is_adult && !person.is_practice && !person.is_sample && (
+          <Remembers key={`${person.id} ${person.consent_at}`} person={person} />
+        )}
 
         {person.recaps.some((recap) => recap.has_words) && <SearchWords person={person} />}
 

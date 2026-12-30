@@ -13,8 +13,10 @@ from sarvamai.core.api_error import ApiError
 
 from elefonto import store
 from elefonto.core import lines
+from elefonto.core.companion import Memory
 from elefonto.core.flow import Event, Line, Move, Outcome, State
 from elefonto.core.language import Language
+from elefonto.core.recap import Kind
 from elefonto.rooms import RELATIVE
 from elefonto.sarvam import voice
 from elefonto.worker import agent, clips, warm
@@ -538,7 +540,7 @@ def test_the_commonest_lines_are_made_ahead_but_never_during_a_call(sarvam, monk
     async def first_calls():
         for language, name in ((Language.HINDI, "मम्मी"), (Language.ENGLISH, "Mammi")):
             call = make_call(language=language, name=name)
-            call.memories = ["a sample chat"]
+            call.memories = [Memory(Kind.STORY, "a sample chat", datetime.now(UTC))]
             await call.prepare_lines()
             await asyncio.gather(*call.clips._background)
             assert call.clips.new == 0

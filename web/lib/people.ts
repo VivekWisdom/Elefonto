@@ -133,6 +133,8 @@ export type Me = {
   times_calls: boolean;
   /** Press Call, their ordinary phone rings, and the two talk. */
   calls_phones?: boolean;
+  /** The AI remembers people for longer than a few chats, once they said yes to that. */
+  lasts_memory?: boolean;
   /** There an AI connects the two, which the message that asks for their yes has to say. */
   connects_calls?: boolean;
   /** The AI can ask someone at a set time whether they are free, and then bring the user in. */
@@ -144,7 +146,7 @@ export type Me = {
   /** Calls to phones use up the minutes of a plan. */
   phone_money?: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */
-  paused?: ("own_voice" | "chat" | "words" | "shared_line")[];
+  paused?: ("own_voice" | "chat" | "words" | "shared_line" | "lasting_memory")[];
   /** For this browser's notifications. Null: there are none. */
   notify_key: string | null;
 };
@@ -152,6 +154,11 @@ export type Me = {
 /** Whether two connected accounts can write to each other here now. */
 export function canWrite(me: Me | null | undefined) {
   return Boolean(me?.can_chat && !me.paused?.includes("chat"));
+}
+
+/** Whether anything new is remembered for longer. What is there can be read and deleted also without. */
+export function remembersMore(me: Me | null): boolean {
+  return Boolean(me?.lasts_memory && !me.paused?.includes("lasting_memory"));
 }
 
 /** What the app says about two accounts. It speaks of writing only where they can. */
