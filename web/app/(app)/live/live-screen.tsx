@@ -21,6 +21,10 @@ type Live = {
   help: string | null;
   /** A call that the AI placed at a set time, to bring the user in. Then only this counts. */
   brings?: Brought | null;
+  /** A call that the user made by link. Its own page has no menu, which would end it. */
+  by_link?: boolean;
+  /** They could have talked there, and it came to nothing. */
+  was_free?: boolean;
 };
 
 const POLL_MS = 3000;
@@ -52,9 +56,13 @@ function Call({ id }: { id: string }) {
     // A plain load, because the other page reads its ID from the address.
     if (helpId) window.location.replace(`/help#${helpId}`);
   }, [helpId]);
+  const itsPage = live?.by_link && !over && !helpId;
+  useEffect(() => {
+    if (itsPage) window.location.replace(`/ring#${encodeURIComponent(id)}`);
+  }, [itsPage, id]);
 
   useEffect(() => {
-    if (refused || helpId) return;
+    if (refused || helpId || itsPage) return;
     let active = true;
     const look = () =>
       api<Live>(path).then(
@@ -73,7 +81,7 @@ function Call({ id }: { id: string }) {
       clearInterval(timer);
       clearTimeout(enough);
     };
-  }, [path, turn, refused, over, helpId]);
+  }, [path, turn, refused, over, helpId, itsPage]);
 
   async function join() {
     setBusy(true);
@@ -90,7 +98,7 @@ function Call({ id }: { id: string }) {
     }
   }
 
-  if (helpId) return <Loading />;
+  if (helpId || itsPage) return <Loading />;
 
   const gone = refused && failed.status !== 401;
   if (!live && !gone) {
@@ -104,16 +112,26 @@ function Call({ id }: { id: string }) {
   }
 
   if (!live || gone || live.state === "over") {
+    // Without a call of theirs, or after one by link, there is no summary to promise.
+    const promised = live && !gone && !live.by_link;
+    const free = !gone && live?.was_free ? live : null;
     return (
       <div className={middle} aria-live="polite">
         <Columns>
           <Column>
-            <div className={sheet}>
-              {/* Without a call of theirs there is no summary to promise. */}
-              <h1 className={title}>{live && !gone ? t.over : words.ring.ended}</h1>
+            <div className={`flex flex-col gap-4 ${sheet}`}>
+              <h1 className={title}>
+                {free ? words.bringIn.wasFree(free.name) : promised ? t.over : words.ring.ended}
+              </h1>
+              {free && <p className="text-2xl">{words.bringIn.overText}</p>}
             </div>
           </Column>
           <Column>
+            {free && (
+              <Link href={`/ring?person=${free.person_id}`} className={primary}>
+                {words.ring.callNow}
+              </Link>
+            )}
             {live && (
               <Link href={`/people/${live.person_id}`} className={secondary}>
                 {live.name}

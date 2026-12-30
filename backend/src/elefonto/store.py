@@ -103,6 +103,7 @@ class Call:
     answers: int = 0
     # "jumbo" by a link, "phone" to an ordinary phone, "direct" between two accounts (stores/direct.py)
     kind: str = "jumbo"
+    outcome: str | None = None  # of the last time it was answered
 
 
 def _now() -> str:
@@ -817,7 +818,7 @@ async def forget_old_others() -> None:
 async def find_call(call_id: UUID) -> Call | None:
     params = {
         "id": f"eq.{call_id}",
-        "select": "id,created_at,answers,kind,people(*,users(*,voices(*)))",
+        "select": "id,created_at,answers,kind,outcome,people(*,users(*,voices(*)))",
     }
     rows = await _send("GET", "calls", params=params)
     if not rows:
@@ -830,6 +831,7 @@ async def find_call(call_id: UUID) -> Call | None:
         user=user,
         answers=rows[0]["answers"],
         kind=rows[0]["kind"],
+        outcome=rows[0]["outcome"],
     )
 
 

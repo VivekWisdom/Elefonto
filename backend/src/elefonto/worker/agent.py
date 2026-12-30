@@ -2,8 +2,16 @@
 
 import asyncio
 import logging
+import math
 import time
-from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import (
+    AsyncIterable,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Coroutine,
+    Sequence,
+)
 from dataclasses import replace
 from datetime import UTC, datetime
 from functools import cached_property, partial
@@ -26,7 +34,7 @@ from livekit.agents import (
 from livekit.agents.utils.audio import audio_frames_from_file
 from livekit.plugins import sarvam
 
-from .. import faults, notify, store, usage
+from .. import faults, notify, store, switches, usage
 from ..config import agent_name
 from ..core import age, companion, details, interpreter, limits, lines, mammi, patience
 from ..core.flow import Event, Flow, Line, Move, Outcome, State
@@ -42,6 +50,7 @@ from ..rooms import (
     NO_TRANSLATION,
     RELATIVE,
     TRIAL,
+    WATCHING,
     CallStatus,
     FamilyNote,
     FamilyStatus,
@@ -53,6 +62,7 @@ from ..sarvam import prism, recap, safety, voice
 from ..store import StoreError
 from ..stores import direct
 from ..stores import words as saved_words
+from ..switches import Feature as Switched
 from . import elephant, warm
 from .clips import Clips, NoClip
 from .costs import count
@@ -67,6 +77,7 @@ logger = logging.getLogger("elefonto.worker")
 
 THEY_COME_WITHIN = 30  # seconds after the AI is there. It comes first, and its place is wanted
 JOIN_SECONDS = 25
+WATCHED_FOR = 7  # seconds. The page says every four that the user has it in front of them
 STILL_HOLDING_AFTER = 13
 CHAT_LIMIT_SECONDS = 10 * 60
 VISITOR_CHAT_LIMIT_SECONDS = limits.CHAT_MINUTES * 60
@@ -257,6 +268,9 @@ class Call:
     early: tuple[tuple, asyncio.Task[prism.Reading]] | None = None  # of a turn that may go on
     nobody_read = False  # so there is no recap, and the user has to ask them how it was
     joined: float | None = None  # when the AI came into the room
+    tells_free = True  # whether the user may be told that they are free
+    watched_at = -math.inf  # when the page of this call last said that it is in front of the user
+    said_free = False  # and they were
 
     def __init__(
         self,
@@ -541,6 +555,7 @@ class Call:
                 await self.publish(CallStatus(move.state, join_by=join_by))
                 self.after(JOIN_SECONDS, Event.I_TIMED_OUT)
                 self.timers.append(asyncio.create_task(self.keep_holding()))
+                self.timers.append(asyncio.create_task(self.say_free()))
             else:
                 await self.publish(CallStatus(move.state, move.outcome, self.note))
             if move.state is State.COMPANION:
@@ -694,7 +709,7 @@ class Call:
     async def publish(self, status: CallStatus) -> None:
         """Tell the user's page. Never raises: the person on the line comes first."""
         # It is all that `places.py` sees of this call, so it goes on saying whether it is a trial.
-        status = replace(status, trial=self.trial)
+        status = replace(status, trial=self.trial, notice=self.said_free)
         room = self.ctx.job.room.name  # ctx.room has no name until the AI has joined
         wanted = api.UpdateRoomMetadataRequest(room=room, metadata=status.dump())
         for attempt in range(PUBLISH_TRIES):
@@ -744,11 +759,15 @@ class Call:
         task.add_done_callback(self.saves.discard)
         return task
 
-    def count(self, fault: faults.Fault) -> None:
-        """In the background: writing the recap can't wait for it."""
-        task = asyncio.create_task(faults.note(fault))
+    def in_background(self, work: Coroutine) -> None:
+        """The worker waits for it at the end."""
+        task = asyncio.create_task(work)
         self.saves.add(task)
         task.add_done_callback(self.saves.discard)
+
+    def count(self, fault: faults.Fault) -> None:
+        """In the background: writing the recap can't wait for it."""
+        self.in_background(faults.note(fault))
 
     def save(self, write: Callable[[], Awaitable[None]]) -> asyncio.Task[bool]:
         """Save in the background, trying again if the database doesn't answer."""
@@ -820,15 +839,18 @@ class Call:
                 suggested = when.isoformat()
                 self.save(lambda: store.finish_call(self.record.id, saved, suggested_at=suggested))
         await self.note_what_was_told()
+        told_more = outcome is Outcome.COMPANION and (chatted or self.nobody_read)
+        asked = outcome is Outcome.BUSY and self.note
+        await self.free_is_over(outcome, more=bool(told_more or asked))
         if chatted:
             await self.write_recap()
         self.talk.clear()
         if self.saves:
             await asyncio.wait(self.saves)
         # Last, so that what they open is already there.
-        if outcome is Outcome.COMPANION and (chatted or self.nobody_read):
+        if told_more:
             await self.tell(self.ended_well)
-        elif outcome is Outcome.BUSY and self.note:
+        elif asked:
             await self.tell(notify.Kind.ASKED)
 
     async def save_outcome(self) -> tuple[Outcome, bool]:
@@ -929,6 +951,35 @@ class Call:
             self.dispatch(event)
 
         self.timers.append(asyncio.create_task(wait()))
+
+    async def say_free(self) -> None:
+        """They said yes, and the user has 25 seconds. A notice for them, unless they look at the page of
+        this very call. Whatever the call does next ends this wait, also when the user comes."""
+        if not (self.tells_free and notify.says_free()):
+            return
+        await switches.fresh()
+        if not switches.allows(Switched.FREE_NOTICE):
+            return
+        while (left := self.watched_at + WATCHED_FOR - time.monotonic()) > 0:
+            await asyncio.sleep(left)
+        self.said_free = True
+        self.in_background(
+            self.about_free(notify.Kind.FREE_NOW, str(self.record.id), notify.FREE_FOR)
+        )
+
+    def about_free(self, kind: notify.Kind, call_id: str = "", waits: int | None = None, **where):
+        user, person, tag = self.record.user, self.record.person, str(self.record.id)
+        return notify.about_free(user, person, kind, tag, call_id=call_id, waits=waits, **where)
+
+    async def free_is_over(self, outcome: Outcome, *, more: bool) -> None:
+        """The notice changes to how it went. `more`: browsers get another one about this call. While the
+        two talk nothing is over: then `api/by_link.py` does it, once they have hung up."""
+        if not self.said_free or outcome is Outcome.CONNECTED:
+            return
+        free = outcome in (Outcome.COMPANION, Outcome.MISSED, Outcome.HUNG_UP)
+        free = free and not (self.said_stop or self.alerted)
+        kind = notify.Kind.WAS_FREE if free else notify.Kind.CALL_OVER
+        await self.about_free(kind, browsers=not (more or self.alerted))
 
     async def keep_holding(self) -> None:
         await asyncio.sleep(STILL_HOLDING_AFTER)
@@ -1247,6 +1298,8 @@ class Call:
                 self.dispatch(Event.I_DECLINED)
             elif packet.data == NO_TRANSLATION:
                 self.dispatch(Event.NO_TRANSLATION)
+            elif packet.data == WATCHING:
+                self.watched_at = time.monotonic()
 
 
 running: dict[str, Call | StrangerCall] = {}  # by job ID

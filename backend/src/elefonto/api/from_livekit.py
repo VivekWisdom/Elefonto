@@ -1,6 +1,6 @@
-"""LiveKit tells us who came into a room and who left, signed with the key that we share. Only for calls
-to ordinary phones, and only so that nobody is left on a silent line and the length is known: nothing
-is done or kept for any other room."""
+"""LiveKit tells us who came into a room and who left, signed with the key that we share. Only so
+that nobody is left on a silent line, that the length of a call to a phone is known, and that no notice
+says "free now" when a call is long over. Nothing is kept for any other room."""
 
 from typing import Annotated
 
@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from livekit import api
 
 from ..rooms import code_of
-from . import dial, together
+from . import by_link, dial, together
 
 router = APIRouter()
 LARGEST = 200_000  # bytes
@@ -29,3 +29,4 @@ async def livekit_says(
         together.livekit_said(code, event, tasks)
     else:
         await dial.livekit_said(event)
+        tasks.add_task(by_link.livekit_said, event)

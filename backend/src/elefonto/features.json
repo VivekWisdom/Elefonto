@@ -198,13 +198,14 @@
     "part": "calls",
     "title": "A call with a link",
     "what": "You send a link. The AI asks if they can talk, connects you, or chats with them and sends a recap.",
-    "since": "2026-12-25",
+    "since": "2026-12-30",
     "bring": "A second browser or phone for their side, and headphones",
     "start": "/people",
     "steps": [
       "Open the page of someone who said yes, and press [Send them a call link], then [Make a call link].",
       "Open the link on the other side, and say that you can talk. Press [Join].",
       "Make another, and press [Not now]. Chat with the AI for a minute, then say goodbye.",
+      "While the AI chats with them, load your page again. Then copy its address into a new tab.",
       "Make a third, open it, and close the page without a word.",
       "Open that link three more times, and press [Talk] each time."
     ],
@@ -212,6 +213,8 @@
       "The first words always say that it’s an AI.",
       "You have 25 seconds to join. If you join, it says one line and leaves.",
       "If not, it chats with them.",
+      "After loading the page again, and in the new tab, the call is still there with [Join].",
+      "In another browser, where you aren’t signed in, that address shows nothing of the call.",
       "If nobody says anything, your page says so.",
       "The last time the page says that the link doesn’t work any more and to ask for a new one, with no button to try again."
     ],
@@ -681,6 +684,36 @@
       "timed_calls",
       "AiCard",
       "AiCallsSoon"
+    ]
+  },
+  {
+    "id": "free-now-by-link",
+    "part": "calls",
+    "title": "“Free now” for a call by link",
+    "what": "When somebody opens your link and says they’re free, your phone and your other browsers tell you, so you don’t have to watch the page.",
+    "since": "2026-12-30",
+    "needs": [
+      "FREE_NOTICE"
+    ],
+    "waits_for": "setting",
+    "missing": "FREE_NOTICE=1 for the website and for the voice worker, both with the new code.",
+    "bring": "A second browser or phone for their side. Notifications switched on in yours, or our Android app with your account",
+    "start": "/people",
+    "steps": [
+      "Open the page of someone who said yes, press [Send them a call link], then [Make a call link].",
+      "Go to another tab or app. On the other side open the link and say that you can talk.",
+      "Press the notification, then [Join].",
+      "Do the same with a new link, but keep the page with the call in front of you.",
+      "Do it once more in another tab, and don’t press anything until the chat with the AI is over."
+    ],
+    "good": [
+      "The notification comes as they say yes. It says who, and that they’re free to talk with you now.",
+      "It opens the page of that call, also if you closed the first one.",
+      "With the page of the call in front of you no notification comes.",
+      "If you don’t come, the notification changes to how it went, and never goes on saying “free now”."
+    ],
+    "covers": [
+      "free_notice"
     ]
   },
   {

@@ -163,6 +163,7 @@ def on_the_server() -> dict[Feature, bool]:
         and ring_out.settings() is not None
         and timed_calls.is_on()
         and bool(bring_in.rules.ways()),
+        Feature.FREE_NOTICE: notify.says_free(),
         Feature.TOGETHER: phones.puts_through(),
         Feature.WHATSAPP: phones.whatsapp(),
         Feature.MISSED_CALLS: phones.takes_missed_calls(),

@@ -137,6 +137,8 @@ export type Me = {
   connects_calls?: boolean;
   /** The AI can ask someone at a set time whether they are free, and then bring the user in. */
   brings_in?: boolean;
+  /** They get a notice when somebody is free on a call by link, unless its page says that it is in front. */
+  tells_free?: boolean;
   /** Their people can give one ring to a number, and the user is told who it was. */
   takes_missed_calls?: boolean;
   /** Calls to phones use up the minutes of a plan. */

@@ -509,6 +509,7 @@ export type FeatureName =
   | "ring_out"
   | "timed_calls"
   | "bring_in"
+  | "free_notice"
   | "own_voice"
   | "chat"
   | "tell"
@@ -556,6 +557,11 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Set-time calls that bring the user in",
     stops: "No new ones can be set, and none go out. On a call that is going on nobody is connected any more. Two who already talk aren’t cut off.",
     needs: "BRING_ME_IN, a version of the agent, and all that calls at set times need. To talk in the app also TOGETHER_SIP",
+  },
+  free_notice: {
+    name: "“Free now” for calls by link",
+    stops: "Nobody is told outside the page of a call that somebody is free. That page still asks them to join.",
+    needs: "FREE_NOTICE, for the website and for the voice worker",
   },
   own_voice: {
     name: "Messages in one’s own voice",

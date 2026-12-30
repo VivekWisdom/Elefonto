@@ -116,6 +116,7 @@ from . import (
     answers,
     asks,
     bring_in,
+    by_link,
     circles,
     costs,
     dial,
@@ -186,6 +187,7 @@ app.include_router(from_livekit.router)
 app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
 app.include_router(bring_in.router)
+app.include_router(by_link.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
@@ -589,6 +591,8 @@ class Me(BaseModel):
     takes_missed_calls: bool  # their people can give one ring to a number, and the user is told
     brings_in: bool  # a call at a set time can bring the user in
     phone_money: bool  # calls to phones use up minutes of a plan
+    # they are told outside the page of a call that somebody is free, so that page says if it is in front
+    tells_free: bool
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
@@ -922,6 +926,11 @@ async def join(call_id: Host) -> Access:
 @app.post("/api/calls/{call_id}/decline", status_code=204)
 async def decline(call_id: Host) -> None:
     await tell_the_ai(call_id, DECLINE)
+
+
+@app.post("/api/calls/{call_id}/watching", status_code=204)
+async def watching(call_id: Host) -> None:
+    await by_link.is_in_front(call_id)
 
 
 @app.post("/api/calls/{call_id}/no-translation", status_code=204)
@@ -2005,6 +2014,7 @@ async def me(user: MyUser, key: Key) -> Me:
         calls_phones=phone_ways.may_call(user),
         connects_calls=together.may_use(user) is not None or brings,
         brings_in=brings,
+        tells_free=notify.says_free() and switches.allows(Feature.FREE_NOTICE),
         takes_missed_calls=phone_ways.may_take_missed(user),
         phone_money=phone_ways.pays(user),
         paused=paused_for(user),
