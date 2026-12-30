@@ -68,6 +68,8 @@ PARENTS = {
     ("timed_words", "users"): ("user_id", "id"),
     ("noticed", "people"): ("person_id", "id"),
     ("noticed", "users"): ("user_id", "id"),
+    ("missed_calls", "people"): ("person_id", "id"),
+    ("missed_calls", "users"): ("user_id", "id"),
 }
 STAYS = {
     ("service_settings", "users"),
@@ -235,6 +237,7 @@ DEFAULTS = {
     },
     "timed_words": dict,
     "noticed": dict,
+    "missed_calls": lambda: {"id": str(uuid4()), "told_at": None},
     "feedback": lambda: {
         "version": "",
         "created_at": now(),

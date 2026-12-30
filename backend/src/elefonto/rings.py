@@ -1,6 +1,6 @@
 """Reaches the user's own phones: a ring for a call from another account or when someone may need
 help, and plain lines: someone they invited is ready to talk, wrote to them, is on the phone
-line now, or is on a long call."""
+line now, rang our number for missed calls, or is on a long call."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -228,6 +228,20 @@ NOT_REACHED = {
     Language.PUNJABI: "ਏਲੇਫ਼ੋਂਟੋ AI ਦੀ ਉਹਨਾਂ ਨਾਲ ਗੱਲ ਨਹੀਂ ਹੋਈ। ਤੁਸੀਂ ਆਪ ਫ਼ੋਨ ਕਰ ਸਕਦੇ ਹੋ।",
     Language.ODIA: "ଏଲେଫୋଣ୍ଟୋ AI ତାଙ୍କ ସହ କଥା ହୋଇପାରିଲା ନାହିଁ। ଆପଣ ନିଜେ ଫୋନ୍ କରିପାରିବେ।",
 }
+# The same as `notify.missed` there. A number can be faked, so it speaks of the number, not of them.
+MISSED = {
+    Language.HINDI: "इनके नंबर से एक मिस्ड कॉल आई।",
+    Language.ENGLISH: "A missed call from their number.",
+    Language.BENGALI: "ওঁর নম্বর থেকে একটা মিসড কল এসেছে।",
+    Language.TAMIL: "அவங்க நம்பர்ல இருந்து ஒரு மிஸ்டு கால் வந்துச்சு.",
+    Language.TELUGU: "వాళ్ళ నంబర్ నుంచి ఒక మిస్డ్ కాల్ వచ్చింది.",
+    Language.KANNADA: "ಅವರ ನಂಬರ್‌ನಿಂದ ಒಂದು ಮಿಸ್ಡ್ ಕಾಲ್ ಬಂದಿದೆ.",
+    Language.MALAYALAM: "അവരുടെ നമ്പറിൽ നിന്ന് ഒരു മിസ്ഡ് കോൾ വന്നു.",
+    Language.MARATHI: "त्यांच्या नंबरवरून एक मिस्ड कॉल आला.",
+    Language.GUJARATI: "એમના નંબર પરથી એક મિસ્ડ કૉલ આવ્યો.",
+    Language.PUNJABI: "ਉਹਨਾਂ ਦੇ ਨੰਬਰ ਤੋਂ ਇੱਕ ਮਿਸਡ ਕਾਲ ਆਈ।",
+    Language.ODIA: "ତାଙ୍କ ନମ୍ବରରୁ ଗୋଟିଏ ମିସ୍ଡ କଲ୍ ଆସିଥିଲା।",
+}
 
 
 async def ring(user_id: int, call: push.Ring) -> bool:
@@ -316,6 +330,12 @@ async def say_timed(user: store.User, person: Person, about: str, waits: int) ->
 
 async def say_not_reached(user: store.User, person: Person, about: str) -> bool:
     text, page = NOT_REACHED[Language(user.language)], f"/people/{person.id}"
+    return await _show(user, push.Notice(person.name, text, about, opens=page))
+
+
+async def say_missed(user: store.User, person: Person, about: str) -> bool:
+    """A missed call to our own number came from theirs. A later one takes the place of the line before."""
+    text, page = MISSED[Language(user.language)], f"/people/{person.id}"
     return await _show(user, push.Notice(person.name, text, about, opens=page))
 
 

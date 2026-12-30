@@ -28,18 +28,22 @@ class Switches:
 async def on_lists(phone_key: str) -> list[Reached]:
     """Everyone who has this number on their list and switched the shared line on, always in the
     same order. Only accounts that the owner named, and the owner (`phone_line.is_named`): the
-    database leaves the others out, so they can't take up the limit. The only query that looks into
-    more than one space, so it is used for nothing but an incoming call. The link is named, because
-    people could point at users in a second way."""
+    database leaves the others out, so they can't take up the limit."""
+    return await having(phone_key, **{"user.line_on": "is.true"})
+
+
+async def having(phone_key: str, **only_if: str) -> list[Reached]:
+    """The only query that looks into more than one space, so it is used for nothing but an incoming
+    call: `on_lists`, and `on_lists` in `missed.py`. The link is named, because people could point at
+    users in a second way."""
     params = {
         "phone_key": f"eq.{phone_key}",
-        "user.line_on": "is.true",
         "user.or": "(is_owner.is.true,phone_access.is.true)",
         "select": f"*,user:users!people_user_id_fkey!inner({store.USER_COLUMNS})",
         "order": "user_id",
         "limit": MOST_FOUND,
     }
-    rows = await store._send("GET", "people", params=params)
+    rows = await store._send("GET", "people", params=params | only_if)
     found = [Reached(store._user(row["user"]), store._pick(Person, row)) for row in rows]
     return [each for each in found if not each.user.expired]
 
