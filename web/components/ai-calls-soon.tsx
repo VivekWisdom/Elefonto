@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, useLoad } from "@/lib/api";
 import { momentText, soon, type Timed } from "@/lib/timed-calls";
-import { boxed } from "./columns";
 import { quiet } from "@/lib/ui";
+import { AiLabel } from "./ai-label";
+import { boxed } from "./columns";
 import { useMe, useWords } from "./screens";
 
 /** On Today: the calls that the AI makes by itself within the next days. Nothing to press but a skip.
@@ -36,7 +37,9 @@ export function AiCallsSoon({ turn }: { turn?: unknown }) {
 
   return (
     <section className={`flex flex-col gap-3 rounded-2xl border-2 border-foreground/20 px-5 py-4 ${boxed}`}>
-      <h2 className="text-lg font-semibold">{words.timed.rings}</h2>
+      <h2 className="flex">
+        <AiLabel />
+      </h2>
       <ul className="flex flex-col gap-2">
         {calls.map((call) => (
           <li key={call.id} className="flex flex-wrap items-center justify-between gap-x-4">

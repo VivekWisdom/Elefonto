@@ -5,14 +5,14 @@ import { ALL_LANGUAGES } from "./languages.ts";
 import { AGREED, madeUpSpace } from "./made-up-people.ts";
 import { screen } from "./testing/screen.ts";
 import type { Person } from "./people.ts";
-import { ringsOn, soon, type Timed, whyNone, whyNotSet } from "./timed-calls.ts";
+import { rangOn, ringsOn, soon, type Timed, whyNone, whyNotSet } from "./timed-calls.ts";
 import { messageAboutPhone, messageAsking } from "./to-them.ts";
 import { en } from "./words/en.ts";
 
 /** Calls that the AI makes by itself: their yes comes first, and the user reads every word before. */
 
 const space = madeUpSpace(en);
-const person = { ...(space(`/api/people/${AGREED}`) as Person), language: "en" } as Person;
+const person = { ...(space(`/api/people/${AGREED}`) as Person), language: "en", phone_ending: "1234" } as Person;
 const PATH = `/api/people/${AGREED}/timed-calls`;
 const ME = { rings_phones: true, times_calls: true };
 const call: Timed = {
@@ -198,8 +198,32 @@ test("without a kept number it is asked for once, for both", async () => {
   const shown = await section();
   assert.equal(shown.all("input").filter((one) => one.props.type === "tel").length, 1);
   assert.ok(shown.text().includes(en.aiLine.ringKept) && !shown.text().includes(en.aiLine.ringNow));
+  assert.ok(!shown.text().includes(en.line.ending("1234"))); // only a scramble of it is there
   await save(shown);
   assert.deepEqual([sent[0].path, sent[0].json], [`/api/people/${AGREED}`, { phone: "98765 43210" }]);
+});
+
+test("they ring the user and the AI rings them: one place, and one number", async () => {
+  const shown = await section({ ...ME, has_line: true });
+  const text = shown.text();
+  for (const each of [en.aiLine.calls, en.line.ending("1234"), en.line.title, en.aiLine.ringTitle]) {
+    assert.equal(text.split(each).length, 2, each);
+  }
+  // Nobody's phone may be rung for this user: then only what the number is for without that.
+  [ring, times] = [{ ...ready, on: false }, { ...none, on: false }];
+  const only = (await section({ has_line: true })).text();
+  assert.ok(only.includes(en.line.about) && !only.includes(en.aiLine.ringTitle));
+});
+
+test("in the calendar a call by the AI is marked as one, before and after", async () => {
+  const over = { ...call, next_at: null, result: "connected", result_at: "2027-01-03T13:35:00Z" } as Timed;
+  assert.deepEqual([rangOn(over, "2027-01-03"), rangOn(over, "2027-01-04")], [true, false]);
+  assert.equal(rangOn({ ...over, result: "skipped" }, "2027-01-03"), false);
+  const { AiCard } = await import("../app/(app)/calendar/cards.tsx");
+  const ahead = (await screen(AiCard, { call, name: "Kamla" }, en, ME)).text();
+  assert.ok(ahead.includes(en.timed.rings) && ahead.includes("7 PM"));
+  const gone = (await screen(AiCard, { call: over, name: "Kamla", over: true }, en, ME)).text();
+  assert.ok(gone.includes(en.timed.rings) && gone.includes(en.timed.connected));
 });
 
 test("once today's call was made, only a time can still be set", async () => {

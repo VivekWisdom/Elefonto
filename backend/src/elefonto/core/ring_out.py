@@ -27,26 +27,30 @@ class NoRing(StrEnum):
     NOT_CHECKED = "not_checked"
 
 
-# Said by the agent as its first words. It starts with what it is, says that the call is recorded, and
-# names nobody but the user, because anyone may pick up. No model writes it. That the user gets a
+# Said by the agent as its first words: what it is, for whom, that the call is recorded, and why it calls.
+# The user decided on no more than that; a stop said at any moment counts all the same. It names nobody but the user, because anyone may pick up. No model writes it. That the user gets a
 # summary is said before, in the message that asks for their yes (`RINGS_PHONE` in web/lib/to-them.ts).
 # The agent at Sarvam says the same name for the rest of the call (voice-agents/ring-out.md), so when the
 # name changes, that agent has to change too.
 OPENING = {
     Language.HINDI: (
-        "नमस्ते! मैं {ai} हूँ, एक AI। यह फ़ोन {user} की तरफ़ से है, और रिकॉर्ड होगा। {user} से बात कब ठीक "
-        "रहेगी? आगे ऐसे फ़ोन न चाहिए हों, तो बता दीजिए।"
+        "नमस्ते! मैं {ai} हूँ, एक AI। यह फ़ोन {user} की तरफ़ से है, और रिकॉर्ड होगा। {user} से बात कब ठीक रहेगी?"
     ),
     Language.ENGLISH: (
         "Hello! I'm {ai}, an AI, calling for {user}. This call is recorded. When would a talk with "
-        "{user} suit you? If you don't want calls like this, just say so."
+        "{user} suit you?"
     ),
 }
 
 
+def its_name(language: Language) -> str:
+    """The user wants it said with "AI" on these calls."""
+    return f"{CALL_WORDS[language].companion} AI"
+
+
 def opening(user: str, language: Language) -> str:
     return OPENING[language].format(
-        ai=CALL_WORDS[language].companion, user=first_name(in_language(user, language))
+        ai=its_name(language), user=first_name(in_language(user, language))
     )
 
 

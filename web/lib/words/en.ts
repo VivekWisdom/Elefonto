@@ -1166,6 +1166,7 @@ export const en = {
     only: "Only my people",
     onlyHint: "Someone whose number you haven’t saved is told that they can’t leave a message, and to call 112 in an emergency. Nothing about the call is kept here. A hidden number, or a relative on someone else’s phone, counts as not saved.",
     away: (calls: number) => `Turned away since this time yesterday: ${calls}`,
+    calls: `Phone calls with ${app.name} AI`,
     ringTitle: `${app.name} AI rings their phone`,
     ringAbout: `${app.name} AI rings their ordinary phone once, says that it’s an AI and that the call is recorded, and asks when they’d like to talk to you. You’re not on this call. Sarvam keeps the recording for a day. Ask them first if they mind.`,
     ringKept: "The app keeps it, locked, so you type it only once. Outside India, start with + and the country code.",

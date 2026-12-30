@@ -7,7 +7,6 @@ import { Confirm } from "@/components/confirm";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
-import { NumberForm } from "@/components/number-form";
 import { useMe, useWords } from "@/components/screens";
 import { TimedCallForm } from "@/components/timed-call-form";
 import { NewTimedCall } from "@/components/timed-call-new";
@@ -18,6 +17,7 @@ import { momentText, type PersonTimes, type Timed, whyNone, whyNotSet } from "@/
 import { dayAndMonth } from "@/lib/times";
 import { chip, heading, hint, quiet, secondary } from "@/lib/ui";
 import { RingNow } from "./ring-now";
+import { TheirNumber } from "./their-number";
 
 const FRESH = { day: "", time: "", repeat: null };
 
@@ -25,11 +25,16 @@ type OnlyHere = "adults_only" | "other_language" | "no_number" | "not_told" | "n
 type State = "ringing" | "connected" | "no_answer" | "busy" | "failed" | "unknown";
 type Ring = { on: boolean; cannot: Refusal | OnlyHere | null; state: State | null; number?: boolean };
 
+/** Reasons that a number or a yes here doesn't change. */
+const cannotFor = (reason: string | null) =>
+  reason !== null && !["no_number", "not_told", "not_checked"].includes(reason);
+
 const ONLY_HERE: string[] = ["adults_only", "other_language", "no_number", "not_told", "not_checked"];
 
 /**
- * The AI rings their ordinary phone, now or at a time the user sets: one place, one yes, one number.
- * Hidden until the server allows it.
+ * Everything between their ordinary phone and the AI, with one number for all of it: it answers when
+ * they ring the user, and it rings them, now or at a set time. Each part shows only where the server
+ * allows it.
  */
 export function AiCalls({ person, onChange }: { person: Person; onChange: () => void }) {
   const words = useWords();
@@ -56,7 +61,12 @@ export function AiCalls({ person, onChange }: { person: Person; onChange: () => 
   const noYet = now.data?.cannot === "no_consent" && !person.is_practice;
   const { on, cannot, state } = now.data ?? { on: false, cannot: null, state: null };
   const ring = on && (!cannot || noYet || ONLY_HERE.includes(cannot) || state) ? now.data : null;
-  if (!ring && !(times && (times.on || times.noticed || times.words.length))) return null;
+  const setsTimes = times?.on === true;
+  // The shared number may be switched off. What was saved for it stays theirs to change and remove.
+  const answers = me?.has_line === true && !me.paused?.includes("shared_line");
+  const has = person.phone_ending;
+  const rings = ring !== null || setsTimes;
+  if (!rings && !answers && !(me?.has_line && has) && !times?.noticed && !times?.words.length) return null;
 
   async function send(work: () => Promise<void>) {
     setBusy(true);
@@ -80,22 +90,24 @@ export function AiCalls({ person, onChange }: { person: Person; onChange: () => 
   }
 
   const calls = times?.calls ?? [];
-  const setsTimes = times?.on === true;
   const reason = ring ? cannot : (times?.cannot ?? null);
   // A call that nobody could check comes before how it seemed to go. A yes can wait until tomorrow, if
   // today's try is gone.
   const unchecked = reason === "not_checked";
   const asks = unchecked || (reason === "not_told" && !state);
-  const noNumber = reason === "no_number" || (!reason && !(ring ?? times)?.number);
+  // Where the AI may never ring them, the number only tells it who rings the user.
+  const mayRing = rings && (!cannotFor(reason) || Boolean(state));
+  const noNumber = mayRing && !(ring ?? times)?.number;
   const said = state ?? reason;
   const canNow = ring !== null && !said;
   // Nobody can be rung at any time then, so the reason stands alone.
-  const never = asks || noNumber || (setsTimes && times.cannot !== null && times.cannot !== "not_told");
+  const never = asks || noNumber || (setsTimes && cannotFor(times.cannot));
   const canLater = setsTimes && !never;
   const open = unchecked || Boolean(state) || calls.some((call) => call.next_at) || Boolean(times?.noticed);
 
   function setup() {
     if (form && form !== "new") return null; // one of those above is being changed
+    if (noNumber && !unchecked) return state && <p className="text-xl">{line[state]}</p>;
     if (asks) {
       return (
         <>
@@ -106,20 +118,6 @@ export function AiCalls({ person, onChange }: { person: Person; onChange: () => 
       );
     }
     const why = state ? line[state] : whyNone(reason ?? (setsTimes ? times.cannot : null), words);
-    if (noNumber) {
-      return (
-        <>
-          <p className="text-xl">{state ? line[state] : line.no_number}</p>
-          <NumberForm
-            person={person}
-            onDone={() => {
-              reload();
-              onChange();
-            }}
-          />
-        </>
-      );
-    }
     return (
       <>
         {why && !canNow && (
@@ -159,7 +157,19 @@ export function AiCalls({ person, onChange }: { person: Person; onChange: () => 
   }
 
   return (
-    <Fold title={line.ringTitle} open={open}>
+    <Fold title={line.calls} open={open}>
+      {noNumber && has && <p className="text-xl">{line.no_number}</p>}
+      {(mayRing || answers || has) && (
+        <TheirNumber
+          person={person}
+          again={noNumber}
+          onDone={() => {
+            reload();
+            onChange();
+          }}
+        />
+      )}
+      {rings && !(noNumber && !unchecked && !state) && <h3 className={heading}>{line.ringTitle}</h3>}
       {problem && (
         <p role="alert" className="text-xl text-danger">
           {problem}
@@ -235,6 +245,14 @@ export function AiCalls({ person, onChange }: { person: Person; onChange: () => 
         ),
       )}
       {setup()}
+      {answers && (
+        <section className="flex flex-col gap-2">
+          <h3 className={heading}>{words.line.title}</h3>
+          <p className="text-xl">
+            {words.line.about} {person.is_adult && words.line.chats}
+          </p>
+        </section>
+      )}
       {times?.noticed && times.noticed.lines.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className={heading}>{t.noticed}</h3>

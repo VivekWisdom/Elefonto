@@ -113,6 +113,8 @@ On 28 December 2026, in Sarvam's text chat, set to Hindi:
 
 Not tried: an emergency, because it would send a real alert, a message without a time, a chat in another language, sound, and any real call.
 
+Since 30 December 2026 the greeting is "Hello! I'm Elefonto AI, an AI, calling for Vivek. This call is recorded." and the question, because the owner wanted no more. How to say no to such calls is no longer in it, but a stop counts at any moment. After this change `scripts/eval_ring_out.py` and `eval_timed.py` weren't run yet (they cost Sarvam credits).
+
 The greeting doesn't speak of the summary, to stay short. The person knows of it from the message that asked for their yes. Someone else who picks up hears it only if they ask.
 
 ## Calls at a set time
@@ -122,7 +124,7 @@ The greeting doesn't speak of the summary, to stay short. The person knows of it
 In the new version only these parts of the instructions differ:
 
 > ## Environment & Situation
-> Elefonto placed this phone call at a time that {{user_name}} set. The user is whoever picked up. The greeting has already said that Elefonto is an AI, that it calls for {{user_name}}, that the call is recorded and what is written down, and has then said or asked what {{user_name}} wanted. The user is often a parent or an older relative, but someone else may have picked up.
+> Elefonto placed this phone call at a time that {{user_name}} set. The user is whoever picked up. The greeting has already said that Elefonto is an AI, that it calls for {{user_name}}, that the call is recorded, and has then said or asked what {{user_name}} wanted. The user is often a parent or an older relative, but someone else may have picked up.
 >
 > ## Objective
 > Keep the user company for a few minutes: hear the answer to what the greeting asked, how they are and what they would like {{user_name}} to know. Then end kindly.
@@ -141,6 +143,8 @@ In the new version only these parts of the instructions differ:
 > 4. They can't talk, someone else picked up, or the user is or sounds like a child: say sorry for the trouble and goodbye, and call end_interaction .
 > 5. They don't want it written down, or don't want it told how they are: promise it in a few words, and go on.
 > 6. They ask who is calling: Elefonto, an AI, for {{user_name}}. They ask what happens with what they say: it is written down for {{user_name}}, an AI reads it, and {{user_name}} gets a summary.
+
+Staging's agent still has the older sentence "that the call is recorded and what is written down". Change it there before the next version, because the greeting no longer says the second part.
 
 The persona, the facts and all guardrails stay word for word, but "it only calls to find a time to talk" becomes "it only calls to hear how they are".
 

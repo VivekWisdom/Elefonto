@@ -16,7 +16,7 @@ import { DID } from "@/lib/at-once";
 import { type Calendar, comingUp, type Draft, dayHeading, EMPTY, isOn, toShow } from "@/lib/calendar";
 import { onScreen } from "@/lib/order";
 import type { Person } from "@/lib/people";
-import { ringsOn, type Timed } from "@/lib/timed-calls";
+import { rangOn, ringsOn, type Timed } from "@/lib/timed-calls";
 import { dateIn, laterDate, ownZone } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { AiCard, PlannedCard, Suggested, TalkedCard, TheirCard } from "./cards";
@@ -103,19 +103,18 @@ export function CalendarScreen({ openOn, added }: Props) {
   const talks = (date: string) => talked.filter((talk) => talk.date === date);
   const theirs = (date: string) => data?.planned.filter((call) => call.date === date) ?? [];
 
-  const byAi = (date: string) =>
-    (timed.data ?? []).flatMap((call) => {
-      const person = ringsOn(call, date) && people.find((one) => one.id === call.person_id);
-      return person ? [{ call, name: person.name }] : [];
-    });
+  const timedCalls = timed.data ?? [];
+  const byAi = (date: string) => timedCalls.filter((call) => ringsOn(call, date));
+  const wereByAi = (date: string) => timedCalls.filter((call) => rangOn(call, date));
 
   function marks(date: string) {
-    const rings = byAi(date);
+    const rings = [...byAi(date), ...wereByAi(date)];
     const here = planned(date);
     const before = talks(date);
     const calls = theirs(date);
     return {
-      reminder: here.some((entry) => entry.reminder) || rings.length > 0,
+      reminder: here.some((entry) => entry.reminder),
+      ai: rings.length > 0,
       suggested: here.some((entry) => !entry.reminder),
       talked: before.length > 0,
       others: calls.length > 0,
@@ -128,9 +127,21 @@ export function CalendarScreen({ openOn, added }: Props) {
 
   const later = ahead.filter((entry) => !entry.reminder && !isOn(entry, day));
 
-  const [entries, before, calls, rings] = [planned(day), talks(day), theirs(day), byAi(day)];
-  const empty = !entries.length && !before.length && !calls.length && !rings.length;
-  const next = empty ? comingUp(ahead, day < today ? today : laterDate(day, 1), COMING) : [];
+  const [entries, before, calls] = [planned(day), talks(day), theirs(day)];
+  const [rings, rang] = [byAi(day), wereByAi(day)];
+  const empty = !entries.length && !before.length && !calls.length && !rings.length && !rang.length;
+  const from = day < today ? today : laterDate(day, 1);
+  const next = empty
+    ? [
+        ...comingUp(ahead, from, COMING),
+        ...timedCalls.flatMap((call) => {
+          const on = call.next_at && dateIn(ownZone(), new Date(call.next_at));
+          return on && on >= from ? [{ call, on }] : [];
+        }),
+      ]
+        .sort((one, other) => one.on.localeCompare(other.on))
+        .slice(0, COMING)
+    : [];
 
   return (
     <Columns className="wide:gap-y-6">
@@ -173,9 +184,14 @@ export function CalendarScreen({ openOn, added }: Props) {
                 />
               </li>
             ))}
-            {rings.map(({ call, name }) => (
+            {rings.map((call) => (
               <li key={call.id}>
-                <AiCard call={call} name={name} />
+                <AiCard call={call} name={call.name} />
+              </li>
+            ))}
+            {rang.map((call) => (
+              <li key={`rang-${call.id}`}>
+                <AiCard over call={call} name={call.name} />
               </li>
             ))}
             {calls.map((call) => (
@@ -194,18 +210,24 @@ export function CalendarScreen({ openOn, added }: Props) {
           <section className="flex flex-col gap-3">
             <h2 className={heading}>{t.comingUp}</h2>
             <ul className="flex flex-col gap-3">
-              {next.map(({ entry, on }) => (
-                <li key={`${entry.kind}-${entry.reminder?.id ?? entry.person_id}`}>
-                  <PlannedCard
-                    entry={entry}
-                    on={on}
-                    isToday={false}
-                    mayCall={false}
-                    onChange={setDraft}
-                    onDone={refresh}
-                  />
-                </li>
-              ))}
+              {next.map((one) =>
+                "call" in one ? (
+                  <li key={one.call.id}>
+                    <AiCard call={one.call} name={one.call.name} on={one.on} />
+                  </li>
+                ) : (
+                  <li key={`${one.entry.kind}-${one.entry.reminder?.id ?? one.entry.person_id}`}>
+                    <PlannedCard
+                      entry={one.entry}
+                      on={one.on}
+                      isToday={false}
+                      mayCall={false}
+                      onChange={setDraft}
+                      onDone={refresh}
+                    />
+                  </li>
+                ),
+              )}
             </ul>
           </section>
         )}

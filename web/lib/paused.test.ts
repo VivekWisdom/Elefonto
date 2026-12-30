@@ -124,11 +124,14 @@ test("setup and the guide say what is kept, also while it is paused", async () =
 });
 
 test("a number saved for the shared line still shows while that is off, and can be removed", async () => {
-  const { TheirNumber } = await import("../app/(app)/people/[id]/their-number.tsx");
+  const { AiCalls } = await import("../app/(app)/people/[id]/ai-calls.tsx");
   const person = { ...(space(`/api/people/${AGREED}`) as object), phone_ending: "1234" };
-  const draw = (who: object, paused: string[]) => {
-    answers["/api/me"] = { ...madeUpMe(en), has_line: true, paused };
-    return screen(TheirNumber, { person: who, onDone: () => null }, en);
+  answers[`/api/people/${AGREED}/timed-calls`] = { on: false, cannot: null, calls: [], words: [], noticed: null };
+  const draw = async (who: object, paused: string[]) => {
+    const me = { ...madeUpMe(en), has_line: true, paused };
+    const shown = await screen(AiCalls, { person: who, onChange: () => null }, en, me);
+    await shown.settle();
+    return shown;
   };
   const shown = await draw(person, ["shared_line"]);
   assert.ok(shown.text().includes(en.line.ending("1234")));

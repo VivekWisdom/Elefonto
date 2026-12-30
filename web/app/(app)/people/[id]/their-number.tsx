@@ -3,21 +3,23 @@
 import { useState } from "react";
 import { NumberForm, useNumber } from "@/components/number-form";
 import { useWords } from "@/components/screens";
-import { useLoad } from "@/lib/api";
-import type { Me, Person } from "@/lib/people";
-import { heading, quiet } from "@/lib/ui";
+import type { Person } from "@/lib/people";
+import { quiet } from "@/lib/ui";
 
-/** So that the AI knows them when they ring the user's number. Only its ending ever comes back. */
-export function TheirNumber({ person, onDone }: { person: Person; onDone: () => void }) {
+type Props = {
+  person: Person;
+  /** We have only the scrambled form of it, and the AI can't ring that. So it is typed once more. */
+  again: boolean;
+  onDone: () => void;
+};
+
+/** One number for both ways: they ring the user, and the AI rings them. Only its ending comes back. */
+export function TheirNumber({ person, again, onDone }: Props) {
   const words = useWords();
   const t = words.line;
-  const { data: me } = useLoad<Me>("/api/me");
   const [changing, setChanging] = useState(false);
   const { busy, problem, save } = useNumber(person, onDone);
-  if (!me?.has_line) return null;
-  // The shared number is switched off. What was saved for it stays theirs to change and remove.
-  const paused = me.paused?.includes("shared_line");
-  if (paused && !person.phone_ending) return null;
+  const saved = person.phone_ending;
 
   function done() {
     setChanging(false);
@@ -25,37 +27,28 @@ export function TheirNumber({ person, onDone }: { person: Person; onDone: () => 
   }
 
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className={heading}>{t.title}</h2>
-      {!paused && (
-        <p className="text-xl">
-          {t.about} {person.is_adult && t.chats}
-        </p>
-      )}
+    <>
+      {saved && !again && <p className="text-xl font-semibold">{t.ending(saved)}</p>}
       {problem && (
         <p role="alert" className="text-xl text-danger">
           {problem}
         </p>
       )}
-      {person.phone_ending && !changing ? (
-        <>
-          <p className="text-xl font-semibold">{t.ending(person.phone_ending)}</p>
-          <div className="flex flex-wrap gap-x-6">
+      {(!saved || again || changing) && (
+        <NumberForm person={person} onDone={done} onCancel={changing ? () => setChanging(false) : undefined} />
+      )}
+      {saved && !changing && (
+        <div className="flex flex-wrap gap-x-6">
+          {!again && (
             <button type="button" disabled={busy} className={quiet} onClick={() => setChanging(true)}>
               {t.change}
             </button>
-            <button type="button" disabled={busy} className={quiet} onClick={() => save("")}>
-              {t.forget}
-            </button>
-          </div>
-        </>
-      ) : (
-        <NumberForm
-          person={person}
-          onDone={done}
-          onCancel={changing ? () => setChanging(false) : undefined}
-        />
+          )}
+          <button type="button" disabled={busy} className={quiet} onClick={() => save("")}>
+            {t.forget}
+          </button>
+        </div>
       )}
-    </section>
+    </>
   );
 }

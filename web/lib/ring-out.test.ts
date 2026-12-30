@@ -13,7 +13,7 @@ import { en } from "./words/en.ts";
 /** The AI rings an ordinary phone only for someone who knew of it when they said yes. */
 
 const space = madeUpSpace(en);
-const person = { ...(space(`/api/people/${AGREED}`) as object), language: "en" } as {
+const person = { ...(space(`/api/people/${AGREED}`) as object), language: "en", phone_ending: "1234" } as unknown as {
   id: number; name: string; language: "en"; is_adult: boolean;
 };
 const RING = `/api/people/${AGREED}/phone-ring`;
