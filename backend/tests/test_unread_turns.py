@@ -456,3 +456,43 @@ def test_other_words_are_answered_as_before(line):
     quiet, seconds = run(scenario())
     assert not quiet
     assert seconds < 2
+
+
+# --- Prism answers, but isn't sure, and our words hear a stop
+
+FRIENDLY = "यार मत कर ना कॉल, बोल तो दिया"
+
+
+def test_a_doubtful_stop_pauses_our_calls_and_the_chat_goes_on(line):
+    line.sarvam = Sarvam(MEANS, doubts={FRIENDLY})
+    run(talk(line, HARMLESS, FRIENDLY, HARMLESS))
+    assert did(line).count("may_have_stopped") == 1
+    assert "stop_calls" not in did(line)
+    assert line.flow.outcome is not Outcome.STOPPED
+    assert "recap" in did(line)  # it may have been about something else
+
+
+def test_whoever_says_it_twice_means_it(line):
+    line.sarvam = Sarvam(MEANS, doubts={FRIENDLY})
+    run(talk(line, FRIENDLY, HARMLESS, FRIENDLY))
+    assert line.flow.outcome is Outcome.STOPPED
+    assert "stop_calls" not in did(line), "still not for good: the user asks them"
+    first, second = [args[1] for name, args, _ in line.saved if name == "may_have_stopped"]
+    assert first == second
+
+
+def test_a_sure_stop_after_a_doubtful_one_is_final(line):
+    line.sarvam = Sarvam(MEANS, doubts={FRIENDLY})
+    run(talk(line, FRIENDLY, STOP))
+    assert "stop_calls" in did(line)
+
+
+def test_a_doubtful_stop_counts_while_we_translate_too(line):
+    line.sarvam = Sarvam(MEANS, doubts={FRIENDLY})
+
+    async def scenario():
+        line.said_while_translating(SimpleNamespace(identity=agent.RELATIVE), FRIENDLY)
+        await asyncio.sleep(1)
+
+    run(scenario())
+    assert did(line) == ["may_have_stopped"]

@@ -418,6 +418,10 @@ async def count_length(call_id: UUID, seconds: object) -> None:
 # --- after the call
 
 
+# Beside the events of a call: our words heard a stop, and Prism wasn't sure. It only pauses our calls.
+MAY_STOP = "may_stop"
+
+
 class Unchecked(Exception):
     """Prism didn't answer, and no other reader could settle whether they asked us to stop. `events`
     is what was found or can't be ruled out. It still counts, but a stop that isn't sure only pauses our calls."""
@@ -427,8 +431,8 @@ class Unchecked(Exception):
         self.events, self.sure_stop = set(events), sure_stop
 
 
-async def _said(sarvam, talk: recap.Talk) -> set[Event]:
-    """Whether they asked us to stop, or described an emergency, anywhere in the call."""
+async def _said(sarvam, talk: recap.Talk) -> set[Event | str]:
+    """Whether they asked us to stop, or described an emergency, anywhere in the call. And `MAY_STOP`."""
     gate = asyncio.Semaphore(AT_ONCE)
     questions = decisions.questions(State.OPENING, talk.language)  # the two safety questions
     unsettled = sure_stop = False
@@ -452,7 +456,12 @@ async def _said(sarvam, talk: recap.Talk) -> set[Event]:
         # In one breath with an emergency, `read` gives only the emergency.
         stops = decisions.asks_to_stop(State.OPENING, found, talk.language, turn.text)
         sure_stop |= stops
-        return {each for each in (event, Event.STOP if stops else None) if each}
+        doubt = decisions.may_want_to_stop(State.OPENING, found, talk.language, turn.text)
+        return {
+            each
+            for each in (event, Event.STOP if stops else None, MAY_STOP if doubt else None)
+            if each
+        }
 
     checks = [check(at, turn) for at, turn in enumerate(talk.turns) if turn.by_person]
     events = set().union(*await asyncio.gather(*checks))
@@ -568,7 +577,7 @@ async def only_safety(
                 alert = alert_id(call.id, each.user, line, before=before)
                 await _alert_after(call, each.user, each.person, alert)
         for each in found:
-            if Event.STOP in events and each.person:
+            if events & {Event.STOP, MAY_STOP} and each.person:
                 await store.may_have_stopped(each.person.id, call.at)
         if unchecked:
             raise unchecked
@@ -686,6 +695,8 @@ async def _write(
             # Nobody can ask them now whether they meant it, so it only pauses our calls. What they
             # said is still written down: they rang to say it.
             await store.may_have_stopped(person.id, call.at)
+    elif MAY_STOP in events and person:
+        await store.may_have_stopped(person.id, call.at)
     if Event.EMERGENCY in events:
         if person:
             await store.finish_call(call.id, Outcome.EMERGENCY, recap="none")
@@ -716,6 +727,6 @@ async def _write(
     record = store.Call(call.id, call.at, person, user)
     await store.save_notes(record, found)
     await store.save_recap(record, found)
-    if kept is not None and private and Event.STOP not in events:
+    if kept is not None and private and not events & {Event.STOP, MAY_STOP}:
         kept.append((talk, private))
     return False

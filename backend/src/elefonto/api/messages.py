@@ -530,7 +530,7 @@ async def _translate(found: sent_ones.Sent, saved: sent_ones.Saved, language: La
 
 async def _safety(text: str, language: Language, asked: str) -> tuple[safety.Found, bool]:
     """Whether they may need help, and whether they asked us to stop. Both can be true. And whether
-    Prism read it, because only then is a stop final. Without Prism only what is alarming counts:
+    Prism is sure of it, because only then is a stop final. Without Prism only what is alarming counts:
     the others weren't asked about "never write to me", so an answer that looks harmless isn't passed
     on, and they are asked to say it again."""
     usage.doing(For.MESSAGES)
@@ -547,4 +547,5 @@ async def _safety(text: str, language: Language, asked: str) -> tuple[safety.Fou
         return found, False
     event = decisions.read(State.OPENING, answers, language, text)
     stops = decisions.asks_to_stop(State.OPENING, answers, language, text)
-    return safety.Found(stops, event is Event.EMERGENCY), True
+    may_stop = decisions.may_want_to_stop(State.OPENING, answers, language, text)
+    return safety.Found(stops or may_stop, event is Event.EMERGENCY), not may_stop

@@ -6,7 +6,7 @@ Prism reads what was said. This module decides what it means for the call.
 import re
 from collections.abc import Mapping
 
-from . import kept_words
+from . import kept_words, last_net
 from .flow import Event, State
 from .language import Language
 from .words import CALL_WORDS
@@ -232,6 +232,7 @@ STOP_AT_FIRST = {Language.ENGLISH: 0.15}
 # Higher: "nobody phones like my son" gets 0.47.
 STOP_IN_HINDI = dict.fromkeys(Language, 0.5) | {Language.BENGALI: 0.3}
 STOP_IF_DONT_PHONE = 0.1  # when they used the words, and the call isn't in Hindi
+MAY_STOP = 0.1  # and the word lists hear one. Friends and dialects say it in ways Prism doubts
 STOP_WRITING = 0.5
 EMERGENCY = 0.4  # lower: a false alarm costs less than a miss
 GOING = 0.7
@@ -300,6 +301,17 @@ def asks_to_stop(
     if answers["stop"]["noul"] >= needs:
         return True
     return in_hindi and answers["stop_in_hindi"]["noul"] >= needs_in_hindi
+
+
+def may_want_to_stop(
+    state: State, answers: Mapping[str, Mapping] | None, language: Language, said: str
+) -> bool:
+    """Prism doubts it, but doesn't rule it out, and the word lists hear a stop request. Never enough to
+    end our calls for good: they pause until the user has asked them. "Nobody phones like my son" gets
+    here too, so a chat goes on, unless it happens twice."""
+    if answers is None or asks_to_stop(state, answers, language, said):
+        return False
+    return answers["stop"]["noul"] >= MAY_STOP and last_net.may_be_a_stop(said)
 
 
 def read(

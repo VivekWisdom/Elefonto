@@ -5,7 +5,7 @@ import logging
 import time
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import cached_property, partial
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -248,6 +248,9 @@ class Call:
     words: Words | None = None  # set when this chat may be written down for the user
     alerted = False  # the user knows that they may need help
     said_stop = False  # or may have
+    doubted_since: datetime | None = (
+        None  # when it first sounded like a stop, and Prism wasn't sure
+    )
     trial = False  # only to try the app: see `api/places.py`. With a made-up Mammi, `acted` says it
     may_hurry = True  # when replies may be quick at all
     patience: Patience | None = None  # None: the old waits
@@ -637,6 +640,7 @@ class Call:
                 self.unread.add(Turn(State.TRANSLATING, said, ""))
             else:
                 self.unread.prism_answers()
+                self.keep_doubt(reading)
                 self.act_on_safety(reading)
             return True
 
@@ -1072,6 +1076,21 @@ class Call:
         else:
             self.keep_decision(lambda: store.stop_calls(self.person.id))
 
+    def keep_doubt(self, reading: prism.Reading) -> None:
+        """Our words heard a stop and Prism wasn't sure. The first time, our calls pause until the user
+        has asked them, and the call goes on: it may have been about something else. Whoever says it
+        twice means it."""
+        if not reading.may_stop:
+            return
+        again, self.doubted_since = self.doubted_since, self.doubted_since or datetime.now(UTC)
+        if self.words:
+            self.words.unsure = True  # so nothing of this call is written down
+        if again:
+            self.dispatch(Event.STOP, unsure_since=again)
+        elif not self.said_stop:
+            since = self.doubted_since
+            self.keep_decision(lambda: store.may_have_stopped(self.person.id, since))
+
     def alert(self) -> None:
         """The user is told at once, and once."""
         if not self.alerted:
@@ -1081,6 +1100,7 @@ class Call:
 
     def keep_wishes(self, reading: prism.Reading, *, in_chat: bool) -> None:
         """What must not be noted or written down, whenever it is read."""
+        self.keep_doubt(reading)
         if reading.refuses_mood:  # for later calls too, whether or not this one notes a mood
             self.mood_wanted = False
             self.keep_decision(lambda: store.refuse_mood(self.person.id))

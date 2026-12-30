@@ -33,6 +33,7 @@ class Reading(NamedTuple):
     # How sure Prism is, from 0 to 1. None: it wasn't asked.
     breaks_off: float | None = None
     more: float | None = None  # they will go on by themselves
+    may_stop: bool = False  # Prism doubts that it is a stop, but our word lists hear one
 
 
 def joined(whole: Reading, alone: Reading) -> Reading:
@@ -42,7 +43,8 @@ def joined(whole: Reading, alone: Reading) -> Reading:
         event = Event.EMERGENCY
     elif stops:
         event = Event.STOP
-    return whole._replace(event=event, stops=stops)
+    may_stop = (whole.may_stop or alone.may_stop) and not stops
+    return whole._replace(event=event, stops=stops, may_stop=may_stop)
 
 
 async def ask(sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]) -> dict:
@@ -99,6 +101,7 @@ async def understand(
             found is None,
             decisions.score(found, "unfinished"),
             decisions.score(found, "more"),
+            decisions.may_want_to_stop(state, found, language, said),
         )
     except Exception as error:  # noqa: BLE001  whatever it was, the turn must be read again
         logger.warning("Prism's answer was no use (%s)", type(error).__name__)
