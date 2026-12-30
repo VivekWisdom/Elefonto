@@ -15,6 +15,7 @@ import type { Person } from "@/lib/people";
 import { heading, hint, primary, secondary, title } from "@/lib/ui";
 import { type Circle, kindName, mayBeInOne, peopleIn, someoneIsSkipped } from "@/lib/week";
 import { GroupCards } from "../../people/groups";
+import { CircleCall } from "./circle-call";
 import { CircleForm } from "./circle-form";
 import { CirclePlan } from "./circle-plan";
 import { MembersLine } from "./members-line";
@@ -97,6 +98,7 @@ export function WeekScreen({ open }: { open: number | "new" | null }) {
               <h2 className={`${heading} hidden wide:block`}>{words.circles.whoFamily}</h2>
               <MembersLine people={peopleIn(circle, mine)} onEdit={() => setEditing("people")} />
             </section>
+            <CircleCall key={circle.id} circle={circle} people={mine} onEdit={() => setEditing("people")} />
             <button
               type="button"
               className={`${secondary} hidden! wide:flex!`}

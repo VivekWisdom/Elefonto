@@ -596,7 +596,7 @@ Asked for on 26 December, then checked against Sarvam's pages and our code.
 - **Kept lines stay out of the first version.** They are only for the user, and the switch they have is for the AI, not for sending to the family. Questions come from our fixed list.
 - **"Ask about her tulsi" can't be a question.** It isn't on the list, and it shows someone's gender. Club needs a new list, checked in 11 languages.
 - **Changes by buttons first, and they stay.** In free text a name can be misspelt, or belong to someone we don't know. Names in the circle are found by their sound, in any script, and become labels. If a word could be two people, the user is asked and nothing is sent. A name that isn't in the circle can't be known, so it does reach the agent: the box and `/privacy` say so.
-- **"My people" has no limit of 8,** because a space holds 20 people. It is the whole list. Other circles hold up to 8.
+- **A circle holds the user and up to 11 others** (30 December), whatever its kind, so that all of them fit into one family call. Before that a family had no limit and other circles 8. One that is larger keeps everyone and its week plans, until the user changes it.
 - **Renaming the tab touches more than the tab:** 11 languages, old links, the texts now being checked, and the film if the tab shows in it. So it comes last.
 
 ### Rules, each with a test
@@ -1144,7 +1144,7 @@ Asked for on 28 December. One link brings up to 12 people into a call, and each 
 
 **The pages**
 
-1. **Starting it:** "Family call" in Circles, and one line on Today (`/people/family`). The user says which language they speak and gets one link to send. Nobody is rung. The page shows who has come. Under it is "Go into the call".
+1. **Starting it:** "Family call" in Circles, one line on Today (`/people/family`), and a button on each circle's page (30 December), where its owner finds the open call again on every device. The user says which language they speak and gets one link to send. Nobody is rung. The page shows who has come. Under it is "Go into the call".
 2. **Coming in:** `/family#<code>`, without an account or the app. It starts in the browser's language. An English browser says nothing about what someone speaks, so there they have to choose. The page says who invites and what the AI does. Then come their name and one tick: 18 or over, and an AI hears and translates. Without the microphone they can still listen and read.
 3. **In the call:** a label the whole time that an AI translates, or that they talk directly and why. Everyone keeps their place on the screen. What is said stands in the reader's language, the newest line largest, and a tap shows the original. Buttons: say that again, mute, more, leave, and "Without the AI". Under "More" are the size of the letters, the language, and who is here. Only for whoever made the link: the link again, taking someone out, bringing the AI back after somebody has sent it away, and ending it for all.
 4. **112** covers everything until it is closed. Then a red line with the number stays.

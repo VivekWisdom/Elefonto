@@ -28,6 +28,37 @@
     ]
   },
   {
+    "id": "circle-call",
+    "part": "people",
+    "title": "A family call from a circle",
+    "what": "You start one call for everyone in a circle, from the circle’s own page, and find it again there on any of your devices.",
+    "since": "2026-12-30",
+    "needs": [
+      "FAMILY_CALL"
+    ],
+    "waits_for": "setting",
+    "missing": "FAMILY_CALL=1 for the website and for the voice worker, and the migration circle_calls.",
+    "bring": "A circle, a second browser where you’re signed in too, and another device with headphones",
+    "start": "/people",
+    "steps": [
+      "Open a circle and press [Family call]. Choose your language and press [Make the link].",
+      "Open the link on the other device and press [Come in].",
+      "Open the same circle in the second browser.",
+      "Press [End the call], and then open the link again.",
+      "Make a new link in the same circle.",
+      "Tick more than 11 people in a circle."
+    ],
+    "good": [
+      "Nobody is rung. You send the link yourself.",
+      "Both browsers say [Your family call is open] and show who is in it.",
+      "After the end the old link opens nothing, and the new one is another.",
+      "The 12th person can’t be ticked. A circle that was larger before keeps everyone, but asks you to choose 11 before a call or a change."
+    ],
+    "covers": [
+      "CircleCall"
+    ]
+  },
+  {
     "id": "club",
     "part": "people",
     "title": "A club, with training and match times",

@@ -1359,7 +1359,8 @@ export const en = {
     groups: "Who calls whom",
     noPlan: "No plan for this week yet",
     club: "Club",
-    who: "Who is in it? 8 at most.",
+    who: "Who is in it? 11 at most, besides you.",
+    tooMany: "There can be 11 at most besides you, so that all of you fit into one call. Untick some first.",
     busy: "Training and match times",
     busyHint: "The plan keeps these times free of calls.",
     about: "A short description",
@@ -1409,7 +1410,7 @@ export const en = {
     /** Only for someone who can make one. */
     family: "Talk with the whole family",
     familyText:
-      "In Circles, open “Family call” and make a link. Up to 12 people come in, and each hears and reads the others in their own language. An AI translates, and it can get things wrong.",
+      "In Circles, open “Family call” and make a link. There’s one on each group’s page too. Up to 12 people come in, and each hears and reads the others in their own language. An AI translates, and it can get things wrong.",
     limits: "What doesn’t work yet",
     limitLink: "Their phone rings by itself only with our Android app. It isn’t in any store yet. Otherwise you send them a link.",
     limitWrong: `${app.name} AI can mishear, translate badly, or leave something out of a recap.`,

@@ -63,7 +63,8 @@ export type Used = { day: string | null; yours: number; others: number };
 export const YOU = "you";
 /** As in core/week.py. */
 export const MOST_CALLERS = 5;
-export const MOST_FRIENDS = 8;
+/** Besides the user: together they fit into one family call. An older circle may have more. */
+export const MOST_PEOPLE = 11;
 export const MOST_BUSY = 10;
 /** As in api/circles.py. */
 export const LONGEST_ABOUT = 120;

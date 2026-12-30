@@ -4,7 +4,7 @@ import { useWords } from "@/components/screens";
 import { UsualTimes } from "@/components/times-editor";
 import type { Person } from "@/lib/people";
 import { hint, label, quiet } from "@/lib/ui";
-import { type Caller, type Kind, MOST_CALLERS, MOST_FRIENDS } from "@/lib/week";
+import { type Caller, MOST_CALLERS, MOST_PEOPLE } from "@/lib/week";
 
 const NEW_PERSON = "/people/new";
 
@@ -34,20 +34,19 @@ function Tick({
 }
 
 type MembersProps = {
-  kind: Kind;
   people: Person[];
   chosen: number[];
   onChange: (chosen: number[]) => void;
 };
 
 /** Ticks for the user's own people. Someone new is added to People first, never here. */
-export function Members({ kind, people, chosen, onChange }: MembersProps) {
+export function Members({ people, chosen, onChange }: MembersProps) {
   const words = useWords();
   const t = words.circles;
-  const full = kind !== "family" && chosen.length >= MOST_FRIENDS;
+  const full = chosen.length >= MOST_PEOPLE;
   return (
     <fieldset className="flex flex-col gap-1">
-      <legend className={`${label} mb-2`}>{kind === "family" ? t.whoFamily : t.who}</legend>
+      <legend className={`${label} mb-2`}>{t.who}</legend>
       {people.map((one) => {
         const isIn = chosen.includes(one.id);
         return (

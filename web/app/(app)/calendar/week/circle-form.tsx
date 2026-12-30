@@ -7,6 +7,7 @@ import { Foot } from "@/components/foot";
 import { useWords } from "@/components/screens";
 import { UsualTimes } from "@/components/times-editor";
 import { api, limitReached } from "@/lib/api";
+import { circleIsGone } from "@/lib/family/kept";
 import type { Person } from "@/lib/people";
 import { ownZone } from "@/lib/times";
 import { chip, field, heading, hint, label, primary, quiet } from "@/lib/ui";
@@ -16,6 +17,7 @@ import {
   kindName,
   LONGEST_ABOUT,
   MOST_BUSY,
+  MOST_PEOPLE,
   problemInCircle,
 } from "@/lib/week";
 import { Callers, Members } from "./who-is-in";
@@ -39,7 +41,7 @@ export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
   const [kind, setKind] = useState<Kind>(circle?.kind ?? "family");
   const [name, setName] = useState(circle?.name ?? "");
   const [about, setAbout] = useState(circle?.about ?? "");
-  // null until the user has ticked something: a new family starts with everyone.
+  // null until the user has ticked something: a new family starts with everyone, if they aren't too many.
   const [picked, setPicked] = useState(circle && !circle.everyone ? circle.people : null);
   const [allCallers, setCallers] = useState(circle?.callers ?? []);
   const [matches, setMatches] = useState(circle?.busy ?? []);
@@ -47,12 +49,13 @@ export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isIn = (id: number) => (picked ? picked.includes(id) : kind === "family");
+  const startsWithAll = circle ? circle.everyone : kind === "family" && people.length <= MOST_PEOPLE;
+  const isIn = (id: number) => (picked ? picked.includes(id) : startsWithAll);
   const members = people.filter(({ id }) => isIn(id));
   const callers = allCallers.filter(({ person_id: id }) => id === null || members.some((one) => one.id === id));
-  // Without anyone left in it, nothing about it can be saved before someone is chosen.
-  const [nobodyLeft] = useState(!members.length);
-  const asksWho = part !== "rest" || nobodyLeft;
+  // Without anyone left in it, or with too many, nothing about it can be saved before someone is chosen.
+  const [mustChoose] = useState(!members.length || members.length > MOST_PEOPLE);
+  const asksWho = part !== "rest" || mustChoose;
 
   async function run(request: () => Promise<Circle | undefined | void>) {
     setBusy(true);
@@ -79,6 +82,7 @@ export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
       return setError(problem.text);
     }
     if (!members.length) return setError(words.circles.pickSome);
+    if (members.length > MOST_PEOPLE) return setError(words.circles.tooMany);
     const json = {
       name,
       about,
@@ -111,7 +115,7 @@ export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
                       checked={kind === one}
                       onChange={() => {
                         setKind(one);
-                        setPicked(null); // a family may have more people than the others
+                        setPicked(null); // a family starts with everyone, the others with nobody
                       }}
                     />
                     {kindName(one, words)}
@@ -149,7 +153,7 @@ export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
           )}
 
           {asksWho && (
-            <Members kind={kind} people={people} chosen={members.map(({ id }) => id)} onChange={setPicked} />
+            <Members people={people} chosen={members.map(({ id }) => id)} onChange={setPicked} />
           )}
 
           {kind === "club" && part !== "people" && (
@@ -194,7 +198,12 @@ export function CircleForm({ circle, part, people, onDone, onCancel }: Props) {
             warning={t.deleteWarning}
             confirm={t.deleteCircle}
             busy={busy}
-            onConfirm={() => run(() => api(`/api/circles/${circle.id}`, { method: "DELETE" }))}
+            onConfirm={() =>
+              run(async () => {
+                await api(`/api/circles/${circle.id}`, { method: "DELETE" });
+                circleIsGone(circle.id);
+              })
+            }
           />
         </Column>
       )}
