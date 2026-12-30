@@ -287,6 +287,8 @@ export function RingScreen({
         }
         if (next.acted && next.state !== "ended" && next.state !== "waiting") setSeenMammi(true);
         setStatus((previous) => {
+          // An answer from just before the end, such as the user hanging up. What is over stays over.
+          if (previous.state === "ended" && next.state !== "ended") return previous;
           if (next.state !== "waiting" || previous.state === "waiting") return next;
           // The room is gone, but we had seen the call: it's over.
           return previous.state === "ended" ? previous : { state: "ended", outcome: previous.outcome };

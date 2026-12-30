@@ -616,6 +616,31 @@ test("hanging up before they pick up stops the ringing, and so does another page
   assert.deepEqual(sent, [{ path: `${CALLED}/dial`, method: "DELETE", json: null }]);
 });
 
+test("an answer that comes just after hanging up doesn't make the phone ring again on the screen", async () => {
+  await ringBy("line");
+  await open!.press(en.ring.callNow);
+  answers[CALLED] = { state: "ringing" };
+  await shows(en.ring.phoneRinging);
+  const real = globalThis.fetch;
+  let arrives: (() => void) | null = null;
+  globalThis.fetch = (async (path: string, ask?: { method?: string }) => {
+    if (path === `${CALLED}/dial`) {
+      // Right behind this one, before the page has stopped listening.
+      void (async () => {
+        for (let turn = 0; turn < 20; turn++) await null;
+        arrives?.();
+      })();
+    }
+    if (path !== CALLED) return real(path, ask as RequestInit);
+    await new Promise<void>((done) => (arrives = done));
+    return { ok: true, json: async () => ({ state: "ringing" }) };
+  }) as typeof fetch;
+  await until(() => arrives !== null, "a question that is still open");
+  await open!.press(t.hangUp);
+  await shows(t.gaveUp);
+  assert.ok(!open!.text().includes(en.ring.phoneRinging));
+});
+
 test("loaded again on our own line, the call is found, or said to be over", async () => {
   await ringBy("line");
   await open!.press(en.ring.callNow);
