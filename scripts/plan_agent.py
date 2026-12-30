@@ -43,7 +43,7 @@ STARTS = date(2026, 12, 27)
 INDIA, EVERY = "Asia/Kolkata", [0, 1, 2, 3, 4, 5, 6]
 PEOPLE = {"Mammi": "mother", "Papa": "father", "Nani": "grandmother"}
 CALLERS = {"you": week.YOU, "Kavya": "c1", "Arjun": "c2"}
-NAME = "week-plan"
+NAME = "week-plan"  # the live site's. The test site has one of its own: `--name week-plan-test`
 AT_ONCE = 3  # Sarvam limits requests a minute
 RIGHT, ASKED, WRONG, MISSED = "right", "asked instead", "WRONG", "no answer"
 
@@ -354,7 +354,9 @@ if __name__ == "__main__":
     parser.add_argument("--half", choices=["tune", "report"], help="which sentences (default: all)")
     parser.add_argument("--pretend", action="store_true", help="only what it would be sent")
     parser.add_argument("--new", action="store_true", help="with `make`: make another agent")
+    parser.add_argument("--name", default=NAME, help="what the agent is called at Sarvam")
     chosen = parser.parse_args()
+    NAME = chosen.name
     if chosen.new and chosen.what != "make":
         parser.error("--new is only for `make`")
     logging.basicConfig(level=logging.WARNING)

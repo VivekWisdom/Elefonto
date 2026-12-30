@@ -52,6 +52,8 @@ CallKit and Telecom are native code, so real calls need a build of our own, not 
 
 Or let Expo's servers build it for Android, with nothing to install here: `npx eas-cli build --platform android --profile phone`. It gives a link to open on the phone. Once per project, `google-services.json` goes there as a private file: `npx eas-cli env:set --environment preview --name GOOGLE_SERVICES_JSON --type file --visibility secret --value ./google-services.json`.
 
+For the test site there is `--profile phone-test`. It has the same app ID, so on a phone it takes the place of the usual app, which has to be installed again afterwards with a higher `versionCode`.
+
 Both read these when the app is built:
 
 - `APP_ID`: the app ID in both stores. It can't change after the first upload.

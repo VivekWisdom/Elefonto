@@ -1216,7 +1216,7 @@ A space without an account goes after three days. One with a Google account neve
 3. **Never:** the owner, whoever may use the phone line, or someone with a call at a set time or a reminder still to come, paid minutes, or a phone that watches for long calls. A reminder that began long ago and repeats holds nothing back, because it rings nobody.
 4. **Reminders** go to browsers and Android phones that have notifications on. We send no emails, so nobody else is reached: the weak point, stronger with three months than with twelve. An email would need a sending service and a change of `/privacy`.
 5. **How:** by `forget_everything`, as "Delete everything" does: the copied voice at Sarvam first. At most 20 a day, once a day at 11 in India. If no account at all was used for a week, nothing is deleted.
-6. **Dangling things** aren't looked for yet: copied voices at Sarvam that no row speaks of any more. The test site and the live site share one Sarvam account, so one of them alone would take the other's voices for left over. It needs a count over both, and a yes before anything is deleted.
+6. **Dangling things:** copied voices at Sarvam that no row speaks of any more. Counted by hand on 31 December over both databases: two voices, one of each site, none left over. Nothing looks for them by itself, because the two sites share one Sarvam account, so one of them alone would take the other's voices for left over.
 
 **On the live site** it needs the migration, the setting `UNUSED_SPACES=1`, and Vercel's timer, which runs only there: on the test site the daily run has to be asked for by hand.
 

@@ -10,7 +10,7 @@
 
 **On the test site since 31 December:** spaces with an account go after three months without use, with reminders 15 and 7 days before (M45 in the plan). Nobody is meant before the app has told them. Tests play it day by day; the timer itself runs only on the live site, where it is off.
 
-**On `develop` since 31 December, not on the test site yet:** the user can delete one note, or a whole recap, at the end of the recap. And notes, moods, kept lines and letters, and what is made from them can be locked with the user's own key. That is switched off: it needs the migration `20261231110000_locked_notes.sql`, then the API and the worker online, then `LOCK_NOTES=1` for both, and last `scripts/lock_notes.py --go` for the rows from before. Only tested on made-up databases. Not locked: when someone would rather be called, in their own words, the notes of reminders, and messages to the guard.
+**On the test site since 31 December, with the lock switched on:** the user can delete one note, or a whole recap, at the end of the recap. And notes, moods, kept lines and letters, and what is made from them can be locked with the user's own key. On the live site it is off: it needs the migration `20261231110000_locked_notes.sql`, then the API and the worker online, then `LOCK_NOTES=1` for both, and last `scripts/lock_notes.py --go` for the rows from before. Only tested on made-up databases. Not locked: when someone would rather be called, in their own words, the notes of reminders, and messages to the guard.
 
 **Next, and on hold (30 December):** the long-call alert is to be tried on the live site with the user's own phones (M43 in the plan). Buying minutes with Razorpay waits (M44).
 
