@@ -65,7 +65,7 @@ test("each entry names settings that exist, and nothing private stands in the fi
 });
 
 test("the steps come only from the API, which asks who it is: the page itself has none", () => {
-  const folder = "app/(app)/admin/testing/";
+  const folder = "app/(app)/admin/features/";
   for (const file of readdirSync(new URL(`../${folder}`, import.meta.url))) {
     const source = read(folder + file);
     assert.doesNotMatch(source, /features\.json/, file);
@@ -86,15 +86,15 @@ afterEach(() => shown?.leave());
 beforeEach(() => {
   status = 200;
   Object.assign(globalThis, {
-    window: Object.assign(new EventTarget(), { location: { hash: "", pathname: "/admin/testing", search: "" }, scrollTo: () => null }),
+    window: Object.assign(new EventTarget(), { location: { hash: "", pathname: "/admin/features", search: "" }, scrollTo: () => null }),
     fetch: async () => Response.json(status === 200 ? { features: [chat, ring, guard] } : { detail: "Not Found" }, { status }),
   });
 });
 
 async function open(hash = "") {
   window.location.hash = hash && `#${hash}`;
-  const { TestingScreen } = await import("../app/(app)/admin/testing/testing-screen.tsx");
-  shown = await screen(TestingScreen, { version: "abc" }, en);
+  const { FeaturesScreen } = await import("../app/(app)/admin/features/features-screen.tsx");
+  shown = await screen(FeaturesScreen, { version: "abc" }, en);
   return shown;
 }
 const texts = async () => (await import("../app/(app)/admin/texts.ts")).testing;

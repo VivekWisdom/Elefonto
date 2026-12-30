@@ -31,8 +31,8 @@ def test_no_rewrite_catches_it():
     assert not {"redirects", "routes", "cleanUrls", "trailingSlash"} & set(vercel)
     config = (ROOT / "web/next.config.ts").read_text("utf-8")
     sources = re.findall(r'source(?::\s*|,\s*)"([^"]+)"', config)
-    # None of them is a pattern that could catch it. The film's old address leads to YouTube, and that
-    # of the test steps to the admin page.
-    assert sorted(sources) == ["/", "/api/:path*", "/how-it-works.mp4", "/testing"]
+    # None of them is a pattern that could catch it. The film's old address leads to YouTube.
+    assert sorted(sources) == ["/", "/api/:path*", "/how-it-works.mp4"]
+    assert '...["/features", "/testing", "/admin/testing"].map((source)' in config
     assert 'landing = process.env.LOCAL_OWNER === "1" ? [] : ["/", "/how-it-works"]' in config
     assert not (ROOT / "web/proxy.ts").exists() and not (ROOT / "web/middleware.ts").exists()

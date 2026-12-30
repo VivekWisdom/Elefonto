@@ -50,7 +50,7 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
           <h1 className={title}>{t.title}</h1>
           <p className={hint}>{t.about}</p>
           {data.testing && (
-            <Link href="/admin/testing" className={`${secondary} w-auto! self-start`}>
+            <Link href="/admin/features" className={`${secondary} w-auto! self-start`}>
               {testing.title}
             </Link>
           )}

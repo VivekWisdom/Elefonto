@@ -13,7 +13,7 @@ const INSIDE: Record<string, Tab> = {
   "/voice": "/settings",
   "/long-calls": "/settings",
   "/admin": "/settings",
-  "/admin/testing": "/settings",
+  "/admin/features": "/settings",
   "/numbers": "/settings",
   "/calendar/week": "/people", // the groups are in Circles. The calendar only has a link to them
 };

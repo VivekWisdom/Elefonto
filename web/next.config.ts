@@ -43,8 +43,12 @@ const nextConfig: NextConfig = {
     return [
       // The link people share. Never a permanent one: browsers would keep it past the next build.
       { source: GET, destination: whereGetLeads(app.android), permanent: false },
-      // Where the test steps were until 30 December 2026.
-      { source: "/testing", destination: "/admin/testing", permanent: false },
+      // The short address of the features and how to test them, and those they had on 30 December 2026.
+      ...["/features", "/testing", "/admin/testing"].map((source) => ({
+        source,
+        destination: "/admin/features",
+        permanent: false,
+      })),
       // Where the film was until 30 December 2026. Links to it are out there.
       { source: "/how-it-works.mp4", destination: `https://youtu.be/${app.film}`, permanent: false },
       // If Supabase doesn't have our exact return address on its list, it sends people to the front

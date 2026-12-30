@@ -1,4 +1,4 @@
-# The page /admin/testing on the test site says how to try each feature. So a pull request that changes what
+# The page /admin/features on the test site says how to try each feature. So a pull request that changes what
 # people can use has to change backend/src/elefonto/features.json too, or say in its text that there is
 # nothing new to test.
 name: Test steps

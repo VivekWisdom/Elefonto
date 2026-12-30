@@ -52,7 +52,7 @@ function useChosen() {
  * each side scrolls by itself. On a phone the list comes first, and what is chosen takes its place.
  * For anyone but the owner, and on the live site, the API answers as for a wrong address.
  */
-export function TestingScreen({ version }: { version: string }) {
+export function FeaturesScreen({ version }: { version: string }) {
   const { data, failed, reload } = useLoad<{ features: Feature[] }>("/api/admin/testing");
   const chosen = useChosen();
   if (failed && failed !== true && failed.status === 404) notFound();
