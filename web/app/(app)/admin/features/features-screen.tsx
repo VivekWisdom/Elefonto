@@ -31,6 +31,7 @@ type Feature = {
   start: string | null;
   steps: string[];
   good: string[];
+  thorough: { do: string; then: string }[];
 };
 
 /** The part of the address for what stands before the features. */
@@ -157,6 +158,11 @@ function Name({ here, children }: { here: boolean; children: string }) {
   );
 }
 
+/** With the words of the screen in bold. */
+function Said({ children }: { children: string }) {
+  return <Marked text={children}>{(words) => <b className="font-semibold">{words}</b>}</Marked>;
+}
+
 function Lines({ name, of, ordered }: { name: string; of: string[]; ordered?: boolean }) {
   const Kind = ordered ? "ol" : "ul";
   return (
@@ -165,10 +171,34 @@ function Lines({ name, of, ordered }: { name: string; of: string[]; ordered?: bo
       <Kind className={`flex flex-col gap-3 pl-6 text-lg ${ordered ? "list-decimal" : "list-disc"}`}>
         {of.map((text) => (
           <li key={text}>
-            <Marked text={text}>{(words) => <b className="font-semibold">{words}</b>}</Marked>
+            <Said>{text}</Said>
           </li>
         ))}
       </Kind>
+    </section>
+  );
+}
+
+/** Each thing to do with what has to happen beside it, or below it on a phone. */
+function Thorough({ of }: { of: Feature["thorough"] }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className={heading}>{t.thorough}</h3>
+      <p className={hint}>{t.thoroughAbout}</p>
+      <ol className="flex list-decimal flex-col gap-4 pl-6 text-lg">
+        {of.map((check) => (
+          <li key={check.do} className="border-t border-foreground/10 pt-4">
+            <div className="flex flex-col gap-1 wide:grid wide:grid-cols-2 wide:gap-10">
+              <p>
+                <Said>{check.do}</Said>
+              </p>
+              <p>
+                <span className="text-muted">{t.then}</span> <Said>{check.then}</Said>
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -203,6 +233,7 @@ function One({ feature }: { feature: Feature }) {
         <Lines name={t.steps} of={feature.steps} ordered />
         <Lines name={t.good} of={feature.good} />
       </div>
+      {feature.thorough.length > 0 && <Thorough of={feature.thorough} />}
       {((on && start) || pr) && (
         <p className="flex flex-wrap gap-3">
           {on && start && (

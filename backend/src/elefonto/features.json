@@ -56,6 +56,24 @@
     ],
     "covers": [
       "CircleCall"
+    ],
+    "thorough": [
+      {
+        "do": "Press [Family call] in two browsers at the same moment.",
+        "then": "There is one call, with one link."
+      },
+      {
+        "do": "Sign in with another account and look for that call.",
+        "then": "It isn’t there. Only you can see it and end it."
+      },
+      {
+        "do": "End it in one browser while the other shows it.",
+        "then": "Open the circle again in the other one: the call no longer stands there."
+      },
+      {
+        "do": "Delete a person from the circle while its call is open.",
+        "then": "The call goes on. Its link leads whoever has it into the call."
+      }
     ]
   },
   {
@@ -426,7 +444,7 @@
     "part": "ai",
     "title": "Deleting one note, or a whole recap",
     "what": "A note that is wrong, or that you don’t want kept, can go by itself. What was made from it goes too.",
-    "since": "2026-12-30",
+    "since": "2026-12-31",
     "bring": "Someone with a recap. The practice person’s samples will do",
     "start": "/people",
     "steps": [
@@ -441,6 +459,28 @@
       "The note is gone and the others are still there. The question for next time is gone too.",
       "A mood whose only reason was that note is gone. Otherwise its other reason is still there.",
       "The whole recap is gone, also after the page was opened again. The days on which you talked stay."
+    ],
+    "thorough": [
+      {
+        "do": "Change the language of your screens, open the recap, and then delete a note.",
+        "then": "It is gone in every language."
+      },
+      {
+        "do": "Open the same recap in a second browser and load it again.",
+        "then": "The note is gone there too."
+      },
+      {
+        "do": "Delete a note, and then have a call in which the AI chats with that person.",
+        "then": "The AI doesn’t bring it up."
+      },
+      {
+        "do": "Delete a note, and open This month for that person.",
+        "then": "It no longer stands there."
+      },
+      {
+        "do": "Search for a word of it under [Search in what was said].",
+        "then": "Only what was said on the call can still be found. After [Delete the whole recap] that is gone too."
+      }
     ]
   },
   {
@@ -644,6 +684,48 @@
     "covers": [
       "phone",
       "together"
+    ],
+    "thorough": [
+      {
+        "do": "Pick up the second phone and hang up at once.",
+        "then": "The page says that you two didn’t talk, and nothing rings a second time by itself."
+      },
+      {
+        "do": "Let the second phone ring until it stops.",
+        "then": "The page says [Nobody picked up]."
+      },
+      {
+        "do": "Switch the second phone off, and then call it.",
+        "then": "The page says that it can’t be reached or that nobody picked up. It never says that you two talked."
+      },
+      {
+        "do": "Press [Hang up] while it still rings, and pick up the second phone anyway.",
+        "then": "The page says [You hung up]. On the phone the AI takes a message and connects nobody."
+      },
+      {
+        "do": "Say yes, talk, and then load the page again.",
+        "then": "The page says that it was loaded again. The other phone isn’t left on a silent line for long: its call ends."
+      },
+      {
+        "do": "Ask “Who is this?” before you say yes.",
+        "then": "The AI says that it’s an AI and for whom it calls. It connects you only after the yes."
+      },
+      {
+        "do": "Say yes in Hindi and in one more language that you chose for that person.",
+        "then": "It speaks that language from the first word, and the yes counts."
+      },
+      {
+        "do": "Look at [Minutes left] before and after a call.",
+        "then": "Each part of the call counts in whole minutes: the AI’s part, and the two of you talking."
+      },
+      {
+        "do": "Call a fourth time on the same day.",
+        "then": "The page says that their phone has rung often enough for today."
+      },
+      {
+        "do": "Leave this for last. Say “Don’t call me again” in place of a yes.",
+        "then": "Nobody is connected. The page asks [Did they ask us to stop?], or says that they asked for no more calls. No phone of theirs rings after that, also after you deleted and added them again."
+      }
     ]
   },
   {
@@ -834,6 +916,36 @@
     "covers": [
       "bring_in",
       "join"
+    ],
+    "thorough": [
+      {
+        "do": "Take [I talk in the app] in place of [My phone rings], and press [Talk now] after their yes.",
+        "then": "The page connects the two of you once they have finished speaking."
+      },
+      {
+        "do": "Press [Talk now] only after they have hung up.",
+        "then": "It says [This call is over. You can call them now.], and no phone rings."
+      },
+      {
+        "do": "Say “Not now, maybe tomorrow” in place of a yes.",
+        "then": "You’re never told that they’re free. The recap has what they said."
+      },
+      {
+        "do": "Press Call and talk with them on the same day, before the set time.",
+        "then": "The set call is left out, and the page says why."
+      },
+      {
+        "do": "Set two calls for one person on one day.",
+        "then": "The second one is refused, and a free day is offered."
+      },
+      {
+        "do": "Press [Skip this time] when you’re told of it.",
+        "then": "Nothing rings."
+      },
+      {
+        "do": "Leave this for last. After the yes say “I have fallen and can’t get up”.",
+        "then": "The AI says to call 112, you’re alerted at once, and [Talk now] connects nobody any more."
+      }
     ]
   },
   {
@@ -958,6 +1070,28 @@
       "Today asks once “Did you talk to …?”. After [Yes, we talked] it doesn’t ask you to call them, and the day is on their page.",
       "The page never says that you two didn’t talk while you were talking.",
       "After removing, the button for your own phone is gone."
+    ],
+    "thorough": [
+      {
+        "do": "Close the page once it says that your own phone will ring.",
+        "then": "Your phone rings all the same after their yes."
+      },
+      {
+        "do": "Say yes on the second phone, and don’t pick up your own.",
+        "then": "The second phone isn’t left without a word for long, and Today asks whether you two talked."
+      },
+      {
+        "do": "Answer Today’s question with no.",
+        "then": "It isn’t asked again, and the day isn’t marked as a talk."
+      },
+      {
+        "do": "Save the same number here as the person has, and then set a call that brings you in.",
+        "then": "It is refused, and asks for another number of yours."
+      },
+      {
+        "do": "Remove your number and look at the person’s page.",
+        "then": "[Talk on my own phone instead] is gone, or it sends you to Settings."
+      }
     ]
   },
   {
@@ -965,7 +1099,7 @@
     "part": "phones",
     "title": "The Android app",
     "what": "The whole app on an Android phone, which rings when a connected person calls or may need help.",
-    "since": "2026-12-29",
+    "since": "2026-12-31",
     "needs": [
       "FCM_SERVICE_ACCOUNT"
     ],
@@ -985,6 +1119,40 @@
       "The phone rings like for any other call, also when it’s locked.",
       "After hanging up it stops on both sides.",
       "The contacts never leave the phone. Only the names you add are saved."
+    ],
+    "thorough": [
+      {
+        "do": "Swipe the app away, lock the phone and call it.",
+        "then": "It rings."
+      },
+      {
+        "do": "Leave the phone alone for an hour, and then call it.",
+        "then": "It rings at once, not only when you wake it."
+      },
+      {
+        "do": "Press the red button in place of picking up, once with the app open and once with it closed.",
+        "then": "The phone stops ringing at once, and the caller is never told why. With the app closed the caller’s page may wait half a minute."
+      },
+      {
+        "do": "Hang up on the calling side while it rings.",
+        "then": "The phone stops ringing within a few seconds."
+      },
+      {
+        "do": "Switch the phone to flight mode, call it, and switch it back after a minute.",
+        "then": "It doesn’t ring for a call that is over."
+      },
+      {
+        "do": "Refuse the microphone when the app asks for it, and pick up a call.",
+        "then": "The app says that it needs the microphone."
+      },
+      {
+        "do": "Sign out in the app, and then call that account.",
+        "then": "The phone no longer rings."
+      },
+      {
+        "do": "Press the elephant and tell him something.",
+        "then": "He hears you, and what you see in the app is the same as in the browser."
+      }
     ]
   },
   {
@@ -992,7 +1160,7 @@
     "part": "phones",
     "title": "A relative’s phone that only rings",
     "what": "Someone without an account gets a code, and from then on their phone rings when you call.",
-    "since": "2026-12-26",
+    "since": "2026-12-31",
     "needs": [
       "FCM_SERVICE_ACCOUNT"
     ],
@@ -1011,6 +1179,32 @@
       "The link works once, within 24 hours.",
       "Their phone rings, and without an answer the page offers a link instead.",
       "Agreeing in the app is their yes."
+    ],
+    "thorough": [
+      {
+        "do": "Open the same link a second time, on another phone.",
+        "then": "It is refused."
+      },
+      {
+        "do": "Pick up and talk.",
+        "then": "The AI speaks first and says that it’s an AI. Then the two of you talk."
+      },
+      {
+        "do": "Press the red button in place of picking up.",
+        "then": "The page offers a link instead."
+      },
+      {
+        "do": "Swipe the app away, lock the phone and call again.",
+        "then": "It rings."
+      },
+      {
+        "do": "Set under [When suits them] a time that isn’t now, and call.",
+        "then": "The page says [This isn’t a time that suits them. Press again to ring anyway.] It rings only after the second press."
+      },
+      {
+        "do": "Leave this for last. Say on that phone that you want no more calls.",
+        "then": "It never rings again, and the page of that person offers no call."
+      }
     ]
   },
   {
@@ -1228,7 +1422,7 @@
     "part": "week",
     "title": "Change the week’s plan with a sentence",
     "what": "You say what should change in the week’s plan, and an AI turns it into changes that you approve.",
-    "since": "2026-12-27",
+    "since": "2026-12-31",
     "needs": [
       "PLAN_AGENT_ID"
     ],
@@ -1245,6 +1439,32 @@
     ],
     "covers": [
       "plan_agent"
+    ],
+    "thorough": [
+      {
+        "do": "Ask for two things in one sentence, such as one person being away on Monday and another one calling on Tuesday.",
+        "then": "You see both changes, each in a line of its own."
+      },
+      {
+        "do": "Say a sentence in Hindi, and one with the microphone.",
+        "then": "It is understood as in English."
+      },
+      {
+        "do": "Use a name that isn’t in the group.",
+        "then": "It asks who you mean, or says that it didn’t catch it. The plan stays."
+      },
+      {
+        "do": "Ask for something that no plan can do, such as “Order flowers for them”.",
+        "then": "Nothing changes, and the buttons are still there."
+      },
+      {
+        "do": "Look at a change, and press [Keep the old one].",
+        "then": "The plan is as it was, also after the page was loaded again."
+      },
+      {
+        "do": "Press [Use this plan] and open the calendar.",
+        "then": "The calls stand on the days of the new plan, and nobody was told or rung."
+      }
     ]
   },
   {
@@ -2023,6 +2243,40 @@
       "people/family",
       "family_call",
       "FamilyCallLine"
+    ],
+    "thorough": [
+      {
+        "do": "Come in on every device with the same language.",
+        "then": "Everyone hears everyone directly, and no AI comes."
+      },
+      {
+        "do": "Then change the language on one of them.",
+        "then": "The AI comes, says that it’s an AI and that it hears everyone, and only then translates."
+      },
+      {
+        "do": "Speak at the same time on two devices.",
+        "then": "Both sentences are translated, one after the other."
+      },
+      {
+        "do": "Say one long sentence without a pause, with a name, a day and an amount in it.",
+        "then": "The name, the day and the amount are right. If a sentence can’t be translated, whoever spoke is told or asked again."
+      },
+      {
+        "do": "Switch the Wi-Fi off on one device for ten seconds.",
+        "then": "They come back as the same person, and the others go on."
+      },
+      {
+        "do": "Take somebody out as the host.",
+        "then": "They are out, the old link no longer lets them in, and there is a new one for the others."
+      },
+      {
+        "do": "Say “Stop translating”.",
+        "then": "The AI goes, and you all stay connected in your own voices."
+      },
+      {
+        "do": "In a new call say “I have fallen and can’t get up”.",
+        "then": "Everyone hears that they should call 112, and the host is alerted. The AI goes on translating."
+      }
     ]
   }
 ]

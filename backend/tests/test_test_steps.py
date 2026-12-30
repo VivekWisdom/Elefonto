@@ -54,6 +54,17 @@ def test_it_says_what_the_owner_switched_off(home):  # noqa: F811
     assert found["chat"]["switched_off"] == ["chat"] and found["elephant"]["switched_off"] == []
 
 
+def test_what_can_ring_connect_or_delete_has_a_thorough_test_too(home):  # noqa: F811
+    found = read(home)
+    for name in (
+        *("phone-together", "own-number", "bring-me-in", "circle-call", "family-call"),
+        *("android-app", "app-invite", "week-plan-words", "forget-recap"),
+    ):
+        assert len(found[name]["thorough"]) >= 4, name
+        assert set(found[name]["thorough"][0]) == {"do", "then"}
+    assert found["chat"]["thorough"] == []
+
+
 def test_every_entry_is_whole():
     every = test_steps.entries()
     assert len({one.id for one in every}) == len(every) > 70
@@ -63,5 +74,8 @@ def test_every_entry_is_whole():
         # What is missing is said only of something that can be off.
         assert bool(one.missing) == bool(one.waits_for), one.id
         assert one.needs or not one.missing, one.id
+        for check in one.thorough:
+            assert check.do.endswith(".") and check.then.endswith("."), (one.id, check.do)
+        assert len({check.do for check in one.thorough}) == len(one.thorough), one.id
     text = "".join(one.model_dump_json() for one in every)
     assert "{app}" not in text and app_name() in text

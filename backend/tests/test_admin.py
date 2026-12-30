@@ -216,7 +216,10 @@ FIELDS = {
         "testing",
     },
     # What we wrote about the app ourselves, and nothing about anyone.
-    ("GET", "/api/admin/testing"): {f"features.{name}" for name in test_steps.Shown.model_fields},
+    ("GET", "/api/admin/testing"): {
+        f"features.{name}" for name in test_steps.Shown.model_fields if name != "thorough"
+    }
+    | {"features.thorough.do", "features.thorough.then"},
     ("GET", "/api/admin/overview"): {
         *("numbers.accounts", "numbers.new_week", "numbers.calls_today"),
         *("numbers.active_today", "numbers.active_7", "numbers.active_28"),

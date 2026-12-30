@@ -37,6 +37,13 @@ Part = Literal[
 ]
 
 
+class Check(BaseModel, extra="forbid"):
+    """One thing to try, and what has to happen then."""
+
+    do: str
+    then: str
+
+
 class Entry(BaseModel, extra="forbid"):
     id: str  # also the end of its address
     part: Part
@@ -54,6 +61,9 @@ class Entry(BaseModel, extra="forbid"):
     start: str | None = None  # where to begin
     steps: list[str]
     good: list[str]  # what has to happen
+    # What goes wrong most easily: nobody picks up, two at once, in the middle of a call. Whatever stops
+    # calls for good comes last.
+    thorough: list[Check] = []
     # Folders in `web/app` (those in `(app)` too), switches, and the sections of the main screens by the
     # name of their component.
     covers: list[str] = []
@@ -77,6 +87,7 @@ class Shown(BaseModel):
     start: str | None
     steps: list[str]
     good: list[str]
+    thorough: list[Check]
 
 
 class Page(BaseModel):

@@ -12,6 +12,7 @@ const FILE = "../backend/src/elefonto/features.json";
 type Entry = {
   id: string; part: string; title: string; what: string; since: string; needs?: string[]; missing?: string;
   waits_for?: string; start?: string; steps: string[]; good: string[]; covers?: string[];
+  thorough?: { do: string; then: string }[];
 };
 const FEATURES: Entry[] = JSON.parse(read(FILE).replaceAll("{app}", app.name));
 const folders = (path: string) =>
@@ -66,8 +67,8 @@ test("each label in the steps still stands in the app", () => {
     .map(read)
     .join("\n")
     .replaceAll("${app.name}", app.name);
-  for (const { id, steps, good } of FEATURES)
-    for (const [, label] of [...steps, ...good].join("\n").matchAll(/\[(.*?)\]/g))
+  for (const { id, steps, good, thorough = [] } of FEATURES)
+    for (const [, label] of [...steps, ...good, ...thorough.flatMap((check) => [check.do, check.then])].join("\n").matchAll(/\[(.*?)\]/g))
       assert.ok(words.includes(label!), `${id}: “${label}” isn’t on any screen`);
 });
 
@@ -92,7 +93,7 @@ test("the steps come only from the API, which asks who it is: the page itself ha
 
 const one = (more: object) => ({
   id: "x", part: "calls", title: "X", what: "It does X.", since: "2026-12-30", pr: null, on: true, waits_for: null, missing: null,
-  switched_off: [], bring: null, careful: null, start: null, steps: ["Press [Go]"], good: ["It goes."], ...more,
+  switched_off: [], bring: null, careful: null, start: null, steps: ["Press [Go]"], good: ["It goes."], thorough: [], ...more,
 });
 const chat = one({ id: "chat", part: "messages", title: "A chat", start: "/people", pr: 7, careful: "Mind this.", bring: "Two phones", switched_off: ["chat"] });
 const ring = one({ id: "ring", title: "A ring", since: "2026-12-29", on: false, waits_for: "outside", missing: "A number.", start: "/ring" });
@@ -156,6 +157,20 @@ test("a chosen one shows how to test it, and where to begin", async () => {
   assert.ok(beside().includes("A ring") && beside().includes(t.missing) && !beside().includes("A chat"));
   // What is off has nowhere to begin.
   assert.ok(!shown.all("a").some(({ props }) => props.href === "/ring"));
+});
+
+test("one with a thorough test shows it below the quick one, each thing to do with what has to happen", async () => {
+  const t = await texts();
+  const checks = [{ do: "Press [Go] twice.", then: "It goes once." }, { do: "Pull the plug.", then: "It says so." }];
+  Object.assign(globalThis, { fetch: async () => Response.json({ features: [one({ thorough: checks }), chat] }) });
+  await open("x");
+  const places = [t.good, t.thorough, "Press Go twice.", t.then, "It goes once.", "Pull the plug.", "It says so."].map((each) => beside().indexOf(each));
+  assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1]!)), String(places));
+  // Without one there is no empty heading.
+  window.location.hash = "#chat";
+  window.dispatchEvent(new Event("hashchange"));
+  await shown.settle();
+  assert.ok(beside().includes("A chat") && !beside().includes(t.thorough));
 });
 
 test("an address that names no feature shows what comes first", async () => {
