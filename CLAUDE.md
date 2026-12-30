@@ -50,6 +50,7 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 | Check the long-call alert on this computer | `gradle -p mobile/modules/long-calls/check test` (made-up calls on the real code of Android 15; needs Java 21 and Gradle, no Android SDK) |
 | Change the database | `supabase migration new <name> </dev/null`, edit the file, `supabase db push --linked` (without `</dev/null` it waits for input) |
 | Put the last commit online | `scripts/deploy.sh [worker\|web]`. Ask first. A push never changes the live site. Only a push to `staging` deploys by itself, the website and API of https://staging.elefonto.com, never the worker |
+| Update the worker of the test site | `TEST_AGENT=CA_… scripts/deploy.sh test-worker` (its own LiveKit project, `elefonto-staging-9l1vno9q`; the ID is in `lk agent list` there). Ask first. Needed after a push to `staging` that changes `backend/src/elefonto/worker`, `core` or `sarvam`, or live calls there run old code |
 | The entrance for calls that Sarvam puts through | `uv run --project backend scripts/phone_bridge.py look` only reads. `make --from <address>` and `remove` change something at LiveKit, so ask first |
 | Backend tests | `cd backend && uv run pytest` |
 | Backend lint | `cd backend && uv run ruff check . && uv run ruff format --check .` |
