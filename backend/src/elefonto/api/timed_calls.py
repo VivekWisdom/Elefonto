@@ -25,6 +25,7 @@ from ..core.ring_out import NoRing
 from ..core.rules import Person, Refusal, why_not_call
 from ..core.timed_calls import NotChecked, NoTimer, Plan, Result
 from ..sarvam import ring_out, timed_message, translate, voice
+from ..stores import numbers
 from ..stores import ring_out as rung
 from ..stores import timed_calls as kept
 from ..stores import timed_words as words
@@ -57,7 +58,7 @@ class Written(BaseModel):
 class ToSet(BaseModel, extra="forbid"):
     """The day and time are on the user's own clock."""
 
-    phone: Annotated[str, Field(max_length=40)] | None = None  # None: the one it has
+    phone: Annotated[str, Field(max_length=40)] | None = None  # None: the one that is kept
     date: date
     time: time
     timezone: Annotated[str, Field(max_length=64), AfterValidator(_known)]
@@ -72,6 +73,7 @@ class ToSet(BaseModel, extra="forbid"):
 class TimedView(BaseModel):
     id: UUID
     person_id: int
+    name: str
     date: date
     time: str
     repeat: Repeat | None
@@ -99,6 +101,7 @@ class PersonTimes(BaseModel):
     cannot: Refusal | NoRing | NoTimer | None = None
     begins: str = ""  # the fixed first words
     usual: str = ""  # what is asked when nothing is typed
+    number: bool = False  # kept, so nothing has to be typed
     calls: list[TimedView] = []
     noticed: NoticedView | None = None
     words: list[CallWords] = []
@@ -146,10 +149,11 @@ async def _refuse(person: Person, told: rung.Told) -> None:
 async def view(one: Timed, user: store.User, person: Person) -> TimedView:
     inside = await kept.opened(one, user.id)
     language = Language(person.language)
-    says = inside and (inside.says or timed_calls.usual(user.name, language))
+    says = inside and (inside.says or timed_calls.usual(language))
     return TimedView(
         id=one.id,
         person_id=one.person_id,
+        name=person.name,
         date=one.plan.on_date,
         time=f"{one.plan.at_time:%H:%M}",
         repeat=one.plan.repeat,
@@ -183,8 +187,10 @@ async def read_theirs(user: MyUser, person: MyPerson) -> PersonTimes:
         return seen
     language = Language(person.language)
     seen.on, seen.cannot = True, await why_not(person, told, now)
-    seen.usual = timed_calls.usual(user.name, language)
-    seen.begins = timed_calls.begins(user.name, language)
+    seen.number = await numbers.has(user.id, person.id)
+    seen.usual = timed_calls.usual(language)
+    first = not await rung.ever_answered(person.id)
+    seen.begins = timed_calls.begins(user.name, language, first=first)
     seen.calls = [await view(one, user, person) for one in await kept.of_person(user.id, person.id)]
     return seen
 
@@ -280,10 +286,9 @@ async def _inside(
     user: store.User, person: Person, wanted: ToSet, line: phone_line.Settings, old: Timed | None
 ) -> Inside:
     before = await kept.opened(old, user.id) if old else None
-    if wanted.phone is None and before is None:
-        raise HTTPException(422, "Not a phone number")
     # Also the one it has: the number on their page may be another by now.
-    phone = await ringing.their_number(user, person, wanted.phone or before.phone, line)
+    typed = wanted.phone or (before and before.phone)
+    phone = await ringing.their_number(user, person, typed, line)
     if wanted.says is None:
         return Inside(phone, None, None)
     if before and (before.wrote, before.says) == (wanted.wrote, wanted.says):
@@ -430,7 +435,8 @@ async def _ring(one: Timed, inside: Inside | None, user: store.User, person: Per
     them = await choices.theirs(person.id)
     writes = them is not None and not them.words_refused_at  # the user is never told of their no
     language = Language(person.language)
-    says = timed_calls.opening(user.name, language, inside.says, writes=writes)
+    first = not await rung.ever_answered(person.id)
+    says = timed_calls.opening(user.name, language, inside.says, writes=writes, first=first)
     try:
         phone = await ringing.their_number(user, person, inside.phone, line)
         await ringing.ring_once(user, person, phone, says, using, line, timed_call=one.id)

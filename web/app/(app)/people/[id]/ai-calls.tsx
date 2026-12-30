@@ -2,34 +2,61 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AskFirst } from "@/components/ask-first";
 import { Confirm } from "@/components/confirm";
 import { Fold } from "@/components/fold";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
+import { NumberForm } from "@/components/number-form";
 import { useMe, useWords } from "@/components/screens";
 import { TimedCallForm } from "@/components/timed-call-form";
 import { NewTimedCall } from "@/components/timed-call-new";
 import { type Chat, Lines } from "@/components/what-was-said";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
-import type { Person } from "@/lib/people";
+import type { Person, Refusal } from "@/lib/people";
 import { momentText, type PersonTimes, type Timed, whyNone, whyNotSet } from "@/lib/timed-calls";
 import { dayAndMonth } from "@/lib/times";
-import { heading, hint, quiet, secondary } from "@/lib/ui";
+import { chip, heading, hint, quiet, secondary } from "@/lib/ui";
+import { RingNow } from "./ring-now";
 
 const FRESH = { day: "", time: "", repeat: null };
 
-/** The calls that the AI makes by itself, and what came of them. Hidden until the server allows it. */
-export function TimedCalls({ person }: { person: Person }) {
+type OnlyHere = "adults_only" | "other_language" | "no_number" | "not_told" | "not_checked";
+type State = "ringing" | "connected" | "no_answer" | "busy" | "failed" | "unknown";
+type Ring = { on: boolean; cannot: Refusal | OnlyHere | null; state: State | null; number?: boolean };
+
+const ONLY_HERE: string[] = ["adults_only", "other_language", "no_number", "not_told", "not_checked"];
+
+/**
+ * The AI rings their ordinary phone, now or at a time the user sets: one place, one yes, one number.
+ * Hidden until the server allows it.
+ */
+export function AiCalls({ person, onChange }: { person: Person; onChange: () => void }) {
   const words = useWords();
   const t = words.timed;
+  const line = words.aiLine;
   const me = useMe();
   const path = `/api/people/${person.id}/timed-calls`;
-  const { data: times, reload } = useLoad<PersonTimes>(me && !person.is_practice ? path : null);
+  const now = useLoad<Ring>(me?.rings_phones ? `/api/people/${person.id}/phone-ring` : null);
+  const later = useLoad<PersonTimes>(me && !person.is_practice ? path : null);
   const [form, setForm] = useState<Timed | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const router = useRouter();
-  if (!times || (!times.on && !times.noticed && !times.words.length)) return null;
+
+  function reload() {
+    now.reload();
+    later.reload();
+  }
+
+  if (me?.rings_phones && !now.data && !now.failed) return null; // both at once, or the page jumps
+  const times = later.data;
+  // Someone who hasn't said yes sees why nothing can be pressed here. The other reasons are on this
+  // page already.
+  const noYet = now.data?.cannot === "no_consent" && !person.is_practice;
+  const { on, cannot, state } = now.data ?? { on: false, cannot: null, state: null };
+  const ring = on && (!cannot || noYet || ONLY_HERE.includes(cannot) || state) ? now.data : null;
+  if (!ring && !(times && (times.on || times.noticed || times.words.length))) return null;
 
   async function send(work: () => Promise<void>) {
     setBusy(true);
@@ -52,17 +79,94 @@ export function TimedCalls({ person }: { person: Person }) {
     reload();
   }
 
-  const why = whyNone(times.cannot, words);
-  const ahead = times.calls.some((call) => call.next_at);
+  const calls = times?.calls ?? [];
+  const setsTimes = times?.on === true;
+  const reason = ring ? cannot : (times?.cannot ?? null);
+  // A call that nobody could check comes before how it seemed to go. A yes can wait until tomorrow, if
+  // today's try is gone.
+  const unchecked = reason === "not_checked";
+  const asks = unchecked || (reason === "not_told" && !state);
+  const noNumber = reason === "no_number" || (!reason && !(ring ?? times)?.number);
+  const said = state ?? reason;
+  const canNow = ring !== null && !said;
+  // Nobody can be rung at any time then, so the reason stands alone.
+  const never = asks || noNumber || (setsTimes && times.cannot !== null && times.cannot !== "not_told");
+  const canLater = setsTimes && !never;
+  const open = unchecked || Boolean(state) || calls.some((call) => call.next_at) || Boolean(times?.noticed);
+
+  function setup() {
+    if (form && form !== "new") return null; // one of those above is being changed
+    if (asks) {
+      return (
+        <>
+          <p className="text-xl">{unchecked ? line.not_checked : line.not_told}</p>
+          {/* Whoever was rung knew of it, so after such a call the question is only whether it may go on. */}
+          <AskFirst person={person} forPhone again={unchecked} onDone={reload} />
+        </>
+      );
+    }
+    const why = state ? line[state] : whyNone(reason ?? (setsTimes ? times.cannot : null), words);
+    if (noNumber) {
+      return (
+        <>
+          <p className="text-xl">{state ? line[state] : line.no_number}</p>
+          <NumberForm
+            person={person}
+            onDone={() => {
+              reload();
+              onChange();
+            }}
+          />
+        </>
+      );
+    }
+    return (
+      <>
+        {why && !canNow && (
+          <p role="status" className="text-xl">
+            {why}
+          </p>
+        )}
+        {canNow && canLater && (
+          <fieldset>
+            <div className="flex flex-wrap gap-2">
+              {(["now", "later"] as const).map((when) => (
+                <label key={when} className={chip}>
+                  <input
+                    type="radio"
+                    name={`when-${person.id}`}
+                    className="sr-only"
+                    checked={(when === "later") === (form === "new")}
+                    onChange={() => setForm(when === "later" ? "new" : null)}
+                  />
+                  {line[when]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {canNow && form !== "new" && <RingNow person={person} onDone={reload} />}
+        {canLater && form === "new" && (
+          <NewTimedCall person={person} when={FRESH} onDone={done} onCancel={() => setForm(null)} />
+        )}
+        {canLater && !canNow && form !== "new" && (
+          <button type="button" className={secondary} onClick={() => setForm("new")}>
+            {t.set}
+          </button>
+        )}
+      </>
+    );
+  }
+
   return (
-    <Fold title={t.title} open={ahead || Boolean(times.noticed)}>
+    <Fold title={line.ringTitle} open={open}>
       {problem && (
         <p role="alert" className="text-xl text-danger">
           {problem}
         </p>
       )}
-      {times.calls.map((call) =>
-        form !== "new" && form?.id === call.id ? (
+      {calls.map((call) =>
+        times && form !== "new" && form?.id === call.id ? (
           <TimedCallForm
             key={call.id}
             person={person}
@@ -112,7 +216,7 @@ export function TimedCalls({ person }: { person: Person }) {
                 >
                   {t.myself}
                 </button>
-                {times.on && (
+                {setsTimes && (
                   <button type="button" disabled={busy} className={quiet} onClick={() => setForm(call)}>
                     {words.calendar.change}
                   </button>
@@ -130,24 +234,8 @@ export function TimedCalls({ person }: { person: Person }) {
           </section>
         ),
       )}
-      {form === "new" ? (
-        <NewTimedCall person={person} when={FRESH} onDone={done} onCancel={() => setForm(null)} />
-      ) : (
-        times.on &&
-        !form && (
-          <>
-            {!times.calls.length && <p className="text-xl">{t.about}</p>}
-            {why && times.cannot !== "not_told" ? (
-              <p className="text-xl">{why}</p>
-            ) : (
-              <button type="button" className={secondary} onClick={() => setForm("new")}>
-                {t.set}
-              </button>
-            )}
-          </>
-        )
-      )}
-      {times.noticed && times.noticed.lines.length > 0 && (
+      {setup()}
+      {times?.noticed && times.noticed.lines.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className={heading}>{t.noticed}</h3>
           <ul className="flex flex-col gap-2 text-xl">
@@ -160,7 +248,7 @@ export function TimedCalls({ person }: { person: Person }) {
           <p className={hint}>{t.noticedHint}</p>
         </section>
       )}
-      {times.words.length > 0 && (
+      {times && times.words.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className={heading}>{t.words}</h3>
           <p className={hint}>{t.wordsHint}</p>

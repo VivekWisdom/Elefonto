@@ -100,7 +100,7 @@ from ..stores import family as family_calls
 from ..stores import guard as guarded_calls
 from ..stores import help as alerts
 from ..stores import line as lines
-from ..stores import live, own_phones
+from ..stores import live, numbers, own_phones
 from ..stores import long_call as calls_that_were_long
 from ..stores import timed_calls as timed_kept
 from ..stores import trust as stops
@@ -1030,6 +1030,15 @@ async def keep_a_stop(user: store.User, values: dict) -> None:
         values |= await stops.stop_kept_for(user.id, key)
 
 
+async def keep_the_number(user: store.User, phone: str | None, values: dict) -> None:
+    """Only for whoever may have a phone rung, so that they type it once. For everyone else it stays a
+    scrambled form."""
+    if not phone or values.get("stopped_at") or not kept_words.has_key():
+        return
+    if ring_out.may_use(user):
+        values |= await numbers.locked(user.id, phone, values["phone_key"])
+
+
 async def stop_is_kept(user: store.User, values: dict) -> None:
     if values.get("phone_key") and values.get("stop_heard_at"):
         await stops.pause_is_on_their_row(user.id, values["phone_key"])
@@ -1059,6 +1068,7 @@ async def add_person(user: MyUser, new: NewPerson) -> PersonView:
         values |= {"relation": "", "is_adult": True}  # the column's own default would be a guess
     await refuse_a_shared_phone(user, values)
     await keep_a_stop(user, values)
+    await keep_the_number(user, new.phone, values)
     added = await store.add_person(user.id, **values)
     await stop_is_kept(user, values)
     return PersonView(**view(added))
@@ -1115,6 +1125,7 @@ async def edit_person(user: MyUser, person: MyPerson, edit: PersonEdit) -> None:
         await stops.remember_stop(person)  # under the number they had when they said it
         if not person.is_practice:
             await keep_a_stop(user, values)
+            await keep_the_number(user, edit.phone, values)
     if values.get("is_adult", person.is_adult) != person.is_adult:
         if accounts.connected(person):
             raise HTTPException(409, "connected")  # an account is for people of 18 and over

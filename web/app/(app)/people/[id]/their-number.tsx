@@ -1,10 +1,11 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
+import { NumberForm, useNumber } from "@/components/number-form";
 import { useWords } from "@/components/screens";
-import { ApiError, api, useLoad } from "@/lib/api";
+import { useLoad } from "@/lib/api";
 import type { Me, Person } from "@/lib/people";
-import { field, heading, hint, label, quiet, secondary } from "@/lib/ui";
+import { heading, quiet } from "@/lib/ui";
 
 /** So that the AI knows them when they ring the user's number. Only its ending ever comes back. */
 export function TheirNumber({ person, onDone }: { person: Person; onDone: () => void }) {
@@ -12,32 +13,15 @@ export function TheirNumber({ person, onDone }: { person: Person; onDone: () => 
   const t = words.line;
   const { data: me } = useLoad<Me>("/api/me");
   const [changing, setChanging] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { busy, problem, save } = useNumber(person, onDone);
   if (!me?.has_line) return null;
   // The shared number is switched off. What was saved for it stays theirs to change and remove.
   const paused = me.paused?.includes("shared_line");
   if (paused && !person.phone_ending) return null;
 
-  async function save(phone: string) {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await api(`/api/people/${person.id}`, { method: "PATCH", json: { phone } });
-      setChanging(false);
-      onDone();
-    } catch (error) {
-      const status = error instanceof ApiError ? error.status : 0;
-      const taken = error instanceof ApiError && error.detail === "phone_taken";
-      setProblem(taken ? t.taken : status === 422 ? t.wrong : words.didntSave);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    save(String(new FormData(event.currentTarget).get("phone")));
+  function done() {
+    setChanging(false);
+    onDone();
   }
 
   return (
@@ -66,28 +50,11 @@ export function TheirNumber({ person, onDone }: { person: Person; onDone: () => 
           </div>
         </>
       ) : (
-        <form onSubmit={send} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-2">
-            <span className={label}>{t.number}</span>
-            <input
-              name="phone"
-              type="tel"
-              required
-              maxLength={24}
-              autoComplete="off"
-              className={field}
-            />
-            <span className={hint}>{t.kept}</span>
-          </label>
-          <button type="submit" disabled={busy} className={secondary}>
-            {words.save}
-          </button>
-          {changing && (
-            <button type="button" className={quiet} onClick={() => setChanging(false)}>
-              {words.cancel}
-            </button>
-          )}
-        </form>
+        <NumberForm
+          person={person}
+          onDone={done}
+          onCancel={changing ? () => setChanging(false) : undefined}
+        />
       )}
     </section>
   );

@@ -1,10 +1,12 @@
 import type { Repeat } from "./calendar.ts";
-import { clockText, dateIn, dayAndMonth, ownZone } from "./times.ts";
+import { clockText, dateIn, dayAndMonth, laterDate, ownZone } from "./times.ts";
 import type { Words } from "./words";
 
 export type Before = 5 | 15 | 30 | 60;
 export const BEFORE: Before[] = [5, 15, 30, 60];
 export const LONGEST = 200; // as in core/timed_calls.py
+
+const DAYS_AHEAD = 3; // after today
 
 export type Result =
   | "ringing"
@@ -21,6 +23,7 @@ export type Result =
 export type Timed = {
   id: string;
   person_id: number;
+  name: string;
   date: string;
   time: string;
   repeat: Repeat | null;
@@ -42,6 +45,8 @@ export type PersonTimes = {
   /** What is always said first, and what is asked when the user types nothing. */
   begins: string;
   usual: string;
+  /** Their number is kept, so nobody is asked for it. */
+  number: boolean;
   calls: Timed[];
   noticed: { lines: string[]; made_at: string } | null;
   words: { call_id: string; made_at: string }[];
@@ -65,6 +70,12 @@ export function ringsOn({ next_at, repeat }: Timed, day: string, zone = ownZone(
   const next = dateIn(zone, new Date(next_at));
   if (day <= next || !repeat) return day === next;
   return repeat === "daily" || (Date.parse(day) - Date.parse(next)) % (7 * 86_400_000) === 0;
+}
+
+/** Those of the next days, for Today. The soonest first, as they come. */
+export function soon(calls: Timed[], zone = ownZone()) {
+  const last = laterDate(dateIn(zone), DAYS_AHEAD);
+  return calls.filter((call) => call.next_at && dateIn(zone, new Date(call.next_at)) <= last);
 }
 
 /** What went wrong, in the user's words. The hours that someone chose are never the reason we give. */

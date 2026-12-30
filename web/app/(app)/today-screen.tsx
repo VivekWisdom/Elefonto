@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AiCallsSoon } from "@/components/ai-calls-soon";
 import { Avatar } from "@/components/avatar";
 import { boxed, Column, Columns, sheet } from "@/components/columns";
 import { FamilyCallLine } from "@/components/family-call-line";
@@ -136,6 +137,7 @@ export function TodayScreen() {
                 </Link>
               </Column>
               <Column className={BELOW}>
+                <AiCallsSoon turn={data} />
                 {planned}
                 {others}
                 <FamilyCallLine />
@@ -302,6 +304,7 @@ export function TodayScreen() {
               {urgent && <ReadyToTalk people={data.ready} />}
               {urgent && rang}
               {others}
+              {!urgent && <AiCallsSoon turn={data} />}
               {!urgent && planned}
               {!urgent && !calling && <FamilyCallLine />}
               {!urgent && data.setup === "done" && <NotificationOffer />}

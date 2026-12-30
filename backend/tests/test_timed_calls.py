@@ -26,6 +26,7 @@ from elefonto.sarvam import noticed as noticing
 from elefonto.sarvam import prism, ring_out, timed_message, translate
 from elefonto.sarvam import recap as writer
 from elefonto.sarvam import words as lines_of
+from elefonto.stores import numbers
 from elefonto.stores import timed_calls as kept
 
 from .test_live import KEY
@@ -310,6 +311,62 @@ def test_changing_it_keeps_the_number_unless_theirs_changed(home):
     assert home.meera.put(path, json=wanted(phone=None)).json()["detail"] == "other_number"
 
 
+# --- the number, typed once
+
+
+def save_number(home, phone=NUMBER):
+    answer = home.meera.patch(f"/api/people/{home.kamla['id']}", json={"phone": phone})
+    assert answer.status_code == 204, answer.text
+
+
+def test_a_saved_number_is_never_asked_for_again(home, caplog):
+    ring = f"/api/people/{home.kamla['id']}/phone-ring"
+    assert home.meera.get(home.path).json()["number"] is False
+    assert home.meera.get(ring).json()["number"] is False
+    save_number(home)
+    assert home.meera.get(home.path).json()["number"] is True
+    assert home.meera.get(ring).json()["number"] is True
+    due(set_one(home, phone=None))
+    assert tick(home) == 1 and home.placed[0][1] == NUMBER
+    home.db.tables["phone_rings"] = []
+    assert home.meera.post(ring, json={"confirmed": True}).status_code == 204
+    assert home.placed[1][1] == NUMBER
+    assert NUMBER[-10:] not in json.dumps(home.db.tables, default=str) + caplog.text
+    for path in (ring, home.path, "/api/people", "/api/timed-calls"):
+        assert NUMBER[-10:] not in home.meera.get(path).text
+
+
+def test_a_kept_number_opens_only_where_it_belongs(home):
+    save_number(home)
+    owner, them = home.user(home.meera)["id"], home.kamla["id"]
+    assert asyncio.run(numbers.of(owner, them)) == NUMBER
+    assert asyncio.run(numbers.of(owner + 1, them)) is None
+    for change in ({"phone_key": "another"}, {"stopped_at": ago(minutes=1)}):
+        before = {name: home.kamla[name] for name in change}
+        home.kamla |= change
+        assert asyncio.run(numbers.of(owner, them)) is None
+        home.kamla |= before
+
+
+def test_the_database_lets_go_of_it_at_a_stop_and_with_another_number():
+    sql = next((ROOT / "supabase/migrations").glob("*_phone_numbers.sql")).read_text("utf-8")
+    assert "before update of stopped_at, phone_key, phone_locked" in sql
+    assert "new.stopped_at is not null" in sql and "new.phone_locked := null" in sql
+
+
+def test_whoever_may_not_ring_keeps_only_the_scrambled_form(home, monkeypatch):
+    monkeypatch.setenv("RING_OUT", "0")
+    save_number(home)
+    assert home.kamla["phone_ending"] == NUMBER[-4:]
+    assert home.kamla["phone_locked"] is None
+
+
+def test_someone_who_said_stop_and_is_added_again_has_no_kept_number(home):
+    home.kamla["stopped_at"] = ago(days=1)
+    save_number(home)
+    assert home.kamla["phone_locked"] is None
+
+
 # --- the timer
 
 
@@ -502,14 +559,33 @@ def test_the_first_words(language):
     plain = timed_calls.begins("Asha Rao", language, writes=False)
     words = timed_calls.OPENING[language]
     assert full.index("AI") < 50 and "Rao" not in full and "{" not in full + plain
-    assert "{user}" in words.who and "{user}" in words.writes and "{user}" not in words.records
+    assert "{user}" in words.who and words.records != words.writes
     assert full.endswith(words.way_out) and plain.endswith(words.way_out)
-    assert len(full) <= 210 and len(plain) < len(full)
+    later = timed_calls.begins("Asha Rao", language, first=False)
+    assert f"{later} {words.way_out}" == full  # nothing else is ever left out
+    assert len(full) <= 170 and len(later) <= 120 and len(plain) < len(full)
     says = timed_calls.opening("Asha Rao", language, "X?")
     assert says == f"{full} X?"
-    assert timed_calls.opening("Asha Rao", language, None).endswith(
-        timed_calls.usual("Asha Rao", language)
-    )
+    assert timed_calls.opening("Asha Rao", language, None).endswith(timed_calls.usual(language))
+
+
+@pytest.mark.parametrize(
+    ("state", "told_again"), [(None, True), ("no_answer", True), ("connected", False)]
+)
+def test_how_to_say_no_is_told_until_somebody_has_picked_up_once(home, state, told_again):
+    if state:
+        home.db.rows("phone_rings").append(
+            {"id": str(uuid4()), "person_id": home.kamla["id"], "on_day": "2026-12-01"}
+            | {"state": state, "attempt_id": "a", "timed_call": None}
+            | {"created_at": ago(days=20), "checked_at": ago(days=20)}
+        )
+    words = timed_calls.OPENING[Language.HINDI]
+    assert (words.way_out in home.meera.get(home.path).json()["begins"]) is told_again
+    due(set_one(home))
+    assert tick(home) == 1
+    says = home.placed[0][3]
+    assert (words.way_out in says) is told_again
+    assert "AI" in says[:50] and words.writes in says  # these two always
 
 
 def test_someone_who_said_no_to_writing_doesnt_hear_that_it_writes(home):
