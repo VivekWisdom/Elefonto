@@ -20,6 +20,7 @@ from elefonto.core.language import Language
 from elefonto.core.ring_out import OPENING, NoRing, opening
 from elefonto.core.rules import Refusal
 from elefonto.sarvam import ring_out
+from elefonto.stores import numbers
 from elefonto.stores import ring_out as rings
 
 from .test_api import client, database  # noqa: F401
@@ -39,6 +40,7 @@ SETTINGS = {
     "RING_OUT_NUMBER": "+915550000001",
 }
 PATH = "/api/people/1/phone-ring"
+NO_NUMBER = {"number": False}  # none is kept
 YES = f"{PATH}/yes"
 SAID_YES = {"json": {"agreed": True}}
 TOLD = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)  # with the yes that `person` has
@@ -95,6 +97,9 @@ def out(monkeypatch, line, database):  # noqa: F811
     async def told(_person_id):
         return line["told"]
 
+    async def of(_user_id, _person_id):
+        return line.get("kept")
+
     async def checked(ring_id):
         line["checked"].append(ring_id)
 
@@ -115,6 +120,7 @@ def out(monkeypatch, line, database):  # noqa: F811
     ours = (claim, give_back, placed, end, latest, find, they_answered)
     for fake in (*ours, told, checked, was_checked):
         monkeypatch.setattr(rings, fake.__name__, fake)
+    monkeypatch.setattr(numbers, "of", of)
     return line
 
 
@@ -130,7 +136,10 @@ def test_without_every_setting_no_phone_rings(out, client, monkeypatch, name):  
     monkeypatch.delenv(name)
     assert ring_out.settings() is None
     assert press(client).status_code == 404
-    assert client.get(PATH).json() == {"on": False, "asks": False, "cannot": None, "state": None}
+    assert (
+        client.get(PATH).json()
+        == {"on": False, "asks": False, "cannot": None, "state": None} | NO_NUMBER
+    )
     assert client.post(YES, **SAID_YES).status_code == 404
     assert not out["placed"]
 
@@ -258,7 +267,8 @@ def test_an_unheard_outcome_is_not_called_ringing_for_ever(out, client):  # noqa
     assert client.get(PATH).json()["state"] == "ringing"
     late = person(timezone="UTC"), now.replace(hour=12, minute=0)
     out["latest"] = rings.Ring(uuid4(), late[1] - timedelta(minutes=11), "ringing", None)
-    assert asyncio.run(api.today_with(late[0], out["told"], late[1])).state == "unknown"
+    seen = asyncio.run(api.today_with(store.User(1, "रोहन"), late[0], out["told"], late[1]))
+    assert seen.state == "unknown"
 
 
 # --- what Sarvam is sent

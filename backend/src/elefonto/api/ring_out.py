@@ -1,7 +1,7 @@
 """The AI rings an ordinary phone. Only while the server's settings allow it, and only for a press.
 
-We keep numbers as keyed hashes, which can't be turned back, so the user types the number for each
-call. It must be the one saved for this person. It goes to Sarvam and nowhere else.
+The number is the one saved for this person, which only an account that may use this has kept, locked
+with the user's own key (`stores/numbers.py`). It goes to Sarvam and nowhere else.
 """
 
 import hashlib
@@ -32,6 +32,7 @@ from ..core.ring_out import (
 )
 from ..core.rules import Person, Refusal, why_not_call
 from ..sarvam import recap, ring_out, voice
+from ..stores import numbers
 from ..stores import ring_out as rings
 from ..stores import timed_calls as timed
 from ..switches import Feature
@@ -54,10 +55,11 @@ class RingView(BaseModel):
     cannot: Refusal | NoRing | None = None
     # The one try today: null if it is still to come.
     state: Literal["ringing", "connected", "no_answer", "busy", "failed", "unknown"] | None = None
+    number: bool = False  # kept, so nothing has to be typed
 
 
 class RingThem(BaseModel, extra="forbid"):
-    phone: Annotated[str, Field(max_length=40)]
+    phone: Annotated[str, Field(max_length=40)] | None = None  # None: the one that is kept
     confirmed: bool = False  # the user knows it is outside the times that suit them
 
 
@@ -144,7 +146,7 @@ def why_not_timed(
     return timed_calls.why_not(person, now, told_at=told.timed_at, unclear_at=unclear_at)
 
 
-async def today_with(person: Person, told: rings.Told, now: datetime) -> RingView:
+async def today_with(user: store.User, person: Person, told: rings.Told, now: datetime) -> RingView:
     last = await rings.latest(person.id)
     state = None
     if last and used_today(person, last.created_at, now):
@@ -153,13 +155,19 @@ async def today_with(person: Person, told: rings.Told, now: datetime) -> RingVie
     cannot = why_not(person, told, last, now)
     if cannot is Refusal.OUTSIDE_HOURS:
         cannot = None  # the hours they chose are theirs. A press says that their phone is silent
-    return RingView(on=True, asks=is_offered(person), cannot=cannot, state=state)
+    return RingView(
+        on=True,
+        asks=is_offered(person),
+        cannot=cannot,
+        state=state,
+        number=await numbers.has(user.id, person.id),
+    )
 
 
 @router.get("/api/people/{person_id}/phone-ring")
 async def read_ring(user: MyUser, person: MyPerson) -> RingView:
     if may_use(user) and (told := await rings.told(person.id)):
-        return await today_with(person, told, datetime.now(UTC))
+        return await today_with(user, person, told, datetime.now(UTC))
     return RingView()
 
 
@@ -270,9 +278,10 @@ async def ring_once(
 
 
 async def their_number(
-    user: store.User, person: Person, typed: str, line: phone_line.Settings
+    user: store.User, person: Person, typed: str | None, line: phone_line.Settings
 ) -> str:
     """Only the number saved for this very person, so that a slip can't ring a stranger."""
+    typed = typed or await numbers.of(user.id, person.id) or ""
     try:
         phone = incoming.clean_phone(typed)
     except ValueError:

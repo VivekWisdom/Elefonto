@@ -127,7 +127,13 @@ THEIRS = {"role": "user", "en_text": "Tomorrow"}
 
 
 def test_a_yes_to_links_is_no_yes_to_their_ordinary_phone(home):
-    assert look(home) == {"on": True, "asks": True, "cannot": NoRing.NOT_TOLD, "state": None}
+    assert look(home) == {
+        "on": True,
+        "asks": True,
+        "cannot": NoRing.NOT_TOLD,
+        "state": None,
+        "number": False,
+    }
     assert press(home).json()["detail"] == NoRing.NOT_TOLD
     assert not home.placed and not home.db.rows("phone_rings")
     # A call by link needs nothing new.
@@ -181,7 +187,7 @@ def test_nobody_is_asked_for_what_cannot_happen(home, change, value):
 
 
 def test_only_where_the_user_can_ring_phones_does_the_message_speak_of_it(home, monkeypatch):
-    nothing = {"on": False, "asks": False, "cannot": None, "state": None}
+    nothing = {"on": False, "asks": False, "cannot": None, "state": None, "number": False}
     other = home.account("Tara")
     theirs = home.person(other, "Asha", consent_at=ago(days=3))
     assert other.get(f"/api/people/{theirs['id']}/phone-ring").json() == nothing
@@ -192,7 +198,13 @@ def test_only_where_the_user_can_ring_phones_does_the_message_speak_of_it(home, 
 
 def test_before_the_migration_no_phone_rings_and_calls_by_link_go_on(home):
     del home.kamla["phone_told_at"]
-    assert look(home) == {"on": False, "asks": False, "cannot": None, "state": None}
+    assert look(home) == {
+        "on": False,
+        "asks": False,
+        "cannot": None,
+        "state": None,
+        "number": False,
+    }
     assert press(home).status_code == say_yes(home) == 404
     assert not home.placed
     assert say_yes(home, "/consent") == 204
@@ -477,7 +489,7 @@ def their_row(home) -> dict:
 
 
 def test_their_account_is_no_yes_to_their_ordinary_phone(linked):
-    seen = {"on": True, "asks": False, "cannot": NoRing.NOT_TOLD, "state": None}
+    seen = {"on": True, "asks": False, "cannot": NoRing.NOT_TOLD, "state": None, "number": False}
     assert look(linked) == seen
     assert press(linked).json()["detail"] == NoRing.NOT_TOLD and not linked.placed
 

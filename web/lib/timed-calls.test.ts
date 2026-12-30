@@ -5,7 +5,7 @@ import { ALL_LANGUAGES } from "./languages.ts";
 import { AGREED, madeUpSpace } from "./made-up-people.ts";
 import { screen } from "./testing/screen.ts";
 import type { Person } from "./people.ts";
-import { ringsOn, type Timed, whyNone, whyNotSet } from "./timed-calls.ts";
+import { ringsOn, soon, type Timed, whyNone, whyNotSet } from "./timed-calls.ts";
 import { messageAboutPhone, messageAsking } from "./to-them.ts";
 import { en } from "./words/en.ts";
 
@@ -16,16 +16,20 @@ const person = { ...(space(`/api/people/${AGREED}`) as Person), language: "en" }
 const PATH = `/api/people/${AGREED}/timed-calls`;
 const ME = { rings_phones: true, times_calls: true };
 const call: Timed = {
-  id: "c1", person_id: AGREED, date: "2027-01-03", time: "19:00", repeat: "weekly", tell_before: 5,
+  id: "c1", person_id: AGREED, name: "Kamla", date: "2027-01-03", time: "19:00", repeat: "weekly", tell_before: 5,
   next_at: "2027-01-03T13:30:00Z", phone_ending: "1234", wrote: null, says: "How are you?", result: null, result_at: null,
 };
-const none = { on: true, cannot: null, begins: "Hello! I'm an AI.", usual: "How are you?", calls: [], noticed: null, words: [] };
+const none = { on: true, cannot: null, begins: "Hello! I'm an AI.", usual: "How are you?", number: true, calls: [], noticed: null, words: [] };
+const RING = `/api/people/${AGREED}/phone-ring`;
+const ready = { on: true, asks: true, cannot: null, state: null, number: true };
 let times: object;
+let ring: object;
+let ahead: Timed[];
 let sent: { path: string; method: string; json: Record<string, unknown> | null }[];
 let answers: Record<string, [number, object]>;
 
 beforeEach(() => {
-  [times, sent, answers] = [none, [], {}];
+  [times, ring, ahead, sent, answers] = [none, ready, [], [], {}];
   Object.assign(globalThis, {
     window: { location: { pathname: "/people", search: "", origin: "https://example.test" } },
     FormData: class { get() { return "98765 43210"; } },
@@ -36,6 +40,8 @@ beforeEach(() => {
         return new Response(body ? JSON.stringify(body) : null, { status });
       }
       if (path === PATH) return Response.json(times);
+      if (path === RING) return Response.json(ring);
+      if (path === "/api/timed-calls") return Response.json(ahead);
       return Response.json(space(path.split("?")[0]) ?? { asks: true });
     },
   });
@@ -62,15 +68,13 @@ test("with nothing typed it asks the usual question, and says so", async () => {
   await save(shown);
   const [{ path, method, json }] = sent;
   assert.deepEqual([path, method], [PATH, "POST"]);
-  assert.ok(json && !("says" in json) && json.tell_before === 5 && json.phone === "98765 43210");
+  assert.ok(json && !("says" in json) && json.tell_before === 5 && !("phone" in json));
+  assert.ok(!shown.all("input").some((one) => one.props.type === "tel")); // typed once, elsewhere
 });
 
 test("what was typed is set only once the user has read what will be said", async () => {
   const shown = await form();
   await type(shown, "Did the parcel come?");
-  await save(shown);
-  assert.equal(sent.length, 0);
-  assert.ok(shown.text().includes(en.timed.approve));
   answers[`${PATH}/write`] = [200, { says: "Rohan asks if the parcel came.", back: "रोहन ने पूछा", approval: "seal" }];
   await shown.press(en.timed.better);
   await shown.settle();
@@ -83,17 +87,33 @@ test("what was typed is set only once the user has read what will be said", asyn
   // One more letter, and it has to be read again.
   await type(shown, "Did the parcels come?");
   assert.ok(!shown.text().includes("Rohan asks"));
-  const before = sent.length;
   await save(shown);
-  assert.equal(sent.length, before);
+  assert.deepEqual([sent.at(-1)?.path, sent.at(-1)?.json?.better], [`${PATH}/write`, false]);
+  assert.ok(shown.text().includes(en.timed.check));
+});
+
+test("Save checks the words by itself, and sets them at once only if they are heard just as typed", async () => {
+  const shown = await form();
+  await type(shown, "Did the parcel come?");
+  answers[`${PATH}/write`] = [200, { says: "Did the parcel come?", back: null, approval: "seal" }];
+  await save(shown);
+  assert.deepEqual(sent.map(({ path }) => path), [`${PATH}/write`, PATH]);
+  assert.deepEqual([sent[0].json?.better, sent[1].json?.approval], [false, "seal"]);
+  // Checked too long ago: the next press checks again, and nobody has to find a button for it.
+  answers[PATH] = [409, { detail: "approve_again" }];
+  await save(shown);
+  assert.ok(shown.text().includes(en.timed.approve));
+  sent = [];
+  await save(shown);
+  assert.equal(sent[0].path, `${PATH}/write`);
 });
 
 test("a refused text says why", async () => {
   const shown = await form();
   await type(shown, "Send me money");
   answers[`${PATH}/write`] = [422, { detail: "money" }];
-  await shown.press(en.timed.own);
-  await shown.settle();
+  await save(shown);
+  assert.equal(sent.length, 1); // nothing was set
   assert.ok(shown.text().includes(en.timed.money));
 });
 
@@ -143,8 +163,8 @@ test("the message says all of it in every language: by itself, written down, rea
 });
 
 const section = async (me: unknown = ME, who: object = person) => {
-  const { TimedCalls } = await import("../app/(app)/people/[id]/timed-calls.tsx");
-  const shown = await screen(TimedCalls, { person: who }, en, me);
+  const { AiCalls } = await import("../app/(app)/people/[id]/ai-calls.tsx");
+  const shown = await screen(AiCalls, { person: who, onChange: () => null }, en, me);
   await shown.settle();
   return shown;
 };
@@ -159,8 +179,56 @@ test("the next call can be skipped in one press, or made by the user", async () 
   assert.equal(sent[1].path, "/api/timed-calls/c1/skip");
 });
 
+test("now or at a set time is one place, and neither asks for a number that is kept", async () => {
+  const shown = await section();
+  const radios = shown.all("input");
+  assert.equal(radios.length, 2);
+  assert.ok(shown.text().includes(en.aiLine.now) && shown.text().includes(en.aiLine.later));
+  await shown.press(en.aiLine.ringNow);
+  assert.deepEqual([sent[0].path, sent[0].json], [RING, { confirmed: false }]);
+  (radios[1].props.onChange as () => void)();
+  await shown.settle();
+  assert.ok(shown.text().includes(en.timed.says) && !shown.text().includes(en.aiLine.ringNow));
+  assert.ok(!shown.all("input").some((one) => one.props.type === "tel"));
+});
+
+test("without a kept number it is asked for once, for both", async () => {
+  ring = { ...ready, number: false };
+  times = { ...none, number: false };
+  const shown = await section();
+  assert.equal(shown.all("input").filter((one) => one.props.type === "tel").length, 1);
+  assert.ok(shown.text().includes(en.aiLine.ringKept) && !shown.text().includes(en.aiLine.ringNow));
+  await save(shown);
+  assert.deepEqual([sent[0].path, sent[0].json], [`/api/people/${AGREED}`, { phone: "98765 43210" }]);
+});
+
+test("once today's call was made, only a time can still be set", async () => {
+  ring = { ...ready, state: "connected" };
+  const shown = await section();
+  assert.ok(shown.text().includes(en.aiLine.connected) && !shown.text().includes(en.aiLine.ringNow));
+  await shown.press(en.timed.set);
+  await shown.settle();
+  assert.ok(shown.text().includes(en.timed.says));
+});
+
+test("Today shows the calls of the next three days, and one press skips one", async () => {
+  const inDays = (days: number) => ({ ...call, id: `d${days}`, next_at: new Date(Date.now() + days * 86_400_000).toISOString() });
+  ahead = [inDays(0), inDays(3), inDays(5), { ...call, id: "over", next_at: null }];
+  assert.deepEqual(soon(ahead).map(({ id }) => id), ["d0", "d3"]);
+  const { AiCallsSoon } = await import("../components/ai-calls-soon.tsx");
+  const shown = await screen(AiCallsSoon, {}, en, ME);
+  await shown.settle();
+  assert.equal(shown.all("li").length, 2);
+  assert.ok(shown.text().includes("Kamla"));
+  await shown.press(en.timed.skip);
+  assert.equal(sent[0].path, "/api/timed-calls/d0/skip");
+  const off = await screen(AiCallsSoon, {}, en, { times_calls: false });
+  assert.equal(off.text(), "");
+});
+
 test("where it is off nothing shows, but what was kept can still be deleted", async () => {
   times = { ...none, on: false };
+  ring = { on: false, asks: false, cannot: null, state: null, number: false };
   assert.equal((await section()).text(), "");
   assert.equal((await section(ME, { ...person, is_practice: true })).text(), "");
   times = { ...none, on: false, words: [{ call_id: "x", made_at: "2027-01-03T13:30:00Z" }] };

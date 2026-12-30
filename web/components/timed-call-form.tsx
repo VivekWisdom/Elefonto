@@ -39,7 +39,8 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
   const [ready, setReady] = useState<(Omit<Written, "approval"> & { approval?: string }) | null>(
     old?.wrote && old.says ? { says: old.says, back: null } : null,
   );
-  const [asking, setAsking] = useState(false);
+  // Which of the two was waiting while we ask whether a man or a woman speaks.
+  const [asking, setAsking] = useState<"better" | "own" | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -59,6 +60,7 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
     try {
       await work();
     } catch (error) {
+      if (error instanceof ApiError && error.detail === "approve_again") setReady(null);
       setProblem(why(error));
     } finally {
       setBusy(false);
@@ -68,48 +70,55 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
   const written = (better: boolean) =>
     api<Written>(`${path}/write`, { method: "POST", json: { text: typed, better } });
 
-  const write = (better: boolean) =>
-    doing(async () => {
-      setReady(null);
-      setAsking(false);
-      try {
-        setReady(await written(better));
-      } catch (error) {
-        if (!asksWhoSpeaks(error)) throw error;
-        setAsking(true);
-      }
-    });
+  /** Null: first we have to know who speaks. */
+  async function check(better: boolean) {
+    setReady(null);
+    setAsking(null);
+    try {
+      return await written(better);
+    } catch (error) {
+      if (!asksWhoSpeaks(error)) throw error;
+      setAsking(better ? "better" : "own");
+      return null;
+    }
+  }
+
+  const improve = () => doing(async () => setReady(await check(true)));
 
   /** In Hindi and some others a verb shows it. Asked once, and kept as in My voice. */
   const speakAs = (speaks_as: NonNullable<SpeaksAs>) =>
     doing(async () => {
       const save = () => api("/api/me", { method: "PATCH", json: { speaks_as } });
-      const after = await saveAndDraft(save, () => written(true));
+      const after = await saveAndDraft(save, () => written(asking === "better"));
       if ("unsaved" in after) throw after.unsaved;
-      setAsking(false);
+      setAsking(null);
       if ("refused" in after) throw after.refused;
       setReady(after.draft);
     });
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const phone = String(new FormData(event.currentTarget).get("phone") ?? "").trim();
     setTried(true);
     if (!when.day) return dayField.current?.focus();
     if (!when.time) return timeField.current?.focus();
-    if (typed && !ready) return setProblem(t.approve);
+    if (asking) return;
     void doing(async () => {
+      let approved = ready;
+      if (typed && !approved) {
+        // Every word is checked. Only if they hear something else than was typed is it shown first.
+        approved = await check(false);
+        if (!approved || approved.says !== typed) return setReady(approved);
+      }
       await api(old ? `/api/timed-calls/${old.id}` : path, {
         method: old ? "PUT" : "POST",
         json: {
-          phone: phone || null,
           date: when.day,
           time: when.time,
           timezone: ownZone(),
           repeat: when.repeat,
           tell_before: before,
-          ...(typed && ready
-            ? { wrote: typed, says: ready.says, approval: ready.approval ?? "" }
+          ...(typed && approved
+            ? { wrote: typed, says: approved.says, approval: approved.approval ?? "" }
             : {}),
         },
       });
@@ -128,13 +137,6 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
         dayField={dayField}
         timeField={timeField}
       />
-      {!old && (
-        <label className="flex flex-col gap-2">
-          <span className={label}>{words.aiLine.ringNumber}</span>
-          <input name="phone" type="tel" required maxLength={24} autoComplete="off" className={field} />
-          <span className={hint}>{t.numberKept}</span>
-        </label>
-      )}
       <div className={`flex flex-col gap-3 ${above}`}>
         <label className="flex flex-col gap-2">
           <span className={label}>{t.says}</span>
@@ -146,21 +148,16 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
             onChange={(event) => {
               setText(event.target.value);
               setReady(null); // what was approved were other words
-              setAsking(false);
+              setAsking(null);
             }}
           />
         </label>
         {!typed && <p className={hint}>{t.usual(times.usual)}</p>}
         {typed && asking && <WhoSpeaks busy={busy} onChoose={(who) => void speakAs(who)} />}
         {typed && !ready && !asking && (
-          <div className="flex flex-col gap-3 wide:flex-row">
-            <button type="button" disabled={busy} className={secondary} onClick={() => write(true)}>
-              {t.better}
-            </button>
-            <button type="button" disabled={busy} className={secondary} onClick={() => write(false)}>
-              {t.own}
-            </button>
-          </div>
+          <button type="button" disabled={busy} className={secondary} onClick={improve}>
+            {t.better}
+          </button>
         )}
         {typed && ready && (
           <div role="status" className="flex flex-col gap-3 rounded-2xl border-2 border-accent p-4">

@@ -118,6 +118,12 @@ async def latest(person_id: int) -> Ring | None:
     return Ring(**_ring(rows[0])) if rows else None
 
 
+async def ever_answered(person_id: int) -> bool:
+    """Whether someone picked up once, and so has heard how to say no to such calls."""
+    params = {"person_id": f"eq.{person_id}", "state": "eq.connected", "select": "id", "limit": 1}
+    return bool(await store._send("GET", "phone_rings", params=params))
+
+
 async def find(ring_id: UUID) -> Rung | None:
     who = f"people(*,user:users!people_user_id_fkey({store.USER_COLUMNS}))"
     params = {"id": f"eq.{ring_id}", "select": f"*,{who}"}

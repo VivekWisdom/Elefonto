@@ -116,6 +116,8 @@ DEFAULTS = {
         "words_deleted_at": None,
         "texts_agreed_at": None,
         "phone_told_at": None,
+        "phone_nonce": None,
+        "phone_locked": None,
         "timed_told_at": None,
         "created_at": now(),
     },

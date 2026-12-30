@@ -46,7 +46,7 @@ class Person:
     last_talked_at: str | None
     snoozed_until: str | None
     created_at: str
-    phone_ending: str | None = None  # the last four digits; the number itself is never kept
+    phone_ending: str | None = None  # the last four digits. For the number see `stores/numbers.py`
     translate_calls: bool = False  # the AI stays and translates; see core/interpreter.py
     stop_heard_at: str | None = None  # they may have asked us to stop; the user must ask them
     linked_user_id: int | None = None  # their own account, once they have accepted an invite

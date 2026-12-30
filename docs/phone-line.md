@@ -12,7 +12,7 @@ Decided on 26 December 2026. Facts about Sarvam come from its docs, read that da
 
 **Limits**
 - The AI never reads out earlier notes, because a caller's number can be faked. No mood is noted.
-- We keep a scrambled form of each number and its last four digits, never the number itself.
+- We keep a scrambled form of each number and its last four digits. Only where the AI may ring people's phones for an account is the number itself kept, locked ([ring-out.md](../voice-agents/ring-out.md)).
 - Forwarding sends calls from strangers here too. Forward only "when busy", as [plan.md](plan.md) advises: then only calls that you decline come here. The operator may charge for it.
 - Only a declined call has been tried so far. The other cases, and what you should see: [phone-line-tests.md](phone-line-tests.md).
 - The caller's own number survived forwarding in the user's test on 26 December (one phone, one operator). Where it doesn't, everyone counts as a stranger.

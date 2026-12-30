@@ -36,6 +36,7 @@ beforeEach(() => {
         return new Response(null, { status: 204 });
       }
       read.push(path);
+      if (path.endsWith("/timed-calls")) return Response.json({ on: false, calls: [], words: [], noticed: null });
       if (path !== RING) return Response.json(space(path.split("?")[0]) ?? []);
       if (ring === "never") return new Promise(() => null);
       return ring ? Response.json(ring) : Response.json({}, { status: 503 });
@@ -149,7 +150,7 @@ test("an answer from before an edit is never used", async () => {
   const page = readFileSync(new URL("../app/(app)/people/[id]/person-screen.tsx", import.meta.url), "utf8");
   assert.match(page, /const who = `\$\{person\.language\} \$\{person\.is_adult\}`;/);
   assert.equal(page.match(/<AskFirst\s/g)?.length, page.match(/<AskFirst\s+key=\{who\}/g)?.length);
-  assert.match(page, /<RingTheirPhone\s+key=\{`\$\{who\} [^`]*\$\{person\.connection\}`/);
+  assert.match(page, /<AiCalls\s+key=\{`\$\{who\} [^`]*\$\{person\.connection\}/);
 });
 
 test("a yes after a stop we heard was to calls, and says nothing about their phone", async () => {
@@ -159,9 +160,11 @@ test("a yes after a stop we heard was to calls, and says nothing about their pho
 });
 
 const fold = async (now: Partial<Ring>, me: unknown = CAN, who: object = person) => {
-  const { RingTheirPhone } = await import("../app/(app)/people/[id]/ring-their-phone.tsx");
-  ring = { ...off, on: true, asks: true, ...now };
-  return screen(RingTheirPhone, { person: who }, en, me);
+  const { AiCalls } = await import("../app/(app)/people/[id]/ai-calls.tsx");
+  ring = { ...off, on: true, asks: true, number: true, ...now } as Ring;
+  const shown = await screen(AiCalls, { person: who, onChange: () => null }, en, me);
+  await shown.settle();
+  return shown;
 };
 
 test("before they know of it, the page asks for that yes instead of a number", async () => {
@@ -190,8 +193,8 @@ test("a try that was today is shown before anything is asked, and a ready person
   assert.ok((await fold({})).text().includes(en.aiLine.ringNow));
   assert.equal((await fold({ cannot: "stopped" })).text(), "");
   read = [];
-  assert.equal((await fold({}, { rings_phones: false })).text(), ""); // and nothing is asked either
-  assert.deepEqual(read, []);
+  assert.equal((await fold({}, { rings_phones: false })).text(), ""); // and that isn't even asked
+  assert.ok(!read.includes(RING));
 });
 
 test("before their yes it says why they can't be rung this way, instead of hiding it", async () => {
@@ -229,13 +232,7 @@ test("that their phone is silent now shows only after a press", async () => {
   const shown = await fold({});
   assert.ok(!shown.text().includes(en.account.silent(person.name)));
   refused = "silent";
-  const [form, FormDataHere] = [shown.all("form")[0], globalThis.FormData];
-  Object.assign(globalThis, { FormData: class { get() { return "+915550000009"; } } });
-  try {
-    await (form.props.onSubmit as (event: object) => Promise<void>)({ preventDefault() {}, currentTarget: null });
-  } finally {
-    globalThis.FormData = FormDataHere;
-  }
+  await shown.press(en.aiLine.ringNow);
   await shown.settle();
   assert.deepEqual(sent, [RING]);
   assert.ok(shown.text().includes(en.account.silent(person.name)));
