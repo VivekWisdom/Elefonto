@@ -397,7 +397,7 @@ def say(made, state, reading):
         made.flow.state = state
         made.flow.chatted = state is State.COMPANION
         made.session = SimpleNamespace(user_state="listening", agent_state="listening")
-        made.dispatch = lambda event: made.dispatched.append(event) or True
+        made.dispatch = lambda event, **_: made.dispatched.append(event) or True
         made.dispatched = []
         made.changed = {}
         made.clips = SimpleNamespace(change=lambda line, maker: made.changed.update({line: maker}))

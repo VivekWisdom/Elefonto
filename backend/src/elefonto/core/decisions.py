@@ -100,6 +100,39 @@ def _safety(language: Language) -> dict:
     return asked if language == Language.HINDI else asked | _STOP_IN_HINDI
 
 
+# Asked only when it sounded like a stop (`needs_a_second_look`). Each of the three answers is wrong
+# about other sentences, and their mean about few.
+SECOND_LOOK = {
+    "stop_again": {
+        "type": "noul",
+        "instructions": "Is the person telling this caller to stop phoning them for good? Yes if they "
+        "say never to call again, that they don't want 'this phone', these calls or AI calls, or to "
+        "shut this thing off, or to delete their number, also in dialect or as among friends. "
+        "No if they are only busy now, want a call at another time, want to end this one call or "
+        "will ring back themselves, say it is a wrong number, or tell what was said to or by "
+        "somebody else. "
+        'No for "why did you stop calling me?", "when did I ever say don\'t call?", "you never '
+        'ring any more" and "don\'t stop calling". No if they themselves won\'t call somebody, if '
+        "somebody else isn't to be called, or if they gave up something else, such as sugar or a "
+        "habit.",
+    },
+    "something_else": {
+        "type": "noul",
+        "instructions": "Do the person's words mean something else than 'never phone me again', said "
+        "to this caller? "
+        'Yes for "why did you stop calling me?", "when did I ever say don\'t call?", "you never '
+        'ring any more", "I can\'t be happy without your calls", "I told the insurance man not to '
+        'call", "she told him never to call", "I will never call him again", "don\'t call your '
+        'brother, he is asleep", "hang up, I\'ll ring back", "not now, call in the evening", '
+        '"stop that noise", "I gave up sugar for ever" and "don\'t call me uncle". '
+        'No for "don\'t call me again", "no more of these calls", "cross out my number", '
+        '"leave me in peace for ever" and "don\'t call, I\'ve told you", also in dialect or as '
+        "among friends.",
+    },
+}
+UNCONFIRMED = "unconfirmed"  # beside the answers, when the second look failed
+
+
 _REPLY = {
     "reply": {
         "type": "choice",
@@ -232,6 +265,10 @@ STOP_AT_FIRST = {Language.ENGLISH: 0.15}
 # Higher: "nobody phones like my son" gets 0.47.
 STOP_IN_HINDI = dict.fromkeys(Language, 0.5) | {Language.BENGALI: 0.3}
 STOP_IF_DONT_PHONE = 0.1  # when they used the words, and the call isn't in Hindi
+# The mean of the first answer and the two of `SECOND_LOOK`, from which it is a stop.
+# At 0.43 the first real stop is lost.
+STOP_CONFIRMED = 0.38
+LOOKS_AGAIN = 0.1  # low: a second look costs a third of a second, a missed stop much more
 # If the word lists hear one too. Friends and dialects say it in ways that Prism doubts. Lower would
 # pause calls after "nobody phones like my son" (0.19) and "why did you stop calling me?" (0.10 to 0.18).
 MAY_STOP = 0.2
@@ -283,6 +320,15 @@ def answer_questions(language: Language) -> dict:
     return questions(State.OPENING, language) | _STOP_WRITING
 
 
+def _is_confirmed(answers: Mapping[str, Mapping], in_hindi: bool) -> bool:
+    """True also when there was no second look. Then `is_for_good` says how sure we are."""
+    if "stop_again" not in answers:
+        return True
+    first = max(answers["stop"]["noul"], answers["stop_in_hindi"]["noul"] if in_hindi else 0)
+    again, other = answers["stop_again"]["noul"], answers["something_else"]["noul"]
+    return (first + again + 1 - other) / 3 >= STOP_CONFIRMED
+
+
 def asks_to_stop(
     state: State, answers: Mapping[str, Mapping] | None, language: Language, said: str = ""
 ) -> bool:
@@ -300,9 +346,29 @@ def asks_to_stop(
     elif in_hindi and state is State.CHECKING_THEM:
         # The Hindi question alone takes "wrong number" for a stop, which would block them for good.
         in_hindi = answers["reply"]["probabilities"].get("wrong_person", 0) < REPLY
-    if answers["stop"]["noul"] >= needs:
-        return True
-    return in_hindi and answers["stop_in_hindi"]["noul"] >= needs_in_hindi
+    said_in_hindi = in_hindi and answers["stop_in_hindi"]["noul"] >= needs_in_hindi
+    # The second look only takes a stop back, and never finds one: it falls for "I told the bank's man
+    # never to call again", which the first question reads rightly.
+    return (answers["stop"]["noul"] >= needs or said_in_hindi) and _is_confirmed(answers, in_hindi)
+
+
+def needs_a_second_look(answers: Mapping[str, Mapping], said: str) -> bool:
+    """Whether it sounded like "stop calling me". Prism's first answer is also sure of "why did you stop
+    calling me, are you upset?", which would end a family's calls for good. An emergency waits for
+    nothing, and a stop beside it counts as it is."""
+    if "stop" not in answers or answers["emergency"]["noul"] >= EMERGENCY:
+        return False
+    if "in_hindi" in answers and says_dont_phone(said):
+        return False  # "phone mat karo" in another alphabet, which the second look can't read
+    in_hindi = "in_hindi" in answers and answers["in_hindi"]["noul"] >= IN_HINDI
+    first = max(answers["stop"]["noul"], answers["stop_in_hindi"]["noul"] if in_hindi else 0)
+    return first >= LOOKS_AGAIN
+
+
+def is_for_good(answers: Mapping[str, Mapping]) -> bool:
+    """Of a stop that `asks_to_stop` found. False if Prism didn't answer the second time: then nobody
+    is sure, and our calls pause until the user has asked them."""
+    return UNCONFIRMED not in answers
 
 
 def may_want_to_stop(
@@ -312,6 +378,8 @@ def may_want_to_stop(
     end our calls for good: they pause until the user has asked them. It may have been
     about something else, so the call goes on, unless it happens twice."""
     if answers is None or asks_to_stop(state, answers, language, said):
+        return False
+    if "stop_again" in answers and not _is_confirmed(answers, in_hindi=False):
         return False
     return answers["stop"]["noul"] >= MAY_STOP and last_net.may_be_a_stop(said)
 

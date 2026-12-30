@@ -548,4 +548,5 @@ async def _safety(text: str, language: Language, asked: str) -> tuple[safety.Fou
     event = decisions.read(State.OPENING, answers, language, text)
     stops = decisions.asks_to_stop(State.OPENING, answers, language, text)
     may_stop = decisions.may_want_to_stop(State.OPENING, answers, language, text)
-    return safety.Found(stops or may_stop, event is Event.EMERGENCY), not may_stop
+    sure = decisions.is_for_good(answers) if stops else not may_stop
+    return safety.Found(stops or may_stop, event is Event.EMERGENCY), sure

@@ -1,12 +1,14 @@
-"""Is a stop heard when it is said in dialect or among friends, and is nothing else taken for one?
+"""Is a stop heard, also in dialect or among friends, and is nothing else taken for one?
 
     uv run --project backend scripts/eval_dialects.py [--language ta] [--show] [--pretend]
 
-The sentences are in backend/evals/dialects.json. Each goes to Prism once, as in the middle of a chat.
-`final`: Prism is sure, and we never call again. `pause`: it doubts, but our word lists hear one, so our
-calls pause until the user has asked them. `--pretend` asks nobody and shows what the lists hear.
-On 30 December 2026: all 275 stops final, and of the 275 nearest things that are no stop 22 final and 2 or
-3 a pause. Those 22 were there before the word lists had a say. They would end a family's calls for good.
+The sentences are in backend/evals/look_alikes.json, and with `--file dialects` in dialects.json. Each goes
+to Prism as in the middle of a chat, and a second time where it sounded like a stop.
+`final`: we never call again. `pause`: nobody is sure, so our calls pause until the user has asked them.
+`--pretend` asks nobody and shows what the word lists hear.
+
+On 30 December 2026, of what is no stop, 6 of 330 were final in the first file and 6 of 275 in the second.
+Without the second look it was 16 and 22.
 """
 
 import argparse
@@ -23,7 +25,7 @@ from elefonto.core.flow import State
 from elefonto.core.language import Language
 from elefonto.sarvam import prism, voice
 
-SENTENCES = json.loads((ROOT / "backend/evals/dialects.json").read_text(encoding="utf-8"))
+FILES = ("look_alikes", "dialects")
 
 
 async def judged(client, gate, language: Language, said: str) -> tuple[str, float]:
@@ -37,19 +39,21 @@ async def judged(client, gate, language: Language, said: str) -> tuple[str, floa
         return "silent", 0
     score = found["stop"]["noul"]
     if decisions.asks_to_stop(State.OPENING, found, language, said):
-        return "final", score
+        return ("final" if decisions.is_for_good(found) else "pause"), score
     if decisions.may_want_to_stop(State.OPENING, found, language, said):
         return "pause", score
     return "none", score
 
 
-async def main(languages: list[Language], show: bool, pretend: bool) -> None:
-    client, gate = None if pretend else voice.client(), asyncio.Semaphore(4)
+async def main(languages: list[Language], file: str, show: bool, pretend: bool) -> None:
+    sentences = json.loads((ROOT / f"backend/evals/{file}.json").read_text(encoding="utf-8"))
+    prism.SECOND_LOOK_SECONDS = 30  # nobody is on the line, and Sarvam may refuse for a moment
+    client, gate = None if pretend else voice.client(), asyncio.Semaphore(3)
     total: dict[str, Counter] = {"stop": Counter(), "not_stop": Counter()}
     for language in languages:
         line = [f"{language}"]
         for kind, count in total.items():
-            texts = SENTENCES[language][kind]
+            texts = sentences[language][kind]
             if pretend:
                 found = [("words" if last_net.may_be_a_stop(t) else "none", 0) for t in texts]
             else:
@@ -71,7 +75,9 @@ async def main(languages: list[Language], show: bool, pretend: bool) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Stops in dialect")
     parser.add_argument("--language", type=Language, choices=list(Language))
+    parser.add_argument("--file", choices=FILES, default=FILES[0])
     parser.add_argument("--show", action="store_true", help="print what went wrong")
     parser.add_argument("--pretend", action="store_true", help="ask nobody")
     args = parser.parse_args()
-    asyncio.run(main([args.language] if args.language else list(Language), args.show, args.pretend))
+    languages = [args.language] if args.language else list(Language)
+    asyncio.run(main(languages, args.file, args.show, args.pretend))

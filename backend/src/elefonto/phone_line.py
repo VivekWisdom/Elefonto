@@ -418,7 +418,7 @@ async def count_length(call_id: UUID, seconds: object) -> None:
 # --- after the call
 
 
-# Beside the events of a call: our words heard a stop, and Prism wasn't sure. It only pauses our calls.
+# Beside the events of a call: a stop of which nobody is sure enough. It only pauses our calls.
 MAY_STOP = "may_stop"
 
 
@@ -455,6 +455,9 @@ async def _said(sarvam, talk: recap.Talk) -> set[Event | str]:
         event = decisions.read(State.OPENING, found, talk.language, turn.text)
         # In one breath with an emergency, `read` gives only the emergency.
         stops = decisions.asks_to_stop(State.OPENING, found, talk.language, turn.text)
+        if stops and not decisions.is_for_good(found):
+            stops, event = False, None if event is Event.STOP else event
+            return {each for each in (event, MAY_STOP) if each}
         sure_stop |= stops
         doubt = decisions.may_want_to_stop(State.OPENING, found, talk.language, turn.text)
         return {

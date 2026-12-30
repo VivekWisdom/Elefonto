@@ -1540,13 +1540,15 @@
       "Call someone with a link, and say “Stop calling me” on the other side.",
       "Look at their page and at the calendar on yours.",
       "Try to send them a message.",
-      "Call another made-up person, in Hindi. On the other side say “यार, मत कर ना कॉल”, as among friends, and chat on. Then say it again."
+      "Call another made-up person, in Hindi. On the other side say “यार, मत कर ना कॉल”, as among friends, and chat on. Then say it again.",
+      "Call a third one, and say “Why did you stop calling me, are you upset?”."
     ],
     "good": [
       "The AI says that it won’t call again, and hangs up.",
       "There’s no button to call them any more, and you can’t undo it.",
       "They’re gone from suggestions and plans. If the app wasn’t sure, their page asks you to ask them first.",
-      "Said as among friends, the app may not be sure. Then the chat goes on the first time and ends with a goodbye the second time, and their page asks you to ask them first."
+      "Said as among friends, the app may not be sure. Then the chat goes on the first time and ends with a goodbye the second time, and their page asks you to ask them first.",
+      "The third one’s question changes nothing: the chat goes on, and you can call them again."
     ]
   },
   {

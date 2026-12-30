@@ -132,7 +132,8 @@ def test_prism_at_random_30_percent(line):
 
     line.sarvam = Sarvam(MEANS, sometimes, outage("429", ALWAYS))
     run(talk(line, HARMLESS, HARMLESS, ODD, STOP))
-    assert "stop_calls" in did(line)
+    # For good if Prism also answers the second time, and else until the user has asked them.
+    assert {"stop_calls", "may_have_stopped"} & set(did(line))
 
 
 def test_prism_saying_it_late_makes_a_stop_final(line):
@@ -496,3 +497,41 @@ def test_a_doubtful_stop_counts_while_we_translate_too(line):
 
     run(scenario())
     assert did(line) == ["may_have_stopped"]
+
+
+# --- Prism looks again when it sounded like a stop
+
+
+class LooksAgain(Sarvam):
+    """Sure at first that UPSET is a stop. The second time it knows better, or doesn't answer."""
+
+    def __init__(self, answers: bool) -> None:
+        super().__init__({UPSET: {"stop", "something_else"}})
+        self.answers, self.looks = answers, 0
+
+    async def _decide(self, *, questions, **more):
+        if "stop_again" in questions:
+            self.looks += 1
+            if not self.answers:
+                raise refusal()
+        return await super()._decide(questions=questions, **more)
+
+
+UPSET = "तुमने मुझे फ़ोन करना बंद क्यों कर दिया, नाराज़ हो क्या?"
+
+
+def test_a_reproach_changes_nothing(line):
+    line.sarvam = LooksAgain(True)
+    line.sarvam.means[UPSET] |= {"stop", "something_else"}
+    run(talk(line, HARMLESS, UPSET, UPSET))
+    assert line.sarvam.looks == 2, "only for what sounded like one"
+    assert not {"stop_calls", "may_have_stopped"} & set(did(line))
+    assert line.flow.outcome is not Outcome.STOPPED and "recap" in did(line)
+
+
+def test_unless_prism_answers_only_once(line):
+    """Then nobody is sure. The AI says goodbye, and the user has to ask them."""
+    line.sarvam = LooksAgain(False)
+    run(talk(line, UPSET))
+    assert line.flow.outcome is Outcome.STOPPED
+    assert "may_have_stopped" in did(line) and "stop_calls" not in did(line)

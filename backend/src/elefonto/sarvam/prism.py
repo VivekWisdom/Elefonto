@@ -18,6 +18,7 @@ logger = logging.getLogger("elefonto.prism")
 
 MODEL = "sarvam-prism"
 TIMEOUT_SECONDS = 1.5
+SECOND_LOOK_SECONDS = 1.5  # beside that, and only when it sounded like a stop
 TOLD_SECONDS = 8  # after the call
 RETRY_SECONDS = 0.5  # after a rate limit, then twice as long each time, or we would keep it up
 OVERLAP_TIMEOUT_SECONDS = 0.5  # the companion is still talking over them while we wait
@@ -34,6 +35,7 @@ class Reading(NamedTuple):
     breaks_off: float | None = None
     more: float | None = None  # they will go on by themselves
     may_stop: bool = False  # Prism doubts that it is a stop, but our word lists hear one
+    ask_them: bool = False  # it is a stop, but only the user can make it one for good
 
 
 def joined(whole: Reading, alone: Reading) -> Reading:
@@ -44,7 +46,9 @@ def joined(whole: Reading, alone: Reading) -> Reading:
     elif stops:
         event = Event.STOP
     may_stop = (whole.may_stop or alone.may_stop) and not stops
-    return whole._replace(event=event, stops=stops, may_stop=may_stop)
+    sure = any(one.stops and not one.ask_them for one in (whole, alone))
+    ask_them = (whole.ask_them or alone.ask_them) and not sure
+    return whole._replace(event=event, stops=stops, may_stop=may_stop, ask_them=ask_them)
 
 
 async def ask(sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]) -> dict:
@@ -59,7 +63,21 @@ def turn(said: str, language: Language, asked: str = "") -> dict[str, str]:
 async def ask_safely(
     timeout: float, sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]
 ) -> dict | None:
-    """The answers, or None if Prism didn't give them in time."""
+    """The answers, or None if Prism didn't give them in time. Where it sounded like "stop calling me",
+    Prism looks at it a second time, wherever that is asked."""
+    found = await _ask_safely(timeout, sarvam, questions, state)
+    said = state.get("person_replied", "")
+    if found is None or not decisions.needs_a_second_look(found, said):
+        return found
+    again = await _ask_safely(
+        min(timeout, SECOND_LOOK_SECONDS), sarvam, decisions.SECOND_LOOK, state
+    )
+    return found | (again or {decisions.UNCONFIRMED: {"type": "noul", "noul": 1}})
+
+
+async def _ask_safely(
+    timeout: float, sarvam: AsyncSarvamAI, questions: dict, state: dict[str, str]
+) -> dict | None:
 
     async def until_it_answers() -> dict:
         wait = RETRY_SECONDS
@@ -92,16 +110,18 @@ async def understand(
     questions = decisions.questions(state, language, written=written, quick=quick)
     try:
         found = await ask_safely(seconds, sarvam, questions, turn(said, language, asked))
+        stops = decisions.asks_to_stop(state, found, language, said)
         return Reading(
             decisions.read(state, found, language, said),
             decisions.is_unfinished(found),
             decisions.refuses_mood(found),
-            decisions.asks_to_stop(state, found, language, said),
+            stops,
             kept_words.refuses_words(found),
             found is None,
             decisions.score(found, "unfinished"),
             decisions.score(found, "more"),
             decisions.may_want_to_stop(state, found, language, said),
+            stops and not decisions.is_for_good(found),
         )
     except Exception as error:  # noqa: BLE001  whatever it was, the turn must be read again
         logger.warning("Prism's answer was no use (%s)", type(error).__name__)

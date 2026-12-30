@@ -1100,14 +1100,15 @@ class Call:
             # Not an answer, or the call moved on while it was being read. Only safety matters.
             self.act_on_safety(reading)
             return True
+        unsure_since = datetime.now(UTC) if reading.ask_them else None
         if event is Event.EMERGENCY and reading.stops:
-            self.keep_stop()
+            self.keep_stop(unsure_since)
         if state is State.WRAP_UP and event is None:
             refused = reading.no_words or (self.words and self.words.refused)
             if not refused:  # the user would read it, and is never told of a no
                 self.note = said.strip()[:200]
             event = Event.GAVE_TIME
-        if event and self.dispatch(event):
+        if event and self.dispatch(event, unsure_since=unsure_since):
             return True
         if state is not State.COMPANION:
             return True
@@ -1158,19 +1159,20 @@ class Call:
         if self.words and self.words.heard(reading, in_chat=in_chat):
             self.save(lambda: saved_words.refuse(self.person.id))
 
-    def act_on_safety(self, reading: prism.Reading) -> None:
+    def act_on_safety(self, reading: prism.Reading, said_at: datetime | None = None) -> None:
+        unsure_since = (said_at or datetime.now(UTC)) if reading.ask_them else None
         if reading.event is Event.EMERGENCY and reading.stops:
             # Only the emergency decides what the AI does next, but the stop counts too.
-            self.keep_stop()
+            self.keep_stop(unsure_since)
         if reading.event in (Event.STOP, Event.EMERGENCY):
-            self.dispatch(reading.event)
+            self.dispatch(reading.event, unsure_since=unsure_since)
 
     def read_late(self, turn: Turn, reading: prism.Reading) -> None:
         """Prism has read a turn that it didn't answer for at first."""
         self.keep_wishes(reading, in_chat=turn.in_chat)
         if reading.no_words and turn.state is State.WRAP_UP:
             self.note = None
-        self.act_on_safety(reading)
+        self.act_on_safety(reading, turn.at)
 
     def looked(self, turn: Turn, found: safety.Found) -> None:
         """105B or the word lists have looked at a turn that Prism didn't read."""
