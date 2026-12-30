@@ -62,6 +62,8 @@ Tried on 28 December with Sarvam's real models, in all 11 languages: 5 stops, 5 
 
 ## Three ways to ring
 
+Since 30 December there is a fourth, through Sarvam's agent, which has a number and has rung real phones: [calls-to-phones.md](calls-to-phones.md) has all of them.
+
 | Way | They need | Good | Not good |
 |---|---|---|---|
 | **1. Our Android app** | The app, once | Rings today, costs nothing for each call | Older relatives need help once. No iPhone yet |
