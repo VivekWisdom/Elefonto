@@ -14,7 +14,7 @@ test("only pages that are open to everyone are counted", () => {
   // A new page isn't counted until someone decides that it may be.
   assert.deepEqual(
     folders.filter((folder) => !isCounted(folder)).sort(),
-    ["(app)", "app", "call", "connect", "family", "help", "judges", "message", "ring", "setup", "suggest-language", "sw.js", "talk"],
+    ["(app)", "app", "call", "connect", "family", "help", "judges", "message", "phone", "ring", "setup", "suggest-language", "sw.js", "talk"],
   );
   assert.equal(isCounted(null), false);
 });
@@ -26,7 +26,7 @@ test("no code and no question in an address is sent", () => {
 });
 
 test("a private link is never sent, whatever asks for it", () => {
-  for (const path of ["/call?in=hi#id", "/message#code", "/connect#code", "/family#code", "/help#id", "/people/12", "/ring?person=12"])
+  for (const path of ["/call?in=hi#id", "/message#code", "/connect#code", "/family#code", "/help#id", "/people/12", "/ring?person=12", "/phone?person=12"])
     assert.equal(sent(path), null, path);
 });
 
