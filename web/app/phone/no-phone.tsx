@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { TheirNumber } from "@/app/(app)/people/[id]/their-number";
+import { Side } from "@/components/alone";
 import { AskFirst } from "@/components/ask-first";
 import { Back } from "@/components/back";
 import { useWords } from "@/components/screens";
@@ -33,37 +34,39 @@ export function NoPhone({ person, reason, onChange }: Props) {
           {whyNoPhone(reason, person.name, words) ?? t.why.nothing}
         </p>
       </div>
-      <div className="flex flex-col gap-4 text-left">
-        {lacks === "number" && <TheirNumber person={person} again onDone={onChange} />}
-        {(lacks === "yes" || lacks === "still yes") && (
-          <AskFirst
-            key={reason}
-            person={person}
-            // Without any yes they are asked about all calls. Then the message speaks of links as well.
-            forPhone={reason !== "no_consent"}
-            again={lacks === "still yes"}
-            onDone={onChange}
-          />
-        )}
-        {lacks === "on their page" && (
-          <Link href={`/people/${person.id}`} className={primary}>
-            {words.setupReady.see(person.name)}
-          </Link>
-        )}
-        {reason === "no_minutes" && (
-          <Link href="/settings" className={primary}>
-            {t.toSettings}
-          </Link>
-        )}
-        {canSend && (
-          <Link href={`/ring?person=${person.id}&link=1`} className={lacks || reason === "no_minutes" ? secondary : primary}>
-            {words.account.linkInstead}
-          </Link>
-        )}
-        <Back to="/" center>
-          {words.ring.backToToday}
-        </Back>
-      </div>
+      <Side>
+        <div className="flex flex-col gap-4 text-left">
+          {lacks === "number" && <TheirNumber person={person} again onDone={onChange} />}
+          {(lacks === "yes" || lacks === "still yes") && (
+            <AskFirst
+              key={reason}
+              person={person}
+              // Without any yes they are asked about all calls. Then the message speaks of links as well.
+              forPhone={reason !== "no_consent"}
+              again={lacks === "still yes"}
+              onDone={onChange}
+            />
+          )}
+          {lacks === "on their page" && (
+            <Link href={`/people/${person.id}`} className={primary}>
+              {words.setupReady.see(person.name)}
+            </Link>
+          )}
+          {reason === "no_minutes" && (
+            <Link href="/settings" className={primary}>
+              {t.toSettings}
+            </Link>
+          )}
+          {canSend && (
+            <Link href={`/ring?person=${person.id}&link=1`} className={lacks || reason === "no_minutes" ? secondary : primary}>
+              {words.account.linkInstead}
+            </Link>
+          )}
+          <Back to="/" center>
+            {words.ring.backToToday}
+          </Back>
+        </div>
+      </Side>
     </>
   );
 }

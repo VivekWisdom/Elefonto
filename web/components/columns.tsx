@@ -34,6 +34,8 @@ export function Column({ className = "", children }: Props) {
  * short there, or the elephant's would cover its end. */
 export const sheet =
   "wide:rounded-3xl wide:bg-white wide:p-6 wide:shadow-sm wide:shadow-foreground/10 wide:[&_[data-foot]]:bg-white wide:[&_button[type=submit]]:max-w-80 wide:[&_button[type=submit]~button]:max-w-80";
+/** Around the columns of a page with little on it, which stands in the middle of a phone. */
+export const middle = "flex flex-1 flex-col justify-center gap-8 wide:contents";
 /** The page's heading, above both columns. */
 export const above = "wide:col-span-full";
 /** A form over the whole width, with its short fields in pairs. What has `above` takes a whole line. */

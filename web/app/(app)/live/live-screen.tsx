@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Column, Columns, middle, sheet } from "@/components/columns";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
@@ -100,14 +101,22 @@ function Call({ id }: { id: string }) {
 
   if (!live || gone || live.state === "over") {
     return (
-      <div className="flex flex-1 flex-col justify-center gap-8 wide:justify-start" aria-live="polite">
-        {/* Without a call of theirs there is no summary to promise. */}
-        <h1 className={title}>{live && !gone ? t.over : words.ring.ended}</h1>
-        {live && (
-          <Link href={`/people/${live.person_id}`} className={secondary}>
-            {live.name}
-          </Link>
-        )}
+      <div className={middle} aria-live="polite">
+        <Columns>
+          <Column>
+            <div className={sheet}>
+              {/* Without a call of theirs there is no summary to promise. */}
+              <h1 className={title}>{live && !gone ? t.over : words.ring.ended}</h1>
+            </div>
+          </Column>
+          <Column>
+            {live && (
+              <Link href={`/people/${live.person_id}`} className={secondary}>
+                {live.name}
+              </Link>
+            )}
+          </Column>
+        </Columns>
       </div>
     );
   }
@@ -122,24 +131,30 @@ function Call({ id }: { id: string }) {
           : t.ringBack;
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-8 wide:justify-start">
-      <div className="flex flex-col gap-4">
-        <h1 className={title}>{t.title(live.name)}</h1>
-        {/* Always there, so that a screen reader notices when it gets its text. */}
-        <p ref={status} tabIndex={-1} aria-live="polite" className="text-2xl outline-none">
-          {line}
-        </p>
-      </div>
-      {live.can_join && (
-        <button type="button" onClick={join} disabled={busy} className={primary}>
-          {t.join}
-        </button>
-      )}
-      {notSent && (
-        <p role="alert" className="text-xl text-danger">
-          {words.ring.didntGoThrough}
-        </p>
-      )}
+    <div className={middle}>
+      <Columns>
+        <Column>
+          <div className={`flex flex-col gap-4 ${sheet}`}>
+            <h1 className={title}>{t.title(live.name)}</h1>
+            {/* Always there, so that a screen reader notices when it gets its text. */}
+            <p ref={status} tabIndex={-1} aria-live="polite" className="text-2xl outline-none">
+              {line}
+            </p>
+          </div>
+        </Column>
+        <Column>
+          {live.can_join && (
+            <button type="button" onClick={join} disabled={busy} className={primary}>
+              {t.join}
+            </button>
+          )}
+          {notSent && (
+            <p role="alert" className="text-xl text-danger">
+              {words.ring.didntGoThrough}
+            </p>
+          )}
+        </Column>
+      </Columns>
     </div>
   );
 }

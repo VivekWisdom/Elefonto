@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Now } from "@/app/talk/line";
+import { Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
@@ -364,41 +365,43 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
             <p className="text-xl font-semibold">{t.minutesLeft(left.toLocaleString(words.locale))}</p>
           )}
         </Now>
-        <Foot>
-          {problem}
-          <button
-            type="button"
-            disabled={busy}
-            className={primary}
-            onClick={() => {
-              if (phase === "start") return press(false);
-              setAgreed(true);
-              void start(true, toPhone);
-            }}
-          >
-            {busy ? words.oneMoment : ring.callNow}
-          </button>
-        </Foot>
-        <div className="-mt-4 flex flex-col gap-4">
-          {phase === "start" && ways?.own_phone && (
-            <button type="button" disabled={busy} className={secondary} onClick={() => press(true)}>
-              {t.onMine}
+        <Side>
+          <Foot>
+            {problem}
+            <button
+              type="button"
+              disabled={busy}
+              className={primary}
+              onClick={() => {
+                if (phase === "start") return press(false);
+                setAgreed(true);
+                void start(true, toPhone);
+              }}
+            >
+              {busy ? words.oneMoment : ring.callNow}
             </button>
-          )}
-          {phase === "start" && (
-            <div className="text-left">
-              <Fold title={t.others}>
-                {other.map((way) => (
-                  <Link key={way} href={`/ring?person=${person.id}&by=${way}`} className={secondary}>
-                    {way === "whatsapp" ? t.onWhatsapp : t.onTheirPhone}
-                  </Link>
-                ))}
-                {byLink(secondary)}
-              </Fold>
-            </div>
-          )}
-          {back}
-        </div>
+          </Foot>
+          <div className="-mt-4 flex flex-col gap-4">
+            {phase === "start" && ways?.own_phone && (
+              <button type="button" disabled={busy} className={secondary} onClick={() => press(true)}>
+                {t.onMine}
+              </button>
+            )}
+            {phase === "start" && (
+              <div className="text-left">
+                <Fold title={t.others}>
+                  {other.map((way) => (
+                    <Link key={way} href={`/ring?person=${person.id}&by=${way}`} className={secondary}>
+                      {way === "whatsapp" ? t.onWhatsapp : t.onTheirPhone}
+                    </Link>
+                  ))}
+                  {byLink(secondary)}
+                </Fold>
+              </div>
+            )}
+            {back}
+          </div>
+        </Side>
       </>
     );
   }
@@ -412,16 +415,18 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
           what={phase === "found" ? t.stillOn(name) : t.lost}
           more={phase === "lost" ? t.lostText : undefined}
         />
-        <div className="flex flex-col gap-4">
-          {help}
-          {problem}
-          <button type="button" disabled={busy} className={primary} onClick={() => void goBack()}>
-            {busy ? words.oneMoment : t.goBack}
-          </button>
-          <button type="button" disabled={busy} className={secondary} onClick={hangUp}>
-            {t.hangUp}
-          </button>
-        </div>
+        <Side>
+          <div className="flex flex-col gap-4">
+            {help}
+            {problem}
+            <button type="button" disabled={busy} className={primary} onClick={() => void goBack()}>
+              {busy ? words.oneMoment : t.goBack}
+            </button>
+            <button type="button" disabled={busy} className={secondary} onClick={hangUp}>
+              {t.hangUp}
+            </button>
+          </div>
+        </Side>
       </>
     );
   }
@@ -439,26 +444,28 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
             </p>
           )}
         </Now>
-        <div className="flex flex-col gap-4">
-          {help}
-          {problem}
-          {there && silent && (
-            <button type="button" className={primary} onClick={listen}>
-              {t.goBack}
-            </button>
-          )}
-          {there && (
-            <button type="button" aria-pressed={muted} className={secondary} onClick={() => void mute(!muted)}>
-              {muted ? t.unmute : t.mute}
-            </button>
-          )}
-          {!(onMine && state === "talking") && (
-            <button type="button" className={danger} onClick={hangUp}>
-              {t.hangUp}
-            </button>
-          )}
-          {onMine && back}
-        </div>
+        <Side>
+          <div className="flex flex-col gap-4">
+            {help}
+            {problem}
+            {there && silent && (
+              <button type="button" className={primary} onClick={listen}>
+                {t.goBack}
+              </button>
+            )}
+            {there && (
+              <button type="button" aria-pressed={muted} className={secondary} onClick={() => void mute(!muted)}>
+                {muted ? t.unmute : t.mute}
+              </button>
+            )}
+            {!(onMine && state === "talking") && (
+              <button type="button" className={danger} onClick={hangUp}>
+                {t.hangUp}
+              </button>
+            )}
+            {onMine && back}
+          </div>
+        </Side>
       </>
     );
   }
@@ -468,31 +475,33 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
   return (
     <>
       <Now logo={end === "talked" ? "together" : end === "message" ? "goodbye" : "calm"} what={title} more={more} />
-      <div className="flex flex-col gap-4">
-        {help}
-        {problem}
-        {end === "talked" && (
-          <div className="text-left">
-            <OurTime person={person} />
-          </div>
-        )}
-        {said && (
-          <Link href={`/people/${person.id}`} className={primary}>
-            {words.setupReady.see(name)}
-          </Link>
-        )}
-        {end !== "talked" && (
-          <>
-            {!said && (
-              <button type="button" disabled={busy} className={primary} onClick={() => press(toPhone)}>
-                {busy ? words.oneMoment : ring.ringAgain}
-              </button>
-            )}
-            {byLink(said ? quiet : secondary)}
-          </>
-        )}
-        {back}
-      </div>
+      <Side>
+        <div className="flex flex-col gap-4">
+          {help}
+          {problem}
+          {end === "talked" && (
+            <div className="text-left">
+              <OurTime person={person} />
+            </div>
+          )}
+          {said && (
+            <Link href={`/people/${person.id}`} className={primary}>
+              {words.setupReady.see(name)}
+            </Link>
+          )}
+          {end !== "talked" && (
+            <>
+              {!said && (
+                <button type="button" disabled={busy} className={primary} onClick={() => press(toPhone)}>
+                  {busy ? words.oneMoment : ring.ringAgain}
+                </button>
+              )}
+              {byLink(said ? quiet : secondary)}
+            </>
+          )}
+          {back}
+        </div>
+      </Side>
     </>
   );
 

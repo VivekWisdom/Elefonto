@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import app from "../../../app.config.json";
+import { alone } from "@/components/alone";
 import { Fresh } from "@/components/fresh";
 import { Screens } from "@/components/screens";
 import { PhoneScreen } from "./phone-screen";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: app.name };
 export default function PhonePage({ searchParams }: PageProps<"/phone">) {
   return (
     <Screens>
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 px-6 py-8 text-center">
+      <main className={`${alone} justify-between gap-8 px-6 py-8 text-center`}>
         <Suspense>
           {searchParams.then(({ person }) => (
             <Fresh>

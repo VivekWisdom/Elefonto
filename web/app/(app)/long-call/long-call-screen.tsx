@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Column, Columns, middle, sheet } from "@/components/columns";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { Marked } from "@/components/marked";
@@ -79,33 +80,39 @@ function Alert({ id }: { id: string }) {
   const heading = state === "fine" ? t.isFine(name) : state === "over" ? t.over(name) : t.onOne(name);
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-8 wide:justify-start">
-      <div className="flex flex-col gap-4">
-        <h1 aria-live="polite" className={`${title} wrap-anywhere`}>
-          {heading}
-        </h1>
-        <p className="text-4xl font-semibold tabular-nums text-accent">
-          {t.lasted(minutesNow(told, seen.at, seen.now))}
-        </p>
-        {!over && <p className="text-xl">{state === "unknown" ? t.unknown : t.known}</p>}
-      </div>
-      <Link href={`/talk?person=${told.person_id}`} className={over ? secondary : primary}>
-        {words.today.call(name)}
-      </Link>
-      {!over && (
-        <div className={`${card} flex flex-col gap-3`}>
-          <p className="text-xl font-semibold">{t.say}</p>
-          <p className="text-lg">
-            <Marked text={t.numbers}>
-              {(number) => (
-                <a href={`tel:${number}`} className="font-semibold underline underline-offset-4">
-                  {number}
-                </a>
-              )}
-            </Marked>
-          </p>
-        </div>
-      )}
+    <div className={middle}>
+      <Columns>
+        <Column>
+          <div className={`flex flex-col gap-4 ${sheet}`}>
+            <h1 aria-live="polite" className={`${title} wrap-anywhere`}>
+              {heading}
+            </h1>
+            <p className="text-4xl font-semibold tabular-nums text-accent">
+              {t.lasted(minutesNow(told, seen.at, seen.now))}
+            </p>
+            {!over && <p className="text-xl">{state === "unknown" ? t.unknown : t.known}</p>}
+          </div>
+        </Column>
+        <Column>
+          <Link href={`/talk?person=${told.person_id}`} className={over ? secondary : primary}>
+            {words.today.call(name)}
+          </Link>
+          {!over && (
+            <div className={`${card} flex flex-col gap-3`}>
+              <p className="text-xl font-semibold">{t.say}</p>
+              <p className="text-lg">
+                <Marked text={t.numbers}>
+                  {(number) => (
+                    <a href={`tel:${number}`} className="font-semibold underline underline-offset-4">
+                      {number}
+                    </a>
+                  )}
+                </Marked>
+              </p>
+            </div>
+          )}
+        </Column>
+      </Columns>
     </div>
   );
 }

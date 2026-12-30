@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { alone, Side } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { ApiError, useLoad } from "@/lib/api";
 import { asCallLanguage, type CallLanguage } from "@/lib/call-languages";
@@ -30,10 +31,10 @@ export function AppScreen({ code }: { code: string }) {
   return (
     <main
       lang={htmlLang(language)}
-      className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-between gap-8 px-6 py-14 text-center"
+      className={`${alone} items-center justify-between gap-8 px-6 py-14 text-center`}
     >
       <div className="flex flex-1 flex-col justify-center gap-4">
-        <LogoMark className="mb-4 size-36 self-center" />
+        <LogoMark className="mb-4 size-36 self-center lg:self-start" />
         <h1 aria-live="polite" className="text-4xl leading-snug font-semibold text-balance">
           {invite
             ? t.ready(invite.user_name)
@@ -45,17 +46,19 @@ export function AppScreen({ code }: { code: string }) {
         </h1>
         {invite && <p className="text-2xl text-muted">{t.about}</p>}
       </div>
-      {invite && (
-        <div className="flex w-full flex-col gap-5">
-          <a
-            href={`${app.phoneId}://pair?code=${encodeURIComponent(code)}`}
-            className={primary}
-          >
-            {t.open}
-          </a>
-          <p className="text-xl text-muted">{t.without}</p>
-        </div>
-      )}
+      <Side>
+        {invite && (
+          <div className="flex w-full flex-col gap-5">
+            <a
+              href={`${app.phoneId}://pair?code=${encodeURIComponent(code)}`}
+              className={primary}
+            >
+              {t.open}
+            </a>
+            <p className="text-xl text-muted">{t.without}</p>
+          </div>
+        )}
+      </Side>
     </main>
   );
 }

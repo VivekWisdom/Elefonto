@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { alone, Side } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import type { End } from "@/lib/family/call";
 import type { Closed } from "@/lib/family/room";
@@ -56,36 +57,43 @@ export function NoWayIn({
   useEffect(() => top.current?.focus(), []);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6 py-10">
-      <LogoMark state={why === "left" || why === "ended" ? "goodbye" : "calm"} className="size-28 self-center" />
-      <h1 ref={top} tabIndex={-1} className={`${title} text-center outline-none`}>
-        {headline}
-      </h1>
-      <p className="text-center text-2xl text-muted">{about}</p>
-      {again && (
-        <button type="button" onClick={onAgain} className={primary}>
-          {again}
-        </button>
-      )}
-      {why === "oldBrowser" && (
-        <button
-          type="button"
-          className={primary}
-          onClick={() =>
-            void navigator.clipboard?.writeText(window.location.href).then(
-              () => setCopied(true),
-              () => null,
-            )
-          }
-        >
-          {copied ? t.copied : t.copyLink}
-        </button>
-      )}
-      {host && (
-        <Link href="/people/family" className={`${quiet} flex items-center justify-center`}>
-          {t.toApp}
-        </Link>
-      )}
+    <main className={`${alone} justify-center gap-6 px-6 py-10`}>
+      <div className="contents lg:flex lg:flex-col lg:gap-6">
+        <LogoMark
+          state={why === "left" || why === "ended" ? "goodbye" : "calm"}
+          className="size-28 self-center lg:self-start"
+        />
+        <h1 ref={top} tabIndex={-1} className={`${title} text-center outline-none lg:text-left`}>
+          {headline}
+        </h1>
+        <p className="text-center text-2xl text-muted lg:text-left">{about}</p>
+      </div>
+      <Side>
+        {again && (
+          <button type="button" onClick={onAgain} className={primary}>
+            {again}
+          </button>
+        )}
+        {why === "oldBrowser" && (
+          <button
+            type="button"
+            className={primary}
+            onClick={() =>
+              void navigator.clipboard?.writeText(window.location.href).then(
+                () => setCopied(true),
+                () => null,
+              )
+            }
+          >
+            {copied ? t.copied : t.copyLink}
+          </button>
+        )}
+        {host && (
+          <Link href="/people/family" className={`${quiet} flex items-center justify-center`}>
+            {t.toApp}
+          </Link>
+        )}
+      </Side>
     </main>
   );
 }

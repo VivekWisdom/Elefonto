@@ -4,6 +4,7 @@ import type { Room } from "livekit-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { alone, Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
 import { Chevron } from "@/components/chevron";
@@ -536,7 +537,7 @@ export function RingScreen({
 
   if (!people || !person || (by && ((!me && !noMe) || (dials && !call && !ways.data && !ways.failed)))) {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-6 py-14">
+      <main className={`${alone} justify-center gap-4 px-6 py-14`}>
         {people && !person ? (
           <>
             <p className="text-xl">{words.personGone}</p>
@@ -676,13 +677,17 @@ export function RingScreen({
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 px-6 py-8">
+    <main className={`${alone} justify-between gap-8 px-6 py-8`}>
       {way === "live" && (
         <p className="self-start rounded-2xl bg-[#f2b134] px-4 py-1.5 text-lg leading-snug font-semibold text-[#2b211b]">
           {words.practice.label(name)}
         </p>
       )}
-      <div className="flex flex-1 flex-col justify-center gap-4" aria-live="polite">
+      {/* After a call there is much to read beside it, so it stands at the top. */}
+      <div
+        className={`flex flex-1 flex-col justify-center gap-4 ${ended ? "lg:self-start" : ""}`}
+        aria-live="polite"
+      >
         {call && !confirming && !cannot && !urgent && (
           <LogoMark
             state={beforeThem && status.state !== "ringing" ? "calm" : logoFor(status, aiHere)}
@@ -727,6 +732,7 @@ export function RingScreen({
         {limit && <p className="text-xl">{words.limits[limit]}</p>}
         {(error || limit) && !call && !person.is_practice && <TryLink full={limit} />}
       </div>
+      <Side>
       {call && ended && status.outcome === "companion" && (
         <RecapView key={call.id} callId={call.id} hostKey={call.host_key} person={call.person} />
       )}
@@ -937,6 +943,7 @@ export function RingScreen({
             wayBack
           ))}
       </div>
+      </Side>
     </main>
   );
 }

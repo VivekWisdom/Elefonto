@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { alone, Side } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { ApiError, api, askForSound } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
@@ -212,63 +213,67 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
     return (
       <main
         lang={htmlLang(language)}
-        className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 py-10 wrap-anywhere"
+        className={`${alone} gap-6 px-6 py-10 wrap-anywhere`}
       >
-        <h1 aria-live="polite" className="text-3xl leading-snug font-semibold text-balance">
-          {headline}
-        </h1>
-        {/* Only text, exactly as it was typed: nothing in it becomes a link or a part of the page. */}
-        {waiting.text !== undefined && (
-          <p lang={langOf(waiting.text)} className={`${card} text-2xl whitespace-pre-wrap`}>
-            {waiting.text}
-          </p>
-        )}
-        {!waiting.can_open && waiting.can_answer && <p className="text-2xl">{link.notAgain}</p>}
-        {said}
-        {unchecked && call112}
-        {answer === "speaking" ? (
-          <button type="button" className={danger} onClick={() => recording.current?.stop()}>
-            {t.done}
-          </button>
-        ) : (
-          waiting.can_answer && (
-            <form
-              className="flex flex-col gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void writeBack();
-              }}
-            >
-              <textarea
-                required
-                rows={2}
-                maxLength={LONGEST}
-                aria-label={own.write}
-                placeholder={own.write}
-                value={typed}
-                readOnly={answer === "sending"}
-                onChange={(event) => setTyped(event.target.value)}
-                className={`${field} field-sizing-content max-h-60 py-3 text-2xl`}
-              />
-              {typed.trim() ? (
-                <button type="submit" disabled={answer === "sending"} className={primary}>
-                  {answer === "sending" ? t.sending : own.send}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={answer === "sending"}
-                  className={`${secondary} min-h-16 text-2xl`}
-                  onClick={speak}
-                >
-                  {answer === "sending" ? t.sending : t.answer}
-                </button>
-              )}
-              <p className={hint}>{own.about(user)}</p>
-            </form>
-          )
-        )}
-        <div className="mt-auto pt-6">{ending}</div>
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <h1 aria-live="polite" className="text-3xl leading-snug font-semibold text-balance">
+            {headline}
+          </h1>
+          {/* Only text, exactly as it was typed: nothing in it becomes a link or a part of the page. */}
+          {waiting.text !== undefined && (
+            <p lang={langOf(waiting.text)} className={`${card} text-2xl whitespace-pre-wrap lg:bg-background lg:shadow-none`}>
+              {waiting.text}
+            </p>
+          )}
+          {!waiting.can_open && waiting.can_answer && <p className="text-2xl">{link.notAgain}</p>}
+        </div>
+        <Side>
+          {said}
+          {unchecked && call112}
+          {answer === "speaking" ? (
+            <button type="button" className={danger} onClick={() => recording.current?.stop()}>
+              {t.done}
+            </button>
+          ) : (
+            waiting.can_answer && (
+              <form
+                className="flex flex-col gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void writeBack();
+                }}
+              >
+                <textarea
+                  required
+                  rows={2}
+                  maxLength={LONGEST}
+                  aria-label={own.write}
+                  placeholder={own.write}
+                  value={typed}
+                  readOnly={answer === "sending"}
+                  onChange={(event) => setTyped(event.target.value)}
+                  className={`${field} field-sizing-content max-h-60 py-3 text-2xl`}
+                />
+                {typed.trim() ? (
+                  <button type="submit" disabled={answer === "sending"} className={primary}>
+                    {answer === "sending" ? t.sending : own.send}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={answer === "sending"}
+                    className={`${secondary} min-h-16 text-2xl`}
+                    onClick={speak}
+                  >
+                    {answer === "sending" ? t.sending : t.answer}
+                  </button>
+                )}
+                <p className={hint}>{own.about(user)}</p>
+              </form>
+            )
+          )}
+          <div className="mt-auto pt-6 lg:mt-0">{ending}</div>
+        </Side>
       </main>
     );
   }
@@ -276,10 +281,10 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
   return (
     <main
       lang={htmlLang(language)}
-      className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-between gap-8 px-6 py-14 text-center wrap-anywhere"
+      className={`${alone} items-center justify-between gap-8 px-6 py-14 text-center wrap-anywhere`}
     >
       <div className="flex flex-1 flex-col justify-center gap-4">
-        {!emergency && !unchecked && <LogoMark className="mb-4 size-36 self-center" />}
+        {!emergency && !unchecked && <LogoMark className="mb-4 size-36 self-center lg:self-start" />}
         <h1
           ref={top}
           tabIndex={-1}
@@ -304,45 +309,47 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
         )}
         {said}
       </div>
-      {emergency || (over && unchecked) ? (
-        call112
-      ) : (
-        waiting &&
-        !quietNow && (
-          <div className="flex w-full flex-col gap-4">
-            {unchecked && call112}
-            {answer === "speaking" ? (
-              <button type="button" className={danger} onClick={() => recording.current?.stop()}>
-                {t.done}
-              </button>
-            ) : (
-              <>
-                {mayAnswer && (
-                  <button
-                    type="button"
-                    disabled={answer === "sending"}
-                    className={primary}
-                    onClick={speak}
-                  >
-                    {answer === "sending" ? t.sending : t.answer}
-                  </button>
-                )}
-                {canHear && (
-                  <button
-                    type="button"
-                    disabled={answer === "sending" || ["loading", "playing"].includes(clip.state)}
-                    className={mayAnswer || clip.heard ? `${secondary} min-h-16 text-2xl` : primary}
-                    onClick={listen}
-                  >
-                    {clip.heard ? t.again : t.listen}
-                  </button>
-                )}
-                {ending}
-              </>
-            )}
-          </div>
-        )
-      )}
+      <Side>
+        {emergency || (over && unchecked) ? (
+          call112
+        ) : (
+          waiting &&
+          !quietNow && (
+            <div className="flex w-full flex-col gap-4">
+              {unchecked && call112}
+              {answer === "speaking" ? (
+                <button type="button" className={danger} onClick={() => recording.current?.stop()}>
+                  {t.done}
+                </button>
+              ) : (
+                <>
+                  {mayAnswer && (
+                    <button
+                      type="button"
+                      disabled={answer === "sending"}
+                      className={primary}
+                      onClick={speak}
+                    >
+                      {answer === "sending" ? t.sending : t.answer}
+                    </button>
+                  )}
+                  {canHear && (
+                    <button
+                      type="button"
+                      disabled={answer === "sending" || ["loading", "playing"].includes(clip.state)}
+                      className={mayAnswer || clip.heard ? `${secondary} min-h-16 text-2xl` : primary}
+                      onClick={listen}
+                    >
+                      {clip.heard ? t.again : t.listen}
+                    </button>
+                  )}
+                  {ending}
+                </>
+              )}
+            </div>
+          )
+        )}
+      </Side>
     </main>
   );
 }
