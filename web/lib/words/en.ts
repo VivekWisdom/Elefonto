@@ -593,6 +593,7 @@ export const en = {
     ready: "Ready to talk. You can call each other now.",
     onLine: `They’re on the phone with ${app.name} AI now.`,
     wrote: "A new message for you.",
+    missed: "A missed call from their number.",
     timed: `${app.name} AI rings them soon. Open this to skip it.`,
     notReached: `${app.name} AI didn’t get to talk to them. You can call them yourself.`,
     works: "Notifications work. This is how they look.",
@@ -1515,6 +1516,104 @@ export const en = {
     end: "End the call",
     endAsk: "End it for everyone? Then the link stops working too.",
     endYes: "Yes, end it",
+  },
+
+  /** Calls to ordinary phones. Shown only to whoever can make them. */
+  phones: {
+    about: `Their phone rings. ${app.name} AI speaks first and says that it’s an AI. Sarvam records the call and keeps it for a day.`,
+    aboutJoin: `Their phone rings. ${app.name} AI speaks first and says that it’s an AI. Once they can talk, you join.`,
+    minutesLeft: (count: string) => `Minutes left: ${count}`,
+    onMine: "Talk on my own phone instead",
+    others: "Another way",
+    onWhatsapp: "Ring them on WhatsApp",
+    onTheirPhone: "Ring their ordinary phone",
+    waitHere: "Keep this page open. You’re connected once they say that they can talk.",
+    asking: `${app.name} AI is asking if they can talk now.`,
+    connecting: "You’re being connected",
+    yourPhone: "Once they can talk, your own phone rings. You can close this page.",
+    yourPhoneRings: "Your own phone is ringing",
+    pickUp: "Pick it up to talk.",
+    hangUpThere: "You’re talking on your own phone. Hang up there to end the call.",
+    mute: "Switch my microphone off",
+    unmute: "Switch my microphone on",
+    muted: "Your microphone is off. They can’t hear you.",
+    hangUp: "Hang up",
+    gettingReady: "Getting ready",
+    gettingReadyText: "In a few seconds their phone rings. Keep this page open.",
+
+    // How it ended. The rest is in `timed`.
+    notReachable: "Their phone can’t be reached",
+    notReachableText: "It may be switched off or have no signal.",
+    hungUp: "They hung up at once",
+    message: "There’s a message for you",
+    messageSoon: (name: string) => `It will soon be on ${name}’s page.`,
+    didntTalk: "You two didn’t talk this time",
+    didntTalkText: (name: string) =>
+      `Someone picked up. If they said anything, it will soon be on ${name}’s page.`,
+    gaveUp: "You hung up",
+    gaveUpText: `Their phone may ring on for a moment. If someone picks up, ${app.name} AI takes a message.`,
+    lost: "The connection broke",
+    lostText: "If the call is still going on, you can go back into it.",
+    stillOn: (name: string) => `Your call with ${name} is still going on`,
+    goBack: "Back into the call",
+    leftPage: "This page was loaded again during the call, so you can’t go back into it.",
+
+    /** Why no phone rings. The other reasons are in `whyNot` and `aiLine`. */
+    why: {
+      nothing: "No phone can be rung for this person right now.",
+      rang_enough: "Their phone has rung often enough for today. Try again tomorrow.",
+      still_ringing: "Their phone may still be ringing from the last call. Wait a moment.",
+      no_own_number: "Save your own number in Settings first.",
+      no_minutes: "You have no minutes left for calls to phones.",
+    },
+    toSettings: "Go to Settings",
+
+    whatsapp: {
+      title: "Calls on WhatsApp",
+      about: `If they allow it, their WhatsApp can ring when you press Call. ${app.name} AI speaks first and says that it’s an AI.`,
+      ask: "Ask them on WhatsApp",
+      next: "They get one message on WhatsApp and can say yes or no there. Nothing rings before their yes.",
+      asked: (date: string) => `You asked on ${date}. There is no answer yet.`,
+      allowed: "They said yes to calls on WhatsApp.",
+      until: (date: string) => `Their yes lasts until ${date}.`,
+      refused: "They don’t want calls on WhatsApp.",
+      over: "Their yes to calls on WhatsApp has ended.",
+      wait: "WhatsApp allows only a few such messages. Wait a few days before you ask again.",
+    },
+
+    missed: {
+      rang: (name: string) => `A missed call from ${name}’s number`,
+      away: "Put this away",
+      title: "A missed call means “call me”",
+      about:
+        "They ring this number once and hear a busy tone. That is right, and it costs them nothing. Today then shows you the missed call. It works for everyone whose number you saved on their page.",
+    },
+
+    money: {
+      title: "Minutes for calls to phones",
+      until: (date: string) => `Your plan runs until ${date}.`,
+      buy: "Buy minutes",
+      plan: (minutes: string, price: string, days: string) =>
+        `${minutes} minutes for ${price}, valid for ${days} days`,
+      pay: "You pay on a page of Razorpay. This app never sees your card or bank details.",
+      cannotPay: "Minutes can’t be bought right now.",
+      waiting: "If you paid, your minutes appear here once Razorpay has confirmed it. That can take a few minutes.",
+      arrived: "Your minutes are here.",
+      lines: "What came in and was used",
+      bought: "Bought",
+      used: "Call",
+      usedWith: (name: string) => `Call with ${name}`,
+      free: "Free minutes",
+      given_back: "Given back",
+      minutes: (count: string) => `${count} min`,
+    },
+
+    own: {
+      title: "Talk on your own phone",
+      about:
+        "A call to someone’s ordinary phone can then come to your phone, not to the browser. The app keeps your number, locked, and shows only its last four digits. Outside India, start with + and the country code.",
+      number: "Your phone number",
+    },
   },
 
   /** The guard that answers strangers (`core/guard.py`). `stranger` and `says` are the same in `rings.py`. */

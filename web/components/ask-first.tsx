@@ -36,7 +36,7 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
   // Hardly anyone can have phones rung (`rings_phones`), and for all the others nothing more is asked.
   const path = `/api/people/${person.id}`;
   const mayAsk = !again && !forPhone && person.is_adult;
-  const asks = mayAsk && me?.rings_phones === true;
+  const asks = mayAsk && (me?.rings_phones || me?.calls_phones) === true;
   const ring = useLoad<{ asks?: boolean }>(asks ? `${path}/phone-ring` : null);
   const known = !mayAsk || (asked && (!asks || Boolean(ring.data || ring.failed)));
   const phone = forPhone || (asks && ring.data?.asks === true);

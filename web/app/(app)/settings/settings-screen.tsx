@@ -12,7 +12,10 @@ import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { NotificationSettings } from "@/components/notifications";
 import { OwnHoursSettings } from "@/components/own-hours";
+import { MissedNumber } from "@/components/missed-calls";
+import { OwnNumber } from "@/components/own-number";
 import { PhoneLine } from "@/components/phone-line";
+import { PhoneMinutes } from "@/components/phone-minutes";
 import { LanguageChoice, useWords } from "@/components/screens";
 import { ShareApp } from "@/components/share-app";
 import { SpokenAnswers } from "@/components/spoken-answers";
@@ -66,6 +69,9 @@ export function SettingsScreen() {
           {me.can_keep_words && <AboutMe />}
 
           <PhoneLine />
+          {me.takes_missed_calls && <MissedNumber />}
+          {me.phone_money && <PhoneMinutes />}
+          {me.calls_phones && <OwnNumber />}
         </div>
       </Column>
 

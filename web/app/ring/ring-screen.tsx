@@ -30,12 +30,15 @@ import type { CallLanguage } from "@/lib/call-languages";
 import { htmlLang, langOf } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { type Me, openingFor, type Person, type Refusal, type Style } from "@/lib/people";
+import { notNow } from "@/lib/not-now";
+import { type ByPhone, keepDialled, keptDialled, ringsPhone, type Ways, whyNoPhone } from "@/lib/phones";
 import { type Asked, moved, questionNow } from "@/lib/questions";
 import { openFromApp } from "@/lib/their-side";
 import { messageWithLink } from "@/lib/to-them";
-import { clockIn, dateIn, dayIn, ownZone, sameClock, slotIn } from "@/lib/times";
+import { dateIn, ownZone } from "@/lib/times";
 import { chip, danger, hint, primary, quiet, secondary } from "@/lib/ui";
 import type { Words } from "@/lib/words";
+import { isBefore, phoneText, stopRinging, useDial } from "./by-phone";
 import { RecapView } from "./recap";
 import { SendLink } from "./send-link";
 
@@ -81,7 +84,10 @@ function wasACall(outcome: CallStatus["outcome"]) {
 function logoFor({ state, outcome }: CallStatus, aiHere: boolean): LogoState {
   switch (state) {
     case "waiting":
+    case "ringing":
       return "ringing";
+    case "ready":
+      return "calm";
     case "opening":
       return "hello";
     case "checking_me":
@@ -140,37 +146,20 @@ function describe(
   return text[state] ?? [""];
 }
 
-/** Why the app asks before calling outside the times that suit them. */
-function notNow({ timezone: zone, availability, next_good }: Person, words: Words) {
-  const t = words.ring;
-  const today = dateIn(zone);
-  const clock = clockIn(zone, undefined, words);
-  const now = availability.away.some(({ from, to }) => from <= today && today <= to)
-    ? t.awayToday
-    : sameClock(zone)
-      ? t.notNow(clock)
-      : t.notNowThere(clock);
-  if (!next_good) return now;
-  const start = new Date(next_good.start);
-  const mine = ownZone();
-  const [theirs, yours] = [dayIn(zone, start, words), dayIn(mine, start, words)];
-  const next = t.nextGood(theirs, slotIn(zone, next_good, words));
-  if (sameClock(zone, start)) return `${now} ${next}`;
-  const times = slotIn(mine, next_good, words);
-  return `${now} ${next} ${yours === theirs ? t.nextGoodForYou(times) : t.nextGoodDayForYou(yours, times)}`;
-}
-
 /** With nobody named, it calls the practice person. */
 export function RingScreen({
   personId,
   inSetup,
   byLink,
+  by = null,
   way: firstWay,
 }: {
   personId: string | null;
   inSetup: boolean;
   /** They chose the link for someone who has an account too. */
   byLink: boolean;
+  /** Their phone rings for it, through our own line or on WhatsApp. No link is sent. */
+  by?: ByPhone | null;
   /** Only for the practice person. */
   way: Way;
 }) {
@@ -179,7 +168,7 @@ export function RingScreen({
   const inApp = useInPhoneApp();
   const t = words.ring;
   const { data: people, failed, reload } = useLoad<Person[]>("/api/people");
-  const { data: me, reload: reloadMe } = useLoad<Me>("/api/me");
+  const { data: me, failed: noMe, reload: reloadMe } = useLoad<Me>("/api/me");
   const person = people?.find((one) =>
     personId ? String(one.id) === personId : one.is_practice,
   );
@@ -191,8 +180,10 @@ export function RingScreen({
     reload();
     reloadMe();
   }, [reload, reloadMe]);
-  const [call, setCall] = useState<Call | null>(null);
-  const [status, setStatus] = useState<CallStatus>(WAITING);
+  // This page was loaded again after their phone had rung for it: the call goes on.
+  const [kept] = useState(() => (by && personId ? keptDialled(Number(personId)) : null));
+  const [call, setCall] = useState<Call | null>(() => kept && { ...kept, rings: false });
+  const [status, setStatus] = useState<CallStatus>(kept ? { state: "ringing" } : WAITING);
   const [busy, setBusy] = useState(false);
   const [staysOff, setStaysOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -211,6 +202,8 @@ export function RingScreen({
     reload();
   });
   const roomRef = useRef<Room | null>(null);
+  const cameBack = useRef(kept !== null);
+  const name = call?.person ?? person?.name ?? "";
   const [settled, setSettled] = useState(false);
   const ended = status.state === "ended";
   const translating = status.state === "translating";
@@ -219,7 +212,18 @@ export function RingScreen({
 
   useEffect(() => () => void roomRef.current?.disconnect(), []);
 
-  const direct = !byLink && person?.connection === "on" ? `/talk?person=${person.id}` : null;
+  const mayRing = person !== undefined && ringsPhone(person, me);
+  const dials = by !== null && mayRing;
+  const ways = useLoad<Ways>(dials && !call ? `/api/people/${person.id}/ways` : null);
+  // Someone with an account is rung in the app. Everyone else on their ordinary phone, where this user can
+  // do that: that page also says why, if it can't be.
+  const direct = !person || byLink
+    ? null
+    : person.connection === "on"
+      ? `/talk?person=${person.id}`
+      : mayRing && !call && (!by || ways.data?.way === "link")
+        ? `/phone?person=${person.id}`
+        : null;
   useEffect(() => {
     if (direct) router.replace(direct);
   }, [direct, router]);
@@ -257,7 +261,7 @@ export function RingScreen({
   useEffect(() => {
     if (!call || done) return;
     let active = true;
-    let pause = askAgainAfter("waiting");
+    let pause = askAgainAfter("waiting", dials);
     let timer: ReturnType<typeof setTimeout>;
     // One question at a time: an old answer that arrives late would look like the end of the call.
     const poll = async () => {
@@ -273,7 +277,11 @@ export function RingScreen({
         if (!response.ok || !active) return;
         const next: CallStatus = await response.json();
         if (!active) return;
-        pause = askAgainAfter(next.state);
+        pause = askAgainAfter(next.state, dials);
+        // The two were together on the page that was here before, and nobody can go back into that room.
+        if (cameBack.current && (next.state === "connected" || next.state === "translating")) {
+          return setStatus({ state: "ended", outcome: "page_left" });
+        }
         if (next.acted && next.state !== "ended" && next.state !== "waiting") setSeenMammi(true);
         setStatus((previous) => {
           if (next.state !== "waiting" || previous.state === "waiting") return next;
@@ -289,7 +297,49 @@ export function RingScreen({
       active = false;
       clearTimeout(timer);
     };
-  }, [call, done]);
+  }, [call, done, dials]);
+
+  useDial({
+    id: dials && call && !ended ? call.id : null,
+    state: status.state,
+    onRing: () => {
+      if (call && person) keepDialled({ ...call, person_id: person.id, at: Date.now() });
+    },
+    onFail: (reason) => {
+      if (call) void stopRinging(call.id);
+      const why = reason instanceof ApiError ? whyNoPhone(reason.detail, name, words) : null;
+      setStatus({ state: "ended", outcome: "not_placed" });
+      setSettled(true);
+      setError(why);
+    },
+  });
+  const beforeThem = dials && call !== null && !settled && isBefore(status.state);
+  useEffect(() => {
+    if (dials && ended) keepDialled(null);
+  }, [dials, ended]);
+  // Another page: nobody would be there for them. Not when the browser loads this one again.
+  const waitsFor = useRef<string | null>(null);
+  useEffect(() => {
+    waitsFor.current = beforeThem && call ? call.id : null;
+  });
+  useEffect(
+    () => () => {
+      if (!waitsFor.current) return;
+      void stopRinging(waitsFor.current);
+      keepDialled(null);
+    },
+    [],
+  );
+
+  async function giveUp() {
+    if (!call) return;
+    setBusy(true);
+    if (await stopRinging(call.id)) {
+      setStatus({ state: "ended", outcome: "gave_up" });
+      setSettled(true);
+    }
+    setBusy(false); // or somebody has picked up, and the page soon says so
+  }
 
   useEffect(() => {
     if (!ended) return;
@@ -345,10 +395,20 @@ export function RingScreen({
           json: { opening_style: picked },
         });
       }
-      const made = await api<Call>("/api/calls", {
-        method: "POST",
-        json: { person_id: person.id, confirmed, ...(way === "live" && { actor: true }) },
-      });
+      const made = dials
+        ? {
+            ...(await api<Pick<Call, "id" | "host_key" | "person">>(
+              `/api/people/${person.id}/phone-call`,
+              { method: "POST", json: { confirmed, way: by } },
+            )),
+            language: person.language,
+            rings: false,
+          }
+        : await api<Call>("/api/calls", {
+            method: "POST",
+            json: { person_id: person.id, confirmed, ...(way === "live" && { actor: true }) },
+          });
+      cameBack.current = false;
       setConfirming(false);
       if (status.outcome === "connected") setAsked(null); // it was for the last call
       setStatus(WAITING);
@@ -366,6 +426,10 @@ export function RingScreen({
         if (reason.detail === OUTSIDE_THEIR_TIMES) {
           reload(); // the page was opened while it still suited them
           return setConfirming(true);
+        }
+        if (dials) {
+          ways.reload(); // if nothing can ring any more, the page that says why comes next
+          return setError(whyNoPhone(reason.detail, person.name, words) ?? t.didntStart);
         }
         setRefused(reason.detail as Refusal);
         return;
@@ -411,6 +475,7 @@ export function RingScreen({
 
   async function respond(join: boolean) {
     if (!call) return;
+    cameBack.current = false;
     setBusy(true);
     setError(null);
     if (join && call.actor) {
@@ -465,10 +530,10 @@ export function RingScreen({
     ? new URL(`/call?in=${call.language}${person?.is_practice ? "&practice=1" : ""}#${call.id}`, window.location.href).href
     : "";
 
-  if (!people || !person) {
+  if (!people || !person || (by && ((!me && !noMe) || (dials && !call && !ways.data && !ways.failed)))) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-6 py-14">
-        {people ? (
+        {people && !person ? (
           <>
             <p className="text-xl">{words.personGone}</p>
             <Link href="/people" className={secondary}>
@@ -539,9 +604,9 @@ export function RingScreen({
   const mayLeave =
     !call ||
     ended ||
-    status.state === "waiting" ||
+    (status.state === "waiting" && !dials) ||
     (person.is_practice && !talking && !asking && status.state !== "help");
-  const name = call?.person ?? person.name;
+  const byPhone = dials && call ? phoneText(status, call.person, words) : null;
   const [title, detail] =
     confirming && !cannot
       ? [t.callAnyway(person.name), notNow(person, words)]
@@ -552,20 +617,24 @@ export function RingScreen({
                 ? way === "live"
                   ? words.practice.liveText(name)
                   : t.practice
-                : me?.can_ring_phones
+                : dials
+                  ? words.phones.aboutJoin
+                  : me?.can_ring_phones
                   ? t.appOrLink
                   : t.byLink,
           ]
-        : asking
-          ? [t.free(name)]
-          : status.state === "waiting" && !person.is_practice
-            ? sent
-              ? [t.waitingToOpen(name), t.keepOpen]
-              : ringing
-                ? [t.phoneRinging, t.keepOpen]
-                : [t.nowSend(name), t.comeBack]
-            : describe(status, name, introducing, words);
-  const opening = me && style && openingFor(style, me, person);
+        : byPhone
+          ? byPhone
+          : asking
+            ? [t.free(name)]
+            : status.state === "waiting" && !person.is_practice
+              ? sent
+                ? [t.waitingToOpen(name), t.keepOpen]
+                : ringing
+                  ? [t.phoneRinging, t.keepOpen]
+                  : [t.nowSend(name), t.comeBack]
+              : describe(status, name, dials ? t.introducingInAi : introducing, words);
+  const opening = me && style && !dials && openingFor(style, me, person);
   const urgent = status.outcome === "emergency";
   const note = !talking
     ? detail
@@ -584,15 +653,21 @@ export function RingScreen({
       disabled={busy || practice.saving}
       className={primary}
     >
-      {!person.is_practice
-        ? call
-          ? t.makeNewLink
-          : t.makeLink
-        : status.outcome === "companion"
-          ? t.callNow
+      {dials
+        ? busy
+          ? words.oneMoment
           : call
             ? t.ringAgain
-            : t.ring}
+            : t.callNow
+        : !person.is_practice
+          ? call
+            ? t.makeNewLink
+            : t.makeLink
+          : status.outcome === "companion"
+            ? t.callNow
+            : call
+              ? t.ringAgain
+              : t.ring}
     </button>
   );
 
@@ -622,6 +697,11 @@ export function RingScreen({
           </p>
         )}
         {note && <p className="text-xl text-muted">{note}</p>}
+        {!call && dials && typeof ways.data?.minutes_left === "number" && (
+          <p className="text-xl font-semibold">
+            {words.phones.minutesLeft(ways.data.minutes_left.toLocaleString(words.locale))}
+          </p>
+        )}
         {staysOff && !translating && talking && (
           <p role="status" className={hint}>
             {t.staysOff}
@@ -672,13 +752,13 @@ export function RingScreen({
       )}
 
       {/* In sight before every call, because the AI would stay between the two. */}
-      {!call && !cannot && !confirming && me?.can_translate && mayTranslate(person, me) && (
+      {!call && !cannot && !confirming && !dials && me?.can_translate && mayTranslate(person, me) && (
         <TranslateTick key={person.id} person={person} />
       )}
       {/* Who, and one button. How to open and what to ask are a tap away. */}
       {!call && !cannot && !confirming && me && (
         <div>
-          {!style && (
+          {!style && !dials && (
             <Link
               href="/voice"
               className="flex min-h-14 items-center gap-3 border-t border-foreground/10 py-2 focus-visible:outline-4 focus-visible:outline-foreground"
@@ -757,13 +837,23 @@ export function RingScreen({
         {call && ended && !cannot && !confirming && ringThem}
         {confirming && !cannot && (
           <button type="button" onClick={() => ring(true)} disabled={busy} className={secondary}>
-            {t.confirm}
+            {dials ? t.callNow : t.confirm}
           </button>
         )}
         {ringing && status.state === "waiting" && (
           <p className="text-lg text-muted">{t.ifNoAnswer}</p>
         )}
-        {call && status.state === "waiting" && !person.is_practice && (
+        {beforeThem && (
+          <button type="button" onClick={giveUp} disabled={busy} className={danger}>
+            {words.phones.hangUp}
+          </button>
+        )}
+        {dials && ended && byPhone && (
+          <Link href={`/ring?person=${person.id}&link=1`} className={secondary}>
+            {words.account.linkInstead}
+          </Link>
+        )}
+        {call && !dials && status.state === "waiting" && !person.is_practice && (
           <SendLink
             key={call.id}
             message={messageWithLink(call.language, call.person, Boolean(style))}
