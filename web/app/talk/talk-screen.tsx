@@ -160,7 +160,7 @@ function Ring({ person }: { person: Person }) {
     const { callNow112, call112 } = CALL_PAGE[words.language];
     return (
       <>
-        <Now what={callNow112} />
+        <Now help what={callNow112} />
         <Side>
           <a href="tel:112" className={danger}>
             {call112}

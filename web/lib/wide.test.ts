@@ -57,6 +57,25 @@ test("a page without the menu is one wide sheet on a computer, never as narrow a
     assert.match(readFileSync(path.join(web, `app/${page}.tsx`), "utf8"), /<main[^>]*\$\{alone\}/, page);
 });
 
+test("every page without the menu says whose it is, but for one where someone may need help", () => {
+  const without = files.filter((file) => {
+    const code = readFileSync(path.join(web, file), "utf8");
+    return /\$\{alone\}/.test(code) && !/<Named\b/.test(code);
+  });
+  // The invite has the logo in its own column, and in a call that the user starts it stands in `Now`.
+  assert.deepEqual(without.sort(), ["app/connect/page.tsx", "app/help/help-screen.tsx", "app/phone/page.tsx", "app/talk/page.tsx"]);
+  const read = (file: string) => readFileSync(path.join(web, file), "utf8");
+  assert.match(read("app/connect/connect-screen.tsx"), /<Wordmark/);
+  assert.match(read("app/talk/line.tsx"), /\{!help && <Named/);
+  assert.match(read("app/talk/talk-screen.tsx"), /<Now help what=\{callNow112\}/);
+  assert.equal(read("app/phone/phone-call.tsx").match(/<Now\b/g)?.length, 4);
+  assert.equal(read("app/phone/phone-call.tsx").match(/help=\{needHelp\.length/g)?.length, 3); // before a call nobody does
+  assert.match(read("app/phone/no-phone.tsx"), /<Named/);
+  assert.match(read("app/ring/ring-screen.tsx"), /\{!urgent && <Named/);
+  assert.match(read("app/call/call-screen.tsx"), /\{!emergency && <Named/);
+  assert.match(read("app/message/message-screen.tsx"), /\{!emergency && !unchecked && <Named/);
+});
+
 test("in the calendar the days stand first, then their people and the suggestions", () => {
   const code = readFileSync(path.join(web, "app/(app)/calendar/calendar-screen.tsx"), "utf8");
   const [days, people, suggested] = ["<Days", "{dayHeading(day", "<Suggested"].map((part) => code.indexOf(part));

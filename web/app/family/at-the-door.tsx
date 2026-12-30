@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { alone } from "@/components/alone";
+import { alone, Named } from "@/components/alone";
 import { Chevron } from "@/components/chevron";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { asName } from "@/lib/family/room";
@@ -41,6 +41,7 @@ export function AtTheDoor({ words: t, look, busy, host, language, onLanguage, na
 
   return (
     <main className={`${alone} gap-6 px-5 py-6 lg:max-w-5xl lg:gap-10`}>
+      <Named mark />
       <header className="flex items-center gap-4">
         <LogoMark state="ringing" className="size-20" />
         <h1 className={`${title} min-w-0 text-3xl`}>{host ? t.yours : t.invites(look.host ?? "?")}</h1>

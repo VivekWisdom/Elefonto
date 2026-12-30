@@ -411,6 +411,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
     return (
       <>
         <Now
+          help={needHelp.length > 0}
           logo="together"
           what={phase === "found" ? t.stillOn(name) : t.lost}
           more={phase === "lost" ? t.lostText : undefined}
@@ -436,7 +437,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
     const [logo, what, more] = where(there ? "talking" : (state ?? "ringing"), onMine);
     return (
       <>
-        <Now logo={logo} what={what} more={more}>
+        <Now help={needHelp.length > 0} logo={logo} what={what} more={more}>
           {there && since !== null && <Clock since={since} />}
           {there && muted && (
             <p role="status" className="text-xl font-semibold">
@@ -474,7 +475,12 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
   const said = end === "message" || end === "no_talk";
   return (
     <>
-      <Now logo={end === "talked" ? "together" : end === "message" ? "goodbye" : "calm"} what={title} more={more} />
+      <Now
+        help={needHelp.length > 0}
+        logo={end === "talked" ? "together" : end === "message" ? "goodbye" : "calm"}
+        what={title}
+        more={more}
+      />
       <Side>
         <div className="flex flex-col gap-4">
           {help}

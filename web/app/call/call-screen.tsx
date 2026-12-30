@@ -3,7 +3,7 @@
 import type { Room } from "livekit-client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { alone, Side } from "@/components/alone";
+import { alone, Named, Side } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { asFull, insteadOfLive } from "@/lib/practice/instead";
 import { type CallStatus, isMicrophoneDenied, joinCall, talkWithoutAi } from "@/lib/call";
@@ -121,6 +121,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
       lang={htmlLang(language)}
       className={`${alone} items-center justify-between gap-8 px-6 py-14 text-center`}
     >
+      {!emergency && <Named mark />}
       <div className="flex flex-1 flex-col justify-center gap-4">
         {!emergency && (
           <LogoMark state={logoFor(phase, status, aiHere)} className="mb-4 size-36 self-center lg:self-start" />

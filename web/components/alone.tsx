@@ -1,3 +1,5 @@
+import { Wordmark } from "./logo/wordmark";
+
 /**
  * For the `main` of a page without the menu: calls, and what a link opens. On a computer it is one
  * white sheet in the middle of the window, with what is going on at the left and what to press at the
@@ -14,5 +16,19 @@ export function Side({ children }: { children: React.ReactNode }) {
     <div data-side className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
       {children}
     </div>
+  );
+}
+
+/**
+ * Whose page this is, at the top of it. With the elephant of `LogoMark` below (`mark`), the name stands
+ * without a second one, because he is the AI, and a phone shows only him. It leads nowhere, or a press
+ * would leave a call. Never where someone may need help.
+ */
+export function Named({ mark = false }: { mark?: boolean }) {
+  return (
+    <Wordmark
+      icon={!mark}
+      className={`h-12 self-start lg:col-span-2 lg:justify-self-start ${mark ? "hidden lg:block" : ""}`}
+    />
   );
 }

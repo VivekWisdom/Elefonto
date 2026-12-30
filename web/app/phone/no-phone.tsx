@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { TheirNumber } from "@/app/(app)/people/[id]/their-number";
-import { Side } from "@/components/alone";
+import { Named, Side } from "@/components/alone";
 import { AskFirst } from "@/components/ask-first";
 import { Back } from "@/components/back";
 import { useWords } from "@/components/screens";
@@ -26,6 +26,7 @@ export function NoPhone({ person, reason, onChange }: Props) {
   const canSend = !person.cannot_ring && lacks !== "on their page";
   return (
     <>
+      <Named />
       <div className="flex flex-1 flex-col justify-center gap-4">
         <h1 className={`${title} wrap-anywhere`}>
           {lacks === "number" || lacks === "yes" ? words.ring.call(person.name) : words.ring.cannotCall(person.name)}
