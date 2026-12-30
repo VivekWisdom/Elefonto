@@ -45,6 +45,12 @@
       "timezone": "Asia/Kolkata",
       "path": "/api/clean-up",
       "requestMethod": "GET"
+    },
+    "unused-spaces": {
+      "schedule": "0 11 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/unused-spaces",
+      "requestMethod": "GET"
     }
   }
 }

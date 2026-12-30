@@ -604,6 +604,9 @@ export const en = {
     freeNow: "Free to talk with you now. Open this to join.",
     wasFree: "They were free to talk. Call them when you can.",
     callOver: "That call is over.",
+    /** Nobody has opened their space for long. The same words are in `rings.py`. */
+    unused15: "Nobody has opened your space for a long time. In 15 days, everything in it will be deleted. Open the app once to keep it.",
+    unused7: "Nobody has opened your space for a long time. In 7 days, everything in it will be deleted. Open the app once to keep it.",
     works: "Notifications work. This is how they look.",
   },
 
@@ -745,7 +748,7 @@ export const en = {
     text: "Sign in with Google to keep your space after three days, and to open it on your other devices.",
     button: "Continue with Google",
     what: "The app keeps the name and email of your Google account until you delete everything. You can change the name people hear in setup.",
-    kept: "Your space is kept with your Google account. It isn’t deleted by itself.",
+    kept: "Your space is kept with your Google account.",
     signedIn: (name: string) => `You’re signed in as ${name}`,
     signOut: "Sign out",
     closeWhat:
@@ -1527,6 +1530,11 @@ export const en = {
     words: `What people tell ${app.name} AI is kept as text for 30 days. You can change that in Settings.`,
     dont: "Don’t keep them",
     invite: (name: string) => `${app.name} AI writes chats down for ${name}. You can say no.`,
+  },
+
+  /** On Today and in setup, once, and always in Settings: see `unused-told.tsx`. */
+  unused: {
+    told: "If nobody opens your space for three months, everything in it is deleted. We remind you 15 and 7 days before, if notifications are on. Opening the app once keeps it.",
   },
 
   /** What the AI remembers of someone for longer than a few chats, on their page. */

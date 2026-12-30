@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import Cookie, Depends, Header, HTTPException
 
-from .. import store
+from .. import store, usage
 from ..core.rules import Person
 from ..stores import own_phones
 from . import phone
@@ -49,6 +49,7 @@ async def me_or_my_phone(
     user = await own_phones.whose_phone(phone.fingerprint(token)) if token else None
     if user is None:
         raise HTTPException(401, "This phone isn't signed in")
+    usage.is_here(user)  # picking up is use too, for someone who never opens the page
     return user
 
 

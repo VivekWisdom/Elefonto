@@ -81,6 +81,9 @@ class Kind(StrEnum):
     WAS_FREE = "was_free"  # and it came to nothing. Takes the place of the line before
     CALL_OVER = "call_over"  # as well, for every other end
     MISSED = "missed"  # a missed call to our own number came from theirs (api/missed.py)
+    # Nobody has opened their space for long, so it goes in 15 or 7 days (core/unused.py).
+    UNUSED_15 = "unused_15"
+    UNUSED_7 = "unused_7"
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
     # Only for the owner too: 80 and 100 percent of the day's money (budget.py).
@@ -89,7 +92,9 @@ class Kind(StrEnum):
 
 
 FREE_FOR = 5 * 60  # seconds after which "free now" is no news any more
+# About no person, so the name of the app stands above it. And the page behind it.
 ABOUT_US = {Kind.BROKEN: "/numbers", Kind.NEARLY_SPENT: "/admin", Kind.SPENT: "/admin"}
+ABOUT_US |= {Kind.UNUSED_15: "/", Kind.UNUSED_7: "/"}
 
 FROM_GUARD = (Kind.GUARD_AWAY, Kind.GUARD_WORRY, Kind.GUARD_MESSAGE, Kind.GUARD_DANGER)
 LONG_CALLS = (Kind.LONG_CALL, Kind.LONG_CALL_FINE, Kind.LONG_CALL_OVER)
@@ -155,6 +160,8 @@ class Note:
             Kind.DIRECT: RINGS_SECONDS,
             Kind.GUARD_RINGS: RINGS_SECONDS,
             Kind.ON_LINE: CALL_SECONDS,
+            Kind.UNUSED_15: rings.UNUSED_WAITS,
+            Kind.UNUSED_7: rings.UNUSED_WAITS,
         }
         short |= dict.fromkeys(LONG_CALLS, rings.LONG_CALL_WAITS)
         return short.get(self.kind, WAITS_SECONDS)

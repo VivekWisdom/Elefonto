@@ -234,7 +234,7 @@ FIELDS = {
     ("POST", "/api/admin/test-users"): set(),
     ("DELETE", "/api/admin/test-users/{number}"): set(),
     ("GET", "/api/admin/health"): {
-        *("database_ms", "faults", "cleaned_at", "clean_up_late"),
+        *("database_ms", "faults", "cleaned_at", "clean_up_late", "unused"),
         *("settings.group", "settings.settings.name", "settings.settings.there"),
     },
     ("GET", "/api/admin/accounts"): ACCOUNTS,

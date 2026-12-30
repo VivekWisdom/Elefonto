@@ -19,7 +19,17 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
 from .. import budget, notify, phone_line, phones, store, switches
-from ..core import family, guard, kept_words, lasting, limits, long_call, mammi, timed_calls
+from ..core import (
+    family,
+    guard,
+    kept_words,
+    lasting,
+    limits,
+    long_call,
+    mammi,
+    timed_calls,
+    unused,
+)
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
 from ..stores import admin, costs
@@ -172,6 +182,7 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.GUARD: guard.is_on(),
         Feature.LONG_CALLS: long_call.is_on(),
         Feature.LASTING_MEMORY: lasting.is_on(),
+        Feature.UNUSED_SPACES: unused.is_on(),
     }
 
 

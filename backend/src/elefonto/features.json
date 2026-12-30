@@ -1566,6 +1566,34 @@
     ]
   },
   {
+    "id": "unused-spaces",
+    "part": "space",
+    "title": "A space that nobody opens is deleted",
+    "what": "A space with an account goes after three months without use, with a reminder 15 and 7 days before. Opening the app once keeps it.",
+    "since": "2026-12-31",
+    "needs": [
+      "UNUSED_SPACES"
+    ],
+    "bring": "A Google account that isn’t the owner’s and may not use the phone line",
+    "start": "/",
+    "covers": [
+      "unused_spaces",
+      "UnusedTold"
+    ],
+    "steps": [
+      "Sign in with that account and open [Today]. A line there says what happens to a space that nobody opens for three months.",
+      "Reload the page. Then open Settings and look under your name.",
+      "Sign in as the owner, and look at Today and Settings there.",
+      "Open the admin page and [Health], and look at [Spaces that nobody opens]."
+    ],
+    "good": [
+      "The line stands on Today once and in Settings always.",
+      "The owner, and accounts that may use the phone line, read nothing of it: their spaces stay.",
+      "The admin page shows only how many, never who.",
+      "The reminders and the deletion can’t be tried by hand, because they take three months. Tests play them day by day."
+    ]
+  },
+  {
     "id": "stop-and-help",
     "part": "safety",
     "title": "A call for help",

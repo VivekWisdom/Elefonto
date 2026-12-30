@@ -124,6 +124,9 @@ DEFAULTS = {
         "keep_words": None,
         "keep_words_since": None,
         "last_used_on": None,
+        "unused_told_on": None,
+        "unused_reminded": 0,
+        "unused_reminded_on": None,
         "created_at": now(),
     },
     "people": lambda: {

@@ -252,6 +252,11 @@ export const t = {
   cleanUp: "Daily clean-up",
   notNoted: "Not since we began to note it",
   late: "The daily clean-up is late. What we promised to delete may still be there.",
+  unused: "Spaces that nobody opens",
+  unusedFirst: "Reminded once: gone within 15 days",
+  unusedSecond: "Reminded twice: gone within 7 days",
+  unusedNotTold: "Not told yet, so they stay",
+  unusedAbout: "Only accounts. One that has something still to come or paid for stays, also after a reminder.",
   last7: "Last 7 days",
   onServer: (there: number, all: number) => `Settings on this server (${there} of ${all} set)`,
   onlyNames: "Whether each is set, never what is in it. The worker has its own.",
@@ -525,7 +530,8 @@ export type FeatureName =
   | "own_line"
   | "guard"
   | "long_calls"
-  | "lasting_memory";
+  | "lasting_memory"
+  | "unused_spaces";
 
 /** Its name, what stops when it is switched off, and what the server needs to have it at all. */
 export const FEATURES: Record<FeatureName, { name: string; stops: string; needs: string }> = {
@@ -643,6 +649,11 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Remembering people for longer",
     stops: "Nothing new is remembered beyond the last chats, and the AI doesn’t use what is there. It can still be read and deleted.",
     needs: "LASTING_MEMORY for the website and the voice worker, WORDS_KEY, and the migration `lasting_memory`. Never take the setting away again, only switch it off here: it keeps deleted lines from coming back",
+  },
+  unused_spaces: {
+    name: "Deleting spaces that nobody opens",
+    stops: "No reminder goes out and no unused space is deleted. No screen speaks of it. The time without use goes on counting.",
+    needs: "UNUSED_SPACES, CRON_SECRET, and the migration `unused_spaces`",
   },
 };
 

@@ -15,6 +15,8 @@ type Health = {
   faults: Record<string, number> | null;
   cleaned_at: string | null;
   clean_up_late: boolean;
+  /** Null while it is switched off on the server. */
+  unused: { first: number; second: number; not_told: number } | null;
   settings: { group: string; settings: { name: string; there: boolean }[] }[];
 };
 
@@ -36,6 +38,19 @@ export function HowItIs() {
         <p role="alert" className="border-l-4 border-danger pl-4 text-lg font-semibold">
           {t.late}
         </p>
+      )}
+      {data.unused && (
+        <>
+          <h3 className={label}>{t.unused}</h3>
+          <Rows
+            rows={[
+              [t.unusedFirst, String(data.unused.first)],
+              [t.unusedSecond, String(data.unused.second)],
+              [t.unusedNotTold, String(data.unused.not_told)],
+            ]}
+          />
+          <p className={hint}>{t.unusedAbout}</p>
+        </>
       )}
       <h3 className={label}>{t.last7}</h3>
       {data.faults ? <WhatBroke faults={data.faults} /> : <p className="text-lg">{t.noAnswer}</p>}

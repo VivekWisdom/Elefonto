@@ -133,6 +133,7 @@ class Costs:
         for row in self.rows("users"):
             if row["id"] == who:
                 row["last_used_on"] = today().isoformat()
+                row["unused_reminded"], row["unused_reminded_on"] = 0, None
 
     def _accounts(self) -> list[dict]:
         return [row for row in self.rows("users") if row["auth_user_id"]]

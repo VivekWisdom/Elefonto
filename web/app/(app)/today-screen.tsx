@@ -22,6 +22,7 @@ import { Answers } from "@/components/voice-message";
 import { useMe, useWords } from "@/components/screens";
 import { StrangersToday } from "@/components/stranger-calls";
 import { TourOffer } from "@/components/tour-offer";
+import { UnusedTold } from "@/components/unused-told";
 import { WordsKept } from "@/components/words-kept";
 import { api, useLoad } from "@/lib/api";
 import { DID } from "@/lib/at-once";
@@ -86,6 +87,7 @@ export function TodayScreen() {
     <>
       <Hello />
       {me && <WordsKept me={me} />}
+      {me && <UnusedTold me={me} />}
     </>
   );
   const unfinished = data.setup === "paused" && (

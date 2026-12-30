@@ -59,6 +59,7 @@ class Feature(StrEnum):
     GUARD = "guard"
     LONG_CALLS = "long_calls"
     LASTING_MEMORY = "lasting_memory"
+    UNUSED_SPACES = "unused_spaces"
 
 
 class _Memory:

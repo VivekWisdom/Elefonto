@@ -3,12 +3,13 @@ import type { Words } from "./words/index.ts";
 /** What a notification says, by its kind in `notify.py`. */
 export function saysOf({ notify, numbers, account, family, texts, guard, longCalls }: Words) {
   const { emergency, rang, onLine, chatted, asked, ready, wrote, works, timed, notReached, dayFull, missed } = notify;
-  const { timedBrings, noOwnNumber, noMinutes, freeNow, wasFree, callOver } = notify;
+  const { timedBrings, noOwnNumber, noMinutes, freeNow, wasFree, callOver, unused15, unused7 } = notify;
   return {
     ...{ emergency, rang, on_line: onLine, chatted, asked, ready, wrote, test: works },
     ...{ timed, not_reached: notReached, day_full: dayFull, missed },
     ...{ timed_brings: timedBrings, no_own_number: noOwnNumber, no_minutes: noMinutes },
     ...{ free_now: freeNow, was_free: wasFree, call_over: callOver },
+    ...{ unused_15: unused15, unused_7: unused7 },
     ...{ direct: account.callsYou, broken: numbers.broken, answered: family.answered },
     ...{ nearly_spent: numbers.nearlySpent, spent: numbers.allSpent },
     ...{ long_call: longCalls.says, long_call_fine: longCalls.saysFine },

@@ -16,6 +16,8 @@ from .stores import my_hours, own_phones
 logger = logging.getLogger("elefonto.rings")
 
 HELP_RINGS_FOR = timedelta(seconds=30)
+UNUSED_TAG = "unused"  # the second reminder takes the place of the first
+UNUSED_WAITS = 7 * 24 * 60 * 60  # seconds, for a phone that is off: it is days late already
 LONG_CALL_WAITS = 60 * 60  # seconds. After that it is no news any more
 HOME = "Asia/Kolkata"  # for someone who never said when their phone may ring
 
@@ -323,6 +325,35 @@ BROUGHT = {
         Language.ODIA: "ସେହି କଲ୍ ସରିଗଲା।",
     },
 }
+# The same as `notify.unused15` and `notify.unused7` there. About no person, so nobody is named.
+UNUSED = {
+    "unused_15": {
+        Language.HINDI: "बहुत दिनों से आपकी जगह किसी ने नहीं खोली। 15 दिन बाद उसमें रखा सब कुछ मिट जाएगा। रखना हो, तो एक बार ऐप खोलें।",
+        Language.ENGLISH: "Nobody has opened your space for a long time. In 15 days, everything in it will be deleted. Open the app once to keep it.",
+        Language.BENGALI: "অনেক দিন আপনার জায়গাটা কেউ খোলেনি। ১৫ দিন পরে এর সবকিছু মুছে যাবে। রাখতে চাইলে একবার অ্যাপটা খুলুন।",
+        Language.TAMIL: "ரொம்ப நாளா உங்க இடத்தை யாரும் திறக்கல. 15 நாள் கழிச்சு அதுல இருக்கிற எல்லாம் அழிஞ்சிடும். வெச்சுக்கணும்னா, ஒரு தடவை ஆப்பைத் திறங்க.",
+        Language.TELUGU: "చాలా రోజులుగా మీ చోటుని ఎవరూ తెరవలేదు. 15 రోజుల తర్వాత అందులో ఉన్నవన్నీ చెరిగిపోతాయి. ఉంచుకోవాలంటే, ఒక్కసారి యాప్ తెరవండి.",
+        Language.KANNADA: "ತುಂಬಾ ದಿನಗಳಿಂದ ನಿಮ್ಮ ಜಾಗವನ್ನು ಯಾರೂ ತೆರೆದಿಲ್ಲ. 15 ದಿನಗಳ ನಂತರ ಅದರಲ್ಲಿರುವ ಎಲ್ಲವೂ ಅಳಿಸಿಹೋಗುತ್ತದೆ. ಉಳಿಸಿಕೊಳ್ಳಲು ಒಮ್ಮೆ ಆ್ಯಪ್ ತೆರೆಯಿರಿ.",
+        Language.MALAYALAM: "കുറേ നാളായി നിങ്ങളുടെ ഇടം ആരും തുറന്നിട്ടില്ല. 15 ദിവസം കഴിഞ്ഞാൽ അതിലുള്ളതെല്ലാം മാഞ്ഞുപോകും. സൂക്ഷിക്കണമെങ്കിൽ ഒരു തവണ ആപ്പ് തുറക്കൂ.",
+        Language.MARATHI: "बऱ्याच दिवसांपासून तुमची जागा कोणी उघडलेली नाही. 15 दिवसांनी तिच्यातलं सगळं पुसलं जाईल. ठेवायचं असेल, तर एकदा ॲप उघडा.",
+        Language.GUJARATI: "ઘણા દિવસોથી તમારી જગ્યા કોઈએ ખોલી નથી. 15 દિવસ પછી એમાંનું બધું ભૂંસાઈ જશે. રાખવું હોય, તો એક વાર ઍપ ખોલો.",
+        Language.PUNJABI: "ਬਹੁਤ ਦਿਨਾਂ ਤੋਂ ਤੁਹਾਡੀ ਥਾਂ ਕਿਸੇ ਨੇ ਨਹੀਂ ਖੋਲ੍ਹੀ। 15 ਦਿਨਾਂ ਬਾਅਦ ਉਸ ਵਿੱਚ ਰੱਖਿਆ ਸਭ ਕੁਝ ਮਿਟ ਜਾਵੇਗਾ। ਰੱਖਣਾ ਹੋਵੇ, ਤਾਂ ਇੱਕ ਵਾਰ ਐਪ ਖੋਲ੍ਹੋ।",
+        Language.ODIA: "ବହୁତ ଦିନ ହେଲା ଆପଣଙ୍କ ଜାଗା କେହି ଖୋଲିନାହାନ୍ତି। 15 ଦିନ ପରେ ସେଥିରେ ଥିବା ସବୁକିଛି ଲିଭିଯିବ। ରଖିବାକୁ ହେଲେ ଥରେ ଆପ୍ ଖୋଲନ୍ତୁ।",
+    },
+    "unused_7": {
+        Language.HINDI: "बहुत दिनों से आपकी जगह किसी ने नहीं खोली। 7 दिन बाद उसमें रखा सब कुछ मिट जाएगा। रखना हो, तो एक बार ऐप खोलें।",
+        Language.ENGLISH: "Nobody has opened your space for a long time. In 7 days, everything in it will be deleted. Open the app once to keep it.",
+        Language.BENGALI: "অনেক দিন আপনার জায়গাটা কেউ খোলেনি। ৭ দিন পরে এর সবকিছু মুছে যাবে। রাখতে চাইলে একবার অ্যাপটা খুলুন।",
+        Language.TAMIL: "ரொம்ப நாளா உங்க இடத்தை யாரும் திறக்கல. 7 நாள் கழிச்சு அதுல இருக்கிற எல்லாம் அழிஞ்சிடும். வெச்சுக்கணும்னா, ஒரு தடவை ஆப்பைத் திறங்க.",
+        Language.TELUGU: "చాలా రోజులుగా మీ చోటుని ఎవరూ తెరవలేదు. 7 రోజుల తర్వాత అందులో ఉన్నవన్నీ చెరిగిపోతాయి. ఉంచుకోవాలంటే, ఒక్కసారి యాప్ తెరవండి.",
+        Language.KANNADA: "ತುಂಬಾ ದಿನಗಳಿಂದ ನಿಮ್ಮ ಜಾಗವನ್ನು ಯಾರೂ ತೆರೆದಿಲ್ಲ. 7 ದಿನಗಳ ನಂತರ ಅದರಲ್ಲಿರುವ ಎಲ್ಲವೂ ಅಳಿಸಿಹೋಗುತ್ತದೆ. ಉಳಿಸಿಕೊಳ್ಳಲು ಒಮ್ಮೆ ಆ್ಯಪ್ ತೆರೆಯಿರಿ.",
+        Language.MALAYALAM: "കുറേ നാളായി നിങ്ങളുടെ ഇടം ആരും തുറന്നിട്ടില്ല. 7 ദിവസം കഴിഞ്ഞാൽ അതിലുള്ളതെല്ലാം മാഞ്ഞുപോകും. സൂക്ഷിക്കണമെങ്കിൽ ഒരു തവണ ആപ്പ് തുറക്കൂ.",
+        Language.MARATHI: "बऱ्याच दिवसांपासून तुमची जागा कोणी उघडलेली नाही. 7 दिवसांनी तिच्यातलं सगळं पुसलं जाईल. ठेवायचं असेल, तर एकदा ॲप उघडा.",
+        Language.GUJARATI: "ઘણા દિવસોથી તમારી જગ્યા કોઈએ ખોલી નથી. 7 દિવસ પછી એમાંનું બધું ભૂંસાઈ જશે. રાખવું હોય, તો એક વાર ઍપ ખોલો.",
+        Language.PUNJABI: "ਬਹੁਤ ਦਿਨਾਂ ਤੋਂ ਤੁਹਾਡੀ ਥਾਂ ਕਿਸੇ ਨੇ ਨਹੀਂ ਖੋਲ੍ਹੀ। 7 ਦਿਨਾਂ ਬਾਅਦ ਉਸ ਵਿੱਚ ਰੱਖਿਆ ਸਭ ਕੁਝ ਮਿਟ ਜਾਵੇਗਾ। ਰੱਖਣਾ ਹੋਵੇ, ਤਾਂ ਇੱਕ ਵਾਰ ਐਪ ਖੋਲ੍ਹੋ।",
+        Language.ODIA: "ବହୁତ ଦିନ ହେଲା ଆପଣଙ୍କ ଜାଗା କେହି ଖୋଲିନାହାନ୍ତି। 7 ଦିନ ପରେ ସେଥିରେ ଥିବା ସବୁକିଛି ଲିଭିଯିବ। ରଖିବାକୁ ହେଲେ ଥରେ ଆପ୍ ଖୋଲନ୍ତୁ।",
+    },
+}
 # The same as `notify.missed` there. A number can be faked, so it speaks of the number, not of them.
 MISSED = {
     Language.HINDI: "इनके नंबर से एक मिस्ड कॉल आई।",
@@ -454,6 +485,12 @@ async def say_missed(user: store.User, person: Person, about: str) -> bool:
     """A missed call to our own number came from theirs. A later one takes the place of the line before."""
     text, page = MISSED[Language(user.language)], f"/people/{person.id}"
     return await _show(user, push.Notice(person.name, text, about, opens=page))
+
+
+async def say_unused(user: store.User, kind: str) -> bool:
+    """Their space goes in some days. A press opens the app, and that keeps it."""
+    text = UNUSED[kind][Language(user.language)]
+    return await _show(user, push.Notice(app_name(), text, UNUSED_TAG, waits=UNUSED_WAITS))
 
 
 async def _show(user: store.User, notice: push.Notice) -> bool:

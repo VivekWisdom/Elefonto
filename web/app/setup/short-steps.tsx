@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fold } from "@/components/fold";
 import { Foot } from "@/components/foot";
 import { KeepSpace } from "@/components/keep-space";
+import { UnusedTold } from "@/components/unused-told";
 import { WordsKept } from "@/components/words-kept";
 import { useMayHaveWords } from "@/components/keep-words";
 import { OwnHours } from "@/components/own-hours";
@@ -31,6 +32,7 @@ export function Kept({ me, next }: StepProps) {
             <li>{t.voice}</li>
           </ul>
           <WordsKept me={me} always />
+          <UnusedTold me={me} />
         </section>
         <section className="flex flex-col gap-2">
           <h2 className={heading}>{t.notKept}</h2>

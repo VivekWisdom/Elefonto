@@ -11,8 +11,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from .. import store
+from ..core import unused as rules
 from ..core.prices import LATEST_PRICE, latest_price
-from ..stores import costs, trust
+from ..stores import costs, trust, unused
 from .access import TheOwner
 
 router = APIRouter(prefix="/api/admin")
@@ -54,7 +55,7 @@ SETTINGS = {
     "more": (
         *("CHAT", "KEEP_WORDS", "WORDS_KEY", "OWN_QUESTIONS", "TELL", "TELL_SPEAKS"),
         *("TELL_STAYS", "TELL_TALKS", "TELL_LIVE", "PLAN_AGENT_ID", "FAMILY_CALL"),
-        *("GUARD", "LONG_CALLS", "LASTING_MEMORY"),
+        *("GUARD", "LONG_CALLS", "LASTING_MEMORY", "UNUSED_SPACES"),
     ),
 }
 
@@ -74,6 +75,7 @@ class Health(BaseModel):
     faults: dict[str, int] | None  # of the last 7 days
     cleaned_at: datetime | None  # None: not since this is written down
     clean_up_late: bool
+    unused: dict[str, int] | None  # accounts that were reminded once, twice, or never told
     settings: list[Settings]  # of this server. The worker has its own
 
 
@@ -106,14 +108,24 @@ async def _cleaned_at() -> datetime | None:
         return None
 
 
+async def _unused() -> dict[str, int] | None:
+    if not rules.is_on():
+        return None
+    try:
+        return await unused.count()
+    except store.StoreError:
+        return None
+
+
 @router.get("/health")
 async def read_health(_owner: TheOwner) -> Health:
     fast = await _how_fast()  # alone, or the others would slow it down
-    faults, cleaned = await asyncio.gather(_faults(), _cleaned_at())
+    faults, cleaned, spaces = await asyncio.gather(_faults(), _cleaned_at(), _unused())
     return Health(
         database_ms=fast,
         faults=faults,
         cleaned_at=cleaned,
+        unused=spaces,
         clean_up_late=cleaned is not None and datetime.now(UTC) - cleaned > LATE,
         settings=[
             Settings(group=group, settings=[Setting(name=n, there=is_there(n)) for n in names])

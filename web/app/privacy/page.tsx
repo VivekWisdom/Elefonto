@@ -163,7 +163,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "Your Google account, if you sign in",
-    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line, and the last day you used the app. The maker of this app sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line. For each they also see the last day it was used, never a time, how many calls it started this month, and which daily limits it reached. The maker uses it to run the app: to say who may, whose the phone number is, and to see what each account costs. Nothing from inside your space is there: no person, note or message, and nothing about a single call. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
+    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything or your space goes because nobody opens it. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line, the last day you used the app, and the days on which we told or reminded you that unused spaces are deleted. The maker of this app sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line. For each they also see the last day it was used, never a time, how many calls it started this month, and which daily limits it reached. The maker uses it to run the app: to say who may, whose the phone number is, and to see what each account costs. Nothing from inside your space is there: no person, note or message, and nothing about a single call. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
   ],
   [
     "How much you use, and what it costs",
@@ -374,7 +374,14 @@ export default function PrivacyPage() {
         <p>
           Your space closes three days after you open it. It’s then deleted, with any copy of your
           voice, by a daily clean-up or when another visitor arrives. If you sign in with Google, it
-          stays until you delete it. Signing out only closes it in that browser.
+          stays until you delete it, or until nobody has opened it for three months. Signing out only
+          closes it in that browser.
+        </p>
+        <p>
+          Those three months count only from the day on which the app told you about them, on Today or in
+          setup. We remind you 15 and 7 days before, if notifications are on. We send no emails. Opening the
+          app once keeps everything, and so does answering a call in the phone app. A space also stays while
+          a call at a set time or a reminder is still to come, or while you have minutes that you paid for.
         </p>
         <p>
           Five things can last longer. Daily limits need a count of what is used, such as visits, calls,

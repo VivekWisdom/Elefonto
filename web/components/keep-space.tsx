@@ -102,6 +102,7 @@ export function KeepSpace({ me }: { me: Me }) {
         )}
         {me.email && <p className={`${hint} wrap-anywhere`}>{me.email}</p>}
         <p className="text-xl">{t.kept}</p>
+        {me.ends_unused && <p className="text-xl">{words.unused.told}</p>}
         {failed && (
           <p role="alert" className="text-xl text-danger">
             {words.welcome.failed}

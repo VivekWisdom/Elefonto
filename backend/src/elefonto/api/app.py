@@ -49,6 +49,7 @@ from .. import (
     switches,
     usage,
 )
+from .. import unused as unused_spaces
 from ..config import app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
@@ -144,6 +145,7 @@ from . import (
     timed_calls,
     together,
     trust,
+    unused,
     who,
 )
 from . import budget as money
@@ -190,6 +192,7 @@ app.include_router(from_livekit.router)
 app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
 app.include_router(lasting.router)
+app.include_router(unused.router)
 app.include_router(bring_in.router)
 app.include_router(by_link.router)
 app.include_router(thoughts.router)
@@ -591,6 +594,9 @@ class Me(BaseModel):
     can_family_call: bool  # one call for up to twelve, each in their own language
     times_calls: bool  # and at a time they set, by itself
     calls_phones: bool  # press Call, their ordinary phone rings, and the two talk
+    ends_unused: (
+        bool  # a space that nobody opens for three months is deleted. Never theirs if False
+    )
     lasts_memory: bool  # the AI remembers people for longer. `paused` says when nothing new lasts
     connects_calls: bool  # an AI connects the two there, which the message for their yes has to say
     takes_missed_calls: bool  # their people can give one ring to a number, and the user is told
@@ -2019,6 +2025,7 @@ async def me(user: MyUser, key: Key) -> Me:
         can_family_call=families.is_open() and user.is_kept,
         times_calls=timed_calls.may_use(user) is not None,
         calls_phones=phone_ways.may_call(user),
+        ends_unused=unused_spaces.is_meant(user),
         lasts_memory=lasting_rules.is_on() and user.auth_user_id is not None,
         connects_calls=together.may_use(user) is not None or brings,
         brings_in=brings,
@@ -2426,12 +2433,9 @@ async def by_itself(step: Callable[[], Awaitable[int | None]]) -> int:
         return 0
 
 
-@app.get("/api/clean-up")
-async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, int]:
+@app.get("/api/clean-up", dependencies=[Depends(unused.from_timer)])
+async def clean_up() -> dict[str, int]:
     """For a daily timer, so that spaces go even when nobody new arrives."""
-    secret = os.environ.get("CRON_SECRET") or ""
-    if not secret or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
-        raise HTTPException(403, "Not allowed")
     # First what we promised to delete.
     deleted = await by_itself(lambda: forget_expired(100))
     for step in (

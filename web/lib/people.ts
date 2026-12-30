@@ -135,6 +135,8 @@ export type Me = {
   calls_phones?: boolean;
   /** The AI remembers people for longer than a few chats, once they said yes to that. */
   lasts_memory?: boolean;
+  /** Their space is deleted if nobody opens it for three months. Never so for the owner, say. */
+  ends_unused?: boolean;
   /** There an AI connects the two, which the message that asks for their yes has to say. */
   connects_calls?: boolean;
   /** The AI can ask someone at a set time whether they are free, and then bring the user in. */

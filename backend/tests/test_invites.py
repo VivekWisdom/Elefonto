@@ -210,6 +210,7 @@ def test_the_phone_says_what_the_browser_says():
     for kind, said in rings.BROUGHT.items():
         first, *rest = kind.split("_")
         texts[f"notify.{first}{''.join(word.title() for word in rest)}"] = said
+    texts |= {f"notify.{kind.replace('_', '')}": said for kind, said in rings.UNUSED.items()}
     for path, said in (texts | {"texts.ready": rings.READY_TO_WRITE}).items():
         key = path.split(".")[1]
         assert set(said) == set(Language)
