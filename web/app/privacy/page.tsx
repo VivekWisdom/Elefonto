@@ -130,7 +130,11 @@ const KEPT: [string, string][] = [
   ],
   [
     "One cookie",
-    "A random key that opens your space. The database holds only a scrambled form of it. If you close your space without an account, the key stays in this browser, so that you can open it again there until the space ends. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. The app has no ads and no trackers. The film on the front page comes from YouTube: see Google below.",
+    "A random key that opens your space. The database holds only a scrambled form of it. If you close your space without an account, the key stays in this browser, so that you can open it again there until the space ends. While you sign in, a second one ties the sign-in to your browser. If you play the other side of a practice call from the phone app, one opens that call in your phone’s browser, for an hour. The app has no ads, and nothing in it follows you to other sites. The film on the front page comes from YouTube: see Google below.",
+  ],
+  [
+    "Visits to the pages that are open to everyone",
+    "Such as the front page, the made-up call and this page. Vercel, which runs this website, counts them for us: which page, when, from which site you came, your country, region and city as your internet address suggests them, and the kind of device and browser. It sets no cookie for this. To tell visitors apart it makes a code from the request, which it drops after 24 hours. The maker of this app sees how many there were. Never a page inside your space, a call, a message, an invite or a call for help, and never the code in a link.",
   ],
   [
     "Your Google account, if you sign in",
@@ -173,7 +177,7 @@ const NEVER: string[] = [
   `Anything they ask ${app.name} AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.`,
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
-  "Where you are. If you are new here and your browser asks for none of our Indian languages, the state that your internet address points to is used to suggest a language, each time the front page needs to know. It’s never kept or logged.",
+  "Where you are. If you are new here and your browser asks for none of our Indian languages, the state that your internet address points to is used to suggest a language, each time the front page needs to know. It’s never kept or logged. Only the count of visits described above has a rough place, and it doesn’t say whose visit it was.",
   "Memory cards. The picture is made in your browser, and only you can send it.",
   "Photos of letters. They go to Sarvam to be read, and the app saves only the text you approve. It refuses a page that looks medical, or like a bank or identity paper.",
 ];
@@ -206,7 +210,7 @@ const HANDLERS: [string, string, string][] = [
   ],
   [
     "Vercel",
-    "Runs this website, so what you type and record passes through it. Like any web host, it sees your internet address. When you open a private space without signing in, we keep a scrambled form of that address, so that one connection can’t use up everyone’s share of the day. It goes when you sign in, and otherwise in the daily clean-up: a day after each use, and with your space.",
+    "Runs this website, so what you type and record passes through it. Like any web host, it sees your internet address. It also counts visits to the pages that are open to everyone, as described above. When you open a private space without signing in, we keep a scrambled form of that address, so that one connection can’t use up everyone’s share of the day. It goes when you sign in, and otherwise in the daily clean-up: a day after each use, and with your space.",
     "https://vercel.com/legal/privacy-policy",
   ],
 ];
