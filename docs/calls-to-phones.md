@@ -16,7 +16,7 @@ The app picks the way by itself: WhatsApp if they allowed it, then Sarvam's agen
 
 Part 1 with the user's **own phone** needs the least: Sarvam puts the call through to a phone number, as it did on real calls on the evening of 28 December for Join.
 
-1. The migrations of 30 December, on the test site: `together`, `missed_calls`, `whatsapp`, `phone_money`.
+1. The migrations of 30 December, on the test database, before the code is pushed to `staging`, which goes online by itself: `together`, `missed_calls`, `whatsapp`, `phone_money`.
 2. The new version of the agent ([together.md](../voice-agents/together.md)), with a phone number as the destination first. Try it in a text chat.
 3. `TOGETHER_AGENT_VERSION`, `TOGETHER_SIP` and `TOGETHER=1`. `TOGETHER_SIP` has to be there, although this first call doesn't use it.
 4. Save your own number in Settings, and add a second phone of yours as a person. Press Call, then "Talk on my own phone instead".

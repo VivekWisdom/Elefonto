@@ -108,7 +108,7 @@ scripts/dev.sh                  # then open http://localhost:3000
 
 ## Put it online
 
-The website and API run on Vercel, and the voice worker on LiveKit Cloud. `scripts/deploy.sh` sends the last commit to both. Set the keys from `.env.example` there, plus `HOSTED=1`, `OWNER_CODE` and `CRON_SECRET` on Vercel. Never set `LOCAL_OWNER` on a server.
+The website and API run on Vercel, and the voice worker on LiveKit Cloud. `scripts/deploy.sh` sends the last commit to both. A push to `staging` puts only the website and API on the test site. Set the keys from `.env.example` there, plus `HOSTED=1`, `OWNER_CODE` and `CRON_SECRET` on Vercel. Never set `LOCAL_OWNER` on a server.
 
 ## Tests
 

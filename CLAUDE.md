@@ -47,7 +47,7 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 | Check times and amounts in live translation | `uv run --project backend scripts/eval_numbers.py` (`--language ta --show` for one; `--clock 60` translates that many odd clock times between any two languages; same limit) |
 | Check the long-call alert on this computer | `gradle -p mobile/modules/long-calls/check test` (made-up calls on the real code of Android 15; needs Java 21 and Gradle, no Android SDK) |
 | Change the database | `supabase migration new <name> </dev/null`, edit the file, `supabase db push --linked` (without `</dev/null` it waits for input) |
-| Put the last commit online | `scripts/deploy.sh [worker\|web]`. Ask first. Pushing never deploys |
+| Put the last commit online | `scripts/deploy.sh [worker\|web]`. Ask first. A push never changes the live site. Only a push to `staging` deploys by itself, the website and API of https://staging.elefonto.com, never the worker |
 | The entrance for calls that Sarvam puts through | `uv run --project backend scripts/phone_bridge.py look` only reads. `make --from <address>` and `remove` change something at LiveKit, so ask first |
 | Backend tests | `cd backend && uv run pytest` |
 | Backend lint | `cd backend && uv run ruff check . && uv run ruff format --check .` |
@@ -71,7 +71,7 @@ Each rule needs an automated test.
 ## Working rules
 
 - Work one milestone at a time, then stop for a go-ahead.
-- All work happens on `develop`, never directly on `main`. Commit there as you go without pushing. When a piece of work is finished, push `develop` to GitHub once, then open a pull request from `develop` to `main`. After it is merged, bring `main` back into `develop` before the next work.
+- All work happens on `develop`, never directly on `main`. Commit there as you go without pushing. When a piece of work is finished, push `develop` to GitHub once. From there it goes to `staging`, which deploys itself to https://staging.elefonto.com, and once it was tried there from `staging` to `main`. After that, bring `main` back into `develop` before the next work. Run the new migrations on the test database before a push to `staging`.
 - Ask before spending money, signing up for a service, calling a real number, making the repo public, deploying or deleting data.
 - Every model runs on Sarvam. Only "This month" uses an open one, on its Token Factory, and only with lines the user can already see: never a transcript, a mood, a private subject or an `avoid` note.
 - Never log audio, transcripts or keys. Never commit real names, voices or recordings.

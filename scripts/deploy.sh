@@ -1,6 +1,7 @@
 #!/bin/sh
 # Puts the last commit online: the voice worker on LiveKit Cloud, the website and API on Vercel.
-# Pushing to GitHub never deploys. Usage: scripts/deploy.sh [worker|web]   (both by default)
+# Pushing to GitHub never deploys this. Only a push to `staging` goes online by itself, on the test
+# site, and without the worker (vercel.json). Usage: scripts/deploy.sh [worker|web]   (both by default)
 set -e
 umask 022 # the worker runs as another user, who must be able to read its files
 cd "$(dirname "$0")/.."
