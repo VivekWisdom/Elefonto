@@ -2,6 +2,8 @@
 a made-up LiveKit: no phone can ring."""
 
 import asyncio
+import base64
+import hashlib
 import json
 import logging
 import re
@@ -474,6 +476,53 @@ def test_what_sarvam_sends_has_to_be_about_a_call_of_ours(home, caplog):
         tell(home, call_id, [HELLO, {"role": "user", "en_text": "SECRET WORDS"}])
         home.sarvam.post("/api/line/together/rang", content='{"SECRET WORDS": 1}')
     assert "SECRET" not in caplog.text and "5550012345" not in caplog.text
+
+
+def livekit_says(home, event, *, identity="host", kind=WEB, room=None, key="s" * 32):
+    """Signed as LiveKit signs it."""
+    room = room or waiting_room(row(home)["code"])
+    body = json.dumps(
+        {
+            "event": event,
+            "room": {"name": room},
+            "participant": {"identity": identity, "kind": livekit.ParticipantInfo.Kind.Name(kind)},
+        }
+    )
+    digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+    token = livekit.AccessToken("key", key).with_sha256(digest).to_jwt()
+    return home.sarvam.post("/api/livekit", content=body, headers={"Authorization": token})
+
+
+def test_livekit_itself_says_that_they_came_and_that_they_left(home):
+    call_id = rung(home)
+    asks(home, call_id, "connect")
+    phone = {"identity": "sip_631f", "kind": SIP}
+    assert livekit_says(home, "participant_joined", **phone).status_code == 204
+    assert look(home, call_id) == ("talking", None) and len(home.db.rows("talks")) == 1
+    assert livekit_says(home, "participant_left", **phone).status_code == 204
+    assert look(home, call_id) == ("ended", "talked")
+
+
+@pytest.mark.parametrize("comes_back", [True, False])
+def test_a_page_that_crashed_leaves_nobody_on_a_silent_line(home, monkeypatch, comes_back):
+    monkeypatch.setattr(api, "BACK_WITHIN", 0)
+    call_id = talking(home)
+    room = waiting_room(row(home)["code"])
+    if not comes_back:
+        home.livekit.waiting[room] = home.livekit.waiting[room][1:]
+    livekit_says(home, "participant_left")
+    assert look(home, call_id)[0] == ("talking" if comes_back else "ended")
+    assert (room in home.livekit.waiting) is comes_back
+
+
+def test_only_livekit_can_say_so_and_only_of_these_rooms(home):
+    call_id = rung(home)
+    asks(home, call_id, "connect")
+    came = {"identity": "sip_631f", "kind": SIP}
+    assert livekit_says(home, "participant_joined", key="x" * 32, **came).status_code == 403
+    assert home.sarvam.post("/api/livekit", content="{}").status_code == 403
+    assert livekit_says(home, "participant_joined", room="call-1", **came).status_code == 204
+    assert look(home, call_id) == ("coming", None)
 
 
 # --- to the user's own phone

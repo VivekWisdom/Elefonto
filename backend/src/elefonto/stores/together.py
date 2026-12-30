@@ -48,8 +48,16 @@ async def new(person_id: int, *, to_phone: bool) -> tuple[UUID, str]:
 
 
 async def find(call_id: UUID) -> Together | None:
+    return await _find(id=f"eq.{call_id}")
+
+
+async def by_code(code: str) -> Together | None:
+    return await _find(code=f"eq.{code}")
+
+
+async def _find(**which: str) -> Together | None:
     who = f"people(*,user:users!people_user_id_fkey({store.USER_COLUMNS}))"
-    params = {"id": f"eq.{call_id}", "select": f"*,{who}"}
+    params = which | {"select": f"*,{who}"}
     rows = await store._send("GET", "together_calls", params=params)
     if not rows:
         return None

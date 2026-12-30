@@ -75,6 +75,11 @@ def waiting_room(code: str) -> str:
     return f"{WITH}_{code}"
 
 
+def code_of(room: str) -> str | None:
+    """None for the room of any other call."""
+    return room.removeprefix(f"{WITH}_") if room.startswith(f"{WITH}_") else None
+
+
 # --- a family call: up to twelve people, each in their own language
 
 FAMILY_TOPIC = "family"  # what the AI tells the pages there, and the pages the AI
