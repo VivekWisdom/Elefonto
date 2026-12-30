@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { alone, Side } from "@/components/alone";
+import { alone, Named, Side } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { ApiError, api, askForSound } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
@@ -215,6 +215,7 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
         lang={htmlLang(language)}
         className={`${alone} gap-6 px-6 py-10 wrap-anywhere`}
       >
+        {!unchecked && <Named />}
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
           <h1 aria-live="polite" className="text-3xl leading-snug font-semibold text-balance">
             {headline}
@@ -283,6 +284,7 @@ export function MessageScreen({ language }: { language: CallLanguage }) {
       lang={htmlLang(language)}
       className={`${alone} items-center justify-between gap-8 px-6 py-14 text-center wrap-anywhere`}
     >
+      {!emergency && !unchecked && <Named mark />}
       <div className="flex flex-1 flex-col justify-center gap-4">
         {!emergency && !unchecked && <LogoMark className="mb-4 size-36 self-center lg:self-start" />}
         <h1

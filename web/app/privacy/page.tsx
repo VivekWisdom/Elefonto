@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Back } from "@/components/back";
+import { Home } from "@/components/home";
 import { Footer } from "@/components/footer";
 import { en } from "@/lib/words/en";
 import app from "../../../app.config.json";
@@ -232,7 +233,10 @@ export default function PrivacyPage() {
     <>
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-16 px-6 py-10 text-xl md:py-16">
       <header className="flex flex-col gap-6">
-        <Back to="/">{app.name}</Back>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Home />
+          <Back to="/">{app.name}</Back>
+        </div>
         <h1 className="text-5xl leading-none font-semibold tracking-tight md:text-7xl">Privacy</h1>
         <div className="flex flex-col gap-2">
           <p className="text-3xl leading-tight font-semibold text-balance">

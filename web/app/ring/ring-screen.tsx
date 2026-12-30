@@ -4,7 +4,7 @@ import type { Room } from "livekit-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { alone, Side } from "@/components/alone";
+import { alone, Named, Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { AnswerHint, PracticeLanguage, usePracticeLanguage } from "@/components/call-language";
 import { Chevron } from "@/components/chevron";
@@ -13,6 +13,7 @@ import { Foot } from "@/components/foot";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { LogoMark } from "@/components/logo/logo-mark";
+import { Wordmark } from "@/components/logo/wordmark";
 import { Marked } from "@/components/marked";
 import { KeepMoment } from "@/components/keep-moment";
 import { AskThem, TheirAnswer, useOwnQuestion } from "@/components/one-question";
@@ -471,6 +472,7 @@ export function RingScreen({
       <main className={`${alone} justify-center gap-4 px-6 py-14`}>
         {people ? (
           <>
+            <Named />
             <p className="text-xl">{words.personGone}</p>
             <Link href="/people" className={secondary}>
               {words.backToPeople}
@@ -499,6 +501,7 @@ export function RingScreen({
   if (person.is_practice && way === "recorded") {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-4 lg:max-w-5xl lg:px-10">
+        <Wordmark className="h-9 self-start md:h-12" />
         <PracticeCall
           full={full}
           first={practice.language}
@@ -568,6 +571,7 @@ export function RingScreen({
             : describe(status, name, introducing, words);
   const opening = me && style && openingFor(style, me, person);
   const urgent = status.outcome === "emergency";
+  const showsAi = call && !confirming && !cannot && !urgent;
   const note = !talking
     ? detail
     : urgent
@@ -599,8 +603,9 @@ export function RingScreen({
 
   return (
     <main className={`${alone} justify-between gap-8 px-6 py-8`}>
+      {!urgent && <Named mark={Boolean(showsAi)} />}
       {way === "live" && (
-        <p className="self-start rounded-2xl bg-[#f2b134] px-4 py-1.5 text-lg leading-snug font-semibold text-[#2b211b]">
+        <p className="self-start rounded-2xl bg-[#f2b134] lg:col-span-2 lg:justify-self-start px-4 py-1.5 text-lg leading-snug font-semibold text-[#2b211b]">
           {words.practice.label(name)}
         </p>
       )}
@@ -609,7 +614,7 @@ export function RingScreen({
         className={`flex flex-1 flex-col justify-center gap-4 ${ended ? "lg:self-start" : ""}`}
         aria-live="polite"
       >
-        {call && !confirming && !cannot && !urgent && (
+        {showsAi && (
           <LogoMark
             state={logoFor(status, aiHere)}
             left={asking ? (status.seconds_left ?? JOIN_SECONDS) / JOIN_SECONDS : 1}

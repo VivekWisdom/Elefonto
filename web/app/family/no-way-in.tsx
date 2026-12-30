@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { alone, Side } from "@/components/alone";
+import { alone, Named, Side } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import type { End } from "@/lib/family/call";
 import type { Closed } from "@/lib/family/room";
@@ -58,6 +58,7 @@ export function NoWayIn({
 
   return (
     <main className={`${alone} justify-center gap-6 px-6 py-10`}>
+      <Named mark />
       <div className="contents lg:flex lg:flex-col lg:gap-6">
         <LogoMark
           state={why === "left" || why === "ended" ? "goodbye" : "calm"}

@@ -2,6 +2,7 @@
 
 import type { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Named } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { type Access, type CallStatus, joinCall } from "@/lib/call";
 import type { LogoState } from "@/lib/logo-motion";
@@ -34,23 +35,29 @@ export function useLine(onEnd: () => void) {
 /** What is going on, in large letters. The elephant is the AI, so between two people it is `together`. */
 export function Now({
   logo,
+  help,
   what,
   more,
   children,
 }: {
   logo?: LogoState;
+  /** Someone may need help, so nothing else stands there. */
+  help?: boolean;
   what: string;
   more?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-1 flex-col justify-center gap-4">
-      {logo && <LogoMark state={logo} className="mb-4 size-32 self-center lg:self-start" />}
-      <h1 aria-live="polite" className={title}>
-        {what}
-      </h1>
-      {more && <p className="text-xl text-muted">{more}</p>}
-      {children}
-    </div>
+    <>
+      {!help && <Named mark={Boolean(logo)} />}
+      <div className="flex flex-1 flex-col justify-center gap-4">
+        {logo && <LogoMark state={logo} className="mb-4 size-32 self-center lg:self-start" />}
+        <h1 aria-live="polite" className={title}>
+          {what}
+        </h1>
+        {more && <p className="text-xl text-muted">{more}</p>}
+        {children}
+      </div>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { alone, Side } from "@/components/alone";
+import { alone, Named, Side } from "@/components/alone";
 import { LogoMark } from "@/components/logo/logo-mark";
 import { ApiError, useLoad } from "@/lib/api";
 import { asCallLanguage, type CallLanguage } from "@/lib/call-languages";
@@ -33,6 +33,7 @@ export function AppScreen({ code }: { code: string }) {
       lang={htmlLang(language)}
       className={`${alone} items-center justify-between gap-8 px-6 py-14 text-center`}
     >
+      <Named mark />
       <div className="flex flex-1 flex-col justify-center gap-4">
         <LogoMark className="mb-4 size-36 self-center lg:self-start" />
         <h1 aria-live="polite" className="text-4xl leading-snug font-semibold text-balance">
