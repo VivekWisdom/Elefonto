@@ -60,6 +60,8 @@ _DONT_PHONE = re.compile(
     re.IGNORECASE,
 )
 
+_OTHER_ALPHABET = re.compile("[\u0980-\u0d7f]")  # Bengali to Malayalam: not Hindi's or English's
+
 
 def says_dont_phone(said: str) -> bool:
     """ "Phone mat karo", in any of the alphabets. Prism alone is unsure of it when the call isn't
@@ -358,8 +360,8 @@ def needs_a_second_look(answers: Mapping[str, Mapping], said: str) -> bool:
     nothing, and a stop beside it counts as it is."""
     if "stop" not in answers or answers["emergency"]["noul"] >= EMERGENCY:
         return False
-    if "in_hindi" in answers and says_dont_phone(said):
-        return False  # "phone mat karo" in another alphabet, which the second look can't read
+    if "in_hindi" in answers and says_dont_phone(said) and _OTHER_ALPHABET.search(said):
+        return False  # "phone mat karo" in Tamil letters, say, which the second look can't read
     in_hindi = "in_hindi" in answers and answers["in_hindi"]["noul"] >= IN_HINDI
     first = max(answers["stop"]["noul"], answers["stop_in_hindi"]["noul"] if in_hindi else 0)
     return first >= LOOKS_AGAIN

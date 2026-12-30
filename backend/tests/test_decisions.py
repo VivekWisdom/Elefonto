@@ -326,6 +326,30 @@ def test_when_prism_looks_again(answers, said, needed):
     assert decisions.needs_a_second_look(answers, said) is needed
 
 
+@pytest.mark.parametrize(
+    ("said", "needed"),
+    [
+        ("Arre, maine kab bola ki call mat karo?", True),
+        ("अरे, मैंने कब बोला कि कॉल मत करो?", True),
+        ("Phone mat karo mujhe", True),  # a real stop is looked at too, and has to stay one
+        ("மேனே கப் போலா கி ஃபோன் மத் கரோ?", False),
+        ("মুঝে ফোন মাত করো", False),
+        ("Mujhe ఫోన్ మత్ కరో", False),  # half of it is enough
+    ],
+)
+def test_hindi_on_other_calls_gets_a_second_look_where_prism_can_read_it(said, needed):
+    hindi = {"in_hindi": yes_no(0.9), "stop_in_hindi": yes_no(0.6)}
+    assert decisions.needs_a_second_look(replies(stop=0.3) | hindi, said) is needed
+
+
+def test_when_did_i_say_dont_call_ends_nothing_on_a_call_in_another_language():
+    said = "Arre, maine kab bola ki call mat karo?"
+    hindi = {"in_hindi": yes_no(0.9), "stop_in_hindi": yes_no(0.6)}
+    denied, meant = looked(0.3, 0.05, 0.93, **hindi), looked(0.12, 0.9, 0.1, **hindi)
+    assert not decisions.asks_to_stop(State.COMPANION, denied, Language.TAMIL, said)
+    assert decisions.asks_to_stop(State.COMPANION, meant, Language.TAMIL, "Phone mat karo mujhe")
+
+
 def test_without_an_answer_to_the_second_look_only_the_user_can_make_it_final():
     answers = replies(stop=0.9) | {decisions.UNCONFIRMED: yes_no(1)}
     assert decisions.asks_to_stop(State.COMPANION, answers, HINDI, UPSET)
