@@ -309,6 +309,8 @@ def _tokens(text: str, language: Language) -> list[Token]:
     never, doubtful = (
         set(_split(words)) for words in (SPOKEN[language].never, SPOKEN[language].doubtful)
     )
+    together = [unicodedata.normalize("NFC", words) for words in never if " " in words]
+    none = {one.start() for words in together for one in re.finditer(re.escape(words), text)}
     tokens: list[Token] = []
     for match in _TOKEN.finditer(text):
         start, end = match.span()
@@ -332,7 +334,7 @@ def _tokens(text: str, language: Language) -> list[Token]:
                 items += (("date", None),)
         elif match["word"]:
             key = _key(match["word"], language)
-            items = None if match["word"] in never else lexicon.find(key)
+            items = None if match["word"] in never or start in none else lexicon.find(key)
             if items and match["word"] in doubtful:
                 items += (("doubtful", None),)
             if items is None:

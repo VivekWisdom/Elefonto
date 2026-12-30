@@ -40,8 +40,10 @@ class Spoken:
     fill: str = ""  # small words inside such a time, as में in बजने में
     near: str = ""  # "at", in front of an hour in digits
     on: str = ""  # पर, which says that "तीन छब्बीस" is a time
-    doubtful: str = ""  # words that mean something else too: 9 is also "not" in Bengali
-    never: str = ""  # words that only look like a number once their spelling is levelled
+    doubtful: str = ""  # words that mean something else too: 9 is also "not" in Bengali and Odia
+    # Words that only look like a number once their spelling is levelled. Of two words together, as in
+    # the greeting ਸਤ ਸ੍ਰੀ ਅਕਾਲ, only the first is none: ਸਤ alone may be a seven.
+    never: str = ""
     first: dict[str, int] = field(default_factory=dict)  # "the first", which counts only as a date
     english: str = ""  # the English numbers in this script: one to nineteen, then the tens
 
@@ -249,7 +251,7 @@ SPOKEN: dict[Language, Spoken] = {
         },
         o_clock=" ਵਜੇ",
         on="ਤੇ|'ਤੇ|ਉੱਤੇ",
-        never="ਅਸੀਂ|ਅਸੀ|ਤੇਰਾ|ਸੌਂ",
+        never="ਅਸੀਂ|ਅਸੀ|ਤੇਰਾ|ਸੌਂ|ਸਤ ਸ੍ਰੀ|ਸਤ ਸ਼੍ਰੀ",
         doubtful="ਬਾਈ|ਬੱਤੀ|ਉਨੀ|ਊਨੀ",
         day="ਦਿਨ|ਦਿਨੇ",
         fill="ਵਿੱਚ|ਵਿਚ|ਚ|ਕੇ|ਨੂੰ|ਤੋਂ|ਹਨ|ਨੇ",
@@ -348,6 +350,7 @@ SPOKEN: dict[Language, Spoken] = {
         minute="ମିନିଟ|ମିନିଟ୍|ମିନିଟରେ|ମିନିଟ୍‌ରେ|ମିନିଟର|ମିନିଟକୁ|ମିନଟ",
         date="ତାରିଖ|ତାରିଖରେ|ତାରିଖର|ତାରିଖରୁ|ଜାନୁଆରୀ|ଫେବୃଆରୀ|ମାର୍ଚ୍ଚ|ଏପ୍ରିଲ|ଜୁନ|ଜୁଲାଇ|ଅଗଷ୍ଟ|ସେପ୍ଟେମ୍ବର|ଅକ୍ଟୋବର|ନଭେମ୍ବର|ଡିସେମ୍ବର",
         money="ଟଙ୍କା|ଟଙ୍କାର|ଟଙ୍କାରେ",
+        doubtful="ନ",
         from_="ରୁ",
         parts={
             MORNING: "ସକାଳ|ପୂର୍ବାହ୍ନ|ଭୋର|ପାହାନ୍ତା",
