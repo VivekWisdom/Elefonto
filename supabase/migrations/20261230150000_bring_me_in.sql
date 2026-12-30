@@ -24,6 +24,7 @@ alter table public.phone_rings
   add column join_pressed_at timestamptz,
   add column told_agent_at timestamptz, -- to connect the two. Once for each call
   add column blocked_at timestamptz, -- a stop or an emergency: from then on nobody is connected
+  add column blocked_for text check (blocked_for in ('stop', 'help')),
   add column talked_at timestamptz,
   add column seen_at timestamptz, -- the page's last sign of life while they talk
   add column ended_at timestamptz,
@@ -31,5 +32,6 @@ alter table public.phone_rings
   add column chat_id uuid references public.calls (id) on delete set null,
   add check (free_at is not null or (noticed_at is null and told_agent_at is null)),
   add check (blocked_at is null or told_agent_at is null or told_agent_at <= blocked_at),
+  add check ((blocked_at is null) = (blocked_for is null)),
   add check (talked_at is null or told_agent_at is not null);
 create index phone_rings_chat_id_idx on public.phone_rings (chat_id) where chat_id is not null;

@@ -59,6 +59,7 @@ PARENTS = {
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
     ("phone_rings", "people"): ("person_id", "id"),
+    ("phone_rings", "calls"): ("chat_id", "id"),
     ("together_calls", "people"): ("person_id", "id"),
     ("family_calls", "users"): ("user_id", "id"),
     ("guard_calls", "users"): ("user_id", "id"),
@@ -83,6 +84,7 @@ STAYS = {
     ("service_settings", "users"),
     ("messages", "voices"),
     ("phone_rings", "timed_calls"),
+    ("phone_rings", "calls"),
     ("phone_costs", "users"),
     ("phone_costs", "people"),
     ("phone_payments", "users"),
@@ -236,6 +238,12 @@ DEFAULTS = {
         "state": "ringing",
         "checked_at": None,
         "timed_call": None,
+        "read_turns": 0,
+        **dict.fromkeys(
+            ("comes", "code", "answered_at", "free_at", "free_turn", "noticed_at")
+            + ("join_pressed_at", "told_agent_at", "blocked_at", "blocked_for", "talked_at")
+            + ("seen_at", "ended_at", "talked", "chat_id")
+        ),
     },
     "guard_calls": lambda: {
         "id": str(uuid4()),
@@ -259,7 +267,9 @@ DEFAULTS = {
         "warning": None,
     },
     "timed_calls": lambda: {
-        **dict.fromkeys(("tell_at", "next_at", "nonce", "ciphertext", "result", "result_at")),
+        **dict.fromkeys(
+            ("tell_at", "next_at", "nonce", "ciphertext", "result", "result_at", "comes")
+        ),
         "created_at": now(),
     },
     "timed_words": dict,

@@ -17,6 +17,9 @@ class Ring:
     # When what they said had been looked at, or there was nothing to look at.
     checked_at: datetime | None = field(default=None, kw_only=True)
     timed_call: UUID | None = field(default=None, kw_only=True)  # None: a press
+    # Of a call that brings the user in (`stores/bring_in.py`), and None for every other one.
+    comes: str | None = field(default=None, kw_only=True)
+    told_agent_at: datetime | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,8 @@ def _ring(row: dict) -> dict:
         "attempt_id": row["attempt_id"],
         "checked_at": _time(row.get("checked_at")),
         "timed_call": UUID(row["timed_call"]) if row.get("timed_call") else None,
+        "comes": row.get("comes"),
+        "told_agent_at": _time(row.get("told_agent_at")),
     }
 
 
@@ -83,13 +88,22 @@ async def also_by_phone(person_id: int, *, timed: bool = False, connects: bool =
     await store._send("PATCH", "people", params=params, json=_yes(store._now(), timed, connects))
 
 
-async def claim(person_id: int, on_day: date, timed_call: UUID | None = None) -> UUID | None:
+async def claim(
+    person_id: int,
+    on_day: date,
+    timed_call: UUID | None = None,
+    comes: str | None = None,
+    code: str | None = None,
+) -> UUID | None:
     """The one try for this day, or None if it is gone. The database decides, so pressing twice at
-    once can't ring twice, nor a press and the timer."""
+    once can't ring twice, nor a press and the timer. `comes`, `code`: of a call that brings the user
+    in. No other names them, so that it doesn't need their migration."""
     ring_id = uuid4()
     row = {"id": str(ring_id), "person_id": person_id, "on_day": on_day.isoformat()}
     if timed_call:
         row["timed_call"] = str(timed_call)
+    if comes:
+        row |= {"comes": comes, "code": code}
     new = await store._add_once("phone_rings", key="person_id,on_day", **row)
     return ring_id if new else None
 

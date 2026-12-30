@@ -128,6 +128,7 @@ NEVER_ASK = {
         "it_rang",  # how a call went that was allowed
         "look_again",  # a stop and an emergency, after such a call
     },
+    "api/bring_in.py": {"_listen"},  # in the middle of such a call: a stop, an emergency, their yes
     # The same. `_note_costs` asks for nothing: it only adds up a call that is over.
     "api/together.py": {"_note_costs"},
     "api/messages.py": {

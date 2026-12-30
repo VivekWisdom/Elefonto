@@ -67,10 +67,17 @@ def can_be_asked(person: Person, languages: Collection[Language] = OPENING) -> b
 HEARD_WITHIN = timedelta(minutes=10)  # the longest call, and the time Sarvam takes to tell us
 
 
-def is_unclear(state: str, checked_at: datetime | None, rang_at: datetime, now: datetime) -> bool:
+def is_unclear(
+    state: str,
+    checked_at: datetime | None,
+    rang_at: datetime,
+    now: datetime,
+    *,
+    within: timedelta = HEARD_WITHIN,
+) -> bool:
     """We don't know how it went, or what was said couldn't be checked. They may have said "stop"."""
     open_still = state == "ringing" or (state == "connected" and checked_at is None)
-    return open_still and now - rang_at > HEARD_WITHIN
+    return open_still and now - rang_at > within
 
 
 def why_not_ring(

@@ -1,6 +1,6 @@
 # Set-time calls that bring you in (M42): design
 
-30 December 2026, second version. **Waiting for the owner's yes. Nothing of it is built.** The first version left the five-minute limit, two older faults and the agent's mistakes for later. The owner asked for a design that covers them now.
+30 December 2026, second version. **Approved by the owner on 30 December, and built with made-up services. No real call was made.** The first version left the five-minute limit, two older faults and the agent's mistakes for later. The owner asked for a design that covers them now.
 
 ## What it is for
 

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useLoad } from "@/lib/api";
+import type { Words } from "@/lib/words";
 import { useMe, useWords } from "./screens";
 
 export type OnTheLine = {
@@ -9,13 +10,18 @@ export type OnTheLine = {
   name: string;
   /** They may need help: the alert, which has everything to do now. */
   help: string | null;
+  /** They said that they can talk with the user now. */
+  free?: boolean;
 };
+
+const sayOf = ({ name, free }: OnTheLine, words: Words) => (free ? words.bringIn.isFree(name) : words.live.title(name));
 
 const LOOK_MS = 5_000; // a call with the AI lasts a few minutes at most
 
 /** Who is on the phone with the AI right now, and apart from them who may need help. */
 export function useOnTheLine() {
-  const { data, reload } = useLoad<OnTheLine[]>(useMe()?.has_line ? "/api/live" : null);
+  const me = useMe();
+  const { data, reload } = useLoad<OnTheLine[]>(me?.has_line || me?.brings_in ? "/api/live" : null);
 
   useEffect(() => {
     const look = () => {
@@ -42,17 +48,20 @@ export function OnTheLineNow({ people }: { people: OnTheLine[] }) {
   if (!people.length) return null;
   return (
     <div className="flex flex-col gap-3">
-      {people.map(({ id, name, help }) => (
+      {people.map((one) => {
+        const { id, name, help } = one;
+        return (
         <a
           key={id}
           href={help ? `/help#${help}` : `/live#${id}`}
           data-urgent={help ? true : undefined}
           className={`${line} ${help ? "border-danger text-danger" : "border-accent"}`}
         >
-          {help ? words.today.mayNeedHelp(name) : words.live.title(name)}
+          {help ? words.today.mayNeedHelp(name) : sayOf(one, words)}
           <span aria-hidden>→</span>
         </a>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -66,7 +75,7 @@ export function OnTheLineSaid({ help, on }: { help: OnTheLine[]; on: OnTheLine[]
         {help.map(({ name }) => words.today.mayNeedHelp(name)).join(" ")}
       </p>
       <p role="status" className="sr-only">
-        {on.map(({ name }) => words.live.title(name)).join(" ")}
+        {on.map((one) => sayOf(one, words)).join(" ")}
       </p>
     </>
   );

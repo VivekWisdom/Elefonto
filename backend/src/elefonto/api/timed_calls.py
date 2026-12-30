@@ -9,28 +9,32 @@ import hmac
 import logging
 import os
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, HTTPException
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from .. import faults, notify, phone_line, rings, store, switches, usage
+from .. import faults, notify, phone_line, phone_money, rings, store, switches, usage
 from ..core import details, incoming, kept_words, limits, reminders, speaker, timed_calls
+from ..core.bring_in import ASKS, Comes
+from ..core.bring_in import opening as opening_that_brings
 from ..core.language import Language
 from ..core.prices import Feature as For
 from ..core.reminders import Repeat
-from ..core.ring_out import NoRing
+from ..core.ring_out import NoRing, knows_of
 from ..core.rules import Person, Refusal, why_not_call
 from ..core.timed_calls import NotChecked, NoTimer, Plan, Result
+from ..core.ways import Way
 from ..sarvam import ring_out, timed_message, translate, voice
-from ..stores import numbers
+from ..stores import numbers, own_number
 from ..stores import ring_out as rung
 from ..stores import timed_calls as kept
 from ..stores import timed_words as words
 from ..stores.timed_calls import Inside, Timed
 from ..switches import Feature
+from . import bring_in
 from . import ring_out as ringing
 from .help import MyUser
 from .my_hours import _known
@@ -68,6 +72,15 @@ class ToSet(BaseModel, extra="forbid"):
     wrote: Annotated[str, Field(max_length=timed_calls.LONGEST)] | None = None
     says: Annotated[str, Field(max_length=timed_calls.LONGEST_SAID)] | None = None
     approval: Annotated[str, Field(max_length=200)] = ""
+    # How the user comes in, if they are free. None: the AI talks to them.
+    comes: Comes | None = None
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> Self:
+        """A call that brings the user in has its own fixed question, and always a notice before it."""
+        if self.comes and (self.wrote or self.says or self.tell_before is None):
+            raise ValueError("not for a call that brings the user in")
+        return self
 
 
 class TimedView(BaseModel):
@@ -84,6 +97,7 @@ class TimedView(BaseModel):
     says: str | None  # everything they hear after the fixed first words
     result: Result | None
     result_at: datetime | None
+    comes: Comes | None = None
 
 
 class NoticedView(BaseModel):
@@ -96,6 +110,15 @@ class CallWords(BaseModel):
     made_at: datetime
 
 
+class Brings(BaseModel):
+    """What the form needs for a call that brings the user in."""
+
+    ways: list[Comes]
+    asks: str  # what they hear after the fixed first words
+    agreed: bool  # they said yes to being connected. Otherwise they are asked first
+    own_ending: str | None  # of the user's own number
+
+
 class PersonTimes(BaseModel):
     on: bool = False  # off: the screen shows nothing about it
     cannot: Refusal | NoRing | NoTimer | None = None
@@ -103,6 +126,7 @@ class PersonTimes(BaseModel):
     usual: str = ""  # what is asked when nothing is typed
     number: bool = False  # kept, so nothing has to be typed
     calls: list[TimedView] = []
+    brings: Brings | None = None  # None: there are no such calls here
     noticed: NoticedView | None = None
     words: list[CallWords] = []
 
@@ -150,7 +174,8 @@ async def _refuse(person: Person, told: rung.Told) -> None:
 async def view(one: Timed, user: store.User, person: Person) -> TimedView:
     inside = await kept.opened(one, user.id)
     language = Language(person.language)
-    says = inside and (inside.says or timed_calls.usual(language))
+    usual = _asks(user, language) if one.comes else timed_calls.usual(language)
+    says = inside and (inside.says or usual)
     return TimedView(
         id=one.id,
         person_id=one.person_id,
@@ -165,7 +190,12 @@ async def view(one: Timed, user: store.User, person: Person) -> TimedView:
         says=says,
         result=one.result,
         result_at=one.result_at,
+        comes=one.comes,
     )
+
+
+def _asks(user: store.User, language: Language) -> str:
+    return ASKS[language].format(user=timed_calls.named(user.name, language))
 
 
 @router.get("/api/people/{person_id}/timed-calls")
@@ -191,6 +221,13 @@ async def read_theirs(user: MyUser, person: MyPerson) -> PersonTimes:
     seen.number = await numbers.has(user.id, person.id)
     seen.usual = timed_calls.usual(language)
     seen.begins = timed_calls.begins(user.name, language)
+    if (ways := bring_in.ways()) and told.knows_connect:
+        seen.brings = Brings(
+            ways=list(ways),
+            asks=_asks(user, language),
+            agreed=knows_of(person, told.connect_at),
+            own_ending=await own_number.ending(user.id),
+        )
     seen.calls = [await view(one, user, person) for one in await kept.of_person(user.id, person.id)]
     return seen
 
@@ -307,7 +344,12 @@ async def _inside(
 
 
 async def _set(user: store.User, person: Person, wanted: ToSet, old: Timed | None = None) -> UUID:
-    await _refuse(person, await only_if_on(user, person))
+    told = await only_if_on(user, person)
+    await _refuse(person, told)
+    if wanted.comes and wanted.comes not in bring_in.ways():
+        raise HTTPException(409, "not_here")
+    if wanted.comes and not knows_of(person, told.connect_at):
+        raise HTTPException(409, NoRing.NOT_TOLD)
     _, line = may_use(user)
     now, zone = datetime.now(UTC), wanted.timezone
     plan = Plan(wanted.date, wanted.time.replace(second=0, microsecond=0), zone, wanted.repeat)
@@ -323,7 +365,16 @@ async def _set(user: store.User, person: Person, wanted: ToSet, old: Timed | Non
         user, person, plan, moment, [one for one in ahead if not old or one.id != old.id]
     )
     inside = await _inside(user, person, wanted, line, old)
-    return await kept.save(user.id, person.id, plan, moment, wanted.tell_before, inside, old=old)
+    if wanted.comes is Comes.PHONE and (mine := await own_number.of(user.id)) in (
+        None,
+        inside.phone,
+    ):
+        raise HTTPException(409, "same_number" if mine else "no_own_number")
+    return await kept.save(
+        *(user.id, person.id, plan, moment, wanted.tell_before, inside),
+        old=old,
+        comes=wanted.comes,
+    )
 
 
 async def _has_room(
@@ -466,15 +517,34 @@ async def _ring(
     using, line = found
     language = Language(person.language)
     says = timed_calls.opening(user.name, language, inside.says)
+    if one.comes:
+        says = opening_that_brings(user.name, language)
     try:
         phone = await ringing.their_number(user, person, inside.phone, line)
-        await ringing.ring_once(user, person, phone, says, using, line, timed_call=one.id)
+        await ringing.ring_once(
+            *(user, person, phone, says, using, line), timed_call=one.id, comes=one.comes
+        )
     except HTTPException as error:
         # The reason is no secret of anyone's, but which hours someone chose is: so it isn't shown.
         # A limit is none either: it is looked at before those hours, so it says nothing about them.
         logger.info("a call at a set time wasn't made (%s)", error.status_code)
-        return notify.Kind.DAY_FULL if error.status_code == 429 else notify.Kind.NOT_REACHED
+        # The user's own minutes and number come before the hours too.
+        if error.status_code == 429:
+            return notify.Kind.DAY_FULL
+        own = (notify.Kind.NO_MINUTES, notify.Kind.NO_OWN_NUMBER)
+        return next((kind for kind in own if kind == error.detail), notify.Kind.NOT_REACHED)
     return None
+
+
+async def _missing(user: store.User, person: Person, one: Timed) -> notify.Kind | None:
+    """What only the user can put right before the call. In doubt nothing: it is looked at again."""
+    if one.comes is Comes.PHONE and not await own_number.of(user.id):
+        return notify.Kind.NO_OWN_NUMBER
+    try:
+        poor = await phone_money.why_not(user, person, Way.AGENT)
+    except store.StoreError:
+        return None
+    return notify.Kind.NO_MINUTES if poor == notify.Kind.NO_MINUTES else None
 
 
 def _tag(timed_id: UUID) -> str:
@@ -483,6 +553,13 @@ def _tag(timed_id: UUID) -> str:
 
 async def _tell_soon(user: store.User, person: Person, one: Timed, now: datetime) -> None:
     left = max(60, int((one.next_at - now).total_seconds()))
+    kind = await _missing(user, person, one)
+    if kind or one.comes:
+        kind = kind or notify.Kind.TIMED_BRINGS
+        note = notify.Note(kind, person, replaces=_tag(one.id), lasts=left)
+        await notify.tell(user, note)
+        await rings.say_brought(user, person, kind, _tag(one.id), waits=left)
+        return
     note = notify.Note(notify.Kind.TIMED, person, replaces=_tag(one.id), lasts=left)
     await notify.tell(user, note)
     await rings.say_timed(user, person, _tag(one.id), left)
@@ -496,5 +573,8 @@ async def tell_not_reached(
 ) -> None:
     """Why only if it was the day's limit. Anything else may be the hours that someone chose."""
     await notify.tell(user, notify.Note(news, person, replaces=_tag(timed_id)))
+    if news in (notify.Kind.NO_MINUTES, notify.Kind.NO_OWN_NUMBER):
+        await rings.say_brought(user, person, news, _tag(timed_id))
+        return
     full = news is notify.Kind.DAY_FULL
     await rings.say_not_reached(user, person, _tag(timed_id), day_full=full)

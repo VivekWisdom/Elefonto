@@ -64,6 +64,14 @@ test("an emergency takes it off the screen, and nothing takes the emergency off"
   assert.equal(screen.get("call-emergency")?.body, en.notify.emergency);
 });
 
+test("an emergency takes away that they are free, and nobody else's", async () => {
+  const { push, screen } = browser();
+  await push("free_now", "timed:1");
+  await push("free_now", "timed:2", "Tara");
+  await push("emergency", "call-emergency");
+  assert.deepEqual([...screen.keys()], ["timed:2", "call-emergency"]);
+});
+
 test("someone who is ready can be written to, only if the server says so", async () => {
   const { push, screen } = browser();
   await push("ready", "ready:7");

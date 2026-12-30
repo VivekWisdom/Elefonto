@@ -12,14 +12,16 @@ Written on 30 December 2026. **All of it is switched off, and no real phone, Wha
 
 The app picks the way by itself: WhatsApp if they allowed it, then Sarvam's agent, then our own line, and a link if nothing can ring (`core/ways.py`). Whoever has an account is still rung in the app. All ways together ring a phone three times a day at most, and a call that nobody could check pauses all of them.
 
+A call that the AI places **at a set time** can also ask whether they are free and bring the user in, with one press. It has a switch and two versions of the agent of its own: [bring-in.md](../voice-agents/bring-in.md).
+
 ## The shortest way to a first real call
 
 Part 1 with the user's **own phone** needs the least: Sarvam puts the call through to a phone number, as it did on real calls on the evening of 28 December for Join.
 
-1. The migrations of 30 December, on the test database, before the code is pushed to `staging`, which goes online by itself: `together`, `missed_calls`, `whatsapp`, `phone_money`.
+1. The migrations of 30 December, on the test database, before the code is pushed to `staging`, which goes online by itself: `together`, `missed_calls`, `whatsapp`, `phone_money`, `bring_me_in`.
 2. The new version of the agent ([together.md](../voice-agents/together.md)), with a phone number as the destination first. Try it in a text chat.
 3. `TOGETHER_AGENT_VERSION`, `TOGETHER_SIP` and `TOGETHER=1`. `TOGETHER_SIP` has to be there, although this first call doesn't use it.
-4. Save your own number in Settings, and add a second phone of yours as a person. Press Call, then "Talk on my own phone instead".
+4. Save your own number in Settings, and add a second phone of yours as a person. Save their yes to the message as it is now: an earlier one doesn't speak of being connected. Press Call, then "Talk on my own phone instead".
 5. Then the entrance at LiveKit, and the same call from the page.
 
 ## What was tried, on one computer

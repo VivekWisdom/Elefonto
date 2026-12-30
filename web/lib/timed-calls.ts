@@ -36,6 +36,22 @@ export type Timed = {
   says: string | null;
   result: Result | null;
   result_at: string | null;
+  /** How the user comes in, if they are free. Null: the AI talks to them. */
+  comes?: Comes | null;
+};
+
+/** The user's own phone rings, or they talk in the app. */
+export type Comes = "phone" | "page";
+
+/** For a call that brings the user in. */
+export type Brings = {
+  ways: Comes[];
+  /** What they are asked after the fixed first words. */
+  asks: string;
+  /** They said yes to being connected by the AI. */
+  agreed: boolean;
+  /** Of the user's own number, for the first of the two ways. */
+  own_ending: string | null;
 };
 
 export type PersonTimes = {
@@ -50,6 +66,8 @@ export type PersonTimes = {
   calls: Timed[];
   noticed: { lines: string[]; made_at: string } | null;
   words: { call_id: string; made_at: string }[];
+  /** Null: there are no such calls here. */
+  brings?: Brings | null;
 };
 
 /** What `/write` gives back: checked, and not set yet. */
@@ -92,6 +110,7 @@ export function whyNotSet(detail: unknown, words: Words): string | null {
     who_speaks: t.not_written, // they have just said it, so they aren't asked again
     ...{ too_soon: t.too_soon, too_far: t.too_far, too_late: t.too_late, approve_again: t.approve },
     ...{ other_number: line.other_number, other_country: line.other_country },
+    ...{ not_told: line.not_told, no_own_number: words.phones.why.no_own_number, same_number: words.bringIn.sameNumber },
   };
   const { why, free } = Object(detail) as { why?: unknown; free?: string | null };
   if (why === "day_full") return free ? t.day_full(dateText(free, words)) : t.no_free_day;

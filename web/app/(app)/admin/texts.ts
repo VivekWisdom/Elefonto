@@ -508,6 +508,7 @@ export type FeatureName =
   | "shared_line"
   | "ring_out"
   | "timed_calls"
+  | "bring_in"
   | "own_voice"
   | "chat"
   | "tell"
@@ -550,6 +551,11 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Calls at set times",
     stops: "No new ones can be set, and none that were set go out. What was said can still be read and deleted.",
     needs: "TIMED_CALLS, TIMED_CALLS_AGENT_VERSION, TIMER_SECRET, WORDS_KEY and all that ringing ordinary phones needs",
+  },
+  bring_in: {
+    name: "Set-time calls that bring the user in",
+    stops: "No new ones can be set, and none go out. On a call that is going on nobody is connected any more. Two who already talk aren’t cut off.",
+    needs: "BRING_ME_IN, a version of the agent, and all that calls at set times need. To talk in the app also TOGETHER_SIP",
   },
   own_voice: {
     name: "Messages in one’s own voice",

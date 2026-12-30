@@ -22,6 +22,7 @@ from ..core.incoming import via_of
 from ..stores import live
 from ..stores.live import Live
 from ..switches import Feature
+from . import bring_in
 from .help import MyUser
 
 logger = logging.getLogger("elefonto.live")
@@ -38,12 +39,15 @@ class LiveView(BaseModel):
     person_id: int
     can_join: bool = False
     help: UUID | None = None  # they may need help: the alert to open instead of this page
+    # A call that the AI placed at a set time, to bring the user in. Then only this says how it goes.
+    brings: bring_in.BroughtView | None = None
 
 
 class OnTheLine(BaseModel):
     id: UUID  # of the page about this call
     name: str
     help: UUID | None  # they may need help: the alert to open instead
+    free: bool = False  # they said that they can talk with the user now
 
 
 def may_join(user: store.User, live_id: UUID) -> bool:
@@ -85,11 +89,25 @@ async def who_is_on(user: MyUser) -> list[OnTheLine]:
             found[call.person_id] = one
         elif not call.ended_at and not call.told_agent_at:
             found.setdefault(call.person_id, one)
+    for call, help_id in await bring_in.on_now(user):
+        if help_id or not (known := found.get(call.person.id)) or not known.help:
+            found[call.person.id] = OnTheLine(
+                id=call.id, name=call.person.name, help=help_id, free=not help_id
+            )
     return list(found.values())
 
 
 @router.get("/api/live/{live_id}")
 async def read_live(live_id: UUID, user: MyUser) -> LiveView:
+    if brought := await bring_in.find_mine(live_id, user) if bring_in.rules.ways() else None:
+        seen, help_id = await bring_in.look(brought)
+        return LiveView(
+            state="over" if seen.state is bring_in.State.OVER else "on",
+            name=brought.person.name,
+            person_id=brought.person.id,
+            help=help_id,
+            brings=seen,
+        )
     call = await my_live(live_id, user)
     help_id = await _needs_help(call, user)
     state, can_join = state_of(call, datetime.now(UTC)), False

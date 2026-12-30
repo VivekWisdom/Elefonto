@@ -4,11 +4,13 @@ import { type FormEvent, useRef, useState } from "react";
 import { ApiError, api, limitReached } from "@/lib/api";
 import { htmlLang } from "@/lib/languages";
 import type { Person, SpeaksAs } from "@/lib/people";
-import { BEFORE, type Before, LONGEST, type PersonTimes, type Timed, whyNotSet, type Written } from "@/lib/timed-calls";
+import { BEFORE, type Before, type Comes, LONGEST, type PersonTimes, type Timed, whyNotSet, type Written } from "@/lib/timed-calls";
 import { ownZone } from "@/lib/times";
 import { asksWhoSpeaks, saveAndDraft } from "@/lib/who-speaks";
 import { chip, field, hint, label, primary, quiet, secondary } from "@/lib/ui";
+import { AskFirst } from "./ask-first";
 import { above, wideForm } from "./columns";
+import { OwnNumber } from "./own-number";
 import { useWords } from "./screens";
 import { WhoSpeaks } from "./who-speaks";
 import { WhenFields, type When } from "./when-fields";
@@ -42,6 +44,12 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
   // Which of the two was waiting while we ask whether a man or a woman speaks.
   const [asking, setAsking] = useState<"better" | "own" | null>(null);
   const [tried, setTried] = useState(false);
+  const b = words.bringIn;
+  const { brings } = times;
+  const [comes, setComes] = useState<Comes | null>(old?.comes ?? null);
+  // Both can be put right here, and then the form goes on as it was.
+  const [has, setHas] = useState({ yes: brings?.agreed === true, number: Boolean(brings?.own_ending) });
+  const misses = !comes ? null : !has.yes ? "yes" : comes === "phone" && !has.number ? "number" : null;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [dayField, timeField] = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
@@ -61,6 +69,9 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
       await work();
     } catch (error) {
       if (error instanceof ApiError && error.detail === "approve_again") setReady(null);
+      // Taken back or removed since this page was opened.
+      if (error instanceof ApiError && error.detail === "not_told") setHas((now) => ({ ...now, yes: false }));
+      if (error instanceof ApiError && error.detail === "no_own_number") setHas((now) => ({ ...now, number: false }));
       setProblem(why(error));
     } finally {
       setBusy(false);
@@ -101,10 +112,10 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
     setTried(true);
     if (!when.day) return dayField.current?.focus();
     if (!when.time) return timeField.current?.focus();
-    if (asking) return;
+    if (asking || misses) return;
     void doing(async () => {
       let approved = ready;
-      if (typed && !approved) {
+      if (typed && !comes && !approved) {
         // Every word is checked. Only if they hear something else than was typed is it shown first.
         approved = await check(false);
         if (!approved || approved.says !== typed) return setReady(approved);
@@ -117,7 +128,8 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
           timezone: ownZone(),
           repeat: when.repeat,
           tell_before: before,
-          ...(typed && approved
+          ...(comes ? { comes } : {}),
+          ...(typed && !comes && approved
             ? { wrote: typed, says: approved.says, approval: approved.approval ?? "" }
             : {}),
         },
@@ -126,9 +138,70 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
     });
   }
 
+  function choose(how: Comes | null) {
+    setComes(how);
+    setProblem(null);
+    if (how && before === null) setBefore(5); // or nobody would keep a phone near
+  }
+
+  const look = `flex flex-col gap-6 ${page ? wideForm : ""}`;
+  const choice = brings && (
+    <>
+      <Choice
+        title={b.what}
+        name="what"
+        chosen={comes !== null}
+        of={[
+          [false, b.aiTalks],
+          [true, b.bringMe],
+        ]}
+        onChoose={(bring) => choose(bring ? (comes ?? brings.ways[0]) : null)}
+      />
+      {comes && brings.ways.length > 1 && (
+        <Choice
+          title={b.howIn}
+          name="how"
+          chosen={comes}
+          of={brings.ways.map((way): [Comes, string] => [way, way === "phone" ? b.myPhone : b.thePage])}
+          onChoose={choose}
+        />
+      )}
+    </>
+  );
+  const cancel = (
+    <button type="button" disabled={busy} onClick={onCancel} className={quiet}>
+      {words.cancel}
+    </button>
+  );
+
+  // Not inside the form, because each of these has one of its own.
+  if (misses) {
+    return (
+      <div className={look}>
+        {choice}
+        <div className={`flex flex-col gap-4 ${above}`}>
+          <p className={hint}>{b.about}</p>
+          {misses === "yes" ? (
+            <>
+              <p className="text-xl">{words.aiLine.not_told}</p>
+              <AskFirst person={person} forPhone onDone={() => setHas((now) => ({ ...now, yes: true }))} />
+            </>
+          ) : (
+            <>
+              <p className="text-xl">{words.phones.why.no_own_number}</p>
+              <OwnNumber onSaved={() => setHas((now) => ({ ...now, number: true }))} />
+            </>
+          )}
+          {cancel}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={save} className={`flex flex-col gap-6 ${page ? wideForm : ""}`}>
-      <p className={`${hint} ${above}`}>{t.about}</p>
+    <form onSubmit={save} className={look}>
+      {choice}
+      <p className={`${hint} ${above}`}>{comes ? b.about : t.about}</p>
       <WhenFields
         when={when}
         onChange={setWhen}
@@ -137,6 +210,15 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
         dayField={dayField}
         timeField={timeField}
       />
+      {comes && brings && (
+        <div className={`flex flex-col gap-3 ${above}`}>
+          <p className={hint}>{t.hears}</p>
+          <p lang={lang} className="text-xl">
+            {times.begins} {brings.asks}
+          </p>
+        </div>
+      )}
+      {!comes && (
       <div className={`flex flex-col gap-3 ${above}`}>
         <label className="flex flex-col gap-2">
           <span className={label}>{t.says}</span>
@@ -174,10 +256,11 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
           </div>
         )}
       </div>
+      )}
       <fieldset className={above}>
         <legend className={`${label} mb-3`}>{t.tellMe}</legend>
         <div className="flex flex-wrap gap-2">
-          {[...BEFORE, null].map((minutes) => (
+          {(comes ? BEFORE : [...BEFORE, null]).map((minutes) => (
             <label key={minutes ?? "none"} className={chip}>
               <input
                 type="radio"
@@ -200,10 +283,32 @@ export function TimedCallForm({ person, times, old, when: first, page, onDone, o
         <button type="submit" disabled={busy} className={primary}>
           {words.save}
         </button>
-        <button type="button" disabled={busy} onClick={onCancel} className={quiet}>
-          {words.cancel}
-        </button>
+        {cancel}
       </div>
     </form>
+  );
+}
+
+type ChoiceOf<T> = { title: string; name: string; chosen: T; of: [T, string][]; onChoose: (one: T) => void };
+
+function Choice<T>({ title, name, chosen, of, onChoose }: ChoiceOf<T>) {
+  return (
+    <fieldset className={above}>
+      <legend className={`${label} mb-3`}>{title}</legend>
+      <div className="flex flex-wrap gap-2">
+        {of.map(([value, text]) => (
+          <label key={text} className={chip}>
+            <input
+              type="radio"
+              name={name}
+              className="sr-only"
+              checked={value === chosen}
+              onChange={() => onChoose(value)}
+            />
+            {text}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

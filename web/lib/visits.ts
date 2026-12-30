@@ -1,7 +1,7 @@
 /**
  * The pages that are open to everyone, by their folder in `app`. Only these are counted. Never add one
  * that a private link opens (`call`, `message`, `connect`, `family`), one for an emergency (`help`), or
- * one inside someone's space (`(app)`, `ring`, `phone`, `talk`, `setup`): that somebody was there is theirs.
+ * one inside someone's space (`(app)`, `ring`, `phone`, `join`, `talk`, `setup`): that somebody was there is theirs.
  */
 export const COUNTED = ["welcome", "how-it-works", "try", "tour", "guide", "open", "privacy", "terms"];
 

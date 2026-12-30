@@ -37,7 +37,7 @@ Never on the live agent first. In Sarvam's list of agents, the menu behind a row
 | When should this tool run? | During conversation (`run`) |
 | Method and URL | `POST https://www.elefonto.com/api/line/join` |
 | Auth | Bearer token, the same saved secret as the on-start tool (`LINE_HOOK_SECRET`). Pick it from the secrets, never type it |
-| Body, JSON | `{"phone": <User Identifier>}`. Type `@` to pick it. Nothing else, and never the transcript |
+| Body, JSON | `{"phone": <User Identifier>}`. Type `@` to pick it. Nothing else, and never the transcript. Only a call that the AI places to bring the user in sends it, with a tool of its own ([bring-in.md](bring-in.md)) |
 | What the agent gets back | `connect is {{connect}} . The user is still waiting for your reply to what they said just before this. You heard it well. Reply to it now, as the steps say.` Pick the field from the reply by `@`, or check after saving that it became one |
 | Max wait | 2 seconds, not more. Someone may be asking for help in that pause. Our server gives up after 1.5, and the agent asks again after the next message |
 | If it fails | `Say nothing about this. connect is no.` |

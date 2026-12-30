@@ -43,6 +43,7 @@ from ..stores import ring_out as rung
 from ..stores import together as calls
 from ..stores.together import Together
 from ..switches import Feature
+from . import bring_in
 from . import ring_out as ringing
 from .help import MyUser
 
@@ -328,9 +329,13 @@ async def they_talk(call: MyCall) -> None:
 
 
 @router.post("/api/together/{call_id}/did-you-talk", status_code=204)
-async def the_user_says(call: MyCall, said: DidTalk) -> None:
+async def the_user_says(call_id: UUID, user: MyUser, said: DidTalk) -> None:
     """After a call on the user's own phone, about which nobody else can know it. The first answer
-    counts. A second one, or one from another page, changes nothing."""
+    counts. A second one, or one from another page, changes nothing. A call at a set time that brought
+    the user in is asked about in the same way."""
+    if await bring_in.the_user_says(call_id, user, said.talked):
+        return
+    call = await _my_call(call_id, user)
     if not rules.is_handed_over(call.at):
         raise HTTPException(409, "not_asked")
     if not call.at.ended_at:
@@ -399,13 +404,22 @@ async def _over(call: Together, outcome: Outcome, told: float | None = None) -> 
 # --- the user's own number
 
 
+def rings_own(user: MyUser) -> None:
+    """A press for a call, or a call at a set time, can make the user's own phone ring."""
+    if not may_use(user) and not (ringing.may_use(user) and bring_in.ways()):
+        raise HTTPException(404, NOT_HERE)
+
+
+RingsOwn = Annotated[None, Depends(rings_own)]
+
+
 @router.get("/api/me/own-number")
-async def read_own_number(user: MyUser, _on: Using) -> Ending:
+async def read_own_number(user: MyUser, _on: RingsOwn) -> Ending:
     return Ending(ending=await own_number.ending(user.id))
 
 
 @router.put("/api/me/own-number", status_code=204)
-async def save_own_number(user: MyUser, sent: OwnNumber, _on: Using) -> None:
+async def save_own_number(user: MyUser, sent: OwnNumber, _on: RingsOwn) -> None:
     try:
         phone = incoming.clean_phone(sent.phone)
     except ValueError:
@@ -574,16 +588,29 @@ def livekit_said(code: str, event: api.WebhookEvent, tasks: BackgroundTasks) -> 
         tasks.add_task(_they_came, code)
 
 
+async def _by_code(code: str) -> Together | None:
+    """None also before the migration of these calls: the other kind has none of them."""
+    try:
+        return await calls.by_code(code)
+    except store.Missing:
+        return None
+
+
 async def _they_came(code: str) -> None:
-    call = await calls.by_code(code)
-    if call and not call.at.ended_at and await calls.talk(call.id):
+    call = await _by_code(code)
+    if call is None:
+        await bring_in.they_came(code)
+    elif not call.at.ended_at and await calls.talk(call.id):
         await store.they_talked(call.person.id)
 
 
 async def _somebody_left(code: str, by_phone: bool) -> None:
     """When they hung up, it is over. The user may only have lost the network, and gets a moment."""
-    call = await calls.by_code(code)
-    if call is None or call.at.ended_at:
+    call = await _by_code(code)
+    if call is None:
+        await bring_in.somebody_left(code, by_phone)
+        return
+    if call.at.ended_at:
         return
     if not by_phone:
         await asyncio.sleep(BACK_WITHIN)

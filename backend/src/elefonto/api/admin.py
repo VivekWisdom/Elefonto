@@ -25,7 +25,7 @@ from ..sarvam import planner, ring_out
 from ..stores import admin, costs
 from ..stores import line as lines
 from ..switches import Feature
-from . import asks, chat, dial, messages, tell, test_steps
+from . import asks, bring_in, chat, dial, messages, tell, test_steps
 from . import costs as costs_page
 from .access import PHONE_ACCESS, Email, TheOwner, sent_as
 
@@ -159,6 +159,10 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.PLAN_AGENT: planner.agent_id() is not None,
         Feature.LIVE_MAMMI: mammi.is_on(),
         Feature.FAMILY_CALL: family.is_on(),
+        Feature.BRING_IN: bool(every)
+        and ring_out.settings() is not None
+        and timed_calls.is_on()
+        and bool(bring_in.rules.ways()),
         Feature.TOGETHER: phones.puts_through(),
         Feature.WHATSAPP: phones.whatsapp(),
         Feature.MISSED_CALLS: phones.takes_missed_calls(),

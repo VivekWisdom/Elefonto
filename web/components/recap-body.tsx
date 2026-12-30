@@ -20,6 +20,8 @@ export type Recap = {
   call_today: boolean;
   /** What was said was written down. When it wasn't, nothing says so. */
   has_words: boolean;
+  /** On a call that was to bring the user in they could talk, and it came to nothing. */
+  was_free?: boolean;
 };
 
 function when(iso: string, t: Words) {
@@ -57,7 +59,8 @@ export function RecapBody({ recap, person, past, byHand, callId }: Props) {
 
   return (
     <div className="flex flex-col gap-7">
-      {empty && <p className="text-xl">{t.recap.empty}</p>}
+      {recap.was_free && <p className="text-xl font-semibold text-accent">{t.bringIn.wasFree(person)}</p>}
+      {empty && !recap.was_free && <p className="text-xl">{t.recap.empty}</p>}
       {written && !byHand && t.translated && <p className={hint}>{t.translated}</p>}
       {recap.call_today && (
         <p className="text-xl font-semibold text-accent">

@@ -54,7 +54,7 @@ export function tellApp(message: ToApp) {
 /** What a line on the phone may open. The same list as in `mobile/src/logic/links.ts`. */
 const PAGE = /^(\/(live|long-call)#[0-9a-f-]{36}|\/people\/\d{1,12}|\/long-calls)$/;
 /** A call may be going on there, or someone may need help, so a press elsewhere leaves them alone. */
-const STAYS = /^\/(ring|talk|call|help|family)(\/|$)/;
+const STAYS = /^\/(ring|talk|phone|join|call|help|family)(\/|$)/;
 
 /**
  * Whether the page may go there now. `nobodyWaits`: the page of an emergency is open, but the call was

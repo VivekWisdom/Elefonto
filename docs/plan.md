@@ -1127,6 +1127,14 @@ Asked for on 28 December: messages should look like a chat that goes both ways, 
 
 **Decided on 28 December:** texts stay until their owner deletes them. A link still ends after 7 days.
 
+## M42: set-time calls that bring you in (built, switched off, never tried on a real call)
+
+Asked for on 30 December. At a time that the user set, the AI rings, asks whether they are free to talk with the user, and tells the user. One press puts the two together. If the user doesn't come, the AI keeps them company as before. The design with everything that can happen: [2026-12-30-set-time-calls-that-bring-you-in-design.md](superpowers/specs/2026-12-30-set-time-calls-that-bring-you-in-design.md). The agent's side: [voice-agents/bring-in.md](../voice-agents/bring-in.md).
+
+1. **Three older faults,** found while planning: done.
+2. **The call that brings the user in,** on their own phone or in the app: built with made-up services.
+3. **The same notice for calls by link,** and joining them again after a reload: open.
+
 ## M41: a family call (built, switched off)
 
 Asked for on 28 December. One link brings up to 12 people into a call, and each hears and reads the others in their own language.
@@ -1230,6 +1238,7 @@ M33 can run beside the others. The iPhone app comes last in M31, and ringing ord
 | 5 | **M37** Keep the words of a chat | Changes what called people are promised, so it needs the most care | 4 |
 | 6 | **M39** The elephant answers aloud | Added on 28 December. He says what he did, then we see where he can get better | 3 |
 | 7 | **M40** One chat for each person | Added on 28 December. It brings together what is spread over four places today | 4 |
+| 8 | **M42** Set-time calls that bring you in | Added on 30 December. Two people talk, in place of one and an AI | 4 |
 
 **How the parts were ranked.** Each got 1 to 5 for new things people can do, for quality and safety, and for how many users it helps. The scores are a judgment, not a measurement. Impact is the mean of the first two, times the third. To see how much the scores matter, the ranking was repeated 20,000 times, each score moved by up to 1 and the weights between 30 and 70%.
 
