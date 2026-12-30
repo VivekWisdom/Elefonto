@@ -28,6 +28,7 @@ class Service(StrEnum):
     PAGES = "pages"  # Document AI
     PHONE_AGENT = "phone_agent"
     TELEPHONY = "telephony"
+    PUT_THROUGH = "put_through"  # the part of a phone call after the agent has connected the two
     PLAN_AGENT = "plan_agent"
     LIVEKIT = "livekit"  # the only one that isn't Sarvam's
     UNKNOWN = "unknown"  # a model that nobody has given a price here
@@ -61,6 +62,7 @@ class Feature(StrEnum):
     WEEK_PLAN = "week_plan"
     PHONE_LINE = "phone_line"
     RING_OUT = "ring_out"
+    TOGETHER = "together"  # their ordinary phone rings, and the two talk
     FAMILY_CALL = "family_call"
     GUARD = "guard"  # an AI that answers strangers, and trying it
     OTHER = "other"
@@ -89,6 +91,7 @@ _PRICES: dict[tuple[Service, Unit], Decimal] = {
     (Service.PAGES, Unit.PAGES): Decimal("0.50"),
     (Service.PHONE_AGENT, Unit.MINUTES): Decimal("3.50"),
     (Service.TELEPHONY, Unit.PULSES): Decimal("0.20"),
+    (Service.PUT_THROUGH, Unit.PULSES): Decimal("0.35"),  # to an address. To a phone it is 0.40
 }
 
 

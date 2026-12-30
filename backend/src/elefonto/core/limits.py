@@ -44,6 +44,8 @@ class Kind(StrEnum):
     LINE = "line"  # a call to the shared phone number
     RING_OUT = "ring_out"  # The AI ringing an ordinary phone
     TIMED_MESSAGE = "timed_message"  # what the AI is to say on a call at a set time
+    TOGETHER = "together"  # their ordinary phone rings, and the two talk
+    WHATSAPP_ASK = "whatsapp_ask"  # WhatsApp asking them whether we may ring them there
     FEEDBACK = "feedback"  # what the user thinks of the app, written to its maker
     TELL = "tell"  # something said to the elephant on Today
     LIVE = "live"  # a live talk with him, of a few minutes at most
@@ -104,6 +106,11 @@ _A_DAY = {
     Kind.CHANGE: (5, 20),
     Kind.LINE: (10, 50),  # ₹3.70 or more for each
     Kind.RING_OUT: (2, 10),  # for the owner too: India's rules count these as automated calls
+    Kind.TOGETHER: (
+        10,
+        100,
+    ),  # `TOGETHER_A_DAY` sets the second. Each person has a limit of their own
+    Kind.WHATSAPP_ASK: (10, 100),
     Kind.TIMED_MESSAGE: (20, 200),  # up to three requests each. The call itself is a RING_OUT
     Kind.FEEDBACK: (5, 100),
     Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
@@ -128,6 +135,8 @@ _APART = set(Kind) - {
     Kind.DIRECT_TEXT,
     Kind.LINE,
     Kind.RING_OUT,
+    Kind.TOGETHER,
+    Kind.WHATSAPP_ASK,
     Kind.FAMILY,
     Kind.CARD,
 }
@@ -173,6 +182,7 @@ _SETTINGS = {
     Kind.CALL: "VISITOR_CALLS_A_DAY",
     Kind.VISIT: "VISITORS_A_DAY",
     Kind.FAMILY: "FAMILY_CALLS_A_DAY",
+    Kind.TOGETHER: "TOGETHER_A_DAY",
 }
 
 

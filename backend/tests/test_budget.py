@@ -48,6 +48,8 @@ STOPS = {
         Kind.LINE,
         Kind.RING_OUT,
         Kind.TIMED_MESSAGE,
+        Kind.TOGETHER,
+        Kind.WHATSAPP_ASK,
         Kind.TELL,
         Kind.SPEAK,
         Kind.LIVE,

@@ -142,6 +142,7 @@ from . import guard as guards
 from . import help as helping
 from . import line as line_switches
 from . import live as going_on
+from . import phones as phone_ways
 from . import tell as telling
 from . import test_users as tests
 from . import words as written
@@ -557,6 +558,9 @@ class Me(BaseModel):
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     can_family_call: bool  # one call for up to twelve, each in their own language
     times_calls: bool  # and at a time they set, by itself
+    calls_phones: bool  # press Call, their ordinary phone rings, and the two talk
+    takes_missed_calls: bool  # their people can give one ring to a number, and the user is told
+    phone_money: bool  # calls to phones use up minutes of a plan
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
@@ -1962,6 +1966,9 @@ async def me(user: MyUser, key: Key) -> Me:
         rings_phones=ring_out.may_use(user) is not None,
         can_family_call=families.is_open() and user.is_kept,
         times_calls=timed_calls.may_use(user) is not None,
+        calls_phones=phone_ways.may_call(user),
+        takes_missed_calls=phone_ways.may_take_missed(user),
+        phone_money=phone_ways.pays(user),
         paused=paused_for(user),
         notify_key=notify.public_key(),
     )

@@ -118,6 +118,7 @@ export const t = {
     phone_agent: "Phone agent",
     telephony: "Phone minutes",
     plan_agent: "Week plan agent",
+    put_through: "Phone calls, after the AI has put the two through",
     livekit: "LiveKit, while the AI is in a call",
     unknown: "Another model",
   },
@@ -136,6 +137,7 @@ export const t = {
     week_plan: "Week plans",
     phone_line: "The phone line",
     ring_out: "Ringing ordinary phones",
+    together: "Calls to ordinary phones",
     family_call: "Family calls",
     guard: "The guard that answers strangers",
     other: "Something else",
@@ -215,6 +217,8 @@ export const t = {
     heard: "messages heard or answered",
     text: "texts",
     timed_message: "words for calls at set times",
+    together: "calls to ordinary phones",
+    whatsapp_ask: "asking for calls on WhatsApp",
     direct_text: "texts to other accounts",
     plan: "week plans",
     change: "changes to a week plan",
@@ -456,7 +460,11 @@ export type FeatureName =
   | "questions"
   | "plan_agent"
   | "live_mammi"
-  | "family_call";
+  | "family_call"
+  | "together"
+  | "whatsapp"
+  | "missed_calls"
+  | "phone_money";
 
 /** Its name, what stops when it is switched off, and what the server needs to have it at all. */
 export const FEATURES: Record<FeatureName, { name: string; stops: string; needs: string }> = {
@@ -524,6 +532,26 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Family calls",
     stops: "Nobody can start one, and the AI joins none. People with a link can still talk to each other.",
     needs: "FAMILY_CALL and the migration `family_calls`",
+  },
+  together: {
+    name: "Calls to ordinary phones",
+    stops: "Nobody can ring an ordinary phone to talk. Calls that go on aren’t cut off.",
+    needs: "TOGETHER, TOGETHER_AGENT_VERSION, TOGETHER_SIP, WORDS_KEY and all that ringing ordinary phones needs",
+  },
+  whatsapp: {
+    name: "Calls on WhatsApp",
+    stops: "Nobody can be rung or asked on WhatsApp. A no that comes from there still counts.",
+    needs: "WHATSAPP and the settings that begin with it, WORDS_KEY and the phone line",
+  },
+  missed_calls: {
+    name: "Missed calls",
+    stops: "Nobody is told of a missed call. The number still never picks up.",
+    needs: "MISSED_CALLS, MISSED_NUMBER, MISSED_SECRET and the phone line",
+  },
+  phone_money: {
+    name: "Plans for calls to phones",
+    stops: "Nobody can buy one. Minutes that were paid for can still be used.",
+    needs: "PHONE_MONEY, and Razorpay’s three settings to be paid",
   },
 };
 

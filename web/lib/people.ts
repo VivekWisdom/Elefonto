@@ -131,6 +131,12 @@ export type Me = {
   sees_guard?: boolean;
   /** And it can do so by itself, at a time they set. */
   times_calls: boolean;
+  /** Press Call, their ordinary phone rings, and the two talk. */
+  calls_phones?: boolean;
+  /** Their people can give one ring to a number, and the user is told who it was. */
+  takes_missed_calls?: boolean;
+  /** Calls to phones use up the minutes of a plan. */
+  phone_money?: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */
   paused?: ("own_voice" | "chat" | "words" | "shared_line")[];
   /** For this browser's notifications. Null: there are none. */

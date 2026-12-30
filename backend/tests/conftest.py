@@ -116,6 +116,12 @@ def nothing_real(monkeypatch):
         "LONG_CALLS",
         "WORDS_KEY",
         "GUARD",
+        "DIAL_CLEARED",
+        "TOGETHER",
+        "TOGETHER_A_DAY",
+        "MISSED_CALLS",
+        "WHATSAPP",
+        "PHONE_MONEY",
     ):
         monkeypatch.delenv(key, raising=False)
 
