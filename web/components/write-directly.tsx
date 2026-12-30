@@ -54,7 +54,6 @@ export function WriteDirectly({ person, text, onText, onSent, onNotAgreed }: Pro
 
   return (
     <Writing
-      person={person}
       box={box}
       text={text}
       longest={LONGEST}

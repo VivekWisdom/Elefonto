@@ -292,8 +292,6 @@ export const en = {
     empty: "Nothing here yet.",
     write: "Write a message",
     send: "Send",
-    /** While they speak into the box instead of typing. */
-    byVoice: "Sarvam’s AI writes down what you say. We don’t keep the recording.",
     sendLink: "Now send them the link.",
     another: "Write another",
     opened: "Opened",
