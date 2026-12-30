@@ -68,6 +68,8 @@ PARENTS = {
     ("timed_words", "users"): ("user_id", "id"),
     ("noticed", "people"): ("person_id", "id"),
     ("noticed", "users"): ("user_id", "id"),
+    ("dialled_calls", "calls"): ("call_id", "id"),
+    ("whatsapp_permissions", "users"): ("user_id", "id"),
 }
 STAYS = {
     ("service_settings", "users"),
@@ -254,6 +256,17 @@ DEFAULTS = {
         "told_on": None,
         "told_percent": None,
         "tell_after": None,
+    },
+    "dialled_calls": lambda: {
+        "state": "waiting",
+        **dict.fromkeys(("their_key", "their_nonce", "their_locked")),
+        **dict.fromkeys(("picked_up_at", "ai_left_at", "over_at")),
+        "created_at": now(),
+    },
+    "whatsapp_permissions": lambda: {
+        "state": "asked",
+        "asked_at": now(),
+        **dict.fromkeys(("until", "asked_before_at", "ask_key")),
     },
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
