@@ -1,0 +1,42 @@
+# The page /testing on the test site says how to try each feature. So a pull request that changes what
+# people can use has to change web/app/testing/features.ts too, or say in its text that there is
+# nothing new to test.
+name: Test steps
+
+on:
+  pull_request:
+    branches: [develop, staging]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The page with the test steps knows of this change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TEXT: ${{ github.event.pull_request.body }}
+        run: |
+          changed=$(git diff --name-only "$BASE...HEAD")
+          if ! grep -E '^(web/(app|components)|backend/src|mobile/src)/' <<< "$changed" | grep -qvE '\.test\.'; then
+            echo "Nothing that people use was changed."
+          elif grep -qx 'web/app/testing/features.ts' <<< "$changed"; then
+            echo "The test steps were changed too."
+          elif grep -qi 'nothing new to test' <<< "$TEXT"; then
+            echo "The pull request says that there is nothing new to test."
+          else
+            echo "::error::Add or change the steps in web/app/testing/features.ts, or write \"Nothing new to test\" and why in the pull request."
+            exit 1
+          fi
