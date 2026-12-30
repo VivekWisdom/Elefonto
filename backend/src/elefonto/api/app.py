@@ -102,6 +102,7 @@ from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, numbers, own_phones
 from ..stores import long_call as calls_that_were_long
+from ..stores import missed as calls_missed
 from ..stores import timed_calls as timed_kept
 from ..stores import trust as stops
 from ..stores import words as kept_chats
@@ -123,6 +124,7 @@ from . import (
     live_tell,
     long_call,
     messages,
+    missed,
     my_hours,
     overview,
     own_phone,
@@ -161,6 +163,7 @@ app.include_router(my_hours.router)
 app.include_router(accounts.router)
 app.include_router(direct.router)
 app.include_router(messages.router)
+app.include_router(missed.router)
 app.include_router(chats.router)
 app.include_router(direct_texts.router)
 app.include_router(long_call.router)
@@ -2402,6 +2405,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         told_him.forget_old,
         guarded_calls.forget_old,
         together.tidy_up,
+        calls_missed.forget_old,
     ):
         await by_itself(step)
     if long_calls.is_on():  # before that, its tables may not be there

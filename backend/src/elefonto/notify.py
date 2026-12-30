@@ -72,6 +72,7 @@ class Kind(StrEnum):
     GUARD_DANGER = "guard_danger"  # a stranger says that someone may be in danger
     TIMED = "timed"  # the AI rings them soon, as the user set it
     NOT_REACHED = "not_reached"  # it was to ring them, and they didn't talk
+    MISSED = "missed"  # a missed call to our own number came from theirs (api/missed.py)
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
     # Only for the owner too: 80 and 100 percent of the day's money (budget.py).
