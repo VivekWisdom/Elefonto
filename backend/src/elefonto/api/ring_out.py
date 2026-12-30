@@ -7,6 +7,8 @@ with the user's own key (`stores/numbers.py`). It goes to Sarvam and nowhere els
 import hashlib
 import hmac
 import logging
+import math
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -14,7 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import budget, faults, notify, phone_line, store, switches, timed_words, usage
+from .. import budget, faults, notify, phone_line, phones, store, switches, timed_words, usage
 from ..core import availability, details, incoming, limits, timed_calls
 from ..core.flow import Event, Outcome
 from ..core.language import Language, in_language
@@ -32,9 +34,10 @@ from ..core.ring_out import (
 )
 from ..core.rules import Person, Refusal, why_not_call
 from ..sarvam import recap, ring_out, voice
-from ..stores import numbers
+from ..stores import numbers, together
 from ..stores import ring_out as rings
 from ..stores import timed_calls as timed
+from ..stores.together import Together
 from ..switches import Feature
 from .help import MyUser
 
@@ -46,6 +49,10 @@ NOT_HERE = "The AI doesn't ring phones here"
 WEBHOOK = f"{notify.SITE}/api/line/rang"
 THEM = "user"
 ROLES = (THEM, "agent")  # whose words these are, in what Sarvam sends
+
+
+Mark = Callable[[UUID], Awaitable[None]]
+Placed = rings.Rung | Together  # a call that the AI placed, by either way
 
 
 class RingView(BaseModel):
@@ -130,19 +137,30 @@ async def ring_behind(ticket: object, line: phone_line.Settings) -> rings.Rung |
 # --- the user's side
 
 
+def unclear(last: rings.Ring | None, now: datetime) -> datetime | None:
+    """When it was, if nobody knows how the last one went."""
+    if last and is_unclear(last.state, last.checked_at, last.created_at, now):
+        return last.created_at
+    return None
+
+
+async def unclear_since(person: Person, last: rings.Ring | None, now: datetime) -> datetime | None:
+    """The same, also of a call after which the two were to talk (`api/together.py`). Whichever it was,
+    their phone waits until the user has asked them."""
+    if found := unclear(last, now):
+        return found
+    return await together.unclear_at(person.id, now) if phones.puts_through() else None
+
+
 def why_not(
-    person: Person, told: rings.Told, last: rings.Ring | None, now: datetime
+    person: Person, told: rings.Told, unclear_at: datetime | None, now: datetime
 ) -> Refusal | NoRing | None:
-    unclear = last and is_unclear(last.state, last.checked_at, last.created_at, now)
-    unclear_at = last.created_at if last and unclear else None
     return why_not_ring(person, now, told_at=told.at, unclear_at=unclear_at)
 
 
 def why_not_timed(
-    person: Person, told: rings.Told, last: rings.Ring | None, now: datetime
+    person: Person, told: rings.Told, unclear_at: datetime | None, now: datetime
 ) -> str | None:
-    unclear = last and is_unclear(last.state, last.checked_at, last.created_at, now)
-    unclear_at = last.created_at if last and unclear else None
     return timed_calls.why_not(person, now, told_at=told.timed_at, unclear_at=unclear_at)
 
 
@@ -152,7 +170,7 @@ async def today_with(user: store.User, person: Person, told: rings.Told, now: da
     if last and used_today(person, last.created_at, now):
         silent = last.state == "ringing" and now - last.created_at > HEARD_WITHIN
         state = "unknown" if silent else last.state
-    cannot = why_not(person, told, last, now)
+    cannot = why_not(person, told, await unclear_since(person, last, now), now)
     if cannot is Refusal.OUTSIDE_HOURS:
         cannot = None  # the hours they chose are theirs. A press says that their phone is silent
     return RingView(
@@ -205,7 +223,7 @@ async def ring_their_phone(user: MyUser, person: MyPerson, wanted: RingThem) -> 
         raise HTTPException(404, NOT_HERE)
     using, line = found
     now, last = datetime.now(UTC), await rings.latest(person.id)
-    reason = why_not(person, told, last, now)
+    reason = why_not(person, told, await unclear_since(person, last, now), now)
     if reason and reason is not Refusal.OUTSIDE_HOURS:
         raise HTTPException(409, reason)
     if availability.suits_now(person, now) is False and not wanted.confirmed:
@@ -230,10 +248,11 @@ async def ring_once(
 
     def refusal(them: Person, told: rings.Told, now: datetime) -> str | None:
         if timed_call:
-            return why_not_timed(them, told, last, now)
-        return why_not(them, told, last, now)
+            return why_not_timed(them, told, unclear_at, now)
+        return why_not(them, told, unclear_at, now)
 
     now, last = datetime.now(UTC), await rings.latest(person.id)
+    unclear_at = await unclear_since(person, last, now)
     told = await rings.told(person.id)
     if not told:
         raise HTTPException(404, NOT_HERE)
@@ -311,14 +330,7 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
     ring = await ring_behind(metadata.get("ring"), line)
     if ring is None or ring.attempt_id not in (None, sent.attempt_id):
         raise HTTPException(403, "Not allowed")
-    said = [
-        (each.role, (each.indic_text or each.en_text or "").strip())
-        for each in sent.interaction_transcript or []
-    ]
-    turns = [(role == THEM, text) for role, text in said if text]
-    # Their words have to be there, or there is nothing that could be checked. A line that names
-    # nobody we know may be theirs.
-    whole = bool(turns) and all(role in ROLES and (text or role != THEM) for role, text in said)
+    turns, whole = said_in(sent)
     if sent.status == "connected":
         # Before the ring is marked: if this fails, Sarvam's next delivery can still bring it.
         interaction = sent.interaction_id or sent.attempt_id
@@ -336,21 +348,43 @@ async def it_rang(request: Request, tasks: BackgroundTasks) -> None:
             tasks.add_task(faults.note, faults.Fault.RECAP)
 
 
+def said_in(sent: Rang) -> tuple[list[tuple[bool, str]], bool]:
+    """Who said what, and whether nothing of theirs is missing. Their words have to be there, or there is
+    nothing that could be checked. A line that names nobody we know may be theirs."""
+    said = [
+        (each.role, (each.indic_text or each.en_text or "").strip())
+        for each in sent.interaction_transcript or []
+    ]
+    turns = [(role == THEM, text) for role, text in said if text]
+    whole = bool(turns) and all(role in ROLES and (text or role != THEM) for role, text in said)
+    return turns, whole
+
+
+def length_of(sent: Rang) -> float | None:
+    """It comes from outside, so it may be anything."""
+    found = sent.duration
+    if isinstance(found, bool) or not isinstance(found, int | float):
+        return None
+    return float(found) if math.isfinite(found) and found >= 0 else None
+
+
 async def they_spoke(
-    ring: rings.Rung,
+    ring: Placed,
     interaction: str,
     turns: list[tuple[bool, str]],
     tasks: BackgroundTasks,
     *,
     whole: bool = False,
+    mark: Mark | None = None,
 ) -> None:
-    """What was said on a call that the AI placed. Written up once, however often it reaches us.
+    """What was said on a call that the AI placed. Written up once, however often it reaches us. `mark`
+    notes that it was looked at, for a call of `api/together.py`, which has a table of its own.
     `whole`: no words of theirs are missing. Only such words, once they were really read, make the
     call count as checked."""
     if not any(by_them for by_them, _ in turns):
         # They said nothing, so there was no stop. Only the first delivery can say that: an earlier
         # one may have had words that nobody could read.
-        if whole and ring.state == "ringing":
+        if whole and mark is None and ring.state == "ringing":
             await rings.checked(ring.id)
         return
     call = incoming.Finished(
@@ -359,18 +393,18 @@ async def they_spoke(
         at=ring.created_at,
         turns=turns,
         by_us=True,
-        timed=ring.timed_call is not None,
+        timed=mark is None and ring.timed_call is not None,
     )
     if await rings.they_answered(call.id, ring.person.id, call.at):
         found = []
         more = {"found": found} if call.timed else {}
         tasks.add_task(phone_line.take, call, ring.user, ring.person, **more)
         if whole:
-            tasks.add_task(note_checked, ring.id, call.id)
+            tasks.add_task(note_checked, ring.id, call.id, mark or rings.checked)
         if call.timed:  # last, because it takes longest and nothing waits for it
             tasks.add_task(keep_words, call, ring, found)
     elif whole and ring.checked_at is None:
-        tasks.add_task(look_again, ring, call)
+        tasks.add_task(look_again, ring, call, mark or rings.checked)
 
 
 async def keep_words(call: incoming.Finished, ring: rings.Rung, found: list) -> None:
@@ -392,7 +426,7 @@ async def timed_call_ended(ring: rings.Rung, status: str) -> None:
         await timing.tell_not_reached(ring.user, ring.person, ring.timed_call)
 
 
-async def look_again(ring: rings.Rung, call: incoming.Finished) -> None:
+async def look_again(ring: Placed, call: incoming.Finished, mark: Mark) -> None:
     """All their words, for a call that is saved already but was never checked as a whole. The recap
     stays as it is. A stop and an emergency count."""
     usage.count_for(ring.user)
@@ -414,16 +448,16 @@ async def look_again(ring: rings.Rung, call: incoming.Finished) -> None:
             await store.finish_call(call.id, Outcome.EMERGENCY)
         if unchecked:
             raise unchecked
-        await rings.checked(ring.id)
+        await mark(ring.id)
     except (phone_line.Unchecked, store.StoreError) as error:
         logger.error("a phone we rang still isn't checked (%s)", type(error).__name__)
 
 
-async def note_checked(ring_id: UUID, call_id: UUID) -> None:
+async def note_checked(ring_id: UUID, call_id: UUID, mark: Mark) -> None:
     """After `take`. Whatever goes wrong here or there leaves the call unchecked, and then their phone
     doesn't ring again before the user has asked them."""
     try:
         if await rings.was_checked(call_id):
-            await rings.checked(ring_id)
+            await mark(ring_id)
     except store.StoreError as error:
         logger.warning("a phone we rang wasn't marked as checked (%s)", type(error).__name__)

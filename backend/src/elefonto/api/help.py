@@ -108,9 +108,13 @@ def nobody_to_alert() -> HTTPException:
 
 
 async def placed_by_us(ring_id: UUID, interaction: str, tasks: BackgroundTasks) -> None:
+    from .. import phones
+    from ..stores import together
     from .ring_out import rings
 
     ring = await rings.find(ring_id)
+    if ring is None and phones.puts_through():
+        ring = await together.find(ring_id)
     if ring is None:
         raise nobody_to_alert()
     call_id = incoming.id_for(interaction, incoming.Via.RING_OUT)

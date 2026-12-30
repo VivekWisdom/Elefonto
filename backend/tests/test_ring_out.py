@@ -148,8 +148,10 @@ def test_only_a_press_or_a_time_the_user_set_can_place_a_call():
     """One place in the code asks for a call, and it is the user's own request."""
     source = ROOT / "backend" / "src" / "elefonto"
     users = [path for path in source.rglob("*.py") if "ring_out.place(" in path.read_text()]
-    assert [path.relative_to(source).as_posix() for path in users] == ["api/ring_out.py"]
-    assert users[0].read_text().count("ring_out.place(") == 1
+    # And in one more, after which the two talk: only for a press (tests/test_together.py).
+    asks = {path.relative_to(source).as_posix(): path.read_text() for path in users}
+    assert set(asks) == {"api/ring_out.py", "api/together.py"}
+    assert all(text.count("ring_out.place(") == 1 for text in asks.values())
     # And that place is reached in two ways: a press, and a time that the user set.
     ways = {
         path.relative_to(source).as_posix(): path.read_text().count("await ring_once(")

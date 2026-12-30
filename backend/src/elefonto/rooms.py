@@ -25,6 +25,7 @@ CAPTION_TOPIC = "caption"  # from the interpreter, to one person: what the other
 
 # A live talk with the elephant has a room of its own, for the user and the AI.
 SPEAKER = "speaker"
+WITH = "with"  # the prefix in the bridge's rule (scripts/phone_bridge.py)
 ELEPHANT_TOPIC = "elephant"  # from him to the page: what he asks, did and opens
 
 
@@ -66,6 +67,12 @@ class CallStatus:
             return None
         known = {field.name for field in fields(cls)}  # a newer server may have written more
         return cls(**{name: value for name, value in json.loads(metadata).items() if name in known})
+
+
+def waiting_room(code: str) -> str:
+    """Where the user waits for somebody who comes by phone. LiveKit's phone bridge finds it by itself:
+    its rule puts whoever dials a code into the room with the prefix `with`, a line and that code."""
+    return f"{WITH}_{code}"
 
 
 # --- a family call: up to twelve people, each in their own language

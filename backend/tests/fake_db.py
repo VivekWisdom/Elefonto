@@ -58,6 +58,7 @@ PARENTS = {
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
     ("phone_rings", "people"): ("person_id", "id"),
+    ("together_calls", "people"): ("person_id", "id"),
     ("family_calls", "users"): ("user_id", "id"),
     ("guard_calls", "users"): ("user_id", "id"),
     ("guard_calls", "people"): ("person_id", "id"),
@@ -78,6 +79,8 @@ STAYS = {
 DEFAULTS = {
     "users": lambda: {
         "voice_consent_at": None,
+        "own_phone_nonce": None,
+        "own_phone_locked": None,
         "expires_at": None,
         "setup_step": "how",
         "setup_paused": False,
@@ -201,6 +204,19 @@ DEFAULTS = {
     "account_invites": lambda: {"created_at": now(), "tells_of_texts": False},
     "word_keys": dict,
     "saved_words": dict,
+    "together_calls": lambda: {
+        "created_at": now(),
+        "to_phone": False,
+        "rang_at": None,
+        "attempt_id": None,
+        "answered_at": None,
+        "told_agent_at": None,
+        "talked_at": None,
+        "seen_at": None,
+        "ended_at": None,
+        "outcome": None,
+        "checked_at": None,
+    },
     "phone_rings": lambda: {
         "created_at": now(),
         "attempt_id": None,

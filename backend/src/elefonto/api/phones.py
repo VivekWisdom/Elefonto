@@ -1,7 +1,29 @@
 """Which way there is to somebody's phone, for this user."""
 
+from collections.abc import Awaitable
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
 from .. import phone_line, phones, store, switches
+from ..core.rules import Person
+from ..core.ways import Way, choose
+from ..stores import own_number
 from ..switches import Feature
+from . import together
+from .help import MyUser
+
+router = APIRouter()
+
+
+class Ways(BaseModel):
+    way: Way
+    cannot: str | None = None  # why no phone can ring, and then the way is a link
+    others: list[Way] = []
+    minutes_left: int | None = None  # None: calls cost the user nothing
+    own_phone: bool = (
+        False  # the user saved a number of their own, so it can ring in place of the page
+    )
 
 
 def _is_named(user: store.User) -> bool:
@@ -26,3 +48,27 @@ def may_take_missed(user: store.User) -> bool:
 
 def pays(user: store.User) -> bool:
     return phones.costs_money() and _is_named(user)
+
+
+def _to_ask(user: store.User, person: Person) -> dict[Way, Awaitable[str | None]]:
+    """Each way that this server has for this user. The reason why it can't be used now is asked of it."""
+    found: dict[Way, Awaitable[str | None]] = {}
+    if together.may_use(user):
+        found[Way.AGENT] = together.why_not(user, person)
+    return found
+
+
+@router.get("/api/people/{person_id}/ways")
+async def ways(user: MyUser, person_id: int) -> Ways:
+    """Asked before the page of a call. Nothing rings."""
+    from .app import my_person
+
+    person = await my_person(person_id, user)
+    if person.linked_user_id is not None:
+        return Ways(way=Way.APP)
+    if not may_call(user):
+        return Ways(way=Way.LINK)
+    reasons = {way: await asked for way, asked in _to_ask(user, person).items()}
+    way, others, cannot = choose(reasons)
+    mine = way is Way.AGENT and await own_number.of(user.id) is not None
+    return Ways(way=way, cannot=cannot, others=list(others), own_phone=mine)

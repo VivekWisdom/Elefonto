@@ -131,6 +131,7 @@ from . import (
     practice,
     ring_out,
     timed_calls,
+    together,
     trust,
     who,
 )
@@ -169,6 +170,8 @@ app.include_router(judges.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
 app.include_router(ring_out.router)
+app.include_router(together.router)
+app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
@@ -2398,6 +2401,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         costs_kept.forget_old,
         told_him.forget_old,
         guarded_calls.forget_old,
+        together.tidy_up,
     ):
         await by_itself(step)
     if long_calls.is_on():  # before that, its tables may not be there
