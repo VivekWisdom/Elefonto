@@ -8,7 +8,7 @@ import hashlib
 import hmac
 import logging
 import math
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -19,10 +19,11 @@ from pydantic import BaseModel, Field, ValidationError
 from .. import budget, faults, notify, phone_line, phones, store, switches, timed_words, usage
 from ..core import availability, details, incoming, limits, timed_calls
 from ..core.flow import Event, Outcome
-from ..core.language import Language, in_language
+from ..core.language import OFFERED, Language, in_language
 from ..core.prices import Feature as For
 from ..core.ring_out import (
     HEARD_WITHIN,
+    OPENING,
     NoRing,
     can_be_asked,
     day_of,
@@ -152,6 +153,16 @@ async def unclear_since(person: Person, last: rings.Ring | None, now: datetime) 
     return await together.unclear_at(person.id, now) if phones.puts_through() else None
 
 
+def languages_for(user: store.User) -> Collection[Language]:
+    """In which languages somebody can be asked for a yes to calls on their phone: those in which one
+    of the ways to it speaks. A ring that only takes a message has fewer than a call that connects."""
+    from .phones import may_call
+
+    if may_call(user):
+        return OFFERED
+    return OPENING if may_use(user) else ()
+
+
 def why_not(
     person: Person, told: rings.Told, unclear_at: datetime | None, now: datetime
 ) -> Refusal | NoRing | None:
@@ -175,7 +186,7 @@ async def today_with(user: store.User, person: Person, told: rings.Told, now: da
         cannot = None  # the hours they chose are theirs. A press says that their phone is silent
     return RingView(
         on=True,
-        asks=is_offered(person),
+        asks=is_offered(person, languages_for(user)),
         cannot=cannot,
         state=state,
         number=await numbers.has(user.id, person.id),
@@ -186,7 +197,7 @@ async def today_with(user: store.User, person: Person, told: rings.Told, now: da
 async def read_ring(user: MyUser, person: MyPerson) -> RingView:
     if may_use(user) and (told := await rings.told(person.id)):
         return await today_with(user, person, told, datetime.now(UTC))
-    return RingView()
+    return RingView(asks=is_offered(person, languages_for(user)))
 
 
 @router.post("/api/people/{person_id}/phone-ring/yes", status_code=204)
@@ -195,7 +206,8 @@ async def they_know_and_agree(user: MyUser, person: MyPerson, _said_yes: SaidYes
     also ends the pause after a call that nobody could check."""
     from . import app
 
-    told = await rings.told(person.id) if may_use(user) and can_be_asked(person) else None
+    may_ask = can_be_asked(person, languages_for(user))
+    told = await rings.told(person.id) if may_ask else None
     if told is None:
         raise HTTPException(404, NOT_HERE)
     # Calls at set times go on too, if they had said yes to those. This never makes a first yes to them.

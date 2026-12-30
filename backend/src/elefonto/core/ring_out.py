@@ -54,14 +54,14 @@ def opening(user: str, language: Language) -> str:
     )
 
 
-def is_offered(person: Person) -> bool:
+def is_offered(person: Person, languages: Collection[Language] = OPENING) -> bool:
     """Whether the message that asks for their yes speaks of these calls too. Only where they could
     happen, so that nobody is asked for something that isn't there."""
-    return person.linked_user_id is None and can_be_asked(person)
+    return person.linked_user_id is None and can_be_asked(person, languages)
 
 
-def can_be_asked(person: Person) -> bool:
-    return person.may_chat and person.language in OPENING
+def can_be_asked(person: Person, languages: Collection[Language] = OPENING) -> bool:
+    return person.may_chat and person.language in languages
 
 
 HEARD_WITHIN = timedelta(minutes=10)  # the longest call, and the time Sarvam takes to tell us

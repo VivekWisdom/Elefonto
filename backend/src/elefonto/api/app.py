@@ -1053,7 +1053,7 @@ async def keep_the_number(user: store.User, phone: str | None, values: dict) -> 
     scrambled form."""
     if not phone or values.get("stopped_at") or not kept_words.has_key():
         return
-    if ring_out.may_use(user):
+    if ring_out.may_use(user) or phone_ways.may_call(user):
         values |= await numbers.locked(user.id, phone, values["phone_key"])
 
 

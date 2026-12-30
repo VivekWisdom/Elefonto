@@ -640,3 +640,20 @@ def someone():
     from .test_rules import person
 
     return person(translate_calls=True)
+
+
+def test_a_number_and_a_yes_can_be_saved_where_only_our_own_line_rings(home):
+    """Without the settings of Sarvam's agent, and in a language in which that agent takes no messages."""
+    mami = home.person(home.tara, "Mami", language="ta", relation="aunt", age_group="60_74")
+    path = f"/api/people/{mami['id']}"
+    changed = home.tara.patch(path, json={"phone": INDIAN})
+    assert changed.status_code == 204
+    assert home.db.rows("people")[-1]["phone_locked"]
+    assert home.tara.get(f"{path}/phone-ring").json()["asks"] is True
+    assert home.tara.post(f"{path}/phone-ring/yes", json={"agreed": True}).status_code == 204
+    assert home.db.rows("people")[-1]["phone_told_at"]
+    nobody = home.account("Nobody")
+    theirs = home.person(nobody, "Mami", language="ta", relation="aunt", age_group="60_74")
+    path = f"/api/people/{theirs['id']}/phone-ring"
+    assert nobody.get(path).json()["asks"] is False
+    assert nobody.post(f"{path}/yes", json={"agreed": True}).status_code == 404
