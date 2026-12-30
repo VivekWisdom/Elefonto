@@ -14,6 +14,8 @@ The user can have their own phone rung instead of the page (`to_phone`). Then th
 
 **What this is not.** Sarvam's agent holds the call until the transfer, so everything that [ring-out.md](ring-out.md) says about that holds here: Prism checks what was said only afterwards. After the transfer nobody checks for a stop or an emergency: two people talk.
 
+**Their yes.** Since 30 December 2026 only a yes to the message which says that an AI may connect the two, and that the recording may go on, counts here (`people.connect_told_at`, `CONNECTS` in `web/lib/to-them.ts`). Whoever agreed before is asked again. It needs the migration `20261230150000_bring_me_in.sql`.
+
 ## The agent
 
 The same agent as for a ring by a press, "Elefonto rings", in a **version of its own**, whose number goes into `TOGETHER_AGENT_VERSION`. A ring that takes a message keeps `RING_OUT_AGENT_VERSION`.

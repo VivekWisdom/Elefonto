@@ -241,6 +241,88 @@ DAY_FULL = {
     Language.PUNJABI: "ਅੱਜ ਹੋਰ ਫ਼ੋਨ ਨਹੀਂ ਜਾ ਸਕਦੇ ਸਨ, ਇਸ ਲਈ ਏਲੇਫ਼ੋਂਟੋ AI ਨੇ ਉਹਨਾਂ ਨੂੰ ਫ਼ੋਨ ਨਹੀਂ ਕੀਤਾ। ਤੁਸੀਂ ਆਪ ਫ਼ੋਨ ਕਰ ਸਕਦੇ ਹੋ।",
     Language.ODIA: "ଆଜି ଆଉ ଫୋନ୍ କରାଯାଇପାରିନଥାନ୍ତା, ତେଣୁ ଏଲେଫୋଣ୍ଟୋ AI ତାଙ୍କୁ ଫୋନ୍ କଲା ନାହିଁ। ଆପଣ ନିଜେ ଫୋନ୍ କରିପାରିବେ।",
 }
+# Of a call at a set time that brings the user in, by the kinds of `notify.py`. The same as in `notify`
+# there.
+BROUGHT = {
+    "timed_brings": {
+        Language.HINDI: "थोड़ी देर में एलेफ़ोंटो AI इन्हें फ़ोन करके पूछेगी कि क्या आपसे बात हो सकती है। अपना फ़ोन पास रखें।",
+        Language.ENGLISH: f"{app_name()} AI rings them soon and asks if they’re free to talk with you. Keep your phone near.",
+        Language.BENGALI: "একটু পরে এলেফোন্টো AI ওঁকে ফোন করে জিজ্ঞেস করবে, আপনার সঙ্গে কথা বলা যাবে কি না। নিজের ফোন কাছে রাখুন।",
+        Language.TAMIL: "கொஞ்ச நேரத்துல எலெஃபோன்டோ AI அவங்களுக்கு போன் பண்ணி, உங்ககிட்ட பேச முடியுமான்னு கேட்கும். உங்க போனை பக்கத்துல வச்சுக்கோங்க.",
+        Language.TELUGU: "కాసేపట్లో ఎలెఫోంటో AI వాళ్ళకు ఫోన్ చేసి, మీతో మాట్లాడటానికి వీలవుతుందా అని అడుగుతుంది. మీ ఫోన్ దగ్గర పెట్టుకోండి.",
+        Language.KANNADA: "ಸ್ವಲ್ಪ ಹೊತ್ತಲ್ಲಿ ಎಲೆಫೋಂಟೋ AI ಅವರಿಗೆ ಫೋನ್ ಮಾಡಿ, ನಿಮ್ಮ ಜೊತೆ ಮಾತಾಡಲು ಆಗುತ್ತಾ ಎಂದು ಕೇಳುತ್ತೆ. ನಿಮ್ಮ ಫೋನ್ ಹತ್ತಿರ ಇಟ್ಟುಕೊಳ್ಳಿ.",
+        Language.MALAYALAM: "കുറച്ചു കഴിഞ്ഞ് എലെഫോന്റോ AI അവരെ വിളിച്ച്, നിങ്ങളോട് സംസാരിക്കാൻ പറ്റുമോ എന്ന് ചോദിക്കും. നിങ്ങളുടെ ഫോൺ അടുത്ത് വെക്കൂ.",
+        Language.MARATHI: "थोड्या वेळात एलिफोंटो AI त्यांना फोन करून विचारेल, की तुमच्याशी बोलता येईल का. तुमचा फोन जवळ ठेवा.",
+        Language.GUJARATI: "થોડી વારમાં એલેફોન્ટો AI એમને ફોન કરીને પૂછશે કે તમારી સાથે વાત થઈ શકે કે નહીં. તમારો ફોન પાસે રાખો.",
+        Language.PUNJABI: "ਥੋੜ੍ਹੀ ਦੇਰ ਵਿੱਚ ਏਲੇਫ਼ੋਂਟੋ AI ਉਹਨਾਂ ਨੂੰ ਫ਼ੋਨ ਕਰਕੇ ਪੁੱਛੇਗੀ ਕਿ ਕੀ ਤੁਹਾਡੇ ਨਾਲ ਗੱਲ ਹੋ ਸਕਦੀ ਹੈ। ਆਪਣਾ ਫ਼ੋਨ ਕੋਲ ਰੱਖੋ।",
+        Language.ODIA: "ଅଳ୍ପ ସମୟ ପରେ ଏଲେଫୋଣ୍ଟୋ AI ତାଙ୍କୁ ଫୋନ୍ କରି ପଚାରିବ, ଆପଣଙ୍କ ସହ କଥା ହୋଇପାରିବେ କି ନାହିଁ। ନିଜ ଫୋନ୍ ପାଖରେ ରଖନ୍ତୁ।",
+    },
+    "no_own_number": {
+        Language.HINDI: "आपका अपना नंबर सेव नहीं है, इसलिए एलेफ़ोंटो AI आपको इनसे जोड़ नहीं सकती। सेटिंग में नंबर जोड़ें।",
+        Language.ENGLISH: f"Your own number isn’t saved, so {app_name()} AI can’t connect you with them. Add it in Settings.",
+        Language.BENGALI: "আপনার নিজের নম্বর সেভ করা নেই, তাই এলেফোন্টো AI আপনাদের জুড়ে দিতে পারবে না। সেটিংসে নম্বরটা যোগ করুন।",
+        Language.TAMIL: "உங்க சொந்த நம்பரை இன்னும் சேமிக்கல, அதனால எலெஃபோன்டோ AI-ஆல உங்களை அவங்களோட இணைக்க முடியாது. செட்டிங்ல நம்பரைச் சேருங்க.",
+        Language.TELUGU: "మీ సొంత నంబర్ సేవ్ చేసి లేదు, అందుకే ఎలెఫోంటో AI మిమ్మల్ని వాళ్ళతో కలపలేదు. సెట్టింగ్స్‌లో నంబర్ చేర్చండి.",
+        Language.KANNADA: "ನಿಮ್ಮ ಸ್ವಂತ ನಂಬರ್ ಸೇವ್ ಆಗಿಲ್ಲ, ಹಾಗಾಗಿ ಎಲೆಫೋಂಟೋ AI ಗೆ ನಿಮ್ಮನ್ನು ಅವರ ಜೊತೆ ಸೇರಿಸಲು ಆಗುವುದಿಲ್ಲ. ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ನಂಬರ್ ಸೇರಿಸಿ.",
+        Language.MALAYALAM: "നിങ്ങളുടെ സ്വന്തം നമ്പർ സേവ് ചെയ്തിട്ടില്ല, അതുകൊണ്ട് എലെഫോന്റോ AI-ക്ക് നിങ്ങളെ അവരുമായി ചേർക്കാൻ പറ്റില്ല. സെറ്റിംഗ്സിൽ നമ്പർ ചേർക്കൂ.",
+        Language.MARATHI: "तुमचा स्वतःचा नंबर सेव्ह केलेला नाही, म्हणून एलिफोंटो AI तुम्हाला त्यांच्याशी जोडू शकत नाही. सेटिंगमध्ये नंबर जोडा.",
+        Language.GUJARATI: "તમારો પોતાનો નંબર સેવ નથી, એટલે એલેફોન્ટો AI તમને એમની સાથે જોડી નહીં શકે. સેટિંગમાં નંબર ઉમેરો.",
+        Language.PUNJABI: "ਤੁਹਾਡਾ ਆਪਣਾ ਨੰਬਰ ਸੇਵ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਏਲੇਫ਼ੋਂਟੋ AI ਤੁਹਾਨੂੰ ਉਹਨਾਂ ਨਾਲ ਜੋੜ ਨਹੀਂ ਸਕਦੀ। ਸੈਟਿੰਗ ਵਿੱਚ ਨੰਬਰ ਜੋੜੋ।",
+        Language.ODIA: "ଆପଣଙ୍କ ନିଜ ନମ୍ବର ସେଭ୍ ହୋଇନାହିଁ, ତେଣୁ ଏଲେଫୋଣ୍ଟୋ AI ଆପଣଙ୍କୁ ତାଙ୍କ ସହ ଯୋଡ଼ିପାରିବ ନାହିଁ। ସେଟିଂରେ ନମ୍ବର ଯୋଡ଼ନ୍ତୁ।",
+    },
+    "no_minutes": {
+        Language.HINDI: "इस कॉल के लिए आपके मिनट कम हैं, इसलिए एलेफ़ोंटो AI इन्हें फ़ोन नहीं करेगी। आप ख़ुद फ़ोन कर सकते हैं।",
+        Language.ENGLISH: f"You don’t have enough minutes for this call, so {app_name()} AI won’t ring them. You can call them yourself.",
+        Language.BENGALI: "এই কলের জন্য আপনার যথেষ্ট মিনিট নেই, তাই এলেফোন্টো AI ওঁকে ফোন করবে না। আপনি নিজে ফোন করতে পারেন।",
+        Language.TAMIL: "இந்த அழைப்புக்கு உங்ககிட்ட போதுமான நிமிஷங்கள் இல்ல, அதனால எலெஃபோன்டோ AI அவங்களுக்கு போன் பண்ணாது. நீங்களே போன் பண்ணலாம்.",
+        Language.TELUGU: "ఈ కాల్‌కి మీ దగ్గర సరిపడా నిమిషాలు లేవు, అందుకే ఎలెఫోంటో AI వాళ్ళకు ఫోన్ చేయదు. మీరే ఫోన్ చేయవచ్చు.",
+        Language.KANNADA: "ಈ ಕರೆಗೆ ನಿಮ್ಮ ಬಳಿ ಸಾಕಷ್ಟು ನಿಮಿಷಗಳಿಲ್ಲ, ಹಾಗಾಗಿ ಎಲೆಫೋಂಟೋ AI ಅವರಿಗೆ ಫೋನ್ ಮಾಡುವುದಿಲ್ಲ. ನೀವೇ ಫೋನ್ ಮಾಡಬಹುದು.",
+        Language.MALAYALAM: "ഈ കോളിന് നിങ്ങൾക്ക് മതിയായ മിനിറ്റില്ല, അതുകൊണ്ട് എലെഫോന്റോ AI അവരെ വിളിക്കില്ല. നിങ്ങൾക്ക് നേരിട്ട് വിളിക്കാം.",
+        Language.MARATHI: "या कॉलसाठी तुमच्याकडे पुरेशी मिनिटं नाहीत, म्हणून एलिफोंटो AI त्यांना फोन करणार नाही. तुम्ही स्वतः फोन करू शकता.",
+        Language.GUJARATI: "આ કૉલ માટે તમારી પાસે પૂરતી મિનિટ નથી, એટલે એલેફોન્ટો AI એમને ફોન નહીં કરે. તમે પોતે ફોન કરી શકો છો.",
+        Language.PUNJABI: "ਇਸ ਕਾਲ ਲਈ ਤੁਹਾਡੇ ਮਿੰਟ ਘੱਟ ਹਨ, ਇਸ ਲਈ ਏਲੇਫ਼ੋਂਟੋ AI ਉਹਨਾਂ ਨੂੰ ਫ਼ੋਨ ਨਹੀਂ ਕਰੇਗੀ। ਤੁਸੀਂ ਆਪ ਫ਼ੋਨ ਕਰ ਸਕਦੇ ਹੋ।",
+        Language.ODIA: "ଏହି କଲ୍ ପାଇଁ ଆପଣଙ୍କ ପାଖରେ ଯଥେଷ୍ଟ ମିନିଟ୍ ନାହିଁ, ତେଣୁ ଏଲେଫୋଣ୍ଟୋ AI ତାଙ୍କୁ ଫୋନ୍ କରିବ ନାହିଁ। ଆପଣ ନିଜେ ଫୋନ୍ କରିପାରିବେ।",
+    },
+    "free_now": {
+        Language.HINDI: "अभी आपसे बात कर सकते हैं। जुड़ने के लिए खोलें।",
+        Language.ENGLISH: "Free to talk with you now. Open this to join.",
+        Language.BENGALI: "এখন আপনার সঙ্গে কথা বলতে পারবেন। যোগ দিতে খুলুন।",
+        Language.TAMIL: "இப்போ உங்ககிட்ட பேச நேரம் இருக்கு. இணைய இதைத் திறங்க.",
+        Language.TELUGU: "ఇప్పుడు మీతో మాట్లాడగలరు. కలవడానికి తెరవండి.",
+        Language.KANNADA: "ಈಗ ನಿಮ್ಮ ಜೊತೆ ಮಾತಾಡಬಹುದು. ಸೇರಲು ತೆರೆಯಿರಿ.",
+        Language.MALAYALAM: "ഇപ്പോൾ നിങ്ങളോട് സംസാരിക്കാൻ പറ്റും. ചേരാൻ തുറക്കൂ.",
+        Language.MARATHI: "आत्ता तुमच्याशी बोलू शकतात. जोडले जाण्यासाठी उघडा.",
+        Language.GUJARATI: "અત્યારે તમારી સાથે વાત કરી શકે છે. જોડાવા માટે ખોલો.",
+        Language.PUNJABI: "ਹੁਣ ਤੁਹਾਡੇ ਨਾਲ ਗੱਲ ਕਰ ਸਕਦੇ ਹਨ। ਜੁੜਨ ਲਈ ਖੋਲ੍ਹੋ।",
+        Language.ODIA: "ଏବେ ଆପଣଙ୍କ ସହ କଥା ହୋଇପାରିବେ। ଯୋଗ ଦେବାକୁ ଖୋଲନ୍ତୁ।",
+    },
+    "was_free": {
+        Language.HINDI: "ये बात करने के लिए ख़ाली थे। समय मिले, तो फ़ोन करें।",
+        Language.ENGLISH: "They were free to talk. Call them when you can.",
+        Language.BENGALI: "ওঁর কথা বলার সময় ছিল। সুযোগ পেলে ফোন করুন।",
+        Language.TAMIL: "அவங்களுக்குப் பேச நேரம் இருந்துச்சு. முடியும்போது கூப்பிடுங்க.",
+        Language.TELUGU: "వాళ్ళకు మాట్లాడటానికి వీలుగా ఉండింది. మీకు వీలైనప్పుడు ఫోన్ చేయండి.",
+        Language.KANNADA: "ಅವರಿಗೆ ಮಾತಾಡಲು ಸಮಯ ಇತ್ತು. ಆದಾಗ ಫೋನ್ ಮಾಡಿ.",
+        Language.MALAYALAM: "അവർക്ക് സംസാരിക്കാൻ സമയമുണ്ടായിരുന്നു. പറ്റുമ്പോൾ വിളിക്കൂ.",
+        Language.MARATHI: "त्यांना बोलायला वेळ होता. जमेल तेव्हा फोन करा.",
+        Language.GUJARATI: "એમની પાસે વાત કરવાનો સમય હતો. અનુકૂળ હોય ત્યારે ફોન કરો.",
+        Language.PUNJABI: "ਉਹਨਾਂ ਕੋਲ ਗੱਲ ਕਰਨ ਦਾ ਸਮਾਂ ਸੀ। ਜਦੋਂ ਹੋ ਸਕੇ, ਫ਼ੋਨ ਕਰੋ।",
+        Language.ODIA: "ତାଙ୍କ ପାଖରେ କଥା ହେବାକୁ ସମୟ ଥିଲା। ସୁବିଧା ହେଲେ ଫୋନ୍ କରନ୍ତୁ।",
+    },
+    "call_over": {
+        Language.HINDI: "वह कॉल ख़त्म हो गई।",
+        Language.ENGLISH: "That call is over.",
+        Language.BENGALI: "ওই কলটা শেষ হয়ে গেছে।",
+        Language.TAMIL: "அந்த கால் முடிஞ்சது.",
+        Language.TELUGU: "ఆ కాల్ ముగిసింది.",
+        Language.KANNADA: "ಆ ಕರೆ ಮುಗಿದಿದೆ.",
+        Language.MALAYALAM: "ആ കോൾ കഴിഞ്ഞു.",
+        Language.MARATHI: "तो कॉल संपला.",
+        Language.GUJARATI: "એ કૉલ પૂરો થયો.",
+        Language.PUNJABI: "ਉਹ ਕਾਲ ਖ਼ਤਮ ਹੋ ਗਈ।",
+        Language.ODIA: "ସେହି କଲ୍ ସରିଗଲା।",
+    },
+}
 # The same as `notify.missed` there. A number can be faked, so it speaks of the number, not of them.
 MISSED = {
     Language.HINDI: "इनके नंबर से एक मिस्ड कॉल आई।",
@@ -339,6 +421,25 @@ async def say_timed(user: store.User, person: Person, about: str, waits: int) ->
     """The AI rings them soon, as the user set it. After `waits` seconds it is no news any more."""
     text, page = TIMED[Language(user.language)], f"/people/{person.id}"
     return await _show(user, push.Notice(person.name, text, about, waits, urgent=True, opens=page))
+
+
+async def say_brought(
+    user: store.User,
+    person: Person,
+    kind: str,
+    about: str,
+    *,
+    ring_id: UUID | None = None,
+    waits: int | None = None,
+) -> bool:
+    """Everything about a call that brings the user in. `ring_id`: they are free now, and the page of
+    that call has the button."""
+    page = f"/live#{ring_id}" if ring_id else f"/people/{person.id}"
+    text, urgent = BROUGHT[kind][Language(user.language)], waits is not None
+    more = {"waits": waits} if urgent else {}
+    return await _show(
+        user, push.Notice(person.name, text, about, urgent=urgent, opens=page, **more)
+    )
 
 
 async def say_not_reached(

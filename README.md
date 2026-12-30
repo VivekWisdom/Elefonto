@@ -79,7 +79,7 @@ Each of these has automated tests.
 - Nobody real is called without recorded consent. Calls can come at any time. People with their own account can choose hours, and are never rung outside them. For anyone else the user notes what suits them, and the app asks before calling at another time.
 - A week plan has only adults who said yes to calls, and changes nothing in the calendar until you choose it.
 - A reminder never calls anyone. Someone who said "stop calling me" drops out of the calendar.
-- Where calls at set times are switched on, the AI rings only someone who said yes to exactly that, once a day at most, and the user approves every word beforehand. A stop ends them and deletes the number.
+- Where calls at set times are switched on, the AI rings only someone who said yes to exactly that, once a day at most, and the user approves every word beforehand. Where such a call can bring the user in, it asks whether they are free, and only one press of the user's connects the two, never after a stop or a call for help. A stop ends them and deletes the number.
 - Calling outside the times that suit them needs the user to confirm first.
 - "Stop calling me" blocks later calls, and the user can't undo it. Said on the phone line, where nobody can ask whether they meant it, or when our checks were down and we aren't sure, it pauses our calls until the user has asked them.
 - Every reply is read for a stop request and an emergency. If Prism doesn't answer, Sarvam 105B and word lists in 11 languages look at it instead, and Prism is asked again.

@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from .. import store
 from ..core import kept_words, timed_calls
+from ..core.bring_in import Comes
 from ..core.kept_words import Locked, Unreadable
 from ..core.reminders import Repeat
 from ..core.timed_calls import Plan, Result
@@ -28,6 +29,7 @@ class Timed:
     result: Result | None
     result_at: datetime | None
     locked: Locked | None
+    comes: Comes | None = None  # how the user comes in. None: the AI talks to them
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,7 @@ def _timed(row: dict) -> Timed:
         result=Result(row["result"]) if row["result"] else None,
         result_at=_time(row["result_at"]),
         locked=Locked(row["nonce"], row["ciphertext"]) if row["ciphertext"] else None,
+        comes=Comes(row["comes"]) if row.get("comes") else None,
     )
 
 
@@ -114,6 +117,7 @@ async def save(
     inside: Inside,
     *,
     old: Timed | None = None,
+    comes: Comes | None = None,
 ) -> UUID:
     """A new one, or another in the place of `old`, whose outcome so far stays."""
     timed_id = old.id if old else uuid4()
@@ -135,6 +139,8 @@ async def save(
         "nonce": locked.nonce,
         "ciphertext": locked.text,
     }
+    if comes or (old and old.comes):  # not named otherwise: its migration may not be there yet
+        row["comes"] = comes
     if old:
         await store._send("PATCH", "timed_calls", params={"id": f"eq.{timed_id}"}, json=row)
     else:

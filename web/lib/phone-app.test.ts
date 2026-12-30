@@ -43,7 +43,7 @@ test("a pressed line opens only our own few pages, and never leaves a call", () 
   for (const page of [live, live.replace("live", "long-call"), "/people/7", "/long-calls"]) {
     assert.deepEqual(read({ type: "open", page }), { type: "open", page });
     for (const at of ["/", "/calendar", "/live", "/people/3"]) assert.ok(mayGo(page, at), at);
-    for (const at of ["/ring", "/talk", "/call/x", "/help"]) assert.ok(!mayGo(page, at), at);
+    for (const at of ["/ring", "/talk", "/phone", "/join", "/call/x", "/help"]) assert.ok(!mayGo(page, at), at);
   }
   for (const page of ["/settings", "//elsewhere.example", "https://elsewhere.example", "/people/7/x", "javascript:1", 5]) {
     assert.equal(read({ type: "open", page }), null, String(page));

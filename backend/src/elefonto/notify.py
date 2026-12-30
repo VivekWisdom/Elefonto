@@ -73,6 +73,13 @@ class Kind(StrEnum):
     TIMED = "timed"  # the AI rings them soon, as the user set it
     NOT_REACHED = "not_reached"  # it was to ring them, and they didn't talk
     DAY_FULL = "day_full"  # the same, because no more calls could go out that day
+    NO_MINUTES = "no_minutes"  # the same, or soon to be: the user's minutes don't reach
+    # Of a call at a set time that brings the user in (core/bring_in.py).
+    TIMED_BRINGS = "timed_brings"  # it rings them soon, so the user should keep the phone near
+    NO_OWN_NUMBER = "no_own_number"  # it can't, because the user's own number is missing
+    FREE_NOW = "free_now"  # they said that they can talk now
+    WAS_FREE = "was_free"  # and it came to nothing. Takes the place of the line before
+    CALL_OVER = "call_over"  # as well, for every other end
     MISSED = "missed"  # a missed call to our own number came from theirs (api/missed.py)
     TEST = "test"
     BROKEN = "broken"  # only for the owner; see faults.py
@@ -126,7 +133,7 @@ class Note:
         # After the #, so that a call's ID reaches no server log.
         if self.kind in (Kind.DIRECT, Kind.GUARD_RINGS):
             return f"/talk#{self.call_id}"
-        if self.kind is Kind.ON_LINE:
+        if self.kind in (Kind.ON_LINE, Kind.FREE_NOW):
             return f"/live#{self.call_id}"
         if self.kind in LONG_CALLS:
             return f"/long-call#{self.call_id}"

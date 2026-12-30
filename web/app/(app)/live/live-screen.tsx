@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Column, Columns, middle, sheet } from "@/components/columns";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
 import { ApiError, api } from "@/lib/api";
+import { type Brought, useCallId } from "@/lib/brought";
 import { primary, secondary, title } from "@/lib/ui";
+import { BroughtCall } from "./brought-call";
 
 type Live = {
   /** joining: the user pressed, and their phone should ring. missed: it didn't work. */
@@ -17,20 +19,17 @@ type Live = {
   can_join: boolean;
   /** They may need help: the alert, which has everything to do now. */
   help: string | null;
+  /** A call that the AI placed at a set time, to bring the user in. Then only this counts. */
+  brings?: Brought | null;
 };
 
 const POLL_MS = 3000;
 /** After a call it is checked once more for an emergency, so the page looks a while longer. */
 const STILL_LOOKS_MS = 3 * 60_000;
 
-const watchHash = (changed: () => void) => {
-  window.addEventListener("hashchange", changed);
-  return () => window.removeEventListener("hashchange", changed);
-};
-
 /** Someone is on the phone with the AI right now. The call's ID sits after the #, as in call links. */
 export function LiveScreen() {
-  const id = useSyncExternalStore(watchHash, () => window.location.hash.slice(1), () => null);
+  const id = useCallId();
   return id === null ? <Loading /> : <Call key={id} id={id} />;
 }
 
@@ -97,6 +96,11 @@ function Call({ id }: { id: string }) {
   if (!live && !gone) {
     if (!failed) return <Loading />;
     return <LoadFailed error={failed} onRetry={() => setTurn((now) => now + 1)} />;
+  }
+
+  if (live?.brings && !gone) {
+    const next = () => setTurn((now) => now + 1);
+    return <BroughtCall id={id} name={live.name} personId={live.person_id} brought={live.brings} onChange={next} />;
   }
 
   if (!live || gone || live.state === "over") {

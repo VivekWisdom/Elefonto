@@ -43,12 +43,13 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
   // Where the AI can also ring by itself at set times, one yes is asked for all of it. Asked only
   // whether it may go on, their yes covers what it covered before: the server knows what that was.
   const timed = phone && !again && me?.times_calls === true;
+  const connects = phone && !again && me?.connects_calls === true;
   // Someone with an account agreed to calls in the app, so there it is only about their ordinary phone.
   const connected = person.connection === "on";
   const text =
     connected && forPhone
-      ? messageAboutPhone(person.language, person.name, app.name, timed)
-      : messageAsking(person.language, person.name, person.is_adult, app.name, written, phone, timed);
+      ? messageAboutPhone(person.language, person.name, app.name, timed, connects)
+      : messageAsking(person.language, person.name, person.is_adult, app.name, written, phone, timed, connects);
 
   if (person.details_missing) return <AboutThem person={person} onDone={onDone} />;
 
@@ -57,7 +58,7 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
     setFailed(false);
     try {
       const to = timed ? "timed-calls/yes" : phone ? "phone-ring/yes" : "consent";
-      await api(`${path}/${to}`, { method: "POST", json: { agreed: true } });
+      await api(`${path}/${to}`, { method: "POST", json: phone ? { agreed: true, connects } : { agreed: true } });
       onDone();
     } catch {
       setFailed(true);
@@ -72,6 +73,7 @@ export function AskFirst({ person, again, forPhone, onDone }: Props) {
       {!again && phone && (
         <p className="text-xl">
           {words.aiLine.tell}
+          {connects && ` ${words.aiLine.tellConnects}`}
           {timed && ` ${words.timed.tell}`}
           {connected && ` ${words.aiLine.tellAccount}`}
         </p>

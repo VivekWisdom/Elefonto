@@ -67,7 +67,12 @@ def home(world, monkeypatch):
         monkeypatch.setenv(name, value)
     said_yes = ago(days=3)
     world.kamla = world.person(
-        world.meera, "Kamla", consent_at=said_yes, phone_told_at=said_yes, language="hi"
+        world.meera,
+        "Kamla",
+        consent_at=said_yes,
+        phone_told_at=said_yes,
+        connect_told_at=said_yes,
+        language="hi",
     )
     save_number(world, THEIRS)
     world.sarvam, world.placed, world.heard, world.wrote = world.browser(), [], set(), []
@@ -255,6 +260,41 @@ def test_the_rules_for_every_ring_count_twice(home, change, why, when):
         assert ring(home, call_id).json()["detail"] in (why, "no_number")
         assert not home.db.rows("together_calls")  # nothing rang, so it doesn't count
     assert not home.placed
+
+
+def test_a_yes_that_never_heard_of_being_connected_isnt_enough(home):
+    """That the AI connects the two, and that the recording may go on, stands in the message since M42."""
+    yes = path(home, "/phone-ring/yes")
+    for before in (None, ago(days=4)):
+        home.kamla["connect_told_at"] = before
+        assert home.meera.get(path(home, "/ways")).json()["cannot"] == "not_told"
+        assert begin(home).json()["detail"] == "not_told"
+        # From a page that was open before: its message didn't say so.
+        assert home.meera.post(yes, json={"agreed": True}).status_code == 204
+        assert home.kamla["connect_told_at"] == before and begin(home).status_code == 409
+    assert home.meera.post(yes, json={"agreed": True, "connects": True}).status_code == 204
+    assert home.kamla["connect_told_at"] == home.kamla["consent_at"] > ago(minutes=1)
+    assert begin(home).status_code == 200
+
+
+def test_whoever_knew_of_it_is_only_asked_whether_it_may_go_on(home):
+    yes = path(home, "/phone-ring/yes")
+    assert home.meera.post(yes, json={"agreed": True}).status_code == 204
+    assert home.kamla["connect_told_at"] == home.kamla["consent_at"] > ago(minutes=1)
+
+
+def test_the_screen_knows_whether_the_message_has_to_say_so(home, monkeypatch):
+    assert home.meera.get("/api/me").json()["connects_calls"] is True
+    monkeypatch.delenv("TOGETHER")
+    assert home.meera.get("/api/me").json()["connects_calls"] is False
+
+
+def test_before_its_migration_a_yes_is_saved_as_ever_and_connects_nobody(home):
+    del home.kamla["connect_told_at"]
+    yes = path(home, "/phone-ring/yes")
+    assert home.meera.post(yes, json={"agreed": True, "connects": True}).status_code == 204
+    assert home.kamla["phone_told_at"] > ago(minutes=1) and "connect_told_at" not in home.kamla
+    assert begin(home).json()["detail"] == "not_told"
 
 
 def test_a_number_that_was_removed_or_is_abroad(home):
@@ -504,7 +544,7 @@ def test_a_picked_up_phone_that_nobody_could_check_waits_for_the_user(home):
     assert begin(home).json()["detail"] == "not_checked"
     # And so does the other kind of ring, until the user has asked them.
     assert home.meera.get(path(home, "/phone-ring")).json()["cannot"] == "not_checked"
-    home.kamla["consent_at"] = home.kamla["phone_told_at"] = ago(seconds=5)
+    home.kamla |= dict.fromkeys(("consent_at", "phone_told_at", "connect_told_at"), ago(seconds=5))
     assert begin(home).status_code == 200
 
 
@@ -725,6 +765,22 @@ def test_what_such_a_call_costs_is_noted_once(home, monkeypatch):
     look(home, call_id)
     for _ in range(2):
         tell(home, call_id, [HELLO, OKAY], duration=320)
+    assert noted == [20]
+
+
+@pytest.mark.parametrize("over_first", [True, False])
+def test_the_ais_part_of_a_talk_on_this_page_is_counted_whenever_sarvam_says_it(
+    home, monkeypatch, over_first
+):
+    """After a talk Sarvam's news comes late, once the page has ended the call."""
+    noted = []
+    monkeypatch.setattr(api.usage, "on_the_phone", lambda seconds: noted.append(round(seconds)))
+    call_id = talking(home)
+    row(home)["answered_at"], row(home)["told_agent_at"] = ago(seconds=140), ago(seconds=120)
+    if over_first:
+        home.meera.delete(f"/api/together/{call_id}")
+    for _ in range(2):
+        tell(home, call_id, [HELLO, OKAY], duration=300)
     assert noted == [20]
 
 

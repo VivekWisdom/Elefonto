@@ -71,7 +71,7 @@ export function SettingsScreen() {
           <PhoneLine />
           {me.takes_missed_calls && <MissedNumber />}
           {me.phone_money && <PhoneMinutes />}
-          {me.calls_phones && <OwnNumber />}
+          {(me.calls_phones || me.brings_in) && <OwnNumber />}
         </div>
       </Column>
 

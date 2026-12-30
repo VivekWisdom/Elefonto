@@ -53,7 +53,7 @@ test("a page without the menu is one wide sheet on a computer, never as narrow a
     for (const [frame] of code.matchAll(/<main\b[^>]*max-w-md[^>]*>/g))
       assert.match(frame, /(lg|md|wide):max-w-/, file);
   }
-  for (const page of ["ring/ring-screen", "phone/page", "talk/page", "call/call-screen", "connect/page", "message/message-screen", "help/help-screen", "app/app-screen", "family/at-the-door", "family/no-way-in"])
+  for (const page of ["ring/ring-screen", "phone/page", "join/page", "talk/page", "call/call-screen", "connect/page", "message/message-screen", "help/help-screen", "app/app-screen", "family/at-the-door", "family/no-way-in"])
     assert.match(readFileSync(path.join(web, `app/${page}.tsx`), "utf8"), /<main[^>]*\$\{alone\}/, page);
 });
 
@@ -63,7 +63,7 @@ test("every page without the menu says whose it is, but for one where someone ma
     return /\$\{alone\}/.test(code) && !/<Named\b/.test(code);
   });
   // The invite has the logo in its own column, and in a call that the user starts it stands in `Now`.
-  assert.deepEqual(without.sort(), ["app/connect/page.tsx", "app/help/help-screen.tsx", "app/phone/page.tsx", "app/talk/page.tsx"]);
+  assert.deepEqual(without.sort(), ["app/connect/page.tsx", "app/help/help-screen.tsx", "app/join/page.tsx", "app/phone/page.tsx", "app/talk/page.tsx"]);
   const read = (file: string) => readFileSync(path.join(web, file), "utf8");
   assert.match(read("app/connect/connect-screen.tsx"), /<Wordmark/);
   assert.match(read("app/talk/line.tsx"), /\{!help && <Named/);

@@ -17,6 +17,7 @@ test("every page shows the tab it is in", () => {
     "/admin": "/settings",
     "/numbers": "/settings",
     "/live": null,
+    "/join": null,
   };
   for (const [path, tab] of Object.entries(pages)) assert.equal(tabOf(path), tab, path);
 });

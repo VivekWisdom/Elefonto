@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useWords } from "@/components/screens";
 import { ApiError, api, limitReached } from "@/lib/api";
 import type { Person } from "@/lib/people";
+import { whyNoPhone } from "@/lib/phones";
 import { secondary } from "@/lib/ui";
 
 /** The AI rings their ordinary phone, once, for this one press. */
@@ -19,10 +20,9 @@ export function RingNow({ person, onDone }: { person: Person; onDone: () => void
     if (limit) return limit;
     if (!(error instanceof ApiError)) return words.didntSave;
     if (error.status === 422) return words.line.wrong;
-    const { detail } = error;
     // Someone with an account chose hours. As for a call in the app, only a press says so.
-    if (detail === "silent") return words.account.silent(person.name);
-    return detail === "other_number" || detail === "other_country" ? t[detail] : null;
+    const here = ["silent", "other_number", "other_country", "no_minutes", "too_many_calls"];
+    return here.includes(String(error.detail)) ? whyNoPhone(error.detail, person.name, words) : null;
   }
 
   async function ring() {

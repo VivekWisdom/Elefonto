@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from elefonto import faults, phone_line, rings, store, switches, timed_words
+from elefonto import faults, phone_line, phone_money, rings, store, switches, timed_words
 from elefonto.api import timed_calls as api
 from elefonto.config import ROOT
 from elefonto.core import incoming, limits, noticed, timed_calls
@@ -512,6 +512,90 @@ def test_someone_who_said_stop_and_is_added_again_has_no_kept_number(home):
     home.kamla["stopped_at"] = ago(days=1)
     save_number(home)
     assert home.kamla["phone_locked"] is None
+
+
+# --- what it costs the user
+
+
+@pytest.fixture
+def paying(home, monkeypatch):
+    """An account like any other: it has the free minutes of the month, and the owner's rules hold."""
+    monkeypatch.setenv("PHONE_MONEY", "1")
+    home.user(home.meera).update(is_owner=False, phone_access=True)
+    home.left = lambda: home.meera.get("/api/phone-money").json()["minutes_left"]
+    return home
+
+
+def costs(home) -> list[dict]:
+    return home.db.rows("phone_costs")
+
+
+@pytest.mark.parametrize("how", ["press", "timer"])
+def test_a_call_uses_up_minutes_whoever_started_it(paying, how):
+    assert paying.left() == 10
+    if how == "timer":
+        due(set_one(paying))
+        assert tick(paying) == 1
+    else:
+        path = f"/api/people/{paying.kamla['id']}/phone-ring"
+        assert paying.meera.post(path, json={"phone": NUMBER}).status_code == 204
+    assert costs(paying)[0]["way"] == "agent", "set aside before it rang"
+    paying.ticket = paying.placed[0][5]
+    comes_back(paying, "connected", ("agent", "Hello"))
+    comes_back(paying, "connected", ("agent", "Hello"))  # Sarvam may say it twice
+    assert paying.left() == 9 and len(costs(paying)) == 1
+
+
+@pytest.mark.parametrize("status", ["no_answer", "busy", "failed"])
+def test_what_was_set_aside_is_free_again_if_nobody_picked_up(paying, status):
+    due(set_one(paying))
+    assert tick(paying) == 1
+    paying.ticket = paying.placed[0][5]
+    comes_back(paying, status)
+    assert paying.left() == 10
+
+
+def test_a_ring_that_sarvam_refused_costs_nothing(paying):
+    paying.answer = ring_out.NotPlaced("HTTP 400")
+    due(set_one(paying))
+    assert tick(paying) == 0 and paying.left() == 10
+
+
+def test_without_minutes_nothing_rings_and_the_day_isnt_used_up(paying, monkeypatch):
+    monkeypatch.setattr(phone_money.kept, "FREE", 0)
+    due(set_one(paying))
+    assert paying.left() == 0
+    assert tick(paying) == 0 and not paying.placed
+    assert not paying.db.rows("phone_rings"), "a press can still try today"
+    assert not [row for row in paying.db.rows("usage") if row["kind"] == "ring_out"]
+
+
+def test_if_the_minutes_cant_be_read_nothing_rings_and_the_user_is_told(paying, monkeypatch):
+    async def fails(*_):
+        raise store.StoreError("down")
+
+    row = due(set_one(paying))
+    monkeypatch.setattr(phone_money.kept, "facts", fails)
+    assert tick(paying) == 0 and not paying.placed
+    assert row["result"] == "not_rung" and told(paying) == ["not_reached"]
+
+
+def test_minutes_that_couldnt_be_counted_are_told_again(paying, monkeypatch):
+    async def fails(*_, **__):
+        return False
+
+    due(set_one(paying))
+    assert tick(paying) == 1
+    ticket = paying.placed[0][5]
+    monkeypatch.setattr(phone_money, "settle", fails)
+    body = {
+        "attempt_id": "attempt-1",
+        "status": "connected",
+        "duration": 60,
+        "webhook_config": {"metadata": {"ring": ticket}},
+        "interaction_transcript": [{"role": "agent", "en_text": "Hello"}],
+    }
+    assert paying.browser().post("/api/line/rang", json=body).status_code == 503
 
 
 # --- the timer

@@ -17,6 +17,9 @@ class Ring:
     # When what they said had been looked at, or there was nothing to look at.
     checked_at: datetime | None = field(default=None, kw_only=True)
     timed_call: UUID | None = field(default=None, kw_only=True)  # None: a press
+    # Of a call that brings the user in (`stores/bring_in.py`), and None for every other one.
+    comes: str | None = field(default=None, kw_only=True)
+    told_agent_at: datetime | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,9 @@ class Told:
     at: datetime | None  # they said yes to a message that spoke of these calls
     # And to the one that speaks of calls at a set time (`core/timed_calls.py`).
     timed_at: datetime | None = None
+    # And that spoke of the AI connecting the two, and of the recording going on while they talk.
+    connect_at: datetime | None = None
+    knows_connect: bool = True  # False: the migration for it isn't there yet
 
 
 @dataclass(frozen=True)
@@ -44,6 +50,8 @@ def _ring(row: dict) -> dict:
         "attempt_id": row["attempt_id"],
         "checked_at": _time(row.get("checked_at")),
         "timed_call": UUID(row["timed_call"]) if row.get("timed_call") else None,
+        "comes": row.get("comes"),
+        "told_agent_at": _time(row.get("told_agent_at")),
     }
 
 
@@ -52,33 +60,50 @@ async def told(person_id: int) -> Told | None:
     rows = await store._send("GET", "people", params={"id": f"eq.{person_id}"})
     if not rows or "phone_told_at" not in rows[0]:
         return None
-    return Told(_time(rows[0]["phone_told_at"]), _time(rows[0].get("timed_told_at")))
+    [row] = rows
+    return Told(
+        _time(row["phone_told_at"]),
+        _time(row.get("timed_told_at")),
+        _time(row.get("connect_told_at")),
+        "connect_told_at" in row,
+    )
 
 
-def _yes(now: str, timed: bool) -> dict[str, str]:
-    """`timed`: the message spoke of calls at set times. That one speaks of a press too."""
-    return {"phone_told_at": now} | ({"timed_told_at": now} if timed else {})
+def _yes(now: str, timed: bool, connects: bool) -> dict[str, str]:
+    """`timed`: the message spoke of calls at set times. That one speaks of a press too. `connects`: it
+    said that the AI may connect the two."""
+    more = {"timed_told_at": timed, "connect_told_at": connects}
+    return {"phone_told_at": now} | {name: now for name, said in more.items() if said}
 
 
-async def they_agreed(person_id: int, *, timed: bool = False) -> None:
+async def they_agreed(person_id: int, *, timed: bool = False, connects: bool = False) -> None:
     """All in one write and with one time: an older `phone_told_at` doesn't count."""
     now = store._now()
-    await store.record_consent(person_id, consent_at=now, **_yes(now, timed))
+    await store.record_consent(person_id, consent_at=now, **_yes(now, timed, connects))
 
 
-async def also_by_phone(person_id: int, *, timed: bool = False) -> None:
+async def also_by_phone(person_id: int, *, timed: bool = False, connects: bool = False) -> None:
     """For someone with an account. `consent_at` stays: it says when the two were connected."""
     params = {"id": f"eq.{person_id}", "stopped_at": "is.null", "stop_heard_at": "is.null"}
-    await store._send("PATCH", "people", params=params, json=_yes(store._now(), timed))
+    await store._send("PATCH", "people", params=params, json=_yes(store._now(), timed, connects))
 
 
-async def claim(person_id: int, on_day: date, timed_call: UUID | None = None) -> UUID | None:
+async def claim(
+    person_id: int,
+    on_day: date,
+    timed_call: UUID | None = None,
+    comes: str | None = None,
+    code: str | None = None,
+) -> UUID | None:
     """The one try for this day, or None if it is gone. The database decides, so pressing twice at
-    once can't ring twice, nor a press and the timer."""
+    once can't ring twice, nor a press and the timer. `comes`, `code`: of a call that brings the user
+    in. No other names them, so that it doesn't need their migration."""
     ring_id = uuid4()
     row = {"id": str(ring_id), "person_id": person_id, "on_day": on_day.isoformat()}
     if timed_call:
         row["timed_call"] = str(timed_call)
+    if comes:
+        row |= {"comes": comes, "code": code}
     new = await store._add_once("phone_rings", key="person_id,on_day", **row)
     return ring_id if new else None
 

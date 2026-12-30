@@ -316,7 +316,7 @@ def test_the_api_says_what_each_use_was_for():
             source = ast.get_source_segment(text, node)
             if ASKS_SARVAM.search(source) and "usage.doing(" not in source:
                 unsaid.append(node.name)
-    assert set(unsaid) - ONLY_DELETES == {"_write"}  # `take` has said it
+    assert set(unsaid) - ONLY_DELETES == {"_write", "_listen"}  # `take` and `find` have said it
 
 
 # --- whatever goes wrong
@@ -798,6 +798,7 @@ def test_a_phone_that_the_ai_rang_is_counted_once(monkeypatch):
             user=store.User(7, "Meera", auth_user_id="a"),
             person=None,
             timed_call=None,
+            comes=None,
         )
 
     monkeypatch.setattr(ring_out.rings, "end", end)

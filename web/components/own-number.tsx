@@ -9,8 +9,9 @@ import { useWords } from "./screens";
 
 const PATH = "/api/me/own-number";
 
-/** The user's own number, for a call that comes to their phone. Only its ending comes back. */
-export function OwnNumber() {
+/** The user's own number, for a call that comes to their phone. Only its ending comes back. `onSaved`:
+ * something waits for it, so it stands open. */
+export function OwnNumber({ onSaved }: { onSaved?: () => void }) {
   const words = useWords();
   const t = words.phones.own;
   const { data, reload } = useLoad<{ ending: string | null }>(PATH);
@@ -26,6 +27,7 @@ export function OwnNumber() {
       await api(PATH, ask);
       setChanging(false);
       reload();
+      if (ask.method === "PUT") onSaved?.();
     } catch (reason) {
       const { status = 0, detail = null } = reason instanceof ApiError ? reason : {};
       setProblem(status === 422 ? words.line.wrong : (whyNoPhone(detail, "", words) ?? words.didntSave));
@@ -39,8 +41,8 @@ export function OwnNumber() {
     void send({ method: "PUT", json: { phone: String(new FormData(event.currentTarget).get("phone")) } });
   }
 
-  return (
-    <Fold title={t.title}>
+  const inside = (
+    <>
       <p className={hint}>{t.about}</p>
       {data.ending && <p className="text-xl font-semibold">{words.line.ending(data.ending)}</p>}
       {problem && (
@@ -74,6 +76,7 @@ export function OwnNumber() {
           </button>
         </div>
       )}
-    </Fold>
+    </>
   );
+  return onSaved ? inside : <Fold title={t.title}>{inside}</Fold>;
 }

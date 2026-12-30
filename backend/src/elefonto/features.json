@@ -544,7 +544,7 @@
     "careful": "A real phone rings, Sarvam records the call for a day, and it costs money. Ring only your own phones.",
     "steps": [
       "In Settings, save your first phone under [Talk on your own phone].",
-      "Add a person with the number of your second phone, and press [Save their yes].",
+      "Add a person with the number of your second phone, and press [Save their yes]. The message there says that the AI may connect the two of you. Whoever agreed before 30 December 2026 is asked again.",
       "Open their page and press Call. Pick up the second phone and say “Yes, I can talk”.",
       "Do it again and press [Talk on my own phone instead].",
       "Do it once more, and say “Not now, tell them I’m fine”."
@@ -681,6 +681,43 @@
       "timed_calls",
       "AiCard",
       "AiCallsSoon"
+    ]
+  },
+  {
+    "id": "bring-me-in",
+    "part": "phones",
+    "title": "A set-time call that brings you in",
+    "what": "At a time you set, the AI rings somebody’s ordinary phone and asks if they’re free to talk with you. If they are, your phone tells you, and one press puts you two together.",
+    "since": "2026-12-30",
+    "needs": [
+      "RING_OUT",
+      "TIMED_CALLS",
+      "BRING_ME_IN"
+    ],
+    "waits_for": "outside",
+    "missing": "Two new versions of the agent at Sarvam, the migration bring_me_in, and then the settings. The steps are in voice-agents/bring-in.md.",
+    "bring": "Two phones of your own: one is yours, the other plays your relative",
+    "careful": "A real phone rings by itself, Sarvam records the call for a day, and it costs money. One phone is rung only once a day, so these steps take several days. Leave a made-up emergency for last: it sends a real alert.",
+    "start": "/people",
+    "steps": [
+      "In Settings, save your first phone under [Talk on your own phone].",
+      "Open the person who has your second phone, then [Phone calls with {app} AI], and press [Set a time].",
+      "Choose [Bring me in if they’re free], then [My phone rings], and save it for 10 minutes from now.",
+      "Pick up the second phone and say “Yes, I can talk”. Open the notification on your phone and press [Talk now].",
+      "On the next day do the same, but don’t press anything, and go on chatting.",
+      "On the next day say “Yes”, and then “Don’t call me again”. Then try to press [Talk now].",
+      "On the next day let it ring until it stops."
+    ],
+    "good": [
+      "You’re told 5 minutes before. The AI says that it’s an AI and that the call is recorded, and only then asks if they’re free.",
+      "After the yes your phone says that they’re free. After the press your own phone rings, and the AI is gone.",
+      "If you don’t come, the AI goes on talking with them and ends kindly. The recap says that they were free.",
+      "After a stop nobody is put through.",
+      "If nobody picks up, you’re never told that they’re free."
+    ],
+    "covers": [
+      "bring_in",
+      "join"
     ]
   },
   {

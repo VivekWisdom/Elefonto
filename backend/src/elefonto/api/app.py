@@ -115,6 +115,7 @@ from . import (
     admin,
     answers,
     asks,
+    bring_in,
     circles,
     costs,
     dial,
@@ -184,6 +185,7 @@ app.include_router(together.router)
 app.include_router(from_livekit.router)
 app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
+app.include_router(bring_in.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
 app.include_router(asks.router)
@@ -383,6 +385,7 @@ class PastRecap(RecapView):
     created_at: datetime
     is_sample: bool
     incoming: bool  # they rang, and the AI took the call
+    was_free: bool = False  # they wanted to talk with the user, and it came to nothing
 
 
 class PersonDetail(PersonView):
@@ -582,7 +585,9 @@ class Me(BaseModel):
     can_family_call: bool  # one call for up to twelve, each in their own language
     times_calls: bool  # and at a time they set, by itself
     calls_phones: bool  # press Call, their ordinary phone rings, and the two talk
+    connects_calls: bool  # an AI connects the two there, which the message for their yes has to say
     takes_missed_calls: bool  # their people can give one ring to a number, and the user is told
+    brings_in: bool  # a call at a set time can bring the user in
     phone_money: bool  # calls to phones use up minutes of a plan
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
@@ -1108,11 +1113,13 @@ async def as_past_recaps(
     """In the language of the user's screens. Only for the user, never for the person."""
     rows = await in_their_language(user, person, rows, ask=ask)
     written_down = await with_words(user, rows)
+    free = await bring_in.were_free([row["id"] for row in rows])
     return [
         PastRecap(
             **{key: row[key] for key in ("id", "created_at", "is_sample", "incoming")},
             **recap_fields(row),
             has_words=str(row["id"]) in written_down,
+            was_free=str(row["id"]) in free,
         )
         for row in rows
     ]
@@ -1274,7 +1281,8 @@ async def suggest(user: MyUser) -> TodayView:
         setup = "done"
     ready = [ReadyView(id=p.id, name=p.name) for p in today.ready([p for p, _ in found], now)]
     by_id = {person.id: person for person, _ in found}
-    asked = [NotKnown(id=i, name=name) for i, name in await together.not_known(user, by_id)]
+    unsure = await together.not_known(user, by_id) + await bring_in.not_known(user, by_id)
+    asked = [NotKnown(id=i, name=name) for i, name in unsure]
     if best := today.suggest(found, now):
         invited = await is_invited(user, best.person)
         calls = next(calls for person, calls in found if person.id == best.person.id)
@@ -1951,6 +1959,7 @@ def how_reported(user: store.User) -> str:
 @app.get("/api/me")
 async def me(user: MyUser, key: Key) -> Me:
     recorded = {saved.style for saved in user.voices}
+    brings = timed_calls.may_use(user) is not None and bool(bring_in.ways())
     styles = [
         StyleView(
             style=style,
@@ -1994,6 +2003,8 @@ async def me(user: MyUser, key: Key) -> Me:
         can_family_call=families.is_open() and user.is_kept,
         times_calls=timed_calls.may_use(user) is not None,
         calls_phones=phone_ways.may_call(user),
+        connects_calls=together.may_use(user) is not None or brings,
+        brings_in=brings,
         takes_missed_calls=phone_ways.may_take_missed(user),
         phone_money=phone_ways.pays(user),
         paused=paused_for(user),
@@ -2426,6 +2437,7 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         told_him.forget_old,
         guarded_calls.forget_old,
         together.tidy_up,
+        bring_in.tidy_up,
         calls_missed.forget_old,
         dial.finish_old,
     ):

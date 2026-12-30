@@ -23,7 +23,6 @@ import {
   isByPhone,
   keepTogether,
   keptTogether,
-  lasted,
   LOOK_HIDDEN_MS,
   LOOK_MS,
   type Now as State,
@@ -34,6 +33,7 @@ import {
   whyNoPhone,
 } from "@/lib/phones";
 import { danger, primary, quiet, secondary } from "@/lib/ui";
+import { Clock } from "./clock";
 import { NoPhone } from "./no-phone";
 import { useRoom } from "./use-room";
 
@@ -552,18 +552,4 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
         return [ring.ended];
     }
   }
-}
-
-/** How long the two have been talking. Not read aloud, or it would talk over them. */
-function Clock({ since }: { since: number }) {
-  const [now, setNow] = useState(since);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return (
-    <p aria-hidden className="text-3xl font-semibold text-muted tabular-nums">
-      {lasted(now - since)}
-    </p>
-  );
 }

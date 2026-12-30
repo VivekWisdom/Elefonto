@@ -198,6 +198,7 @@ export function AiCalls({ person, onChange }: { person: Person; onChange: () => 
               </p>
             )}
             {call.next_at && call.says && <p className="text-lg">{call.says}</p>}
+            {call.next_at && call.comes && <p className={hint}>{words.bringIn.joins}</p>}
             {call.result && (
               <p className={hint}>
                 {call.result_at && `${dayAndMonth(new Date(call.result_at), words)} · `}

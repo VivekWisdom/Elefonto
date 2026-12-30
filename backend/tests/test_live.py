@@ -233,7 +233,7 @@ def test_the_notification_says_only_who_and_what():
 def test_only_the_user_whose_call_it_is_may_look_or_press(house):
     live_id = on_the_phone(house)
     found = {"state": "on", "name": "Kamla", "person_id": house.kamla["id"], "can_join": True}
-    assert look(house.owner, live_id) == found | {"help": None}
+    assert look(house.owner, live_id) == found | {"help": None, "brings": None}
     house.user(house.other)["phone_access"] = True
     for client in (house.other, house.browser()):
         assert client.get(f"/api/live/{live_id}").status_code in (401, 404)
@@ -282,7 +282,7 @@ def on_today(client) -> list[dict]:
 def test_today_says_who_is_on_the_phone_and_only_to_their_user(house):
     assert on_today(house.owner) == []
     live_id = on_the_phone(house)
-    assert on_today(house.owner) == [{"id": live_id, "name": "Kamla", "help": None}]
+    assert on_today(house.owner) == [{"id": live_id, "name": "Kamla", "help": None, "free": False}]
     assert on_today(house.other) == []
     assert house.browser().get("/api/live").status_code == 401
 
@@ -303,7 +303,8 @@ def test_today_says_at_once_that_they_may_need_help_also_after_the_call(house, t
     need_help(house.sarvam)
     rows(house)[0] |= then
     help_id = look(house.owner, live_id)["help"]
-    assert help_id and on_today(house.owner) == [{"id": live_id, "name": "Kamla", "help": help_id}]
+    line = {"id": live_id, "name": "Kamla", "help": help_id, "free": False}
+    assert help_id and on_today(house.owner) == [line]
     assert on_today(house.other) == []
 
 
@@ -568,6 +569,7 @@ def test_a_late_end_does_not_close_the_call_after_a_redial(house):
             "person_id": house.kamla["id"],
             "can_join": True,
             "help": None,
+            "brings": None,
         }
 
 

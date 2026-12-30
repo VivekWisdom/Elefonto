@@ -133,6 +133,10 @@ export type Me = {
   times_calls: boolean;
   /** Press Call, their ordinary phone rings, and the two talk. */
   calls_phones?: boolean;
+  /** There an AI connects the two, which the message that asks for their yes has to say. */
+  connects_calls?: boolean;
+  /** The AI can ask someone at a set time whether they are free, and then bring the user in. */
+  brings_in?: boolean;
   /** Their people can give one ring to a number, and the user is told who it was. */
   takes_missed_calls?: boolean;
   /** Calls to phones use up the minutes of a plan. */

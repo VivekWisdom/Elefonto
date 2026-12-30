@@ -598,6 +598,12 @@ export const en = {
     timed: `${app.name} AI rings them soon. Open this to skip it.`,
     notReached: `${app.name} AI didn’t get to talk to them. You can call them yourself.`,
     dayFull: `No more calls could go out today, so ${app.name} AI didn’t ring them. You can call them yourself.`,
+    timedBrings: `${app.name} AI rings them soon and asks if they’re free to talk with you. Keep your phone near.`,
+    noOwnNumber: `Your own number isn’t saved, so ${app.name} AI can’t connect you with them. Add it in Settings.`,
+    noMinutes: `You don’t have enough minutes for this call, so ${app.name} AI won’t ring them. You can call them yourself.`,
+    freeNow: "Free to talk with you now. Open this to join.",
+    wasFree: "They were free to talk. Call them when you can.",
+    callOver: "That call is over.",
     works: "Notifications work. This is how they look.",
   },
 
@@ -1226,6 +1232,8 @@ export const en = {
     /** What to tell them beside what they hear about links (`askFirst.adult`). */
     tell:
       "An AI may also ring their ordinary phone. You get a summary of the call, and Sarvam records it.",
+    /** Added where an AI on the phone can connect the two. */
+    tellConnects: "It may also connect the two of you, and the recording may go on while you talk.",
     /** Added for someone with an account. */
     tellAccount: `If they tell ${app.name} AI that they don’t want such calls, that also ends the connection between you two here.`,
     not_told: "They haven’t said yes to this yet.",
@@ -1287,6 +1295,24 @@ export const en = {
     forget: "Delete all that was said",
     forgetWarning: `What ${app.name} AI noticed from it goes too. This can’t be undone.`,
     rings: `${app.name} AI calls`,
+  },
+  /** A call by the AI at a set time that brings the user in. */
+  bringIn: {
+    what: "What should happen on the call?",
+    aiTalks: `${app.name} AI talks to them`,
+    bringMe: "Bring me in if they’re free",
+    about: `At the time you set, ${app.name} AI rings their ordinary phone and asks if they’re free to talk with you. If they are, you’re told at once, and one press connects the two of you.`,
+    howIn: "How do you join?",
+    myPhone: "My phone rings",
+    thePage: "I talk in the app",
+    sameNumber: "That is the number the call goes to. Save another number of yours in Settings.",
+    isFree: (name: string) => `${name} is free now`,
+    join: "Talk now",
+    pressedPhone: "Your phone rings once they have finished speaking.",
+    pressedPage: "You’re connected once they have finished speaking. Keep this page open.",
+    wasFree: (name: string) => `${name} was free to talk`,
+    overText: "This call is over. You can call them now.",
+    joins: "You join if they’re free",
   },
   /** Names for the lines that open with a tap. */
   declutter: {

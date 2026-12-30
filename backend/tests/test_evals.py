@@ -29,3 +29,15 @@ def test_every_call_language_has_conversations_to_score(language):
         assert said_enough(said) or case["name"] == "says too little", case["name"]
         for pattern in [*case["wants"], case.get("never", ""), case.get("reason", "")]:
             re.compile(pattern)
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_the_calls_that_bring_the_user_in_are_there_in_every_language(language):
+    data = json.loads((EVALS / "bring_in.json").read_text("utf-8"))
+    lines = data["lines"][language]
+    used = {key for call in data["calls"].values() for key in call["said"]}
+    assert set(lines) == used | {"eaten"}
+    assert language_of(" ".join(lines.values()), language) is language
+    for name, call in data["calls"].items():
+        assert len(call["said"]) == len(call["wants"]), name
+        assert set(call["wants"]) <= {"nothing", "yes", "other", "stop", "emergency"}, name
