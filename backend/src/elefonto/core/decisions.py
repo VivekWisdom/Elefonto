@@ -270,6 +270,9 @@ STOP_IF_DONT_PHONE = 0.1  # when they used the words, and the call isn't in Hind
 # The mean of the first answer and the two of `SECOND_LOOK`, from which it is a stop.
 # At 0.43 the first real stop is lost.
 STOP_CONFIRMED = 0.38
+# "Phone mat karo" on a call that isn't in Hindi: only so clear an answer means that nobody is asked. A
+# real stop got 0.13 and 0.65.
+DENIED_AGAIN, DENIED_OTHER = 0.1, 0.8
 LOOKS_AGAIN = 0.1  # low: a second look costs a third of a second, a missed stop much more
 # If the word lists hear one too. Friends and dialects say it in ways that Prism doubts. Lower would
 # pause calls after "nobody phones like my son" (0.19) and "why did you stop calling me?" (0.10 to 0.18).
@@ -331,6 +334,12 @@ def _is_confirmed(answers: Mapping[str, Mapping], in_hindi: bool) -> bool:
     return (first + again + 1 - other) / 3 >= STOP_CONFIRMED
 
 
+def _is_denied(answers: Mapping[str, Mapping]) -> bool:
+    """The second look is sure that it was something else, as in "when did I ever say don't call?" """
+    again, other = answers["stop_again"]["noul"], answers["something_else"]["noul"]
+    return again < DENIED_AGAIN and other >= DENIED_OTHER
+
+
 def asks_to_stop(
     state: State, answers: Mapping[str, Mapping] | None, language: Language, said: str = ""
 ) -> bool:
@@ -381,6 +390,8 @@ def may_want_to_stop(
     about something else, so the call goes on, unless it happens twice."""
     if answers is None or asks_to_stop(state, answers, language, said):
         return False
+    if "stop_again" in answers and "in_hindi" in answers and says_dont_phone(said):
+        return not _is_denied(answers)  # those words are never simply dropped
     if "stop_again" in answers and not _is_confirmed(answers, in_hindi=False):
         return False
     return answers["stop"]["noul"] >= MAY_STOP and last_net.may_be_a_stop(said)

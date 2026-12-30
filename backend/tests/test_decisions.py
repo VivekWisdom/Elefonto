@@ -350,6 +350,28 @@ def test_when_did_i_say_dont_call_ends_nothing_on_a_call_in_another_language():
     assert decisions.asks_to_stop(State.COMPANION, meant, Language.TAMIL, "Phone mat karo mujhe")
 
 
+@pytest.mark.parametrize(
+    ("again", "other", "pauses"),
+    [
+        (0.13, 0.65, True),  # what Prism said of "bol diya na, call mat karo", a real stop
+        (
+            0.04,
+            0.6,
+            True,
+        ),  # "my friend says don't call me": the user is asked, and nothing is final
+        (0.12, 0.93, True),
+        (0.05, 0.93, False),  # "when did I ever say don't call?"
+    ],
+)
+def test_dont_phone_that_the_second_look_doubts_is_never_simply_dropped(again, other, pauses):
+    said = "बोल दिया ना, कॉल मत करो।"
+    hindi = {"in_hindi": yes_no(0.97), "stop_in_hindi": yes_no(0.29)}
+    answers = looked(0.19, again, other, **hindi)
+    for state in (State.CHECKING_THEM, State.COMPANION):
+        assert not decisions.asks_to_stop(state, answers, Language.TELUGU, said)
+        assert decisions.may_want_to_stop(state, answers, Language.TELUGU, said) is pauses
+
+
 def test_without_an_answer_to_the_second_look_only_the_user_can_make_it_final():
     answers = replies(stop=0.9) | {decisions.UNCONFIRMED: yes_no(1)}
     assert decisions.asks_to_stop(State.COMPANION, answers, HINDI, UPSET)
