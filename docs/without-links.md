@@ -1,6 +1,6 @@
 # Ringing their phone instead of sending a link
 
-A plan, written on 28 December 2026. Its first step is built, with pretend phones only: see "What is built". Nothing here is legal advice. "Checked" means read in our code. "Read" means read in search results that day, not on every page itself.
+A plan, written on 28 December 2026, and what has been built since: see "What is built". No real phone has been rung with it. Nothing here is legal advice. "Checked" means read in our code. "Read" means read in search results that day, not on every page itself.
 
 ## Today, and then
 
@@ -18,15 +18,23 @@ From the moment they pick up, everything is the same call: who is speaking and t
 - **One place decides who the relative is.** The AI waits for whoever is in the room as `relative` (`rooms.py`, `worker/agent.py`). A browser takes that seat today. LiveKit can put a phone call in the same seat. Tried on 28 December with our worker and pretend phones: it works.
 - **`core/flow.py` stays.** It decides every move from what was said, and doesn't know where the sound comes from.
 - **No silence when they pick up.** The AI makes its first lines before it joins. So we get those ready first and only then let the phone ring.
-- **The parts are there.** The LiveKit package we use already has phone and WhatsApp calls. Nothing in our code uses them.
+- **The parts are there.** The LiveKit package we use already has phone and WhatsApp calls.
 
 ## What is built
 
-Off without `DIAL=1`, on no screen yet, and only for numbers that begin with +999, a country that doesn't exist. So no real phone can ring, whatever is behind it.
+Off without `DIAL=1`, and only for accounts that the owner named. Without `DIAL_CLEARED=1` it reaches only numbers that begin with +999, a country that doesn't exist. So no real phone can ring, whatever is behind it. With it, numbers in India can, and no others.
 
 1. You press Call. The AI comes into the room and makes its first lines. Nothing rings yet.
-2. It says that it is ready. Only then does the page send the number, and the phone rings.
+2. It says that it is ready. Only then does the page ask for the ring. The number is the one you typed once, kept locked.
 3. They pick up, and the call goes on as with a link. If nobody picks up, you learn why: busy, not reachable, not picked up. Nothing of it is saved.
+4. You hang up, and their phone hangs up too, if LiveKit tells our server who left ("What the owner has to do"). It never does where they may need help.
+
+Who can be rung: adults who said yes to the message that speaks of such calls, never after a stop, three times a day at most. All 11 languages. Their WhatsApp can ring in the same way, once they allowed it there: [whatsapp.md](whatsapp.md).
+
+**Tried again on 30 December**, with the kept number and on the same pretend phones. All of what follows still held, and also:
+- A number in India rang nothing without `DIAL_CLEARED=1`. With it, a pretend phone with such a number rang. With a trunk that isn't set to India, nothing rang.
+- When you hang up, their phone hangs up. The length we counted, 29 seconds, was that of the call on the phone. A call that nobody picked up counted nothing.
+- A call in Tamil.
 
 **Tried on 28 December** with our own API and worker, LiveKit's server and its phone bridge, and pretend phones that ring, listen and answer. Sarvam and the database were stand-ins, so this shows that the call works, not how well speech is understood on a phone:
 - Both sides heard each other. The AI's words about being an AI came first, and whole. "Hello?" said over them wasn't taken for an answer.
@@ -57,7 +65,7 @@ Tried on 28 December with Sarvam's real models, in all 11 languages: 5 stops, 5 
 | Way | They need | Good | Not good |
 |---|---|---|---|
 | **1. Our Android app** | The app, once | Rings today, costs nothing for each call | Older relatives need help once. No iPhone yet |
-| **2. WhatsApp call** | WhatsApp | Rings like any WhatsApp call, on Android and iPhone | They must allow it once, in WhatsApp. Few requests for that are allowed: one a day and two a week (read). LiveKit's part is a beta that has to be switched on for us. We need a business account at Meta |
+| **2. WhatsApp call** | WhatsApp | Rings like any WhatsApp call, on Android and iPhone | They must allow it once, in WhatsApp. Few requests for that are allowed: one a day and two a week (read). LiveKit's part is a beta that has to be switched on for us. We need a business account at Meta, whose rule about AI may stand in the way: [whatsapp.md](whatsapp.md) |
 | **3. Ordinary phone call** | Any phone, also one with keys or a landline | Reaches everybody | Costs for each minute. Needs an Indian provider, and calls with Indian numbers have to stay inside India (read). **Not cleared by law yet**: "Law first" in [phone-line.md](phone-line.md) |
 
 The app picks the best way for each person, and tells you which: app, then WhatsApp, then phone. The link stays as the last one.
@@ -87,16 +95,26 @@ The app picks the best way for each person, and tells you which: app, then Whats
 
 ## Decisions only you can make
 
-1. **Keep their number?** Today we keep only a scrambled form that can't be dialled, and you type the number each time. One press needs the number itself. Suggested: keep it locked with your own key, only if you say so, and change the rule in `CLAUDE.md`.
+1. **Keep their number?** Decided on 29 December: yes, locked with your own key, only for accounts that may ring phones.
 2. **Who gives the yes?** As now: they said yes to you, and you record it. For WhatsApp they also allow it there.
 3. **What a call may cost,** and who pays. An ordinary call costs money from the moment they pick up, and WhatsApp's price for India isn't confirmed.
 
 And only you can open the accounts, have the law answered in writing, and allow the first real ring.
 
+## What the owner has to do for ordinary phones
+
+1. **Have the calls declared** at the phone company they start from, here Vobiz, as calls that software places with an AI voice. "Law first" in [phone-line.md](phone-line.md). Ask for it in writing, and which number series is right for calls to one's own family. Until then `DIAL_CLEARED` stays empty.
+2. **At Vobiz:** an outbound trunk with a user name and a password, and your number allowed as the one that calls show. Take the trunk's own address, such as `<something>.sip.vobiz.ai`, not `sip.vobiz.ai` (read).
+3. **At LiveKit:** an outbound trunk with that address, name, password and number, and with `"destination_country": "in"`. Its ID (`ST_…`) goes into `DIAL_TRUNK`. Our server looks at the trunk right before each call to India and rings nothing if this is missing.
+4. **At LiveKit, Settings, Webhooks:** `https://<your site>/api/livekit/webhook`, signed with the app's own API key. Without it we don't learn how long the two talked, and only the time with the AI counts. Their phone then also stays on until they hang up, for an hour at most.
+5. The migration `20261230120000_whatsapp.sql`, and `DIAL=1`. Then your own phone first.
+
+**Not confirmed:** that `destination_country` keeps every part of a call in India. LiveKit promises that its calls begin there. If the project is pinned to other regions, it is only a wish (read). Ask LiveKit in writing, and pin the project to India.
+
 ## In this order
 
 1. **With pretend phones.** Built and tried, see above. Phone sound is tried too, with Sarvam's real models: see "Phone sound".
-2. **WhatsApp or phone, to your own number only.** Whichever account and clearance comes first.
+2. **WhatsApp or phone, to your own number only.** Whichever account and clearance comes first. Our side of both is built.
 3. **One parent who agreed,** then a few families.
 4. **The link moves behind "Other ways to reach them".**
 
@@ -106,6 +124,7 @@ It builds on pull request 27, where a place for the AI is given out (`api/places
 
 ## Sources
 
+- Vobiz: [its trunk at LiveKit](https://docs.vobiz.ai/integrations/livekit)
 - LiveKit: [keeping calls in India](https://docs.livekit.io/telephony/features/region-pinning.md), [an Indian provider](https://docs.livekit.io/telephony/start/providers/vobiz/), [WhatsApp calls](https://docs.livekit.io/telephony/connectors/whatsapp.md)
 - Plivo: [calling in India](https://www.plivo.com/docs/voice-agents/sip-trunking/deploy/calling-in-india.md)
 - Meta: [calls that a business starts](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/business-initiated-calls), [prices](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/pricing/)
