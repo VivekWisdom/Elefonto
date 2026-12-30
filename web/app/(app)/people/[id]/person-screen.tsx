@@ -23,12 +23,14 @@ import { VoiceMessage } from "@/components/voice-message";
 import { ApiError, api, useLoad } from "@/lib/api";
 import { langOf } from "@/lib/languages";
 import { lastTalked, type Me, type Person, relationInside } from "@/lib/people";
+import { callPage, ringsPhone } from "@/lib/phones";
 import { dayAndMonth } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PersonForm } from "../person-form";
 import { AiCalls } from "./ai-calls";
 import { AppInvite } from "./app-invite";
 import { Connection, InviteFirst, invitesFirst } from "./connection";
+import { OnWhatsapp } from "./on-whatsapp";
 import { type BetterTime, TheirTimes } from "./their-times";
 
 // On a wide screen their name is on the left, with what has to be settled and the chat under it. The
@@ -207,10 +209,10 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
               <p className="text-xl">{words.whyNot[person.cannot_ring]}</p>
             )
           ) : (
-            <Link href={`/ring?person=${person.id}`} className={primary}>
+            <Link href={callPage(person, me)} className={primary}>
               {person.is_practice
                 ? words.practiceCall
-                : person.connection === "on"
+                : person.connection === "on" || ringsPhone(person, me)
                   ? words.ring.call(person.name)
                   : words.sendLink}
             </Link>
@@ -285,6 +287,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
               person={person}
               onChange={reload}
             />
+            {me && ringsPhone(person, me) && !person.stopped && <OnWhatsapp person={person} />}
           </>
         )}
 

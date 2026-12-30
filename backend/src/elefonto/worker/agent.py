@@ -1318,9 +1318,9 @@ async def call(ctx: JobContext) -> None:
     elif record and not why_not_call(record.person, datetime.now().astimezone()):
         acted = ctx.job.metadata == ACTOR
         if record.kind == "phone":
-            from .by_phone import PhoneCall
+            from .by_phone import phone_call
 
-            made = PhoneCall(ctx, record, memories, kept)
+            made = await phone_call(ctx, record, memories, kept)
         else:
             made = acted_call(ctx, record) if acted else Call(ctx, record, memories, kept)
     else:

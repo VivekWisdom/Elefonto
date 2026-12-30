@@ -49,6 +49,10 @@ class Feature(StrEnum):
     PLAN_AGENT = "plan_agent"
     LIVE_MAMMI = "live_mammi"
     FAMILY_CALL = "family_call"
+    TOGETHER = "together"
+    WHATSAPP = "whatsapp"
+    MISSED_CALLS = "missed_calls"
+    PHONE_MONEY = "phone_money"
 
 
 class _Memory:

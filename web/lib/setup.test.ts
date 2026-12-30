@@ -35,7 +35,7 @@ test("the last step has no way back, and finishing leaves none", () => {
 });
 
 test("a practice call always has a way out, but never over someone who may need help", () => {
-  assert.match(ring, /status\.state === "waiting" \|\| \(person\.is_practice && !talking && !asking && status\.state !== "help"\)/);
+  assert.match(ring, /status\.state === "waiting" && !dials\) \|\| \(person\.is_practice && !talking && !asking && status\.state !== "help"\)/);
   assert.match(ring, /\{mayLeave && /);
 });
 

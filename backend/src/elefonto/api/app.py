@@ -41,6 +41,7 @@ from .. import (
     faults,
     notify,
     phone_line,
+    phones,
     push,
     reminding,
     sign_in,
@@ -102,6 +103,8 @@ from ..stores import help as alerts
 from ..stores import line as lines
 from ..stores import live, numbers, own_phones
 from ..stores import long_call as calls_that_were_long
+from ..stores import missed as calls_missed
+from ..stores import phone_money as phone_minutes
 from ..stores import timed_calls as timed_kept
 from ..stores import trust as stops
 from ..stores import words as kept_chats
@@ -118,11 +121,13 @@ from . import (
     direct,
     direct_texts,
     elephant,
+    from_livekit,
     health,
     judges,
     live_tell,
     long_call,
     messages,
+    missed,
     my_hours,
     overview,
     own_phone,
@@ -131,6 +136,7 @@ from . import (
     practice,
     ring_out,
     timed_calls,
+    together,
     trust,
     who,
 )
@@ -142,8 +148,11 @@ from . import guard as guards
 from . import help as helping
 from . import line as line_switches
 from . import live as going_on
+from . import phone_money as minutes_paid
+from . import phones as phone_ways
 from . import tell as telling
 from . import test_users as tests
+from . import whatsapp as by_whatsapp
 from . import words as written
 
 logger = logging.getLogger("elefonto.api")
@@ -159,15 +168,20 @@ app.include_router(my_hours.router)
 app.include_router(accounts.router)
 app.include_router(direct.router)
 app.include_router(messages.router)
+app.include_router(missed.router)
 app.include_router(chats.router)
 app.include_router(direct_texts.router)
 app.include_router(long_call.router)
 app.include_router(circles.router)
 app.include_router(dial.router)
+app.include_router(by_whatsapp.router)
 app.include_router(judges.router)
 app.include_router(line_switches.router)
 app.include_router(going_on.router)
 app.include_router(ring_out.router)
+app.include_router(together.router)
+app.include_router(from_livekit.router)
+app.include_router(phone_ways.router)
 app.include_router(timed_calls.router)
 app.include_router(thoughts.router)
 app.include_router(phone_access.router)
@@ -176,6 +190,7 @@ app.include_router(written.router)
 app.include_router(guards.router)
 app.include_router(costs.router)
 app.include_router(money.router)
+app.include_router(minutes_paid.router)
 app.include_router(tests.router)
 app.include_router(overview.router)
 app.include_router(health.router)
@@ -557,6 +572,9 @@ class Me(BaseModel):
     rings_phones: bool  # the AI may ring ordinary phones for them, so the yes has to speak of it
     can_family_call: bool  # one call for up to twelve, each in their own language
     times_calls: bool  # and at a time they set, by itself
+    calls_phones: bool  # press Call, their ordinary phone rings, and the two talk
+    takes_missed_calls: bool  # their people can give one ring to a number, and the user is told
+    phone_money: bool  # calls to phones use up minutes of a plan
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
@@ -1035,7 +1053,7 @@ async def keep_the_number(user: store.User, phone: str | None, values: dict) -> 
     scrambled form."""
     if not phone or values.get("stopped_at") or not kept_words.has_key():
         return
-    if ring_out.may_use(user):
+    if ring_out.may_use(user) or phone_ways.may_call(user):
         values |= await numbers.locked(user.id, phone, values["phone_key"])
 
 
@@ -1962,6 +1980,9 @@ async def me(user: MyUser, key: Key) -> Me:
         rings_phones=ring_out.may_use(user) is not None,
         can_family_call=families.is_open() and user.is_kept,
         times_calls=timed_calls.may_use(user) is not None,
+        calls_phones=phone_ways.may_call(user),
+        takes_missed_calls=phone_ways.may_take_missed(user),
+        phone_money=phone_ways.pays(user),
         paused=paused_for(user),
         notify_key=notify.public_key(),
     )
@@ -2391,10 +2412,15 @@ async def clean_up(authorization: Annotated[str, Header()] = "") -> dict[str, in
         costs_kept.forget_old,
         told_him.forget_old,
         guarded_calls.forget_old,
+        together.tidy_up,
+        calls_missed.forget_old,
+        dial.finish_old,
     ):
         await by_itself(step)
     if long_calls.is_on():  # before that, its tables may not be there
         await by_itself(calls_that_were_long.forget_old)
+    if phones.costs_money():
+        await by_itself(phone_minutes.forget_old)
     if lost := await by_itself(stops.give_up_on_lost_recaps):
         await faults.note(faults.Fault.RECAP, lost)
     await by_itself(lambda: costs_kept.ran(costs_kept.CLEAN_UP))

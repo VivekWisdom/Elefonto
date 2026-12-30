@@ -1,10 +1,13 @@
-import { type RemoteTrack, Room, RoomEvent, Track } from "livekit-client";
+import { DisconnectReason, type RemoteTrack, Room, RoomEvent, Track } from "livekit-client";
 
 export type Access = { url: string; token: string };
 
 export type CallStatus = {
   state:
     | "waiting"
+    /** Only when their ordinary phone is rung: the AI is there, so it may ring now. */
+    | "ready"
+    | "ringing"
     | "opening"
     | "checking_them"
     | "checking_me"
@@ -36,7 +39,8 @@ type Handlers = {
   onOther?: (present: boolean) => void;
   /** What the other person just said, in this one's language. */
   onCaption?: (text: string) => void;
-  onEnd: () => void;
+  /** `lost`: nobody hung up here, so the call may still go on without this page. */
+  onEnd: (lost: boolean) => void;
   /** For the person who was called: when they may need help, stay a while even if alone. */
   waitsForHelp?: boolean;
 };
@@ -45,6 +49,9 @@ type Handlers = {
 const ALONE_MS = 4000;
 // How long the line stays open for the user after someone was told to call 112.
 const HELP_MS = 5 * 60_000;
+
+// LiveKit hangs up when the browser takes the page away. If the page is still here after this, it stayed.
+const STAYED_MS = 1000;
 
 const CAPTION_TOPIC = "caption"; // as in rooms.py
 // Under the translation the other voice is still there, but low. iPhones ignore this.
@@ -68,6 +75,17 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
   });
   let alone: ReturnType<typeof setTimeout> | undefined;
   let openUntil = 0;
+  // Loading the page again is no hanging up: whoever remembers the call must still be able to.
+  let going = false;
+  const goes = () => {
+    going = true;
+  };
+  const watch = (how: "addEventListener" | "removeEventListener") => {
+    window[how]("pagehide", goes);
+    window[how]("beforeunload", goes);
+    document[how]("freeze", goes); // put to sleep in the background
+  };
+  watch("addEventListener");
 
   const elements = new Map<RemoteTrack, { element: HTMLMediaElement; isAi: boolean }>();
   let status: CallStatus | null = null;
@@ -125,10 +143,12 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
         alone = setTimeout(hangUp, ALONE_MS);
       }
     })
-    .on(RoomEvent.Disconnected, () => {
+    .on(RoomEvent.Disconnected, (reason) => {
       clearTimeout(alone);
       elements.forEach(({ element }) => element.remove());
-      handlers.onEnd();
+      watch("removeEventListener");
+      if (going) setTimeout(() => handlers.onEnd(true), STAYED_MS);
+      else handlers.onEnd(reason !== DisconnectReason.CLIENT_INITIATED);
     });
 
   try {
@@ -136,6 +156,7 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
     await room.localParticipant.setMicrophoneEnabled(true);
   } catch (error) {
     room.removeAllListeners();
+    watch("removeEventListener");
     await room.disconnect();
     throw error;
   }

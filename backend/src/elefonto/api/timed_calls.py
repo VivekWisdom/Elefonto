@@ -134,7 +134,8 @@ async def only_if_on(user: store.User, person: Person) -> rung.Told:
 
 async def why_not(person: Person, told: rung.Told, now: datetime) -> str | None:
     """For the user, who is never shown the hours that someone chose."""
-    reason = ringing.why_not_timed(person, told, await rung.latest(person.id), now)
+    unclear_at = await ringing.unclear_since(person, await rung.latest(person.id), now)
+    reason = ringing.why_not_timed(person, told, unclear_at, now)
     return None if reason is Refusal.OUTSIDE_HOURS else reason
 
 

@@ -114,6 +114,22 @@ const KEPT: [string, string][] = [
     `Only for the accounts that may have a phone rung, and only once that person has said yes to a message that speaks of all of this. The day, the time, how it went, and the words you approved, locked with the same key. The words go once the last of these calls is over, when that person says stop, or when you save another number for them. The number stays as described above. After the call you get the notes and, unless one of you doesn’t want it, how they seemed. What was said on these calls is kept as text, in English, without what they asked to keep private and never after a call for help or a stop. Different from your other chats, ${app.name} AI does read this text again: after two calls or more it writes up to three lines about what stands out, never about an illness. The call begins with who is calling: an AI, for you, and that it is recorded. That it is written down too stands in the message they said yes to, and they can say no to it on any call. Someone else who picks up hears that only if they ask. You can delete all of it on their page, and someone with an account can have it deleted too.`,
   ],
   [
+    "If you ring someone’s ordinary phone to talk to them, where the app lets you",
+    `Only for the maker and the accounts that the maker has named, and only once that person has said yes to such calls, as described above. ${app.name} AI rings them, says that it’s an AI and that the call is recorded, and asks whether they can talk now. If they can, it puts them through to you and leaves. Sarvam records the call and keeps it for a day. That includes what you two say to each other after the AI has left. The app never fetches the recording. The app keeps when their phone rang, whether someone picked up, when you two were together, and when and how the call ended. If they left a message, you get the same short notes. If you want your own phone to ring for it, the app keeps your number too, locked with a key of your own that the app holds, until you remove it or delete everything. It goes to Sarvam for such a call. If their phone is rung on WhatsApp or through a line of our own instead, it’s like a call by link: nothing is recorded, and LiveKit gets their number to ring it.`,
+  ],
+  [
+    "If you ask someone for calls on WhatsApp, where the app lets you",
+    "When you asked, whether they allowed it, and until when. Meta, which runs WhatsApp, gets their number and our message to them, and carries the call.",
+  ],
+  [
+    "If the app has a number for missed calls",
+    "Nobody ever picks it up. If the call came from a number that you saved for someone, we keep whose number it was and when that was last, never the number itself. It goes when you put it away, once you two have talked, or in the daily clean-up once it’s two days old. We keep nothing of a call from any other number. The phone company that the number belongs to knows who rang.",
+  ],
+  [
+    "If you buy minutes for calls to phones, where the app sells them",
+    "Which plan it was, what was paid and when, the minutes you have left, and for each call with whom it was and how many minutes it took. You pay on a page of Razorpay, and we never see your card or bank details. The lines about payments, and about how long calls took, stay when you delete everything, because of the money. They then no longer say whose they were or with whom.",
+  ],
+  [
     "If you turn on notifications",
     "The address that your browser’s maker gives it for notifications, the two keys that lock them, and when you turned them on, for each browser. They go when you turn notifications off there, sign out or delete everything.",
   ],
@@ -174,7 +190,7 @@ const KEPT: [string, string][] = [
 const NEVER: string[] = [
   `Recordings of calls. The app switches recording off. The one exception is a call on an ordinary phone line: one to a phone number that ${app.name} AI answers, or one that the AI places. Sarvam records it and keeps it for a day, and the AI says at the start that it is recorded. The app never fetches that recording.`,
   `The words of a call, except those of your chats with ${app.name} AI while that is on. Otherwise they stay in memory during the call, and are dropped once the recap is written. After such a call on a phone line, Sarvam sends the app the words, and they are dropped in the same way. The one exception is a call at a time you set, as described above.`,
-  `What you say to each other on a call. What you write to each other is kept, as described above. ${app.name} AI leaves when you join. It stays to translate if you two speak different languages, unless you switched that off for someone. Then it says so, hears you both and can be sent away by either of you, but it writes no notes and no recap from that. On a family call with several languages it hears everyone, and nothing of that is kept either. If a made-up Mammi answers your practice call, an AI plays her, so it hears you too, and nothing of your talk with her is kept. Only a caller put through from the maker’s phone number is different, as described above: Sarvam records that talk.`,
+  `What you say to each other on a call. What you write to each other is kept, as described above. ${app.name} AI leaves when you join. It stays to translate if you two speak different languages, unless you switched that off for someone. Then it says so, hears you both and can be sent away by either of you, but it writes no notes and no recap from that. On a family call with several languages it hears everyone, and nothing of that is kept either. If a made-up Mammi answers your practice call, an AI plays her, so it hears you too, and nothing of your talk with her is kept. Two calls over an ordinary phone line are different, as described above: a caller put through from the maker’s phone number, and someone whose ordinary phone you had rung by the AI. Sarvam records those talks.`,
   `Anything they ask ${app.name} AI to keep private. AI models check for this, and if they can’t tell, the note or the line is left out.`,
   "Your voice recordings. They go to Sarvam to make the copy, or to write down what you said, and the app doesn’t save them.",
   "Contact files. If you choose one, it is read on your device and never uploaded. We keep only the people you then add, without their numbers. If you invite someone, WhatsApp can open with their number and your message. Our server never gets that number, and you send the invitation yourself.",
@@ -210,6 +226,16 @@ const HANDLERS: [string, string, string][] = [
     "https://www.apple.com/legal/privacy/",
   ],
   [
+    "Meta",
+    "Only if you ask someone for calls on WhatsApp, or ring them there. It gets their number, our message and the sound of the call.",
+    "https://www.whatsapp.com/legal/privacy-policy",
+  ],
+  [
+    "Razorpay",
+    "Only if you buy minutes for calls to phones. It takes the payment, so it gets what you type on its page. From us it gets the plan and its price, and no name or phone number.",
+    "https://razorpay.com/privacy/",
+  ],
+  [
     "Vercel",
     "Runs this website, so what you type and record passes through it. Like any web host, it sees your internet address. It also counts visits to the pages that are open to everyone, as described above. When you open a private space without signing in, we keep a scrambled form of that address, so that one connection can’t use up everyone’s share of the day. It goes when you sign in, and otherwise in the daily clean-up: a day after each use, and with your space.",
     "https://vercel.com/legal/privacy-policy",
@@ -242,7 +268,10 @@ export default function PrivacyPage() {
           <p className="text-3xl leading-tight font-semibold text-balance">
             An elephant can keep a secret.
           </p>
-          <p>We never record what you two say to each other.</p>
+          <p>
+            We never record what you two say to each other. Only if an ordinary phone is rung for your call, Sarvam
+            may record it, as described below.
+          </p>
         </div>
         <p className="text-2xl">
           What {app.name} keeps about you and the people you call, who else handles it, and how to
@@ -259,7 +288,7 @@ export default function PrivacyPage() {
           </Link>
           .
         </p>
-        <p className="text-muted">Last changed on 28 December 2026.</p>
+        <p className="text-muted">Last changed on 30 December 2026.</p>
       </header>
 
       <Section title="If someone calls you with it">
@@ -274,7 +303,8 @@ export default function PrivacyPage() {
           <li>
             When you two talk, nobody listens, unless {app.name} AI stays to translate. It says so first, and you can send it away. When you
             talk to the AI, that person gets short notes and, if you’re an adult, how you seemed.
-            Nothing is recorded, except on a phone number that the AI answers, as described below.
+            Nothing is recorded, except on some calls over an ordinary phone line, as described below. Then the
+            AI says so at the start.
           </li>
           <li>
             They may also keep the words of your chats with {app.name} AI. Then the call’s

@@ -1,8 +1,8 @@
 """Asks Sarvam Voice Agents to ring one phone, once. Off unless RING_OUT=1 and all the rest is set.
 
-`place` is called from one place only (`ring_once` in `api/ring_out.py`): when the user has pressed for
-this one call, or at a time that they set for it. It never tries
-again: a call that timed out may still be ringing.
+`place` is called from two places only: `ring_once` in `api/ring_out.py`, when the user has pressed for
+this one call or at a time that they set for it, and `ring` in `api/together.py`, when they pressed to
+talk. It never tries again: a call that timed out may still be ringing.
 """
 
 import logging
@@ -66,17 +66,25 @@ async def place(
     user_name: str,
     ticket: str,
     webhook: str,
+    *,
+    version: int | None = None,
+    goes_to: str | None = None,
 ) -> str | None:
-    """Sarvam's name for the attempt. None: no answer, so the phone may be ringing. `ticket` comes back with the outcome and proves it is ours."""
+    """Sarvam's name for the attempt. None: no answer, so the phone may be ringing. `ticket` comes back
+    with the outcome and proves it is ours. `version`: of the agent, if not the usual one. `goes_to`:
+    the address or number that this version may put them through to."""
+    variables = {"user_name": user_name, "ring": ticket}
+    if goes_to:
+        variables["goes_to"] = goes_to
     body = {
         "app_config": {
             "app_id": using.agent,
-            "app_version": using.version,
+            "app_version": version or using.version,
             "connection_config": {
                 "connection_id": using.connection,
                 "agent_phone_number": using.number,
             },
-            "agent_variables": {"user_name": user_name, "ring": ticket},
+            "agent_variables": variables,
             "app_overrides": {
                 "initial_bot_message": opening,
                 "initial_language_name": LANGUAGES[language],

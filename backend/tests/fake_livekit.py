@@ -24,6 +24,7 @@ class Rooms:
             str, list[api.ParticipantInfo]
         ] = {}  # who is in the room of a family call
         self.removed: list[str] = []
+        self.waiting: dict[str, list] = {}  # where the user waits for somebody who comes by phone
         self.arrivals = count(1)
 
     async def _request(self, name: str) -> None:
@@ -56,10 +57,13 @@ class Rooms:
     async def delete_room(self, wanted):
         await self._request("delete")
         self.rooms.pop(wanted.room, None)
+        self.waiting.pop(wanted.room, None)
         self.family.pop(wanted.room, None)
 
     async def list_participants(self, wanted):
         await self._request("participants")
+        if wanted.room in self.waiting:
+            return SimpleNamespace(participants=self.waiting[wanted.room])
         if family_call_id(wanted.room):
             return SimpleNamespace(participants=self.family.get(wanted.room, []))
         here = self.rooms[wanted.room].num_participants if wanted.room in self.rooms else 0
@@ -130,6 +134,9 @@ def livekit_api(rooms: Rooms) -> type:
             }
         )
         agent_dispatch = SimpleNamespace(create_dispatch=rooms.create_dispatch)
+
+        def __init__(self, **_):
+            pass
 
         async def __aenter__(self):
             return self

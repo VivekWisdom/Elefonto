@@ -18,7 +18,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
-from .. import budget, notify, phone_line, store, switches
+from .. import budget, notify, phone_line, phones, store, switches
 from ..core import family, kept_words, limits, mammi, timed_calls
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
@@ -158,6 +158,10 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.PLAN_AGENT: planner.agent_id() is not None,
         Feature.LIVE_MAMMI: mammi.is_on(),
         Feature.FAMILY_CALL: family.is_on(),
+        Feature.TOGETHER: phones.puts_through(),
+        Feature.WHATSAPP: phones.whatsapp(),
+        Feature.MISSED_CALLS: phones.takes_missed_calls(),
+        Feature.PHONE_MONEY: phones.costs_money(),
     }
 
 

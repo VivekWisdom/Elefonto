@@ -48,6 +48,8 @@ STOPS = {
         Kind.LINE,
         Kind.RING_OUT,
         Kind.TIMED_MESSAGE,
+        Kind.TOGETHER,
+        Kind.WHATSAPP_ASK,
         Kind.TELL,
         Kind.SPEAK,
         Kind.LIVE,
@@ -126,6 +128,7 @@ NEVER_ASK = {
         "it_rang",  # how a call went that was allowed
         "look_again",  # a stop and an emergency, after such a call
     },
+    "api/together.py": {"it_rang"},  # the same
     "api/messages.py": {
         "spoken",  # for `hear`, which asks, and for `listen`: that message was sent already
         "answer",  # it may be a stop or a call for help

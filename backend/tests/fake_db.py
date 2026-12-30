@@ -16,6 +16,7 @@ from elefonto.core.rules import Person
 
 from .fake_costs import FUNCTIONS, Costs
 from .fake_elephant import ITS_FUNCTIONS, Elephant, sentence
+from .fake_money import MONEY_FUNCTIONS, Money, payment
 
 # Many to one: the column of a table, and what it points to. As in the migrations.
 PARENTS = {
@@ -58,6 +59,7 @@ PARENTS = {
     ("saved_words", "calls"): ("call_id", "id"),
     ("service_settings", "users"): ("user_id", "id"),
     ("phone_rings", "people"): ("person_id", "id"),
+    ("together_calls", "people"): ("person_id", "id"),
     ("family_calls", "users"): ("user_id", "id"),
     ("guard_calls", "users"): ("user_id", "id"),
     ("guard_calls", "people"): ("person_id", "id"),
@@ -68,16 +70,29 @@ PARENTS = {
     ("timed_words", "users"): ("user_id", "id"),
     ("noticed", "people"): ("person_id", "id"),
     ("noticed", "users"): ("user_id", "id"),
+    ("missed_calls", "people"): ("person_id", "id"),
+    ("missed_calls", "users"): ("user_id", "id"),
+    ("phone_minutes", "users"): ("user_id", "id"),
+    ("phone_costs", "users"): ("user_id", "id"),
+    ("phone_costs", "people"): ("person_id", "id"),
+    ("phone_payments", "users"): ("user_id", "id"),
+    ("dialled_calls", "calls"): ("call_id", "id"),
+    ("whatsapp_permissions", "users"): ("user_id", "id"),
 }
 STAYS = {
     ("service_settings", "users"),
     ("messages", "voices"),
     ("phone_rings", "timed_calls"),
+    ("phone_costs", "users"),
+    ("phone_costs", "people"),
+    ("phone_payments", "users"),
 }  # "on delete set null", and not "cascade"
 
 DEFAULTS = {
     "users": lambda: {
         "voice_consent_at": None,
+        "own_phone_nonce": None,
+        "own_phone_locked": None,
         "expires_at": None,
         "setup_step": "how",
         "setup_paused": False,
@@ -201,6 +216,19 @@ DEFAULTS = {
     "account_invites": lambda: {"created_at": now(), "tells_of_texts": False},
     "word_keys": dict,
     "saved_words": dict,
+    "together_calls": lambda: {
+        "created_at": now(),
+        "to_phone": False,
+        "rang_at": None,
+        "attempt_id": None,
+        "answered_at": None,
+        "told_agent_at": None,
+        "talked_at": None,
+        "seen_at": None,
+        "ended_at": None,
+        "outcome": None,
+        "checked_at": None,
+    },
     "phone_rings": lambda: {
         "created_at": now(),
         "attempt_id": None,
@@ -235,6 +263,7 @@ DEFAULTS = {
     },
     "timed_words": dict,
     "noticed": dict,
+    "missed_calls": lambda: {"id": str(uuid4()), "told_at": None},
     "feedback": lambda: {
         "version": "",
         "created_at": now(),
@@ -254,6 +283,19 @@ DEFAULTS = {
         "told_on": None,
         "told_percent": None,
         "tell_after": None,
+    },
+    "phone_payments": payment,
+    "phone_full_days": lambda: {"told_at": now()},
+    "dialled_calls": lambda: {
+        "state": "waiting",
+        **dict.fromkeys(("their_key", "their_nonce", "their_locked")),
+        **dict.fromkeys(("picked_up_at", "ai_left_at", "over_at")),
+        "created_at": now(),
+    },
+    "whatsapp_permissions": lambda: {
+        "state": "asked",
+        "asked_at": now(),
+        **dict.fromkeys(("until", "asked_before_at", "ask_key")),
     },
     "admin_log": lambda: {"at": now(), "about_user": None, "old_value": None},
 }
@@ -329,7 +371,7 @@ def _is(row: dict, wanted: dict) -> bool:
     return all(_any(row, w) if c == "or" else _compare(row[c], w) for c, w in wanted.items())
 
 
-class FakeDb(Costs, Elephant):
+class FakeDb(Costs, Elephant, Money):
     def __init__(self) -> None:
         self.tables: dict[str, list[dict]] = {}
         self.ids = count(1)
@@ -348,6 +390,8 @@ class FakeDb(Costs, Elephant):
         params = dict(params or {})
         if table in FUNCTIONS:
             return getattr(self, FUNCTIONS[table])(**(json or {}))
+        if table in MONEY_FUNCTIONS:
+            return getattr(self, MONEY_FUNCTIONS[table])(**json)
         if table in ITS_FUNCTIONS:
             return getattr(self, ITS_FUNCTIONS[table])(**json)
         if table == "rpc/set_phone_access":
