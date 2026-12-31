@@ -8,7 +8,7 @@
 
 **On the test site since 31 December, tested only on made-up databases:**
 
-- **A plain line about a missed call between two accounts** on the phone and in browsers that were not rung, never outside the user's own hours. It needs the migration `20261231120000_missed_line.sql`. A phone app that is installed already doesn't tell us of a decline, so there the line comes after a decline too.
+- **A plain line about a missed call:** between two accounts, on the Android phones and in the browsers of whoever was rung, and on a relative's phone with the app. Never outside the hours they chose. It needs the migration `20261231120000_missed_line.sql`. Between two accounts there is none after a decline. A relative's installed app doesn't tell us of a decline, so there it comes then too.
 - **Deactivating an account** on `/admin`: it reaches nobody, still reads and deletes everything, and nothing is deleted. A stop and a call for help always count. Migration `20261231130000_deactivated.sql`.
 - **Reporting a text** of another account, read by the admin. The text goes along only with its own tick. Migration `20261231140000_text_reports.sql`.
 
