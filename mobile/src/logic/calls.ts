@@ -11,8 +11,14 @@ export type PhoneEvents = {
   /** Declined, hung up or given up, wherever that was pressed. */
   onOver: (id: string) => void;
   onMuted: (on: boolean) => void;
-  onSpeaker: (on: boolean) => void;
+  /** Where the call is heard now, whoever chose that. */
+  onSound: (at: SoundAt) => void;
 };
+
+/** At the ear, from the loudspeaker, or from headphones. */
+export type SoundAt = "ear" | "loud" | "other";
+/** For the app itself: at the ear the screen goes dark, so that a cheek presses nothing. */
+export type CallAt = "ear" | "loud" | "over";
 
 /** CallKit on an iPhone, Telecom on Android. */
 export type Phone = {
@@ -26,6 +32,7 @@ export type Phone = {
   over: (id: string, why: "failed" | "remoteEnded") => Promise<void>;
   setMuted: (id: string, on: boolean) => Promise<void>;
   setSpeaker: (on: boolean) => void;
+  at: (where: CallAt) => void;
 };
 
 /** The LiveKit room, microphone only. */
@@ -65,6 +72,9 @@ type Needs = {
 /** How often to ask whether another account's ring is still ringing. */
 export const ASK_EVERY_MS = 3000;
 
+/** Android sometimes puts a call on the loudspeaker by itself as it begins. Later it was a press. */
+export const JUMPS_MS = 5000;
+
 /** Before a no to writing the chat down is sent once more. */
 export const RETRY_MS = 2000;
 
@@ -77,6 +87,11 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
   const declined = new Set<string>();
   const watchers = new Set<() => void>();
   let asking: ReturnType<typeof setInterval> | undefined;
+  let heardAt: SoundAt = "other";
+  /** They pressed Speaker on our screen during this call, so nothing is put back. */
+  let chose = false;
+  /** Until when a jump to the loudspeaker is put back. */
+  let jumpsUntil = 0;
 
   const stopAsking = () => clearInterval(asking);
 
@@ -137,6 +152,8 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
 
   function tell(event: CallEvent) {
     call = next(call, event);
+    const talks = call?.phase === "connecting" || call?.phase === "live";
+    phone.at(!talks ? "over" : heardAt === "ear" ? "ear" : "loud");
     watchers.forEach((watcher) => watcher());
   }
 
@@ -159,6 +176,8 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
   async function connect(mine: string, ring: Ring, requestId: string | null) {
     id = mine;
     stopAsking();
+    chose = false;
+    jumpsUntil = 0;
     tell({ type: "answered" });
     if (call?.written?.answer === "failed") void sayNo();
     try {
@@ -180,6 +199,9 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
       line = joined;
       if (call?.muted) await joined.setMuted(true);
       await phone.connected(mine, requestId);
+      if (id !== mine || chose) return;
+      jumpsUntil = Date.now() + JUMPS_MS;
+      phone.setSpeaker(false);
     } catch (error) {
       finish(mine, whyNot(error, ring.kind));
     }
@@ -220,7 +242,13 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
       void line?.setMuted(on).catch(() => null);
       tell({ type: "muted", on });
     },
-    onSpeaker: (on) => tell({ type: "speaker", on }),
+    onSound: (at) => {
+      heardAt = at;
+      tell({ type: "speaker", on: at === "loud" });
+      if (at !== "loud" || chose || Date.now() > jumpsUntil) return;
+      jumpsUntil = 0; // once: the next time it was a press on the phone's own screen
+      phone.setSpeaker(false);
+    },
   });
 
   return {
@@ -248,7 +276,10 @@ export function makeCalls({ phone, join, server, mayRing, accountToken }: Needs)
     setMuted: (on: boolean) => {
       if (id) void phone.setMuted(id, on).catch(() => null);
     },
-    setSpeaker: (on: boolean) => phone.setSpeaker(on),
+    setSpeaker: (on: boolean) => {
+      chose = true;
+      phone.setSpeaker(on);
+    },
     dontWrite: sayNo,
     withoutAi: () => {
       if (call) void server.withoutAi(call.ring.callId).catch(() => null);

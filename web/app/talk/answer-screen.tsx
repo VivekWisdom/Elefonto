@@ -7,6 +7,7 @@ import { Back } from "@/components/back";
 import { Loading } from "@/components/loading";
 import { OurTime } from "@/components/our-time";
 import { useWords } from "@/components/screens";
+import { SpeakerButton } from "@/components/speaker-button";
 import { isMicrophoneDenied } from "@/lib/call";
 import { goIn, leave, type Rings, stateOf, WATCH_MS, whoRings } from "@/lib/direct";
 import { danger, primary, secondary } from "@/lib/ui";
@@ -143,6 +144,7 @@ export function AnswerScreen() {
           more={stranger ? words.guard.nobodyChecked : t.noAi}
         />
         <Side>
+          <SpeakerButton />
           <button type="button" className={danger} onClick={hangUp}>
             {ring.leave}
           </button>

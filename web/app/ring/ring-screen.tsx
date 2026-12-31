@@ -22,6 +22,7 @@ import { MoreWays } from "@/components/practice/more-ways";
 import { PracticeCall } from "@/components/practice/practice-call";
 import { useInPhoneApp } from "@/components/phone-app";
 import { useWords } from "@/components/screens";
+import { SpeakerButton } from "@/components/speaker-button";
 import { TheirVoice } from "@/components/their-voice";
 import { mayTranslate, TranslateTick } from "@/components/translate-tick";
 import { TryLink } from "@/components/try-link";
@@ -1000,6 +1001,7 @@ export function RingScreen({
             {t.withoutAi}
           </button>
         )}
+        {talking && inRoom && <SpeakerButton />}
         {talking && inRoom && (
           <button
             type="button"

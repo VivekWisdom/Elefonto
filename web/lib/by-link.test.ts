@@ -134,7 +134,7 @@ test("after a reload the call goes on, and the user can still join", async () =>
   await page.press(en.ring.join);
   await until(page, () => room !== null, "the room");
   assert.deepEqual(sent.find(([how, to]) => how === "POST" && to === `${AT}/join`)?.[2], "k");
-  assert.ok(buttons(page).includes(en.ring.leave));
+  await until(page, () => buttons(page).includes(en.ring.leave), "the button to leave");
 });
 
 test("the page behind the notice knows nobody but the call, also for someone who is rung in the app", async () => {

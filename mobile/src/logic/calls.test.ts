@@ -23,6 +23,9 @@ function setUp({
   const did: string[] = [];
   let events!: PhoneEvents;
   let room!: LineEvents;
+  let at = "over";
+  /** Where it is heard, apart from the rest. */
+  const sound: string[] = [];
   const note = async (...what: unknown[]) => void did.push(what.join(" "));
   const calls = makeCalls({
     mayRing: async (kind) => (kind === "call" ? paired : token !== null),
@@ -48,10 +51,14 @@ function setUp({
       hangUp: async (id) => events.onOver(id),
       over: (id, why) => note("over", id, why),
       setMuted: async (_, on) => events.onMuted(on),
-      setSpeaker: (on) => events.onSpeaker(on),
+      setSpeaker: (on) => {
+        sound.push(`speaker ${on}`);
+        events.onSound(on ? "loud" : "ear");
+      },
+      at: (where) => void (where !== at && sound.push(`at ${(at = where)}`)),
     },
   });
-  return { calls, did, phone: events, room: () => room };
+  return { calls, did, sound, phone: events, room: () => room };
 }
 
 test("a ring, an answer, a talk and a goodbye", async () => {
@@ -331,4 +338,52 @@ test("a no that failed while it rang is sent again when they answer", async () =
   await settle();
   assert.equal(tries, 2);
   assert.equal(calls.now()?.written?.answer, "no");
+});
+
+async function answered(given = {}) {
+  const all = setUp(given);
+  all.phone.onRing("p1", push, now);
+  await settle();
+  all.phone.onSound("ear");
+  all.phone.onAnswered("p1", push, "r1");
+  await settle();
+  return all;
+}
+
+test("a call begins at the ear, with a dark screen there, and that ends with it", async () => {
+  const { sound, phone, room, calls } = await answered();
+  assert.deepEqual(sound, ["at ear", "speaker false"]);
+  calls.setSpeaker(true);
+  assert.deepEqual(sound.slice(2), ["speaker true", "at loud"]);
+  phone.onSound("other"); // headphones
+  assert.equal(calls.now()?.speaker, false);
+  room().onEnd();
+  assert.equal(sound.at(-1), "at over");
+});
+
+test("a call that Android puts on the loudspeaker by itself is put back once", async () => {
+  const { sound, phone, calls } = await answered();
+  phone.onSound("loud");
+  assert.equal(calls.now()?.speaker, false);
+  assert.deepEqual(sound.filter((one) => one === "speaker false").length, 2);
+  phone.onSound("loud"); // pressed on the phone's own screen
+  assert.equal(calls.now()?.speaker, true);
+});
+
+test("a press on Speaker while it connects is kept", async () => {
+  let letIn!: (access: Access) => void;
+  const all = await answered({ answer: () => new Promise((resolve) => (letIn = resolve)) });
+  all.calls.setSpeaker(true);
+  letIn(access);
+  await settle();
+  assert.equal(all.calls.now()?.speaker, true);
+  assert.ok(!all.sound.includes("speaker false"));
+});
+
+test("a phone that only rings has no dark screen yet", async () => {
+  const { sound, phone } = setUp();
+  phone.onRing("p1", push, now);
+  await settle();
+  phone.onSound("ear");
+  assert.deepEqual(sound, []);
 });

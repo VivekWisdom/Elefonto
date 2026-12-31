@@ -1168,12 +1168,14 @@
       "Install the app that was built for the test site (its profile is phone-test), and sign in there with Google. The link in Settings leads to the live one, whose place it takes on that phone.",
       "Call that account from another one while the phone is locked.",
       "Pick up, and hang up again on either side.",
-      "Add someone with [Choose from your contacts]."
+      "Add someone with [Choose from your contacts].",
+      "During a call, press the volume buttons, press [Switch the loudspeaker on], and hold the phone to your ear. Do it once for a call that rang the phone, where the button only says Speaker, and once for one that you started in the app."
     ],
     "good": [
       "The phone rings like for any other call, also when it’s locked.",
       "After hanging up it stops on both sides.",
-      "The contacts never leave the phone. Only the names you add are saved."
+      "The contacts never leave the phone. Only the names you add are saved.",
+      "A call is heard at the ear first, like any other. The volume buttons change the call and nothing else, and the screen goes dark at the ear. That needs app 0.5.1; an older one starts a call on its own pages on the loudspeaker."
     ],
     "thorough": [
       {

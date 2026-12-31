@@ -1,7 +1,16 @@
 import * as system from "expo-callkit-telecom";
-import type { Phone } from "../logic/calls";
+import { inCall } from "../../modules/in-call";
+import type { CallAt, Phone, SoundAt } from "../logic/calls";
 
-const SPEAKER = "builtInSpeaker";
+const PLACES: Partial<Record<string, SoundAt>> = { builtInSpeaker: "loud", builtInReceiver: "ear" };
+
+let last: CallAt = "over";
+/** An iPhone darkens the screen by itself. */
+export function callAt(where: CallAt) {
+  if (where === last) return;
+  last = where;
+  void inCall?.at(where).catch(() => null);
+}
 
 async function details(id: string) {
   const session = await system.getActiveCallSession();
@@ -22,7 +31,7 @@ export const systemPhone: Phone = {
     system.addReportedCallEndedListener(({ id }) => events.onOver(id));
     system.addSetMutedActionListener(({ isMuted }) => events.onMuted(isMuted));
     system.addAudioRouteChangedListener(({ currentRoute }) =>
-      events.onSpeaker(currentRoute.outputs.some(({ portType }) => portType === SPEAKER)),
+      events.onSound(PLACES[currentRoute.outputs[0]?.portType ?? ""] ?? "other"),
     );
   },
   answer: (id) => system.answerCall(id),
@@ -39,4 +48,5 @@ export const systemPhone: Phone = {
   over: (id, why) => system.reportCallEnded(id, why),
   setMuted: (id, on) => system.setMuted(id, on),
   setSpeaker: (on) => system.setAudioSessionPortOverride(on),
+  at: callAt,
 };

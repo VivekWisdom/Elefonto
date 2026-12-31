@@ -8,6 +8,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { OurTime } from "@/components/our-time";
 import { useMe, useWords } from "@/components/screens";
+import { SpeakerButton } from "@/components/speaker-button";
 import { WrittenDown } from "@/components/written-down";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
@@ -227,6 +228,7 @@ function Ring({ person }: { person: Person }) {
             more={byAi ? undefined : t.noAi}
           />
           <Side>
+            <SpeakerButton />
             <button type="button" className={danger} onClick={hangUp}>
               {ring.leave}
             </button>

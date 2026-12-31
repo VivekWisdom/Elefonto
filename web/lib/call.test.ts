@@ -12,14 +12,25 @@ const LIVEKIT = `
   export const RoomEvent = new Proxy({}, { get: (_, name) => String(name) });
   export class Room {
     remoteParticipants = new Map(); metadata = ""; on_ = {};
-    localParticipant = { identity: "relative", setMicrophoneEnabled: async () => {} };
+    localParticipant = {
+      identity: "relative",
+      publishTrack: async () => void globalThis.testDid?.push("speak"),
+    };
     constructor() { globalThis.testRoom = this; }
     on(name, run) { this.on_[name] = run; return this; }
     removeAllListeners() {}
-    async connect() {}
+    async connect() {
+      globalThis.testDid?.push("connect");
+      if (globalThis.testNoRoom) throw new Error("no room");
+    }
     async disconnect() {}
   }`;
 replace("livekit-client", LIVEKIT);
+replace("./call-sound.ts", `
+  export const openCallSound = async (loud) => {
+    globalThis.testDid?.push(loud ? "microphone, loud" : "microphone");
+    return { track: {}, over: () => globalThis.testDid?.push("sound over") };
+  };`);
 const { joinCall } = await import("./call.ts");
 
 type Element = { muted: boolean; volume: number; hidden: boolean; played: number; remove: () => void; play: () => Promise<void> };
@@ -99,4 +110,26 @@ test("the page learns when the other one speaks, because it isn't heard", () => 
 test("the worker names its tracks as the page expects", () => {
   const worker = readFileSync(new URL("../../backend/src/elefonto/worker/interpreter.py", import.meta.url), "utf8");
   assert.ok(worker.includes('create_audio_track(f"for-{side.identity}"'));
+});
+
+const did = (given: object = {}) => {
+  const all: string[] = [];
+  Object.assign(globalThis, { testDid: all, testNoRoom: false, ...given });
+  return all;
+};
+const access = { url: "wss://example.test", token: "t" };
+
+test("the microphone is open before anyone can be heard, or Android takes their voice for music", async () => {
+  const all = did();
+  await joinCall(access, { onEnd: () => {} });
+  assert.deepEqual(all, ["microphone", "connect", "speak"]);
+  room().on_.Disconnected(1);
+  assert.equal(all.at(-1), "sound over");
+});
+
+test("who was called hears it aloud, and a room that fails frees the microphone", async () => {
+  const all = did({ testNoRoom: true });
+  await assert.rejects(joinCall(access, { onEnd: () => {}, loud: true }));
+  assert.deepEqual(all, ["microphone, loud", "connect", "sound over"]);
+  did();
 });

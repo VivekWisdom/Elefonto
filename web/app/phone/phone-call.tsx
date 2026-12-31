@@ -12,6 +12,7 @@ import { Loading } from "@/components/loading";
 import { OnTheLineNow, OnTheLineSaid, useOnTheLine } from "@/components/on-the-line";
 import { OurTime } from "@/components/our-time";
 import { useWords } from "@/components/screens";
+import { SpeakerButton } from "@/components/speaker-button";
 import { ApiError, api, limitReached } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
 import type { LogoState } from "@/lib/logo-motion";
@@ -462,6 +463,7 @@ export function PhoneCall({ person, ways, onBegin, onChange }: Props) {
                 {muted ? t.unmute : t.mute}
               </button>
             )}
+            {there && <SpeakerButton />}
             {!(onMine && state === "talking") && (
               <button type="button" className={danger} onClick={hangUp}>
                 {t.hangUp}

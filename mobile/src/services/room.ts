@@ -1,4 +1,5 @@
 import { type RemoteTrack, Room, RoomEvent, Track } from "livekit-client";
+import { onlyTranslation } from "../../../web/lib/only-translation.ts";
 import type { CallStatus } from "../logic/call";
 import type { Join } from "../logic/calls";
 
@@ -6,7 +7,6 @@ import type { Join } from "../logic/calls";
 const ALONE_MS = 4000; // so a brief dropout doesn't end the call
 const HELP_MS = 5 * 60_000; // the line stays open after someone was told to call 112
 const CAPTION_TOPIC = "caption";
-const UNDER = 0.2; // the other voice, under its translation
 
 /** Join a call with only the microphone. Phones play the others by themselves. */
 export const joinRoom: Join = async ({ url, token }, events) => {
@@ -20,13 +20,14 @@ export const joinRoom: Join = async ({ url, token }, events) => {
   let alone: ReturnType<typeof setTimeout> | undefined;
   let openUntil = 0;
   let status: CallStatus | null = null;
-  const voices = new Map<RemoteTrack, boolean>(); // and whether each is an AI
+  const voices = new Map<RemoteTrack, { isAi: boolean; name: string }>();
 
   const setVolumes = () => {
-    for (const [track, isAi] of voices) {
+    const translated = onlyTranslation(status?.state, room.localParticipant.identity, voices.values());
+    for (const [track, { isAi }] of voices) {
       if (track.kind !== Track.Kind.Audio) continue;
       (track as RemoteTrack & { setVolume: (volume: number) => void }).setVolume(
-        status?.state === "translating" && !isAi ? UNDER : 1,
+        translated && !isAi ? 0 : 1,
       );
     }
   };
@@ -48,13 +49,16 @@ export const joinRoom: Join = async ({ url, token }, events) => {
   };
 
   room
-    .on(RoomEvent.TrackSubscribed, (track, _publication, person) => {
+    .on(RoomEvent.TrackSubscribed, (track, publication, person) => {
       if (track.kind !== Track.Kind.Audio) return;
-      voices.set(track, person.isAgent);
+      voices.set(track, { isAi: person.isAgent, name: publication.trackName });
       setVolumes();
       events.onAudio();
     })
-    .on(RoomEvent.TrackUnsubscribed, (track) => void voices.delete(track))
+    .on(RoomEvent.TrackUnsubscribed, (track) => {
+      voices.delete(track);
+      setVolumes();
+    })
     .on(RoomEvent.RoomMetadataChanged, readStatus)
     .on(RoomEvent.DataReceived, (data, person, _kind, topic) => {
       if (topic !== CAPTION_TOPIC || !person?.isAgent) return;

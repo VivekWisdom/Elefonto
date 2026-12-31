@@ -77,6 +77,7 @@ function Page({
       share: (text) => void Share.share({ message: text }).catch(() => null),
       pickContacts: services.pickContacts,
       listContacts: services.listContacts,
+      callAt: services.callAt,
       longCalls: services.longCalls,
       pushToken: async () => {
         await services.askToRing();
@@ -159,7 +160,10 @@ function Page({
           onMessage={({ nativeEvent: { data, url } }) => void bridge.message(data, url).catch(() => null)}
           onLoad={onSeen}
           onError={() => setOffline(true)}
-          onRenderProcessGone={onAgain}
+          onRenderProcessGone={() => {
+            bridge.callGone();
+            onAgain();
+          }}
           onContentProcessDidTerminate={() => view.current?.reload()}
           startInLoadingState
           renderLoading={() => (

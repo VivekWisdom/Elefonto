@@ -6,6 +6,7 @@ import { alone, Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { Loading } from "@/components/loading";
 import { useWords } from "@/components/screens";
+import { SpeakerButton } from "@/components/speaker-button";
 import { ApiError, api } from "@/lib/api";
 import { type Access, isMicrophoneDenied, joinCall } from "@/lib/call";
 import { danger, secondary } from "@/lib/ui";
@@ -153,6 +154,7 @@ function Alert({ id }: { id: string }) {
               {t.call112}
             </a>
           )}
+          {talking && <SpeakerButton />}
           {talking ? (
             <button
               type="button"

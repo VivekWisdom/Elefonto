@@ -15,6 +15,8 @@ type ToApp =
   | { type: "list-contacts" }
   | { type: "version" }
   | { type: "share"; text: string }
+  /** A call on the page: at the ear the screen goes dark. From 0.5.1. */
+  | { type: "call"; at: "ear" | "loud" | "over" }
   /** The alert about long calls: what Android allows, its page for one of them, or an end. From 0.5.0. */
   | { type: "long-calls"; ask: "look" | "stop" | "calls" | "whatsapp" | "notices" | "settings" }
   /** `says`: what the phone's own notices say, because they come while the app is closed. */

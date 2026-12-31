@@ -106,6 +106,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
         onAi: setAiHere,
         onOther: setOtherHere,
         waitsForHelp: true,
+        loud: true, // the AI says first that it is one, and that has to be heard
         onCaption: setCaption,
         onSpeaking: setTheySpeak,
         onEnd: () => {

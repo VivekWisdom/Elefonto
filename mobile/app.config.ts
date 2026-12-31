@@ -35,7 +35,7 @@ const config: ExpoConfig = {
   name: app.name,
   slug,
   scheme: slug,
-  version: "0.5.0",
+  version: "0.5.1",
   orientation: "portrait",
   icon: "../brand/icon-1024.png",
   userInterfaceStyle: "light",
@@ -60,7 +60,7 @@ const config: ExpoConfig = {
   ),
   android: {
     package: id,
-    versionCode: 7, // raise it with every build, or a phone may refuse the update
+    versionCode: 8, // raise it with every build, or a phone may refuse the update
     adaptiveIcon: { foregroundImage: "./assets/android-icon.png", backgroundColor: "#1f6b4f" },
     googleServicesFile: existsSync(firebase) ? firebase : undefined,
     allowBackup: false, // it would copy the token

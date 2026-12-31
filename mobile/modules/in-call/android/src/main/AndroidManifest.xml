@@ -1,0 +1,2 @@
+<!-- WAKE_LOCK is all it needs, and the app has it already. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

@@ -160,7 +160,8 @@ export const mock: Services = {
     hangUp: async (id) => events.onOver(id),
     over: async () => undefined,
     setMuted: async (_, on) => events.onMuted(on),
-    setSpeaker: (on) => events.onSpeaker(on),
+    setSpeaker: (on) => events.onSound(on ? "loud" : "ear"),
+    at: () => undefined,
   },
   join: async (_, listener) => {
     line = listener;
@@ -181,6 +182,7 @@ export const mock: Services = {
   pushToken: async () => "mock",
   onPushToken: () => () => undefined,
   onPressedLine: () => () => undefined,
+  callAt: () => undefined,
   longCalls: {
     look: async () => ({ there: false }),
     start: async () => undefined,

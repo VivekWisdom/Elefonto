@@ -32,6 +32,7 @@ function setUp(list = { allowed: true, people: [{ name: "Ravi", phone: "+9100000
     pickContacts: async () => [{ name: "Asha", phone: "+910000000000" }],
     listContacts: async () => list,
     pushToken: async () => (did.push("asked to ring"), "push"),
+    callAt: (where) => void did.push(`at ${where}`),
     longCalls: {
       look: async () => allowed,
       start: async (key, says) => {
@@ -203,4 +204,16 @@ test("only our page can switch it on, and only with every word of the notices", 
   }
   await page({ type: "long-calls", ask: "numbers" });
   assert.deepEqual(did, []);
+});
+
+test("a call on the page darkens the screen at the ear, and a page that is loaded again ends that", async () => {
+  const { page, did } = setUp();
+  for (const at of ["ear", "loud", "over"]) await page({ type: "call", at });
+  await page({ type: "call", at: "somewhere" });
+  assert.deepEqual(did, ["at ear", "at loud", "at over"]);
+  await page({ type: "call", at: "ear" });
+  await page(ready(false));
+  assert.deepEqual(did.slice(3), ["at ear", "at over"]);
+  await page(ready(false));
+  assert.equal(did.length, 5, "a call that rang this phone goes on");
 });

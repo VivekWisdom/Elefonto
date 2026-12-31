@@ -1,5 +1,6 @@
 import type { Language } from "../../../web/lib/languages.ts";
 import type { Platform } from "./api.ts";
+import type { CallAt } from "./calls.ts";
 import type { ContactList } from "./contacts.ts";
 import type { LongCalls } from "./long-calls.ts";
 import { type FromPage, fromPage, type Person, pkceScript, type ToPage, toPage } from "./bridge.ts";
@@ -26,6 +27,8 @@ type Needs = {
   listContacts: () => Promise<ContactList>;
   /** Asks for what ringing needs, then gives the address for pushes. */
   pushToken: () => Promise<string | null>;
+  /** Where a call on the page is heard. */
+  callAt: (where: CallAt) => void;
   longCalls: LongCalls;
 };
 
@@ -42,6 +45,8 @@ export function webApp(needs: Needs) {
   let toOpen: string | null = null;
   /** The page about long calls is open, so it hears what they allowed once they are back. */
   let asksAboutCalls = false;
+  /** On the page itself. A call that rang this phone is none of its business. */
+  let inCall = false;
 
   const say = (message: ToPage) => needs.run(toPage(message, site));
 
@@ -52,6 +57,11 @@ export function webApp(needs: Needs) {
 
   function sayPushToken(token: string | null) {
     if (token && ready && signedIn) say({ type: "push-token", platform: needs.platform, token });
+  }
+
+  function callGone() {
+    if (inCall) needs.callAt("over");
+    inCall = false;
   }
 
   function openPage() {
@@ -84,6 +94,7 @@ export function webApp(needs: Needs) {
     switch (message.type) {
       case "ready":
         ready = true;
+        callGone(); // the page was loaded anew
         signedIn = message.signed_in;
         await keep({ language: message.language });
         await handOver();
@@ -117,6 +128,10 @@ export function webApp(needs: Needs) {
         say({ type: "contact-list", ...(await needs.listContacts().catch(() => none)) });
         break;
       }
+      case "call":
+        inCall = message.at !== "over";
+        needs.callAt(message.at);
+        break;
       case "version":
         say({ type: "version", version: needs.version });
         break;
@@ -156,6 +171,8 @@ export function webApp(needs: Needs) {
       openPage();
     },
     newPushToken: sayPushToken,
+    /** The page has gone, and a call on it too. */
+    callGone,
     /** They are back in the app, perhaps from Android's settings. */
     isBack: async () => {
       if (ready && asksAboutCalls) await sayAboutCalls();

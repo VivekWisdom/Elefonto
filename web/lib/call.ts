@@ -1,4 +1,6 @@
 import { DisconnectReason, type RemoteTrack, Room, RoomEvent, Track } from "livekit-client";
+import { openCallSound } from "./call-sound.ts";
+import { onlyTranslation } from "./only-translation.ts";
 
 export type Access = { url: string; token: string };
 
@@ -45,6 +47,8 @@ type Handlers = {
   onEnd: (lost: boolean) => void;
   /** For the person who was called: when they may need help, stay a while even if alone. */
   waitsForHelp?: boolean;
+  /** In the phone app: begins on the loudspeaker, for whoever has to hear the AI's first sentence. */
+  loud?: boolean;
 };
 
 // How long to wait alone in a call before hanging up, so a brief dropout doesn't end it.
@@ -66,13 +70,8 @@ export async function talkWithoutAi(id: string) {
 
 /** Join a call with the microphone on, playing everyone else's audio. */
 export async function joinCall({ url, token }: Access, handlers: Handlers) {
-  const room = new Room({
-    audioCaptureDefaults: {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
-  });
+  const sound = await openCallSound(handlers.loud);
+  const room = new Room();
   let alone: ReturnType<typeof setTimeout> | undefined;
   let openUntil = 0;
   // Loading the page again is no hanging up: whoever remembers the call must still be able to.
@@ -89,15 +88,9 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
 
   const elements = new Map<RemoteTrack, { element: HTMLMediaElement; isAi: boolean; name: string }>();
   let status: CallStatus | null = null;
-  /** While the AI translates, only the translation is heard, and not the other one's own voice beneath it.
-   * In doubt that voice, so that nobody sits in silence: without the AI's track for this side, which the
-   * worker names (`worker/interpreter.py`), nothing is translated. Muted and not low: iPhones ignore a
-   * volume. It goes on arriving, so it is back at once. */
+  /** Muted and not low: iPhones ignore a volume. It goes on arriving, so it is back at once. */
   const chooseVoices = () => {
-    const mine = `for-${room.localParticipant.identity}`;
-    const translated =
-      status?.state === "translating" &&
-      [...elements.values()].some(({ isAi, name }) => isAi && name === mine);
+    const translated = onlyTranslation(status?.state, room.localParticipant.identity, elements.values());
     for (const { element, isAi } of elements.values()) {
       const muted = translated && !isAi;
       if (element.muted === muted) continue;
@@ -162,6 +155,7 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
     })
     .on(RoomEvent.Disconnected, (reason) => {
       clearTimeout(alone);
+      sound.over();
       elements.forEach(({ element }) => element.remove());
       watch("removeEventListener");
       if (going) setTimeout(() => handlers.onEnd(true), STAYED_MS);
@@ -170,8 +164,9 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
 
   try {
     await room.connect(url, token);
-    await room.localParticipant.setMicrophoneEnabled(true);
+    await room.localParticipant.publishTrack(sound.track);
   } catch (error) {
+    sound.over();
     room.removeAllListeners();
     watch("removeEventListener");
     await room.disconnect();

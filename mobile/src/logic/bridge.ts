@@ -1,4 +1,5 @@
 import { isLanguage, type Language } from "../../../web/lib/languages.ts";
+import type { CallAt } from "./calls.ts";
 import { type Allowed, type Ask, ASKS, readStart, type Says } from "./long-calls.ts";
 
 /**
@@ -16,6 +17,8 @@ export type FromPage =
   | { type: "list-contacts" }
   | { type: "version" }
   | { type: "share"; text: string }
+  /** A call on the page, and where it is heard. */
+  | { type: "call"; at: CallAt }
   /** The alert about long calls: what does Android allow, open its page for one of them, or stop. */
   | { type: "long-calls"; ask: Ask }
   | { type: "watch-calls"; key: string; says: Says }
@@ -60,7 +63,7 @@ export function fromPage(data: string, url: string, site: string): FromPage | nu
     return null;
   }
   if (typeof said !== "object" || said === null) return null;
-  const { type, signed_in, language, token, text, verifier, challenge, ask, key, says } = said;
+  const { type, signed_in, language, token, text, verifier, challenge, ask, key, says, at } = said;
   switch (type) {
     case "ready":
       return typeof signed_in === "boolean" && isLanguage(language)
@@ -77,6 +80,8 @@ export function fromPage(data: string, url: string, site: string): FromPage | nu
       return { type };
     case "share":
       return typeof text === "string" && text.trim() ? { type, text } : null;
+    case "call":
+      return at === "ear" || at === "loud" || at === "over" ? { type, at } : null;
     case "long-calls":
       return ASKS.includes(ask as Ask) ? { type, ask: ask as Ask } : null;
     case "watch-calls": {

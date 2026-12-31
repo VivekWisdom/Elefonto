@@ -83,6 +83,12 @@ VoIP pushes don't reach the iPhone simulator. Until the two site files exist, th
 
 If the module doesn't work out, `react-native-callkeep` with `react-native-voip-push-notification` can take its place in `src/services/system-phone.ts` and the push token part of `real.ts`.
 
+## The sound of a call
+
+A call that rings is Android's own (Core-Telecom): it is heard at the ear, and the volume buttons change it. Google's library says that Android sometimes jumps to the loudspeaker as a call begins, so `logic/calls.ts` puts that back once, unless they pressed Speaker.
+
+A call on the website's own pages runs in the web view, which takes the loudspeaker by itself. `web/lib/call-sound.ts` chooses the speaker at the ear, and tells the app where the call is heard (`call`). `modules/in-call` then darkens the screen at the ear and gives the volume buttons to the call. Read in Chromium's source, and tested with a made-up web view only: **it still has to be heard on a real phone**, with and without headphones.
+
 ## The alert about long calls
 
 `modules/long-calls` is a native module of our own, for Android 10 and later. It is part of an app only if `LONG_CALLS=1` was set when it was built (`plugin.ts`): `npx eas-cli build --platform android --profile phone-long-calls`. Otherwise the app asks Android for nothing new. The website needs `LONG_CALLS=1` too, or no screen speaks of it.

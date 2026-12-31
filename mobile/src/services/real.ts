@@ -14,7 +14,7 @@ import { pageBehind } from "../logic/links";
 import type { LongCalls } from "../logic/long-calls";
 import { joinRoom } from "./room";
 import type { Services } from "./types";
-import { systemPhone } from "./system-phone";
+import { callAt, systemPhone } from "./system-phone";
 
 // CallKit decides when there is sound. LiveKit must neither set up the sound itself nor start it
 // before that: github.com/livekit/client-sdk-swift#integration-with-callkit
@@ -149,6 +149,7 @@ export const real: Services = {
   pushToken,
   onPushToken,
   onPressedLine,
+  callAt,
   longCalls,
   saved: kept(KEY),
 };

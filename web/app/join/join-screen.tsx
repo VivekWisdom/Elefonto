@@ -9,6 +9,7 @@ import { Side } from "@/components/alone";
 import { Back } from "@/components/back";
 import { Loading } from "@/components/loading";
 import { useMe, useWords } from "@/components/screens";
+import { SpeakerButton } from "@/components/speaker-button";
 import { ApiError } from "@/lib/api";
 import { askForMicrophone, type Brought, hangUp, pressJoin, sayTheyTalk, useCallId, useLook } from "@/lib/brought";
 import { isMicrophoneDenied } from "@/lib/call";
@@ -258,6 +259,7 @@ function Joined({ id }: { id: string }) {
               {muted ? phones.unmute : phones.mute}
             </button>
           )}
+          {there && <SpeakerButton />}
           <button type="button" className={danger} onClick={stop}>
             {phones.hangUp}
           </button>

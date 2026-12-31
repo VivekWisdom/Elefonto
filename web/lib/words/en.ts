@@ -1621,6 +1621,8 @@ export const en = {
     hangUpThere: "You’re talking on your own phone. Hang up there to end the call.",
     mute: "Switch my microphone off",
     unmute: "Switch my microphone on",
+    speakerOn: "Switch the loudspeaker on",
+    speakerOff: "Switch the loudspeaker off",
     muted: "Your microphone is off. They can’t hear you.",
     hangUp: "Hang up",
     gettingReady: "Getting ready",

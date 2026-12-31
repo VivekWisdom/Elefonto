@@ -158,8 +158,8 @@ test("without an answer after closing, words that nobody read count as not check
 
 test("closing him frees the microphone at once, and the room stays only for the check", () => {
   const source = readFileSync(new URL("./live-elephant.ts", import.meta.url), "utf8");
-  const leave = source.slice(source.indexOf("const leave ="), source.indexOf("try {\n    await room.connect"));
-  const order = ["element.remove()", "track?.stop()", 'ask("close")', "lateHelp(", "room.disconnect()"];
+  const leave = source.slice(source.indexOf("const leave ="), source.indexOf("const closed ="));
+  const order = ["element.remove()", "own.stop()", 'ask("close")', "lateHelp(", "room.disconnect()"];
   const places = order.map((one) => leave.indexOf(one));
   assert.ok(places.every((at, n) => at > (places[n - 1] ?? -1)), String(places));
 });

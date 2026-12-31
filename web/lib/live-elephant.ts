@@ -1,4 +1,4 @@
-import { RemoteParticipant, type RemoteTrack, Room, RoomEvent, Track } from "livekit-client";
+import { createLocalAudioTrack, RemoteParticipant, type RemoteTrack, Room, RoomEvent, Track } from "livekit-client";
 import { api } from "./api.ts";
 import type { Access } from "./call.ts";
 import { isQuiet } from "./elephant-voice.ts";
@@ -37,9 +37,9 @@ export async function talkToHim({ onHappened, onWords, onEnd }: Handlers, gone: 
     json: { timezone: ownZone() },
   });
   if (gone()) return null;
-  const room = new Room({
-    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-  });
+  // Before he can be heard, or Android takes his voice for music (`call-sound.ts`).
+  const own = await createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+  const room = new Room();
   const sounds = new Map<RemoteTrack, HTMLMediaElement>();
   let him: string | null = null;
   let waits = false; // they said something, and nothing shows yet that it was looked through
@@ -95,19 +95,23 @@ export async function talkToHim({ onHappened, onWords, onEnd }: Handlers, gone: 
     room.removeAllListeners(RoomEvent.Disconnected);
     sounds.forEach((element) => element.remove());
     const speaks = room.localParticipant.isSpeaking;
-    room.localParticipant.audioTrackPublications.forEach(({ track }) => track?.stop());
+    own.stop();
     void ask("close").then((answer) => {
       const { danger, checked } = afterClosing(answer, waits || (him !== null && speaks));
       lateHelp(danger, checked);
       return room.disconnect();
     });
   };
+  // Closed while he still connects: the microphone is off at once, and not only once he is there.
+  const closed = setInterval(() => gone() && own.stop(), 100);
   try {
     await room.connect(url, token);
-    if (!gone()) await room.localParticipant.setMicrophoneEnabled(true);
+    if (!gone()) await room.localParticipant.publishTrack(own);
   } catch (error) {
     leave();
     throw error;
+  } finally {
+    clearInterval(closed);
   }
   if (gone()) {
     leave();
