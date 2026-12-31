@@ -86,7 +86,9 @@ export default function TermsPage() {
         <p>
           Two people with accounts can write to each other only where the app lets them and both said
           yes to it. Nobody and no AI checks what they write. A call
-          for help in such a text alerts no one but the person who reads it.
+          for help in such a text alerts no one but the person who reads it. If a text harasses,
+          threatens or deceives you, you can report it to us below the text. We read it only if you
+          send it along.
         </p>
       </Section>
 

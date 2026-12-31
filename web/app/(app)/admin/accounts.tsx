@@ -241,7 +241,13 @@ function Access({ account, busy, onChange }: OneProps) {
 }
 
 /** Whether they can reach anyone. For somebody who harasses others: it deletes nothing. */
-function Active({ account, busy, onChange }: OneProps) {
+export function Active({
+  account,
+  busy,
+  onChange,
+}: Omit<OneProps, "account"> & {
+  account: Pick<Account, "id" | "name" | "email" | "deactivated" | "is_admin">;
+}) {
   const { id, name, email, deactivated: off, is_admin } = account;
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState(false);

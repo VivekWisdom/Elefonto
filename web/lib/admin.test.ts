@@ -267,7 +267,7 @@ test("the numbers come first, the rest is folded, and the log is last", async ()
   const shown = await page();
   // Without the accounts, which are folds in a fold.
   const folds = shown.all("summary").map((one) => one.text).filter((one) => !one.includes("@"));
-  assert.deepEqual(folds, [t.accounts, t.costs, t.dailyLimit, t.testUsers, t.going, t.wrote, t.featuresOff(1), t.health, t.changes]);
+  assert.deepEqual(folds, [t.reports(0), t.accounts, t.costs, t.dailyLimit, t.testUsers, t.going, t.wrote, t.featuresOff(1), t.health, t.changes]);
   assert.ok(shown.text().indexOf(t.numbers) < shown.text().indexOf(t.search));
   assert.ok(shown.all("details").at(-1)!.text.includes(`${t.deleted} → ${TARA}`));
 });
@@ -685,6 +685,67 @@ test("an account is deactivated only after a question, an admin never, and activ
   assert.equal(changed(line), `Deactivated ${TARA}`);
   assert.equal(changed({ ...line, old: "yes", new: "no" }), `Activated ${TARA} again`);
   assert.equal(changed({ ...line, what: "failed:deactivated" }), t.didntGo(`Deactivated ${TARA}`));
+});
+
+const side = (id: number, name: string, email: string) => ({ id, name, email, deactivated: false });
+const reported = {
+  id: 5, by: side(2, "Tara", TARA), about: side(4, "Ravi", "ravi@example.test"), reason: "fraud",
+  at: "2026-12-31T08:00:00Z", done: false, text: "Pay me now" as string | null, broken: false,
+};
+const withReports = async (...reports: object[]) => {
+  answers["GET /api/admin"] = { ...overview, open_reports: 1 };
+  answers["GET /api/admin/reports"] = { ready: true, reports };
+  const { t } = await texts();
+  const shown = await page();
+  assert.ok(!sent.some(({ path }) => path === "/api/admin/reports")); // not before it is opened
+  await open(shown, t.reports(1));
+  return { t, shown };
+};
+
+test("a report shows both accounts, why and when, and the text only if it was sent along", async () => {
+  const old = { ...reported, id: 4, done: true, text: null };
+  const locked = { ...reported, id: 3, text: null, broken: true };
+  const { t, shown } = await withReports(reported, { ...reported, id: 6, text: null }, locked, old);
+  const rows = shown.all("li").filter((one) => one.text.includes("Ravi (ravi@example.test)"));
+  assert.equal(rows.length, 4);
+  assert.ok(rows.every((one) => one.text.includes(`Tara (${TARA})`) && one.text.includes(t.reasons.fraud)));
+  assert.ok(rows[0].text.includes("Pay me now") && !rows[0].text.includes(t.noText));
+  assert.ok(rows[1].text.includes(t.noText));
+  assert.ok(rows[2].text.includes(t.brokenText) && !rows[2].text.includes(t.noText));
+  assert.ok(rows[3].text.includes(t.done) && !rows[3].text.includes(t.closeReport) && !rows[3].text.includes(t.noText));
+});
+
+test("a report is closed after a question, because its text goes, and then is out of the count", async () => {
+  const { t, shown } = await withReports(reported);
+  await shown.press(t.closeReport);
+  assert.deepEqual(changes(), []);
+  assert.ok(asked(shown)!.text.includes(t.closingDeletes));
+  const before = sent.filter(({ path }) => path === "/api/admin").length;
+  await shown.press(t.closeReport);
+  assert.deepEqual(changes(), [{ path: "/api/admin/reports/5", method: "PUT", json: { done: true } }]);
+  assert.ok(sent.filter(({ path }) => path === "/api/admin").length > before);
+  const { changed } = await texts();
+  const line = { at: "2026-12-31T12:00:00Z", by: MEERA, what: "report:5", about: null, old: "open", new: "done" };
+  assert.equal(changed(line), "Report 5: done");
+});
+
+test("whoever was reported can be deactivated right there, after a question", async () => {
+  const { t, shown } = await withReports(reported);
+  const button = shown.all("button").find((one) => one.props["aria-label"] === `${t.deactivate}: ravi@example.test`)!;
+  (button.props.onClick as () => void)();
+  await shown.settle();
+  assert.deepEqual(changes(), []);
+  await shown.press(t.deactivate);
+  assert.deepEqual(changes()[0], { path: "/api/admin/accounts/4/deactivated", method: "PUT", json: { deactivated: true } });
+});
+
+test("without a report the page says so, and before the migration what is missing", async () => {
+  const { t, shown } = await withReports();
+  assert.ok(shown.text().includes(t.nobodyReported));
+  answers["GET /api/admin/reports"] = { ready: false, reports: [] };
+  const again = await page();
+  await open(again, t.reports(1));
+  assert.ok(again.text().includes(t.reportsNotReady));
 });
 
 test("accounts can be sorted and turned over, and a search is turned over too", async () => {

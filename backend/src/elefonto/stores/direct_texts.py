@@ -91,6 +91,12 @@ async def sent(me: Side, text_id: UUID) -> dict | None:
     return shown(rows[0], me.user_id, await key_of(me.user_id)) if rows else None
 
 
+async def theirs(me: Side, row_id: UUID) -> dict | None:
+    """One that the other one wrote, from the user's own copy. It may be one that can't be opened."""
+    rows = await _rows(me.person_id, id=f"eq.{row_id}", mine="is.false")
+    return shown(rows[0], me.user_id, await key_of(me.user_id)) if rows else None
+
+
 async def before(person_id: int, when: datetime | None) -> list[dict]:
     """The newest ones, or those before a moment, still locked. Newest first."""
     more = {"created_at": f"lt.{when.isoformat()}"} if when else {}

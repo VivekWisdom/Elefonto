@@ -14,7 +14,17 @@ import pytest
 from fastapi.routing import APIRoute
 
 from elefonto import phone_line, sign_in, store, switches
-from elefonto.api import access, admin, budget, costs, health, test_steps, test_users, trust
+from elefonto.api import (
+    access,
+    admin,
+    budget,
+    costs,
+    health,
+    reports,
+    test_steps,
+    test_users,
+    trust,
+)
 from elefonto.api import app as module
 from elefonto.api import overview as first_numbers
 from elefonto.config import ROOT
@@ -60,6 +70,8 @@ CHANGES = [
     ("PUT", "/line", {"email": TARA, "id": 2}),
     ("PUT", "/feature", {"feature": "chat", "on": False}),
     ("PUT", "/accounts/2/deactivated", {"deactivated": True}),
+    ("GET", "/reports", None),
+    ("PUT", "/reports/1", {"done": True}),
     ("PUT", "/budget", {"everyone": 500, "each": 20}),
     ("POST", "/test-users", {"name": "ravi"}),
     ("DELETE", "/test-users/1", None),
@@ -216,6 +228,7 @@ FIELDS = {
         "features.feature",
         "features.state",
         "testing",
+        "open_reports",
     },
     # What we wrote about the app ourselves, and nothing about anyone.
     ("GET", "/api/admin/testing"): {
@@ -250,6 +263,17 @@ FIELDS = {
         *(f"costs.{name}" for name in COSTS),
     },
     ("PUT", "/api/admin/accounts/{user_id}/deactivated"): set(),
+    # The one exception: `text` is there only if whoever got it sent it along (`test_reports.py`).
+    ("GET", "/api/admin/reports"): {
+        *("ready", "reports.id", "reports.reason", "reports.at", "reports.done"),
+        *("reports.text", "reports.broken"),
+        *(
+            f"reports.{side}.{name}"
+            for side in ("by", "about")
+            for name in ("id", "name", "email", "deactivated")
+        ),
+    },
+    ("PUT", "/api/admin/reports/{which}"): set(),
     ("GET", "/api/admin/log"): {"at", "by", "what", "about", "old", "new"},
     ("POST", "/api/admin/line/look"): {"id", "name", "email", "reaches", "join"},
     ("PUT", "/api/admin/line"): set(),
@@ -308,6 +332,7 @@ def test_every_answer_has_only_the_fields_on_this_list():
             test_steps.router,
             first_numbers.router,
             health.router,
+            reports.router,
             access.router,
             trust.router,
             module.thoughts.router,

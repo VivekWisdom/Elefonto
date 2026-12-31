@@ -23,6 +23,7 @@ GOES_ON = frozenset(
         ("POST", "/api/notify/stop"),
         ("POST", "/api/feedback"),
         ("POST", "/api/feedback/replies/read"),
+        ("POST", "/api/people/{person_id}/chat/texts/{text_id}/report"),
         ("POST", "/api/unused"),
         # A stop and a no.
         ("POST", "/api/people/{person_id}/stopped"),
@@ -45,7 +46,7 @@ GOES_ON = frozenset(
         ("POST", "/api/people/{person_id}/chat/texts/seen"),
     }
 )
-STILL_USES = frozenset({limits.Kind.FEEDBACK})
+STILL_USES = frozenset({limits.Kind.FEEDBACK, limits.Kind.REPORT})
 
 
 def may(method: str, path: str | None) -> bool:

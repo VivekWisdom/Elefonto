@@ -1091,7 +1091,7 @@ Asked for on 28 December. **First, he speaks.** You send him a voice message, an
 
 ## M40: one chat for each person (steps 1 to 3 online)
 
-**State on 28 December:** the chat view, typed texts through the link and texts between two connected accounts are online, and tested only with made-up people on a made-up database. Texts are locked with the user's key and stay until their owner deletes them. Prism was scored on typed answers, also in Latin letters: 317 of 318. Still to do: one text between two real phones, and fluent speakers reading the new words. Open: reporting a text, and the elephant's own chat (step 4).
+**State on 28 December:** the chat view, typed texts through the link and texts between two connected accounts are online, and tested only with made-up people on a made-up database. Texts are locked with the user's key and stay until their owner deletes them. Prism was scored on typed answers, also in Latin letters: 317 of 318. Still to do: one text between two real phones, and fluent speakers reading the new words. Open: the elephant's own chat (step 4). Reporting a text was built on 31 December.
 
 Asked for on 28 December: messages should look like a chat that goes both ways, with text too, and the AI puts its recaps in it. Today a person's page has messages, recaps, kept things and the thread in separate places.
 
@@ -1356,7 +1356,7 @@ Folders appear when their first real code does.
 Written down on 28 December, at the user's wish. Not before the hackathon entry is in.
 
 - **A "missed call" notice in the Android app** for the person who was called. It needs a new build of the app.
-- **The elephant's own chat, and a way to report a text** (M40, step 4 and its open point).
+- **The elephant's own chat** (M40, step 4). Reporting a text, its open point, was built on 31 December 2026.
 - **Payments, pausing an account, and messages to all users** on `/admin` (M38).
 - **The price of Sarvam's latest TTS model.** Until `LATEST_TTS_PRICE` is set on the website and the worker, the costs on `/admin` leave it out and say so.
 - **The footer's links to X, LinkedIn and YouTube** still lead to those sites' home pages. The user knows, and leaves them for now.

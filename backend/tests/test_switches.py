@@ -78,6 +78,7 @@ ALL = {
     "lasting_memory",
     "unused_spaces",
     "missed_line",
+    "reports",
 }
 
 

@@ -90,12 +90,13 @@ class Kind(StrEnum):
     # Only for the owner too: 80 and 100 percent of the day's money (budget.py).
     NEARLY_SPENT = "nearly_spent"
     SPENT = "spent"
+    REPORTED = "reported"  # and this: someone reported a text (api/direct_texts.py). Never who
 
 
 FREE_FOR = 5 * 60  # seconds after which "free now" is no news any more
 # About no person, so the name of the app stands above it. And the page behind it.
 ABOUT_US = {Kind.BROKEN: "/numbers", Kind.NEARLY_SPENT: "/admin", Kind.SPENT: "/admin"}
-ABOUT_US |= {Kind.UNUSED_15: "/", Kind.UNUSED_7: "/"}
+ABOUT_US |= {Kind.REPORTED: "/admin", Kind.UNUSED_15: "/", Kind.UNUSED_7: "/"}
 
 FROM_GUARD = (Kind.GUARD_AWAY, Kind.GUARD_WORRY, Kind.GUARD_MESSAGE, Kind.GUARD_DANGER)
 LONG_CALLS = (Kind.LONG_CALL, Kind.LONG_CALL_FINE, Kind.LONG_CALL_OVER)

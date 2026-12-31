@@ -49,6 +49,7 @@ PARENTS = {
     ("messages", "people"): ("person_id", "id"),
     ("messages", "voices"): ("voice_id", "voice_id"),
     ("direct_texts", "people"): ("person_id", "id"),
+    ("text_reports", "users"): ("by_user", "id"),  # and `about_user`, in `_remove`
     ("long_call_watches", "users"): ("user_id", "id"),
     ("long_call_watches", "sessions"): ("session_key", "key"),
     ("long_call_people", "people"): ("person_id", "id"),
@@ -235,6 +236,7 @@ DEFAULTS = {
         "urgent_at": None,
     },
     "direct_texts": lambda: {"created_at": now(), "seen_at": None},
+    "text_reports": lambda: {"created_at": now(), "done_at": None},
     "long_call_watches": lambda: {"created_at": now()},
     "long_call_people": lambda: {"chosen_at": now()},
     "long_calls": lambda: {
@@ -469,7 +471,11 @@ class FakeDb(Costs, Elephant, Money):
         found = [row for row in self.rows(table) if self._fits(table, row, embeds, params)]
         for part in reversed(order.split(",") if order else []):
             column, _, way = part.partition(".")
-            found.sort(key=lambda row: row[column], reverse=way == "desc")
+            # As Postgres does it: what is empty comes after everything, and first with "desc".
+            found.sort(
+                key=lambda row: (row[column] is None, row[column] or ""),
+                reverse=way.startswith("desc"),
+            )
         if method == "HEAD":
             assert "count=exact" in prefer, "without it there is no count to read"
             return [{"count": len(found)}]
@@ -557,7 +563,10 @@ class FakeDb(Costs, Elephant, Money):
 
     def _remove(self, table: str, gone: list[dict]) -> None:
         if table == "users":
-            self.costs_outlive({row["id"] for row in gone})
+            ids = {row["id"] for row in gone}
+            self.costs_outlive(ids)
+            about = [row for row in self.rows("text_reports") if row["about_user"] in ids]
+            self._remove("text_reports", about)
         self.tables[table] = [row for row in self.rows(table) if row not in gone]
         for (child, parent), (column, key) in PARENTS.items():
             if parent == table and gone:

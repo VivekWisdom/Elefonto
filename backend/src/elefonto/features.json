@@ -1945,6 +1945,37 @@
     ]
   },
   {
+    "id": "reports",
+    "part": "safety",
+    "title": "Report a text",
+    "what": "Someone who gets a text that harasses, threatens or deceives them reports it to the owner. The text goes along only if they tick that.",
+    "since": "2026-12-31",
+    "needs": [
+      "CHAT"
+    ],
+    "bring": "The owner’s account, and two others that can write to each other",
+    "start": "/people",
+    "covers": [
+      "Reports",
+      "reports"
+    ],
+    "steps": [
+      "Write two texts from the first account to the second.",
+      "In the second account open the chat, tap the time below the first text, and press [Report].",
+      "Choose a reason, tick nothing else, and press [Send the report].",
+      "As the owner open the admin page, and [Reports].",
+      "Report the second text with [Send this text along] ticked, and look at [Reports] again.",
+      "Close both reports."
+    ],
+    "good": [
+      "The owner gets a notification that says only that someone reported a text.",
+      "The first report has both accounts, the reason and the day, and no text. The second one has that one text.",
+      "The first account sees nothing of it, and can still write.",
+      "With the tick for ending the connection, neither can write to the other any more.",
+      "Once a report is closed its text is gone."
+    ]
+  },
+  {
     "id": "guard",
     "part": "safety",
     "title": "The guard that answers strangers",

@@ -62,7 +62,7 @@ How the switches are read (`backend/src/elefonto/switches.py`): beside the user 
 | **Features** | Each feature: off, named accounts, or everyone | Switch it, for all or for one account, without a deploy |
 | **Limits** | Daily limits and how much is used | Change them, for all or for one account |
 | **Costs** | Sarvam and LiveKit, by day and by feature | Set a daily amount at which paid features switch off by themselves |
-| **Reports** | Copied voices that were reported, feedback, faults | Mark as done. Block an account from copying voices |
+| **Reports** | Texts between two accounts that one of them reported: both accounts, the reason and the day, and the text only if it was sent along (built on 31 December: `text_reports`, `api/reports.py`). Feedback and faults stand apart. Not built: copied voices that were reported | Close one, which deletes its text. Deactivate the account right there |
 | **Requests** | "Delete my data" and "What do you have about me" | Delete an account, with its voices at Sarvam, after typing its email |
 | **Log** | Who changed what, and when | Nothing: it can't be edited |
 

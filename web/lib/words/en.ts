@@ -355,6 +355,20 @@ export const en = {
     removeAllWarning: `Every message and answer here goes, and links you sent stop working. ${app.name} AI’s recaps stay. It can’t be undone.`,
   },
 
+  /** Of a text that another account wrote. The last tick is `account.end`. */
+  report: {
+    ask: "Report",
+    why: "What is wrong with this text?",
+    harassment: "It harasses me",
+    fraud: "It looks like fraud, or asks for money",
+    threat: "It threatens me",
+    other: "Something else",
+    withText: "Send this text along",
+    seen: "The maker of this app sees both your names and email addresses, the reason and the day. They see this text only if you tick the box above, and nothing else from your chat. The other person isn’t told.",
+    help: "If someone is in danger, call [112].",
+    send: "Send the report",
+  },
+
   /** Between two accounts, only while they can write to each other here too. */
   texts: {
     /** Asked once, of those who were connected before there were texts. */
@@ -601,6 +615,7 @@ export const en = {
     wrote: "A new message for you.",
     missed: "A missed call from their number.",
     unanswered: "You missed their call.",
+    reported: "Someone reported a text.",
     timed: `${app.name} AI rings them soon. Open this to skip it.`,
     notReached: `${app.name} AI didn’t get to talk to them. You can call them yourself.`,
     dayFull: `No more calls could go out today, so ${app.name} AI didn’t ring them. You can call them yourself.`,

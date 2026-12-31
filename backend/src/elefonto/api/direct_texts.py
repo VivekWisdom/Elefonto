@@ -5,6 +5,7 @@ was sent. Never whether it was read, whether the other one was told, or that the
 """
 
 import asyncio
+import logging
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
@@ -12,16 +13,18 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
-from .. import notify, rings, store
+from .. import notify, rings, store, switches
 from ..core import hours, limits, message
 from ..core.chat import LONGEST, Writing
 from ..core.rules import Person, Refusal, connected, why_not_reach
-from ..stores import accounts, my_hours
+from ..stores import accounts, my_hours, reports, trust
 from ..stores import direct_texts as texts
 from ..stores.direct_texts import AT_ONCE, Side
+from ..switches import Feature
 from . import chat
 from .who import MyAccount, MyPerson
 
+logger = logging.getLogger("elefonto.reports")
 router = APIRouter(prefix="/api/people/{person_id}/chat/texts")
 
 
@@ -39,6 +42,14 @@ class Agreed(BaseModel):
 
 class Shown(BaseModel, extra="forbid"):
     ids: Annotated[list[UUID], Field(min_length=1, max_length=AT_ONCE)]
+
+
+class ToReport(BaseModel, extra="forbid"):
+    """Never the text itself: we read that from the user's own copy, or anyone could make one up."""
+
+    reason: reports.Reason
+    with_text: bool  # the page says that the admin then reads this one
+    end: bool  # the connection too
 
 
 async def _their_side(user: store.User, person: Person) -> tuple[store.User, Person]:
@@ -132,6 +143,41 @@ async def seen(user: MyAccount, person: MyPerson, shown: Shown) -> None:
     learns it."""
     chat.only_if_on()
     await texts.saw(person.id, shown.ids)
+
+
+def takes_reports() -> bool:
+    return chat.is_on() and switches.allows(Feature.REPORTS)
+
+
+@router.post("/{text_id}/report", status_code=204)
+async def report(
+    user: MyAccount, person: MyPerson, text_id: UUID, wanted: ToReport, later: BackgroundTasks
+) -> None:
+    """For the owner of the app. The other one never learns of it, also not from what ends: that looks
+    like any other end. It works once the two aren't connected any more, too."""
+    from .app import allow
+
+    if not takes_reports():
+        raise HTTPException(404, "There are no reports")
+    found = await texts.theirs(Side(user.id, person.id), text_id)
+    if found is None or not person.linked_user_id:
+        raise HTTPException(404, "No such text")
+    await allow(limits.Kind.REPORT, user)
+    text = found["text"] if wanted.with_text and not found.get("broken") else None
+    await reports.add(user.id, person.linked_user_id, text_id, wanted.reason, text)
+    later.add_task(_tell_owner)
+    if wanted.end and connected(person):
+        await accounts.end(user.id, person.linked_user_id)
+        await accounts.forget_invite(person.id)
+
+
+async def _tell_owner() -> None:
+    """Only that there is one. The report is saved, whatever goes wrong here."""
+    try:
+        if owner := await trust.owner():
+            await notify.tell(owner, notify.Note(notify.Kind.REPORTED, replaces="reports"))
+    except Exception as error:  # noqa: BLE001
+        logger.warning("the owner wasn't told of a report (%s)", type(error).__name__)
 
 
 @router.delete("/{text_id}", status_code=204)

@@ -110,6 +110,7 @@ from ..stores import long_call as calls_that_were_long
 from ..stores import missed as calls_missed
 from ..stores import phone_money as phone_minutes
 from ..stores import recaps as kept_recaps
+from ..stores import reports as reports_kept
 from ..stores import timed_calls as timed_kept
 from ..stores import trust as stops
 from ..stores import words as kept_chats
@@ -143,6 +144,7 @@ from . import (
     places,
     practice,
     recaps,
+    reports,
     ring_out,
     test_steps,
     timed_calls,
@@ -210,6 +212,7 @@ app.include_router(minutes_paid.router)
 app.include_router(tests.router)
 app.include_router(overview.router)
 app.include_router(health.router)
+app.include_router(reports.router)
 app.include_router(test_steps.router)
 # After all others under /api/admin, because it answers for the rest of it.
 app.include_router(admin.router)
@@ -593,6 +596,7 @@ class Me(BaseModel):
     tell_talks: bool  # and understands "no, make it seven", or two things at once
     tell_live: bool  # and holds a live talk
     can_chat: bool  # one chat for each person, on their page
+    can_report: bool  # a text that another account wrote to them, to the owner of the app
     can_guard: bool  # have strangers answered by the guard, and try it
     sees_guard: bool  # and be told of its calls, also those of others
     can_watch_calls: bool  # their phone can tell their family that they are on a long call
@@ -2059,6 +2063,7 @@ async def me(user: MyUser, key: Key) -> Me:
         tell_talks=telling.talks() and tells,
         tell_live=telling.is_live() and tells,
         can_chat=chats.is_on(),
+        can_report=direct_texts.takes_reports() and user.auth_user_id is not None,
         can_guard=guards.may_try(user),
         sees_guard=guards.guard.is_on() and (user.is_owner or user.auth_user_id is not None),
         can_watch_calls=long_calls.is_on() and user.auth_user_id is not None,
@@ -2500,6 +2505,7 @@ async def clean_up() -> dict[str, int]:
         costs_kept.forget_old,
         told_him.forget_old,
         guarded_calls.forget_old,
+        reports_kept.forget_old,
         together.tidy_up,
         bring_in.tidy_up,
         calls_missed.forget_old,

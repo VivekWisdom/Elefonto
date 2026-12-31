@@ -15,6 +15,7 @@ import { LoadFailed } from "./load-failed";
 import { Marked } from "./marked";
 import { type Recap, RecapBody } from "./recap-body";
 import { RemoveMessage } from "./remove-message";
+import { ReportText } from "./report-text";
 import { useMe, useWords } from "./screens";
 import { maySend } from "./voice-message";
 import { WriteDirectly } from "./write-directly";
@@ -106,7 +107,8 @@ export function ChatBelow({ on, ...props }: Props & { on?: boolean }) {
 function Chat({ person, version, onRemoved, children }: Props) {
   const words = useWords();
   const t = words.chat;
-  const paused = useMe()?.paused?.includes("chat");
+  const me = useMe();
+  const paused = me?.paused?.includes("chat");
   const path = `/api/people/${person.id}/chat?timezone=${encodeURIComponent(ownZone())}`;
   const texts = `/api/people/${person.id}/chat/texts`;
   const { data, failed, reload } = useLoad<ChatPart>(path);
@@ -296,7 +298,17 @@ function Chat({ person, version, onRemoved, children }: Props) {
                       name={person.name}
                       busy={busy}
                       onRemove={() => remove(`/chat/texts/${one.id}`, (other) => other === one)}
-                    />
+                    >
+                      {me?.can_report && !one.mine && (
+                        <ReportText
+                          path={`${texts}/${one.id}`}
+                          name={person.name}
+                          readable={!one.broken}
+                          connected={direct}
+                          onEnded={onRemoved}
+                        />
+                      )}
+                    </Direct>
                   )}
                   {one.kind === "recap" && (
                     <OnlyYou
@@ -444,7 +456,13 @@ function Mine({ sent, busy, onRemove }: { sent: Sent } & Removing) {
 }
 
 /** To or from someone with an account of their own. */
-function Direct({ text, name, busy, onRemove }: { text: Text; name: string } & Removing) {
+function Direct({
+  text,
+  name,
+  busy,
+  onRemove,
+  children,
+}: { text: Text; name: string; children?: React.ReactNode } & Removing) {
   const words = useWords();
   const [side, looks] = text.mine
     ? ["items-end", "rounded-br-md bg-accent text-white"]
@@ -458,6 +476,7 @@ function Direct({ text, name, busy, onRemove }: { text: Text; name: string } & R
       <More at={text.at}>
         <p className="pb-2 text-lg">{words.chat.ownCopy}</p>
         <RemoveMessage ask={words.family.sayRemove} busy={busy} onRemove={onRemove} />
+        {children}
       </More>
     </div>
   );

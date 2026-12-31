@@ -32,7 +32,7 @@ from ..core import (
 )
 from ..core.incoming import Via
 from ..sarvam import planner, ring_out
-from ..stores import admin, costs
+from ..stores import admin, costs, reports
 from ..stores import line as lines
 from ..switches import Feature
 from . import asks, bring_in, chat, dial, messages, tell, test_steps
@@ -77,6 +77,7 @@ class Overview(BaseModel):
     lines: list[LineView]
     first_space: bool  # the first line can be linked to the space that opens with the owner's code
     features: list[FeatureView]
+    open_reports: int  # texts that were reported, and nobody has looked at
     testing: bool  # the page with the test steps is there, so not on the live site
 
 
@@ -192,6 +193,7 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.LASTING_MEMORY: lasting.is_on(),
         Feature.UNUSED_SPACES: unused.is_on(),
         Feature.MISSED_LINE: notify.has_somewhere(),
+        Feature.REPORTS: chat.is_on(),
     }
 
 
@@ -261,6 +263,7 @@ async def overview(owner: TheOwner) -> Overview:
         features=[
             FeatureView(feature=each, state=state_of(each, there, kept.off)) for each in Feature
         ],
+        open_reports=await reports.still_open(),
         testing=test_steps.is_shown(),
     )
 

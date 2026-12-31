@@ -19,6 +19,7 @@ import { type Feature, Features } from "./features";
 import { HowItIs } from "./health";
 import { Numbers } from "./numbers";
 import { type Line, PhoneNumbers } from "./phone-numbers";
+import { Reports } from "./reports";
 import { TestUsers } from "./test-users";
 import { t, testing } from "./texts";
 import { Wrote } from "./wrote";
@@ -32,6 +33,8 @@ type Overview = {
   features: Feature[];
   /** The page with the test steps is there. Not on the live site. */
   testing?: boolean;
+  /** Reported texts that nobody has looked at. */
+  open_reports?: number;
 };
 
 /**
@@ -68,6 +71,9 @@ export function AdminScreen({ counts }: { counts?: boolean }) {
           />
         </Column>
         <div className={`${folds} wide:col-start-1 wide:row-span-2 wide:row-start-3`}>
+          <Opens title={t.reports(data.open_reports ?? 0)}>
+            <Reports onChange={reload} />
+          </Opens>
           <Accounts shut={counts} canSearch={data.ready} onChange={reload} />
           <Opens title={t.costs}>
             <AllCosts />

@@ -2,7 +2,7 @@ import type { Words } from "./words/index.ts";
 
 /** What a notification says, by its kind in `notify.py`. */
 export function saysOf({ notify, numbers, account, family, texts, guard, longCalls }: Words) {
-  const { emergency, rang, onLine, chatted, asked, ready, wrote, works, timed, notReached, dayFull, missed, unanswered } = notify;
+  const { emergency, rang, onLine, chatted, asked, ready, wrote, works, timed, notReached, dayFull, missed, unanswered, reported } = notify;
   const { timedBrings, noOwnNumber, noMinutes, freeNow, wasFree, callOver, unused15, unused7 } = notify;
   return {
     ...{ emergency, rang, on_line: onLine, chatted, asked, ready, wrote, test: works },
@@ -11,7 +11,7 @@ export function saysOf({ notify, numbers, account, family, texts, guard, longCal
     ...{ free_now: freeNow, was_free: wasFree, call_over: callOver },
     ...{ unused_15: unused15, unused_7: unused7 },
     ...{ direct: account.callsYou, direct_missed: unanswered, broken: numbers.broken, answered: family.answered },
-    ...{ nearly_spent: numbers.nearlySpent, spent: numbers.allSpent },
+    ...{ nearly_spent: numbers.nearlySpent, spent: numbers.allSpent, reported },
     ...{ long_call: longCalls.says, long_call_fine: longCalls.saysFine },
     long_call_over: longCalls.saysOver,
     ready_texts: texts.ready,

@@ -6,6 +6,14 @@
 
 **Now:** M0 to M5, M7 to M12, M16 to M19, M21 to M23, M29, and the web and server parts of M27, M30, M31 and M33 are online at https://www.elefonto.com. From 12 PM on 29 December only bugs are fixed.
 
+**On the test site since 31 December, tested only on made-up databases:**
+
+- **A plain line about a missed call between two accounts** on the phone and in browsers that were not rung, never outside the user's own hours. It needs the migration `20261231120000_missed_line.sql`. A phone app that is installed already doesn't tell us of a decline, so there the line comes after a decline too.
+- **Deactivating an account** on `/admin`: it reaches nobody, still reads and deletes everything, and nothing is deleted. A stop and a call for help always count. Migration `20261231130000_deactivated.sql`.
+- **Reporting a text** of another account, read by the admin. The text goes along only with its own tick. Migration `20261231140000_text_reports.sql`.
+
+An app for the iPhone comes later.
+
 **On the test site since 31 December:** the AI remembers people for longer than a few chats. Single lines, word for word from the recaps, which the user can read, correct and delete, and which the called person can have forgotten on the page of any call. It needs `LASTING_MEMORY=1` for the API and the worker, and the migration `20261230180000_lasting_memory.sql`. Run once with Sarvam's real models (`scripts/eval_lasting.py`): all 16 made-up people came out right, nothing touchy lasted and no true line was lost. Those are few, and we wrote them ourselves. Not tried yet in a real call. Notes from calls to ordinary phones are looked at only after that person's next call in the app. The question before a call doesn't use the lines yet.
 
 **On the test site since 31 December:** spaces with an account go after three months without use, with reminders 15 and 7 days before (M45 in the plan). Nobody is meant before the app has told them. Tests play it day by day; the timer itself runs only on the live site, where it is off.
@@ -55,7 +63,7 @@ Not tried yet: a relative's phone that only rings, what the AI remembers for lon
 
 **Built on `develop` on 30 December: a family call from a circle.** Each circle's page has "Family call". It makes a new link for each call, shows who is in it on every device where the user is signed in, and ends it. A circle now holds the user and up to 11 others; larger ones keep everyone until the user changes them. It needs the migration `circle_calls`. Tried in tests with a made-up LiveKit. The user tried it on 31 December, and it worked. Nobody has checked the new sentences in ten languages as a native speaker.
 
-**Features and how to test, only on the test site, since 30 December:** https://staging.elefonto.com/admin/features lists 78 features by part of the app, one for each thing that people can do, with what it does, how to try it and what has to happen. Only the owner can open it. What is switched off there says what is missing: a setting, a new app, or something outside. A check on each pull request, and tests, keep it up to date. The steps were written from the code, and nobody has gone through all of them yet. The guard, the long-call alert and our own phone line have switches on `/admin` now too. The guard and family calls are on there since 30 December. Nobody has tried the guard there yet.
+**Features and how to test, only on the test site, since 30 December:** https://staging.elefonto.com/admin/features lists 78 features by part of the app, one for each thing that people can do, with what it does, how to try it and what has to happen. Only the owner can open it. What is switched off there says what is missing: a setting, a new app, or something outside. A check on each pull request, and tests, keep it up to date. The steps were written from the code, and nobody has gone through all of them yet. The guard, the long-call alert and our own phone line have switches on `/admin` now too. The guard and family calls are on there since 30 December. The user tried the guard there on 31 December.
 
 **Since 30 December, on the test site first:** Vercel's Web Analytics counts visits to the pages that are open to everyone, never a page inside a space or behind a private link.
 

@@ -225,6 +225,7 @@ export const t = {
     line: "calls to the shared number",
     ring_out: "ringing ordinary phones",
     feedback: "feedback",
+    report: "reports",
     tell: "telling the elephant",
     speak: "the elephant’s spoken answers",
     live: "live talks with the elephant",
@@ -285,6 +286,25 @@ export const t = {
     phone_day_full: "Days on which calls to phones reached their limit",
     payment: "Payments to look into, in Razorpay",
   },
+  reports: (open: number) => (open ? `Reports (${open} open)` : "Reports"),
+  aboutReports:
+    "Texts between two accounts that one of them reported. You see a text only if they sent it along. The other one isn’t told.",
+  nobodyReported: "Nobody has reported a text.",
+  reportsNotReady:
+    "The database doesn’t have the table for reports yet. Run “supabase db push” first.",
+  wroteIt: (who: string) => `${who} wrote it`,
+  reportedBy: (who: string) => `Reported by ${who}`,
+  reasons: {
+    harassment: "Harassment",
+    fraud: "Fraud, or asking for money",
+    threat: "A threat",
+    other: "Something else",
+  },
+  noText: "The text wasn’t sent along.",
+  brokenText: "The text was sent along, but it can’t be opened.",
+  closeReport: "Close",
+  askClose: "Close this report?",
+  closingDeletes: "Its text is deleted at once, and the rest after 90 days. It can’t be opened again.",
   wrote: en.access.wrote,
   nobodyWrote: "Nobody has written yet.",
   done: "Done",
@@ -544,7 +564,8 @@ export type FeatureName =
   | "long_calls"
   | "lasting_memory"
   | "unused_spaces"
-  | "missed_line";
+  | "missed_line"
+  | "reports";
 
 /** Its name, what stops when it is switched off, and what the server needs to have it at all. */
 export const FEATURES: Record<FeatureName, { name: string; stops: string; needs: string }> = {
@@ -673,6 +694,11 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     stops: "Nobody is told outside the app that they missed a call in it. Today still shows it.",
     needs: "WEB_PUSH_KEY for browsers, or FCM_SERVICE_ACCOUNT for phones",
   },
+  reports: {
+    name: "Reporting a text",
+    stops: "Nobody can report a new one. Those that are here stay, and can be closed.",
+    needs: "CHAT and WORDS_KEY",
+  },
 };
 
 const onOff = (on: boolean) => (on ? "on" : "off");
@@ -709,6 +735,7 @@ export function changed(change: Change): string {
     return `${name}: ${amount(old)} → ${amount(now)}`;
   }
   if (kind === "sentence") return elephant.deleted;
+  if (kind === "report") return `Report ${key}: ${now}`;
   if (kind === "feedback") return `Feedback ${key}: ${now}`;
   if (kind === "test_user") return now === "removed" ? "A test user was removed" : `A test user was added, ${now}`;
   if (what === "deactivated") {

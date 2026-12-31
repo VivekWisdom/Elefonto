@@ -47,6 +47,7 @@ class Kind(StrEnum):
     TOGETHER = "together"  # their ordinary phone rings, and the two talk
     WHATSAPP_ASK = "whatsapp_ask"  # WhatsApp asking them whether we may ring them there
     FEEDBACK = "feedback"  # what the user thinks of the app, written to its maker
+    REPORT = "report"  # a text that another account wrote to them
     TELL = "tell"  # something said to the elephant on Today
     LIVE = "live"  # a live talk with him, of a few minutes at most
     SPEAK = "speak"  # one of his answers, spoken
@@ -67,6 +68,7 @@ GOES_ON = frozenset(
         Kind.TEXT,  # nor this
         Kind.DIRECT_TEXT,  # nor this
         Kind.FEEDBACK,  # nor this
+        Kind.REPORT,  # nor this
         Kind.PLAN,  # made by plain code
         Kind.CARD,  # one number more in a count
         # What was sent is there already, and an answer may be a stop or a call for help.
@@ -113,6 +115,7 @@ _A_DAY = {
     Kind.WHATSAPP_ASK: (10, 100),
     Kind.TIMED_MESSAGE: (20, 200),  # up to three requests each. The call itself is a RING_OUT
     Kind.FEEDBACK: (5, 100),
+    Kind.REPORT: (20, 1_000),
     Kind.TELL: (30, 300),  # a few seconds of Dictate and one check, for accounts too
     Kind.LIVE: (10, 100),  # up to `live_tell.MINUTES` of hearing, thinking and speaking each
     Kind.SPEAK: (60, 600),  # two for each of those: at most ten words, for accounts too
@@ -133,6 +136,7 @@ _APART = set(Kind) - {
     Kind.INVITE,
     Kind.DIRECT,
     Kind.DIRECT_TEXT,
+    Kind.REPORT,
     Kind.LINE,
     Kind.RING_OUT,
     Kind.TOGETHER,
