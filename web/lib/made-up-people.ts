@@ -97,6 +97,7 @@ export function madeUpSpace(words: Words, now = new Date()): Space {
     stopped: false,
     connection: "none",
     invited: false,
+    has_app: false,
     details_missing: false,
     may_have_stopped: false,
     days_since: 6,

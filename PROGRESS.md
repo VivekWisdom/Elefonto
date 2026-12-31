@@ -12,9 +12,16 @@
 - **Deactivating an account** on `/admin`: it reaches nobody, still reads and deletes everything, and nothing is deleted. A stop and a call for help always count. Migration `20261231130000_deactivated.sql`.
 - **Reporting a text** of another account, read by the admin. The text goes along only with its own tick. Migration `20261231140000_text_reports.sql`.
 
+**Found by the user on 31 December, and changed:**
+
+- **The AI had no idea of the time.** At 5:26 PM it asked about a call planned for 10 PM, "did you call?". It was never told what time it is, and was told to ask how things went. Now it knows the day and the time where the person lives, and plain code (`core/plan_time.py`) says of each plan whether it is still to come or over. In doubt it is told neither. Tested in code. Whether the model keeps to it is scored by `eval_companion.py --time`, which hasn't been run yet.
+- **A relative's phone with the app wasn't rung by Call** where ordinary phones can be rung: the page asked for a number or offered a link. Now Call rings the app, and the other two ways stand under "Another way".
+
+What the AI remembers for longer was tried by the user in two calls: what was to be forgotten was, and the corrected name was used.
+
 An app for the iPhone comes later.
 
-**On the test site since 31 December:** the AI remembers people for longer than a few chats. Single lines, word for word from the recaps, which the user can read, correct and delete, and which the called person can have forgotten on the page of any call. It needs `LASTING_MEMORY=1` for the API and the worker, and the migration `20261230180000_lasting_memory.sql`. Run once with Sarvam's real models (`scripts/eval_lasting.py`): all 16 made-up people came out right, nothing touchy lasted and no true line was lost. Those are few, and we wrote them ourselves. Not tried yet in a real call. Notes from calls to ordinary phones are looked at only after that person's next call in the app. The question before a call doesn't use the lines yet.
+**On the test site since 31 December:** the AI remembers people for longer than a few chats. Single lines, word for word from the recaps, which the user can read, correct and delete, and which the called person can have forgotten on the page of any call. It needs `LASTING_MEMORY=1` for the API and the worker, and the migration `20261230180000_lasting_memory.sql`. Run once with Sarvam's real models (`scripts/eval_lasting.py`): all 16 made-up people came out right, nothing touchy lasted and no true line was lost. Those are few, and we wrote them ourselves. Notes from calls to ordinary phones are looked at only after that person's next call in the app. The question before a call doesn't use the lines yet.
 
 **On the test site since 31 December:** spaces with an account go after three months without use, with reminders 15 and 7 days before (M45 in the plan). Nobody is meant before the app has told them. Tests play it day by day; the timer itself runs only on the live site, where it is off.
 
@@ -34,7 +41,7 @@ An app for the iPhone comes later.
 | Deleting one note | Worked |
 | The Android app, in a build that opens the test site | A direct call of 42 seconds. It rang while the phone was locked |
 
-Not tried yet: a relative's phone that only rings, what the AI remembers for longer, nobody picks up, declining, voicemail, and a stop or an emergency on such a call. Found on the way and fixed: the last ring to somebody counted twice for the day's limit, so a set-time call the next morning could be refused although there was room.
+Not tried yet: a relative's phone that only rings, nobody picks up, declining, voicemail, and a stop or an emergency on such a call. Found on the way and fixed: the last ring to somebody counted twice for the day's limit, so a set-time call the next morning could be refused although there was room.
 
 **Next, and on hold (30 December):** the long-call alert is to be tried on the live site with the user's own phones (M43 in the plan). Buying minutes with Razorpay waits (M44).
 

@@ -14,9 +14,9 @@ export default function PhonePage({ searchParams }: PageProps<"/phone">) {
     <Screens>
       <main className={`${alone} justify-between gap-8 px-6 py-8 text-center`}>
         <Suspense>
-          {searchParams.then(({ person }) => (
+          {searchParams.then(({ person, phone }) => (
             <Fresh>
-              <PhoneScreen personId={typeof person === "string" ? person : ""} />
+              <PhoneScreen personId={typeof person === "string" ? person : ""} ordinary={phone === "1"} />
             </Fresh>
           ))}
         </Suspense>

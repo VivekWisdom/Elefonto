@@ -19,7 +19,7 @@ type Live = { name: string; person_id: number; help: string | null; brings: Brou
 
 const BACK_MS = 2_500;
 const BACK_TRIES = 5; // the server keeps their place for some seconds
-const WHO = { is_practice: false, is_sample: false, is_adult: true, connection: "none" } as const;
+const WHO = { is_practice: false, is_sample: false, is_adult: true, connection: "none", has_app: false } as const;
 
 export function JoinScreen() {
   const id = useCallId();

@@ -1378,6 +1378,12 @@ async def find_device(token_hash: str) -> Device | None:
     return Device(**_paired(row), id=row["id"], platform=row["platform"]) if row else None
 
 
+async def with_app(user_id: int) -> set[int]:
+    """Which of this user's people have a phone that was paired."""
+    params = {"people.user_id": f"eq.{user_id}", "select": "person_id,people!inner(id)"}
+    return {row["person_id"] for row in await _send("GET", "app_devices", params=params)}
+
+
 async def change_push_token(device_id: int, push_token: str) -> None:
     """The phone got a new one. A row left from an earlier pairing of this phone goes."""
     old = {"push_token": f"eq.{push_token}", "id": f"neq.{device_id}"}

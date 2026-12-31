@@ -33,7 +33,16 @@ import { htmlLang, langOf } from "@/lib/languages";
 import type { LogoState } from "@/lib/logo-motion";
 import { type Me, openingFor, type Person, type Refusal, type Style } from "@/lib/people";
 import { notNow } from "@/lib/not-now";
-import { type ByPhone, keepDialled, keptDialled, ringsPhone, type Ways, whyNoPhone } from "@/lib/phones";
+import {
+  type ByPhone,
+  keepDialled,
+  keptDialled,
+  ordinaryPage,
+  ringsApp,
+  ringsPhone,
+  type Ways,
+  whyNoPhone,
+} from "@/lib/phones";
 import { type Asked, moved, questionNow } from "@/lib/questions";
 import { openFromApp } from "@/lib/their-side";
 import { messageWithLink } from "@/lib/to-them";
@@ -228,6 +237,8 @@ export function RingScreen({
 
   const mayRing = person !== undefined && ringsPhone(person, me);
   const dials = by !== null && mayRing;
+  // Our app rings on their phone, as far as we know. The answer to the press says whether it does.
+  const rungInApp = person !== undefined && !by && !byLink && ringsApp(person);
   const ways = useLoad<Ways>(dials && !call ? `/api/people/${person.id}/ways` : null);
   // Someone with an account is rung in the app. Everyone else on their ordinary phone, where this user can
   // do that: that page also says why, if it can't be.
@@ -235,8 +246,8 @@ export function RingScreen({
     ? null
     : person.connection === "on"
       ? `/talk?person=${person.id}`
-      : mayRing && !call && (!by || ways.data?.way === "link")
-        ? `/phone?person=${person.id}`
+      : mayRing && !call && !rungInApp && (!by || ways.data?.way === "link")
+        ? ordinaryPage(person)
         : null;
   useEffect(() => {
     if (direct) router.replace(direct);
@@ -668,7 +679,7 @@ export function RingScreen({
                 ? way === "live"
                   ? words.practice.liveText(name)
                   : t.practice
-                : dials
+                : dials || rungInApp
                   ? words.phones.aboutJoin
                   : me?.can_ring_phones
                   ? t.appOrLink
@@ -714,9 +725,13 @@ export function RingScreen({
             ? t.ringAgain
             : t.callNow
         : !person.is_practice
-          ? call
-            ? t.makeNewLink
-            : t.makeLink
+          ? rungInApp
+            ? call
+              ? t.ringAgain
+              : t.callNow
+            : call
+              ? t.makeNewLink
+              : t.makeLink
           : status.outcome === "companion"
             ? t.callNow
             : call
@@ -893,11 +908,23 @@ export function RingScreen({
         </Fold>
       )}
       {!call && !cannot && !confirming && <Foot>{ringThem}</Foot>}
+      {!call && !cannot && !confirming && rungInApp && (
+        <Fold title={words.phones.others}>
+          {mayRing && (
+            <Link href={ordinaryPage(person)} className={secondary}>
+              {words.phones.onTheirPhone}
+            </Link>
+          )}
+          <Link href={`/ring?person=${person.id}&link=1`} className={secondary}>
+            {words.account.linkInstead}
+          </Link>
+        </Fold>
+      )}
       <div className="flex flex-col gap-3">
         {call && ended && !cannot && !confirming && ringThem}
         {confirming && !cannot && (
           <button type="button" onClick={() => ring(true)} disabled={busy} className={secondary}>
-            {dials ? t.callNow : t.confirm}
+            {dials || rungInApp ? t.callNow : t.confirm}
           </button>
         )}
         {ringing && status.state === "waiting" && (

@@ -29,7 +29,7 @@ import { DID } from "@/lib/at-once";
 import { whenText } from "@/lib/calendar";
 import { closeElephant } from "@/lib/elephant-open";
 import { langOf } from "@/lib/languages";
-import { callPage, ringsPhone } from "@/lib/phones";
+import { callPage, ringsThem } from "@/lib/phones";
 import { because, type Today } from "@/lib/today";
 import { danger, hint, primary, quiet, secondary, title } from "@/lib/ui";
 
@@ -162,7 +162,7 @@ export function TodayScreen() {
   const urgent = suggestion.reason === "emergency";
   const is_practice = person.is_practice && !urgent;
   // Then the one button that matters makes their phone ring.
-  const rings = !urgent && !person.cannot_ring && ringsPhone(person, me);
+  const rings = !urgent && !person.cannot_ring && person.connection !== "on" && ringsThem(person, me);
 
   async function send(action: "talked" | "not-today") {
     setBusy(true);

@@ -24,7 +24,7 @@ import { ApiError, api, useLoad } from "@/lib/api";
 import { langOf } from "@/lib/languages";
 import { useLookAgain } from "@/lib/look-again";
 import { lastTalked, type Me, type Person, relationInside } from "@/lib/people";
-import { callPage, ringsPhone } from "@/lib/phones";
+import { callPage, ringsPhone, ringsThem } from "@/lib/phones";
 import { dayAndMonth } from "@/lib/times";
 import { heading, hint, primary, quiet, secondary, title } from "@/lib/ui";
 import { PersonForm } from "../person-form";
@@ -223,7 +223,7 @@ function OnePerson({ id, me, onChange }: { id: string; me: Me | null; onChange: 
             <Link href={callPage(person, me)} className={primary}>
               {person.is_practice
                 ? words.practiceCall
-                : person.connection === "on" || ringsPhone(person, me)
+                : ringsThem(person, me)
                   ? words.ring.call(person.name)
                   : words.sendLink}
             </Link>

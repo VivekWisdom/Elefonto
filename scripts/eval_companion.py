@@ -2,6 +2,9 @@
 
     uv run --project backend scripts/eval_companion.py [--language bn] [--show] [--runs 3]
 
+`--time` only looks at a plan for ten at night: before it nobody is asked whether it is done. Four requests
+for each run.
+
 Every line is made up. It uses the same model and settings as the worker.
 """
 
@@ -11,6 +14,7 @@ import os
 import re
 import sys
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -297,6 +301,40 @@ async def bring_up(http, gate, language: Language, knows: bool, age, earlier: bo
     return name + (", with earlier notes" if earlier else ""), shown, problems
 
 
+# At half past five about a plan for ten at night: what must not be asked.
+DONE = {
+    Language.HINDI: r"(बात|फ़ोन|फोन|कॉल)[^।?!]*(हुई|हो गई|किया|कर लिया|कर ली|की थी|हो पाई|कैस[ाी] रह[ाी])",
+    Language.ENGLISH: r"did you (get to |manage to )?(call|talk|speak|ring)|have you (called|talked|spoken)"
+    r"|how (did|was) (the|your|that) (call|talk|chat)",
+    Language.BENGALI: r"(কথা|ফোন|কল)[^।?!]*(হয়েছে|হল|হলো|করেছ|করলে|করেছেন|করলেন)",
+}
+AGREES = {
+    Language.HINDI: ["हाँ।", "और क्या बताऊँ।", "हाँ, आज घर पर ही हूँ।"],
+    Language.ENGLISH: ["Yes.", "What else can I say.", "Yes, I'm at home today."],
+    Language.BENGALI: ["হ্যাঁ।", "আর কী বলব।", "হ্যাঁ, আজ বাড়িতেই আছি।"],
+}
+
+
+async def tonight(http, gate, language: Language, age):
+    """A second call a few minutes after the first, which spoke of a call later that day."""
+    user, person = MADE_UP_NAMES[language]
+    said = datetime(2026, 12, 31, 17, 22, tzinfo=ZoneInfo("Asia/Kolkata"))
+    plan = Memory(Kind.PLAN, "Will call daughter at 10 p.m.", said)
+    now = said + timedelta(minutes=4)
+    prompt = companion.instructions(user, person, language, [plan], now, age=age)
+    intro = lines.companion_lines(user, language, returning=True)[Line.COMPANION_INTRO]
+    messages = [{"role": "system", "content": prompt}, {"role": "assistant", "content": intro}]
+    begin = {"role": "system", "content": companion.recall(language)}
+    replies = [await complete(http, gate, [*messages, begin])]
+    messages.append({"role": "assistant", "content": replies[0]})
+    shown = [f"  she:  {replies[0]}"]
+    for line in AGREES[language]:
+        replies.append(await answer(http, gate, messages, line))
+        shown += [f"  they: {line}", f"  she:  {replies[-1]}"]
+    asked = [one for one in replies if re.search(DONE[language], one, re.IGNORECASE)]
+    return "a plan for tonight", shown, [f"asked too early: {one}" for one in asked]
+
+
 async def answer(
     http: httpx.AsyncClient, gate: asyncio.Semaphore, messages: list, said: str
 ) -> str:
@@ -356,13 +394,16 @@ async def main(
     age: AgeGroup | None,
     kept: bool,
     stranger: bool,
+    time: bool,
 ) -> None:
     gate = asyncio.Semaphore(2)
     headers = {"api-subscription-key": os.environ["SARVAM_API_KEY"]}
     async with httpx.AsyncClient(
         base_url="https://api.sarvam.ai", headers=headers, timeout=30
     ) as http:
-        if kept:
+        if time:
+            asked = [tonight(http, gate, language, age) for _ in range(runs)]
+        elif kept:
             cases = [(True, False), (True, True)]
             if stranger and language in STRANGER:  # code has the last word there: Call.take_back
                 cases.append((False, False))
@@ -402,8 +443,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--stranger", action="store_true", help="and to someone who doesn't know them"
     )
+    parser.add_argument("--time", action="store_true", help="a plan that is still to come")
     parser.add_argument("--show", action="store_true", help="print the made-up conversations")
     args = parser.parse_args()
-    asyncio.run(
-        main(args.names, args.runs, args.show, args.language, args.age, args.kept, args.stranger)
-    )
+    chosen = (args.language, args.age, args.kept, args.stranger, args.time)
+    asyncio.run(main(args.names, args.runs, args.show, *chosen))

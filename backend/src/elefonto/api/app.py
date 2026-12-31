@@ -392,6 +392,9 @@ class PersonView(BaseModel):
     stopped: bool
     connection: Literal["none", "on", "ended"]  # with an account of their own
     invited: bool = False  # an invitation to connect is still open. Only where people are read
+    has_app: bool = (
+        False  # no account, but their phone rings in our app. Only where people are read
+    )
     details_missing: bool  # their relation, age and zone. A yes can't be noted without them
     may_have_stopped: bool  # our calls are paused until the user has asked them
     days_since: int | None
@@ -1131,9 +1134,9 @@ async def people(user: MyUser) -> list[PersonView]:
     """Real people first, then the one the user plays."""
     await store.practice_person(user)
     found = [person for person, _ in await store.people_of(user.id)]
-    invited = await linked.invited(user.id)
+    invited, paired = await asyncio.gather(linked.invited(user.id), phone.rung_in_app(user))
     return [
-        PersonView(**view(p), invited=p.id in invited)
+        PersonView(**view(p), invited=p.id in invited, has_app=phone.rings_there(p, paired))
         for p in sorted(found, key=lambda p: p.is_practice)
     ]
 
@@ -1188,6 +1191,7 @@ async def read_person(person: MyPerson, user: MyUser, beside_chat: bool = False)
     return PersonDetail(
         **view(person),
         invited=await is_invited(user, person),
+        has_app=phone.rings_there(person, await phone.rung_in_app(user)),
         recaps=recaps,
         trend=recap.trend(moods),
         better_time=better,
@@ -1336,6 +1340,7 @@ async def suggest(user: MyUser) -> TodayView:
     asked = [NotKnown(id=i, name=name) for i, name in unsure]
     if best := today.suggest(found, now):
         invited = await is_invited(user, best.person)
+        has_app = phone.rings_there(best.person, await phone.rung_in_app(user))
         calls = next(calls for person, calls in found if person.id == best.person.id)
         shown = {"better_time": best.better_time, "question": best.question}
         for field, line in shown.items():
@@ -1348,7 +1353,7 @@ async def suggest(user: MyUser) -> TodayView:
             ready=ready,
             did_you_talk=asked,
             suggestion=SuggestionView(
-                person=PersonView(**view(best.person), invited=invited),
+                person=PersonView(**view(best.person), invited=invited, has_app=has_app),
                 reason=best.reason,
                 **shown,
             ),

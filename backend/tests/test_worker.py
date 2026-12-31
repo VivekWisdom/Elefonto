@@ -180,6 +180,13 @@ def test_what_she_told_is_marked_and_only_that(call, saved, monkeypatch, scores,
     assert asked[0]["assistant_said"] == "Rohan told me about a goat"  # not what they said
 
 
+@pytest.mark.parametrize(("relation", "told"), [("mother", True), ("", False)])
+def test_the_companion_knows_the_time_only_where_the_zone_is_known(call, relation, told):
+    call.kept, call.took_back = [], False
+    call.person = replace(call.person, relation=relation)
+    assert ("Now it is" in call.instructions()) is told
+
+
 class NeverAsked(llm.LLM):
     def chat(self, **_request):
         raise AssertionError("nothing should be generated here")

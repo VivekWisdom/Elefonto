@@ -36,7 +36,7 @@ export const TOGETHER_MS = 5_000;
 
 export const isByPhone = (way: unknown): way is ByPhone => way === "line" || way === "whatsapp";
 
-type Who = Pick<Person, "id" | "is_practice" | "is_sample" | "is_adult" | "connection">;
+type Who = Pick<Person, "id" | "is_practice" | "is_sample" | "is_adult" | "connection" | "has_app">;
 
 /** Whether Call makes a phone ring, as far as this page can know. Whoever has an account is rung in the
  * app, and the phones of children never ring. */
@@ -45,10 +45,24 @@ export function ringsPhone(person: Who, me: Me | null | undefined): boolean {
   return person.is_adult && person.connection !== "on";
 }
 
+/** Whether Call makes our app ring on their phone, which the user linked. It comes before their ordinary
+ * phone, because it costs nothing and is what the link was for. Only Call can tell if it still rings. */
+export function ringsApp(person: Who): boolean {
+  return person.has_app && !person.is_practice && !person.is_sample && person.connection !== "on";
+}
+
+/** Whether Call makes any phone of theirs ring. Otherwise there is a link to send. */
+export const ringsThem = (person: Who, me: Me | null | undefined) =>
+  person.connection === "on" || ringsApp(person) || ringsPhone(person, me);
+
 /** The page that Call opens. */
 export function callPage(person: Who, me: Me | null | undefined): string {
-  return `/${ringsPhone(person, me) ? "phone" : "ring"}?person=${person.id}`;
+  return `/${ringsPhone(person, me) && !ringsApp(person) ? "phone" : "ring"}?person=${person.id}`;
 }
+
+/** Their ordinary phone, also for someone whose phone has our app. */
+export const ordinaryPage = (person: Who) =>
+  `/phone?person=${person.id}${ringsApp(person) ? "&phone=1" : ""}`;
 
 /** What has to be settled before their phone can ring, where the page of the call can do it. */
 export function missing(reason: string | null): "number" | "yes" | "still yes" | "on their page" | null {

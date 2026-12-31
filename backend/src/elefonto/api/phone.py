@@ -215,6 +215,16 @@ async def stop(device: MyDevice) -> None:
 # --- ringing
 
 
+async def rung_in_app(user: store.User) -> set[int]:
+    """Whose phone `ring` can reach, as far as we know before the press."""
+    return await store.with_app(user.id) if push.services() else set()
+
+
+def rings_there(person: Person, paired: set[int]) -> bool:
+    """Someone with an account is rung there instead, and a practice call rings no phone."""
+    return person.id in paired and not person.is_practice and person.linked_user_id is None
+
+
 async def ring(call_id: UUID, user: store.User, person: Person) -> bool:
     """Whether at least one of their phones was sent a ring. Call it only after every other check.
 

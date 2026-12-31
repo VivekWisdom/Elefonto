@@ -398,6 +398,7 @@ class Call:
             self.person.age_group,
             () if self.took_back else [one.text for one in self.kept],
             written=self.is_written,
+            knows_time=not details.missing(self.person),
         )
 
     @property

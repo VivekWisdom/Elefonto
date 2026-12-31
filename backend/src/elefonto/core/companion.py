@@ -1,11 +1,13 @@
 """Instructions for the companion's open conversation."""
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
 from .age import MANNER, AgeGroup
 from .language import Language
+from .plan_time import When, when
 from .recap import Kind
 from .words import CALL_WORDS
 
@@ -14,7 +16,8 @@ def recall(language: Language) -> str:
     """Said to the model only, at the start of a later call."""
     return (
         f"Start the chat now. In one short {CALL_WORDS[language].chat.language} question of at most "
-        "fifteen words, ask how one thing from their earlier calls went or is going. Name that thing. "
+        "fifteen words, ask about one thing from their earlier calls. Name that thing. Ask how it went "
+        "only if it is over. If it is still to come, ask about looking forward to it or getting ready. "
         "Don't greet them or introduce yourself again."
     )
 
@@ -32,9 +35,29 @@ def _when(then: datetime, now: datetime) -> str:
     return "today" if days <= 0 else "yesterday" if days == 1 else f"{days} days ago"
 
 
-def _remembered(memories: Sequence[Memory], now: datetime, user: str) -> str:
+# A recap may call a plan a fact or a message. What happened never begins like this.
+_TO_COME = re.compile(
+    r"(?:will|(?:is |are )?going|(?:(?:is |are )?planning|plans|wants|has|needs|intends) to)\b",
+    re.IGNORECASE,
+)
+
+
+def _stands(one: Memory, now: datetime) -> When:
+    if one.kind is not Kind.PLAN and not _TO_COME.match(one.text):
+        return When.OPEN
+    return when(one.text, one.created_at.astimezone(now.tzinfo), now)
+
+
+def _remembered(memories: Sequence[Memory], now: datetime, user: str, knows_time: bool) -> str:
     told = [m for m in memories if m.kind != Kind.AVOID and not m.by_user]
-    known = [f"- {_when(m.created_at, now)}: {m.text}" for m in told]
+    known, ahead = [], []
+    for one in told:
+        stands = _stands(one, now) if knows_time else When.OPEN
+        line = f"- {_when(one.created_at, now)}: {one.text}"
+        if stands is When.AHEAD:
+            ahead.append(line)
+        else:
+            known.append(line + (" (over by now)" if stands is When.OVER else ""))
     right = [f"- {m.text}" for m in memories if m.by_user]
     avoid = [f"- {m.text}" for m in memories if m.kind == Kind.AVOID]
     parts = []
@@ -42,7 +65,12 @@ def _remembered(memories: Sequence[Memory], now: datetime, user: str) -> str:
         parts.append(
             "What they told you in earlier calls, in English notes. Never ask for any of it again. "
             "Bring up one thing at a time, when it fits, and ask what happened next. A plan may "
-            "have happened since then:\n" + "\n".join(known)
+            "have happened since then, or not yet:\n" + "\n".join(known)
+        )
+    if ahead:
+        parts.append(
+            "Still to come, as they told you earlier. It hasn't happened yet, so never ask whether it is "
+            "done or how it went. You can look forward to it with them:\n" + "\n".join(ahead)
         )
     if right:
         parts.append(
@@ -91,6 +119,14 @@ def were_told(count: int, answers: Mapping[str, Mapping] | None) -> list[int]:
     return [n for n in range(count) if answers[f"note_{n + 1}"]["noul"] >= TOLD]
 
 
+def _clock(now: datetime, person: str) -> str:
+    said = f"{now:%A} {now.day} {now:%B %Y}, {now.hour % 12 or 12}:{now:%M} {now:%p}"
+    return (
+        f"Now it is {said} for {person}. Use it only to understand when something is, and never say the "
+        "time or the date unless they ask or speak of it.\n\n"
+    )
+
+
 def instructions(
     user: str,
     person: str,
@@ -102,8 +138,12 @@ def instructions(
     kept: Sequence[str] = (),
     *,
     written: bool = False,
+    knows_time: bool = True,
 ) -> str:
-    remembered = _allowed(kept, user, person) + (_remembered(memories, now, user) if now else "")
+    """`now` is on their clock. Without `knows_time` that is a guess, so only the days since are told."""
+    remembered = _clock(now, person) if now and knows_time else ""
+    remembered += _allowed(kept, user, person)
+    remembered += _remembered(memories, now, user, knows_time) if now else ""
     unless = " or for something they wrote down below" if kept else ""
     speech = CALL_WORDS[language].chat
     manner = MANNER.get(age)
@@ -140,6 +180,7 @@ already told you, and use the names and details they gave.
 - If they say they don't know someone, accept it in a word, without the name. Never bring that \
 person up again, even if it is {user}.
 - If they say they don't know something or don't want to talk about it, leave that subject.
+- What they say they will do later hasn't happened yet: never ask whether they have done it.
 - Never ask about their day in general again, or how they are.
 - When they run out of things to say, go back to a person, place or plan they mentioned earlier.{subjects}
 - Talk about their life, not about {user}. Bring {user} up only if they do{unless}.

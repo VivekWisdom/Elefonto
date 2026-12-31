@@ -125,4 +125,4 @@ export function BroughtCall({ id, name, personId, brought, onChange }: Props) {
 }
 
 /** Only real grown-ups without an account in the app are rung at a set time. */
-const WHO = { is_practice: false, is_sample: false, is_adult: true, connection: "none" } as const;
+const WHO = { is_practice: false, is_sample: false, is_adult: true, connection: "none", has_app: false } as const;

@@ -48,6 +48,8 @@ export type Person = {
   connection: "none" | "on" | "ended";
   /** An invitation to connect is still open. */
   invited: boolean;
+  /** They have no account, but their phone rings in our app: it was paired with a link of the user's. */
+  has_app: boolean;
   /** Added only to be invited: nobody has said who they are, how old, or where. */
   details_missing: boolean;
   /** Heard after a phone call. Our calls are paused until the user has asked them. */

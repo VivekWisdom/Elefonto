@@ -585,6 +585,99 @@ test("someone who may need help stands above the buttons while the page waits", 
   assert.ok(!links().some(([, to]) => to === "/help#h1"), "a press would end the talk");
 });
 
+// --- a relative's phone that has our app, without an account
+
+const APP = { has_app: true };
+async function ringApp(me: object = ALL, more: object = {}, rings = true, props: object = {}) {
+  answers["/api/people"] = [{ ...person, ...APP, ...more }];
+  answers["/api/me"] = me;
+  answers["POST /api/calls"] = { id: "c3", host_key: "k", person: name, language: "hi", rings };
+  answers["/api/calls/c3"] = { state: "waiting" };
+  return show(RingScreen, { personId: String(id), inSetup: false, byLink: false, way: "recorded", ...props }, en, me);
+}
+
+test("Call leads to the page that rings their app, whether or not ordinary phones are rung", async () => {
+  const { TodayScreen } = await import("../app/(app)/today-screen.tsx");
+  const { PersonScreen } = await import("../app/(app)/people/[id]/person-screen.tsx");
+  const paired = { ...person, ...APP };
+  const today = space("/api/today") as { suggestion: object };
+  for (const me of [ALL, plain]) {
+    assert.equal(phones.callPage(paired, me), `/ring?person=${id}`);
+    answers["/api/me"] = me;
+    answers["/api/today"] = { ...today, suggestion: { ...today.suggestion, person: paired } };
+    for (const path of [PATH, `${PATH}?beside_chat=true`]) answers[path] = { ...(space(PATH) as object), ...paired };
+    await show(TodayScreen, {}, en, me);
+    assert.ok(links().some(([text, to]) => text === en.ring.callNow && to === `/ring?person=${id}`));
+    assert.ok(!links().some(([text]) => text === en.sendLink));
+    open!.leave();
+    await show(PersonScreen, { id: String(id) }, en, me);
+    assert.ok(links().some(([text, to]) => text === en.ring.call(name) && to === `/ring?person=${id}`));
+    assert.ok(!links().some(([text]) => text === en.sendLink));
+    open!.leave();
+  }
+});
+
+test("someone under 18 with the app is rung there, but someone with an account or a practice isn't", () => {
+  assert.equal(phones.ringsApp({ ...person, ...APP, is_adult: false }), true);
+  for (const other of [{ is_practice: true }, { is_sample: true }, { connection: "on" }, { has_app: false }] as const) {
+    assert.equal(phones.ringsApp({ ...person, ...APP, ...other }), false);
+  }
+});
+
+test("one press rings their app, with nothing about a link before it", async () => {
+  await ringApp();
+  assert.deepEqual(open!.went, [], "it doesn't go on to the page for ordinary phones");
+  assert.ok(open!.text().includes(t.aboutJoin));
+  assert.ok(!open!.text().includes(en.ring.appOrLink));
+  assert.ok(buttons().includes(en.ring.callNow) && !buttons().includes(en.ring.makeLink));
+  await open!.press(en.ring.callNow);
+  assert.equal(posts("/api/calls"), 1);
+  await shows(en.ring.phoneRinging);
+  assert.ok(open!.text().includes(en.ring.ifNoAnswer));
+});
+
+test("if the app is gone from their phone by then, there is the link", async () => {
+  await ringApp(ALL, {}, false);
+  await open!.press(en.ring.callNow);
+  await shows(en.ring.nowSend(name));
+});
+
+test("outside the times that suit them it asks first, and speaks of no link", async () => {
+  await ringApp(ALL, { suits_now: false });
+  await open!.press(en.ring.callNow);
+  assert.equal(posts("/api/calls"), 0);
+  assert.ok(open!.text().includes(en.ring.callAnyway(name)) && !buttons().includes(en.ring.confirm));
+  await open!.press(en.ring.callNow);
+  assert.equal(posts("/api/calls"), 1);
+});
+
+test("their ordinary phone and a link are still there, as another way", async () => {
+  const phone = [t.onTheirPhone, `/phone?person=${id}&phone=1`];
+  const link = [en.account.linkInstead, `/ring?person=${id}&link=1`];
+  await ringApp();
+  for (const one of [phone, link]) assert.ok(links().some((found) => String(found) === String(one)), one[0]);
+  open!.leave();
+  await ringApp(plain); // no ordinary phone is rung for this user
+  assert.ok(!links().some(([text]) => text === t.onTheirPhone));
+  assert.ok(links().some((found) => String(found) === String(link)));
+  open!.leave();
+  await ringApp(ALL, {}, true, { byLink: true });
+  assert.ok(buttons().includes(en.ring.makeLink) && !open!.text().includes(t.aboutJoin));
+});
+
+test("the page for ordinary phones leads to their app, unless that phone was asked for", async () => {
+  assert.deepEqual((await phone({}, ALL, APP)).went, [`/ring?person=${id}`]);
+  open!.leave();
+  answers[PATH] = { ...person, ...APP };
+  answers[`${PATH}/ways`] = best;
+  await show(PhoneScreen, { personId: String(id), ordinary: true }, en, ALL);
+  assert.deepEqual(open!.went, []);
+  assert.ok(buttons().includes(en.ring.callNow));
+  open!.leave();
+  // Nothing can ring any more once they are there: the page that says why, not a circle.
+  assert.deepEqual((await ringBy("line", { way: "link", cannot: "no_number" }, APP)).went, [`/phone?person=${id}&phone=1`]);
+});
+
 // --- our own line and WhatsApp, where the AI is in the room
 
 const CALLED = "/api/calls/c2";

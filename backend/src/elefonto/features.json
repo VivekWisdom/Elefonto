@@ -592,6 +592,12 @@
       "On the second call the AI uses the line that you corrected, and never the one that you had forgotten.",
       "After the change only the new line is there. A line that you wrote yourself stays as you wrote it.",
       "After the called side deleted it, there are no lines and none come back. Your page doesn’t say why."
+    ],
+    "thorough": [
+      {
+        "do": "Tell the AI in one call about something at a time later today, such as phoning somebody at ten at night. Hang up, and make another call at once.",
+        "then": "It may look forward to it with you, but never asks whether you have done it. A call on the next day may ask how it went."
+      }
     ]
   },
   {
@@ -1215,10 +1221,11 @@
     "steps": [
       "On a person’s page open their settings and press [Make an app link].",
       "Open it on their phone, agree there, and lock the phone.",
-      "Call them."
+      "Press [Call] on their page or on Today. It says that their phone rings. Press [Call now]."
     ],
     "good": [
       "The link works once, within 24 hours.",
+      "You need no number and no link: the page with the call has one button, [Call now].",
       "Their phone rings, and without an answer the page offers a link instead.",
       "Agreeing in the app is their yes."
     ],
@@ -1234,6 +1241,10 @@
       {
         "do": "Press the red button in place of picking up.",
         "then": "The page offers a link instead."
+      },
+      {
+        "do": "Before you call, open [Another way] on that page.",
+        "then": "A link is there, and where phones can be rung also their ordinary phone. Neither asks for the app again."
       },
       {
         "do": "Swipe the app away, lock the phone and call again.",
