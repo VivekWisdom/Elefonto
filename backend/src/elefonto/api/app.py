@@ -53,6 +53,7 @@ from .. import unused as unused_spaces
 from ..config import app_name, local_owner, owner_code, phone_id
 from ..core import (
     availability,
+    deactivated,
     details,
     family,
     incoming,
@@ -243,6 +244,7 @@ SIGNED_IN_FOR = timedelta(days=90)
 SIGN_IN_TAKES = timedelta(minutes=10)
 DETAILS_MISSING = "details_missing"
 COME_BACK_TO = {"connect": "/connect"}  # after signing in. Never an address from a link
+DEACTIVATED = "deactivated"  # the account of whoever asks
 OUTSIDE_THEIR_TIMES = "outside_their_times"  # not a refusal: the user can confirm and go ahead
 SPACES_TAKE = (
     60  # seconds, at most, for deleting expired spaces. The clean-up has 120 for everything
@@ -609,6 +611,7 @@ class Me(BaseModel):
     # they are told outside the page of a call that somebody is free, so that page says if it is in front
     tells_free: bool
     paused: list[Feature]  # of these, the ones where nothing new can be made at the moment
+    deactivated: bool  # by the owner of the app: they can read and delete, and reach nobody
     notify_key: str | None  # for this user's browsers. None: there are no notifications
 
 
@@ -669,12 +672,20 @@ def user_key(space: Annotated[str | None, Cookie()] = None) -> str:
 Key = Annotated[str, Depends(user_key)]
 
 
-async def my_user(key: Key) -> store.User:
+def refuse_if_deactivated(user: store.User, request: Request) -> None:
+    """One gate for every route. What isn't on the list in `core/deactivated.py` is refused."""
+    route = request.scope.get("route")
+    if user.is_deactivated and not deactivated.may(request.method, getattr(route, "path", None)):
+        raise HTTPException(403, DEACTIVATED)
+
+
+async def my_user(key: Key, request: Request) -> store.User:
     user, _ = await asyncio.gather(store.find_user(key), switches.fresh())
     if user is None and key == OWNER:
         return await store.new_user(OWNER)
     if user is None:
         raise HTTPException(401, "This space has expired")
+    refuse_if_deactivated(user, request)
     usage.is_here(user)
     return user
 
@@ -689,6 +700,8 @@ async def my_person(person_id: int, user: Annotated[store.User, Depends(my_user)
 async def allow(kind: limits.Kind, user: store.User, *, goes_on: bool = False) -> None:
     """Counts what a visitor uses, and stops them at the daily limits, also the one for money unless
     it `goes_on` from something that has begun. Never limits the owner."""
+    if user.is_deactivated and not goes_on and not deactivated.may_use(kind):
+        raise HTTPException(403, DEACTIVATED)
     if user.is_visitor and (reason := await budget.use(kind, user, goes_on=goes_on)):
         raise HTTPException(429, reason)
 
@@ -870,7 +883,7 @@ async def answer(
     if (
         call is None
         or call.kind != "jumbo"  # between two accounts: api/direct.py
-        or call.user.expired
+        or call.user.links_are_over
         or datetime.now(UTC) - call.created_at > LINK_LASTS
         or call.answers >= limits.ANSWERS
     ):
@@ -2009,6 +2022,7 @@ def how_reported(user: store.User) -> str:
 async def me(user: MyUser, key: Key) -> Me:
     recorded = {saved.style for saved in user.voices}
     brings = timed_calls.may_use(user) is not None and bool(bring_in.ways())
+    tells = switches.allows(Feature.TELL) and not user.is_deactivated  # he could do nothing
     styles = [
         StyleView(
             style=style,
@@ -2038,12 +2052,12 @@ async def me(user: MyUser, key: Key) -> Me:
         sees_numbers=phone_access.may_enter(user, key),
         can_send_messages=messages.is_on(),
         can_keep_words=kept_words.is_on() and user.auth_user_id is not None,
-        can_tell=telling.is_on() and switches.allows(Feature.TELL),
-        tell_speaks=telling.speaks() and switches.allows(Feature.TELL),
+        can_tell=telling.is_on() and tells,
+        tell_speaks=telling.speaks() and tells,
         mammi_can_answer=mammi_is_on(),
-        tell_stays=telling.stays() and switches.allows(Feature.TELL),
-        tell_talks=telling.talks() and switches.allows(Feature.TELL),
-        tell_live=telling.is_live() and switches.allows(Feature.TELL),
+        tell_stays=telling.stays() and tells,
+        tell_talks=telling.talks() and tells,
+        tell_live=telling.is_live() and tells,
         can_chat=chats.is_on(),
         can_guard=guards.may_try(user),
         sees_guard=guards.guard.is_on() and (user.is_owner or user.auth_user_id is not None),
@@ -2060,6 +2074,7 @@ async def me(user: MyUser, key: Key) -> Me:
         takes_missed_calls=phone_ways.may_take_missed(user),
         phone_money=phone_ways.pays(user),
         paused=paused_for(user),
+        deactivated=user.is_deactivated,
         notify_key=notify.public_key(),
     )
 

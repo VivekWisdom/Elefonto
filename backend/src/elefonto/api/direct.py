@@ -136,7 +136,8 @@ async def call(user: MyAccount, wanted: Wanted) -> NewDirect:
     if theirs is None or rung is None:
         raise HTTPException(409, Refusal.NO_CONSENT)
     await allow(limits.Kind.DIRECT, user)
-    silent = reason is Refusal.OUTSIDE_HOURS
+    # The same answer for a deactivated account, so that nobody learns of it from us.
+    silent = reason is Refusal.OUTSIDE_HOURS or rung.is_deactivated
     call_id = await direct.new(person.id, theirs.id, silent=silent)
     if not silent:
         # They may have ended the connection while all of this was looked up.
@@ -159,6 +160,8 @@ async def who_rings(user: Anyone) -> Incoming:
         # The guard rings only the owner for now, whose open page has to go on asking.
         return Incoming(connected=guards.is_on() and user.is_owner, call=None)
     found = await direct.ringing_for(user.id)
+    if found and found.caller.user.is_deactivated:
+        found = None
     ring = found and Rings(id=found.id, name=found.rung.person.name, person_id=found.rung.person.id)
     return Incoming(connected=True, call=ring)
 
@@ -166,7 +169,7 @@ async def who_rings(user: Anyone) -> Incoming:
 async def _say_missed(call: Direct) -> None:
     """A plain line in place of the ring. Only once somebody's phone did ring, and never after they
     declined. The caller learns nothing of it."""
-    if not switches.allows(Feature.MISSED_LINE):
+    if not switches.allows(Feature.MISSED_LINE) or call.caller.user.is_deactivated:
         return
     user, caller = call.rung.user, call.rung.person
     note = notify.Note(notify.Kind.DIRECT_MISSED, caller, str(call.id))
@@ -204,6 +207,8 @@ async def answer(mine: MyCall) -> Access:
     [person] = await accounts.with_their_side(call.rung.user.id, [call.rung.person])
     if not connected(person):
         raise HTTPException(409, Refusal.STOPPED)
+    if call.caller.user.is_deactivated:
+        raise HTTPException(409, "over")
     if not await direct.answer(call):
         raise HTTPException(409, "over")
     return _access(call.id, RELATIVE)

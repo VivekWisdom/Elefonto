@@ -34,6 +34,8 @@ server at the moment the call ends. The last one was chosen.
   costs money runs.
 - Their open links, invites and family calls are over. Their set-time calls don't go out. A call that
   rings somebody can't be answered any more. A talk that goes on isn't cut.
+- The phone line still answers people who ring a deactivated account: a stop and a call for help come in
+  there. Leaving a message for somebody harasses nobody.
 - Others who ring them get "silent", as outside somebody's hours, so nobody learns of it.
 - Every page with tabs says that the account is deactivated, what still works, and how to write to us.
 - A deleted account can sign up anew. Its connections are gone with it, so it reaches nobody without a

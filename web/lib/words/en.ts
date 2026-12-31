@@ -42,6 +42,11 @@ export const en = {
   },
   nav: { today: "Today", calendar: "Calendar", people: "Circles", settings: "Settings" },
   loadFailed: "This page couldn’t load. Try again in a moment.",
+  deactivated: {
+    title: "Your account is deactivated for now",
+    body: "You can’t call, write to or invite anyone from here, and links you sent don’t open. You can read and delete everything. Nothing of yours was deleted.",
+    write: "Think this is a mistake? Write to us",
+  },
 
   welcome: {
     title: "You need a space to see this",

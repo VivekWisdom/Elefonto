@@ -9,7 +9,7 @@ import asyncio
 import secrets
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Cookie, HTTPException
+from fastapi import APIRouter, Cookie, HTTPException, Request
 from pydantic import AfterValidator, BaseModel, Field
 
 from .. import notify, rings, store
@@ -96,7 +96,7 @@ async def invite(user: MyAccount, person: MyPerson, sent: Sender) -> Invite:
 def _still_open(found: store.Paired, user: store.User) -> bool:
     """It was made for one person, who may have got another account or said stop since."""
     person = found.person
-    if not person.is_adult:
+    if not person.is_adult or found.user.links_are_over:
         return False
     if person.linked_user_id:
         return person.linked_user_id == user.id
@@ -104,14 +104,16 @@ def _still_open(found: store.Paired, user: store.User) -> bool:
 
 
 @router.post("/connect/look")
-async def look(sent: Looking, space: Annotated[str | None, Cookie()] = None) -> Found:
+async def look(
+    sent: Looking, request: Request, space: Annotated[str | None, Cookie()] = None
+) -> Found:
     """Who sent it. In the body, so that the code stays out of every log."""
     found = await accounts.find_invite(phone.fingerprint(sent.code))
-    if found is None:
+    if found is None or found.user.links_are_over:
         raise GONE
     texts = chat.is_open()
     try:
-        user = await me(space)
+        user = await me(request, space)
     except HTTPException:  # they sign in next
         writes = await kept_chats.does(found.user)
         return Found(name=found.user.name, state="open", knows=False, writes=writes, texts=texts)

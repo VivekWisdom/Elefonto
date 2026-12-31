@@ -340,6 +340,9 @@ async def of_link(code: str) -> sent_ones.Sent:
 async def waiting(code: str, *, text: bool | None = None) -> sent_ones.Sent:
     """`text`: only a text, or only a message in a voice."""
     found = await of_link(code)
+    # A stop by the same link still counts: `stop` asks `of_link`.
+    if found.user.is_deactivated:
+        raise HTTPException(404, "This link has expired")
     if text not in (None, found.message.is_text) or found.person.is_practice:
         raise HTTPException(404, "This link has expired")
     if reason := why_not_reach(found.person, datetime.now(UTC)):

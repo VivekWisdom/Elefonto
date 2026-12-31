@@ -516,3 +516,12 @@ def test_an_answer_to_a_text_shows_on_today(texts):
     assert (found["name"], found["urgent"]) == ("Mammi", False)
     row(texts)["answered_at"] = (NOW - timedelta(days=3)).isoformat()
     assert texts.me.get("/api/messages/answers").json() == []
+
+
+def test_the_link_of_a_deactivated_account_is_over_but_a_stop_still_counts(texts):
+    code = send(texts).json()["code"]
+    texts.user(texts.me)["deactivated_at"] = store._now()
+    assert opened(texts, code).status_code == 404
+    assert answer(texts, code).status_code == 404
+    assert their(texts, "stop", json={"code": code}).status_code == 204
+    assert texts.mother["stopped_at"]

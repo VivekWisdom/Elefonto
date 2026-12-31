@@ -24,7 +24,7 @@ def sent(monkeypatch):
             row |= {"setup_step": "how", "setup_paused": False, "language": "en"}
             row |= {"is_owner": False, "auth_user_id": None, "network": None}
             row |= {"speaks_as": None, "phone_access": False, "email": None, "adult_said_at": None}
-            row |= {"is_judge": False, "test_user_id": None}
+            row |= {"is_judge": False, "test_user_id": None, "deactivated_at": None}
             row |= {"voice_reports": 0, "voice_reported_at": None}
             return [row | rows[-1][1]] if rows else []
         if table == "people" and method == "POST":

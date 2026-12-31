@@ -19,6 +19,8 @@ type Account = {
   since: string;
   phone_access: boolean;
   is_admin: boolean;
+  /** They can read and delete, and reach nobody. */
+  deactivated: boolean;
   /** The first number answers for them. */
   has_line: boolean;
   /** A day, never a time. */
@@ -71,9 +73,9 @@ export function Accounts({ canSearch, shut, onChange }: { canSearch: boolean; sh
     void run(async () => (email ? look(email, 0) : setFound(null)));
   }
 
-  const change = (email: string, allowed: boolean) =>
+  const change = (path: string, json: object) =>
     run(async () => {
-      await api("/api/access", { method: "PUT", json: { email, allowed } });
+      await api(path, { method: "PUT", json });
       onChange();
       reload();
       if (found) await look(found.email, found.page);
@@ -163,7 +165,7 @@ export function Accounts({ canSearch, shut, onChange }: { canSearch: boolean; sh
 type OneProps = {
   account: Account;
   busy: boolean;
-  onChange: (email: string, allowed: boolean) => Promise<void>;
+  onChange: (path: string, json: object) => Promise<void>;
 };
 
 /** One line, and what they use once it is opened. */
@@ -173,6 +175,7 @@ function One({ account, busy, onChange }: OneProps) {
   const about = [
     t.since(day(since)),
     is_admin && t.admin,
+    account.deactivated && t.isDeactivated,
     last_used_on && t.lastActive(dayOf(last_used_on)),
     spent !== null && t.costs28(rupees(spent)),
     account.spent_today && t.spentToday,
@@ -188,6 +191,7 @@ function One({ account, busy, onChange }: OneProps) {
       }
     >
       <Access account={account} busy={busy} onChange={onChange} />
+      <Active account={account} busy={busy} onChange={onChange} />
       {open && <OneAccount id={account.id} />}
     </Fold>
   );
@@ -205,7 +209,7 @@ function Access({ account, busy, onChange }: OneProps) {
         question={(may ? t.askTake : t.askGive)(name)}
         yes={may ? t.take : t.give}
         busy={busy}
-        onYes={() => void onChange(email, !may).then(() => setAsking(false))}
+        onYes={() => void onChange("/api/access", { email, allowed: !may }).then(() => setAsking(false))}
         onNo={() => setAsking(false)}
       />
     );
@@ -233,5 +237,48 @@ function Access({ account, busy, onChange }: OneProps) {
       </div>
       {!email && <p className={hint}>{t.noEmail}</p>}
     </>
+  );
+}
+
+/** Whether they can reach anyone. For somebody who harasses others: it deletes nothing. */
+function Active({ account, busy, onChange }: OneProps) {
+  const { id, name, email, deactivated: off, is_admin } = account;
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState(false);
+  if (is_admin) return null;
+  const to = off ? t.activate : t.deactivate;
+  if (asking) {
+    return (
+      <AskFirst
+        question={(off ? t.askActivate : t.askDeactivate)(name)}
+        yes={to}
+        busy={busy}
+        onYes={() =>
+          void onChange(`${PATH}/${id}/deactivated`, { deactivated: !off }).then(() => setAsking(false))
+        }
+        onNo={() => setAsking(false)}
+      >
+        <p className={hint}>{off ? t.whatActivates : t.whatDeactivates}</p>
+      </AskFirst>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p className={`min-w-0 text-lg ${off ? "text-danger" : ""}`}>{off ? t.isDeactivated : t.isActive}</p>
+      <button
+        type="button"
+        autoFocus={asked}
+        aria-disabled={busy}
+        aria-label={`${to}: ${email ?? name}`}
+        onClick={() => {
+          if (busy) return;
+          setAsking(true);
+          setAsked(true);
+        }}
+        className={small}
+      >
+        {to}
+      </button>
+    </div>
   );
 }

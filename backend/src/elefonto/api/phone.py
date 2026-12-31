@@ -136,7 +136,7 @@ async def waiting(request: Request, code: str) -> store.Paired:
     """Whose code it is. Used, expired, unknown and never made all look the same."""
     refuse_guesses(request)
     found = await store.find_invite(fingerprint(code))
-    if found is None or found.user.expired:
+    if found is None or found.user.links_are_over:
         count_a_guess(request)
         raise HTTPException(404, "This code doesn't work any more")
     if found.person.stopped_at:

@@ -102,8 +102,11 @@ export function explain(error: unknown, otherwise: string, t: Words) {
   return otherwise;
 }
 
-/** The message when a limit was reached, or null for any other problem. */
+/** The message when a limit was reached or their account is deactivated, or null for any other problem. */
 export function limitReached(error: unknown, t: Words) {
+  if (error instanceof ApiError && error.status === 403 && error.detail === "deactivated") {
+    return t.deactivated.title;
+  }
   const full = whyFull(error);
   return full && t.limits[full];
 }

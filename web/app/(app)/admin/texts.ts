@@ -241,6 +241,15 @@ export const t = {
   take: "Take it back",
   askGive: (who: string) => `Let ${who} use the phone line? The AI can then ring phones for them.`,
   askTake: (who: string) => `Take the phone line away from ${who}?`,
+  isDeactivated: "Deactivated",
+  isActive: "Active",
+  deactivate: "Deactivate",
+  activate: "Activate again",
+  askDeactivate: (who: string) => `Deactivate ${who}?`,
+  whatDeactivates:
+    "They can’t call, write to or invite anyone, the AI rings nobody for them, and links they sent stop. They can still sign in, read, delete and write to you. Nothing is deleted, and a talk that goes on isn’t cut. Their screens say it. Whoever rings them only hears that their phone stays silent.",
+  askActivate: (who: string) => `Activate ${who} again?`,
+  whatActivates: "Everything works again at once. Calls at set times go out from the next one on.",
   noEmail: "This account has no email, so it can’t be changed here.",
 
   going: en.numbers.title,
@@ -702,6 +711,10 @@ export function changed(change: Change): string {
   if (kind === "sentence") return elephant.deleted;
   if (kind === "feedback") return `Feedback ${key}: ${now}`;
   if (kind === "test_user") return now === "removed" ? "A test user was removed" : `A test user was added, ${now}`;
+  if (what === "deactivated") {
+    const who = about ?? t.deleted;
+    return now === "yes" ? `Deactivated ${who}` : `Activated ${who} again`;
+  }
   if (what === "phone_access") return `Phone line for ${about ?? t.deleted}: ${old} → ${now}`;
   return `${what}: ${old} → ${now}`;
 }

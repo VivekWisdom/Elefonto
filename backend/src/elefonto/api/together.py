@@ -484,7 +484,9 @@ async def _may_come(call: Together) -> bool:
     """Once for each call, only while the user waits, and never after a stop or an emergency."""
     if rules.state_of(call.at) not in (State.RINGING, State.ASKING):
         return False
-    if call.person.stopped_at or not switches.allows(Feature.TOGETHER):
+    if call.user.is_deactivated or call.person.stopped_at:
+        return False
+    if not switches.allows(Feature.TOGETHER):
         return False
     since = call.at.rang_at
     if await live.needs_help(call.user.id, call.person.id, since, Via.RING_OUT):

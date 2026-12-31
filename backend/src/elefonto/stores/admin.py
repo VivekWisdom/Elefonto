@@ -196,6 +196,18 @@ async def by_id(user_ids: Iterable[int]) -> dict[int, Account]:
     return {row["id"]: store._pick(Account, row) for row in rows}
 
 
+async def deactivated_among(user_ids: Iterable[int]) -> set[int]:
+    wanted = sorted(set(user_ids))
+    if not wanted:
+        return set()
+    params = {
+        "id": f"in.({','.join(map(str, wanted))})",
+        "deactivated_at": "not.is.null",
+        "select": "id",
+    }
+    return {row["id"] for row in await store._send("GET", "users", params=params)}
+
+
 # --- the log. The database lets nobody change a line, or delete one of the last year, our server neither
 
 

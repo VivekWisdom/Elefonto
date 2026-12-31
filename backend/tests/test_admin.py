@@ -59,6 +59,7 @@ LOOKS = [
 CHANGES = [
     ("PUT", "/line", {"email": TARA, "id": 2}),
     ("PUT", "/feature", {"feature": "chat", "on": False}),
+    ("PUT", "/accounts/2/deactivated", {"deactivated": True}),
     ("PUT", "/budget", {"everyone": 500, "each": 20}),
     ("POST", "/test-users", {"name": "ravi"}),
     ("DELETE", "/test-users/1", None),
@@ -178,6 +179,7 @@ def test_nobody_can_make_anyone_an_admin_here(home):
 
 ACCOUNT = {
     *("id", "name", "email", "since", "phone_access", "is_admin", "has_line"),
+    "deactivated",
     *("last_used_on", "rupees", "spent_today"),
 }
 ACCOUNTS = {"total", *(f"accounts.{name}" for name in ACCOUNT)}
@@ -247,6 +249,7 @@ FIELDS = {
         *("calls_month", "limits_reached"),
         *(f"costs.{name}" for name in COSTS),
     },
+    ("PUT", "/api/admin/accounts/{user_id}/deactivated"): set(),
     ("GET", "/api/admin/log"): {"at", "by", "what", "about", "old", "new"},
     ("POST", "/api/admin/line/look"): {"id", "name", "email", "reaches", "join"},
     ("PUT", "/api/admin/line"): set(),

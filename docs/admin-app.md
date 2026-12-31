@@ -58,7 +58,7 @@ How the switches are read (`backend/src/elefonto/switches.py`): beside the user 
 
 | Screen | What it shows | What it can do |
 |---|---|---|
-| **Accounts** | Name, email, signed in since, last used (a day, not a time), number of calls, cost this month | Search by email. Pause an account, end its sessions |
+| **Accounts** | Name, email, signed in since, last used (a day, not a time), number of calls, cost this month | Search by email. **Deactivate an account, and activate it again** (built on 31 December: `users.deactivated_at`, `core/deactivated.py`). Not built: end its sessions |
 | **Features** | Each feature: off, named accounts, or everyone | Switch it, for all or for one account, without a deploy |
 | **Limits** | Daily limits and how much is used | Change them, for all or for one account |
 | **Costs** | Sarvam and LiveKit, by day and by feature | Set a daily amount at which paid features switch off by themselves |
@@ -121,5 +121,5 @@ Three places decide, and the strictest wins:
 ## To decide
 
 - Whether helpers are needed at all in the first year.
-- Whether people are told when an admin pauses their account. Recommended: yes, on the screen, with the contact address.
+- ~~Whether people are told when an admin deactivates their account.~~ Decided on 31 December: yes, above every page with tabs, with the way to write to us.
 - What an account may cost before it needs a paid plan.

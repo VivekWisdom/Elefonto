@@ -89,7 +89,7 @@ async def prepare(
 
 async def over_the_limit(user: store.User) -> bool:
     """For everyone: `allow` would let accounts through."""
-    return await budget.use(limits.Kind.ASK, user) is not None
+    return user.is_deactivated or await budget.use(limits.Kind.ASK, user) is not None
 
 
 async def translate(

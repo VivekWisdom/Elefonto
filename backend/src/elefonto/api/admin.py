@@ -10,7 +10,7 @@ and feedback have their own files.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Collection, Coroutine
 from datetime import date, datetime
 from functools import partial
 from typing import Annotated, Literal
@@ -80,11 +80,15 @@ class Overview(BaseModel):
     testing: bool  # the page with the test steps is there, so not on the live site
 
 
+DEACTIVATED = "deactivated"  # in the log
+
+
 class AccountView(Who):
     id: int
     since: datetime
     phone_access: bool
     is_admin: bool
+    deactivated: bool  # by an admin: they can read and delete, and reach nobody
     has_line: bool  # the first line answers for them, whatever `phone_access` says
     # None before the migration for costs, and for a day also while they haven't been here since.
     last_used_on: date | None = None  # a day, and never a time
@@ -107,6 +111,10 @@ class Found(Who):
     id: int  # it comes back with the yes, so that nobody else is linked than the one who was shown
     reaches: bool  # as above, to be said before the line is linked
     join: bool  # whether Join would be there for them
+
+
+class Deactivated(BaseModel, extra="forbid"):
+    deactivated: bool
 
 
 class ChangeView(BaseModel):
@@ -359,7 +367,7 @@ async def switch(owner: TheOwner, request: Request) -> None:
 # --- accounts
 
 
-def _shown(one: admin.Account) -> dict:
+def _shown(one: admin.Account, deactivated: Collection[int]) -> dict:
     own = _own()
     return {
         "id": one.id,
@@ -372,6 +380,7 @@ def _shown(one: admin.Account) -> dict:
         "last_used_on": getattr(one, "last_used_on", None),
         "rupees": getattr(one, "rupees", None),
         "spent_today": budget.is_over(one.id),
+        "deactivated": one.id in deactivated,
     }
 
 
@@ -386,7 +395,9 @@ async def _page(
         total, accounts = found.total, found.accounts
     except store.Missing:
         total, accounts = None, await before()
-    return AccountsPage(total=total, accounts=[AccountView(**_shown(one)) for one in accounts])
+    closed = await admin.deactivated_among(one.id for one in accounts)
+    shown = [AccountView(**_shown(one, closed)) for one in accounts]
+    return AccountsPage(total=total, accounts=shown)
 
 
 @router.get("/accounts")
@@ -412,8 +423,9 @@ async def read_account(
 ) -> OneAccount:
     """How much one account uses, and nothing of what is in its space."""
     try:
-        found, spent, reached, _ = await asyncio.gather(
+        found, closed, spent, reached, _ = await asyncio.gather(
             admin.one(user_id),
+            admin.deactivated_among([user_id]),
             costs.read(user_id),
             store.limits_reached(user_id),
             budget.fresh(),
@@ -423,11 +435,31 @@ async def read_account(
     if found is None:
         raise HTTPException(404, "Not Found")
     return OneAccount(
-        **_shown(found) | {"rupees": spent["rupees_lately"]},
+        **_shown(found, closed) | {"rupees": spent["rupees_lately"]},
         calls_month=found.calls_month,
         limits_reached=reached,
         costs=costs_page.Costs(**costs_page.view(spent)),
     )
+
+
+@router.put("/accounts/{user_id}/deactivated", status_code=204)
+async def deactivate(
+    owner: TheOwner, user_id: Annotated[int, Path(ge=1, le=2**53)], request: Request
+) -> None:
+    """It then reaches nobody, and deletes nothing. `core/deactivated.py` says what goes on. Never for
+    an admin, who could then not undo it."""
+    sent = await sent_as(Deactivated, request)
+    user = await store.find_user_by_id(user_id)
+    if user is None or not user.auth_user_id:
+        raise HTTPException(404, "Not Found")
+    if user.is_owner:
+        raise HTTPException(409, "admin")
+    if user.is_deactivated is sent.deactivated:
+        return
+    old, new = ("yes" if each else "no" for each in (user.is_deactivated, sent.deactivated))
+    values = {"deactivated_at": store._now() if sent.deactivated else None}
+    async with admin.written_down(owner.id, DEACTIVATED, old, new, [user_id]):
+        await store.change_user(user_id, **values)
 
 
 # --- who changed what
@@ -458,7 +490,9 @@ async def read_log(_owner: TheOwner) -> list[ChangeView]:
             at=one.at,
             by=called(one.by_user),
             what=one.what,
-            about=called(one.about_user) if one.what.endswith(PHONE_ACCESS) else None,
+            about=called(one.about_user)
+            if one.what.endswith((PHONE_ACCESS, DEACTIVATED))
+            else None,
             old=called(one.old_value) if about_a_line(one) else one.old_value,
             new=called(one.new_value) if about_a_line(one) else one.new_value,
         )

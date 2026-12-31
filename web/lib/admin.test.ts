@@ -33,7 +33,7 @@ const overview = {
     { feature: "plan_agent", state: "not_set_up" },
   ],
 };
-const account = { id: 2, last_used_on: "2026-12-20", rupees: 12.5, spent_today: false, name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, has_line: false };
+const account = { id: 2, last_used_on: "2026-12-20", rupees: 12.5, spent_today: false, name: "Tara", email: TARA, since: "2026-12-12T08:00:00Z", phone_access: false, is_admin: false, deactivated: false, has_line: false };
 const tara = { id: 2, name: "Tara", email: TARA, reaches: true, join: true };
 
 const days = Array.from({ length: 28 }, (_, n) => ({ day: `2026-12-${String(n + 1).padStart(2, "0")}`, rupees: n }));
@@ -658,6 +658,34 @@ test("the list names who reached their amount, and the log says which amount was
 });
 
 // --- accounts
+
+test("an account is deactivated only after a question, an admin never, and activated again", async () => {
+  const { t, changed } = await texts();
+  const shown = await page();
+  const labels = shown.all("button").map((one) => String(one.props["aria-label"] ?? ""));
+  assert.ok(labels.includes(`${t.deactivate}: ${TARA}`) && !labels.includes(`${t.deactivate}: ${MEERA}`));
+  await shown.press(t.deactivate);
+  assert.deepEqual(changes(), []);
+  assert.ok(asked(shown)!.text.startsWith(t.askDeactivate("Tara")) && asked(shown)!.text.includes(t.whatDeactivates));
+  await shown.press(t.deactivate);
+  assert.deepEqual(changes(), [
+    { path: "/api/admin/accounts/2/deactivated", method: "PUT", json: { deactivated: true } },
+  ]);
+
+  const list = "GET /api/admin/accounts?sort=newest&page=0";
+  answers[list] = { total: 1, accounts: [{ ...account, deactivated: true }] };
+  const again = await page();
+  assert.ok(again.text().includes(t.isDeactivated));
+  await again.press(t.activate);
+  assert.ok(asked(again)!.text.startsWith(t.askActivate("Tara")));
+  await again.press(t.activate);
+  assert.deepEqual(changes().at(-1)!.json, { deactivated: false });
+
+  const line = { at: "2026-12-31T12:00:00Z", by: MEERA, what: "deactivated", about: TARA, old: "no", new: "yes" };
+  assert.equal(changed(line), `Deactivated ${TARA}`);
+  assert.equal(changed({ ...line, old: "yes", new: "no" }), `Activated ${TARA} again`);
+  assert.equal(changed({ ...line, what: "failed:deactivated" }), t.didntGo(`Deactivated ${TARA}`));
+});
 
 test("accounts can be sorted and turned over, and a search is turned over too", async () => {
   const { t } = await texts();

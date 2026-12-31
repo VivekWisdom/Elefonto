@@ -108,6 +108,7 @@ DEFAULTS = {
         "is_owner": False,
         "is_judge": False,
         "test_user_id": None,
+        "deactivated_at": None,
         "auth_user_id": None,
         "network": None,
         "email": None,

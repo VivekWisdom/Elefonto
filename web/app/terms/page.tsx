@@ -73,7 +73,7 @@ export default function TermsPage() {
           </Link>
           .
         </p>
-        <p className="text-muted">Last changed on 28 December 2026.</p>
+        <p className="text-muted">Last changed on 31 December 2026.</p>
       </header>
 
       <Section title="It isn’t an emergency service">
@@ -131,8 +131,9 @@ export default function TermsPage() {
           <Link href="/settings" className={link}>
             Settings
           </Link>
-          . Without signing in, your space is deleted after three days anyway. We may close a space
-          that is used to harm or deceive someone. After three calls in which the voice was reported,
+          . Without signing in, your space is deleted after three days anyway. We may deactivate an
+          account that is used to harm, scare or deceive someone. It can then reach nobody, but its
+          owner can still read and delete everything, and write to us. After three calls in which the voice was reported,
           an account can’t copy a voice any more.
         </p>
       </Section>

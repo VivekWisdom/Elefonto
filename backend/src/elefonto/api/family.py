@@ -391,6 +391,9 @@ async def open_call(user: MyUser, circle: circles.MyCircle) -> Started | None:
     return _started(call) if call else None
 
 
+OVER = Seen(host=None, people=0, room_for=0, languages=[], state="over", ai=False)
+
+
 @router.post("/look")
 async def look(given: Look) -> Seen:
     try:
@@ -398,7 +401,9 @@ async def look(given: Look) -> Seen:
     except HTTPException as error:
         if error.status_code != 404:
             raise
-        return Seen(host=None, people=0, room_for=0, languages=[], state="over", ai=False)
+        return OVER
+    if call.host.is_deactivated and not given.seat:
+        return OVER
     async with livekit.LiveKitAPI() as server:
         people = await _people(server, call)
     room_for = _room_for(people)
@@ -418,6 +423,8 @@ async def join(given: Join) -> Joined:
         call = await _of_host(given.id, given.host_key)
     else:
         call, identity = await _find(given)
+    if call.host.is_deactivated and not given.seat:  # whoever talks already can come back
+        raise _over()
     if given.host_key:
         _check_host(call.id, given.host_key)
         identity = family.HOST

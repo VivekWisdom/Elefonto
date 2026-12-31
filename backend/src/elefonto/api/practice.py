@@ -75,7 +75,7 @@ async def _practice_call(call_id: UUID) -> store.Call:
     if (
         call is None
         or not call.person.is_practice
-        or call.user.expired
+        or call.user.links_are_over
         or now - call.created_at > LINK_LASTS
     ):
         raise HTTPException(404, "This link has expired")

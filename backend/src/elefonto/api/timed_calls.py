@@ -480,6 +480,11 @@ async def _its_time(one: Timed, user_id: int, now: datetime) -> bool:
     usage.count_for(user)
     if one.next_at is None:
         return False
+    if user.is_deactivated:
+        # Left out without a word: every page of theirs says that nobody is rung.
+        if one.next_at <= now:
+            await kept.go_on(one, now, Result.NOT_RUNG)
+        return False
     if one.next_at > now:
         # They have talked today, so it will be left out. A notice would only worry the user.
         if await kept.claim_notice(one) and not timed_calls.talked_that_day(

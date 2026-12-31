@@ -125,10 +125,10 @@ async def placed_by_us(ring_id: UUID, interaction: str, tasks: BackgroundTasks) 
 # --- the screen behind the notification
 
 
-async def my_user(space: Annotated[str | None, Cookie()] = None) -> store.User:
+async def my_user(request: Request, space: Annotated[str | None, Cookie()] = None) -> store.User:
     from . import app
 
-    return await app.my_user(app.user_key(space))
+    return await app.my_user(app.user_key(space), request)
 
 
 MyUser = Annotated[store.User, Depends(my_user)]

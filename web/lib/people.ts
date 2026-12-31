@@ -149,6 +149,8 @@ export type Me = {
   phone_money?: boolean;
   /** Switched off for now by the owner: nothing new, but what is there stays. */
   paused?: ("own_voice" | "chat" | "words" | "shared_line" | "lasting_memory")[];
+  /** By the owner of the app: they can read and delete, and reach nobody. */
+  deactivated?: boolean;
   /** For this browser's notifications. Null: there are none. */
   notify_key: string | null;
 };

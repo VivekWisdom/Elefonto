@@ -6,7 +6,7 @@ import { htmlLang, type Language } from "@/lib/languages";
 import { askVersion } from "@/lib/phone-app";
 import { field, hint, label, primary } from "@/lib/ui";
 import { Fold } from "./fold";
-import { useWords } from "./screens";
+import { useMe, useWords } from "./screens";
 
 /** `next.config.ts` puts it in when the website is built. */
 const WEBSITE = process.env.WEB_VERSION ?? "";
@@ -63,6 +63,7 @@ export function About() {
 
   return (
     <Fold
+      open={useMe()?.deactivated} // they were sent here to write
       onOpen={opened}
       title={
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">

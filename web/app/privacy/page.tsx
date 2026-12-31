@@ -163,7 +163,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "Your Google account, if you sign in",
-    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything or your space goes because nobody opens it. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line, the last day you used the app, and the days on which we told or reminded you that unused spaces are deleted. The maker of this app sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line. For each they also see the last day it was used, never a time, how many calls it started this month, and which daily limits it reached. The maker uses it to run the app: to say who may, whose the phone number is, and to see what each account costs. Nothing from inside your space is there: no person, note or message, and nothing about a single call. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
+    "We keep an ID, to find your space, and the full name and email address of that account, until you delete everything or your space goes because nobody opens it. Your first name greets you and says who is calling, unless you typed another one. You can change it in setup. We also keep whether your account may use the phone line, when it was deactivated if it was, the last day you used the app, and the days on which we told or reminded you that unused spaces are deleted. The maker of this app sees a list of all accounts, with the name, the email address, the day each was made, and whether it may use the phone line. For each they also see the last day it was used, never a time, how many calls it started this month, and which daily limits it reached. The maker uses it to run the app: to say who may, whose the phone number is, and to see what each account costs. Nothing from inside your space is there: no person, note or message, and nothing about a single call. Supabase, which runs the sign-in, keeps the name, the email address and a link to your picture too.",
   ],
   [
     "How much you use, and what it costs",
@@ -171,7 +171,7 @@ const KEPT: [string, string][] = [
   ],
   [
     "If the maker of this app changes something for your account",
-    "Such as whether it may use the phone line. Then we keep what was changed, when, and the internal numbers of the accounts it was about, never a name or an email address. That line is deleted after a year, in the daily clean-up. Nobody can change it or delete it sooner, so it also stays when you delete everything. It then names nobody.",
+    "Such as whether it may use the phone line, or when it’s deactivated. Then we keep what was changed, when, and the internal numbers of the accounts it was about, never a name or an email address. That line is deleted after a year, in the daily clean-up. Nobody can change it or delete it sooner, so it also stays when you delete everything. It then names nobody.",
   ],
   [
     "What you write to the maker of this app",

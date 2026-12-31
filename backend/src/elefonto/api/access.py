@@ -24,7 +24,7 @@ def may_enter(user: store.User, key: str) -> bool:
     return user.is_owner and (user.auth_user_id is not None or key == OWNER)
 
 
-async def the_owner(space: Annotated[str | None, Cookie()] = None) -> store.User:
+async def the_owner(request: Request, space: Annotated[str | None, Cookie()] = None) -> store.User:
     """Anyone else gets the answer of a page that isn't there, also without a space. Nothing is read for
     them but who they are."""
     from .app import OWNER, my_user, user_key  # they import this file
@@ -32,7 +32,7 @@ async def the_owner(space: Annotated[str | None, Cookie()] = None) -> store.User
     try:
         key = user_key(space)
         # The first space is made when it is first opened.
-        user = await store.find_user(key) or (await my_user(key) if key == OWNER else None)
+        user = await store.find_user(key) or (await my_user(key, request) if key == OWNER else None)
     except HTTPException:
         raise HTTPException(404, "Not Found") from None
     if user is None or not may_enter(user, key):

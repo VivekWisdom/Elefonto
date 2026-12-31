@@ -2143,6 +2143,30 @@
     ]
   },
   {
+    "id": "deactivate",
+    "part": "owner",
+    "title": "Deactivate an account",
+    "what": "The owner stops an account that harasses others. It then reaches nobody, and nothing of it is deleted.",
+    "since": "2026-12-31",
+    "bring": "The owner’s account, and a second one that is connected to it",
+    "careful": "Activate the account again at the end.",
+    "start": "/admin",
+    "steps": [
+      "On the admin page open the second account under [Accounts], and press [Deactivate] twice.",
+      "In the second account open Today, try to call and to write, and open Settings.",
+      "From the first account call the second one.",
+      "Open a call link or an invitation that the second account sent before.",
+      "On the admin page press [Activate again], and open [Changes]."
+    ],
+    "good": [
+      "Every page of the second account says that it is deactivated, and how to write to us.",
+      "Calling and writing are refused, but it can read and delete everything.",
+      "The first account only reads that the phone is silent.",
+      "The old link is over.",
+      "After activating again everything works, and both changes are written down."
+    ]
+  },
+  {
     "id": "costs",
     "part": "owner",
     "title": "Costs, and the daily limit",

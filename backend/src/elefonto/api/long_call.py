@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import notify, rings, store, switches
@@ -232,12 +232,13 @@ async def _watching(authorization: Annotated[str, Header()] = "") -> store.User:
 
 
 async def _watching_or_me(
+    request: Request,
     authorization: Annotated[str, Header()] = "",
     space: Annotated[str | None, Cookie()] = None,
 ) -> store.User:
     if authorization:
         return await _by_key(authorization)
-    return await my_account(await me(space))
+    return await my_account(await me(request, space))
 
 
 def _tell(later: BackgroundTasks, call_id: UUID, hears: list[Hears], kind: notify.Kind) -> None:
