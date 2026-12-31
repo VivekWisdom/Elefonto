@@ -534,7 +534,8 @@ export type FeatureName =
   | "guard"
   | "long_calls"
   | "lasting_memory"
-  | "unused_spaces";
+  | "unused_spaces"
+  | "missed_line";
 
 /** Its name, what stops when it is switched off, and what the server needs to have it at all. */
 export const FEATURES: Record<FeatureName, { name: string; stops: string; needs: string }> = {
@@ -657,6 +658,11 @@ export const FEATURES: Record<FeatureName, { name: string; stops: string; needs:
     name: "Deleting spaces that nobody opens",
     stops: "No reminder goes out and no unused space is deleted. No screen speaks of it. The time without use goes on counting.",
     needs: "UNUSED_SPACES, CRON_SECRET, and the migration `unused_spaces`",
+  },
+  missed_line: {
+    name: "The line about a missed call",
+    stops: "Nobody is told outside the app that they missed a call in it. Today still shows it.",
+    needs: "WEB_PUSH_KEY for browsers, or FCM_SERVICE_ACCOUNT for phones",
   },
 };
 

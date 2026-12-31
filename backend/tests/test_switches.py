@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from elefonto import store, switches
+from elefonto import notify, store, switches
 from elefonto.api import admin, ring_out
 from elefonto.core import incoming
 from elefonto.core.language import Language
@@ -77,6 +77,7 @@ ALL = {
     "long_calls",
     "lasting_memory",
     "unused_spaces",
+    "missed_line",
 }
 
 
@@ -108,7 +109,7 @@ def test_nothing_that_protects_people_has_a_switch(admin_home):  # noqa: F811
 def test_without_its_setting_on_the_server_a_feature_doesnt_exist(admin_home):  # noqa: F811
     found = states(admin_home)
     there = {name for name, state in found.items() if state != "not_set_up"}
-    assert there == {"phone_alerts", "join"} and found["join"] == "on"
+    assert there == {"phone_alerts", "join", "missed_line"} and found["join"] == "on"
     for feature in ALL - there:
         for on_ in (True, False):
             refused = switch(admin_home, feature, on_)
@@ -134,7 +135,7 @@ def test_every_setting_on_the_server_switches_its_feature_on(shared, monkeypatch
     settings_ |= {"WHATSAPP": "1"} | {f"WHATSAPP_{name}": "w" for name in whatsapp}
     settings_ |= {"MISSED_CALLS": "1", "MISSED_NUMBER": "+915550000009", "MISSED_SECRET": "m" * 32}
     settings_ |= {"PHONE_MONEY": "1", "GUARD": "1", "LONG_CALLS": "1", "LASTING_MEMORY": "1"}
-    settings_ |= {"UNUSED_SPACES": "1"}
+    settings_ |= {"UNUSED_SPACES": "1", "WEB_PUSH_KEY": notify._text(b"\x01" * 32)}
     settings_ |= {"DIAL": "1", "DIAL_TRUNK": "ST_made_up", "FREE_NOTICE": "1"}
     for name, value in settings_.items():
         monkeypatch.setenv(name, value)

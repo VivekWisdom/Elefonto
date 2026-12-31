@@ -41,7 +41,7 @@ import { dateIn, ownZone } from "@/lib/times";
 import { chip, danger, hint, primary, quiet, secondary } from "@/lib/ui";
 import type { Words } from "@/lib/words";
 import { isBefore, phoneText, stopRinging, useDial } from "./by-phone";
-import { keepInAddress, useInFront, useOwnCall } from "./own-call";
+import { keepInAddress, useInFront, useOwnCall, useRangOut } from "./own-call";
 import { RecapView } from "./recap";
 import { SendLink } from "./send-link";
 
@@ -370,6 +370,8 @@ export function RingScreen({
     const timer = setTimeout(() => setRangOut(true), RING_MS);
     return () => clearTimeout(timer);
   }, [call]);
+
+  useRangOut(call?.rings ? call : null, status.state === "waiting", RING_MS);
 
   // The practice step is done once they have talked, however the user leaves this page. If this
   // doesn't save, setup opens at the practice step again, which is harmless.

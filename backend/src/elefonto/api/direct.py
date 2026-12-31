@@ -9,11 +9,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from livekit import api as livekit
 from pydantic import BaseModel
 
-from .. import notify, push, rings, store
+from .. import notify, push, rings, store, switches
 from ..core import availability, limits
 from ..core import guard as guards
 from ..core.rules import Person, Refusal, may_leave_message, why_not_call
@@ -22,6 +22,7 @@ from ..stores import accounts, direct
 from ..stores import guard as guarded
 from ..stores.direct import Direct, Side
 from ..stores.guard import GuardCall
+from ..switches import Feature
 from . import help_ring, places
 from .accounts import connected
 from .who import Anyone, MyAccount, my_person
@@ -162,16 +163,32 @@ async def who_rings(user: Anyone) -> Incoming:
     return Incoming(connected=True, call=ring)
 
 
+async def _say_missed(call: Direct) -> None:
+    """A plain line in place of the ring. Only once somebody's phone did ring, and never after they
+    declined. The caller learns nothing of it."""
+    if not switches.allows(Feature.MISSED_LINE):
+        return
+    user, caller = call.rung.user, call.rung.person
+    note = notify.Note(notify.Kind.DIRECT_MISSED, caller, str(call.id))
+    await asyncio.gather(rings.say_unanswered(user, caller), notify.tell(user, note))
+
+
 @router.get("/{call_id}")
-async def state(mine: MyCall) -> State:
-    """Never why it ended: whether they declined is theirs to say."""
+async def state(mine: MyCall, later: BackgroundTasks) -> State:
+    """Never why it ended: whether they declined is theirs to say.
+
+    Both sides ask this while it rings, so whoever asks first after it stopped ends it."""
     if isinstance(mine, store.Call):
         return State(state=await help_ring.state(mine))
     if isinstance(mine, GuardCall):
         rings_now = mine.rings(datetime.now(UTC))
         talks = mine.answered and not mine.ended
         return State(state="ringing" if rings_now else "talking" if talks else "ended")
-    return State(state=_only(mine).state(datetime.now(UTC)))
+    call = _only(mine)
+    now = call.state(datetime.now(UTC))
+    if now == "ended" and not call.ended and await direct.nobody_came(call):
+        later.add_task(_say_missed, call)
+    return State(state=now)
 
 
 @router.post("/{call_id}/answer")
@@ -216,11 +233,15 @@ async def join(mine: MyCall) -> Access:
 
 
 @router.post("/{call_id}/end", status_code=204)
-async def end(mine: MyCall) -> None:
+async def end(mine: MyCall, later: BackgroundTasks) -> None:
     """Either of the two hung up, or the caller gave up."""
     if isinstance(mine, GuardCall):
         return  # they have left the room, and that is all
-    await direct.end(_only(mine))
+    call = _only(mine)
+    if not call.answered and await direct.nobody_came(call):
+        later.add_task(_say_missed, call)
+        return
+    await direct.end(call)
 
 
 @router.post("/{call_id}/jumbo")

@@ -11,7 +11,7 @@ import { useMe, useWords } from "@/components/screens";
 import { WrittenDown } from "@/components/written-down";
 import { ApiError, api, limitReached, useLoad } from "@/lib/api";
 import { isMicrophoneDenied } from "@/lib/call";
-import { goIn, leave, stateOf, WATCH_MS } from "@/lib/direct";
+import { endAsPageCloses, goIn, leave, stateOf, WATCH_MS } from "@/lib/direct";
 import { accountWords, canWrite, type Person } from "@/lib/people";
 import { CALL_PAGE } from "@/lib/to-them";
 import { danger, primary, secondary } from "@/lib/ui";
@@ -66,12 +66,16 @@ function Ring({ person }: { person: Person }) {
   }, [call]);
   const { enter, hangUp, status } = useLine(over);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const closes = () => {
+      if (ringing.current) endAsPageCloses(ringing.current);
+    };
+    window.addEventListener("pagehide", closes);
+    return () => {
+      window.removeEventListener("pagehide", closes);
       if (ringing.current) void leave(ringing.current, "end").catch(() => null);
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     if (phase !== "ringing" || !call) return;

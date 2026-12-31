@@ -949,6 +949,13 @@ async def watching(call_id: Host) -> None:
     await by_link.is_in_front(call_id)
 
 
+@app.post("/api/calls/{call_id}/rang-out", status_code=204)
+async def rang_out(call_id: Host, later: BackgroundTasks) -> None:
+    """Their phone stopped ringing, or the user left the page before that. The link goes on."""
+    if call := await store.find_call(call_id):
+        later.add_task(phone.say_unanswered, call)
+
+
 @app.post("/api/calls/{call_id}/no-translation", status_code=204)
 async def stop_translating(call_id: UUID) -> None:
     """Either of the two can send the interpreter away. Like answering, it needs only the link."""

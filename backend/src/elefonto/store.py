@@ -1391,6 +1391,19 @@ async def phones_to_ring(person_id: int, not_since: datetime) -> list[Phone]:
     return [_pick(Phone, row) for row in rows if not any(row["people"].values())]
 
 
+async def phones_that_rang(person_id: int, call_id: UUID, since: datetime) -> list[Phone]:
+    """Their Android phones that rang for this call, each only once. None if they asked us to stop."""
+    params = {
+        "person_id": f"eq.{person_id}",
+        "platform": "eq.android",
+        "rung_at": f"gte.{since.isoformat()}",
+        "or": f"(missed_for.is.null,missed_for.neq.{call_id})",
+        "select": "id,platform,push_token,people(stopped_at,stop_heard_at)",
+    }
+    rows = await _send("PATCH", "app_devices", params=params, json={"missed_for": str(call_id)})
+    return [_pick(Phone, row) for row in rows if not any(row["people"].values())]
+
+
 # --- the user's browsers that asked for notifications
 
 

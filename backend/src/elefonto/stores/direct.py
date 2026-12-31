@@ -140,6 +140,15 @@ async def answer(call: Direct) -> bool:
     return True
 
 
+async def nobody_came(call: Direct) -> bool:
+    """It ends without an answer. True only for whoever ends it, so that what follows happens once."""
+    params = {"id": f"eq.{call.id}", "answered_at": "is.null", "ended_at": "is.null"}
+    if not await store._send("PATCH", "calls", params=params, json={"ended_at": store._now()}):
+        return False
+    await end(call)
+    return True
+
+
 async def end(call: Direct) -> None:
     params = {
         "id": f"in.({call.caller.call_id},{call.rung.call_id})",

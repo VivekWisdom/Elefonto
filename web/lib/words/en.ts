@@ -595,6 +595,7 @@ export const en = {
     onLine: `They’re on the phone with ${app.name} AI now.`,
     wrote: "A new message for you.",
     missed: "A missed call from their number.",
+    unanswered: "You missed their call.",
     timed: `${app.name} AI rings them soon. Open this to skip it.`,
     notReached: `${app.name} AI didn’t get to talk to them. You can call them yourself.`,
     dayFull: `No more calls could go out today, so ${app.name} AI didn’t ring them. You can call them yourself.`,

@@ -56,6 +56,7 @@ class Kind(StrEnum):
     ON_LINE = "on_line"  # they are on the phone with the AI right now
     CHATTED = "chatted"  # the user rang, and the AI kept them company
     DIRECT = "direct"  # another account is ringing right now
+    DIRECT_MISSED = "direct_missed"  # and nobody answered. Takes its place on the screen
     ASKED = "asked"  # they were busy and named a better time
     ANSWERED = "answered"  # they answered a message in the user's voice
     WROTE = "wrote"  # another account wrote a text, which nobody but the two reads
@@ -296,6 +297,11 @@ async def send(user: store.User, note: Note, *, only: str | None = None) -> list
     async with httpx.AsyncClient(timeout=ANSWERS_WITHIN, follow_redirects=False) as http:
         sending = (_send(http, each, body, note.waits) for each in wanted)
         return list(await asyncio.gather(*sending))
+
+
+def has_somewhere() -> bool:
+    """Whether this server can show a line anywhere at all: in browsers, or on phones."""
+    return public_key() is not None or bool(push.services())
 
 
 async def can_reach(user_id: int) -> bool:

@@ -243,6 +243,48 @@
     ]
   },
   {
+    "id": "missed-line",
+    "part": "calls",
+    "title": "A line about a call you missed",
+    "what": "When somebody rings you in the app and you don’t pick up, your phone and your browser say who it was.",
+    "since": "2026-12-31",
+    "bring": "Two connected accounts, one of them signed in in the Android app or with notifications on. For the last test a relative’s phone with the app",
+    "start": "/people",
+    "covers": [
+      "missed_line"
+    ],
+    "steps": [
+      "Lock the phone. Ring it from the other account, and let it ring to the end.",
+      "Press the line on the phone.",
+      "Ring again, and give up while it still rings.",
+      "Ring once more, and decline on the phone."
+    ],
+    "good": [
+      "The phone says who called and [You missed their call.] It doesn’t ring for that.",
+      "A press opens that person’s page, where you can call back.",
+      "Giving up brings the line too. A later one takes the place of the one before.",
+      "After declining there is no line."
+    ],
+    "thorough": [
+      {
+        "do": "On the called side choose hours that are over for today, and ring.",
+        "then": "No line comes. Only Today shows the missed call, and the caller just reads that the phone is silent."
+      },
+      {
+        "do": "Turn on notifications in a browser of the called side, close the page there, and ring without an answer.",
+        "then": "The notice about the ring is replaced by the one about the missed call."
+      },
+      {
+        "do": "Close the caller’s page while it rings.",
+        "then": "The ringing stops within a few seconds, and the line comes."
+      },
+      {
+        "do": "Ring a relative’s phone that has no account, from [Make an app link], and don’t pick up for a minute.",
+        "then": "Their phone says who called, in the language of their calls. That phone can’t tell us of a decline, so the line comes then too."
+      }
+    ]
+  },
+  {
     "id": "link-call",
     "part": "calls",
     "title": "A call with a link",

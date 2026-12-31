@@ -152,8 +152,9 @@ test("no screen of the tour goes to the server by a way of its own", () => {
   const files = [...broughtIn("app/tour/tour-screen.tsx")];
   assert.ok(files.length > 60, String(files.length));
   const direct = files.filter((path) => /\bfetch\(|XMLHttpRequest|sendBeacon/.test(read(path)));
-  // `lib/call.ts` can send the interpreter away, which only a page of a call asks for.
-  assert.deepEqual(direct.sort(), ["lib/api.ts", "lib/call.ts"]);
+  // `lib/call.ts` can send the interpreter away, which only a page of a call asks for. So is `lib/direct.ts`:
+  // it hangs up as that page closes.
+  assert.deepEqual(direct.sort(), ["lib/api.ts", "lib/call.ts", "lib/direct.ts"]);
   for (const path of files) {
     if (path !== "lib/call.ts") assert.doesNotMatch(read(path), /talkWithoutAi/, path);
   }

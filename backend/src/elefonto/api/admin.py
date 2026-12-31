@@ -183,6 +183,7 @@ def on_the_server() -> dict[Feature, bool]:
         Feature.LONG_CALLS: long_call.is_on(),
         Feature.LASTING_MEMORY: lasting.is_on(),
         Feature.UNUSED_SPACES: unused.is_on(),
+        Feature.MISSED_LINE: notify.has_somewhere(),
     }
 
 

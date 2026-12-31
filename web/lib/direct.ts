@@ -1,5 +1,5 @@
-import type { Access } from "./call";
-import { api } from "./api";
+import type { Access } from "./call.ts";
+import { api } from "./api.ts";
 
 /** A call between two accounts. As in api/direct.py. */
 export type Rings = {
@@ -28,3 +28,6 @@ export const goIn = (id: string, how: "answer" | "join" | "jumbo") =>
 /** `end` is hanging up or giving up. */
 export const leave = (id: string, how: "decline" | "end") =>
   api(`${at(id)}/${how}`, { method: "POST" });
+/** The caller closes the page while it rings. An ordinary request would be dropped with the page. */
+export const endAsPageCloses = (id: string) =>
+  void fetch(`${at(id)}/end`, { method: "POST", keepalive: true }).catch(() => null);

@@ -16,17 +16,19 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import push, store
+from .. import push, rings, store, switches
 from ..core import details
 from ..core.language import Language, in_language
 from ..core.rules import Person, Refusal, may_ring
 from ..stores import accounts
+from ..switches import Feature
 
 logger = logging.getLogger("elefonto.phone")
 router = APIRouter(prefix="/api/app")
 
 INVITE_LASTS = timedelta(hours=24)
 RING_LASTS = timedelta(minutes=1)  # it doesn't ring again before this is over
+MISSED_WITHIN = timedelta(minutes=10)  # after the ring. Later it is no news, if a page woke up late
 WRONG_CODES = 20  # from one address
 WRONG_CODES_IN = 10 * 60  # seconds
 PUSH_TOKENS = {
@@ -240,3 +242,29 @@ async def ring(call_id: UUID, user: store.User, person: Person) -> bool:
         logger.warning("a ring failed (%s)", type(error).__name__)
         return False
     return push.Sent.YES in answers
+
+
+async def say_unanswered(call: store.Call) -> None:
+    """Their phone rang for a call by link, and nobody came: a plain line that says who called. It opens
+    nothing, because this phone can only be rung. Never raises.
+
+    The app doesn't tell us of a decline here, so the line comes then too. It only says that they called.
+    """
+    now, person = datetime.now(UTC), call.person
+    late = now - call.created_at > MISSED_WITHIN
+    if late or call.answers or person.is_practice or not switches.allows(Feature.MISSED_LINE):
+        return
+    if not push.services() or not may_ring(person, now):
+        return
+    title = in_language(call.user.name, person.language)
+    notice = push.Notice(title, rings.UNANSWERED[Language(person.language)], "rang")
+    try:
+        phones = await store.phones_that_rang(person.id, call.id, call.created_at)
+        if not phones:
+            return
+        answers = await push.show([one.push_token for one in phones], notice)
+        for phone, answer in zip(phones, answers, strict=True):
+            if answer is push.Sent.GONE:
+                await store.forget_device(phone.id)
+    except store.StoreError as error:
+        logger.warning("a line about a missed call failed (%s)", type(error).__name__)

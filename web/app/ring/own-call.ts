@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { CallStatus } from "@/lib/call";
 import type { CallLanguage } from "@/lib/call-languages";
@@ -95,4 +95,38 @@ export function useInFront(call: { id: string; host_key: string } | null, state:
       window.removeEventListener("focus", say);
     };
   }, [id, key, says]);
+}
+
+/** Leaving sooner than this is React trying the page out, not the user. */
+const LEFT_MS = 500;
+
+/**
+ * Their phone rang for this call, and nobody picked up: it then says who called. The server hears of it
+ * once the ring is over, or as the user leaves the page before that. `waits`: nobody has come yet.
+ */
+export function useRangOut(call: { id: string; host_key: string } | null, waits: boolean, ringsMs: number) {
+  const [id, key] = [call?.id, call?.host_key];
+  const nobody = useRef(waits);
+  useEffect(() => {
+    nobody.current = waits;
+  });
+  useEffect(() => {
+    if (!id || !key) return;
+    const since = Date.now();
+    let said = false;
+    const say = () => {
+      if (said || !nobody.current || Date.now() - since < LEFT_MS) return;
+      said = true;
+      const headers = { "X-Host-Key": key };
+      // It has to go out although the page is closing. If it is lost, their phone says nothing.
+      fetch(`/api/calls/${id}/rang-out`, { method: "POST", headers, keepalive: true }).catch(() => null);
+    };
+    const timer = setTimeout(say, ringsMs);
+    window.addEventListener("pagehide", say);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pagehide", say);
+      say();
+    };
+  }, [id, key, ringsMs]);
 }

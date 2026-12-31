@@ -60,6 +60,7 @@ class Feature(StrEnum):
     LONG_CALLS = "long_calls"
     LASTING_MEMORY = "lasting_memory"
     UNUSED_SPACES = "unused_spaces"
+    MISSED_LINE = "missed_line"
 
 
 class _Memory:

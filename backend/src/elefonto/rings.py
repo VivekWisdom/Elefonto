@@ -368,6 +368,21 @@ MISSED = {
     Language.PUNJABI: "ਉਹਨਾਂ ਦੇ ਨੰਬਰ ਤੋਂ ਇੱਕ ਮਿਸਡ ਕਾਲ ਆਈ।",
     Language.ODIA: "ତାଙ୍କ ନମ୍ବରରୁ ଗୋଟିଏ ମିସ୍ଡ କଲ୍ ଆସିଥିଲା।",
 }
+# The same as `notify.unanswered` there: a call in the app that nobody answered. Also on the phone of a
+# relative without an account, about the user.
+UNANSWERED = {
+    Language.HINDI: "इनका फ़ोन आया था, पर बात नहीं हो पाई।",
+    Language.ENGLISH: "You missed their call.",
+    Language.BENGALI: "ওঁর ফোন এসেছিল, ধরা হয়নি।",
+    Language.TAMIL: "அவங்க அழைச்சாங்க, பேச முடியல.",
+    Language.TELUGU: "వాళ్ళు కాల్ చేశారు, మాట్లాడటం కుదరలేదు.",
+    Language.KANNADA: "ಅವರು ಕರೆ ಮಾಡಿದ್ದರು, ಮಾತಾಡಲು ಆಗಲಿಲ್ಲ.",
+    Language.MALAYALAM: "അവർ വിളിച്ചിരുന്നു, സംസാരിക്കാൻ പറ്റിയില്ല.",
+    Language.MARATHI: "त्यांचा फोन आला होता, पण बोलणं झालं नाही.",
+    Language.GUJARATI: "એમનો ફોન આવ્યો હતો, પણ વાત ન થઈ.",
+    Language.PUNJABI: "ਉਹਨਾਂ ਦਾ ਫ਼ੋਨ ਆਇਆ ਸੀ, ਪਰ ਗੱਲ ਨਹੀਂ ਹੋ ਸਕੀ।",
+    Language.ODIA: "ତାଙ୍କ ଫୋନ୍ ଆସିଥିଲା, କିନ୍ତୁ କଥା ହୋଇପାରିଲା ନାହିଁ।",
+}
 
 
 async def ring(user_id: int, call: push.Ring) -> bool:
@@ -485,6 +500,12 @@ async def say_missed(user: store.User, person: Person, about: str) -> bool:
     """A missed call to our own number came from theirs. A later one takes the place of the line before."""
     text, page = MISSED[Language(user.language)], f"/people/{person.id}"
     return await _show(user, push.Notice(person.name, text, about, opens=page))
+
+
+async def say_unanswered(user: store.User, person: Person) -> bool:
+    """Another account rang, and nobody answered. A later one takes the place of the line before."""
+    text, page = UNANSWERED[Language(user.language)], f"/people/{person.id}"
+    return await _show(user, push.Notice(person.name, text, f"rang:{person.id}", opens=page))
 
 
 async def say_unused(user: store.User, kind: str) -> bool:

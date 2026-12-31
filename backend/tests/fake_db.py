@@ -33,6 +33,8 @@ PARENTS = {
     ("user_devices", "sessions"): ("session_key", "key"),
     ("browsers", "users"): ("user_id", "id"),
     ("account_invites", "people"): ("person_id", "id"),
+    ("app_invites", "people"): ("person_id", "id"),
+    ("app_devices", "people"): ("person_id", "id"),
     ("circles", "users"): ("user_id", "id"),
     ("circle_people", "circles"): ("circle_id", "id"),
     ("circle_people", "people"): ("person_id", "id"),
@@ -241,6 +243,8 @@ DEFAULTS = {
     },
     "long_calls_told": dict,
     "account_invites": lambda: {"created_at": now(), "tells_of_texts": False},
+    "app_invites": lambda: {"created_at": now()},
+    "app_devices": lambda: {"created_at": now(), "rung_at": "-infinity", "missed_for": None},
     "word_keys": dict,
     "saved_words": dict,
     "together_calls": lambda: {

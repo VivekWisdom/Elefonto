@@ -205,7 +205,9 @@ def test_the_phone_says_what_the_browser_says():
     texts |= {"timed": rings.TIMED, "notReached": rings.NOT_REACHED, "dayFull": rings.DAY_FULL}
     texts = {
         f"notify.{key}": said
-        for key, said in (texts | {"wrote": rings.WROTE, "missed": rings.MISSED}).items()
+        for key, said in (
+            texts | {"wrote": rings.WROTE, "missed": rings.MISSED, "unanswered": rings.UNANSWERED}
+        ).items()
     }
     for kind, said in rings.BROUGHT.items():
         first, *rest = kind.split("_")
