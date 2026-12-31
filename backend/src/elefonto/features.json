@@ -349,8 +349,15 @@
     ],
     "good": [
       "The AI tells both that it stays.",
+      "While it translates you hear only the translation, also spoken, and read it. The other one’s own voice is silent, and small bars move while they speak.",
       "The time is right in the other language, or it asks to say it again.",
       "After the press it’s gone within a second or two, and you still hear each other."
+    ],
+    "thorough": [
+      {
+        "do": "Press [Talk without {app} AI] while the other one is speaking.",
+        "then": "Their own voice is there at once, and the bars are gone."
+      }
     ]
   },
   {

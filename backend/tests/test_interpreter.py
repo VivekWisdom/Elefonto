@@ -180,6 +180,47 @@ def test_the_speaker_is_asked_to_say_it_again(monkeypatch):
     assert broken == [1]  # after three in a row the AI says that it stops
 
 
+def test_a_translation_that_cannot_be_spoken_is_asked_for_again():
+    """Nobody hears the other one's own voice meanwhile, so a failure must not be a silence."""
+
+    async def scenario():
+        them, me = (
+            SimpleNamespace(
+                identity=who, language=ENGLISH, is_user=who == HOST, said=asyncio.Queue()
+            )
+            for who in (RELATIVE, HOST)
+        )
+        asked, broken = [], []
+        one = worker.Interpreter(None, None, (them, me), "mother", None, lambda: broken.append(1))
+
+        async def fails(*_args):
+            raise worker.APIError("no voice")
+
+        async def nothing(*_args):
+            pass
+
+        async def ask_again(speaker):
+            asked.append(speaker.identity)
+
+        one._speak, one._caption, one._ask_again = fails, nothing, ask_again
+        one.begin()
+        task = asyncio.create_task(one._translate_what_is_said(them))
+        for _ in range(worker.MAX_FAILURES):
+            them.said.put_nowait("I'll come at nine")
+            await asyncio.sleep(0.01)
+        task.cancel()
+        return asked, broken
+
+    async def translated(*_args, **_given):
+        return "I'll come at nine."
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(translate, "live", translated)
+        asked, broken = asyncio.run(scenario())
+    assert asked == [RELATIVE] * (worker.MAX_FAILURES - 1)
+    assert broken == [1]
+
+
 # --- fixed lines
 
 

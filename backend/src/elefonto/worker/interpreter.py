@@ -242,6 +242,8 @@ class Interpreter:
             except (APIError, RuntimeError) as error:
                 logger.warning("speaking failed (%s)", type(error).__name__)
                 self._failed()
+                if self.failures < MAX_FAILURES:  # the listener has only the line on the screen
+                    await self._ask_again(speaker)
             else:
                 self.failures = 0
 

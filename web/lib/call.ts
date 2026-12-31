@@ -39,6 +39,8 @@ type Handlers = {
   onOther?: (present: boolean) => void;
   /** What the other person just said, in this one's language. */
   onCaption?: (text: string) => void;
+  /** Whether the other person speaks right now. While the AI translates, their voice isn't heard. */
+  onSpeaking?: (speaks: boolean) => void;
   /** `lost`: nobody hung up here, so the call may still go on without this page. */
   onEnd: (lost: boolean) => void;
   /** For the person who was called: when they may need help, stay a while even if alone. */
@@ -54,8 +56,6 @@ const HELP_MS = 5 * 60_000;
 const STAYED_MS = 1000;
 
 const CAPTION_TOPIC = "caption"; // as in rooms.py
-// Under the translation the other voice is still there, but low. iPhones ignore this.
-const UNDER = 0.2;
 
 /** Send the interpreter away. Either of the two may. */
 export async function talkWithoutAi(id: string) {
@@ -87,11 +87,23 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
   };
   watch("addEventListener");
 
-  const elements = new Map<RemoteTrack, { element: HTMLMediaElement; isAi: boolean }>();
+  const elements = new Map<RemoteTrack, { element: HTMLMediaElement; isAi: boolean; name: string }>();
   let status: CallStatus | null = null;
-  const setVolumes = () => {
+  /** While the AI translates, only the translation is heard, and not the other one's own voice beneath it.
+   * In doubt that voice, so that nobody sits in silence: without the AI's track for this side, which the
+   * worker names (`worker/interpreter.py`), nothing is translated. Muted and not low: iPhones ignore a
+   * volume. It goes on arriving, so it is back at once. */
+  const chooseVoices = () => {
+    const mine = `for-${room.localParticipant.identity}`;
+    const translated =
+      status?.state === "translating" &&
+      [...elements.values()].some(({ isAi, name }) => isAi && name === mine);
     for (const { element, isAi } of elements.values()) {
-      element.volume = status?.state === "translating" && !isAi ? UNDER : 1;
+      const muted = translated && !isAi;
+      if (element.muted === muted) continue;
+      element.muted = muted;
+      // Some browsers stop a sound that is unmuted without a press.
+      if (!muted) void element.play().catch(() => null);
     }
   };
   const checkAi = () => {
@@ -109,24 +121,29 @@ export async function joinCall({ url, token }: Access, handlers: Handlers) {
     if (!room.metadata) return;
     status = JSON.parse(room.metadata) as CallStatus;
     if (handlers.waitsForHelp && status.state === "help") openUntil ||= Date.now() + HELP_MS;
-    setVolumes();
+    chooseVoices();
     handlers.onStatus?.(status);
   };
 
   room
-    .on(RoomEvent.TrackSubscribed, (track, _publication, person) => {
+    .on(RoomEvent.TrackSubscribed, (track, publication, person) => {
       if (track.kind !== Track.Kind.Audio) return;
       const element = track.attach();
       element.hidden = true;
       document.body.append(element);
-      elements.set(track, { element, isAi: person.isAgent });
-      setVolumes();
+      elements.set(track, { element, isAi: person.isAgent, name: publication.trackName });
+      chooseVoices();
       handlers.onAudio?.();
     })
     .on(RoomEvent.TrackUnsubscribed, (track) => {
       track.detach();
       elements.get(track)?.element.remove();
       elements.delete(track);
+      chooseVoices();
+    })
+    .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+      const me = room.localParticipant.identity;
+      handlers.onSpeaking?.(speakers.some((one) => !one.isAgent && one.identity !== me));
     })
     .on(RoomEvent.RoomMetadataChanged, readStatus)
     .on(RoomEvent.DataReceived, (data, person, _kind, topic) => {

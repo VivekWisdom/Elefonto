@@ -14,8 +14,10 @@
 
 **Found by the user on 31 December, and changed:**
 
-- **The AI had no idea of the time.** At 5:26 PM it asked about a call planned for 10 PM, "did you call?". It was never told what time it is, and was told to ask how things went. Now it knows the day and the time where the person lives, and plain code (`core/plan_time.py`) says of each plan whether it is still to come or over. In doubt it is told neither. Tested in code. Whether the model keeps to it is scored by `eval_companion.py --time`, which hasn't been run yet.
-- **A relative's phone with the app wasn't rung by Call** where ordinary phones can be rung: the page asked for a number or offered a link. Now Call rings the app, and the other two ways stand under "Another way".
+- **The AI had no idea of the time.** At 5:26 PM it asked about a call planned for 10 PM, "did you call?". It was never told what time it is, and was told to ask how things went. Now it knows the day and the time where the person lives, and plain code (`core/plan_time.py`) says of each plan whether it is still to come or over. In doubt it is told neither. Played with Sarvam's real model in text (`eval_companion.py --time`): in the last round none of 12 made-up chats in Hindi, English and Bengali asked too early. With an earlier wording one of 9 did.
+- **The AI took our examples for memories.** Found in that check: in 5 of 9 chats it asked about a grandson, a sister or a kheer that stand only in the examples of its instructions. They are marked as made up now, and in the 21 chats after that it didn't happen. Few chats, all made up.
+- **In a translated call both voices were heard**, the other one's own at a fifth of the volume and on an iPhone at full. Now only the translation is, as in a family call, and small bars show that they speak. If the AI leaves or breaks down, the own voice is back at once. Tested in code, not yet by ear.
+- **A relative's phone with the app wasn't rung by Call** where ordinary phones can be rung: the page asked for a number or offered a link. Now Call rings the app, and the other two ways stand under "Another way". Tried by the user: it rang and the two talked, with translation.
 
 What the AI remembers for longer was tried by the user in two calls: what was to be forgotten was, and the corrected name was used.
 

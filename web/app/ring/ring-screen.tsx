@@ -22,6 +22,7 @@ import { MoreWays } from "@/components/practice/more-ways";
 import { PracticeCall } from "@/components/practice/practice-call";
 import { useInPhoneApp } from "@/components/phone-app";
 import { useWords } from "@/components/screens";
+import { TheirVoice } from "@/components/their-voice";
 import { mayTranslate, TranslateTick } from "@/components/translate-tick";
 import { TryLink } from "@/components/try-link";
 import { ApiError, api, useLoad, whyFull } from "@/lib/api";
@@ -213,6 +214,7 @@ export function RingScreen({
   const [aiHere, setAiHere] = useState(true);
   const [seenMammi, setSeenMammi] = useState(false); // in this call
   const [caption, setCaption] = useState<string | null>(null);
+  const [theySpeak, setTheySpeak] = useState(false);
   const [refused, setRefused] = useState<Refusal | null>(null);
   const [confirming, setConfirming] = useState(false);
   // The question for this call, or null once it is skipped. In setup there is enough to do.
@@ -547,6 +549,7 @@ export function RingScreen({
           if (next.state === "translating" || next.state === "connected") setStatus(next);
         },
         onCaption: setCaption,
+        onSpeaking: setTheySpeak,
         onEnd: () => {
           roomRef.current = null;
           setInRoom(false);
@@ -781,6 +784,7 @@ export function RingScreen({
             {t.staysOff}
           </p>
         )}
+        {translating && inRoom && <TheirVoice speaks={theySpeak} />}
         {translating && caption && (
           <p lang={langOf(caption)} className="border-l-4 border-accent pl-4 text-2xl">
             {caption}

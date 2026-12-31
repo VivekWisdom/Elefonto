@@ -678,7 +678,13 @@ class Call:
         # Unless they are already talking, begin with something they told her before.
         waiting = self.owed or self.checks or self.session.user_state == "speaking"
         if self.returning and not waiting:
-            self.session.generate_reply(instructions=companion.recall(self.language))
+            begin = companion.recall(
+                self.language,
+                self.memories,
+                self.local_time(),
+                knows_time=not details.missing(self.person),
+            )
+            self.session.generate_reply(instructions=begin)
 
     async def catch_last_words(self) -> None:
         """Someone may say "don't call me again" over our goodbye, or say it and hang up."""

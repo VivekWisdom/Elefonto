@@ -156,8 +156,37 @@ def test_what_they_say_they_will_do_is_not_done_yet():
     assert "will do later" in text and "never ask whether they have done it" in text
 
 
+# --- the first question of a later call. The instructions alone asked "did you call?" once in nine chats
+
+CALL = Memory(Kind.PLAN, "Will call daughter at 10 p.m.", SAID)
+DOG = Memory(Kind.FACT, "Has a dog called Moti.", SAID)
+
+
 @pytest.mark.parametrize("language", Language)
-def test_the_first_question_of_a_later_call_asks_how_it_went_only_if_it_is_over(language):
-    text = companion.recall(language)
-    assert "only if it is over" in text
-    assert "still to come" in text
+def test_with_only_a_plan_ahead_it_asks_about_getting_ready(language):
+    text = companion.recall(language, [CALL], after(minutes=4))
+    assert "still to come" in text and CALL.text in text
+    assert "never ask whether they did it or how it went" in text
+    assert "Ask how it went or is going" not in text
+
+
+def test_beside_other_things_it_is_told_which_have_not_happened():
+    text = companion.recall(Language.HINDI, [DOG, CALL], after(minutes=4))
+    assert "Ask how it went or is going" in text
+    assert "never ask whether they did them" in text
+    assert CALL.text in text and DOG.text not in text
+
+
+@pytest.mark.parametrize(
+    "given", [{"now": on(1, 9)}, {"now": after(minutes=4), "knows_time": False}]
+)
+def test_afterwards_or_without_a_known_time_it_asks_as_before(given):
+    text = companion.recall(Language.HINDI, [CALL], **given)
+    assert "Ask how it went or is going" in text and CALL.text not in text
+
+
+def test_what_the_user_wrote_or_they_avoid_is_never_the_first_question():
+    mine = Memory(Kind.PLAN, "Will visit Pune tomorrow.", SAID, by_user=True)
+    avoid = Memory(Kind.AVOID, "Will see Sharma tomorrow.", SAID)
+    text = companion.recall(Language.HINDI, [mine, avoid, DOG], after(minutes=4))
+    assert "Pune" not in text and "Sharma" not in text

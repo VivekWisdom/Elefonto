@@ -12,16 +12,6 @@ from .recap import Kind
 from .words import CALL_WORDS
 
 
-def recall(language: Language) -> str:
-    """Said to the model only, at the start of a later call."""
-    return (
-        f"Start the chat now. In one short {CALL_WORDS[language].chat.language} question of at most "
-        "fifteen words, ask about one thing from their earlier calls. Name that thing. Ask how it went "
-        "only if it is over. If it is still to come, ask about looking forward to it or getting ready. "
-        "Don't greet them or introduce yourself again."
-    )
-
-
 @dataclass(frozen=True)
 class Memory:
     kind: Kind
@@ -46,6 +36,35 @@ def _stands(one: Memory, now: datetime) -> When:
     if one.kind is not Kind.PLAN and not _TO_COME.match(one.text):
         return When.OPEN
     return when(one.text, one.created_at.astimezone(now.tzinfo), now)
+
+
+def recall(
+    language: Language,
+    memories: Sequence[Memory] = (),
+    now: datetime | None = None,
+    *,
+    knows_time: bool = True,
+) -> str:
+    """Said to the model only, at the start of a later call. What is still to come is named once more: from
+    the instructions alone it asked "did you call?" hours before the call."""
+    told = [one for one in memories if one.kind is not Kind.AVOID and not one.by_user]
+    ahead = [one for one in told if now and knows_time and _stands(one, now) is When.AHEAD]
+    listed = " ".join(f'"{one.text}"' for one in ahead)
+    if ahead and len(ahead) == len(told):
+        what = (
+            f"ask about one of these plans, which are still to come: {listed} Ask what they look forward to "
+            "or how they are getting ready. It hasn't happened yet, so never ask whether they did it or how "
+            "it went."
+        )
+    else:
+        what = "ask about one thing from the notes of their earlier calls. Ask how it went or is going."
+        if ahead:
+            what += f" These haven't happened yet, so never ask whether they did them: {listed}"
+    return (
+        f"Start the chat now. In one short {CALL_WORDS[language].chat.language} question of at most "
+        f"fifteen words, {what} Name that thing, and speak of nothing that isn't in those notes. "
+        "Don't greet them or introduce yourself again."
+    )
 
 
 def _remembered(memories: Sequence[Memory], now: datetime, user: str, knows_time: bool) -> str:
@@ -168,6 +187,8 @@ or emoji.
 then ask about that detail, or connect it to something they told you earlier. For example, to \
 someone whose grandson comes on Sunday, and who now says they are making kheer or payasam: \
 "{speech.thinks_back}"
+- The people and things in the examples here are made up, and none of them belongs to {person}. \
+Speak of something from before only if it stands in the notes here or they said it in this call.
 - Never answer with only a filler such as "Oh!", "Okay", "And then?" or "Go on", in any language. \
 Begin each reply differently from your last ones, and never ask the same thing in other words.
 - Leave them room: they should talk more than you. Don't sum up or explain what they said. Never ask \

@@ -13,6 +13,7 @@ import type { LogoState } from "@/lib/logo-motion";
 import { mayAnswer } from "@/lib/their-side";
 import { APP_PAGE, CALL_PAGE } from "@/lib/to-them";
 import { Screens } from "@/components/screens";
+import { TheirVoice } from "@/components/their-voice";
 import { TryLink, TryMammi } from "@/components/try-link";
 import { WrittenDown } from "@/components/written-down";
 import { ForgetMe } from "./forget-me";
@@ -58,6 +59,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
   const [aiHere, setAiHere] = useState(true);
   const [otherHere, setOtherHere] = useState(false);
   const [caption, setCaption] = useState<string | null>(null);
+  const [theySpeak, setTheySpeak] = useState(false);
   // Until the server has said whether this browser may answer a practice call, it shows no button.
   const [looking, setLooking] = useState(practice);
   const roomRef = useRef<Room | null>(null);
@@ -105,6 +107,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
         onOther: setOtherHere,
         waitsForHelp: true,
         onCaption: setCaption,
+        onSpeaking: setTheySpeak,
         onEnd: () => {
           roomRef.current = null;
           setPhase("ended");
@@ -163,6 +166,7 @@ export function CallScreen({ language, practice }: { language: CallLanguage; pra
         {emergency && inCall && !aiHere && (
           <p className="text-2xl">{otherHere ? words.bothOnLine : words.lineStaysOpen}</p>
         )}
+        {translating && <TheirVoice speaks={theySpeak} />}
         {translating && caption && <p className="text-3xl">{caption}</p>}
       </div>
       <Side>

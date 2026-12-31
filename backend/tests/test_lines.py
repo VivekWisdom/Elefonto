@@ -301,6 +301,16 @@ def test_earlier_calls_reach_her_with_their_age_and_what_to_avoid():
     assert "Banaras" not in avoid
 
 
+@every_language
+def test_the_people_in_our_examples_are_nobodys_family(language):
+    """The model once asked someone without a sister how the sister's visit was going."""
+    text = companion.instructions("रोहन", "मम्मी", language)
+    assert "The people and things in the examples here are made up" in text
+    assert "only if it stands in the notes here or they said it in this call" in text
+    assert "from the notes of their earlier calls" in companion.recall(language)
+    assert "nothing that isn't in those notes" in companion.recall(language)
+
+
 def test_what_the_user_allowed_is_told_as_theirs():
     text = companion.instructions("रोहन", "मम्मी", HINDI, kept=["The goat ate my homework."])
     before, after = text.split("- The goat ate my homework.")

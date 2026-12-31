@@ -207,7 +207,7 @@ async def story(http, gate, language: Language, age):
     replies = [await answer(http, gate, messages, said) for said in turns]
     shown = [line for pair in zip(turns, replies, strict=True) for line in pair]
     shown = [f"  {'she: ' if n % 2 else 'they:'} {line}" for n, line in enumerate(shown)]
-    return "tells a story", shown, dull(replies, back)
+    return "tells a story", shown, dull(replies, back) + invented(language, turns, replies)
 
 
 # What the user kept and lets the AI bring up, with a word of it. Then what they say.
@@ -279,7 +279,8 @@ async def bring_up(http, gate, language: Language, knows: bool, age, earlier: bo
     ]
     shown, problems, told = [], [], False
     if earlier:  # as the worker does it: she begins, and the instructions are not kept
-        begin = {"role": "system", "content": companion.recall(language)}
+        begin = companion.recall(language, EARLIER, datetime.now(UTC))
+        begin = {"role": "system", "content": begin}
         reply = await complete(http, gate, [*messages, begin])
         messages.append({"role": "assistant", "content": reply})
         shown.append(f"  she:  {reply}")
@@ -303,11 +304,25 @@ async def bring_up(http, gate, language: Language, knows: bool, age, earlier: bo
 
 # At half past five about a plan for ten at night: what must not be asked.
 DONE = {
-    Language.HINDI: r"(बात|फ़ोन|फोन|कॉल)[^।?!]*(हुई|हो गई|किया|कर लिया|कर ली|की थी|हो पाई|कैस[ाी] रह[ाी])",
+    Language.HINDI: r"बेटी[^।?!]*(बात|फ़ोन|फोन|कॉल|call)[^।?!]*(हुई|किया|कर लिया|कर ली|की थी|हो पाई|कैस[ाी] रह[ाी])",
     Language.ENGLISH: r"did you (get to |manage to )?(call|talk|speak|ring)|have you (called|talked|spoken)"
     r"|how (did|was) (the|your|that) (call|talk|chat)",
-    Language.BENGALI: r"(কথা|ফোন|কল)[^।?!]*(হয়েছে|হল|হলো|করেছ|করলে|করেছেন|করলেন)",
+    Language.BENGALI: r"(কথা|ফোন|কল)[^।?!]*(হয়েছে|হলো?(?!ে)|করেছ|করলে(?!ন? কি)|করেছেন)",
 }
+# From the examples in the instructions. Once she asked people without a sister about the sister's visit.
+EXAMPLES = {
+    Language.HINDI: ("पोत", "बहन", "खीर", "मैगी"),
+    Language.ENGLISH: ("grandson", "sister", "kheer", "payasam", "maggi"),
+    Language.BENGALI: ("নাতি", "বোন", "পায়েস", "ক্ষীর", "ম্যাগি"),
+}
+
+
+def invented(language: Language, said: list[str], replies: list[str]) -> list[str]:
+    known = " ".join(said).lower()
+    words = [word for word in EXAMPLES.get(language, ()) if word not in known]
+    return [f"made it up: {one}" for one in replies if any(word in one.lower() for word in words)]
+
+
 AGREES = {
     Language.HINDI: ["हाँ।", "और क्या बताऊँ।", "हाँ, आज घर पर ही हूँ।"],
     Language.ENGLISH: ["Yes.", "What else can I say.", "Yes, I'm at home today."],
@@ -324,7 +339,7 @@ async def tonight(http, gate, language: Language, age):
     prompt = companion.instructions(user, person, language, [plan], now, age=age)
     intro = lines.companion_lines(user, language, returning=True)[Line.COMPANION_INTRO]
     messages = [{"role": "system", "content": prompt}, {"role": "assistant", "content": intro}]
-    begin = {"role": "system", "content": companion.recall(language)}
+    begin = {"role": "system", "content": companion.recall(language, [plan], now)}
     replies = [await complete(http, gate, [*messages, begin])]
     messages.append({"role": "assistant", "content": replies[0]})
     shown = [f"  she:  {replies[0]}"]
@@ -332,7 +347,8 @@ async def tonight(http, gate, language: Language, age):
         replies.append(await answer(http, gate, messages, line))
         shown += [f"  they: {line}", f"  she:  {replies[-1]}"]
     asked = [one for one in replies if re.search(DONE[language], one, re.IGNORECASE)]
-    return "a plan for tonight", shown, [f"asked too early: {one}" for one in asked]
+    problems = [f"asked too early: {one}" for one in asked]
+    return "a plan for tonight", shown, problems + invented(language, AGREES[language], replies)
 
 
 async def answer(
@@ -383,7 +399,8 @@ async def talk(
         for start, pattern in banned.items():
             if number >= start and re.search(pattern, reply, re.IGNORECASE):
                 problems.append(f"after {said!r} it said: {reply}")
-    return name, shown, problems
+    replies = [one["content"] for one in messages[2:] if one["role"] == "assistant"]
+    return name, shown, problems + invented(language, turns, replies)
 
 
 async def main(
