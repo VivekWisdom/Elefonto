@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
 import app from "../app.config.json" with { type: "json" };
-import { GET, whereGetLeads } from "./lib/get-app.ts";
+import { GET, ofThisSite, onTestSite, whereGetLeads } from "./lib/get-app.ts";
 import { withSound } from "./lib/practice/which-sound.ts";
 import { builtFrom } from "./lib/version.ts";
 
@@ -21,8 +21,12 @@ function commit() {
   }
 }
 
+const ON_TEST_SITE = onTestSite(process.env.VERCEL_ENV);
+const download = ofThisSite(app, ON_TEST_SITE);
+
 const nextConfig: NextConfig = {
   env: {
+    ON_TEST_SITE,
     // Shown in Settings, so that someone can say which version they mean.
     WEB_VERSION: builtFrom(commit(), new Date()),
     PRACTICE_SOUNDS: withSound(path.join(__dirname, "public/practice")).join(),
@@ -42,7 +46,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // The link people share. Never a permanent one: browsers would keep it past the next build.
-      { source: GET, destination: whereGetLeads(app.android), permanent: false },
+      { source: GET, destination: whereGetLeads(download.android), permanent: false },
       // The short address of the features and how to test them, and those they had on 30 December 2026.
       ...["/features", "/testing", "/admin/testing"].map((source) => ({
         source,

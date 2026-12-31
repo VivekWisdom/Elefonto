@@ -1,13 +1,13 @@
 "use client";
 
-import { GET, linkToShare } from "@/lib/get-app";
+import { GET, linkToShare, ofThisSite } from "@/lib/get-app";
 import app from "../../app.config.json";
 import { useInPhoneApp } from "./phone-app";
 
 /** The way to our Android app, for the top and the end of a page. Nothing shows inside that app, or
  * while there is nowhere to download it. A plain link: Next would fetch the download ahead of a press. */
 export function AndroidLink({ name, className, short = "" }: { name: string; className: string; short?: string }) {
-  if (useInPhoneApp() || !linkToShare(app)) return null;
+  if (useInPhoneApp() || !linkToShare(ofThisSite(app))) return null;
   return (
     <a href={GET} className={className}>
       <svg viewBox="0 0 24 24" aria-hidden className="size-6 shrink-0 fill-[#2c8a4f]">

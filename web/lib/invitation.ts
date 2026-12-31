@@ -1,4 +1,5 @@
 import { whatsAppDigits, whatsAppLink } from "./contacts.ts";
+import { ofThisSite } from "./get-app.ts";
 import type { Language } from "./languages.ts";
 import type { Me, Person } from "./people.ts";
 import app from "../../app.config.json" with { type: "json" };
@@ -8,7 +9,8 @@ import { messageToConnect } from "./to-them.ts";
 export type Added = { person: Person; phone: string };
 
 /** Where our Android app can be downloaded. Null until there is such a place. */
-export const ANDROID_APP = /^https:\/\/\S+$/.test(app.android) ? app.android : null;
+const { android: DOWNLOAD } = ofThisSite(app);
+export const ANDROID_APP = /^https:\/\/\S+$/.test(DOWNLOAD) ? DOWNLOAD : null;
 
 /** Where someone with this browser gets the app. Null in the app itself and on any other phone. */
 export function getsApp(browser: string, inApp: boolean, android = ANDROID_APP) {

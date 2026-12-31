@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GET, linkToShare } from "@/lib/get-app";
+import { GET, linkToShare, ofThisSite } from "@/lib/get-app";
 import { tellApp } from "@/lib/phone-app";
 import { hint, quiet, secondary } from "@/lib/ui";
 import app from "../../app.config.json";
@@ -9,7 +9,7 @@ import { useInPhoneApp } from "./phone-app";
 import { useWords } from "./screens";
 
 /** Passing the app on. Nothing shows while there is nowhere to download it. */
-export function ShareApp({ link = linkToShare(app) }: { link?: string | null }) {
+export function ShareApp({ link = linkToShare(ofThisSite(app)) }: { link?: string | null }) {
   const words = useWords();
   const t = words.share;
   const inApp = useInPhoneApp();

@@ -1165,7 +1165,7 @@
       "app"
     ],
     "steps": [
-      "Install the app that was built for the test site (its profile is phone-test), and sign in there with Google. The link in Settings leads to the live one, whose place it takes on that phone.",
+      "On the phone, open this site in the browser, add /get to its address, install the app and sign in there with Google. It is the app for the test site, and it takes the place of the live one on that phone.",
       "Call that account from another one while the phone is locked.",
       "Pick up, and hang up again on either side.",
       "Add someone with [Choose from your contacts].",

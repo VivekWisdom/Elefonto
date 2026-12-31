@@ -4,6 +4,8 @@
   "name": "Elefonto",
   "site": "https://www.elefonto.com",
   "android": "https://expo.dev/artifacts/eas/h6vWUC5Ujd7uXkaHlS7TT0e4IioVrYwfpczlfTghQrU.apk",
+  "testSite": "https://staging.elefonto.com",
+  "testAndroid": "https://expo.dev/artifacts/eas/rHt1NHECkWSgY_A33at6AUQei6ycQIH4E-A6K9LL22U.apk",
   "film": "hVW6iLc7sJg",
   "contact": "hello@elefonto.com",
   "tagline": "Call the ones you miss.",
