@@ -1,6 +1,6 @@
 # Press Call, and an ordinary phone rings: what is there, and how to switch it on
 
-Written on 30 December 2026. **All of it is switched off, and no real phone, WhatsApp or payment was tried.** Each part works by itself and has its own switch on `/admin`. Only the owner and accounts that the owner named can use it.
+Written on 30 December 2026. **Off on the live site.** On the test site part 1 is on, and since 30 December two real calls went through it: one ended after the greeting, and in one the two were put through to the page and talked for 34 seconds. The user's own phone, WhatsApp, a missed call and a payment were never tried. Each part works by itself and has its own switch on `/admin`. Only the owner and accounts that the owner named can use it.
 
 | Part | What it does | What it needs | More |
 |---|---|---|---|

@@ -508,6 +508,11 @@ export const testing = {
     owner: "For you as the owner",
   },
   off: "Switched off here",
+  left: "Still to try",
+  leftAbout:
+    "Only you can do these, with your own phones, so they wait here until you like. Go from the top: an emergency and a stop come last. Call rings one phone three times a day at most, and a set time once a day, so it takes several days. Say how each one went, and it goes from this list.",
+  leftMark: "Still to try",
+  leftCount: (count: number) => (count === 1 ? "1 test still to do" : `${count} tests still to do`),
   latest: (day: string) => `New or changed last, on ${day}`,
   somethingOff: "Switched off on the admin page",
   since: (day: string) => `New or changed on ${day}`,

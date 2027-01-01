@@ -65,6 +65,19 @@ def test_what_can_ring_connect_or_delete_has_a_thorough_test_too(home):  # noqa:
     assert found["chat"]["thorough"] == []
 
 
+def test_what_a_person_still_has_to_try_has_one_order_with_what_ends_things_last(home):  # noqa: F811
+    left = [(one["turn"], name, one) for name, each in read(home).items() for one in each["left"]]
+    assert len({turn for turn, _, _ in left}) == len(left)
+    for _, name, one in left:
+        assert one["do"].endswith(".") and one["then"].endswith("."), (name, one["do"])
+    last = [one["do"] for _, _, one in sorted(left, key=lambda each: each[0])]
+    stops = [at for at, do in enumerate(last) if "Don’t call me again" in do]
+    alarms = [at for at, do in enumerate(last) if "can’t get up" in do]
+    # A stop blocks that phone for good, so nothing that needs it may come afterwards.
+    assert all(at == len(last) - 1 for at in stops)
+    assert all(at >= len(last) - 2 for at in alarms)
+
+
 def test_every_entry_is_whole():
     every = test_steps.entries()
     assert len({one.id for one in every}) == len(every) > 70

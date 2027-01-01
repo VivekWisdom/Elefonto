@@ -1,6 +1,6 @@
 # Press Call, their ordinary phone rings, and the two talk
 
-**Written on 30 December 2026, and switched off on the live site.** At Sarvam it is version 4 of "Elefonto rings staging", tried in six text chats: a yes that is put through, a yes while the user is gone, busy, a neighbour with a stop, "who is this?", and a yes in Tamil. A text chat can't transfer, so there the transfer always fails. No call has tried it yet. On this computer it ran as whole calls with our real server, LiveKit's server and its phone bridge, and a pretend agent and pretend phones: "What was tried" below. The way from Sarvam into LiveKit, and every real phone are still to be tried.
+**Written on 30 December 2026, and switched off on the live site.** At Sarvam it is version 4 of "Elefonto rings staging", tried in six text chats: a yes that is put through, a yes while the user is gone, busy, a neighbour with a stop, "who is this?", and a yes in Tamil. A text chat can't transfer, so there the transfer always fails. On the evening of 30 December two real calls on the test site tried it. In one the two were connected: they picked up 6 seconds after the call was placed, and 14 seconds later they were put into the room at LiveKit and talked for 34 seconds. The transfer to a phone number was not tried. On this computer it ran as whole calls with our real server, LiveKit's server and its phone bridge, and a pretend agent and pretend phones: "What was tried" below. What is still to be tried stands under "Still to try" on `/admin/features`.
 
 ## What happens
 
@@ -75,7 +75,6 @@ On 30 December 2026, on one computer: our API, LiveKit's server and phone bridge
 
 ## What isn't known
 
-- Whether Sarvam's transfer reaches LiveKit's bridge at all, with 15 digits in place of a name, and how long the person waits in silence.
 - Whether the agent follows the new steps. It has to be tried in a text chat first, in several languages, with `can_connect` as a mock tool.
 - Whether Sarvam records the talk after the transfer. Its page says so. The greeting says that the call is recorded, and the user's page says it too.
 - When Sarvam reports the call: at the transfer, or after the talk. Both work.

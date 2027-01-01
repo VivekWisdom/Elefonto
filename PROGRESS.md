@@ -44,7 +44,7 @@ An app for the iPhone comes later.
 | Deleting one note | Worked |
 | The Android app, in a build that opens the test site | A direct call of 42 seconds. It rang while the phone was locked |
 
-Not tried yet: a relative's phone that only rings, nobody picks up, declining, voicemail, and a stop or an emergency on such a call. Found on the way and fixed: the last ring to somebody counted twice for the day's limit, so a set-time call the next morning could be refused although there was room.
+A relative's phone that only rings was tried on 31 December and worked. **Not tried yet on calls to ordinary phones:** nobody picks up, declining, voicemail, "not now", a page that is closed during the talk, a talk of six minutes, the user's own phone ringing, and a stop or an emergency. Since 1 January these stand in one order under "Still to try" on `/admin/features` of the test site (`left` in `features.json`), and each goes from there once the user has said how it went. Found on the way and fixed: the last ring to somebody counted twice for the day's limit, so a set-time call the next morning could be refused although there was room.
 
 **Next, and on hold (30 December):** the long-call alert is to be tried on the live site with the user's own phones (M43 in the plan). Buying minutes with Razorpay waits (M44).
 

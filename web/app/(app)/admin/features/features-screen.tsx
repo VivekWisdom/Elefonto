@@ -14,6 +14,7 @@ import { dayOf, FEATURES, type FeatureName, testing as t } from "../texts";
 
 type Part = keyof typeof t.parts;
 type Waits = "setting" | "app" | "outside";
+type Check = { do: string; then: string };
 /** As `Shown` in `api/test_steps.py`. */
 type Feature = {
   id: string;
@@ -31,7 +32,8 @@ type Feature = {
   start: string | null;
   steps: string[];
   good: string[];
-  thorough: { do: string; then: string }[];
+  thorough: Check[];
+  left: (Check & { turn: number })[];
 };
 
 /** The part of the address for what stands before the features. */
@@ -63,6 +65,7 @@ export function FeaturesScreen({ version }: { version: string }) {
   if (!data) return failed ? <LoadFailed error={failed} onRetry={reload} /> : <Loading />;
   const on = data.features.filter((one) => one.on);
   const off = data.features.filter((one) => !one.on);
+  const left = leftOf(data.features);
   const feature = data.features.find(({ id }) => id === chosen);
   const opened = Boolean(feature) || chosen === FIRST;
   return (
@@ -81,7 +84,9 @@ export function FeaturesScreen({ version }: { version: string }) {
           className={`${opened ? "hidden wide:flex" : "flex"} flex-col gap-5 wide:overflow-y-auto wide:rounded-3xl wide:bg-white wide:p-3 wide:shadow-sm wide:shadow-foreground/10`}
         >
           <ul>
-            <Item id={FIRST} name={t.before} chosen={!feature} />
+            <Item id={FIRST} name={t.before} chosen={!feature}>
+              {left.length > 0 && <span className="text-muted">{t.leftCount(left.length)}</span>}
+            </Item>
           </ul>
           {PARTS.map((part) => (
             <List key={part} name={t.parts[part]} of={data.features.filter((one) => one.part === part)} chosen={feature} />
@@ -114,7 +119,7 @@ function List({ name, of, chosen }: { name: string; of: Feature[]; chosen?: Feat
       <ul className="flex flex-col">
         {of.map((one) => (
           <Item key={one.id} id={one.id} name={one.title} chosen={one === chosen}>
-            {!one.on ? t.off : one.switched_off.length > 0 && t.somethingOff}
+            {!one.on ? t.off : one.switched_off.length > 0 ? t.somethingOff : one.left.length > 0 && <span className="text-muted">{t.leftMark}</span>}
           </Item>
         ))}
       </ul>
@@ -180,14 +185,19 @@ function Lines({ name, of, ordered }: { name: string; of: string[]; ordered?: bo
 }
 
 /** Each thing to do with what has to happen beside it, or below it on a phone. */
-function Thorough({ of }: { of: Feature["thorough"] }) {
+function Checks({ name, about, of, here }: { name: string; about: string; of: (Check & { of?: Feature })[]; here?: boolean }) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className={heading}>{t.thorough}</h3>
-      <p className={hint}>{t.thoroughAbout}</p>
+      <h3 className={heading}>{name}</h3>
+      <p className={hint}>{about}</p>
       <ol className="flex list-decimal flex-col gap-4 pl-6 text-lg">
         {of.map((check) => (
           <li key={check.do} className="border-t border-foreground/10 pt-4">
+            {check.of && !here && (
+              <a href={`#${check.of.id}`} className="-mx-3 mb-1 block rounded-2xl px-3 py-1 font-semibold hover:bg-foreground/5 focus-visible:outline-4 focus-visible:outline-foreground">
+                {check.of.title}
+              </a>
+            )}
             <div className="flex flex-col gap-1 wide:grid wide:grid-cols-2 wide:gap-10">
               <p>
                 <Said>{check.do}</Said>
@@ -203,8 +213,16 @@ function Thorough({ of }: { of: Feature["thorough"] }) {
   );
 }
 
+/** What nobody has tried yet, in one order over all features. What is off can't be tried. */
+const leftOf = (features: Feature[]) =>
+  features
+    .filter(({ on }) => on)
+    .flatMap((one) => one.left.map((check) => ({ ...check, of: one })))
+    .sort((a, b) => a.turn - b.turn);
+
 function One({ feature }: { feature: Feature }) {
   const { careful, missing, bring, start, pr, on } = feature;
+  const left = leftOf([feature]);
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -233,7 +251,8 @@ function One({ feature }: { feature: Feature }) {
         <Lines name={t.steps} of={feature.steps} ordered />
         <Lines name={t.good} of={feature.good} />
       </div>
-      {feature.thorough.length > 0 && <Thorough of={feature.thorough} />}
+      {left.length > 0 && <Checks name={t.left} about={t.leftAbout} of={left} here />}
+      {feature.thorough.length > 0 && <Checks name={t.thorough} about={t.thoroughAbout} of={feature.thorough} />}
       {((on && start) || pr) && (
         <p className="flex flex-wrap gap-3">
           {on && start && (
@@ -256,9 +275,11 @@ type BeforeProps = { all: Feature[]; off: Feature[]; version: string; opened: bo
 
 function Before({ all, off, version, opened }: BeforeProps) {
   const day = all.map(({ since }) => since).sort().at(-1);
+  const left = leftOf(all);
   return (
     <>
       <Name here={opened}>{t.before}</Name>
+      {left.length > 0 && <Checks name={t.left} about={t.leftAbout} of={left} />}
       <Lines name={t.rules} of={t.ruleLines} />
       {day && (
         <section className="flex flex-col gap-3">

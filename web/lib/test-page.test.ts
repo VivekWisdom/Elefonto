@@ -12,7 +12,7 @@ const FILE = "../backend/src/elefonto/features.json";
 type Entry = {
   id: string; part: string; title: string; what: string; since: string; needs?: string[]; missing?: string;
   waits_for?: string; start?: string; steps: string[]; good: string[]; covers?: string[];
-  thorough?: { do: string; then: string }[];
+  thorough?: { do: string; then: string }[]; left?: { turn: number; do: string; then: string }[];
 };
 const FEATURES: Entry[] = JSON.parse(read(FILE).replaceAll("{app}", app.name));
 const folders = (path: string) =>
@@ -67,8 +67,8 @@ test("each label in the steps still stands in the app", () => {
     .map(read)
     .join("\n")
     .replaceAll("${app.name}", app.name);
-  for (const { id, steps, good, thorough = [] } of FEATURES)
-    for (const [, label] of [...steps, ...good, ...thorough.flatMap((check) => [check.do, check.then])].join("\n").matchAll(/\[(.*?)\]/g))
+  for (const { id, steps, good, thorough = [], left = [] } of FEATURES)
+    for (const [, label] of [...steps, ...good, ...[...thorough, ...left].flatMap((check) => [check.do, check.then])].join("\n").matchAll(/\[(.*?)\]/g))
       assert.ok(words.includes(label!), `${id}: “${label}” isn’t on any screen`);
 });
 
@@ -93,7 +93,7 @@ test("the steps come only from the API, which asks who it is: the page itself ha
 
 const one = (more: object) => ({
   id: "x", part: "calls", title: "X", what: "It does X.", since: "2026-12-30", pr: null, on: true, waits_for: null, missing: null,
-  switched_off: [], bring: null, careful: null, start: null, steps: ["Press [Go]"], good: ["It goes."], thorough: [], ...more,
+  switched_off: [], bring: null, careful: null, start: null, steps: ["Press [Go]"], good: ["It goes."], thorough: [], left: [], ...more,
 });
 const chat = one({ id: "chat", part: "messages", title: "A chat", start: "/people", pr: 7, careful: "Mind this.", bring: "Two phones", switched_off: ["chat"] });
 const ring = one({ id: "ring", title: "A ring", since: "2026-12-29", on: false, waits_for: "outside", missing: "A number.", start: "/ring" });
@@ -171,6 +171,37 @@ test("one with a thorough test shows it below the quick one, each thing to do wi
   window.dispatchEvent(new Event("hashchange"));
   await shown.settle();
   assert.ok(beside().includes("A chat") && !beside().includes(t.thorough));
+});
+
+test("what is still to try stands first, in its order across the features, and is marked in the list", async () => {
+  const t = await texts();
+  const features = [
+    one({ id: "b", title: "B thing", left: [{ turn: 3, do: "Say stop.", then: "It stops." }, { turn: 1, do: "Press [Go].", then: "It rings." }] }),
+    one({ id: "c", title: "C thing", left: [{ turn: 2, do: "Decline.", then: "It says so." }] }),
+    one({ id: "d", title: "D thing", on: false, waits_for: "setting", missing: "D=1.", left: [{ turn: 4, do: "Not yet.", then: "Nothing." }] }),
+    chat,
+  ];
+  Object.assign(globalThis, { fetch: async () => Response.json({ features }) });
+  await open();
+  const places = [t.left, "B thing", "Press Go.", "It rings.", "C thing", "Decline.", "B thingSay stop.", t.rules].map((each) => beside().indexOf(each));
+  assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1]!)), String(places));
+  assert.ok(!beside().includes("Not yet."), "what is off can't be tried");
+  const list = shown.all("nav")[0]!.text;
+  assert.ok(list.includes(`B thing${t.leftMark}`) && list.includes(`C thing${t.leftMark}`) && !list.includes(`D thing${t.leftMark}`), list);
+  assert.ok(!list.includes(`A chat${t.leftMark}`));
+  assert.ok(list.startsWith(`${t.before}${t.leftCount(3)}`), list);
+  // On the page of the feature too, in the same order.
+  window.location.hash = "#b";
+  window.dispatchEvent(new Event("hashchange"));
+  await shown.settle();
+  assert.ok(beside().indexOf(t.left) >= 0 && beside().indexOf("Press Go.") < beside().indexOf("Say stop."));
+  assert.ok(!beside().includes("Decline.") && !beside().includes("B thingPress"), "its name isn't said again");
+});
+
+test("with nothing left to try there is no such heading", async () => {
+  const t = await texts();
+  await open();
+  assert.ok(!beside().includes(t.left) && !shown.all("nav")[0]!.text.includes(t.leftMark));
 });
 
 test("an address that names no feature shows what comes first", async () => {

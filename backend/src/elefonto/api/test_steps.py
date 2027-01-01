@@ -44,6 +44,12 @@ class Check(BaseModel, extra="forbid"):
     then: str
 
 
+class Left(Check):
+    """What only a person can try, and nobody has yet. It goes once the owner says how it went."""
+
+    turn: int  # its place among all of them, over every feature
+
+
 class Entry(BaseModel, extra="forbid"):
     id: str  # also the end of its address
     part: Part
@@ -64,6 +70,7 @@ class Entry(BaseModel, extra="forbid"):
     # What goes wrong most easily: nobody picks up, two at once, in the middle of a call. Whatever stops
     # calls for good comes last.
     thorough: list[Check] = []
+    left: list[Left] = []
     # Folders in `web/app` (those in `(app)` too), switches, and the sections of the main screens by the
     # name of their component.
     covers: list[str] = []
@@ -88,6 +95,7 @@ class Shown(BaseModel):
     steps: list[str]
     good: list[str]
     thorough: list[Check]
+    left: list[Left]
 
 
 class Page(BaseModel):
