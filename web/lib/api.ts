@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { REFUSED } from "./deactivated.ts";
 import { madeUp, onTour } from "./made-up.ts";
 import { asFull, type Full } from "./practice/instead.ts";
 import type { Words } from "./words";
@@ -57,6 +58,7 @@ export async function ownApi<T = void>(
   });
   if (!response.ok) {
     const found = await response.json().catch(() => null);
+    if (response.status === 403 && found?.detail === REFUSED) window.dispatchEvent(new Event(REFUSED));
     throw new ApiError(response.status, found?.detail, found?.code);
   }
   return response.status === 204 ? (undefined as T) : response.json();
@@ -104,7 +106,7 @@ export function explain(error: unknown, otherwise: string, t: Words) {
 
 /** The message when a limit was reached or their account is deactivated, or null for any other problem. */
 export function limitReached(error: unknown, t: Words) {
-  if (error instanceof ApiError && error.status === 403 && error.detail === "deactivated") {
+  if (error instanceof ApiError && error.status === 403 && error.detail === REFUSED) {
     return t.deactivated.title;
   }
   const full = whyFull(error);

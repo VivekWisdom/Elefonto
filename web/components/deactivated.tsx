@@ -1,23 +1,48 @@
 "use client";
 
-import Link from "next/link";
-import { useMe, useWords } from "./screens";
+import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { mayBeTalking, REFUSED, staysOpen } from "@/lib/deactivated";
+import { useLookAgain } from "@/lib/look-again";
+import { Loading } from "./loading";
+import { useAskAgain, useMe } from "./screens";
 
-/** Above every page with tabs, for an account that the owner of the app deactivated. The server refuses
- * what they can't do, so nothing is hidden here: this says why it doesn't work. */
-export function Deactivated() {
-  const t = useWords().deactivated;
-  if (!useMe()?.deactivated) return null;
+// Hardly anybody ever sees it, so nobody else loads it.
+const DeactivatedPage = dynamic(() => import("./deactivated-page").then((found) => found.DeactivatedPage), {
+  loading: () => <Loading />,
+});
+
+/**
+ * Around every page of a space: what an account reads that the owner of the app deactivated, in the
+ * place of the page. It opens again by itself once the account is activated.
+ */
+export function UnlessDeactivated({ children }: { children: React.ReactNode }) {
+  const [path, setPath] = useState("");
+  const askAgain = useAskAgain();
+  const off = useMe()?.deactivated === true;
+  const closed = off && path !== "" && !staysOpen(path, window.location.search);
+  useLookAgain(askAgain, closed);
+
+  useEffect(() => {
+    if (!path || mayBeTalking(path)) return;
+    window.addEventListener(REFUSED, askAgain);
+    return () => window.removeEventListener(REFUSED, askAgain);
+  }, [path, askAgain]);
+
   return (
-    <section role="status" className="flex flex-col gap-2 border-l-4 border-danger pl-4">
-      <p className="text-xl font-semibold">{t.title}</p>
-      <p className="text-lg">{t.body}</p>
-      <Link
-        href="/settings"
-        className="self-start text-lg font-semibold underline underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-foreground"
-      >
-        {t.write}
-      </Link>
-    </section>
+    <>
+      <Suspense>
+        <Path onChange={setPath} />
+      </Suspense>
+      {closed ? <DeactivatedPage /> : children}
+    </>
   );
+}
+
+/** Apart, because a page such as a person's has no address yet when it is built. */
+function Path({ onChange }: { onChange: (path: string) => void }) {
+  const path = usePathname();
+  useEffect(() => onChange(path), [path, onChange]);
+  return null;
 }

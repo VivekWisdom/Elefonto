@@ -2197,24 +2197,25 @@
     "id": "deactivate",
     "part": "owner",
     "title": "Deactivate an account",
-    "what": "The owner stops an account that harasses others. It then reaches nobody, and nothing of it is deleted.",
-    "since": "2026-12-31",
+    "what": "The owner stops an account that harasses others. It then reaches nobody and sees only one page, and nothing of it is deleted.",
+    "since": "2027-01-01",
     "bring": "The owner’s account, and a second one that is connected to it",
     "careful": "Activate the account again at the end.",
     "start": "/admin",
     "steps": [
       "On the admin page open the second account under [Accounts], and press [Deactivate] twice.",
-      "In the second account open Today, try to call and to write, and open Settings.",
+      "In the second account press anything, or open the app again. Then open the address of a person or of Settings.",
+      "On that page send a few words, and answer them on the admin page.",
       "From the first account call the second one.",
       "Open a call link or an invitation that the second account sent before.",
-      "On the admin page press [Activate again], and open [Changes]."
+      "On the admin page press [Activate again], and open [Changes]. Leave the page of the second account open meanwhile."
     ],
     "good": [
-      "Every page of the second account says that it is deactivated, and how to write to us.",
-      "Calling and writing are refused, but it can read and delete everything.",
+      "Every address leads the second account to the same page: that it is deactivated, writing to us, signing out and deleting everything. No menu and no button to call.",
+      "Your answer is on that page. No notification comes about a new text or a missed call.",
       "The first account only reads that the phone is silent.",
       "The old link is over.",
-      "After activating again everything works, and both changes are written down."
+      "After activating again the app is back by itself within half a minute, with everything in it, and both changes are written down."
     ]
   },
   {

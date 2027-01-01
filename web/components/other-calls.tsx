@@ -52,6 +52,7 @@ type Around = {
 export function OtherCalls({ children }: Around) {
   const { data: me } = useLoad<Me>("/api/me");
   const may = me?.has_line || me?.signed_in;
+  const closed = me?.deactivated; // then no page of the app opens
   const words = useWords();
   const t = words.line;
   const { data: calls, failed, reload } = useLoad<OtherCall[]>(may ? "/api/line/calls" : null);
@@ -147,15 +148,17 @@ export function OtherCalls({ children }: Around) {
           ) : (
             said(call)
           )}
-          {call.connected && (
+          {call.connected && !closed && (
             <Link href={`/talk?person=${call.person_id}`} className={secondary}>
               {words.account.callBack}
             </Link>
           )}
           {call.name ? (
-            <Link href={`/people/${call.person_id}`} className={`${quiet} flex items-center`}>
-              {words.setupReady.see(call.name)}
-            </Link>
+            !closed && (
+              <Link href={`/people/${call.person_id}`} className={`${quiet} flex items-center`}>
+                {words.setupReady.see(call.name)}
+              </Link>
+            )
           ) : (
             <button type="button" disabled={busy} className={quiet} onClick={() => forget(call.id)}>
               {t.remove}

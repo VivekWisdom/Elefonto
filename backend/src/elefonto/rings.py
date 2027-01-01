@@ -8,7 +8,7 @@ from uuid import UUID
 
 from . import push, store
 from .config import app_name
-from .core import hours
+from .core import deactivated, hours
 from .core.language import Language
 from .core.rules import Person
 from .stores import my_hours, own_phones
@@ -438,7 +438,7 @@ async def say_guard(user: store.User, person: Person | None, kind: str, about: s
     user's own. Never a ring: a stranger mustn't be able to wake anyone."""
     language = Language(user.language)
     title = person.name if person else STRANGER[language]
-    notice = push.Notice(title, GUARD[kind][language], f"guard:{about}", urgent=True)
+    notice = push.Notice(title, GUARD[kind][language], f"guard:{about}", urgent=True, kind=kind)
     return await _show(user, notice)
 
 
@@ -459,6 +459,7 @@ async def say_long_call(user: store.User, person: Person, call_id: UUID, kind: s
         LONG_CALL_WAITS,
         urgent=kind == "long_call",
         opens=page,
+        kind=kind,
     )
     return await _show(user, notice)
 
@@ -484,7 +485,7 @@ async def say_brought(
     text, urgent = BROUGHT[kind][Language(user.language)], waits is not None
     more = {"waits": waits} if urgent else {}
     return await _show(
-        user, push.Notice(person.name, text, about, urgent=urgent, opens=page, **more)
+        user, push.Notice(person.name, text, about, urgent=urgent, opens=page, kind=kind, **more)
     )
 
 
@@ -511,13 +512,15 @@ async def say_unanswered(user: store.User, person: Person) -> bool:
 async def say_unused(user: store.User, kind: str) -> bool:
     """Their space goes in some days. A press opens the app, and that keeps it."""
     text = UNUSED[kind][Language(user.language)]
-    return await _show(user, push.Notice(app_name(), text, UNUSED_TAG, waits=UNUSED_WAITS))
+    return await _show(
+        user, push.Notice(app_name(), text, UNUSED_TAG, waits=UNUSED_WAITS, kind=kind)
+    )
 
 
 async def _show(user: store.User, notice: push.Notice) -> bool:
     """A line on the user's Android phones, never a ring. Says only who and what happened. Whether at
-    least one phone was sent it. Never raises."""
-    if not push.services():
+    least one phone was sent it. A deactivated account is told only a few kinds. Never raises."""
+    if not push.services() or (user.is_deactivated and notice.kind not in deactivated.STILL_TOLD):
         return False
     try:
         every = await own_phones.phones_of(user.id)

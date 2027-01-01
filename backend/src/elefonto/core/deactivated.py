@@ -1,6 +1,9 @@
 """An account that the owner of the app deactivated: what it can still do.
 
-It can read everything, and delete it. Anything else that changes something is refused, unless it is on
+Its own pages are closed (`web/components/deactivated.tsx`): one page says so, with the way to write to
+us, to sign out and to delete everything. Only what somebody may need help with still opens.
+
+The server lets it read and delete. Anything else that changes something is refused, unless it is on
 this list, so a new route is refused by itself. Nothing here may bring a call, a text or an invitation
 to anybody.
 """
@@ -44,6 +47,23 @@ GOES_ON = frozenset(
         ("POST", "/api/connect/look"),
         ("POST", "/api/people/{person_id}/words/search"),
         ("POST", "/api/people/{person_id}/chat/texts/seen"),
+    }
+)
+# What its browsers and phones are still told, by the kind of the notification: that someone may need
+# help, that a space will go, and that a line on the screen is over. The rest would lead to a page that
+# is closed.
+STILL_TOLD = frozenset(
+    {
+        "emergency",
+        "guard_danger",
+        "long_call",
+        "long_call_fine",
+        "long_call_over",
+        "call_over",
+        "was_free",
+        "unused_15",
+        "unused_7",
+        "test",
     }
 )
 STILL_USES = frozenset({limits.Kind.FEEDBACK, limits.Kind.REPORT})

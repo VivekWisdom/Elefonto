@@ -79,6 +79,7 @@ class Notice:
     waits: int = NOTICE_WAITS_SECONDS
     urgent: bool = False  # wakes a sleeping phone
     opens: str = ""  # our own page behind it. The app has a list of those it opens (`links.ts`)
+    kind: str = ""  # never sent: whether a deactivated account is still told (`STILL_TOLD`)
 
 
 class Service(Protocol):

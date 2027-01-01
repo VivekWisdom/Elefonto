@@ -422,7 +422,8 @@ def test_one_at_night_still_belongs_to_the_evening():
 
 
 def test_a_day_that_nobody_said_is_not_saved(house):
-    said = "Remind me to call Nani tomorrow at 6 PM and Papa on Sunday at 9 in the morning"
+    papas = f"{soon(4):%A}"  # never the day after tomorrow, whatever day it is today
+    said = f"Remind me to call Nani tomorrow at 6 PM and Papa on {papas} at 9 in the morning"
     wrong = [("set_reminder", reminder(house, day="day after tomorrow"))]
     house.talk(said, model=Script(wrong, "Which day?"))
     assert house.reminders == []

@@ -73,7 +73,7 @@ export default function TermsPage() {
           </Link>
           .
         </p>
-        <p className="text-muted">Last changed on 31 December 2026.</p>
+        <p className="text-muted">Last changed on 1 January 2027.</p>
       </header>
 
       <Section title="It isn’t an emergency service">
@@ -134,8 +134,9 @@ export default function TermsPage() {
             Settings
           </Link>
           . Without signing in, your space is deleted after three days anyway. We may deactivate an
-          account that is used to harm, scare or deceive someone. It can then reach nobody, but its
-          owner can still read and delete everything, and write to us. After three calls in which the voice was reported,
+          account that is used to harm, scare or deceive someone. It can then reach nobody, and
+          the app shows its owner only that, with the way to write to us and to delete everything. Nothing
+          is deleted by that, and whoever wants what we keep about them can write to us. After three calls in which the voice was reported,
           an account can’t copy a voice any more.
         </p>
       </Section>

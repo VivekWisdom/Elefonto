@@ -22,6 +22,7 @@ const instead: Record<string, string> = {
     export const useRef = (first) => at().useState(() => ({ current: first }))[0];
     export const useId = () => at().useState(() => "id" + Math.random())[0];
     export const Fragment = (props) => props.children;
+    export const Suspense = (props) => props.children;
     export const createContext = () => null;
     const missing = () => { throw new Error("lib/testing/screen.ts has no such hook yet"); };
     export const useSyncExternalStore = (watch, get) => {
@@ -33,6 +34,8 @@ const instead: Record<string, string> = {
   "next/navigation": fake(`export const useRouter = () => globalThis.testHooks.router;
     export const usePathname = () => globalThis.testHooks.path;
     export const notFound = () => { throw new Error("not found"); };`),
+  // What is loaded only once it is needed. A test that needs it says what stands there.
+  "next/dynamic": fake("export default () => () => null;"),
   "next/link": fake("export default (props) => ({ type: 'a', props });"),
   // The real one follows a language that is kept in the browser.
   "@/components/screens": fake(`export const useWords = () => globalThis.testHooks.words;
@@ -44,7 +47,9 @@ const instead: Record<string, string> = {
     export const remember = () => {};
     export const LanguageChoice = () => null;
     export const useAsked = () => globalThis.testHooks.me !== "not known yet";
-    export const useMe = () => (useAsked() ? globalThis.testHooks.me : null);`),
+    export const useMe = () => (useAsked() ? globalThis.testHooks.me : null);
+    const ask = () => { globalThis.testHooks.askedAgain = (globalThis.testHooks.askedAgain ?? 0) + 1; };
+    export const useAskAgain = () => ask;`),
   // Tests see the phone.
   "@/components/wide": fake("export const useWide = () => false; export const WidePages = (props) => props.children;"),
   // A drawing that moves, which is tested by itself.
@@ -132,7 +137,9 @@ export async function screen(component: unknown, props: Props, words: unknown, m
       const key = `${place}#${count++}`;
       if (!state.has(key)) state.set(key, typeof first === "function" ? first() : first);
       const set = (to: unknown) => {
-        state.set(key, typeof to === "function" ? to(state.get(key)) : to);
+        const next = typeof to === "function" ? to(state.get(key)) : to;
+        if (Object.is(next, state.get(key))) return; // as React does
+        state.set(key, next);
         stale = true;
       };
       return [state.get(key), set];

@@ -6,7 +6,7 @@ import { TABS, tabOf } from "@/lib/tabs";
 import { ElephantButton } from "./elephant-button";
 import { Wordmark } from "./logo/wordmark";
 import { NavPeople } from "./nav-people";
-import { Small } from "./screens";
+import { Small, useMe } from "./screens";
 
 const ICONS: Record<(typeof TABS)[number]["name"], string> = {
   today:
@@ -27,6 +27,7 @@ const ICONS: Record<(typeof TABS)[number]["name"], string> = {
 export function Nav({ at, children }: { at?: string; children?: React.ReactNode }) {
   const here = usePathname();
   const tab = tabOf(at ?? here);
+  if (useMe()?.deactivated) return null; // the only page left with a menu is that of a long call
   return (
     <div className="group/tabs sticky bottom-0 z-20 wide:contents">
       {children}

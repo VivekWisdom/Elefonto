@@ -121,5 +121,5 @@ Three places decide, and the strictest wins:
 ## To decide
 
 - Whether helpers are needed at all in the first year.
-- ~~Whether people are told when an admin deactivates their account.~~ Decided on 31 December: yes, above every page with tabs, with the way to write to us.
+- ~~Whether people are told when an admin deactivates their account.~~ Decided on 31 December: yes, with the way to write to us. Since 1 January 2027 that is the only page they see.
 - What an account may cost before it needs a paid plan.

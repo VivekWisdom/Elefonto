@@ -125,7 +125,7 @@ export function KeepSpace({ me }: { me: Me }) {
           </h2>
         </div>
       )}
-      {!me.is_judge && (
+      {!me.is_judge && !me.deactivated && (
         <>
           <h2 className={heading}>{t.title}</h2>
           <p className="text-xl">{t.text}</p>

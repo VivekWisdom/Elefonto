@@ -44,7 +44,7 @@ export const en = {
   loadFailed: "This page couldn’t load. Try again in a moment.",
   deactivated: {
     title: "Your account is deactivated for now",
-    body: "You can’t call, write to or invite anyone from here, and links you sent don’t open. You can read and delete everything. Nothing of yours was deleted.",
+    body: "You can’t use the app until it’s activated again, and links you sent don’t open. Nothing of yours was deleted.",
     write: "Think this is a mistake? Write to us",
   },
 

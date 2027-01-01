@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -16,6 +17,7 @@ import type { Me } from "@/lib/people";
 import { loadWords, type Words, wordsIn } from "@/lib/words";
 import { en } from "@/lib/words/en";
 import { SMALL } from "@/lib/words/small";
+import { UnlessDeactivated } from "./deactivated";
 
 /** The setting is kept with the user. This copy lets the next visit start in it at once. */
 const KEY = "language";
@@ -102,11 +104,13 @@ const Inside = createContext<{
   screens: boolean;
   me: Me | null;
   asked: boolean;
+  askAgain: () => void;
   more: MoreWords;
 }>({
   screens: false,
   me: null,
   asked: false,
+  askAgain: () => {},
   more: NO_MORE,
 });
 
@@ -131,6 +135,9 @@ export function useAsked() {
   const { asked } = useContext(Inside);
   return useTakenOver() && asked;
 }
+
+/** Asks the server again whose space it is. What we know stays until it answers. */
+export const useAskAgain = () => useContext(Inside).askAgain;
 
 /** On the tour: the screens inside belong to someone made up, or to nobody. */
 export function BelongsTo({ me, children }: { me: Me | null; children: React.ReactNode }) {
@@ -200,6 +207,7 @@ export function Screens({
   const wanted = useLanguage(remembered);
   const [me, setMe] = useState<Me | null>(null);
   const [asked, setAsked] = useState(false);
+  const turn = useRef(0); // only the newest answer counts, and none once the page is gone
   const root = useRef<HTMLDivElement>(null);
   const seen = useRef(false); // once it shows, it is never hidden again
 
@@ -208,25 +216,29 @@ export function Screens({
     root.current?.style.removeProperty("visibility");
   }
 
-  useEffect(() => {
-    if (!space) return;
-    let active = true;
+  const askAgain = useCallback(() => {
     const before = saves;
+    const mine = (turn.current += 1);
     ownApi<Me>("/api/me").then(
       (found) => {
-        if (!active) return;
+        if (turn.current !== mine) return;
         if (!saving && saves === before) remember(found.language);
         setMe(found);
         setAsked(true);
       },
-      () => active && setAsked(true), // nobody's space yet, or offline: the page itself says so
+      () => turn.current === mine && setAsked(true), // nobody's space yet, or offline: the page itself says so
     );
+  }, []);
+
+  useEffect(() => {
+    if (!space) return;
+    askAgain();
     return () => {
-      active = false;
+      turn.current += 1;
       setAsked(false);
       setMe(null); // coming back asks again, so an old answer can't undo a new choice
     };
-  }, [space]);
+  }, [space, askAgain]);
 
   useEffect(() => {
     // Without them the page stays as it is, which is better than nothing.
@@ -253,7 +265,9 @@ export function Screens({
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: HIDE_ENGLISH }}
       />
-      <Inside value={{ screens: true, me, more, asked }}>{children}</Inside>
+      <Inside value={{ screens: true, me, more, asked, askAgain }}>
+        <UnlessDeactivated>{children}</UnlessDeactivated>
+      </Inside>
     </div>
   );
 }

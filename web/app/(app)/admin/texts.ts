@@ -248,7 +248,7 @@ export const t = {
   activate: "Activate again",
   askDeactivate: (who: string) => `Deactivate ${who}?`,
   whatDeactivates:
-    "They can’t call, write to or invite anyone, the AI rings nobody for them, and links they sent stop. They can still sign in, read, delete and write to you. Nothing is deleted, and a talk that goes on isn’t cut. Their screens say it. Whoever rings them only hears that their phone stays silent.",
+    "They can’t call, write to or invite anyone, the AI rings nobody for them, and links they sent stop. They only see one page that says so, where they can write to you, sign out or delete everything. Alerts that someone may need help still reach them. Nothing is deleted, and a talk that goes on isn’t cut. Whoever rings them only hears that their phone stays silent.",
   askActivate: (who: string) => `Activate ${who} again?`,
   whatActivates: "Everything works again at once. Calls at set times go out from the next one on.",
   noEmail: "This account has no email, so it can’t be changed here.",

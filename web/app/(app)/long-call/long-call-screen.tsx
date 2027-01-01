@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import app from "../../../../app.config.json";
+import { Back } from "@/components/back";
 import { Column, Columns, middle, sheet } from "@/components/columns";
 import { LoadFailed } from "@/components/load-failed";
 import { Loading } from "@/components/loading";
 import { Marked } from "@/components/marked";
-import { useWords } from "@/components/screens";
+import { useMe, useWords } from "@/components/screens";
 import { ApiError, api } from "@/lib/api";
 import { minutesNow, PATH, type Told } from "@/lib/long-calls";
 import { card, primary, secondary, title } from "@/lib/ui";
@@ -27,6 +29,7 @@ export function LongCallScreen() {
 function Alert({ id }: { id: string }) {
   const words = useWords();
   const t = words.longCalls;
+  const deactivated = useMe()?.deactivated; // then there is no menu, and nobody can be rung
   const [seen, setSeen] = useState<{ told: Told; at: number; now: number } | null>(null);
   const [failed, setFailed] = useState<ApiError | true | null>(null);
   const [turn, setTurn] = useState(0);
@@ -94,9 +97,13 @@ function Alert({ id }: { id: string }) {
           </div>
         </Column>
         <Column>
-          <Link href={`/talk?person=${told.person_id}`} className={over ? secondary : primary}>
-            {words.today.call(name)}
-          </Link>
+          {deactivated ? (
+            <Back to="/">{app.name}</Back>
+          ) : (
+            <Link href={`/talk?person=${told.person_id}`} className={over ? secondary : primary}>
+              {words.today.call(name)}
+            </Link>
+          )}
           {!over && (
             <div className={`${card} flex flex-col gap-3`}>
               <p className="text-xl font-semibold">{t.say}</p>

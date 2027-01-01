@@ -1,11 +1,13 @@
 """An account that the owner deactivated: what stops, what goes on, and who may do it."""
 
+import asyncio
 import json
 import re
+from uuid import UUID
 
 import pytest
 
-from elefonto import store
+from elefonto import notify, push, rings, store
 from elefonto.api import app as module
 from elefonto.core import deactivated, limits
 
@@ -263,3 +265,53 @@ def test_every_screen_still_opens(world, path):
     one = world.account("Meera")
     closed(world, one)
     assert one.get(path).status_code == 200
+
+
+# --- what they are still told. Their pages are closed, so a line about a text would lead nowhere
+
+
+def test_nobody_disturbs_them_about_something_they_cant_open(monkeypatch):
+    asked = []
+
+    async def nobody(user_id):
+        asked.append(user_id)
+        return []
+
+    monkeypatch.setattr(notify, "public_key", lambda: "key")
+    monkeypatch.setattr(store, "browsers_of", nobody)
+    kind = notify.Kind
+    goes_on = {kind.EMERGENCY, kind.GUARD_DANGER, kind.TEST, kind.UNUSED_15, kind.UNUSED_7}
+    goes_on |= {*notify.LONG_CALLS, kind.CALL_OVER, kind.WAS_FREE}
+    for each in kind:
+        for when, hears in ((None, True), (store._now(), each in goes_on)):
+            asked.clear()
+            user = store.User(7, "Meera", deactivated_at=when)
+            asyncio.run(notify.send(user, notify.Note(each)))
+            assert asked == ([7] if hears else []), (each, when)
+
+
+def test_a_text_is_shown_on_no_phone_of_theirs_but_an_alert_is(world, two, monkeypatch):
+    _, other, _, theirs = two
+    world.phone(other)
+    shown = []
+
+    async def show(tokens, notice):
+        shown.append(notice.opens)
+        return [push.Sent.YES] * len(tokens)
+
+    monkeypatch.setattr(push, "show", show)
+    person = asyncio.run(store.find_person(world.user(other)["id"], theirs["id"]))
+    call = UUID("00000000-0000-4000-8000-000000000000")
+
+    def tell(**values):
+        shown.clear()
+        user = store.User(world.user(other)["id"], "Tara", **values)
+        asyncio.run(rings.say_wrote(user, person))
+        asyncio.run(rings.say_long_call(user, person, call, "long_call"))
+        asyncio.run(rings.say_unused(user, "unused_7"))
+        asyncio.run(rings.say_brought(user, person, "call_over", "tag"))
+        return list(shown)
+
+    page = f"/people/{theirs['id']}"
+    assert tell() == [page, f"/long-call#{call}", "", page]
+    assert tell(deactivated_at=store._now()) == [f"/long-call#{call}", "", page]

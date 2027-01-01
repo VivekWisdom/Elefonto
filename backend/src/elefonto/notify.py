@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from . import push, rings, store
 from .config import app_name, app_site
+from .core import deactivated
 from .core.rules import Person
 from .logs import quiet_http
 from .stores import own_phones
@@ -286,7 +287,7 @@ async def _send(
 
 async def send(user: store.User, note: Note, *, only: str | None = None) -> list[bool | None]:
     """One answer for each of the user's browsers, or for one. Never raises."""
-    if public_key() is None:
+    if public_key() is None or (user.is_deactivated and note.kind not in deactivated.STILL_TOLD):
         return []
     try:
         browsers = await store.browsers_of(user.id)
