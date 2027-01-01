@@ -26,7 +26,7 @@ From the owner's list for "press Call, and an ordinary phone rings". "Works" mea
 | 4. How each went: rang, how long, heard, recap, cost | For the one talk: picked up after 6 seconds, connected 14 seconds later, 34 seconds of talk, about ₹4.80. The others follow their calls |
 | 5. The entrance at LiveKit | **Done,** in the test project only |
 | 6. The same calls from the page | The talk **works**. Open: closing the page (test 6) |
-| 7. Asking Sarvam or Vobiz in writing | **Dropped** by the owner on 1 January 2027, as on 28 December for a single ring. So two things stay unconfirmed: whether the leg into LiveKit has to stay in India, and whether these calls have to be declared |
+| 7. Asking Sarvam or Vobiz in writing | **Closed** by the owner on 1 January 2027, for good: no message goes to Sarvam or Vobiz. The owner says that the question of declaring these calls is confirmed, and decided to go on with the leg into LiveKit as it is. Neither holds up a step any more. No written answer is in this repo |
 | 8. A week with one family | The report is ready: `uv run --project backend scripts/phone_week.py --env .env.staging --account <number>`. Waits for the calls above, and for a family that agreed |
 | 9. The live site | The list is ready: [going-live.md](going-live.md). Waits for the owner's yes |
 | Meta | How to begin stands in [whatsapp.md](whatsapp.md). Waits for the owner |

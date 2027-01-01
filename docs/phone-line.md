@@ -57,6 +57,8 @@ Read on 28 December 2026. This isn't legal advice.
 
 **Decided by the owner on 28 December 2026: go ahead without waiting for that answer.** Their reasons: Sarvam checked their identity and rents them the number for such calls, these are few and private calls to family who agreed, and the greeting says at once that an AI is calling. That is the owner's reading. No written answer from Sarvam or the phone company is behind it.
 
+**On 1 January 2027** the owner said that this point is confirmed, and closed it for the calls that connect two people too. We have seen no written answer.
+
 **In our own code:** since 28 December 2026 only someone who agreed to a message that speaks of these calls, of the summary and of the recording can be rung. After a call that nobody could check their phone is paused, until the user has asked them ("Their yes" and "When we don't know" in ring-out.md). **Still open:** the migration for it hasn't been run, and the agent that rings was tried only in a text chat in Hindi, without an emergency.
 
 ## Compared with LiveKit
