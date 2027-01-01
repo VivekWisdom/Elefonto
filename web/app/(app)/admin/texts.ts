@@ -510,7 +510,7 @@ export const testing = {
   off: "Switched off here",
   left: "Still to try",
   leftAbout:
-    "Only you can do these, with your own phones, so they wait here until you like. Go from the top: an emergency and a stop come last. Call rings one phone three times a day at most, and a set time once a day, so it takes several days. Say how each one went, and it goes from this list.",
+    "Three made-up names take part. Vivek is you, on the laptop. Arun is the phone with the Android app, signed in with your second account. Pavan is an ordinary phone without the app. To ring Pavan’s phone, the page has to say “Their phone rings”. If it gives you a link to send, you’re with the wrong person. Go from the top: an emergency and a stop come last. Pavan’s phone can ring three times a day, and once a day at a set time.",
   leftMark: "Still to try",
   leftCount: (count: number) => (count === 1 ? "1 test still to do" : `${count} tests still to do`),
   latest: (day: string) => `New or changed last, on ${day}`,

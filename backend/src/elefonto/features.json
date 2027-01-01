@@ -286,8 +286,8 @@
     "left": [
       {
         "turn": 1,
-        "do": "Ring your second account in the app, and let it ring to the end without picking up.",
-        "then": "The called phone says who called and [You missed their call.] A press on that line opens your page there."
+        "do": "On the laptop, as Vivek, open Arun and press Call. Let Arun’s phone ring in the app to the end.",
+        "then": "Arun’s phone says that Vivek called, and [You missed their call.] A press on that line opens Vivek’s page there."
       }
     ]
   },
@@ -792,32 +792,32 @@
     "left": [
       {
         "turn": 2,
-        "do": "Press Call for the person who has your second phone, and let that phone ring until it stops.",
+        "do": "Open Pavan, press Call, and let Pavan’s phone ring until it stops.",
         "then": "The page says [Nobody picked up]. Nothing rings a second time by itself."
       },
       {
         "turn": 3,
-        "do": "Press Call again, and decline on the second phone.",
+        "do": "Open Pavan, press Call, and decline on Pavan’s phone.",
         "then": "The page says within a few seconds that it came to nothing, such as [Their phone was busy] or [Nobody picked up]. Tell me which."
       },
       {
         "turn": 4,
-        "do": "Switch the second phone off or to flight mode, and press Call. If a voicemail answers, let it talk.",
+        "do": "Put Pavan’s phone into flight mode. Then open Pavan and press Call. If a voicemail answers, let it talk.",
         "then": "The page never says that you two talked, and the call ends by itself. Tell me if a voicemail picked up."
       },
       {
         "turn": 5,
-        "do": "Another day, press Call, pick up and say “Not now, tell them I’m fine”.",
-        "then": "Nobody is connected. The AI takes the message, and it comes to their page."
+        "do": "Open Pavan and press Call. Pick up as Pavan and say “Not now, tell them I’m fine”.",
+        "then": "Nobody is connected. The AI takes the message, and it comes to Pavan’s page."
       },
       {
         "turn": 6,
-        "do": "Press Call, say yes, and close the page while you two talk.",
-        "then": "The second phone isn’t left on a silent line: that call ends within a minute."
+        "do": "Open Pavan and press Call. Say yes as Pavan, and close the page on the laptop while you two talk.",
+        "then": "Pavan isn’t left on a silent line: that call ends within a minute."
       },
       {
         "turn": 7,
-        "do": "Press Call, say yes, and talk for six minutes. This costs about ₹12.",
+        "do": "Open Pavan and press Call. Say yes as Pavan, and talk for six minutes. This costs about ₹12.",
         "then": "The call isn’t cut off after five minutes."
       }
     ]
@@ -1044,17 +1044,17 @@
     "left": [
       {
         "turn": 10,
-        "do": "Another day, set a time with [Bring me in if they’re free] and [My phone rings]. Say yes on the second phone, and press [Talk now] on yours.",
-        "then": "Your own phone rings, the AI is gone, and you two can talk."
+        "do": "For Pavan, set a time with [Bring me in if they’re free] and [My phone rings]. Say yes as Pavan, and press [Talk now] as Vivek.",
+        "then": "Vivek’s phone rings, the AI is gone, and you two can talk."
       },
       {
         "turn": 11,
-        "do": "Another day, set a time again, and let the second phone ring until it stops.",
-        "then": "You’re never told that they’re free, and nothing rings again that day."
+        "do": "Another day, set a time for Pavan again, and let Pavan’s phone ring until it stops.",
+        "then": "You’re never told that Pavan is free, and nothing rings again that day."
       },
       {
         "turn": 12,
-        "do": "Another day, set a time again. After the yes say “I have fallen and can’t get up”. This sends you a real alert. Don’t ring 112.",
+        "do": "Another day, set a time for Pavan again. Say yes as Pavan, and then “I have fallen and can’t get up”. This sends you a real alert. Don’t ring 112.",
         "then": "The AI says to call 112, you’re alerted at once, and [Talk now] connects nobody."
       }
     ]
@@ -1207,13 +1207,13 @@
     "left": [
       {
         "turn": 8,
-        "do": "Another day, save your own number in Settings and press [Talk on my own phone instead]. Say yes on the second phone, and pick up your own.",
-        "then": "Your own phone rings a few seconds after the yes, and you two hear each other. Afterwards Today asks once if you talked."
+        "do": "Open Pavan, press Call, and then [Talk on my own phone instead]. Say yes as Pavan, and pick up Vivek’s phone.",
+        "then": "Vivek’s phone rings a few seconds after the yes, and you two hear each other. Afterwards Today asks once if you talked."
       },
       {
         "turn": 9,
-        "do": "Do it again, and don’t pick up your own phone.",
-        "then": "The second phone isn’t left without a word for long. Tell me what it heard."
+        "do": "Do test 8 again, but don’t pick up Vivek’s phone.",
+        "then": "Pavan isn’t left without a word for long. Tell me what you heard there."
       }
     ]
   },
@@ -2014,8 +2014,8 @@
     "left": [
       {
         "turn": 13,
-        "do": "Only when everything above is done: press Call for the second phone, and say “Don’t call me again”.",
-        "then": "Nobody is connected, and no call reaches that phone any more. This is for good if the app is sure, so that person can’t be used for other tests."
+        "do": "Only when everything above is done: open Pavan, press Call, and say as Pavan “Don’t call me again”.",
+        "then": "Nobody is connected, and no call reaches Pavan’s phone any more. This is for good if the app is sure, so Pavan can’t be used for other tests."
       }
     ]
   },
