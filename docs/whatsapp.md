@@ -24,6 +24,19 @@ Since 15 January 2026 its Business Solution Terms bar "AI Providers" from the pl
 
 ## What the owner has to do
 
+### First, with Meta's test number
+
+Read on Meta's own pages on 1 January 2027 ([calling](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling), [questions](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/faq/), [testing](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/sandbox), [limits](https://developers.facebook.com/documentation/business-messaging/whatsapp/messaging-limits)):
+
+- **A public test number can make calls without the limit of 2,000,** so without a verified business. Calling is off on it at first and has to be switched on in its call settings. Not confirmed: whether LiveKit's connector works with such a number.
+- "Business verification is not a requirement for calling, nor is it required for messaging." But a real number needs a limit of 2,000 people a day, a new business starts at 250, and being verified is the plain way up. The other one is 2,000 delivered messages in 30 days, which we will never send.
+- India isn't among the countries without calls that a business starts: USA, Canada, Egypt, Vietnam, Nigeria.
+- AI that speaks on calls is allowed in general, with "restrictions in AI use cases" in the Business Solution Terms.
+
+To begin: a business account at business.facebook.com, then at developers.facebook.com an app of the kind "Business" with the product WhatsApp. Its "Get started" gives the test number.
+
+**Being verified,** from guides of others, because Meta's own help page didn't open: in business.facebook.com, Settings, **Security Centre**, **Start verification**. Only somebody with full control of the business account can. It asks for the legal name, address, phone and website exactly as on the papers, and for a code by email, phone or the website's domain. Papers named for India: GST or Udyam certificate, certificate of incorporation, and a bank statement or a bill for the address. Up to 14 working days.
+
 ### At Meta
 
 1. A business account (Meta Business Suite) with the business **verified**.

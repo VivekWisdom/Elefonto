@@ -46,6 +46,8 @@ An app for the iPhone comes later.
 
 A relative's phone that only rings was tried on 31 December and worked. **Not tried yet on calls to ordinary phones:** nobody picks up, declining, voicemail, "not now", a page that is closed during the talk, a talk of six minutes, the user's own phone ringing, and a stop or an emergency. Since 1 January these stand in one order under "Still to try" on `/admin/features` of the test site (`left` in `features.json`), and each goes from there once the user has said how it went. Found on the way and fixed: the last ring to somebody counted twice for the day's limit, so a set-time call the next morning could be refused although there was room.
 
+**The owner's plan for calls to ordinary phones** stands step by step in [docs/calls-to-phones.md](docs/calls-to-phones.md). On 1 January the owner dropped the question to Sarvam and Vobiz. Ready and waiting: the report on a week of calls (`scripts/phone_week.py`, run once on the test site's own calls) and the list for the live site ([docs/going-live.md](docs/going-live.md)). Nothing was changed on the live site.
+
 **Next, and on hold (30 December):** the long-call alert is to be tried on the live site with the user's own phones (M43 in the plan). Buying minutes with Razorpay waits (M44).
 
 **Working, for the user's own phone only:** M15, a number that the AI answers, and M20 on Android.

@@ -14,6 +14,23 @@ The app picks the way by itself: WhatsApp if they allowed it, then Sarvam's agen
 
 A call that the AI places **at a set time** can also ask whether they are free and bring the user in, with one press. It has a switch and two versions of the agent of its own: [bring-in.md](../voice-agents/bring-in.md).
 
+## The plan, and where it stands
+
+From the owner's list for "press Call, and an ordinary phone rings". "Works" means that it happened on a real phone. Last changed on 1 January 2027.
+
+| Step | Where it stands |
+|---|---|
+| 1. What the test site needs, and setting it up | **Done** |
+| 2. "Talk on my own phone instead" | Ready. Tests 8 and 9 under "Still to try" on `/admin/features` |
+| 3. The single calls | Yes, and we talk: **works**, from the page. Open: nobody picks up, declined, phone off, "not now", six minutes, a stop (tests 2 to 5, 7 and 13) |
+| 4. How each went: rang, how long, heard, recap, cost | For the one talk: picked up after 6 seconds, connected 14 seconds later, 34 seconds of talk, about ₹4.80. The others follow their calls |
+| 5. The entrance at LiveKit | **Done,** in the test project only |
+| 6. The same calls from the page | The talk **works**. Open: closing the page (test 6) |
+| 7. Asking Sarvam or Vobiz in writing | **Dropped** by the owner on 1 January 2027, as on 28 December for a single ring. So two things stay unconfirmed: whether the leg into LiveKit has to stay in India, and whether these calls have to be declared |
+| 8. A week with one family | The report is ready: `uv run --project backend scripts/phone_week.py --env .env.staging --account <number>`. Waits for the calls above, and for a family that agreed |
+| 9. The live site | The list is ready: [going-live.md](going-live.md). Waits for the owner's yes |
+| Meta | How to begin stands in [whatsapp.md](whatsapp.md). Waits for the owner |
+
 ## The shortest way to a first real call
 
 Part 1 with the user's **own phone** needs the least: Sarvam puts the call through to a phone number, as it did on real calls on the evening of 28 December for Join.

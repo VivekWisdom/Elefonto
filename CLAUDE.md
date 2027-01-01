@@ -36,6 +36,7 @@ See `docs/plan.md` for the design and `PROGRESS.md` for status. The full brief i
 | Check what the AI goes on remembering of someone | `uv run --project backend scripts/eval_lasting.py` (`--only money`, `--show`; `--pretend` calls nothing; same limit). Something touchy that lasts, and a true line that is lost, always fail |
 | Check that a message speaks of the user correctly | `uv run --project backend scripts/eval_message_gender.py` (`--language mr` for one, `--pretend` calls nothing; same limit) |
 | Time the phone line's first request | `uv run --project backend scripts/line_wake.py` (refused on purpose; on the live site run it once) |
+| How a week of calls to ordinary phones went, and what a talked minute cost | `uv run --project backend scripts/phone_week.py --env <file> --account <number>` only reads, and shows only sums. Name the file with the test site's database, never `.env`, which is the live one |
 | Check what sends the interpreter of a family call away | `uv run --project backend scripts/eval_family_stop.py` (`--language ta` for one; costs almost nothing) |
 | Check spoken reminders in 11 languages | `uv run --project backend scripts/eval_dictate.py` |
 | Check what the elephant understands | `uv run --project backend scripts/eval_tell.py` (`--language ta`, `--half tune` or `check`; `--pretend` calls nothing; same limit) |
